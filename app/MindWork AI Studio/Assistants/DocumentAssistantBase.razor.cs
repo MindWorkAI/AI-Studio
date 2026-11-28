@@ -197,25 +197,16 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     #endregion
 
     /// <summary>
-    /// The option of the mode the assistant does not work on right now, to which the button next to the settings
-    /// switches; null while the user has not chosen yet.
+    /// The mode the assistant does not work on right now, to which the button next to the settings switches; null
+    /// while the user has not chosen yet.
     /// </summary>
-    private AssistantModeOption<AssistantContentMode>? SwitchOption
+    private AssistantContentMode? OtherMode => this.Mode switch
     {
-        get
-        {
-            if (this.Mode is AssistantContentMode.UNDECIDED)
-                return null;
+        AssistantContentMode.DOCUMENT => AssistantContentMode.TEXT,
+        AssistantContentMode.TEXT => AssistantContentMode.DOCUMENT,
 
-            foreach (var option in this.ModeOptions)
-            {
-                if (option.Mode != this.Mode)
-                    return option;
-            }
-
-            return null;
-        }
-    }
+        _ => null,
+    };
 
     /// <summary>
     /// The document whose summary shows below the submit button: once a run is over, while the assistant works on a document.

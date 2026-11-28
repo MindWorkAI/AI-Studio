@@ -11,9 +11,7 @@
             <MudTooltip Text="@T("Results of all comparisons")">
                 <MudIconButton Variant="Variant.Text" Icon="@AppIcons.COMPARISON_RESULTS" OnClick="@this.OpenResultsDialog"/>
             </MudTooltip>
-            <MudTooltip Text="@T("Switch mode")">
-                <MudIconButton Variant="Variant.Text" Icon="@AppIcons.SWITCH_ASSISTANT_MODE" OnClick="@this.SwitchMode"/>
-            </MudTooltip>
+            <AssistantModeSwitch Tooltip="@T("Switch mode")" OnSwitch="@this.SwitchMode"/>
             <MudIconButton Variant="Variant.Text" Icon="@AppIcons.SETTINGS" OnClick="@this.OpenSettingsDialog"/>
         </MudStack>
 
