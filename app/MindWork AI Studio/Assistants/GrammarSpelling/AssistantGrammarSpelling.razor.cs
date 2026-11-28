@@ -31,25 +31,34 @@ public partial class AssistantGrammarSpelling : DocumentAssistantBase<SettingsDi
                 you return the text unchanged.
                 """;
 
-            //
-            // Without this rule, models return a text in another language unchanged, because
-            // they find no mistake in it which a check of spelling and grammar could correct:
-            //
             if (this.TargetLanguage() is not { } language)
                 return prompt;
 
             return $"""
                 {prompt}
 
-                Text in another language does not follow the rules of {language}. When the text, or a part of it, is
-                written in a language other than {language}, you rewrite that part in {language} and keep its meaning.
-                Proper names, direct quotations, titles of works, code, and loanwords common in {language} stay as
-                they are. This is the only case in which you change more than spelling and grammar. Regional variants
-                of the same language, such as US and UK English, count as the same language: for them, you correct
-                only spelling and grammar.
+                {OtherLanguageRule(language)}
                 """;
         }
     }
+
+    /// <summary>
+    /// The rule for text in another language than the one whose rules the user chose, for a text and for a document alike.
+    /// </summary>
+    /// <remarks>
+    /// Without this rule, models return a text in another language unchanged, because they find no mistake in it
+    /// which a check of spelling and grammar could correct.
+    /// </remarks>
+    /// <param name="language">The language whose rules the user chose.</param>
+    private static string OtherLanguageRule(string language) =>
+        $"""
+        Text in another language does not follow the rules of {language}. When a text, or a part of it, is
+        written in a language other than {language}, you rewrite that part in {language} and keep its meaning.
+        Proper names, direct quotations, titles of works, code, and loanwords common in {language} stay as
+        they are. This is the only case in which you change more than spelling and grammar. Regional variants
+        of the same language, such as US and UK English, count as the same language: for them, you correct
+        only spelling and grammar.
+        """;
 
     private const string DOCUMENT_SYSTEM_PROMPT =
         """
@@ -127,7 +136,11 @@ public partial class AssistantGrammarSpelling : DocumentAssistantBase<SettingsDi
 
     protected override DocumentRequest CreateDocumentRequest()
     {
-        var instructions = $"Correct the spelling and grammar of each text according to the rules of {this.TargetLanguage() ?? "the language in which each text is written"}. Keep the wording. Return a text which needs no correction unchanged.";
+        var language = this.TargetLanguage();
+        var instructions = $"Correct the spelling and grammar of each text according to the rules of {language ?? "the language in which each text is written"}. Keep the wording. Return a text which needs no correction unchanged.";
+        if (language is not null)
+            instructions = $"{instructions}\n{OtherLanguageRule(language)}";
+
         return new(DOCUMENT_SYSTEM_PROMPT, instructions, this.selectedTargetLanguage.IETFTag, T("corrected"));
     }
 
