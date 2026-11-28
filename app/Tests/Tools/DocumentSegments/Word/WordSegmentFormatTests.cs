@@ -255,12 +255,41 @@ public sealed class WordSegmentFormatTests
 
         using var sourceDocument = WordprocessingDocument.Open(this.source, false);
         using var document = WordprocessingDocument.Open(this.target, false);
+        var paragraphs = BodyOf(document).Elements<W.Paragraph>().ToList();
         Assert.Multiple(() =>
         {
-            Assert.That(keys, Is.EqualTo(new[] { "<1/>Introduction", "Methods<1/>" }), "The parts of a field which goes on in another paragraph are tags of their own.");
+            Assert.That(keys, Is.EqualTo(new[] { "Introduction", "Methods" }), "The parts of a field which goes on in another paragraph are no tags, so the model cannot move them among the words.");
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(ValidationErrorsOf(sourceDocument)), "The new document is as valid as the source.");
             Assert.That(BodyOf(document).Descendants<W.FieldChar>().Select(fieldChar => fieldChar.FieldCharType?.Value), Is.EqualTo(new[] { W.FieldCharValues.Begin, W.FieldCharValues.Separate, W.FieldCharValues.End }));
             Assert.That(BodyOf(document).InnerText, Is.EqualTo(" TOC \\o \"1-3\" INTRODUCTIONMETHODS"));
+            Assert.That(paragraphs[0].Elements<W.Run>().First().GetFirstChild<W.FieldChar>()?.FieldCharType?.Value, Is.EqualTo(W.FieldCharValues.Begin), "The start stays at the start of its paragraph.");
+            Assert.That(paragraphs[1].Elements<W.Run>().Last().GetFirstChild<W.FieldChar>()?.FieldCharType?.Value, Is.EqualTo(W.FieldCharValues.End), "The end stays at the end of its paragraph.");
+        });
+    }
+
+    [Test]
+    public async Task WordsBesideAFieldAcrossParagraphsLeaveTheFieldRatherThanJoinIt()
+    {
+        // A field which starts after words and ends before words; an update of the field replaces its result:
+        Create(this.source,
+            Paragraph(
+                Run("Contents: "),
+                new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Begin }),
+                new W.Run(new W.FieldCode(" TOC \\o \"1-3\" ") { Space = SpaceProcessingModeValues.Preserve }),
+                new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Separate }),
+                Run("Introduction")),
+            Paragraph(Run("Methods"), new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.End }), Run(" Chapter 1")));
+
+        await this.format.WriteAsync(this.source, this.target, await this.ResultsAsync(key => key.ToUpperInvariant()), string.Empty, NullLogger.Instance, CancellationToken.None);
+
+        using var document = WordprocessingDocument.Open(this.target, false);
+        var paragraphs = BodyOf(document).Elements<W.Paragraph>().ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(paragraphs[0].Elements<W.Run>().First().InnerText, Is.EqualTo("CONTENTS: INTRODUCTION"), "The words come first, so an update never deletes them.");
+            Assert.That(paragraphs[0].Elements<W.Run>().Last().GetFirstChild<W.FieldChar>()?.FieldCharType?.Value, Is.EqualTo(W.FieldCharValues.Separate));
+            Assert.That(paragraphs[1].Elements<W.Run>().First().GetFirstChild<W.FieldChar>()?.FieldCharType?.Value, Is.EqualTo(W.FieldCharValues.End), "The words follow the end, so an update never deletes them.");
+            Assert.That(paragraphs[1].InnerText, Is.EqualTo("METHODS CHAPTER 1"));
         });
     }
 

@@ -13,7 +13,9 @@ namespace AIStudio.Tools.DocumentSegments.Word;
 /// <remarks>
 /// <para>
 /// Words become text, and elements which enclose runs, e.g., links or content controls, become pairs of tags.
-/// A field whose result lies in the same paragraph becomes a pair as well, around its result. Everything else
+/// A field whose result lies in the same paragraph becomes a pair as well, around its result; the parts of a field
+/// which goes on in another paragraph, e.g., a table of contents, go to the edge of their paragraph instead, see
+/// ParagraphReader.AddFieldEdge. Everything else
 /// within the paragraph, e.g., tabs, pictures, references to notes, or formulas, becomes a tag of its own.
 /// A bookmark around words of the paragraph is a pair as well, see BookmarkPairsOf. Other bookmarks and the ranges
 /// of comments are no tags: their starts go before the new words, their ends after them.
@@ -34,14 +36,16 @@ internal static class WordSegmentReader
     public static IReadOnlyList<WordParagraph> Read(WordprocessingDocument document)
     {
         var paragraphs = new List<WordParagraph>();
-        foreach (var root in RootsOf(document))
+        var roots = RootsOf(document).ToList();
+        var annotationIds = new WordAnnotationIds(roots);
+        foreach (var root in roots)
         {
             foreach (var paragraph in root.Descendants<W.Paragraph>())
             {
                 if (IsInBoundContentControl(paragraph))
                     continue;
 
-                if (ReadParagraph(paragraph) is { } read)
+                if (ReadParagraph(paragraph, annotationIds) is { } read)
                     paragraphs.Add(read);
             }
         }
@@ -86,11 +90,11 @@ internal static class WordSegmentReader
     /// <summary>
     /// Reads a paragraph, with its changes of formatting as pairs as long as they are few, see FormatSpans.MAX_PAIRS.
     /// </summary>
-    private static WordParagraph? ReadParagraph(W.Paragraph paragraph)
+    private static WordParagraph? ReadParagraph(W.Paragraph paragraph, WordAnnotationIds annotationIds)
     {
-        var reader = new ParagraphReader(usesFormatPairs: true);
+        var reader = new ParagraphReader(usesFormatPairs: true, annotationIds);
         var read = reader.TryRead(paragraph);
-        return reader.FormatPairCount <= FormatSpans.MAX_PAIRS ? read : new ParagraphReader(usesFormatPairs: false).TryRead(paragraph);
+        return reader.FormatPairCount <= FormatSpans.MAX_PAIRS ? read : new ParagraphReader(usesFormatPairs: false, annotationIds).TryRead(paragraph);
     }
 
     private static bool IsInBoundContentControl(W.Paragraph paragraph) => paragraph.Ancestors<W.SdtElement>().Any(contentControl => !IsEditable(contentControl));
@@ -133,6 +137,14 @@ internal static class WordSegmentReader
     /// <param name="End">The end of the field; null when the field goes on in the next paragraph.</param>
     private readonly record struct FieldParts(int? Separate, int? End);
 
+    /// <summary>
+    /// A part of a field which goes on in another paragraph, see ParagraphReader.AddFieldEdge.
+    /// </summary>
+    /// <param name="Pieces">The elements of the part.</param>
+    /// <param name="OpensField">Whether the field goes on after the part, e.g., after its start; false for its end.</param>
+    /// <param name="WordsBefore">How many runs of words came before the part.</param>
+    private readonly record struct FieldEdge(IReadOnlyList<WordPiece> Pieces, bool OpensField, int WordsBefore);
+
     private enum PieceKind
     {
         PLAIN,
@@ -154,11 +166,18 @@ internal static class WordSegmentReader
         private readonly Dictionary<int, WordPair> pairs = [];
         private readonly Dictionary<int, WordAtom> placeholders = [];
         private readonly Dictionary<int, W.RunProperties?> textFormats = [];
-        private readonly List<OpenXmlElement> startMarkers = [];
-        private readonly List<OpenXmlElement> endMarkers = [];
+        private readonly List<WordPiece> piecesBefore = [];
+        private readonly List<WordPiece> piecesAfter = [];
+        private readonly List<FieldEdge> fieldEdges = [];
+        private readonly WordAnnotationIds annotationIds;
         private int nextOrder;
+        private int wordCount;
 
-        public ParagraphReader(bool usesFormatPairs) => this.spans = new(this.builder, usesFormatPairs, FormatKeyOf);
+        public ParagraphReader(bool usesFormatPairs, WordAnnotationIds annotationIds)
+        {
+            this.spans = new(this.builder, usesFormatPairs, FormatKeyOf);
+            this.annotationIds = annotationIds;
+        }
 
         /// <summary>
         /// How many changes of formatting became pairs.
@@ -178,7 +197,14 @@ internal static class WordSegmentReader
             foreach (var (pairId, format) in this.spans.BaseFormats)
                 this.textFormats[pairId] = format;
 
-            return new(paragraph, new DocumentSegment(text), this.pairs, this.placeholders, this.textFormats, this.startMarkers, this.endMarkers, this.spans.HasMixedFormatting);
+            // Now that all words are known, the parts of fields which go on in another paragraph find their edge, see AddFieldEdge:
+            foreach (var edge in this.fieldEdges)
+            {
+                var goesBefore = edge.OpensField ? edge.WordsBefore == 0 : edge.WordsBefore < this.wordCount;
+                (goesBefore ? this.piecesBefore : this.piecesAfter).AddRange(edge.Pieces);
+            }
+
+            return new(paragraph, new DocumentSegment(text), this.pairs, this.placeholders, this.textFormats, this.piecesBefore, this.piecesAfter, this.spans.HasMixedFormatting, this.annotationIds);
         }
 
         private void Build(List<Item> items, int pairId)
@@ -203,17 +229,28 @@ internal static class WordSegmentReader
                         break;
 
                     case PieceItem { Kind: PieceKind.MARKER_START } startMarker:
-                        this.startMarkers.Add(startMarker.Piece.Element);
+                        this.piecesBefore.Add(startMarker.Piece);
                         index++;
                         break;
 
                     case PieceItem { Kind: PieceKind.MARKER_END } endMarker:
-                        this.endMarkers.Add(endMarker.Piece.Element);
+                        this.piecesAfter.Add(endMarker.Piece);
                         index++;
                         break;
 
                     case PieceItem { Kind: PieceKind.FIELD_BEGIN }:
-                        index = this.BuildField(items, index, pairId);
+                        index = this.BuildField(items, index);
+                        break;
+
+                    // The parts of a field which began in an earlier paragraph:
+                    case PieceItem { Kind: PieceKind.FIELD_SEPARATE }:
+                        this.AddFieldEdge(items, index, index, opensField: true);
+                        index++;
+                        break;
+
+                    case PieceItem { Kind: PieceKind.FIELD_END }:
+                        this.AddFieldEdge(items, index, index, opensField: false);
+                        index++;
                         break;
 
                     case ContainerItem container when HasWords(container.Children):
@@ -236,7 +273,7 @@ internal static class WordSegmentReader
         /// Reads a field which starts at the given item.
         /// </summary>
         /// <returns>The index of the first item after the field.</returns>
-        private int BuildField(List<Item> items, int begin, int pairId)
+        private int BuildField(List<Item> items, int begin)
         {
             var (separate, end) = PartsOfField(items, begin);
             switch (separate, end)
@@ -252,15 +289,36 @@ internal static class WordSegmentReader
 
                 // A field whose result goes on in the next paragraphs, e.g., a table of contents:
                 case ({ } separateWithoutEnd, null):
-                    this.AddPlaceholder(items, begin, separateWithoutEnd);
+                    this.AddFieldEdge(items, begin, separateWithoutEnd, opensField: true);
                     return separateWithoutEnd + 1;
 
                 // A field whose instruction goes on in the next paragraph:
                 default:
-                    this.AddPlaceholder(items, begin, items.Count - 1);
+                    this.AddFieldEdge(items, begin, items.Count - 1, opensField: true);
                     return items.Count;
             }
         }
+
+        /// <summary>
+        /// Notes a part of a field which goes on in another paragraph, e.g., the start or the end of a table of contents.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Such a part is no tag, since the model could move it among the words: the words after the start of a field
+        /// and before its end are its result, which Word replaces whenever it updates the field. Instead, the part goes
+        /// to the edge of its paragraph, before or after the new words, see TryRead.
+        /// </para>
+        /// <para>
+        /// The edge follows the source: a start without words before it goes before the new words, an end without
+        /// words after it goes after them. A part with words on that side, too, goes to the other edge, so that these
+        /// words leave the field rather than join it: an update shows them twice then, instead of deleting them.
+        /// </para>
+        /// </remarks>
+        /// <param name="items">The items of this level.</param>
+        /// <param name="first">The first item of the part.</param>
+        /// <param name="last">The last item of the part.</param>
+        /// <param name="opensField">Whether the field goes on after the part, e.g., after its start; false for its end.</param>
+        private void AddFieldEdge(List<Item> items, int first, int last, bool opensField) => this.fieldEdges.Add(new FieldEdge(PiecesOf(items, first, last), opensField, this.wordCount));
 
         /// <summary>
         /// Reads words between a start and an end which stay as they are, see WordBoundaryPair.
@@ -399,13 +457,14 @@ internal static class WordSegmentReader
                 if (items[index] is TextItem text)
                     words.Add(text);
                 else if (items[index] is PieceItem { Kind: PieceKind.MARKER_START } startMarker && !bookmarkEnds.ContainsKey(index))
-                    this.startMarkers.Add(startMarker.Piece.Element);
+                    this.piecesBefore.Add(startMarker.Piece);
                 else if (items[index] is PieceItem { Kind: PieceKind.MARKER_END } endMarker)
-                    this.endMarkers.Add(endMarker.Piece.Element);
+                    this.piecesAfter.Add(endMarker.Piece);
                 else if (items[index] is not PieceItem { Kind: PieceKind.DROPPED })
                     break;
             }
 
+            this.wordCount += words.Count(word => !string.IsNullOrWhiteSpace(word.Text));
             this.spans.AddWords(words.Select(WordsOf), pairId, baseFormatKey, (formatPair, format) =>
             {
                 this.pairs[formatPair] = new WordFormatPair(format);
@@ -428,7 +487,9 @@ internal static class WordSegmentReader
             this.placeholders[placeholder] = this.AtomOf(items, first, last);
         }
 
-        private WordAtom AtomOf(List<Item> items, int first, int last)
+        private WordAtom AtomOf(List<Item> items, int first, int last) => new(PiecesOf(items, first, last), this.nextOrder++);
+
+        private static List<WordPiece> PiecesOf(List<Item> items, int first, int last)
         {
             var pieces = new List<WordPiece>();
             for (var index = first; index <= last; index++)
@@ -443,7 +504,7 @@ internal static class WordSegmentReader
                 });
             }
 
-            return new WordAtom(pieces, this.nextOrder++);
+            return pieces;
         }
 
         private static bool HasWords(List<Item> items) => items.Any(item => item switch

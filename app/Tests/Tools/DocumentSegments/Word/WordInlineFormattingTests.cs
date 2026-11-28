@@ -201,6 +201,85 @@ public sealed class WordInlineFormattingTests
     }
 
     [Test]
+    public async Task ATagMovedIntoTheResultOfAFieldGoesRightBehindIt()
+    {
+        // Word replaces the result of a field whenever it updates the field, which would delete the reference to the footnote there:
+        Create(this.source, Paragraph(
+            Run("See "),
+            new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Begin }),
+            new W.Run(new W.FieldCode(" REF _Ref1 \\h ") { Space = DocumentFormat.OpenXml.SpaceProcessingModeValues.Preserve }),
+            new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Separate }),
+            Run("Figure"),
+            new W.Run(new W.TabChar()),
+            Run("1"),
+            new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.End }),
+            Run(" for details."),
+            new W.Run(new W.FootnoteReference { Id = 1 })));
+        var key = (await this.KeysAsync()).Single();
+
+        var result = await this.WriteAsync(key, "Siehe <1>Abbildung<2/>1<3/></1> für Details.");
+
+        using var document = WordprocessingDocument.Open(this.target, false);
+        var paragraph = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(key, Is.EqualTo("See <1>Figure<2/>1</1> for details.<3/>"));
+            Assert.That(result.SimplifiedCount, Is.Zero, "Nothing got lost, the reference only moved behind the field.");
+            Assert.That(OutlineOf(paragraph), Is.EqualTo(new[] { "Siehe ", "begin", "separate", "Abbildung", "tab", "1", "end", "footnote", " für Details." }), "The tab lay in the result in the source, so it stays there.");
+        });
+    }
+
+    [Test]
+    public async Task ATagMovedIntoASimpleFieldGoesRightBehindIt()
+    {
+        Create(this.source, Paragraph(Run("See "), new W.SimpleField(Run("Figure 1")) { Instruction = " REF _Ref1 \\h " }, Run(" for details."), new W.Run(new W.FootnoteReference { Id = 1 })));
+        var key = (await this.KeysAsync()).Single();
+
+        await this.WriteAsync(key, "Siehe <1>Abbildung 1<2/></1> für Details.");
+
+        using var document = WordprocessingDocument.Open(this.target, false);
+        var field = document.MainDocumentPart!.Document!.Body!.Descendants<W.SimpleField>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(key, Is.EqualTo("See <1>Figure 1</1> for details.<2/>"));
+            Assert.That(field.InnerText, Is.EqualTo("Abbildung 1"));
+            Assert.That(field.Descendants<W.FootnoteReference>(), Is.Empty, "An update of the field would delete the reference.");
+            Assert.That(field.NextSibling()?.Descendants<W.FootnoteReference>().Count(), Is.EqualTo(1), "The reference follows the field right away.");
+        });
+    }
+
+    [Test]
+    public async Task NewChangesOfTheChangeTrackingGetNumbersOfTheirOwn()
+    {
+        // A change of formatting, which the new words split in two, an insertion which goes on behind a linked tab, and a deletion with the highest number:
+        var changedFormat = new W.RunProperties(new W.Bold(), new W.RunPropertiesChange(new W.PreviousRunProperties()) { Id = "1", Author = "Tester" });
+        var linkedTab = new W.Hyperlink(new W.Run(new W.TabChar())) { Id = LINK_ID };
+        Create(this.source, Paragraph(
+            Run("Bold words", changedFormat),
+            linkedTab,
+            new W.InsertedRun(Run("inserted")) { Id = "2", Author = "Tester" },
+            new W.DeletedRun(new W.Run(new W.DeletedText("gone"))) { Id = "3", Author = "Tester" }));
+        var key = (await this.KeysAsync()).Single();
+
+        await this.WriteAsync(key, "Fette <2>eingefügt <1/>und mehr</2> Wörter<3/>");
+
+        using var document = WordprocessingDocument.Open(this.target, false);
+        var paragraph = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Single();
+        var ids = paragraph.Descendants<W.RunPropertiesChange>().Select(change => change.Id?.Value)
+            .Concat(paragraph.Descendants<W.InsertedRun>().Select(insertion => insertion.Id?.Value))
+            .Concat(paragraph.Descendants<W.DeletedRun>().Select(deletion => deletion.Id?.Value))
+            .ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(key, Is.EqualTo("Bold words<1/><2>inserted</2><3/>"));
+            Assert.That(ValidationErrorsOf(document), Is.EqualTo(this.SourceValidationErrors()), "The new document is as valid as the source.");
+            Assert.That(ids, Has.Count.EqualTo(5), "Two runs with the change of formatting, two parts of the insertion, and the deletion.");
+            Assert.That(ids, Is.Unique, "Word tells the changes apart by their numbers, also from the deletion which was out of the document while the paragraph was written.");
+        });
+    }
+
+    [Test]
     public async Task CustomXmlKeepsItsPropertiesOnce()
     {
         var customXml = new W.CustomXmlRun(new W.CustomXmlProperties(new W.CustomXmlAttribute { Name = "role", Val = "author" }), Run("Alice")) { Element = "name" };
@@ -311,6 +390,23 @@ public sealed class WordInlineFormattingTests
         var results = new SegmentResults(new Dictionary<string, SegmentOutcome> { [key] = SegmentOutcome.Transformed(newText) });
         return this.format.WriteAsync(this.source, this.target, results, string.Empty, NullLogger.Instance, CancellationToken.None);
     }
+
+    /// <summary>
+    /// What a paragraph holds, in its order: words, the parts of fields without their instruction, tabs, and references to footnotes.
+    /// </summary>
+    private static List<string> OutlineOf(W.Paragraph paragraph) => paragraph
+        .Descendants()
+        .Select(element => element switch
+        {
+            W.Text text => text.Text,
+            W.FieldChar fieldChar => fieldChar.FieldCharType?.InnerText,
+            W.TabChar => "tab",
+            W.FootnoteReference => "footnote",
+
+            _ => null,
+        })
+        .OfType<string>()
+        .ToList();
 
     private static List<string> TextsWhere(W.Paragraph paragraph, Func<W.Run, bool> condition) => paragraph
         .Elements<W.Run>()

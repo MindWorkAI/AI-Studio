@@ -91,10 +91,17 @@ footers, and the notes as segments, and leaves everything else of the document a
   words, with their properties. A field whose result lies in the same paragraph is a pair around its result, which
   keeps its start, instruction, and end in their order. Content controls bound to data, or offering a choice, a
   date, or a check box, stay as they are.
+- **The result of a field belongs to Word.** Word replaces it whenever it updates the field, e.g., before printing.
+  A tag of its own which the model moves into a result, where the source had none, therefore goes right behind the
+  field. The parts of a field which goes on in another paragraph, e.g., a table of contents, are no tags at all:
+  they stay at the edge of their paragraph, and words beside them rather leave the field than join it.
 - **An insertion holds runs only.** Within an insertion or a move of the change tracking, Word allows no link,
   simple field, custom XML, or subdocument. When the model moves such a tag of its own into an insertion, the
   writer puts it right behind the insertion and goes on with a new one; a container which the model nests there
   loses its container and keeps its words.
+- **Every change of the change tracking has a number of its own.** Word offers to repair a document in which two
+  share one. A second part of an insertion and every copy of run properties with a change of formatting get a new
+  number from `WordAnnotationIds`, which counts the elements the writer moves as well.
 - **A bookmark around words is a pair, other ranges are no tags.** A cross reference shows the words its bookmark
   encloses, e.g., the label and the number of a caption, so such a bookmark encloses the new words alike, as long
   as it lies within one level of the paragraph and crosses neither another one nor a field. The starts of all other

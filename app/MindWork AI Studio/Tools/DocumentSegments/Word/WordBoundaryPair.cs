@@ -1,3 +1,5 @@
+using W = DocumentFormat.OpenXml.Wordprocessing;
+
 namespace AIStudio.Tools.DocumentSegments.Word;
 
 /// <summary>
@@ -13,4 +15,10 @@ namespace AIStudio.Tools.DocumentSegments.Word;
 /// </remarks>
 /// <param name="Opening">The start: of a field, with its instruction and the mark which separates the result, or of a bookmark.</param>
 /// <param name="Closing">The end of the field or of the bookmark.</param>
-internal sealed record WordBoundaryPair(WordAtom Opening, WordAtom Closing) : WordPair;
+internal sealed record WordBoundaryPair(WordAtom Opening, WordAtom Closing) : WordPair
+{
+    /// <summary>
+    /// Whether the pair encloses the result of a field, which Word replaces whenever it updates the field.
+    /// </summary>
+    public bool IsField => this.Opening.Pieces is [{ Element: W.FieldChar }, ..];
+}

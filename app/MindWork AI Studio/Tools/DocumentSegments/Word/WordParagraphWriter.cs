@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 using AIStudio.Tools.OpenXml;
@@ -19,8 +18,6 @@ namespace AIStudio.Tools.DocumentSegments.Word;
 /// </remarks>
 internal static class WordParagraphWriter
 {
-    private const string WORDPROCESSING_NAMESPACE = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-
     /// <summary>
     /// Replaces the content of a paragraph with its new words.
     /// </summary>
@@ -34,8 +31,8 @@ internal static class WordParagraphWriter
         foreach (var child in element.ChildElements.Where(child => child is not W.ParagraphProperties).ToList())
             child.Remove();
 
-        foreach (var marker in paragraph.StartMarkers)
-            element.AppendChild(marker.Detached());
+        foreach (var piece in paragraph.PiecesBefore)
+            AppendPiece(element, piece, paragraph);
 
         var writtenAtoms = new HashSet<WordAtom>();
         bool keepsTags;
@@ -48,15 +45,18 @@ internal static class WordParagraphWriter
         else
         {
             keepsTags = false;
-            AppendWords(element, TaggedText.RemoveTags(newText), paragraph.TextFormatOf(0), languageTag);
+            AppendWords(element, TaggedText.RemoveTags(newText), paragraph.TextFormatOf(0), languageTag, paragraph);
         }
 
         // What the model dropped follows its words, so that no picture or reference gets lost:
         foreach (var atom in paragraph.AtomsInOrder.Where(atom => !writtenAtoms.Contains(atom)))
-            AppendAtom(element, atom);
+        {
+            foreach (var piece in atom.Pieces)
+                AppendPiece(element, piece, paragraph);
+        }
 
-        foreach (var marker in paragraph.EndMarkers)
-            element.AppendChild(marker.Detached());
+        foreach (var piece in paragraph.PiecesAfter)
+            AppendPiece(element, piece, paragraph);
 
         return keepsTags && !paragraph.HasMixedFormatting;
     }
@@ -89,6 +89,8 @@ internal static class WordParagraphWriter
     /// insertion, and the insertion goes on behind it. Nothing gets lost, so this counts as kept.</item>
     /// <item>A pair whose container may not stand within its outer pair, e.g., a link which the model put into an
     /// insertion, loses its container and keeps its words. This happens only when the tags do not fit anyway.</item>
+    /// <item>A tag of its own which the model moved into the result of a field goes right behind the field, see
+    /// FieldAround. Nothing gets lost, so this counts as kept.</item>
     /// </list>
     /// </remarks>
     private sealed class TokenWriter(WordParagraph paragraph, string languageTag, HashSet<WordAtom> writtenAtoms)
@@ -99,9 +101,17 @@ internal static class WordParagraphWriter
         /// <param name="id">The number of the pair.</param>
         /// <param name="outer">Where the content goes again once the pair closes, i.e., where its container stands.</param>
         /// <param name="container">The container the pair stands for; null when it has none, or when it lost it.</param>
-        private sealed class OpenPair(int id, OpenXmlElement outer, OpenXmlElement? container)
+        /// <param name="isField">Whether the pair encloses the result of a field, which Word replaces whenever it updates the field.</param>
+        private sealed class OpenPair(int id, OpenXmlElement outer, OpenXmlElement? container, bool isField = false)
         {
             public int Id => id;
+
+            public bool IsField => isField;
+
+            /// <summary>
+            /// The tags of their own which the model moved into the result of this field, which go right behind it, see FieldAround.
+            /// </summary>
+            public List<WordAtom> MovedBehind { get; } = [];
 
             /// <summary>
             /// Where the container stands; it moves when the container is opened again behind an element, see AppendWhereAllowed.
@@ -118,6 +128,7 @@ internal static class WordParagraphWriter
         }
 
         private readonly List<OpenPair> openPairs = [];
+        private readonly Dictionary<int, HashSet<int>> sourcePairsAround = PairsAroundPlaceholders(paragraph.Segment.Source);
         private OpenXmlElement target = paragraph.Paragraph;
 
         /// <summary>
@@ -134,7 +145,7 @@ internal static class WordParagraphWriter
                 switch (token.Kind)
                 {
                     case TaggedTokenKind.TEXT:
-                        AppendWords(this.target, token.Text, paragraph.TextFormatOf(this.openPairs.Count == 0 ? 0 : this.openPairs[^1].Id), languageTag);
+                        AppendWords(this.target, token.Text, paragraph.TextFormatOf(this.openPairs.Count == 0 ? 0 : this.openPairs[^1].Id), languageTag, paragraph);
                         break;
 
                     case TaggedTokenKind.OPEN when closeIds.Contains(token.Id) && paragraph.Pairs.TryGetValue(token.Id, out var openedPair):
@@ -142,14 +153,15 @@ internal static class WordParagraphWriter
                         break;
 
                     case TaggedTokenKind.CLOSE when openIds.Contains(token.Id) && paragraph.Pairs.TryGetValue(token.Id, out var closedPair):
-                        this.Close();
-                        if (closedPair is WordBoundaryPair { Closing: var closing })
-                            this.AppendAtom(closing);
-
+                        this.Close(closedPair);
                         break;
 
                     case TaggedTokenKind.PLACEHOLDER when paragraph.Placeholders.TryGetValue(token.Id, out var atom) && !writtenAtoms.Contains(atom):
-                        this.AppendAtom(atom);
+                        if (this.FieldAround(token.Id) is { } field)
+                            field.MovedBehind.Add(atom);
+                        else
+                            this.AppendAtom(atom);
+
                         break;
                 }
             }
@@ -162,7 +174,7 @@ internal static class WordParagraphWriter
                 case WordContainerPair { Container: var container } when Allows(this.target, container):
                     var (shell, content) = ShellOf(container);
                     this.target.AppendChild(shell);
-                    this.openPairs.Add(new(pairId, this.target, container));
+                    this.openPairs.Add(new(pairId, this.target, container, container is W.SimpleField));
                     this.target = content;
                     break;
 
@@ -174,7 +186,7 @@ internal static class WordParagraphWriter
 
                 // The start of a field or of a bookmark goes before the words, its end follows them:
                 case WordBoundaryPair boundary:
-                    this.openPairs.Add(new(pairId, this.target, null));
+                    this.openPairs.Add(new(pairId, this.target, null, boundary.IsField));
                     this.AppendAtom(boundary.Opening);
                     break;
 
@@ -185,7 +197,7 @@ internal static class WordParagraphWriter
             }
         }
 
-        private void Close()
+        private void Close(WordPair pair)
         {
             var openPair = this.openPairs[^1];
             this.openPairs.RemoveAt(this.openPairs.Count - 1);
@@ -194,6 +206,28 @@ internal static class WordParagraphWriter
             // The rest of an insertion behind a tag which moved out of it would be empty ballast, when nothing follows the tag:
             if (openPair.Reopened is (var shell, var content) && !content.HasChildren)
                 shell.Remove();
+
+            if (pair is WordBoundaryPair { Closing: var closing })
+                this.AppendAtom(closing);
+
+            foreach (var atom in openPair.MovedBehind)
+                this.AppendAtom(atom);
+        }
+
+        /// <summary>
+        /// Finds the outermost field into whose result the model moved a tag of its own, although the tag lay outside
+        /// of it in the source.
+        /// </summary>
+        /// <remarks>
+        /// Word replaces the result of a field whenever it updates the field, e.g., before printing, which would delete
+        /// a reference to a footnote or a picture there. A tag which lay in the result in the source stays there.
+        /// </remarks>
+        /// <param name="placeholderId">The number of the tag.</param>
+        /// <returns>The field, behind which the tag goes; null when the tag stays where the model put it.</returns>
+        private OpenPair? FieldAround(int placeholderId)
+        {
+            var sourcePairs = this.sourcePairsAround.GetValueOrDefault(placeholderId);
+            return this.openPairs.FirstOrDefault(openPair => openPair.IsField && sourcePairs?.Contains(openPair.Id) is not true);
         }
 
         private void AppendAtom(WordAtom atom)
@@ -203,7 +237,7 @@ internal static class WordParagraphWriter
             {
                 var element = piece.Element.Detached();
                 if (piece.InRun)
-                    this.target.AppendChild(RunOf(piece, element));
+                    this.target.AppendChild(RunOf(piece, element, paragraph));
                 else
                     this.AppendWhereAllowed(element);
             }
@@ -235,7 +269,7 @@ internal static class WordParagraphWriter
 
                 // Word tells the changes of its change tracking apart by their numbers, so the second part of an insertion needs a number of its own:
                 if (shell is W.RunTrackChangeType change)
-                    change.Id = NextAnnotationId(shell);
+                    change.Id = paragraph.NextAnnotationId();
 
                 openPair.Reopened = new ContainerShell(shell, content);
                 place = content;
@@ -275,56 +309,83 @@ internal static class WordParagraphWriter
         return new(shell, shell);
     }
 
-    private static void AppendAtom(OpenXmlElement target, WordAtom atom)
+    /// <summary>
+    /// Moves an element of the paragraph into the new paragraph, with a run of its own when it sat in a run.
+    /// </summary>
+    private static void AppendPiece(OpenXmlElement target, WordPiece piece, WordParagraph paragraph)
     {
-        foreach (var piece in atom.Pieces)
-        {
-            var element = piece.Element.Detached();
-            target.AppendChild(piece.InRun ? RunOf(piece, element) : element);
-        }
+        var element = piece.Element.Detached();
+        target.AppendChild(piece.InRun ? RunOf(piece, element, paragraph) : element);
     }
 
     /// <summary>
-    /// Finds a number which no change, comment, or bookmark of the part uses yet.
+    /// Finds for every tag of its own the pairs it lies in.
     /// </summary>
-    /// <param name="element">An element within the part, e.g., within the document or a header.</param>
-    private static string NextAnnotationId(OpenXmlElement element)
+    private static Dictionary<int, HashSet<int>> PairsAroundPlaceholders(TaggedText taggedText)
     {
-        var root = element.Ancestors().LastOrDefault() ?? element;
-        var highest = root.Descendants()
-            .SelectMany(descendant => descendant.GetAttributes())
-            .Where(attribute => attribute is { LocalName: "id", NamespaceUri: WORDPROCESSING_NAMESPACE })
-            .Select(attribute => int.TryParse(attribute.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : 0)
-            .DefaultIfEmpty(0)
-            .Max();
+        var pairsAround = new Dictionary<int, HashSet<int>>();
+        var openPairs = new Stack<int>();
+        foreach (var token in taggedText.Tokens)
+        {
+            switch (token.Kind)
+            {
+                case TaggedTokenKind.OPEN:
+                    openPairs.Push(token.Id);
+                    break;
 
-        return (highest + 1).ToString(CultureInfo.InvariantCulture);
+                case TaggedTokenKind.CLOSE when openPairs.Count > 0:
+                    openPairs.Pop();
+                    break;
+
+                case TaggedTokenKind.PLACEHOLDER:
+                    pairsAround[token.Id] = [..openPairs];
+                    break;
+            }
+        }
+
+        return pairsAround;
     }
 
     /// <summary>
     /// Puts an element which belongs into a run, e.g., a tab or a picture, into a run of its own with its formatting.
     /// </summary>
-    private static W.Run RunOf(WordPiece piece, OpenXmlElement element)
+    private static W.Run RunOf(WordPiece piece, OpenXmlElement element, WordParagraph paragraph)
     {
         var run = new W.Run();
         if (piece.RunProperties is { } format)
-            run.AppendChild(format.CloneNode(true));
+            run.AppendChild(CopyOf(format, paragraph));
 
         run.AppendChild(element);
         return run;
     }
 
     /// <summary>
+    /// Copies the properties of a run for a new run.
+    /// </summary>
+    /// <remarks>
+    /// A change of formatting which the change tracking recorded gets a number of its own in each copy, since Word
+    /// tells these changes apart by their numbers, see WordAnnotationIds.
+    /// </remarks>
+    private static W.RunProperties CopyOf(W.RunProperties format, WordParagraph paragraph)
+    {
+        var copy = (W.RunProperties)format.CloneNode(true);
+        if (copy.RunPropertiesChange is { } change)
+            change.Id = paragraph.NextAnnotationId();
+
+        return copy;
+    }
+
+    /// <summary>
     /// Appends words as a run, with tabs and line breaks as Word writes them.
     /// </summary>
-    private static void AppendWords(OpenXmlElement target, string words, W.RunProperties? format, string languageTag)
+    private static void AppendWords(OpenXmlElement target, string words, W.RunProperties? format, string languageTag, WordParagraph paragraph)
     {
         if (words.Length == 0)
             return;
 
         var run = new W.Run();
         if (format is not null)
-            run.AppendChild((W.RunProperties)format.CloneNode(true));
+            run.AppendChild(CopyOf(format, paragraph));
 
         var text = new StringBuilder();
         foreach (var character in words)
