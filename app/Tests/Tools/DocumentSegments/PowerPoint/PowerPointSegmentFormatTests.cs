@@ -92,14 +92,14 @@ public sealed class PowerPointSegmentFormatTests
     {
         var keys = (await this.format.ReadAsync(this.source, CancellationToken.None)).Select(segment => segment.Key).ToList();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Does.Contain("Mission to Mars"));
             Assert.That(keys, Does.Contain(RICH_PARAGRAPH), "Bold and a link are pairs, a line break and a field tags of their own; language and spell check make no difference.");
             Assert.That(keys, Is.SupersetOf(new[] { "Name", "Value", "Speed", "42" }), "The cells of tables are read.");
             Assert.That(keys, Does.Contain("Speak slowly."), "The notes are read.");
             Assert.That(keys, Has.None.Contains("Click"), "The layouts stay out.");
-        });
+        }
     }
 
     [Test]
@@ -109,11 +109,11 @@ public sealed class PowerPointSegmentFormatTests
 
         using var sourceDocument = PresentationDocument.Open(this.source, false);
         using var targetDocument = PresentationDocument.Open(this.target, false);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.WRITTEN));
             Assert.That(SlideOf(targetDocument).OuterXml, Is.EqualTo(SlideOf(sourceDocument).OuterXml));
-        });
+        }
     }
 
     [Test]
@@ -126,7 +126,7 @@ public sealed class PowerPointSegmentFormatTests
         var slide = SlideOf(document);
         var paragraph = slide.Descendants<A.Paragraph>().Single(candidate => candidate.Descendants<A.Field>().Any());
         var runs = paragraph.Elements<A.Run>().ToList();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(ValidationErrorsOf(sourceDocument)), "The new presentation is as valid as the source.");
             Assert.That(result.SimplifiedCount, Is.Zero);
@@ -142,7 +142,7 @@ public sealed class PowerPointSegmentFormatTests
             Assert.That(paragraph.ChildElements.Last(), Is.TypeOf<A.EndParagraphRunProperties>(), "The properties of the end of the paragraph come last.");
 
             Assert.That(document.PresentationPart!.SlideParts.Single().NotesSlidePart!.NotesSlide!.Descendants<A.Paragraph>().Single().InnerText, Is.EqualTo("SPEAK SLOWLY."));
-        });
+        }
     }
 
     [Test]
@@ -154,12 +154,12 @@ public sealed class PowerPointSegmentFormatTests
 
         using var document = PresentationDocument.Open(this.target, false);
         var paragraph = SlideOf(document).Descendants<A.Paragraph>().Single(candidate => candidate.Descendants<A.Field>().Any());
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(paragraph.ChildElements.Select(child => child.LocalName), Is.EqualTo(new[] { "r", "r", "fld", "r", "br", "r", "r", "r", "endParaRPr" }));
             Assert.That(paragraph.Elements<A.Run>().Where(run => run.RunProperties?.Bold?.Value == true).Select(run => run.Text!.Text), Is.EqualTo(new[] { "sehr" }));
             Assert.That(paragraph.Elements<A.Run>().First().RunProperties?.GetFirstChild<A.HyperlinkOnClick>(), Is.Not.Null, "The link moved to the front with its words.");
-        });
+        }
     }
 
     /// <remarks>
@@ -178,7 +178,7 @@ public sealed class PowerPointSegmentFormatTests
 
         using var sourceDocument = PresentationDocument.Open(this.source, false);
         using var targetDocument = PresentationDocument.Open(this.target, false);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(targetDocument), Is.EqualTo(ValidationErrorsOf(sourceDocument)), "The new presentation is as valid as the source.");
             foreach (var (sourceRoot, targetRoot) in RootsOf(sourceDocument).Zip(RootsOf(targetDocument)))
@@ -186,7 +186,7 @@ public sealed class PowerPointSegmentFormatTests
                 Assert.That(StructureOf(targetRoot), Is.EqualTo(StructureOf(sourceRoot)), $"Every element of {sourceRoot.LocalName} besides the runs stays, in its order.");
                 Assert.That(FormattedTextOf(targetRoot), Is.EqualTo(FormattedTextOf(sourceRoot)), $"Every word of {sourceRoot.LocalName} keeps its formatting.");
             }
-        });
+        }
     }
 
     [Test]
@@ -200,12 +200,12 @@ public sealed class PowerPointSegmentFormatTests
         using var sourceDocument = PresentationDocument.Open(this.source, false);
         using var document = PresentationDocument.Open(this.target, false);
         var paragraph = SlideOf(document).Descendants<A.Paragraph>().Single(candidate => candidate.Descendants<A.Field>().Any());
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(ValidationErrorsOf(sourceDocument)), "The new presentation is as valid as the source.");
             Assert.That(result.SimplifiedCount, Is.EqualTo(1));
             Assert.That(paragraph.ChildElements.Select(child => child.LocalName).TakeLast(3), Is.EqualTo(new[] { "br", "fld", "endParaRPr" }), "The line break and the field follow the words rather than getting lost.");
-        });
+        }
     }
 
     [Test]
@@ -235,11 +235,11 @@ public sealed class PowerPointSegmentFormatTests
 
         using var written = PresentationDocument.Open(this.target, false);
         var paragraph = SlideOf(written).Descendants<A.Paragraph>().Single(candidate => candidate.InnerText.StartsWith("TERM EXPLAINED", StringComparison.Ordinal));
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SimplifiedCount, Is.EqualTo(1), "Thirteen terms in bold are more pairs than a model keeps in place reliably.");
             Assert.That(paragraph.Elements<A.Run>().Where(run => run.RunProperties?.Bold?.Value == true), Is.Empty, "The new words get the formatting of most letters, not the one of the first word.");
-        });
+        }
     }
 
     [Test]
@@ -288,11 +288,11 @@ public sealed class PowerPointSegmentFormatTests
     {
         var result = await this.format.WriteAsync(this.source, this.target, new SegmentResults(new Dictionary<string, SegmentOutcome>()), "de-DE", NullLogger.Instance, CancellationToken.None);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.SOURCE_CHANGED));
             Assert.That(File.Exists(this.target), Is.False);
-        });
+        }
     }
 
     private async Task<SegmentResults> ResultsAsync(Func<string, string> transform)

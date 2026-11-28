@@ -65,7 +65,7 @@ public sealed class HtmlSegmentFormatTests
     {
         var keys = (await this.format.ReadAsync(this.source, CancellationToken.None)).Select(segment => segment.Key).ToList();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Does.Contain("Mission to Mars"), "The title of the page is read.");
             Assert.That(keys, Does.Contain("Why we fly to Mars"), "The description of the page is read.");
@@ -76,7 +76,7 @@ public sealed class HtmlSegmentFormatTests
             Assert.That(keys, Is.SupersetOf(new[] { "Install the tools", "Open the app", "Text of its own", "A paragraph" }));
             Assert.That(keys, Has.None.Contains("stays"), "Preformatted text and scripts stay out.");
             Assert.That(keys, Has.None.Contains("color"), "Styles stay out.");
-        });
+        }
     }
 
     [Test]
@@ -84,11 +84,11 @@ public sealed class HtmlSegmentFormatTests
     {
         var result = await this.format.WriteAsync(this.source, this.target, await this.ResultsAsync(key => key), string.Empty, NullLogger.Instance, CancellationToken.None);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.WRITTEN));
             Assert.That(File.ReadAllText(this.target), Is.EqualTo(PAGE));
-        });
+        }
     }
 
     [Test]
@@ -97,7 +97,7 @@ public sealed class HtmlSegmentFormatTests
         var result = await this.format.WriteAsync(this.source, this.target, await this.ResultsAsync(key => key.ToUpperInvariant()), "de-DE", NullLogger.Instance, CancellationToken.None);
         var written = File.ReadAllText(this.target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SimplifiedCount, Is.Zero);
             Assert.That(written, Does.Contain("<html lang=\"de-DE\">"), "The page names its new language.");
@@ -111,7 +111,7 @@ public sealed class HtmlSegmentFormatTests
             Assert.That(written, Does.Contain("<div>TEXT OF ITS OWN<p>A PARAGRAPH</p></div>"));
             Assert.That(written, Does.Contain("<pre>preformatted stays</pre>"));
             Assert.That(written, Does.Contain("<script>var greeting = \"script stays\";</script>"));
-        });
+        }
     }
 
     [Test]
@@ -128,11 +128,11 @@ public sealed class HtmlSegmentFormatTests
         await this.format.WriteAsync(this.source, this.target, results, string.Empty, NullLogger.Instance, CancellationToken.None);
         var written = File.ReadAllText(this.target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(written, Does.Contain("<h1>Erste &lt;Schritte&gt; &amp; mehr</h1>"));
             Assert.That(written, Does.Contain("alt=\"Der &quot;rote&quot; Planet\""));
-        });
+        }
     }
 
     [Test]
@@ -150,11 +150,11 @@ public sealed class HtmlSegmentFormatTests
     {
         var result = await this.format.WriteAsync(this.source, this.target, new SegmentResults(new Dictionary<string, SegmentOutcome>()), "de-DE", NullLogger.Instance, CancellationToken.None);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.SOURCE_CHANGED));
             Assert.That(File.Exists(this.target), Is.False);
-        });
+        }
     }
 
     [Test]
@@ -166,11 +166,11 @@ public sealed class HtmlSegmentFormatTests
         await this.format.WriteAsync(this.source, this.target, results, string.Empty, NullLogger.Instance, CancellationToken.None);
         var written = await File.ReadAllTextAsync(this.target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(written, Does.Contain("<img src=mars.png alt=\"Der rote Planet\">"));
             Assert.That(HtmlSegmentReader.Parse(written).DocumentNode.Descendants("img").Single().GetAttributeValue("alt", string.Empty), Is.EqualTo("Der rote Planet"), "The new words stay one value.");
-        });
+        }
     }
 
     [Test]
@@ -196,11 +196,11 @@ public sealed class HtmlSegmentFormatTests
         await this.format.WriteAsync(this.source, this.target, await this.ResultsAsync(key => key.ToUpperInvariant()), string.Empty, NullLogger.Instance, CancellationToken.None);
         var written = await File.ReadAllTextAsync(this.target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Is.EqualTo(new[] { "Intro text.", "Outro text." }), "A block nested too deep, and a run with words nested too deep, stay as they are.");
             Assert.That(written, Is.EqualTo(page.Replace("Intro text.", "INTRO TEXT.").Replace("Outro text.", "OUTRO TEXT.")));
-        });
+        }
     }
 
     [Test]
@@ -234,11 +234,11 @@ public sealed class HtmlSegmentFormatTests
         var bytes = await File.ReadAllBytesAsync(this.target);
         var written = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true).GetString(bytes, 3, bytes.Length - 3);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(bytes.Take(3), Is.EqualTo(new byte[] { 0xEF, 0xBB, 0xBF }), "The byte order mark stays.");
             Assert.That(written, Is.EqualTo($"<p>{WORDS} ✓</p>\r\n<p>Second line. ✓</p>\r\n"), "The line endings stay, and every character comes back as it was.");
-        });
+        }
     }
 
     /// <summary>

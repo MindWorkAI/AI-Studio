@@ -46,7 +46,7 @@ public sealed class WordSegmentFormatTests
     {
         var keys = (await this.format.ReadAsync(this.source, CancellationToken.None)).Select(segment => segment.Key).ToList();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Does.Contain("Getting started"));
             Assert.That(keys, Does.Contain(LINK_PARAGRAPH), "A link is a pair, a tab a tag of its own.");
@@ -58,7 +58,7 @@ public sealed class WordSegmentFormatTests
             Assert.That(keys, Does.Contain("Page footer"), "Footers are read.");
             Assert.That(keys, Does.Contain("<1/> A note."), "Footnotes are read, without their separators.");
             Assert.That(keys, Does.Contain("<1/> An endnote."), "Endnotes are read, without their separators.");
-        });
+        }
     }
 
     [Test]
@@ -68,11 +68,11 @@ public sealed class WordSegmentFormatTests
 
         using var sourceDocument = WordprocessingDocument.Open(this.source, false);
         using var targetDocument = WordprocessingDocument.Open(this.target, false);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.WRITTEN));
             Assert.That(BodyOf(targetDocument).OuterXml, Is.EqualTo(BodyOf(sourceDocument).OuterXml));
-        });
+        }
     }
 
     [Test]
@@ -84,7 +84,7 @@ public sealed class WordSegmentFormatTests
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraphs = BodyOf(document).Elements<W.Paragraph>().ToList();
         var link = paragraphs[1].Descendants<W.Hyperlink>().SingleOrDefault();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(TestWordDocument.ValidationErrorsOf(document), Is.EqualTo(TestWordDocument.ValidationErrorsOf(sourceDocument)), "The new document is as valid as the source.");
             Assert.That(result.SimplifiedCount, Is.Zero, "Every paragraph keeps its inline structure and formatting.");
@@ -114,7 +114,7 @@ public sealed class WordSegmentFormatTests
             Assert.That(document.MainDocumentPart.FootnotesPart!.Footnotes!.Elements<W.Footnote>().Last().InnerText, Is.EqualTo(" A NOTE."));
             Assert.That(document.MainDocumentPart.EndnotesPart!.Endnotes!.Elements<W.Endnote>().Last().InnerText, Is.EqualTo(" AN ENDNOTE."));
             Assert.That(link?.Descendants<W.Languages>().SingleOrDefault()?.Val?.Value, Is.EqualTo("de-DE"), "New words carry their language.");
-        });
+        }
     }
 
     [Test]
@@ -126,13 +126,13 @@ public sealed class WordSegmentFormatTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraph = BodyOf(document).Elements<W.Paragraph>().ElementAt(1);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SimplifiedCount, Is.EqualTo(1));
             Assert.That(paragraph.InnerText, Is.EqualTo("Lies zuerst das Handbuch. Fertig"));
             Assert.That(paragraph.Descendants<W.Hyperlink>(), Is.Empty, "A link whose tags the model dropped goes.");
             Assert.That(paragraph.Elements<W.Run>().Last().GetFirstChild<W.TabChar>(), Is.Not.Null, "The tab follows the words rather than getting lost.");
-        });
+        }
     }
 
     /// <remarks>
@@ -151,7 +151,7 @@ public sealed class WordSegmentFormatTests
 
         using var sourceDocument = WordprocessingDocument.Open(this.source, false);
         using var targetDocument = WordprocessingDocument.Open(this.target, false);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(targetDocument), Is.EqualTo(ValidationErrorsOf(sourceDocument)), "The new document is as valid as the source.");
             foreach (var (sourceRoot, targetRoot) in RootsOf(sourceDocument).Zip(RootsOf(targetDocument)))
@@ -159,7 +159,7 @@ public sealed class WordSegmentFormatTests
                 Assert.That(StructureOf(targetRoot), Is.EqualTo(StructureOf(sourceRoot)), $"Every element of {sourceRoot.LocalName} besides the runs stays, in its order.");
                 Assert.That(FormattedTextOf(targetRoot), Is.EqualTo(FormattedTextOf(sourceRoot)), $"Every word of {sourceRoot.LocalName} keeps its formatting.");
             }
-        });
+        }
     }
 
     [Test]
@@ -207,13 +207,13 @@ public sealed class WordSegmentFormatTests
         using var sourceDocument = WordprocessingDocument.Open(this.source, false);
         using var document = WordprocessingDocument.Open(this.target, false);
         var contentControls = BodyOf(document).Descendants<W.SdtRun>().ToList();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Is.EqualTo(new[] { "Name: <1>Alice</1> Choice: <2/>" }), "Words of the user are a pair, a choice is a tag of its own, and bound words stay out.");
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(ValidationErrorsOf(sourceDocument)), "The new document is as valid as the source.");
             Assert.That(contentControls.Select(contentControl => contentControl.InnerText), Is.EqualTo(new[] { "ALICE", "Yes" }));
             Assert.That(BodyOf(document).Descendants<W.SdtBlock>().Single().InnerText, Is.EqualTo("Bound text"));
-        });
+        }
     }
 
     [Test]
@@ -229,13 +229,13 @@ public sealed class WordSegmentFormatTests
 
         using var sourceDocument = WordprocessingDocument.Open(this.source, false);
         using var document = WordprocessingDocument.Open(this.target, false);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Is.EqualTo(new[] { "Keep <1/><2>new</2>" }), "Deleted words are no words of the paragraph any more.");
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(ValidationErrorsOf(sourceDocument)), "The new document is as valid as the source.");
             Assert.That(BodyOf(document).Descendants<W.DeletedRun>().Single().InnerText, Is.EqualTo("gone"));
             Assert.That(BodyOf(document).Descendants<W.InsertedRun>().Single().InnerText, Is.EqualTo("NEW"));
-        });
+        }
     }
 
     [Test]
@@ -256,7 +256,7 @@ public sealed class WordSegmentFormatTests
         using var sourceDocument = WordprocessingDocument.Open(this.source, false);
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraphs = BodyOf(document).Elements<W.Paragraph>().ToList();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Is.EqualTo(new[] { "Introduction", "Methods" }), "The parts of a field which goes on in another paragraph are no tags, so the model cannot move them among the words.");
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(ValidationErrorsOf(sourceDocument)), "The new document is as valid as the source.");
@@ -264,7 +264,7 @@ public sealed class WordSegmentFormatTests
             Assert.That(BodyOf(document).InnerText, Is.EqualTo(" TOC \\o \"1-3\" INTRODUCTIONMETHODS"));
             Assert.That(paragraphs[0].Elements<W.Run>().First().GetFirstChild<W.FieldChar>()?.FieldCharType?.Value, Is.EqualTo(W.FieldCharValues.Begin), "The start stays at the start of its paragraph.");
             Assert.That(paragraphs[1].Elements<W.Run>().Last().GetFirstChild<W.FieldChar>()?.FieldCharType?.Value, Is.EqualTo(W.FieldCharValues.End), "The end stays at the end of its paragraph.");
-        });
+        }
     }
 
     [Test]
@@ -284,13 +284,13 @@ public sealed class WordSegmentFormatTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraphs = BodyOf(document).Elements<W.Paragraph>().ToList();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(paragraphs[0].Elements<W.Run>().First().InnerText, Is.EqualTo("CONTENTS: INTRODUCTION"), "The words come first, so an update never deletes them.");
             Assert.That(paragraphs[0].Elements<W.Run>().Last().GetFirstChild<W.FieldChar>()?.FieldCharType?.Value, Is.EqualTo(W.FieldCharValues.Separate));
             Assert.That(paragraphs[1].Elements<W.Run>().First().GetFirstChild<W.FieldChar>()?.FieldCharType?.Value, Is.EqualTo(W.FieldCharValues.End), "The words follow the end, so an update never deletes them.");
             Assert.That(paragraphs[1].InnerText, Is.EqualTo("METHODS CHAPTER 1"));
-        });
+        }
     }
 
     [Test]
@@ -302,12 +302,12 @@ public sealed class WordSegmentFormatTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraph = BodyOf(document).Elements<W.Paragraph>().ElementAt(1);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SimplifiedCount, Is.EqualTo(1));
             Assert.That(paragraph.InnerText, Is.EqualTo("Lies zuerst das Handbuch. Fertig"), "The words stay, without tags.");
             Assert.That(paragraph.Elements<W.Run>().Last().GetFirstChild<W.TabChar>(), Is.Not.Null, "The tab follows the words rather than getting lost.");
-        });
+        }
     }
 
     [Test]
@@ -315,11 +315,11 @@ public sealed class WordSegmentFormatTests
     {
         var result = await this.format.WriteAsync(this.source, this.target, new SegmentResults(new Dictionary<string, SegmentOutcome>()), "de-DE", NullLogger.Instance, CancellationToken.None);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.SOURCE_CHANGED));
             Assert.That(File.Exists(this.target), Is.False);
-        });
+        }
     }
 
     private async Task<SegmentResults> ResultsAsync(Func<string, string> transform)
@@ -338,12 +338,12 @@ public sealed class WordSegmentFormatTests
         using var sourceDocument = WordprocessingDocument.Open(this.source, false);
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraph = BodyOf(document).Elements<W.Paragraph>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(ValidationErrorsOf(sourceDocument)), "The new document is as valid as the source.");
             Assert.That(string.Concat(paragraph.Elements<W.Run>().SelectMany(run => run.Elements<W.Text>()).Select(text => text.Text)), Is.EqualTo("BEFORE  AFTER"));
             Assert.That(paragraph.Descendants<W.TextBoxContent>().Select(content => content.InnerText), Is.EqualTo(new[] { "INSIDE THE BOX", "INSIDE THE BOX" }), "Both copies of the text box keep their new words, which only moving the text box keeps.");
-        });
+        }
     }
 
     /// <summary>

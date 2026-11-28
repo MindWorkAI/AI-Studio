@@ -19,11 +19,11 @@ public sealed class SegmentResultsTests
             ["A failed sentence."] = SegmentOutcome.FAILED,
         });
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(results.CountOf(SegmentStatus.TRANSFORMED), Is.EqualTo(2), "A model worked on both sentences.");
             Assert.That(results.CountChanged(), Is.EqualTo(1), "A sentence returned as it was stays unchanged.");
-        });
+        }
     }
 
     [Test]

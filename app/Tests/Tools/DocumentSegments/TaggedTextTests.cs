@@ -25,14 +25,14 @@ public sealed class TaggedTextTests
         var footnote = builder.Placeholder();
         var text = builder.Words(" first.").Build();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(link, Is.EqualTo(1));
             Assert.That(footnote, Is.EqualTo(2));
             Assert.That(text.ToString(), Is.EqualTo("Read the <1>manual</1><2/> first."));
             Assert.That(text.PlainText, Is.EqualTo("Read the manual first."));
             Assert.That(text.HasTags, Is.True);
-        });
+        }
     }
 
     [Test]
@@ -41,12 +41,12 @@ public sealed class TaggedTextTests
         const string TEXT = "Lies <1>das <2>Handbuch</2></1> zuerst.<3/>";
 
         Assert.That(TaggedText.TryRead(TEXT, out var text, out var issue), Is.True, issue);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(text!.ToString(), Is.EqualTo(TEXT));
             Assert.That(text.Tokens.Count(token => token.Kind is TaggedTokenKind.OPEN), Is.EqualTo(2));
             Assert.That(text.Tokens.Count(token => token.Kind is TaggedTokenKind.PLACEHOLDER), Is.EqualTo(1));
-        });
+        }
     }
 
     [TestCase("x < y and y > z")]
@@ -60,12 +60,12 @@ public sealed class TaggedTextTests
     public void WhatOnlyLooksLikeATagStaysWords(string value)
     {
         Assert.That(TaggedText.TryRead(value, out var text, out var issue), Is.True, issue);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(text!.HasTags, Is.False);
             Assert.That(text.PlainText, Is.EqualTo(value));
             Assert.That(TaggedText.ContainsTagLikeText(value), Is.False);
-        });
+        }
     }
 
     [Test]
@@ -73,12 +73,12 @@ public sealed class TaggedTextTests
     {
         var text = Read("Lies <1 >das Handbuch</1 > zuerst.<2  />");
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(text.ToString(), Is.EqualTo("Lies <1>das Handbuch</1> zuerst.<2/>"), "Models used to XML write tags so.");
             Assert.That(TaggedText.ContainsTagLikeText("Press <1 /> to continue."), Is.True);
             Assert.That(TaggedText.RemoveTags("<1 >Ein</1 > Link<2 />"), Is.EqualTo("Ein Link"));
-        });
+        }
     }
 
     [TestCase("<1>open", "never closed")]
@@ -88,12 +88,12 @@ public sealed class TaggedTextTests
     [TestCase("<1/> and <1/>", "more than one tag")]
     public void TagsWhichDoNotFitTogetherAreNamed(string value, string expectedIssue)
     {
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(TaggedText.TryRead(value, out var text, out var issue), Is.False);
             Assert.That(text, Is.Null);
             Assert.That(issue, Does.Contain(expectedIssue));
-        });
+        }
     }
 
     [Test]
@@ -111,13 +111,13 @@ public sealed class TaggedTextTests
         var source = Read("Click <1>here</1>.<2/>");
         var translation = Read("Klicken Sie hier.<3/>");
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(translation.HasSameTagsAs(source, out var issue), Is.False);
             Assert.That(issue, Does.Contain("<1>…</1> is missing"));
             Assert.That(issue, Does.Contain("<2/> is missing"));
             Assert.That(issue, Does.Contain("<3/> does not belong"));
-        });
+        }
     }
 
     [Test]
@@ -126,11 +126,11 @@ public sealed class TaggedTextTests
         var source = Read("<1>See <2>the manual</2></1>.");
         var translation = Read("<1>Siehe</1> <2>das Handbuch</2>.");
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(translation.HasSameTagsAs(source, out var issue), Is.False);
             Assert.That(issue, Does.Contain("<2>…</2> must stay inside the pair <1>…</1>"));
-        });
+        }
     }
 
     [Test]
@@ -160,11 +160,11 @@ public sealed class TaggedTextTests
     [Test]
     public void WordsWhichReadAsATagAreFound()
     {
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(TaggedText.ContainsTagLikeText("Press <1> to continue."), Is.True);
             Assert.That(TaggedText.ContainsTagLikeText("Use <br/> for a break."), Is.False);
-        });
+        }
     }
 
     [Test]
@@ -177,21 +177,21 @@ public sealed class TaggedTextTests
         apart.Placeholder();
         apart.Words("> to continue.");
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(merged.HasTagLikeWords, Is.True, "Words from two parts of the source meet in the segment.");
             Assert.That(apart.Build().HasTagLikeWords, Is.False, "A tag between the words keeps them apart.");
-        });
+        }
     }
 
     [Test]
     public void LettersAreWhatAModelWorksOn()
     {
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(Read("2026 – 42 %<1/>").HasLetters, Is.False, "Numbers and signs stay as they are.");
             Assert.That(Read("<1>日本語</1>").HasLetters, Is.True, "Letters of any script count.");
-        });
+        }
     }
 
     private static TaggedText Read(string value)

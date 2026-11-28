@@ -59,7 +59,7 @@ public sealed class MarkdownSegmentFormatTests
     {
         var keys = MarkdownSegmentFormat.SegmentsOf(DOCUMENT).Select(segment => segment.Segment.Key).ToList();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Does.Contain("Getting started"));
             Assert.That(keys, Does.Contain("Read the <1>manual</1> first. Then run <2/> and <3>check</3> the output."), "Links and emphasis become pairs, code a tag of its own, and the soft line break a space.");
@@ -72,7 +72,7 @@ public sealed class MarkdownSegmentFormatTests
             Assert.That(keys, Has.None.Contains("title"), "The front matter stays out.");
             Assert.That(keys, Has.None.Contains("code stays"), "Code blocks stay out.");
             Assert.That(keys, Has.None.Contains("HTML stays"), "HTML blocks stay out.");
-        });
+        }
     }
 
     [Test]
@@ -83,11 +83,11 @@ public sealed class MarkdownSegmentFormatTests
 
         var result = await this.format.WriteAsync(source, target, await this.ResultsAsync(source, text => text), string.Empty, NullLogger.Instance, CancellationToken.None);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.WRITTEN));
             Assert.That(File.ReadAllText(target), Is.EqualTo(DOCUMENT));
-        });
+        }
     }
 
     [Test]
@@ -99,7 +99,7 @@ public sealed class MarkdownSegmentFormatTests
         var result = await this.format.WriteAsync(source, target, await this.ResultsAsync(source, text => text.ToUpperInvariant()), "de-DE", NullLogger.Instance, CancellationToken.None);
         var written = File.ReadAllText(target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SimplifiedCount, Is.Zero);
             Assert.That(written, Does.StartWith("---\ntitle: Hello\n---"), "The front matter stays as it is.");
@@ -113,7 +113,7 @@ public sealed class MarkdownSegmentFormatTests
             Assert.That(written, Does.Contain("echo \"code stays\""));
             Assert.That(written, Does.Contain("<div>HTML stays</div>"));
             Assert.That(written, Does.EndWith("LINE ONE\\\nLINE TWO"), "The hard line break stays with its backslash.");
-        });
+        }
     }
 
     [Test]
@@ -129,11 +129,11 @@ public sealed class MarkdownSegmentFormatTests
 
         var result = await this.format.WriteAsync(source, target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SimplifiedCount, Is.EqualTo(1));
             Assert.That(File.ReadAllText(target), Is.EqualTo("Führe es aus und prüfe die Ausgabe. `dotnet build`"), "The code the model dropped follows the words rather than getting lost.");
-        });
+        }
     }
 
     [Test]
@@ -144,11 +144,11 @@ public sealed class MarkdownSegmentFormatTests
 
         var result = await this.format.WriteAsync(source, target, new SegmentResults(new Dictionary<string, SegmentOutcome>()), "de-DE", NullLogger.Instance, CancellationToken.None);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.SOURCE_CHANGED));
             Assert.That(File.Exists(target), Is.False);
-        });
+        }
     }
 
     [Test]
@@ -162,11 +162,11 @@ public sealed class MarkdownSegmentFormatTests
         await this.format.WriteAsync(source, target, await this.ResultsAsync(source, text => text.ToUpperInvariant()), "de-DE", NullLogger.Instance, CancellationToken.None);
         var bytes = await File.ReadAllBytesAsync(target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(bytes.Take(3), Is.EqualTo(new byte[] { 0xEF, 0xBB, 0xBF }), "The byte order mark stays.");
             Assert.That(Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3), Is.EqualTo("# TITLE\r\n\r\nSOME TEXT MORE TEXT.\r\n"));
-        });
+        }
     }
 
     [Test]
@@ -186,12 +186,12 @@ public sealed class MarkdownSegmentFormatTests
         await this.format.WriteAsync(source, target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
         var written = await File.ReadAllTextAsync(target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(written, Does.StartWith("1\\. Januar ist ein Feiertag."), "Words at the start of a line which read as a list get an escape.");
             Assert.That(written, Does.Contain("| x \\| y | 5 \\* 3 \\[Beispiel\\] |"), "Characters of markup get an escape, a | in a cell above all.");
             Assert.That(MarkdownSegmentFormat.SegmentsOf(written).Select(segment => segment.Segment.Key), Is.EqualTo(new[] { "1. Januar ist ein Feiertag.", "Term", "Meaning", "x | y", "5 * 3 [Beispiel]" }), "The new words stay words: no list, no further column, no link.");
-        });
+        }
     }
 
     [Test]
@@ -216,11 +216,11 @@ public sealed class MarkdownSegmentFormatTests
         await this.format.WriteAsync(source, target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
         var written = await File.ReadAllTextAsync(target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(written, Does.StartWith("Siehe [die Bibliothek][Markdig] und die [Anleitung][guide] oder das [Handbuch][docs]."), "New words would name no definition, so the label of the source does.");
             Assert.That(MarkdownSegmentFormat.SegmentsOf(written).Select(segment => segment.Segment.Key), Is.EqualTo(new[] { "Siehe <1>die Bibliothek</1> und die <2>Anleitung</2> oder das <3>Handbuch</3>." }), "All three stay links.");
-        });
+        }
     }
 
     [Test]
@@ -252,11 +252,11 @@ public sealed class MarkdownSegmentFormatTests
         await this.format.WriteAsync(source, target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
         var written = await File.ReadAllTextAsync(target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(written, Is.EqualTo("Einige **fette** Wörter.\n"), "Markdown shows no emphasis whose markup touches white space on its inner side.");
             Assert.That(MarkdownSegmentFormat.SegmentsOf(written).Single().Segment.Key, Is.EqualTo("Einige <1>fette</1> Wörter."));
-        });
+        }
     }
 
     [Test]

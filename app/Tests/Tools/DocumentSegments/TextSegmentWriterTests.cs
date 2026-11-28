@@ -17,11 +17,11 @@ public sealed class TextSegmentWriterTests
 
         var result = TextSegmentWriter.Apply(SOURCE, segments, Upper(segments), words => words, out var text);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.WRITTEN));
             Assert.That(text, Is.EqualTo("HELLO WORLD"));
-        });
+        }
     }
 
     [Test]

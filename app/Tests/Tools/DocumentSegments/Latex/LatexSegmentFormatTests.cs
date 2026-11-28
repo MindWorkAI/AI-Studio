@@ -84,7 +84,7 @@ public sealed class LatexSegmentFormatTests
     {
         var keys = await this.KeysAsync();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Does.Contain("Mission to Mars"), "The title in the preamble is read.");
             Assert.That(keys, Does.Contain("Getting started"));
@@ -100,7 +100,7 @@ public sealed class LatexSegmentFormatTests
             Assert.That(keys, Has.None.Contains("stays"), "Verbatim text, formulas, and comments stay out.");
             Assert.That(keys, Has.None.Contains("htbp"));
             Assert.That(keys, Has.None.Contains("mars.png"));
-        });
+        }
     }
 
     [Test]
@@ -108,11 +108,11 @@ public sealed class LatexSegmentFormatTests
     {
         var result = await this.format.WriteAsync(this.source, this.target, await this.ResultsAsync(key => key), string.Empty, NullLogger.Instance, CancellationToken.None);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.WRITTEN));
             Assert.That(File.ReadAllText(this.target), Is.EqualTo(DOCUMENT));
-        });
+        }
     }
 
     [Test]
@@ -121,7 +121,7 @@ public sealed class LatexSegmentFormatTests
         var result = await this.format.WriteAsync(this.source, this.target, await this.ResultsAsync(key => key.ToUpperInvariant()), "de-DE", NullLogger.Instance, CancellationToken.None);
         var written = File.ReadAllText(this.target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SimplifiedCount, Is.Zero);
             Assert.That(written, Does.Contain(@"\usepackage[ngerman]{babel}"), "The language settings stay as they are.");
@@ -139,7 +139,7 @@ public sealed class LatexSegmentFormatTests
             Assert.That(written, Does.Contain("verbatim stays"));
             Assert.That(written, Does.Contain(@"\text{ equation stays}"));
             Assert.That(written, Does.Contain(@"MÜLLER WROTE {\bfseries BOLD WORDS} ON \today{}."), "A command before new words gets an empty group, which keeps them apart.");
-        });
+        }
     }
 
     [Test]
@@ -159,7 +159,7 @@ public sealed class LatexSegmentFormatTests
         var result = await this.format.WriteAsync(this.source, this.target, results, string.Empty, NullLogger.Instance, CancellationToken.None);
         var written = File.ReadAllText(this.target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SimplifiedCount, Is.Zero);
             Assert.That(written, Does.Contain(@"\section{Kosten: 50 \% \& \$5 für \#1\_a \{x\} \^{} \textasciitilde{} \textbackslash{} fertig}"));
@@ -167,7 +167,7 @@ public sealed class LatexSegmentFormatTests
             Assert.That(written, Does.Contain(@"{[}Name] & Value \\"), "A bracket at the start of a cell would be taken for an optional argument of the line break before it.");
             Assert.That(written, Does.Contain(@"\item Installiere  die \textbf{Werkzeuge}"), "A blank line would end the item.");
             Assert.That(written, Does.Contain(@"\today{}schrieb Müller {\bfseries fette Wörter}."), "Letters right after a command would become part of its name.");
-        });
+        }
     }
 
     [Test]
@@ -201,12 +201,12 @@ public sealed class LatexSegmentFormatTests
         await this.format.WriteAsync(this.source, this.target, await this.ResultsAsync(key => key.ToUpperInvariant()), string.Empty, NullLogger.Instance, CancellationToken.None);
         var written = File.ReadAllText(this.target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Is.EqualTo(new[] { "Results", "First <1>point</1>" }));
             Assert.That(written, Does.Contain(@"\begin{frame}{RESULTS}"));
             Assert.That(written, Does.Contain(@"\item<2-> FIRST \alert<3>{POINT}"));
-        });
+        }
     }
 
     [Test]
@@ -214,11 +214,11 @@ public sealed class LatexSegmentFormatTests
     {
         var result = await this.format.WriteAsync(this.source, this.target, new SegmentResults(new Dictionary<string, SegmentOutcome>()), "de-DE", NullLogger.Instance, CancellationToken.None);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.SOURCE_CHANGED));
             Assert.That(File.Exists(this.target), Is.False);
-        });
+        }
     }
 
     [Test]
@@ -228,11 +228,11 @@ public sealed class LatexSegmentFormatTests
 
         var keys = await this.KeysAsync();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Does.Contain("The next paragraph."), "The paragraphs after the broken one are read as usual.");
             Assert.That(keys, Has.None.Contains("broken"), "The broken paragraph stays as it is.");
-        });
+        }
     }
 
     [Test]
@@ -277,11 +277,11 @@ public sealed class LatexSegmentFormatTests
 
         var keys = await this.KeysAsync();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Does.Contain("After the examples."), "Neither the verbatim environment nor \\verb ends the body.");
             Assert.That(keys, Has.None.Contains("Ignored"), "What follows the real end stays out.");
-        });
+        }
     }
 
     [Test]
@@ -295,11 +295,11 @@ public sealed class LatexSegmentFormatTests
         await this.format.WriteAsync(this.source, this.target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
         var written = await File.ReadAllTextAsync(this.target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(key, Does.Contain("<1>Some details.<2/></1>"), "The label is a tag of its own within the footnote.");
             Assert.That(written, Does.Contain("\\label{fn:details}"), "The target of the reference stays, so that \\ref finds it.");
-        });
+        }
     }
 
     [Test]
@@ -322,13 +322,13 @@ public sealed class LatexSegmentFormatTests
         await this.format.WriteAsync(this.source, this.target, await this.ResultsAsync(key => key == "42<1/> km" ? "42<1/>KM" : key.ToUpperInvariant()), string.Empty, NullLogger.Instance, CancellationToken.None);
         var written = await File.ReadAllTextAsync(this.target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Is.EqualTo(new[] { "Name", "Value", "<1>Total</1>", "Speed", "42<1/> km" }), "The end of the head of a long table ends a row, like \\\\.");
             Assert.That(written, Does.Contain("\\endhead\n\\multicolumn{2}{c}{TOTAL} \\\\"), "\\multicolumn has to come first in its cell.");
             Assert.That(written, Does.Contain("42\\hfill KM"), "A space ends a command of layout, which an empty group would turn into the content of a cell.");
             Assert.That(written, Does.Not.Contain("{}"));
-        });
+        }
     }
 
     [Test]
@@ -341,11 +341,11 @@ public sealed class LatexSegmentFormatTests
         await this.format.WriteAsync(this.source, this.target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
         var written = await File.ReadAllTextAsync(this.target);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(key, Is.EqualTo("First line<1/> second line."));
             Assert.That(written, Does.Contain("Erste Zeile\\\\ {[}Anm.] zweite Zeile."), "\\\\ skips the spaces after it and would take the bracket for its optional argument.");
-        });
+        }
     }
 
     [Test]

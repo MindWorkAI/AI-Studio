@@ -55,7 +55,7 @@ public sealed class WordInlineFormattingTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraph = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SimplifiedCount, Is.Zero);
             Assert.That(paragraph.InnerText, Is.EqualTo("Wichtig ist es sehr, und verlinkt auch."));
@@ -63,7 +63,7 @@ public sealed class WordInlineFormattingTests
             Assert.That(TextsWhere(paragraph, run => run.RunProperties?.Italic is not null), Is.EqualTo(new[] { "Wichtig" }));
             Assert.That(paragraph.Elements<W.Hyperlink>().Select(link => link.InnerText), Is.EqualTo(new[] { "verlinkt" }));
             Assert.That(TextsWhere(paragraph, run => run.RunProperties?.Bold is null && run.RunProperties?.Italic is null), Is.EqualTo(new[] { " ist es ", ", und ", " auch." }), "The words around keep the most common formatting.");
-        });
+        }
     }
 
     [Test]
@@ -75,13 +75,13 @@ public sealed class WordInlineFormattingTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraph = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SimplifiedCount, Is.EqualTo(1));
             Assert.That(paragraph.InnerText, Is.EqualTo("Das ist sehr wichtig und verlinkter Text."));
             Assert.That(TextsWhere(paragraph, run => run.RunProperties?.Bold is not null), Is.Empty);
             Assert.That(TextsWhere(paragraph, run => run.RunProperties?.Italic is not null), Is.EqualTo(new[] { "wichtig" }));
-        });
+        }
     }
 
     [Test]
@@ -110,11 +110,11 @@ public sealed class WordInlineFormattingTests
         var keys = await this.KeysAsync();
         var result = await this.WriteAsync(key, key.ToUpperInvariant());
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(keys, Is.EqualTo(new[] { key }), "Thirteen words in bold are more pairs than a model keeps in place reliably.");
             Assert.That(result.SimplifiedCount, Is.EqualTo(1), "The paragraph keeps one formatting and counts as simplified.");
-        });
+        }
     }
 
     [Test]
@@ -129,12 +129,12 @@ public sealed class WordInlineFormattingTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraph = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SimplifiedCount, Is.EqualTo(1));
             Assert.That(paragraph.InnerText, Is.EqualTo(key.ToUpperInvariant()));
             Assert.That(TextsWhere(paragraph, run => run.RunProperties?.Bold is not null), Is.Empty, "The new words get the formatting of most letters, not the one of the first word.");
-        });
+        }
     }
 
     [Test]
@@ -149,14 +149,14 @@ public sealed class WordInlineFormattingTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraph = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(key, Is.EqualTo("<1/> text <2>inserted</2>"));
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(this.SourceValidationErrors()), "The new document is as valid as the source.");
             Assert.That(result.SimplifiedCount, Is.Zero, "Nothing got lost, the link only moved next to the insertion.");
             Assert.That(paragraph.ChildElements.Select(child => child.LocalName), Is.EqualTo(new[] { "r", "ins", "hyperlink", "ins" }), "The insertion goes on behind the link.");
             Assert.That(paragraph.Elements<W.InsertedRun>().Select(insertion => insertion.InnerText), Is.EqualTo(new[] { "eingefügt ", "und mehr" }));
-        });
+        }
     }
 
     [Test]
@@ -170,14 +170,14 @@ public sealed class WordInlineFormattingTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraph = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(key, Is.EqualTo("See <1><2>link</2></1>"));
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(this.SourceValidationErrors()), "The new document is as valid as the source.");
             Assert.That(result.SimplifiedCount, Is.EqualTo(1));
             Assert.That(paragraph.InnerText, Is.EqualTo("Siehe Link"), "Words beat structure.");
             Assert.That(paragraph.Descendants<W.InsertedRun>().Single().InnerText, Is.EqualTo("Link"));
-        });
+        }
     }
 
     [Test]
@@ -190,14 +190,14 @@ public sealed class WordInlineFormattingTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var field = document.MainDocumentPart!.Document!.Body!.Descendants<W.SimpleField>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(key, Is.EqualTo("See <1>Figure 1</1>."));
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(this.SourceValidationErrors()), "The new document is as valid as the source.");
             Assert.That(result.SimplifiedCount, Is.Zero);
             Assert.That(field.InnerText, Is.EqualTo("Abbildung 1"));
             Assert.That(field.Instruction?.Value, Is.EqualTo(" REF _Ref1 \\h "), "The field keeps its instruction.");
-        });
+        }
     }
 
     [Test]
@@ -221,12 +221,12 @@ public sealed class WordInlineFormattingTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraph = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(key, Is.EqualTo("See <1>Figure<2/>1</1> for details.<3/>"));
             Assert.That(result.SimplifiedCount, Is.Zero, "Nothing got lost, the reference only moved behind the field.");
             Assert.That(OutlineOf(paragraph), Is.EqualTo(new[] { "Siehe ", "begin", "separate", "Abbildung", "tab", "1", "end", "footnote", " für Details." }), "The tab lay in the result in the source, so it stays there.");
-        });
+        }
     }
 
     [Test]
@@ -239,13 +239,13 @@ public sealed class WordInlineFormattingTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var field = document.MainDocumentPart!.Document!.Body!.Descendants<W.SimpleField>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(key, Is.EqualTo("See <1>Figure 1</1> for details.<2/>"));
             Assert.That(field.InnerText, Is.EqualTo("Abbildung 1"));
             Assert.That(field.Descendants<W.FootnoteReference>(), Is.Empty, "An update of the field would delete the reference.");
             Assert.That(field.NextSibling()?.Descendants<W.FootnoteReference>().Count(), Is.EqualTo(1), "The reference follows the field right away.");
-        });
+        }
     }
 
     [Test]
@@ -270,13 +270,13 @@ public sealed class WordInlineFormattingTests
             .Concat(paragraph.Descendants<W.DeletedRun>().Select(deletion => deletion.Id?.Value))
             .ToList();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(key, Is.EqualTo("Bold words<1/><2>inserted</2><3/>"));
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(this.SourceValidationErrors()), "The new document is as valid as the source.");
             Assert.That(ids, Has.Count.EqualTo(5), "Two runs with the change of formatting, two parts of the insertion, and the deletion.");
             Assert.That(ids, Is.Unique, "Word tells the changes apart by their numbers, also from the deletion which was out of the document while the paragraph was written.");
-        });
+        }
     }
 
     [Test]
@@ -290,13 +290,13 @@ public sealed class WordInlineFormattingTests
 
         using var document = WordprocessingDocument.Open(this.target, false);
         var written = document.MainDocumentPart!.Document!.Body!.Descendants<W.CustomXmlRun>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(key, Is.EqualTo("<1>Alice</1> wrote this."), "The properties of custom XML are no tag of their own.");
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(this.SourceValidationErrors()), "The new document is as valid as the source.");
             Assert.That(written.Elements<W.CustomXmlProperties>().Count(), Is.EqualTo(1));
             Assert.That(written.FirstChild, Is.InstanceOf<W.CustomXmlProperties>(), "The properties come first, as the schema demands.");
-        });
+        }
     }
 
     [Test]
@@ -320,13 +320,13 @@ public sealed class WordInlineFormattingTests
         using var document = WordprocessingDocument.Open(this.target, false);
         var paragraph = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Single();
         var enclosed = paragraph.ChildElements.SkipWhile(child => child is not W.BookmarkStart).Skip(1).TakeWhile(child => child is not W.BookmarkEnd);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(key, Is.EqualTo("<1>Figure <2>1</2></1>: Overview of the system"));
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(this.SourceValidationErrors()), "The new document is as valid as the source.");
             Assert.That(result.SimplifiedCount, Is.Zero);
             Assert.That(string.Concat(enclosed.SelectMany(child => child.Descendants<W.Text>()).Select(text => text.Text)), Is.EqualTo("Abbildung 1"), "A cross reference shows the new label and number, not the whole caption.");
-        });
+        }
     }
 
     [Test]
@@ -367,12 +367,12 @@ public sealed class WordInlineFormattingTests
         await this.WriteAsync(key, key.ToUpperInvariant());
 
         using var document = WordprocessingDocument.Open(this.target, false);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(key, Is.EqualTo("<1>one two</1> three"), "Pairs have to nest, so the second bookmark widens to the paragraph.");
             Assert.That(ValidationErrorsOf(document), Is.EqualTo(this.SourceValidationErrors()), "The new document is as valid as the source.");
             Assert.That(document.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("ONE TWO THREE"));
-        });
+        }
     }
 
     private List<string> SourceValidationErrors()
