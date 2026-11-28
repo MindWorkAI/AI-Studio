@@ -149,11 +149,16 @@ replaces the words in the source by their positions and leaves the rest byte for
 - **Words travel decoded and come back encoded.** The model gets the words as a browser shows them, entities
   decoded and white space collapsed. `HtmlSegmentReader.EncodedText` and `EncodedAttribute` encode them again,
   so new words never break the markup. The value of an attribute without quotes, e.g., `alt=Mars`, gets quotes
-  for new words, which may hold spaces.
+  around its whole new value, which may hold spaces (`TextSegment.FormatNewText`).
 - **Attributes come first.** A readable attribute may lie within the markup of a block, e.g., a picture in a
   paragraph, so the writer replaces the attributes, reads the blocks of that page again, and replaces them then.
 - **A run whose nodes leave markup in between stays as it is.** HtmlAgilityPack fixes broken markup in its
   tree, not in the source; what the tree does not cover would otherwise go to the model as words.
+- **Deep nesting costs only what lies too deep.** Thousands of elements without their end tags would exhaust the
+  stack, which ends the app. The reader follows elements down to `HtmlSegmentReader.MAX_NESTING_DEPTH`, and what
+  lies deeper stays as it is; HtmlAgilityPack refuses a page nested deeper than `MAX_PARSED_NESTING_DEPTH`. Walk the
+  elements with `HtmlSegmentReader.ElementsOf`, never with the `Descendants` of HtmlAgilityPack, whose recursion
+  follows a page as deep as it goes.
 
 ## LaTeX documents
 

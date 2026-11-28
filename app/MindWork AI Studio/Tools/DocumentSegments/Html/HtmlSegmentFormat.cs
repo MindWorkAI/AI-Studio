@@ -67,7 +67,7 @@ public sealed class HtmlSegmentFormat : TextSegmentFormat
     /// <param name="languageTag">The IETF tag of the language; empty to leave the page as it is.</param>
     private static string WithLanguage(string text, string languageTag)
     {
-        if (languageTag.Length == 0 || HtmlSegmentReader.Parse(text).DocumentNode.Descendants("html").FirstOrDefault() is not { OuterStartIndex: >= 0 } root)
+        if (languageTag.Length == 0 || HtmlSegmentReader.ElementsOf(HtmlSegmentReader.Parse(text).DocumentNode).FirstOrDefault(element => element.Name.Equals("html", StringComparison.OrdinalIgnoreCase)) is not { OuterStartIndex: >= 0 } root)
             return text;
 
         if (root.Attributes["lang"] is { ValueStartIndex: > 0, ValueLength: >= 0 } language && language.ValueStartIndex + language.ValueLength <= text.Length)

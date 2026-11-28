@@ -63,6 +63,18 @@ internal static partial class HtmlSegmentReader
     /// </summary>
     private const string HTML_WHITE_SPACE = " \t\r\n\f";
 
+    /// <summary>
+    /// How deep the reader follows elements at most; far deeper than any page needs, but shallow enough that its
+    /// recursion stays within the stack of a thread. Deeper elements stay as they are, with the run of words around them.
+    /// </summary>
+    private const int MAX_NESTING_DEPTH = 256;
+
+    /// <summary>
+    /// How deep HtmlAgilityPack reads elements at most; it refuses a page nested deeper, e.g., by thousands of elements
+    /// without their end tags, whose recursion would otherwise exhaust the stack and end the app.
+    /// </summary>
+    private const int MAX_PARSED_NESTING_DEPTH = 1024;
+
     [GeneratedRegex("[ \t\r\n\f]+")]
     private static partial Regex WhiteSpaceRegex();
 
@@ -83,7 +95,7 @@ internal static partial class HtmlSegmentReader
         if (XmlDeclarationEncodingRegex().Match(text) is { Success: true } declaration && !string.IsNullOrWhiteSpace(declaration.Groups[1].Value))
             return declaration.Groups[1].Value;
 
-        foreach (var meta in Parse(text).DocumentNode.Descendants("meta"))
+        foreach (var meta in ElementsOf(Parse(text).DocumentNode).Where(element => element.Name.Equals("meta", StringComparison.OrdinalIgnoreCase)))
         {
             var charset = meta.GetAttributeValue("charset", string.Empty);
             if (!string.IsNullOrWhiteSpace(charset))
@@ -103,12 +115,22 @@ internal static partial class HtmlSegmentReader
     /// Reads a page.
     /// </summary>
     /// <param name="text">The page.</param>
+    /// <exception cref="Exception">The page nests its elements deeper than MAX_PARSED_NESTING_DEPTH.</exception>
     public static HtmlDocument Parse(string text)
     {
-        var document = new HtmlDocument();
+        var document = new HtmlDocument { OptionMaxNestedChildNodes = MAX_PARSED_NESTING_DEPTH };
         document.LoadHtml(text);
         return document;
     }
+
+    /// <summary>
+    /// Finds the elements below a node, in the order of the page, down to MAX_NESTING_DEPTH.
+    /// </summary>
+    /// <remarks>
+    /// Use it instead of the Descendants of HtmlAgilityPack, whose recursion follows a page as deep as it goes.
+    /// </remarks>
+    /// <param name="node">The node, e.g., the document node of a page.</param>
+    public static IEnumerable<HtmlNode> ElementsOf(HtmlNode node) => ElementsOf(node, 0);
 
     /// <summary>
     /// Reads the segments of the blocks of a page, in the order of the page.
@@ -117,7 +139,7 @@ internal static partial class HtmlSegmentReader
     public static List<TextSegment> BlockSegmentsOf(string text)
     {
         var segments = new List<TextSegment>();
-        CollectBlock(Parse(text).DocumentNode, text, segments);
+        CollectBlock(Parse(text).DocumentNode, 0, text, segments);
         return segments;
     }
 
@@ -128,20 +150,7 @@ internal static partial class HtmlSegmentReader
     public static List<TextSegment> AttributeSegmentsOf(string text)
     {
         var segments = new List<TextSegment>();
-        foreach (var element in Parse(text).DocumentNode.Descendants().Where(node => node.NodeType is HtmlNodeType.Element))
-        {
-            foreach (var attribute in element.Attributes)
-            {
-                if (!IsReadable(element, attribute) || attribute.ValueLength <= 0 || attribute.ValueStartIndex < 0 || attribute.ValueStartIndex + attribute.ValueLength > text.Length)
-                    continue;
-
-                var builder = new TextSegmentBuilder();
-                builder.Words(Collapsed(text.Substring(attribute.ValueStartIndex, attribute.ValueLength)));
-                if (builder.TryBuild(attribute.ValueStartIndex, attribute.ValueStartIndex + attribute.ValueLength, attribute.QuoteType is AttributeValueQuote.None ? QuotedAttribute : null) is { } segment)
-                    segments.Add(segment);
-            }
-        }
-
+        CollectAttributes(Parse(text).DocumentNode, 0, text, segments);
         return segments;
     }
 
@@ -156,16 +165,55 @@ internal static partial class HtmlSegmentReader
     public static string EncodedAttribute(string words) => EncodedText(words).Replace("\"", "&quot;").Replace("'", "&#39;");
 
     /// <summary>
-    /// Makes words the value of an attribute which had no quotes, e.g., alt=Mars: new words with a space would end it.
+    /// Puts quotes around the new value of an attribute which had none, e.g., alt=Mars: new words with a space would end it.
     /// </summary>
-    private static string QuotedAttribute(string words) => $"\"{EncodedAttribute(words)}\"";
+    /// <param name="value">The whole new value, with its words encoded.</param>
+    private static string Quoted(string value) => $"\"{value}\"";
+
+    private static IEnumerable<HtmlNode> ElementsOf(HtmlNode node, int depth)
+    {
+        if (depth >= MAX_NESTING_DEPTH)
+            yield break;
+
+        foreach (var child in node.ChildNodes.Where(child => child.NodeType is HtmlNodeType.Element))
+        {
+            yield return child;
+            foreach (var element in ElementsOf(child, depth + 1))
+                yield return element;
+        }
+    }
+
+    /// <summary>
+    /// Collects the segments of the readable attributes of the elements below a node, in the order of the page.
+    /// </summary>
+    /// <remarks>
+    /// Nothing inside a script, a style, or a graphic is read by people, and elements deeper than MAX_NESTING_DEPTH
+    /// stay as they are.
+    /// </remarks>
+    private static void CollectAttributes(HtmlNode node, int depth, string text, List<TextSegment> segments)
+    {
+        if (depth >= MAX_NESTING_DEPTH)
+            return;
+
+        foreach (var element in node.ChildNodes.Where(child => child.NodeType is HtmlNodeType.Element && !UNREAD_ELEMENTS.Contains(child.Name)))
+        {
+            foreach (var attribute in element.Attributes)
+            {
+                if (!IsReadable(element, attribute) || attribute.ValueLength <= 0 || attribute.ValueStartIndex < 0 || attribute.ValueStartIndex + attribute.ValueLength > text.Length)
+                    continue;
+
+                var builder = new TextSegmentBuilder();
+                builder.Words(Collapsed(text.Substring(attribute.ValueStartIndex, attribute.ValueLength)));
+                if (builder.TryBuild(attribute.ValueStartIndex, attribute.ValueStartIndex + attribute.ValueLength) is { } segment)
+                    segments.Add(attribute.QuoteType is AttributeValueQuote.None ? segment with { FormatNewText = Quoted } : segment);
+            }
+
+            CollectAttributes(element, depth + 1, text, segments);
+        }
+    }
 
     private static bool IsReadable(HtmlNode element, HtmlAttribute attribute)
     {
-        // Nothing inside a script, a style, or a graphic is read by people:
-        if (UNREAD_ELEMENTS.Contains(element.Name) || element.Ancestors().Any(ancestor => UNREAD_ELEMENTS.Contains(ancestor.Name)))
-            return false;
-
         if (READABLE_ATTRIBUTES.Contains(attribute.Name))
             return true;
 
@@ -177,30 +225,35 @@ internal static partial class HtmlSegmentReader
     /// <summary>
     /// Collects the segments within a block: each run of words between its blocks is one segment.
     /// </summary>
-    private static void CollectBlock(HtmlNode block, string text, List<TextSegment> segments)
+    /// <param name="block">The block.</param>
+    /// <param name="depth">How deep the block lies in the page; 0 for the document node. A block below MAX_NESTING_DEPTH stays as it is.</param>
+    /// <param name="text">The page.</param>
+    /// <param name="segments">Where the segments go.</param>
+    private static void CollectBlock(HtmlNode block, int depth, string text, List<TextSegment> segments)
     {
+        var childDepth = depth + 1;
         var run = new List<HtmlNode>();
         foreach (var child in block.ChildNodes)
         {
-            if (IsWithinWords(child))
+            if (IsWithinWords(child, childDepth))
             {
                 run.Add(child);
                 continue;
             }
 
-            AddRun(run, text, segments);
+            AddRun(run, childDepth, text, segments);
             run.Clear();
-            if (child.NodeType is HtmlNodeType.Element && !SKIPPED_BLOCKS.Contains(child.Name))
-                CollectBlock(child, text, segments);
+            if (child.NodeType is HtmlNodeType.Element && !SKIPPED_BLOCKS.Contains(child.Name) && childDepth < MAX_NESTING_DEPTH)
+                CollectBlock(child, childDepth, text, segments);
         }
 
-        AddRun(run, text, segments);
+        AddRun(run, childDepth, text, segments);
     }
 
-    private static bool IsWithinWords(HtmlNode node) => node.NodeType switch
+    private static bool IsWithinWords(HtmlNode node, int depth) => node.NodeType switch
     {
         HtmlNodeType.Text or HtmlNodeType.Comment => true,
-        HtmlNodeType.Element => ATOMIC_ELEMENTS.Contains(node.Name) || (INLINE_ELEMENTS.Contains(node.Name) && !HoldsBlocks(node)),
+        HtmlNodeType.Element => ATOMIC_ELEMENTS.Contains(node.Name) || (INLINE_ELEMENTS.Contains(node.Name) && !HoldsBlocks(node, depth)),
 
         _ => false,
     };
@@ -210,12 +263,15 @@ internal static partial class HtmlSegmentReader
     /// paragraph. Such an element counts as a block, so that the runs of words within it are read: as a part of a run,
     /// its blocks would become one tag of their own, and their words would never reach the model.
     /// </summary>
-    private static bool HoldsBlocks(HtmlNode element) => element.ChildNodes.Any(child =>
+    /// <remarks>
+    /// Below MAX_NESTING_DEPTH, an element counts as words, whose run then stays as it is, see InlineWalker.
+    /// </remarks>
+    private static bool HoldsBlocks(HtmlNode element, int depth) => depth < MAX_NESTING_DEPTH && element.ChildNodes.Any(child =>
         child.NodeType is HtmlNodeType.Element &&
         !ATOMIC_ELEMENTS.Contains(child.Name) &&
-        (!INLINE_ELEMENTS.Contains(child.Name) || HoldsBlocks(child)));
+        (!INLINE_ELEMENTS.Contains(child.Name) || HoldsBlocks(child, depth + 1)));
 
-    private static void AddRun(List<HtmlNode> run, string text, List<TextSegment> segments)
+    private static void AddRun(List<HtmlNode> run, int depth, string text, List<TextSegment> segments)
     {
         // The white space around the words stays outside of the segment, e.g., the indentation of the source:
         var first = run.FindIndex(node => !IsBlank(node, text));
@@ -223,7 +279,7 @@ internal static partial class HtmlSegmentReader
             return;
 
         var last = run.FindLastIndex(node => !IsBlank(node, text));
-        if (new InlineWalker(text).TryRead(run.GetRange(first, last - first + 1)) is { } segment)
+        if (new InlineWalker(text, depth).TryRead(run.GetRange(first, last - first + 1)) is { } segment)
             segments.Add(segment);
     }
 
@@ -241,7 +297,12 @@ internal static partial class HtmlSegmentReader
     /// <summary>
     /// Walks the nodes of one run of words and puts its segment together.
     /// </summary>
-    private sealed class InlineWalker(string text)
+    /// <remarks>
+    /// A run with an element below MAX_NESTING_DEPTH stays as it is.
+    /// </remarks>
+    /// <param name="text">The page.</param>
+    /// <param name="depth">How deep the nodes of the run lie in the page.</param>
+    private sealed class InlineWalker(string text, int depth)
     {
         private readonly TextSegmentBuilder builder = new();
         private int position;
@@ -268,15 +329,21 @@ internal static partial class HtmlSegmentReader
 
             this.position = start;
             foreach (var node in nodes)
-                this.Visit(node, end);
+                this.Visit(node, end, depth);
 
             return this.isConsistent && this.position == end ? this.builder.TryBuild(start, end) : null;
         }
 
-        private void Visit(HtmlNode node, int limit)
+        private void Visit(HtmlNode node, int limit, int nodeDepth)
         {
             if (!this.isConsistent)
                 return;
+
+            if (nodeDepth > MAX_NESTING_DEPTH)
+            {
+                this.isConsistent = false;
+                return;
+            }
 
             var outerStart = node.OuterStartIndex;
             var outerEnd = outerStart + node.OuterLength;
@@ -306,7 +373,7 @@ internal static partial class HtmlSegmentReader
                     var pair = this.builder.Open(text[nodeStart..node.InnerStartIndex]);
                     this.position = node.InnerStartIndex;
                     foreach (var child in node.ChildNodes)
-                        this.Visit(child, innerEnd);
+                        this.Visit(child, innerEnd, nodeDepth + 1);
 
                     if (!this.isConsistent || this.position > innerEnd || !this.TakeGapUntil(innerEnd, null))
                     {

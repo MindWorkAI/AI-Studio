@@ -174,6 +174,45 @@ public sealed class HtmlSegmentFormatTests
     }
 
     [Test]
+    public async Task NewWordsOfAnAttributeWithoutQuotesGetQuotesOnce()
+    {
+        File.WriteAllText(this.source, "<p>The planet <img src=mars.png alt=Mars> is red.</p>", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        // The model added a pair, which the attribute does not have, so its words come in three runs:
+        var results = await this.ResultsAsync(key => key == "Mars" ? "Der <1>rote</1> Planet" : key);
+        await this.format.WriteAsync(this.source, this.target, results, string.Empty, NullLogger.Instance, CancellationToken.None);
+        var written = await File.ReadAllTextAsync(this.target);
+
+        Assert.That(written, Does.Contain("<img src=mars.png alt=\"Der rote Planet\">"), "The quotes enclose the whole value, not each run of words.");
+    }
+
+    [Test]
+    public async Task ElementsNestedTooDeepStayAsTheyAre()
+    {
+        var page =$"<p>Intro text.</p>{Nested("div", 300, "Deep block")}<p>Before {Nested("span", 300, "deep words")} after.</p><p>Outro text.</p>";
+        File.WriteAllText(this.source, page, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        var keys = (await this.format.ReadAsync(this.source, CancellationToken.None)).Select(segment => segment.Key).ToList();
+        await this.format.WriteAsync(this.source, this.target, await this.ResultsAsync(key => key.ToUpperInvariant()), string.Empty, NullLogger.Instance, CancellationToken.None);
+        var written = await File.ReadAllTextAsync(this.target);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(keys, Is.EqualTo(new[] { "Intro text.", "Outro text." }), "A block nested too deep, and a run with words nested too deep, stay as they are.");
+            Assert.That(written, Is.EqualTo(page.Replace("Intro text.", "INTRO TEXT.").Replace("Outro text.", "OUTRO TEXT.")));
+        });
+    }
+
+    [Test]
+    public void APageNestedFarTooDeepIsRefusedRatherThanEndingTheApp()
+    {
+        // Thousands of elements without their end tags, as a broken generator may write them:
+        File.WriteAllText(this.source, "<p>" + string.Concat(Enumerable.Repeat("<span>", 20_000)) + "Words</p>", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        Assert.That(async () => await this.format.ReadAsync(this.source, CancellationToken.None), Throws.Exception);
+    }
+
+    [Test]
     public async Task BlocksWithinALinkAreRead()
     {
         // A card, as many pages show them: a link around a heading and a paragraph:
@@ -201,6 +240,11 @@ public sealed class HtmlSegmentFormatTests
             Assert.That(written, Is.EqualTo($"<p>{WORDS} ✓</p>\r\n<p>Second line. ✓</p>\r\n"), "The line endings stay, and every character comes back as it was.");
         });
     }
+
+    /// <summary>
+    /// Words within elements nested in each other.
+    /// </summary>
+    private static string Nested(string element, int depth, string words) => string.Concat(Enumerable.Repeat($"<{element}>", depth)) + words + string.Concat(Enumerable.Repeat($"</{element}>", depth));
 
     private async Task<SegmentResults> ResultsAsync(Func<string, string> transform)
     {

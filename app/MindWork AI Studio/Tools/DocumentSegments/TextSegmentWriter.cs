@@ -61,7 +61,12 @@ public static class TextSegmentWriter
                 continue;
             }
 
-            if (Render(segment, newText, formatWords, builder))
+            var newSegmentText = segment.FormatNewText is null ? builder : new StringBuilder();
+            var fits = Render(segment, newText, formatWords, newSegmentText);
+            if (segment.FormatNewText is { } formatNewText)
+                builder.Append(formatNewText(newSegmentText.ToString()));
+
+            if (fits)
                 exactCount++;
             else
                 simplifiedCount++;
