@@ -39,7 +39,7 @@ public sealed class HTMLParserConversionTests
             - [Second headline A summary of it.](https://example.org/news/2)
             - [Plain link text](https://example.org/news/3)
 
-            Code in a link: [](https://example.org/code)
+            Code in a link:
 
             ```
             line one
