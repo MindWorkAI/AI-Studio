@@ -32,11 +32,6 @@ internal sealed class FormatSpanReader<TFormat>(TaggedTextBuilder builder, bool 
     public int FormatPairCount { get; private set; }
 
     /// <summary>
-    /// Whether words read as a tag, so that a model could not tell them apart from the tags of the paragraph.
-    /// </summary>
-    public bool HasTagLikeWords { get; private set; }
-
-    /// <summary>
     /// Whether words outside of pairs of formatting differ in their formatting, which the new words do not keep.
     /// </summary>
     public bool HasMixedFormatting { get; private set; }
@@ -83,7 +78,6 @@ internal sealed class FormatSpanReader<TFormat>(TaggedTextBuilder builder, bool 
     {
         foreach (var span in FormatSpans.Of(words.Select(this.Keyed), baseFormatKey))
         {
-            this.HasTagLikeWords |= TaggedText.ContainsTagLikeText(span.Text);
             if (!usesFormatPairs || span.FormatKey == baseFormatKey)
             {
                 builder.Words(span.Text);

@@ -54,6 +54,8 @@ public sealed class TaggedTextTests
     [TestCase("<01>")]
     [TestCase("< 1 >")]
     [TestCase("</1/>")]
+    [TestCase("</ 1>")]
+    [TestCase("<1 / >")]
     [TestCase("<1234567>")]
     public void WhatOnlyLooksLikeATagStaysWords(string value)
     {
@@ -63,6 +65,19 @@ public sealed class TaggedTextTests
             Assert.That(text!.HasTags, Is.False);
             Assert.That(text.PlainText, Is.EqualTo(value));
             Assert.That(TaggedText.ContainsTagLikeText(value), Is.False);
+        });
+    }
+
+    [Test]
+    public void SpacesBeforeTheEndOfATagAreRead()
+    {
+        var text = Read("Lies <1 >das Handbuch</1 > zuerst.<2  />");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(text.ToString(), Is.EqualTo("Lies <1>das Handbuch</1> zuerst.<2/>"), "Models used to XML write tags so.");
+            Assert.That(TaggedText.ContainsTagLikeText("Press <1 /> to continue."), Is.True);
+            Assert.That(TaggedText.RemoveTags("<1 >Ein</1 > Link<2 />"), Is.EqualTo("Ein Link"));
         });
     }
 
@@ -140,6 +155,23 @@ public sealed class TaggedTextTests
         {
             Assert.That(TaggedText.ContainsTagLikeText("Press <1> to continue."), Is.True);
             Assert.That(TaggedText.ContainsTagLikeText("Use <br/> for a break."), Is.False);
+        });
+    }
+
+    [Test]
+    public void WordsWhichReadAsATagOnlyTogetherAreFound()
+    {
+        var builder = new TaggedTextBuilder().Words("Press <1");
+        var merged = builder.Words("> to continue.").Build();
+
+        var apart = new TaggedTextBuilder().Words("Press <1");
+        apart.Placeholder();
+        apart.Words("> to continue.");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(merged.HasTagLikeWords, Is.True, "Words from two parts of the source meet in the segment.");
+            Assert.That(apart.Build().HasTagLikeWords, Is.False, "A tag between the words keeps them apart.");
         });
     }
 

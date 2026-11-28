@@ -204,6 +204,16 @@ public sealed class MarkdownSegmentFormatTests
         Assert.That(keys, Is.EqualTo(new[] { "Fish & Chips cost 5 * 3 | 2 © us." }));
     }
 
+    [Test]
+    public async Task WordsWhichReadAsATagStayAsTheyAre()
+    {
+        var source = await this.WriteSourceAsync("Press &lt;1&gt; to continue.\n\nPress <1 /> as well.\n\nOther words.\n");
+
+        var keys = (await this.format.ReadAsync(source, CancellationToken.None)).Select(segment => segment.Key).ToList();
+
+        Assert.That(keys, Is.EqualTo(new[] { "Other words." }), "A model could not tell such words apart from tags, even when they come from two entities and the words between them.");
+    }
+
     private async Task<string> WriteSourceAsync(string text)
     {
         var path = Path.Join(this.testFolder, "source.md");

@@ -11,19 +11,10 @@ public sealed class TextSegmentBuilder
     private readonly Dictionary<int, string> placeholders = [];
 
     /// <summary>
-    /// Whether any words added so far read as a tag, see TaggedText.ContainsTagLikeText.
-    /// </summary>
-    public bool HasTagLikeWords { get; private set; }
-
-    /// <summary>
     /// Adds words, which a model works on.
     /// </summary>
     /// <param name="words">The words, as the source holds them.</param>
-    public void Words(string words)
-    {
-        this.HasTagLikeWords |= TaggedText.ContainsTagLikeText(words);
-        this.text.Words(words);
-    }
+    public void Words(string words) => this.text.Words(words);
 
     /// <summary>
     /// Opens a pair of tags for markup which encloses words, e.g., the start of a link.
@@ -71,9 +62,10 @@ public sealed class TextSegmentBuilder
     /// Finishes the segment, when a model can work on it.
     /// </summary>
     /// <remarks>
-    /// A segment whose words read as a tag stays out: a model could not tell them apart from the tags which guard the
-    /// markup, see TaggedText.ContainsTagLikeText. So does a segment without letters, e.g., a number, which stays as
-    /// it is anyway.
+    /// A segment whose words read as a tag stays out, also when they come from several parts of the source, e.g., an
+    /// entity, words, and another entity in Markdown: a model could not tell them apart from the tags which guard the
+    /// markup, see TaggedText.HasTagLikeWords. So does a segment without letters, e.g., a number, which stays as it
+    /// is anyway.
     /// </remarks>
     /// <param name="start">Where the segment starts in the source.</param>
     /// <param name="end">Where the segment ends in the source, exclusive.</param>
@@ -81,11 +73,8 @@ public sealed class TextSegmentBuilder
     /// <returns>The segment, or null when it stays out.</returns>
     public TextSegment? TryBuild(int start, int end, Func<string, string>? formatWords = null)
     {
-        if (this.HasTagLikeWords)
-            return null;
-
         var segment = this.Build(start, end, formatWords);
-        return segment.Segment.HasWords ? segment : null;
+        return segment.Segment.HasWords && !segment.Segment.Source.HasTagLikeWords ? segment : null;
     }
 
     /// <summary>

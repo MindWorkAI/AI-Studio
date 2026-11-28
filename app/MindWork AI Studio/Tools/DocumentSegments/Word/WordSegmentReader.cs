@@ -170,14 +170,15 @@ internal static class WordSegmentReader
             this.Build(ItemsOf(paragraph), 0);
 
             // Words which read as a tag could not be told apart from the tags of the paragraph:
-            if (this.spans.HasTagLikeWords)
+            var text = this.builder.Build();
+            if (text.HasTagLikeWords)
                 return null;
 
             // The pairs of formatting have their formatting already, the other pairs and the words outside of any pair get the most common one:
             foreach (var (pairId, format) in this.spans.BaseFormats)
                 this.textFormats[pairId] = format;
 
-            return new(paragraph, new DocumentSegment(this.builder.Build()), this.pairs, this.placeholders, this.textFormats, this.startMarkers, this.endMarkers, this.spans.HasMixedFormatting);
+            return new(paragraph, new DocumentSegment(text), this.pairs, this.placeholders, this.textFormats, this.startMarkers, this.endMarkers, this.spans.HasMixedFormatting);
         }
 
         private void Build(List<Item> items, int pairId)

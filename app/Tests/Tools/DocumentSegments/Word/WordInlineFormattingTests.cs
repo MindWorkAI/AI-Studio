@@ -251,6 +251,20 @@ public sealed class WordInlineFormattingTests
     }
 
     [Test]
+    public async Task WordsWhichReadAsATagOnlyTogetherKeepTheParagraphAsItIs()
+    {
+        // Thirteen words in bold leave the paragraph one formatting for its words, so "<1" in bold and ">" in plain type meet:
+        var runs = Enumerable.Range(0, 13)
+            .SelectMany(_ => new[] { Run("plain "), Bold("bold ") })
+            .Append(Bold("Press <1"))
+            .Append(Run("> to continue."))
+            .ToArray<DocumentFormat.OpenXml.OpenXmlElement>();
+        Create(this.source, Paragraph(runs));
+
+        Assert.That(await this.KeysAsync(), Is.Empty, "A model could not tell such words apart from the tags of the paragraph.");
+    }
+
+    [Test]
     public async Task ABookmarkWithoutWordsIsNoTag()
     {
         Create(this.source, Paragraph(new W.BookmarkStart { Id = "1", Name = "_GoBack" }, new W.BookmarkEnd { Id = "1" }, Run("Some text.")));

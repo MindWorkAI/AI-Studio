@@ -52,6 +52,17 @@ public sealed class TaggedText(IReadOnlyList<TaggedToken> tokens)
     public bool HasTags => this.Tokens.Any(token => token.Kind is not TaggedTokenKind.TEXT);
 
     /// <summary>
+    /// Whether words of the text read as a tag, see ContainsTagLikeText.
+    /// </summary>
+    /// <remarks>
+    /// For formats which put words of a document into a tagged text: such words could not be told apart from the
+    /// tags of the format, so the format leaves out its tags for this segment. The check runs on the words once
+    /// the builder merged them, because a tag may hide in words of several parts of the source, e.g., "&lt;1" in
+    /// bold and "&gt;" in plain type, when both get the same formatting in the segment.
+    /// </remarks>
+    public bool HasTagLikeWords => this.Tokens.Any(token => token.Kind is TaggedTokenKind.TEXT && ContainsTagLikeText(token.Text));
+
+    /// <summary>
     /// Writes the text with its tags, as a model gets to see it.
     /// </summary>
     public override string ToString()
@@ -90,8 +101,10 @@ public sealed class TaggedText(IReadOnlyList<TaggedToken> tokens)
     /// Reads a text with tags, e.g., what a model wrote.
     /// </summary>
     /// <remarks>
-    /// Only &lt;1&gt;, &lt;/1&gt;, and &lt;1/&gt; are tags, with a number without leading zeros. Anything
-    /// else in angle brackets stays words. Whether the tags match those of the source tells HasSameTagsAs.
+    /// Only &lt;1&gt;, &lt;/1&gt;, and &lt;1/&gt; are tags, with a number without leading zeros. Like in XML,
+    /// spaces may come between the number and the end of a tag, e.g., &lt;1 /&gt;: models used to XML write tags
+    /// so, and read as words, such a tag would end up in the document. Anything else in angle brackets stays
+    /// words. Whether the tags match those of the source tells HasSameTagsAs.
     /// </remarks>
     /// <param name="value">The text with tags.</param>
     /// <param name="taggedText">The text, or null when its tags do not fit together.</param>
@@ -190,8 +203,7 @@ public sealed class TaggedText(IReadOnlyList<TaggedToken> tokens)
     /// Whether a text holds something which TryRead would take for a tag.
     /// </summary>
     /// <remarks>
-    /// For formats which put words of a document into a tagged text: such words could not be told apart from
-    /// the tags of the format, so the format leaves out its tags for this segment.
+    /// A format checks the words of a whole segment with HasTagLikeWords instead.
     /// </remarks>
     /// <param name="value">The words of the document.</param>
     public static bool ContainsTagLikeText(string value)
@@ -255,8 +267,12 @@ public sealed class TaggedText(IReadOnlyList<TaggedToken> tokens)
     }
 
     /// <summary>
-    /// Matches &lt;1&gt;, &lt;/1&gt;, or &lt;1/&gt; at the given position.
+    /// Matches &lt;1&gt;, &lt;/1&gt;, or &lt;1/&gt; at the given position, with spaces before the end, e.g., &lt;1 /&gt;.
     /// </summary>
+    /// <remarks>
+    /// As in XML, no space may follow the opening angle bracket or the slash of a closing tag, so that a comparison
+    /// such as "x &lt; 1 &gt; y" stays words.
+    /// </remarks>
     private static bool TryMatchTag(string value, int index, out TaggedTokenKind kind, out int id, out int length)
     {
         kind = TaggedTokenKind.TEXT;
@@ -277,6 +293,9 @@ public sealed class TaggedText(IReadOnlyList<TaggedToken> tokens)
         var digits = position - digitsStart;
         if (digits is 0 or > MAX_ID_DIGITS || value[digitsStart] == '0')
             return false;
+
+        while (position < value.Length && value[position] == ' ')
+            position++;
 
         var isPlaceholder = !isClosing && position < value.Length && value[position] == '/';
         if (isPlaceholder)

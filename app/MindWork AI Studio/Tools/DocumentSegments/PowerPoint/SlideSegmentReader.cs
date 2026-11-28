@@ -111,10 +111,11 @@ internal static class SlideSegmentReader
             this.AddWords(words, baseFormatKey);
 
             // Words which read as a tag could not be told apart from the tags of the paragraph:
-            if (this.spans.HasTagLikeWords)
+            var text = this.builder.Build();
+            if (text.HasTagLikeWords)
                 return null;
 
-            return new(paragraph, new DocumentSegment(this.builder.Build()), this.formatPairs, this.placeholders, this.spans.BaseFormats.GetValueOrDefault(0), this.spans.HasMixedFormatting);
+            return new(paragraph, new DocumentSegment(text), this.formatPairs, this.placeholders, this.spans.BaseFormats.GetValueOrDefault(0), this.spans.HasMixedFormatting);
         }
 
         private static FormattedWords<A.RunProperties?> WordsOf(A.Run run) => new(TextOf(run), run.RunProperties);
