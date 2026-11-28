@@ -175,7 +175,7 @@ public abstract partial class DocumentAssistantBase<TSettings>
 
             this.Logger.LogInformation("The assistant '{AssistantTitle}' saved '{TargetPath}' with {ExactCount} sections in full and {SimplifiedCount} simplified.", this.Title, targetPath, result.ExactCount, result.SimplifiedCount);
             if (result.SimplifiedCount > 0)
-                await this.MessageBus.SendWarning(new(AppIcons.WARNING, string.Format(this.TB("In {0} sections, the AI model did not keep all of the formatting, so some of it, such as links or bold words, is missing."), result.SimplifiedCount)));
+                await this.MessageBus.SendWarning(new(AppIcons.WARNING, string.Format(this.TB("In {0} sections, the AI model did not keep all of the formatting, such as a link or bold type. The new words of these sections are complete all the same."), result.SimplifiedCount)));
 
             await feedback.SucceededAsync(AppIcons.DOCUMENT, this.TB("The new document was saved."), targetPath, true);
         }
