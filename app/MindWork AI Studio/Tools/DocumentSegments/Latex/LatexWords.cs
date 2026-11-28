@@ -88,6 +88,7 @@ internal static class LatexWords
         // A blank line would end the paragraph, a line break within it changes nothing:
         words = TextSegmentWriter.InOneLine(words);
         var builder = new StringBuilder(words.Length + 16);
+        var isAtStart = true;
         for (var index = 0; index < words.Length; index++)
         {
             var character = words[index];
@@ -118,8 +119,8 @@ internal static class LatexWords
                     builder.Append(@"\,");
                     break;
 
-                // After a line break or an item, a bracket would open an optional argument:
-                case '[' when index == 0:
+                // After a line break or an item, a bracket would open an optional argument, also after spaces, which LaTeX skips there:
+                case '[' when isAtStart:
                     builder.Append("{[}");
                     break;
 
@@ -131,6 +132,8 @@ internal static class LatexWords
                     builder.Append(character);
                     break;
             }
+
+            isAtStart &= character is ' ' or '\t';
         }
 
         return builder.ToString();

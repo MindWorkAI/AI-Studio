@@ -36,7 +36,7 @@ internal sealed partial class LatexSegmentReader
     /// Markup which ends in a command with letters, e.g., \today: TeX would take letters right after it for part of
     /// its name and drop a space after it.
     /// </summary>
-    [GeneratedRegex(@"\\[A-Za-z]+\*?\z")]
+    [GeneratedRegex(@"\\(?<name>[A-Za-z]+)\*?\z")]
     private static partial Regex EndsWithControlWordRegex();
 
     private readonly string text;
@@ -466,10 +466,22 @@ internal sealed partial class LatexSegmentReader
     }
 
     /// <summary>
-    /// Ends markup which ends in a command with letters with an empty group, so that new words after it, with or
-    /// without a space, stay words of their own. Unchanged segments keep the source as it is.
+    /// Ends markup which ends in a command with letters, so that new words after it, with or without a space, stay
+    /// words of their own. Unchanged segments keep the source as it is.
     /// </summary>
-    private static string KeptApart(string markup) => EndsWithControlWordRegex().IsMatch(markup) ? markup + "{}" : markup;
+    /// <remarks>
+    /// After a command which shows something, e.g., \today, an empty group keeps the space which the new words may
+    /// start with. After layout, e.g., \hline, a space ends the command: TeX drops it, which changes nothing there,
+    /// while an empty group would count as the content of a cell of a table, after which \hline or \multicolumn are
+    /// misplaced.
+    /// </remarks>
+    private static string KeptApart(string markup) => EndsWithControlWordRegex().Match(markup) switch
+    {
+        { Success: false } => markup,
+        var command when LatexCommands.Of(command.Groups["name"].Value).Role is LatexCommandRole.LAYOUT or LatexCommandRole.LINE_BREAK => markup + " ",
+
+        _ => markup + "{}",
+    };
 
     /// <summary>
     /// The markup of an item which becomes a tag of its own: a placeholder, or a pair without letters, e.g., \textbf{42}.

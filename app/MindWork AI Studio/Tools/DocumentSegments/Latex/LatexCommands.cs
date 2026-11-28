@@ -77,6 +77,9 @@ internal static class LatexCommands
         Add(new(LatexCommandRole.PARAGRAPH, 0, false), "par");
         Add(new(LatexCommandRole.LINE_BREAK, 0, true), "\\", "tabularnewline");
 
+        // The ends of the rows which a long table repeats on each page, which end a row as \\ does:
+        Add(new(LatexCommandRole.LINE_BREAK, 0, false), "endhead", "endfirsthead", "endfoot", "endlastfoot");
+
         //
         // Layout without words:
         //

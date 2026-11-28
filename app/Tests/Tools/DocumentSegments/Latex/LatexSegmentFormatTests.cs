@@ -303,6 +303,52 @@ public sealed class LatexSegmentFormatTests
     }
 
     [Test]
+    public async Task NewWordsKeepTheRowsOfALongTable()
+    {
+        this.WriteSource("""
+            \begin{document}
+            \begin{longtable}{ll}
+            Name & Value \\
+            \hline
+            \endhead
+            \multicolumn{2}{c}{Total} \\
+            \hline
+            Speed & 42\hfill km \\
+            \end{longtable}
+            \end{document}
+            """.ReplaceLineEndings("\n"));
+
+        var keys = await this.KeysAsync();
+        await this.format.WriteAsync(this.source, this.target, await this.ResultsAsync(key => key == "42<1/> km" ? "42<1/>KM" : key.ToUpperInvariant()), string.Empty, NullLogger.Instance, CancellationToken.None);
+        var written = await File.ReadAllTextAsync(this.target);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(keys, Is.EqualTo(new[] { "Name", "Value", "<1>Total</1>", "Speed", "42<1/> km" }), "The end of the head of a long table ends a row, like \\\\.");
+            Assert.That(written, Does.Contain("\\endhead\n\\multicolumn{2}{c}{TOTAL} \\\\"), "\\multicolumn has to come first in its cell.");
+            Assert.That(written, Does.Contain("42\\hfill KM"), "A space ends a command of layout, which an empty group would turn into the content of a cell.");
+            Assert.That(written, Does.Not.Contain("{}"));
+        });
+    }
+
+    [Test]
+    public async Task ABracketAfterALineBreakStaysWords()
+    {
+        this.WriteSource("\\begin{document}\nFirst line\\\\ second line.\n\\end{document}\n");
+        var key = (await this.KeysAsync()).Single();
+
+        var results = new SegmentResults(new Dictionary<string, SegmentOutcome> { [key] = SegmentOutcome.Transformed("Erste Zeile<1/> [Anm.] zweite Zeile.") });
+        await this.format.WriteAsync(this.source, this.target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
+        var written = await File.ReadAllTextAsync(this.target);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(key, Is.EqualTo("First line<1/> second line."));
+            Assert.That(written, Does.Contain("Erste Zeile\\\\ {[}Anm.] zweite Zeile."), "\\\\ skips the spaces after it and would take the bracket for its optional argument.");
+        });
+    }
+
+    [Test]
     public async Task NewWordsKeepTheLineEndingsAndEveryScript()
     {
         const string WORDS = "Grüße: ä ß é ø ş ł ж 日本 한 a\u0308";

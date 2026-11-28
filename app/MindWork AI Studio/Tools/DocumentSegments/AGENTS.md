@@ -164,8 +164,10 @@ expands no macro.
 - **Words travel decoded and come back encoded.** Escaped characters, accents such as `\"a`, and quotes such as
   `\glqq` reach the model as the characters they stand for, a tilde as a non-breaking space. `LatexWords` escapes
   the special characters of new words; within an optional argument, it puts closing brackets into braces.
-- **Markup which ends in a command gets an empty group.** TeX takes letters right after a command for part of its
-  name and drops the space after it, so the writer protects new words after such a tag.
+- **Markup which ends in a command gets an empty group, layout a space.** TeX takes letters right after a command for
+  part of its name and drops the space after it, so the writer protects new words after such a tag. After layout,
+  e.g., `\hline`, a space does, which TeX drops: an empty group would count as the content of a cell of a table,
+  after which `\hline` or `\multicolumn` are misplaced.
 - **Formulas, code, and drawings stay as they are.** A formula within a paragraph is a tag of its own. Verbatim and
   listing environments, TikZ pictures, and bibliographies stay out entirely, as does every paragraph whose markup
   the parser cannot follow, e.g., a closing brace without an opening one.
