@@ -30,10 +30,9 @@ public sealed class LatexSegmentFormat : TextSegmentFormat
 
     /// <inheritdoc />
     /// <remarks>
-    /// Reading and writing a LaTeX document with many short paragraphs takes up to about 35 times its size, for the
-    /// markup the parser reads, the segments, and the new words. 32 MB would exceed 1 GB, so the limit is 16 MB.
+    /// The markup the parser reads, the segments, and the new words take up to about 35 times the size of the file.
     /// </remarks>
-    public override long? MaxFileSize => 16 * 1024 * 1024;
+    protected override int MemoryFactor => 35;
 
     /// <inheritdoc />
     protected override IReadOnlyList<TextSegment> ReadSegments(string text) => LatexSegmentReader.SegmentsOf(text);

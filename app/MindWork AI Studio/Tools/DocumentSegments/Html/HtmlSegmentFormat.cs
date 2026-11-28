@@ -30,11 +30,11 @@ public sealed class HtmlSegmentFormat : TextSegmentFormat
 
     /// <inheritdoc />
     /// <remarks>
-    /// Reading and writing a web page with many short blocks takes up to about 90 times its size: HtmlAgilityPack
-    /// builds an object for every node, and the writer reads the page twice, see the remarks of the class. 16 MB would
-    /// exceed 1 GB, so the limit is 8 MB. A page which embeds its pictures as data takes far less per byte.
+    /// A page with many short blocks takes up to about 90 times its size: HtmlAgilityPack builds an object for every
+    /// node, and the writer reads the page twice, see the remarks of the class. A page which embeds its pictures as
+    /// data takes far less per byte.
     /// </remarks>
-    public override long? MaxFileSize => 8 * 1024 * 1024;
+    protected override int MemoryFactor => 90;
 
     /// <inheritdoc />
     /// <remarks>

@@ -38,8 +38,6 @@ public partial class SelectDocument : MSGComponentBase
     [Parameter]
     public bool Disabled { get; set; }
 
-    private const long BYTES_PER_MEGABYTE = 1024 * 1024;
-
     // Built anew, since the name of the entry follows the language of the user interface:
     private FileTypeFilter[] Filter => [DocumentSegmentFormats.AllKinds];
 
@@ -52,7 +50,7 @@ public partial class SelectDocument : MSGComponentBase
             return TA("This kind of file is not supported. Please choose a Word, PowerPoint, LaTeX, Markdown, or HTML file.");
 
         if (format.MaxFileSize is { } maxSize && new FileInfo(path) is { Exists: true } file && file.Length > maxSize)
-            return string.Format(TA("This file is larger than {0} MB, the limit for this kind of document. Please split it into smaller files or choose another one."), maxSize / BYTES_PER_MEGABYTE);
+            return string.Format(TA("This file is larger than {0} MB, which is the limit for this kind of document with the memory of this computer. Please split it into smaller files or choose another one."), maxSize / DocumentMemoryBudget.BYTES_PER_MEGABYTE);
 
         return null;
     }

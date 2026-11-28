@@ -27,7 +27,7 @@ public abstract class TextSegmentFormat : IDocumentSegmentFormat
     public abstract string LimitsNotice { get; }
 
     /// <inheritdoc />
-    public abstract long? MaxFileSize { get; }
+    public long? MaxFileSize => DocumentMemoryBudget.MaxFileSize(this.MemoryFactor);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<DocumentSegment>> ReadAsync(string path, CancellationToken token)
@@ -48,6 +48,12 @@ public abstract class TextSegmentFormat : IDocumentSegmentFormat
     }
 
     #endregion
+
+    /// <summary>
+    /// How many times its size a document of this format takes in memory while it is read and written, measured with
+    /// a dense document of many short paragraphs, see DocumentMemoryBudget.
+    /// </summary>
+    protected abstract int MemoryFactor { get; }
 
     /// <summary>
     /// Reads the segments of a text of this format, in any order.

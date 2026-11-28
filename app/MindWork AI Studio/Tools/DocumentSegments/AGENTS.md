@@ -66,7 +66,8 @@ when its files name their encoding, how to find that name.
   A format whose files name their encoding passes its finder to `TextDocumentFile.ReadAsync`.
 - **Every such format names its limit.** It holds a whole document in memory, as bytes, as text, and as the tree of
   its parser, and takes many times its size while reading and writing it, up to about 90 times for a dense web page.
-  `IDocumentSegmentFormat.MaxFileSize` keeps that below about 1 GB: 16 MB for Markdown and LaTeX, 8 MB for HTML.
+  `IDocumentSegmentFormat.MaxFileSize` keeps that within a quarter of the memory of the computer, at most 512 MB
+  (`DocumentMemoryBudget`), from the factor of each format: 55 for Markdown, 35 for LaTeX, 90 for HTML.
   `TextDocumentFile` refuses a larger file before reading it (`DocumentTooLargeException`), and `SelectDocument`
   when the form is checked, before a run starts. A new format measures its own factor with a dense document.
 - **A segment without new words keeps its source.** The writer copies it as it is, so writing every segment back

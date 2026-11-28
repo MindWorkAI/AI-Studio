@@ -23,8 +23,9 @@ public interface IDocumentSegmentFormat
     /// </summary>
     /// <remarks>
     /// A format which holds a whole document in memory, e.g., as text and as the tree of its parser, takes many times
-    /// its size while reading and writing it. Its limit keeps that below about 1 GB, and a larger document is refused
-    /// with a DocumentTooLargeException. A format of Office documents holds only their text parts, so it has none.
+    /// its size while reading and writing it. Its limit keeps that within the memory of this computer, see
+    /// DocumentMemoryBudget, and a larger document is refused with a DocumentTooLargeException. A format of Office
+    /// documents holds only their text parts, so it has none.
     /// </remarks>
     public long? MaxFileSize { get; }
 

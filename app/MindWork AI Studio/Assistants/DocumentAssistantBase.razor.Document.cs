@@ -86,7 +86,7 @@ public abstract partial class DocumentAssistantBase<TSettings>
         {
             // The field of the document refuses such a file already, so it grew since the user chose it:
             this.Logger.LogWarning("The assistant '{AssistantTitle}' refused the document '{DocumentPath}': {Reason}", this.Title, sourcePath, e.Message);
-            await this.MessageBus.SendError(new(AppIcons.DOCUMENT, string.Format(this.TA("The document is larger than {0} MB, the limit for this kind of document. Please split it into smaller files and try again."), e.MaxSize / (1024 * 1024))));
+            await this.MessageBus.SendError(new(AppIcons.DOCUMENT, string.Format(this.TA("The document is larger than {0} MB, which is the limit for this kind of document with the memory of this computer. Please split it into smaller files and try again."), e.MaxSize / DocumentMemoryBudget.BYTES_PER_MEGABYTE)));
             return;
         }
         catch (Exception e) when (e is not OperationCanceledException)

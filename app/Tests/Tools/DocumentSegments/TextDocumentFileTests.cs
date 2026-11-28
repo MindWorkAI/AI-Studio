@@ -139,18 +139,6 @@ public sealed class TextDocumentFileTests
     }
 
     [Test]
-    public void EachFormatOfTextNamesItsLimit()
-    {
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(new MarkdownSegmentFormat().MaxFileSize, Is.EqualTo(16 * 1024 * 1024));
-            Assert.That(new LatexSegmentFormat().MaxFileSize, Is.EqualTo(16 * 1024 * 1024));
-            Assert.That(new HtmlSegmentFormat().MaxFileSize, Is.EqualTo(8 * 1024 * 1024), "HtmlAgilityPack takes far more memory per byte than the parsers of the other formats.");
-            Assert.That(DocumentSegmentFormats.For("presentation.pptx")!.MaxFileSize, Is.Null, "An Office document holds its pictures and videos apart from its text, which alone comes into memory.");
-        }
-    }
-
-    [Test]
     public async Task AWebPageLargerThanItsLimitIsRefusedBeforeItIsRead()
     {
         var source = Path.Join(this.testFolder, "page.html");
