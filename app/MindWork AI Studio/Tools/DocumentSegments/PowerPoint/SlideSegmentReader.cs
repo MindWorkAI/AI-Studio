@@ -92,7 +92,7 @@ internal static class SlideSegmentReader
         public SlideTextParagraph? TryRead(A.Paragraph paragraph)
         {
             var children = paragraph.ChildElements.Where(child => child is not (A.ParagraphProperties or A.EndParagraphRunProperties)).ToList();
-            var baseFormatKey = this.spans.BaseKeyOf(children.OfType<A.Run>().Select(run => (TextOf(run), run.RunProperties)));
+            var baseFormatKey = this.spans.BaseKeyOf(children.OfType<A.Run>().Select(WordsOf));
 
             var words = new List<A.Run>();
             foreach (var child in children)
@@ -117,7 +117,9 @@ internal static class SlideSegmentReader
             return new(paragraph, new DocumentSegment(this.builder.Build()), this.formatPairs, this.placeholders, this.spans.BaseFormats.GetValueOrDefault(0), this.spans.HasMixedFormatting);
         }
 
-        private void AddWords(List<A.Run> runs, string baseFormatKey) => this.spans.AddWords(runs.Select(run => (TextOf(run), run.RunProperties)), 0, baseFormatKey, (formatPair, format) => this.formatPairs[formatPair] = format);
+        private static FormattedWords<A.RunProperties?> WordsOf(A.Run run) => new(TextOf(run), run.RunProperties);
+
+        private void AddWords(List<A.Run> runs, string baseFormatKey) => this.spans.AddWords(runs.Select(WordsOf), 0, baseFormatKey, (formatPair, format) => this.formatPairs[formatPair] = format);
 
         /// <summary>
         /// Tells the formatting of runs apart, leaving out what changes nothing about how words look, e.g.,

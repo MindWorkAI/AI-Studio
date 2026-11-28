@@ -114,7 +114,7 @@ internal static class WordParagraphWriter
             /// The copy of the container which was opened again behind an element which may not stand within it, and the
             /// element within the copy which holds the words; null as long as the first copy takes the words.
             /// </summary>
-            public (OpenXmlElement Shell, OpenXmlElement Content)? Reopened { get; set; }
+            public ContainerShell? Reopened { get; set; }
         }
 
         private readonly List<OpenPair> openPairs = [];
@@ -237,7 +237,7 @@ internal static class WordParagraphWriter
                 if (shell is W.RunTrackChangeType change)
                     change.Id = NextAnnotationId(shell);
 
-                openPair.Reopened = (shell, content);
+                openPair.Reopened = new ContainerShell(shell, content);
                 place = content;
             }
 
@@ -249,7 +249,7 @@ internal static class WordParagraphWriter
     /// Creates an empty copy of an element which encloses runs, with its attributes and properties.
     /// </summary>
     /// <returns>The copy, and the element within it which takes the runs.</returns>
-    private static (OpenXmlElement Shell, OpenXmlElement Content) ShellOf(OpenXmlElement container)
+    private static ContainerShell ShellOf(OpenXmlElement container)
     {
         var shell = container.CloneNode(false);
         switch (container)
@@ -261,7 +261,7 @@ internal static class WordParagraphWriter
                 if (contentControl.SdtEndCharProperties is { } endProperties)
                     shell.AppendChild(endProperties.CloneNode(true));
 
-                return (shell, shell.AppendChild(new W.SdtContentRun()));
+                return new(shell, shell.AppendChild(new W.SdtContentRun()));
 
             case W.CustomXmlRun { CustomXmlProperties: { } customXmlProperties }:
                 shell.AppendChild(customXmlProperties.CloneNode(true));
@@ -272,7 +272,7 @@ internal static class WordParagraphWriter
                 break;
         }
 
-        return (shell, shell);
+        return new(shell, shell);
     }
 
     private static void AppendAtom(OpenXmlElement target, WordAtom atom)
@@ -363,4 +363,11 @@ internal static class WordParagraphWriter
         run.AppendChild(new W.Text(OpenXmlText.XmlSafe(text.ToString())) { Space = SpaceProcessingModeValues.Preserve });
         text.Clear();
     }
+
+    /// <summary>
+    /// An empty copy of an element which encloses runs, see ShellOf.
+    /// </summary>
+    /// <param name="Shell">The copy, which goes into the paragraph.</param>
+    /// <param name="Content">The element within the copy which takes the runs; the copy itself for most elements.</param>
+    private readonly record struct ContainerShell(OpenXmlElement Shell, OpenXmlElement Content);
 }

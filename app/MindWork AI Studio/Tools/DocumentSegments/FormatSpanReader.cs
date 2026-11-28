@@ -70,7 +70,7 @@ internal sealed class FormatSpanReader<TFormat>(TaggedTextBuilder builder, bool 
     /// </summary>
     /// <param name="words">The words, with their formatting.</param>
     /// <returns>The key of the most common formatting, see FormatSpans.BaseKeyOf.</returns>
-    public string BaseKeyOf(IEnumerable<(string Text, TFormat? Format)> words) => FormatSpans.BaseKeyOf(words.Select(word => (word.Text, this.KeyOf(word.Format))));
+    public string BaseKeyOf(IEnumerable<FormattedWords<TFormat?>> words) => FormatSpans.BaseKeyOf(words.Select(this.Keyed));
 
     /// <summary>
     /// Adds words which follow each other to the segment.
@@ -79,9 +79,9 @@ internal sealed class FormatSpanReader<TFormat>(TaggedTextBuilder builder, bool 
     /// <param name="pairId">The number of the pair the words lie in; 0 for none.</param>
     /// <param name="baseFormatKey">The key of the most common formatting within this pair, see BaseKeyOf.</param>
     /// <param name="addFormatPair">Notes what a new pair of formatting stands for, given its number and its formatting.</param>
-    public void AddWords(IEnumerable<(string Text, TFormat? Format)> words, int pairId, string baseFormatKey, Action<int, TFormat?> addFormatPair)
+    public void AddWords(IEnumerable<FormattedWords<TFormat?>> words, int pairId, string baseFormatKey, Action<int, TFormat?> addFormatPair)
     {
-        foreach (var span in FormatSpans.Of(words.Select(word => (word.Text, word.Format, this.KeyOf(word.Format))), baseFormatKey))
+        foreach (var span in FormatSpans.Of(words.Select(this.Keyed), baseFormatKey))
         {
             this.HasTagLikeWords |= TaggedText.ContainsTagLikeText(span.Text);
             if (!usesFormatPairs || span.FormatKey == baseFormatKey)
@@ -98,6 +98,8 @@ internal sealed class FormatSpanReader<TFormat>(TaggedTextBuilder builder, bool 
             this.FormatPairCount++;
         }
     }
+
+    private KeyedWords<TFormat?> Keyed(FormattedWords<TFormat?> words) => new(words.Text, words.Format, this.KeyOf(words.Format));
 
     /// <summary>
     /// Notes the formatting of words outside of a pair of formatting.

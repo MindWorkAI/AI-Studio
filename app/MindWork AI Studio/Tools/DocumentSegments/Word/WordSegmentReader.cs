@@ -126,6 +126,13 @@ internal static class WordSegmentReader
     /// </summary>
     private sealed record ContainerItem(OpenXmlElement Container, List<Item> Children) : Item;
 
+    /// <summary>
+    /// Where the parts of a field lie among the items of its level, see PartsOfField.
+    /// </summary>
+    /// <param name="Separate">The mark which separates the instruction from the result; null for a field without a result here.</param>
+    /// <param name="End">The end of the field; null when the field goes on in the next paragraph.</param>
+    private readonly record struct FieldParts(int? Separate, int? End);
+
     private enum PieceKind
     {
         PLAIN,
@@ -345,7 +352,7 @@ internal static class WordSegmentReader
         /// <summary>
         /// Finds the separator and the end of a field among the items which follow its start, skipping the fields within it.
         /// </summary>
-        private static (int? Separate, int? End) PartsOfField(List<Item> items, int begin)
+        private static FieldParts PartsOfField(List<Item> items, int begin)
         {
             int? separate = null;
             var depth = 0;
@@ -362,7 +369,7 @@ internal static class WordSegmentReader
                         break;
 
                     case PieceItem { Kind: PieceKind.FIELD_END } when depth == 0:
-                        return (separate, index);
+                        return new(separate, index);
 
                     case PieceItem { Kind: PieceKind.FIELD_END }:
                         depth--;
@@ -370,7 +377,7 @@ internal static class WordSegmentReader
                 }
             }
 
-            return (separate, null);
+            return new(separate, null);
         }
 
         /// <summary>
@@ -398,7 +405,7 @@ internal static class WordSegmentReader
                     break;
             }
 
-            this.spans.AddWords(words.Select(word => (word.Text, word.Format)), pairId, baseFormatKey, (formatPair, format) =>
+            this.spans.AddWords(words.Select(WordsOf), pairId, baseFormatKey, (formatPair, format) =>
             {
                 this.pairs[formatPair] = new WordFormatPair(format);
                 this.textFormats[formatPair] = format;
@@ -410,7 +417,9 @@ internal static class WordSegmentReader
         /// <summary>
         /// Finds the formatting most words of a pair have, or of the paragraph outside of any pair.
         /// </summary>
-        private string BaseFormatKeyOf(List<Item> items) => this.spans.BaseKeyOf(items.OfType<TextItem>().Select(word => (word.Text, word.Format)));
+        private string BaseFormatKeyOf(List<Item> items) => this.spans.BaseKeyOf(items.OfType<TextItem>().Select(WordsOf));
+
+        private static FormattedWords<W.RunProperties?> WordsOf(TextItem item) => new(item.Text, item.Format);
 
         private void AddPlaceholder(List<Item> items, int first, int last)
         {

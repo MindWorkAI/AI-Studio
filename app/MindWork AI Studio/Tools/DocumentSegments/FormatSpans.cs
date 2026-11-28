@@ -23,8 +23,9 @@ public static class FormatSpans
     /// Finds the formatting most words have, by their letters.
     /// </summary>
     /// <param name="words">The words with the keys of their formatting.</param>
+    /// <typeparam name="TFormat">How the format describes formatting, e.g., the properties of a run.</typeparam>
     /// <returns>The key of the most common formatting; the first one on a tie; empty for no words.</returns>
-    public static string BaseKeyOf(IEnumerable<(string Text, string FormatKey)> words) => words
+    public static string BaseKeyOf<TFormat>(IEnumerable<KeyedWords<TFormat>> words) => words
         .GroupBy(word => word.FormatKey)
         .OrderByDescending(group => group.Sum(word => word.Text.LetterCount))
         .Select(group => group.Key)
@@ -39,7 +40,8 @@ public static class FormatSpans
     /// </remarks>
     /// <param name="words">The words in their order, with their formatting and its key.</param>
     /// <param name="baseFormatKey">The key of the most common formatting, see BaseKeyOf.</param>
-    public static List<FormatSpan<TFormat>> Of<TFormat>(IEnumerable<(string Text, TFormat Format, string FormatKey)> words, string baseFormatKey)
+    /// <typeparam name="TFormat">How the format describes formatting, e.g., the properties of a run.</typeparam>
+    public static List<FormatSpan<TFormat>> Of<TFormat>(IEnumerable<KeyedWords<TFormat>> words, string baseFormatKey)
     {
         var spans = new List<FormatSpan<TFormat>>();
         foreach (var (text, format, formatKey) in words)

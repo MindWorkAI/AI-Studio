@@ -186,7 +186,7 @@ public partial class AssistantGrammarSpelling : DocumentAssistantBase<SettingsDi
 
     protected override void ApplyTextLaunchPayloadToText(TextLaunchPayload payload) => this.inputText = payload.Text;
 
-    protected override (string Original, string Changed) TextResultDiff => (this.inputText, this.correctedText);
+    protected override AssistantTextDiff TextResultDiff => new(this.inputText, this.correctedText);
 
     #endregion
 

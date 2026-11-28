@@ -99,10 +99,10 @@ internal sealed partial class LatexSegmentReader
     /// <summary>
     /// Finds where the preamble ends and the body starts; a document without \begin{document}, e.g., a chapter, is all body.
     /// </summary>
-    private static (int PreambleEnd, int BodyStart) RegionsOf(string text)
+    private static Regions RegionsOf(string text)
     {
         var begin = IndexOutsideOfComments(text, BEGIN_DOCUMENT, 0);
-        return begin < 0 ? (0, 0) : (begin, begin + BEGIN_DOCUMENT.Length);
+        return begin < 0 ? new Regions(0, 0) : new Regions(begin, begin + BEGIN_DOCUMENT.Length);
     }
 
     /// <summary>
@@ -573,4 +573,11 @@ internal sealed partial class LatexSegmentReader
     /// Markup the reader cannot make words of, which leaves its paragraph as it is.
     /// </summary>
     private sealed record InvalidItem(int Start, int End) : Item(Start, End);
+
+    /// <summary>
+    /// Where the preamble of a document ends and its body starts.
+    /// </summary>
+    /// <param name="PreambleEnd">Where the preamble ends: at \begin{document}; 0 for a document without one.</param>
+    /// <param name="BodyStart">Where the body starts: right after \begin{document}; 0 for a document without one.</param>
+    private readonly record struct Regions(int PreambleEnd, int BodyStart);
 }

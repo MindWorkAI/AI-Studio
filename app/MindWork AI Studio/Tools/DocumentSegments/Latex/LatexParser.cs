@@ -44,7 +44,7 @@ internal sealed class LatexParser
     /// <summary>
     /// The openings, i.e., braces and brackets, which turned out to have no end before the given limit.
     /// </summary>
-    private readonly HashSet<(int Opening, int Limit)> unclosedOpenings = [];
+    private readonly HashSet<Opening> unclosedOpenings = [];
 
     private int position;
     private int depth;
@@ -100,14 +100,14 @@ internal sealed class LatexParser
     /// <summary>
     /// Whether the content of an opening at the position may be read: it lies not too deep, and it did not turn out to have no end before.
     /// </summary>
-    private bool MayRead(int opening, int limit) => this.depth < MAX_NESTING_DEPTH && !this.unclosedOpenings.Contains((opening, limit));
+    private bool MayRead(int opening, int limit) => this.depth < MAX_NESTING_DEPTH && !this.unclosedOpenings.Contains(new(opening, limit));
 
     /// <summary>
     /// Notes an opening without its end, and makes the rest of its paragraph an INVALID node.
     /// </summary>
     private LatexNode Unclosed(int opening, int limit)
     {
-        this.unclosedOpenings.Add((opening, limit));
+        this.unclosedOpenings.Add(new(opening, limit));
         this.position = opening + 1;
         this.position = this.ParagraphEnd(limit);
         return new(LatexNodeKind.INVALID, opening, this.position);
@@ -456,7 +456,7 @@ internal sealed class LatexParser
         var children = this.ParseSequence(limit, '}', null);
         if (this.position >= limit)
         {
-            this.unclosedOpenings.Add((start, limit));
+            this.unclosedOpenings.Add(new(start, limit));
             return null;
         }
 
@@ -478,7 +478,7 @@ internal sealed class LatexParser
         var children = this.ParseSequence(argumentLimit, ']', null);
         if (this.position >= argumentLimit)
         {
-            this.unclosedOpenings.Add((start, argumentLimit));
+            this.unclosedOpenings.Add(new(start, argumentLimit));
             return null;
         }
 
@@ -824,4 +824,11 @@ internal sealed class LatexParser
         var lineEnd = this.text.AsSpan(this.position, limit - this.position).IndexOfAny('\r', '\n');
         this.position = lineEnd < 0 ? limit : this.position + lineEnd;
     }
+
+    /// <summary>
+    /// A brace or a bracket which opens at a position, read up to a limit.
+    /// </summary>
+    /// <param name="Position">Where it opens.</param>
+    /// <param name="Limit">Up to where its end was looked for.</param>
+    private readonly record struct Opening(int Position, int Limit);
 }

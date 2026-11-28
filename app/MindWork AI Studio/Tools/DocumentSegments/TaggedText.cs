@@ -9,14 +9,20 @@ namespace AIStudio.Tools.DocumentSegments;
 /// while it works on the words around them.
 /// </summary>
 /// <remarks>
+/// <para>
 /// A pair of tags, such as &lt;1&gt;…&lt;/1&gt;, encloses words which belong to something of the document,
 /// e.g., a link or a bold run. A tag of its own, such as &lt;2/&gt;, stands for something without words,
 /// e.g., a tab, a picture, or the reference to a footnote. Only the format which read the segment knows what
 /// a number stands for; it puts that back when it writes the result. A model may move the tags along with
 /// the words, but each pair has to stay within the same pair as in the source, so that the format can nest
 /// its parts again as before. Tags of their own may go anywhere.
+/// </para>
+/// <para>
+/// Use TaggedTextBuilder to put a text together, which numbers the tags and merges adjacent words.
+/// </para>
 /// </remarks>
-public sealed class TaggedText
+/// <param name="tokens">The parts, in their order.</param>
+public sealed class TaggedText(IReadOnlyList<TaggedToken> tokens)
 {
     /// <summary>
     /// The longest number of a tag, in digits, so that a long number in a text is never taken for one.
@@ -26,18 +32,9 @@ public sealed class TaggedText
     private string? text;
 
     /// <summary>
-    /// Creates a tagged text from its parts.
-    /// </summary>
-    /// <remarks>
-    /// Use TaggedTextBuilder to put a text together, which numbers the tags and merges adjacent words.
-    /// </remarks>
-    /// <param name="tokens">The parts, in their order.</param>
-    public TaggedText(IReadOnlyList<TaggedToken> tokens) => this.Tokens = tokens;
-
-    /// <summary>
     /// The parts of the text, in their order.
     /// </summary>
-    public IReadOnlyList<TaggedToken> Tokens { get; }
+    public IReadOnlyList<TaggedToken> Tokens { get; } = tokens;
 
     /// <summary>
     /// The words of the text without any tag.

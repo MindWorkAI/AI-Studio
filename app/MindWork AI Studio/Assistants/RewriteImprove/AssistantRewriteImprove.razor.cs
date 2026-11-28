@@ -140,7 +140,7 @@ public partial class AssistantRewriteImprove : DocumentAssistantBase<SettingsDia
 
     protected override void ApplyTextLaunchPayloadToText(TextLaunchPayload payload) => this.inputText = payload.Text;
 
-    protected override (string Original, string Changed) TextResultDiff => (this.inputText, this.rewrittenText);
+    protected override AssistantTextDiff TextResultDiff => new(this.inputText, this.rewrittenText);
 
     #endregion
     

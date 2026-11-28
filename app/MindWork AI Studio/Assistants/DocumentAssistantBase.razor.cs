@@ -104,12 +104,12 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     protected abstract void ApplyTextLaunchPayloadToText(TextLaunchPayload payload);
 
     /// <summary>
-    /// The text of the last run and its result, which the assistant shows as a diff; empty for no diff.
+    /// The text of the last run and its result, which the assistant shows as a diff; NONE for no diff.
     /// </summary>
     /// <remarks>
     /// The diff is no part of the form, so it leaves with the text and comes back with it.
     /// </remarks>
-    protected virtual (string Original, string Changed) TextResultDiff => (string.Empty, string.Empty);
+    protected virtual AssistantTextDiff TextResultDiff => AssistantTextDiff.NONE;
 
     /// <summary>
     /// The buttons below the result of a text, e.g., to send it to another assistant.
@@ -231,8 +231,7 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
             return;
         }
 
-        var (original, changed) = this.TextResultDiff;
-        if (!string.IsNullOrWhiteSpace(original) && !string.IsNullOrWhiteSpace(changed))
+        if (this.TextResultDiff.IsShown)
         {
             await this.JsRuntime.ClearDiv(BEFORE_RESULT_DIV_ID);
             await this.JsRuntime.ClearDiv(RESULT_DIV_ID);
@@ -244,10 +243,10 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     /// </summary>
     protected async Task ShowTextResultDiffAsync()
     {
-        var (original, changed) = this.TextResultDiff;
-        if (this.IsAssistantComponentDisposed || this.Mode is not AssistantContentMode.TEXT || string.IsNullOrWhiteSpace(original) || string.IsNullOrWhiteSpace(changed))
+        var diff = this.TextResultDiff;
+        if (this.IsAssistantComponentDisposed || this.Mode is not AssistantContentMode.TEXT || !diff.IsShown)
             return;
 
-        await this.JsRuntime.GenerateAndShowDiff(original, changed);
+        await this.JsRuntime.GenerateAndShowDiff(diff.Original, diff.Changed);
     }
 }
