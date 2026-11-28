@@ -1,0 +1,11 @@
+@typeparam TSettings where TSettings : IComponent
+@inherits AssistantBaseCore<TSettings>
+
+@* The form comes from the assistant, see AssistantBaseCore; the base adds only what goes next to and below it: *@
+@code {
+
+    private protected override RenderFragment? HeaderActions => this.SwitchOption is { } option ? @<AssistantModeSwitch Option="@option" Tooltip="@this.SwitchTooltip(option.Mode)" Disabled="@(this.IsProcessing || this.SubmitDisabled)" ModeChosen="@this.ChooseMode"/> : null;
+
+    private protected override RenderFragment? BelowSubmitContent => this.ShownEditedDocument is { } document ? @<EditedDocumentSummary Document="@document" Title="@this.DocumentResultTitle" DoneText="@this.DocumentDoneText(document)" SectionsText="@this.DocumentSectionsText(document.Results)" SaveText="@this.DocumentSaveText" IsSaving="@this.isSavingDocument" OnSave="@this.SaveEditedDocumentAsync"/> : null;
+
+}

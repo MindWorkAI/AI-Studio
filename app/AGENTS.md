@@ -201,6 +201,9 @@ assistant brings only its prompts, the texts which name what it does, and its fi
   `RestoreCustomAssistantSessionState` of such an assistant call the base, which keeps the mode and the document.
   A text sent to it goes into `ApplyTextLaunchPayloadToText`, after the base switched to the text, and buttons
   below the result of a text, such as "Send to", into `TextFooterButtons`: a document gets none.
+- **The form places two components of the base.** Until the user chose, it shows only `AssistantModeChoice` with
+  `ModeOptions` and `ChooseMode`; for a document, `SelectDocument` bound to `DocumentPath`. The switch next to the
+  settings and the summary of a document come from `DocumentAssistantBase.razor`, one component each.
 - **Texts of the base use `TB()`, or `TA()` when they address the reader.** `T()` takes the key from the type at
   runtime, which is the derived assistant, while the I18N collector files the text under the base. The base
   therefore declares its own `TA()`, as `AssistantBase` does.

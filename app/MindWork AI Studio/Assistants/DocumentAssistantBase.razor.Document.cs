@@ -15,14 +15,13 @@ public abstract partial class DocumentAssistantBase<TSettings>
 
     private static readonly IReadOnlySet<string> NO_TOOLS = new HashSet<string>();
 
-    private static readonly AssistantSessionStateKey<string> DOCUMENT_PATH_STATE_KEY = new(nameof(documentPath));
+    private static readonly AssistantSessionStateKey<string> DOCUMENT_PATH_STATE_KEY = new(nameof(DocumentPath));
     private static readonly AssistantSessionStateKey<EditedDocument?> EDITED_DOCUMENT_STATE_KEY = new(nameof(editedDocument));
     private static readonly AssistantSessionStateKey<SegmentProgress?> DOCUMENT_PROGRESS_STATE_KEY = new(nameof(documentProgress));
 
     [Inject]
     private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
-    private string documentPath = string.Empty;
     private EditedDocument? editedDocument;
     private SegmentProgress? documentProgress;
     private bool isSavingDocument;
@@ -35,6 +34,11 @@ public abstract partial class DocumentAssistantBase<TSettings>
     private string DocumentProgressText => this.documentProgress is { } progress
         ? string.Format(this.TB("{0} of {1} sections done …"), progress.DoneSegments, progress.TotalSegments)
         : this.TB("Reading the document …");
+
+    /// <summary>
+    /// The path of the document the assistant works on; empty while none is chosen.
+    /// </summary>
+    private protected string DocumentPath { get; set; } = string.Empty;
 
     #region Overrides of AssistantBase
 
@@ -50,17 +54,6 @@ public abstract partial class DocumentAssistantBase<TSettings>
 
     #endregion
 
-    private string? ValidateDocument(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-            return this.TA("Please choose a document.");
-
-        if (DocumentSegmentFormats.For(path) is null)
-            return this.TA("This kind of file is not supported. Please choose a Word, PowerPoint, LaTeX, Markdown, or HTML file.");
-
-        return null;
-    }
-
     /// <summary>
     /// Lets the model work on every text of the chosen document; the user saves the new document afterward.
     /// </summary>
@@ -70,11 +63,11 @@ public abstract partial class DocumentAssistantBase<TSettings>
     protected async Task EditDocumentAsync()
     {
         await this.Form!.ValidateAsync();
-        if (!this.InputIsValid || DocumentSegmentFormats.For(this.documentPath) is not { } format)
+        if (!this.InputIsValid || DocumentSegmentFormats.For(this.DocumentPath) is not { } format)
             return;
 
         var token = this.CancellationTokenSource?.Token ?? CancellationToken.None;
-        var sourcePath = this.documentPath;
+        var sourcePath = this.DocumentPath;
         var request = this.CreateDocumentRequest();
 
         this.editedDocument = null;

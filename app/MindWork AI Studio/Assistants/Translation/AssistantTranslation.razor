@@ -3,13 +3,13 @@
 
 @if (this.Mode is AssistantContentMode.UNDECIDED)
 {
-    @this.ModeChoice
+    <AssistantModeChoice TMode="AssistantContentMode" Options="@this.ModeOptions" ModeChosen="@this.ChooseMode"/>
 }
 else
 {
     @if (this.Mode is AssistantContentMode.DOCUMENT)
     {
-        @this.DocumentSelection
+        <SelectDocument @bind-Document="@this.DocumentPath" DialogTitle="@this.DocumentDialogTitle" Disabled="@this.IsProcessing"/>
     }
     else
     {

@@ -5,7 +5,6 @@ using AIStudio.Tools.AssistantSessions;
 using AIStudio.Tools.DocumentSegments;
 
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Rendering;
 
 namespace AIStudio.Assistants;
 
@@ -25,9 +24,10 @@ namespace AIStudio.Assistants;
 /// RestoreCustomAssistantSessionState calls the base as well: it keeps the mode and the document.
 /// </para>
 /// <para>
-/// The assistant renders its own form, see AssistantBaseCore, so the parts all of them share are fragments
-/// here, which build their components in code: ModeChoice and DocumentSelection for the form, and the
-/// switch next to the settings and the summary of the document for AssistantBase.
+/// The assistant renders its own form, see AssistantBaseCore: until the user chose, an AssistantModeChoice with
+/// ModeOptions and ChooseMode, and a SelectDocument with DocumentPath while it works on a document. The switch
+/// next to the settings and the summary of a document go into the extension points of AssistantBase, which
+/// DocumentAssistantBase.razor fills with one component each.
 /// </para>
 /// </remarks>
 /// <typeparam name="TSettings">The dialog with the settings of the assistant.</typeparam>
@@ -163,7 +163,7 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     protected override void ResetForm()
     {
         // The mode stays as it is: the button next to the settings switches it.
-        this.documentPath = string.Empty;
+        this.DocumentPath = string.Empty;
         this.editedDocument = null;
         this.documentProgress = null;
     }
@@ -172,7 +172,7 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     protected override void CaptureCustomAssistantSessionState(AssistantSessionStateWriter state)
     {
         state.Set(MODE_STATE_KEY, this.Mode);
-        state.Set(DOCUMENT_PATH_STATE_KEY, this.documentPath);
+        state.Set(DOCUMENT_PATH_STATE_KEY, this.DocumentPath);
         state.Set(EDITED_DOCUMENT_STATE_KEY, this.editedDocument);
         state.Set(DOCUMENT_PROGRESS_STATE_KEY, this.documentProgress);
     }
@@ -181,7 +181,7 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     protected override void RestoreCustomAssistantSessionState(AssistantSessionStateReader state)
     {
         state.Restore(MODE_STATE_KEY, value => this.Mode = value);
-        state.Restore(DOCUMENT_PATH_STATE_KEY, value => this.documentPath = value);
+        state.Restore(DOCUMENT_PATH_STATE_KEY, value => this.DocumentPath = value);
         state.Restore(EDITED_DOCUMENT_STATE_KEY, value => this.editedDocument = value);
         state.Restore(DOCUMENT_PROGRESS_STATE_KEY, value => this.documentProgress = value);
     }
@@ -194,89 +194,19 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
         await base.OnAssistantSessionRenderedAsync(snapshot);
     }
 
-    private protected override RenderFragment? HeaderActions => this.Mode is not AssistantContentMode.UNDECIDED && this.SwitchOption is not null
-        ? new RenderFragment(this.RenderModeSwitch)
-        : null;
-
-    private protected override RenderFragment? BelowSubmitContent => this.Mode is AssistantContentMode.DOCUMENT && !this.IsProcessing && this.editedDocument is not null
-        ? new RenderFragment(this.RenderEditedDocumentSummary)
-        : null;
-
-    #endregion
-
-    #region Parts of the form
-
-    /// <summary>
-    /// The cards with which the user chooses whether the assistant works on a document or on a text.
-    /// </summary>
-    private protected RenderFragment ModeChoice => this.RenderModeChoice;
-
-    /// <summary>
-    /// The field with which the user chooses the document to work on.
-    /// </summary>
-    private protected RenderFragment DocumentSelection => this.RenderDocumentSelection;
-
-    private void RenderModeChoice(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<AssistantModeChoice<AssistantContentMode>>(0);
-        builder.AddComponentParameter(1, nameof(AssistantModeChoice<>.Options), this.ModeOptions);
-        builder.AddComponentParameter(2, nameof(AssistantModeChoice<>.ModeChosen), EventCallback.Factory.Create<AssistantContentMode>(this, this.ChooseMode));
-        builder.CloseComponent();
-    }
-
-    private void RenderDocumentSelection(RenderTreeBuilder builder)
-    {
-        builder.OpenComponent<SelectFile>(0);
-        builder.AddComponentParameter(1, nameof(SelectFile.File), this.documentPath);
-        builder.AddComponentParameter(2, nameof(SelectFile.FileChanged), EventCallback.Factory.Create<string>(this, path => this.documentPath = path));
-        builder.AddComponentParameter(3, nameof(SelectFile.Label), this.TB("Document"));
-        builder.AddComponentParameter(4, nameof(SelectFile.FileDialogTitle), this.DocumentDialogTitle);
-        builder.AddComponentParameter(5, nameof(SelectFile.Filter), new[] { DocumentSegmentFormats.AllKinds });
-        builder.AddComponentParameter(6, nameof(SelectFile.Validation), new Func<string, string?>(this.ValidateDocument));
-        builder.AddComponentParameter(7, nameof(SelectFile.Disabled), this.IsProcessing);
-        builder.AddComponentParameter(8, nameof(SelectFile.EnableDragDrop), true);
-        builder.AddComponentParameter(9, nameof(SelectFile.CatchAllDocuments), true);
-        builder.CloseComponent();
-    }
-
-    private void RenderModeSwitch(RenderTreeBuilder builder)
-    {
-        if (this.SwitchOption is not { } option)
-            return;
-
-        builder.OpenComponent<AssistantModeSwitch>(0);
-        builder.AddComponentParameter(1, nameof(AssistantModeSwitch.Option), option);
-        builder.AddComponentParameter(2, nameof(AssistantModeSwitch.Tooltip), this.SwitchTooltip(option.Mode));
-        builder.AddComponentParameter(3, nameof(AssistantModeSwitch.Disabled), this.IsProcessing || this.SubmitDisabled);
-        builder.AddComponentParameter(4, nameof(AssistantModeSwitch.ModeChosen), EventCallback.Factory.Create<AssistantContentMode>(this, this.ChooseMode));
-        builder.CloseComponent();
-    }
-
-    private void RenderEditedDocumentSummary(RenderTreeBuilder builder)
-    {
-        if (this.editedDocument is not { } document)
-            return;
-
-        builder.OpenComponent<EditedDocumentSummary>(0);
-        builder.AddComponentParameter(1, nameof(EditedDocumentSummary.Document), document);
-        builder.AddComponentParameter(2, nameof(EditedDocumentSummary.Title), this.DocumentResultTitle);
-        builder.AddComponentParameter(3, nameof(EditedDocumentSummary.DoneText), this.DocumentDoneText(document));
-        builder.AddComponentParameter(4, nameof(EditedDocumentSummary.SectionsText), this.DocumentSectionsText(document.Results));
-        builder.AddComponentParameter(5, nameof(EditedDocumentSummary.SaveText), this.DocumentSaveText);
-        builder.AddComponentParameter(6, nameof(EditedDocumentSummary.IsSaving), this.isSavingDocument);
-        builder.AddComponentParameter(7, nameof(EditedDocumentSummary.OnSave), EventCallback.Factory.Create(this, this.SaveEditedDocumentAsync));
-        builder.CloseComponent();
-    }
-
     #endregion
 
     /// <summary>
-    /// The option of the mode the assistant does not work on right now, to which the button next to the settings switches.
+    /// The option of the mode the assistant does not work on right now, to which the button next to the settings
+    /// switches; null while the user has not chosen yet.
     /// </summary>
     private AssistantModeOption<AssistantContentMode>? SwitchOption
     {
         get
         {
+            if (this.Mode is AssistantContentMode.UNDECIDED)
+                return null;
+
             foreach (var option in this.ModeOptions)
             {
                 if (option.Mode != this.Mode)
@@ -287,7 +217,16 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
         }
     }
 
-    private async Task ChooseMode(AssistantContentMode chosenMode)
+    /// <summary>
+    /// The document whose summary shows below the submit button: once a run is over, while the assistant works on a document.
+    /// </summary>
+    private EditedDocument? ShownEditedDocument => this.Mode is AssistantContentMode.DOCUMENT && !this.IsProcessing ? this.editedDocument : null;
+
+    /// <summary>
+    /// Switches what the assistant works on, as the user chose with the cards or with the button next to the settings.
+    /// </summary>
+    /// <param name="chosenMode">The mode the user chose.</param>
+    private protected async Task ChooseMode(AssistantContentMode chosenMode)
     {
         this.Mode = chosenMode;
 
