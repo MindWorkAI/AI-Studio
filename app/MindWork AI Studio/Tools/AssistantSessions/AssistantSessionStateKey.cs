@@ -10,7 +10,7 @@ public readonly record struct AssistantSessionStateKey<T>
     /// Initializes a new assistant session state key.
     /// </summary>
     /// <param name="name">The stable dictionary name used in assistant session snapshots.</param>
-    /// <param name="isKeptOutOfDrafts">Whether a draft leaves the value out, see <see cref="IsKeptOutOfDrafts"/>.</param>
+    /// <param name="isKeptOutOfDrafts">Whether a draft leaves the value out, see IsKeptOutOfDrafts.</param>
     /// <param name="isDerived">Whether the value follows from other values, see IsDerived.</param>
     public AssistantSessionStateKey(string name, bool isKeptOutOfDrafts = false, bool isDerived = false)
     {
