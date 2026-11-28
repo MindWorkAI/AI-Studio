@@ -27,6 +27,9 @@ public abstract class TextSegmentFormat : IDocumentSegmentFormat
     public abstract string LimitsNotice { get; }
 
     /// <inheritdoc />
+    public abstract long? MaxFileSize { get; }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<DocumentSegment>> ReadAsync(string path, CancellationToken token)
     {
         var file = await this.ReadFileAsync(path, token);
@@ -66,9 +69,9 @@ public abstract class TextSegmentFormat : IDocumentSegmentFormat
     protected virtual string? DeclaredEncodingOf(string text) => null;
 
     /// <summary>
-    /// Reads a document of this format, which has to be in Unicode, see TextDocumentFile.
+    /// Reads a document of this format, which has to be in Unicode and no larger than MaxFileSize, see TextDocumentFile.
     /// </summary>
     /// <param name="path">The document.</param>
     /// <param name="token">Cancels the reading.</param>
-    protected Task<TextDocumentFile> ReadFileAsync(string path, CancellationToken token) => TextDocumentFile.ReadAsync(path, this.DeclaredEncodingOf, token);
+    protected Task<TextDocumentFile> ReadFileAsync(string path, CancellationToken token) => TextDocumentFile.ReadAsync(path, this.MaxFileSize, this.DeclaredEncodingOf, token);
 }

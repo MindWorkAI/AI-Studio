@@ -19,6 +19,16 @@ public interface IDocumentSegmentFormat
     public string LimitsNotice { get; }
 
     /// <summary>
+    /// The size of the largest document this format reads, in bytes; null for no limit.
+    /// </summary>
+    /// <remarks>
+    /// A format which holds a whole document in memory, e.g., as text and as the tree of its parser, takes many times
+    /// its size while reading and writing it. Its limit keeps that below about 1 GB, and a larger document is refused
+    /// with a DocumentTooLargeException. A format of Office documents holds only their text parts, so it has none.
+    /// </remarks>
+    public long? MaxFileSize { get; }
+
+    /// <summary>
     /// Reads the segments of a document, in the order of the document.
     /// </summary>
     /// <param name="path">The document.</param>

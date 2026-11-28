@@ -29,6 +29,13 @@ public sealed class LatexSegmentFormat : TextSegmentFormat
     public override string LimitsNotice => TB("Formulas, code, drawings, comments, and the preamble apart from the title stay as they are, as does text in commands which the document defines itself. The language settings, e.g., of babel or polyglossia, stay unchanged, and a language with another script may need further packages.");
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Reading and writing a LaTeX document with many short paragraphs takes up to about 35 times its size, for the
+    /// markup the parser reads, the segments, and the new words. 32 MB would exceed 1 GB, so the limit is 16 MB.
+    /// </remarks>
+    public override long? MaxFileSize => 16 * 1024 * 1024;
+
+    /// <inheritdoc />
     protected override IReadOnlyList<TextSegment> ReadSegments(string text) => LatexSegmentReader.SegmentsOf(text);
 
     /// <inheritdoc />

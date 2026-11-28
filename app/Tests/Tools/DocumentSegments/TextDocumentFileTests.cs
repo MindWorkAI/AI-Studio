@@ -44,7 +44,7 @@ public sealed class TextDocumentFileTests
         var source = await this.WriteAsync("source.txt", sourceBytes);
         var target = Path.Join(this.testFolder, "target.txt");
 
-        var file = await TextDocumentFile.ReadAsync(source, null, CancellationToken.None);
+        var file = await TextDocumentFile.ReadAsync(source, null, null, CancellationToken.None);
         await file.WriteAsync(target, file.Text, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
@@ -59,7 +59,7 @@ public sealed class TextDocumentFileTests
     {
         var source = await this.WriteAsync("source.txt", WINDOWS_1252_BYTES);
 
-        var exception = await Assert.ThrowsAsync<UnsupportedTextEncodingException>(() => TextDocumentFile.ReadAsync(source, null, CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<UnsupportedTextEncodingException>(() => TextDocumentFile.ReadAsync(source, null, null, CancellationToken.None));
 
         Assert.That(exception!.DeclaredEncoding, Is.Empty);
     }
@@ -121,6 +121,44 @@ public sealed class TextDocumentFileTests
     [TestCase("\\usepackage[T1]{fontenc}", ExpectedResult = null)]
     [TestCase("50\\% \\usepackage[latin1]{inputenc}", ExpectedResult = "latin1")]
     public string? ALatexDocumentNamesItsEncoding(string document) => LatexSegmentReader.DeclaredEncodingOf(document);
+
+    [Test]
+    public async Task ADocumentOfTheLimitIsReadAndALargerOneIsRefused()
+    {
+        var bytes = Encoding.UTF8.GetBytes(TEXT);
+        var source = await this.WriteAsync("source.txt", bytes);
+
+        var file = await TextDocumentFile.ReadAsync(source, bytes.Length, null, CancellationToken.None);
+        var exception = await Assert.ThrowsAsync<DocumentTooLargeException>(() => TextDocumentFile.ReadAsync(source, bytes.Length - 1, null, CancellationToken.None));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(file.Text, Is.EqualTo(TEXT));
+            Assert.That(exception!.MaxSize, Is.EqualTo(bytes.Length - 1));
+        }
+    }
+
+    [Test]
+    public void EachFormatOfTextNamesItsLimit()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(new MarkdownSegmentFormat().MaxFileSize, Is.EqualTo(16 * 1024 * 1024));
+            Assert.That(new LatexSegmentFormat().MaxFileSize, Is.EqualTo(16 * 1024 * 1024));
+            Assert.That(new HtmlSegmentFormat().MaxFileSize, Is.EqualTo(8 * 1024 * 1024), "HtmlAgilityPack takes far more memory per byte than the parsers of the other formats.");
+            Assert.That(DocumentSegmentFormats.For("presentation.pptx")!.MaxFileSize, Is.Null, "An Office document holds its pictures and videos apart from its text, which alone comes into memory.");
+        }
+    }
+
+    [Test]
+    public async Task AWebPageLargerThanItsLimitIsRefusedBeforeItIsRead()
+    {
+        var source = Path.Join(this.testFolder, "page.html");
+        await using (var stream = new FileStream(source, FileMode.CreateNew))
+            stream.SetLength(new HtmlSegmentFormat().MaxFileSize!.Value + 1);
+
+        await Assert.ThrowsAsync<DocumentTooLargeException>(() => new HtmlSegmentFormat().ReadAsync(source, CancellationToken.None));
+    }
 
     private async Task<string> WriteAsync(string name, byte[] bytes)
     {

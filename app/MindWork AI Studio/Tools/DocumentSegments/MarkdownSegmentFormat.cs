@@ -50,6 +50,13 @@ public sealed class MarkdownSegmentFormat : TextSegmentFormat
     public override string LimitsNotice => TB("Code, formulas, link targets, and embedded HTML stay as they are.");
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Reading and writing a Markdown file with many short paragraphs takes up to about 55 times its size, for the
+    /// tree of Markdig, the segments, and the new words, so 16 MB stay below 1 GB.
+    /// </remarks>
+    public override long? MaxFileSize => 16 * 1024 * 1024;
+
+    /// <inheritdoc />
     protected override IReadOnlyList<TextSegment> ReadSegments(string text) => SegmentsOf(text);
 
     /// <inheritdoc />

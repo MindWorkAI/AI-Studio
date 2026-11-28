@@ -17,6 +17,10 @@ namespace AIStudio.Tools.DocumentSegments;
 /// placeholder everywhere in the file, also outside of the segments, and the new words would come out in bytes
 /// which its readers take for other characters.
 /// </para>
+/// <para>
+/// A document larger than its format reads is refused before a single byte is read, with a
+/// DocumentTooLargeException, see IDocumentSegmentFormat.MaxFileSize.
+/// </para>
 /// </remarks>
 /// <param name="Text">The text of the document.</param>
 /// <param name="Encoding">The encoding of the document, whose preamble is its byte order mark, if any.</param>
@@ -26,12 +30,23 @@ public sealed record TextDocumentFile(string Text, Encoding Encoding)
     /// Reads a document.
     /// </summary>
     /// <param name="path">The document.</param>
+    /// <param name="maxSize">The size of the largest document to read, in bytes; null for no limit.</param>
     /// <param name="declaredEncodingOf">Finds the encoding which a text names for itself, e.g., the charset of a web page; null for a format without such a name. A byte order mark takes precedence over it, as it does for browsers.</param>
     /// <param name="token">Cancels the reading.</param>
+    /// <exception cref="DocumentTooLargeException">The document is larger than maxSize.</exception>
     /// <exception cref="UnsupportedTextEncodingException">The document is not valid in its encoding, or names another encoding than UTF-8.</exception>
-    public static async Task<TextDocumentFile> ReadAsync(string path, Func<string, string?>? declaredEncodingOf, CancellationToken token)
+    public static async Task<TextDocumentFile> ReadAsync(string path, long? maxSize, Func<string, string?>? declaredEncodingOf, CancellationToken token)
     {
-        var bytes = await File.ReadAllBytesAsync(path, token);
+        byte[] bytes;
+        await using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous))
+        {
+            if (maxSize is { } limit && stream.Length > limit)
+                throw new DocumentTooLargeException(path, limit);
+
+            bytes = new byte[stream.Length];
+            await stream.ReadExactlyAsync(bytes, token);
+        }
+
         var hasByteOrderMark = ByteOrderMark.TryFind(bytes, out var markedEncoding, out var markLength);
         var encoding = markedEncoding ?? ByteOrderMark.STRICT_UTF8_WITHOUT_MARK;
 

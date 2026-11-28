@@ -9,7 +9,8 @@ namespace AIStudio.Components;
 /// The field with which the user chooses the document an assistant works on, e.g., to translate it.
 /// </summary>
 /// <remarks>
-/// It offers the kinds of files of all document formats and refuses any other file, see DocumentSegmentFormats.
+/// It offers the kinds of files of all document formats and refuses any other file, see DocumentSegmentFormats, as
+/// well as a file larger than its format reads, see IDocumentSegmentFormat.MaxFileSize.
 /// </remarks>
 public partial class SelectDocument : MSGComponentBase
 {
@@ -37,6 +38,8 @@ public partial class SelectDocument : MSGComponentBase
     [Parameter]
     public bool Disabled { get; set; }
 
+    private const long BYTES_PER_MEGABYTE = 1024 * 1024;
+
     // Built anew, since the name of the entry follows the language of the user interface:
     private FileTypeFilter[] Filter => [DocumentSegmentFormats.AllKinds];
 
@@ -45,8 +48,11 @@ public partial class SelectDocument : MSGComponentBase
         if (string.IsNullOrWhiteSpace(path))
             return TA("Please choose a document.");
 
-        if (DocumentSegmentFormats.For(path) is null)
+        if (DocumentSegmentFormats.For(path) is not { } format)
             return TA("This kind of file is not supported. Please choose a Word, PowerPoint, LaTeX, Markdown, or HTML file.");
+
+        if (format.MaxFileSize is { } maxSize && new FileInfo(path) is { Exists: true } file && file.Length > maxSize)
+            return string.Format(TA("This file is larger than {0} MB, the limit for this kind of document. Please split it into smaller files or choose another one."), maxSize / BYTES_PER_MEGABYTE);
 
         return null;
     }

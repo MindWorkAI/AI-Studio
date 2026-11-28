@@ -82,6 +82,13 @@ public abstract partial class DocumentAssistantBase<TSettings>
             await this.MessageBus.SendError(new(AppIcons.DOCUMENT, message));
             return;
         }
+        catch (DocumentTooLargeException e)
+        {
+            // The field of the document refuses such a file already, so it grew since the user chose it:
+            this.Logger.LogWarning("The assistant '{AssistantTitle}' refused the document '{DocumentPath}': {Reason}", this.Title, sourcePath, e.Message);
+            await this.MessageBus.SendError(new(AppIcons.DOCUMENT, string.Format(this.TA("The document is larger than {0} MB, the limit for this kind of document. Please split it into smaller files and try again."), e.MaxSize / (1024 * 1024))));
+            return;
+        }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             this.Logger.LogError(e, "The assistant '{AssistantTitle}' could not read the document '{DocumentPath}'.", this.Title, sourcePath);

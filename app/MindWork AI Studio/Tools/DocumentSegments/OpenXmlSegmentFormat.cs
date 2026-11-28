@@ -32,6 +32,12 @@ internal abstract class OpenXmlSegmentFormat<TDocument, TParagraph> : IDocumentS
     public abstract string LimitsNotice { get; }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Only the parts with text come into memory, never the pictures or videos of a document.
+    /// </remarks>
+    public long? MaxFileSize => null;
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<DocumentSegment>> ReadAsync(string path, CancellationToken token) => Task.Run<IReadOnlyList<DocumentSegment>>(() =>
     {
         using var file = TemplateFile.OpenRead(path);
