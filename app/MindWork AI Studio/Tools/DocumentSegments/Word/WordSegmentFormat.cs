@@ -1,6 +1,7 @@
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
 
+using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 
 namespace AIStudio.Tools.DocumentSegments.Word;
@@ -31,6 +32,9 @@ internal sealed class WordSegmentFormat : OpenXmlSegmentFormat<WordprocessingDoc
 
     /// <inheritdoc />
     protected override IReadOnlyList<WordParagraph> ReadParagraphs(WordprocessingDocument document) => WordSegmentReader.Read(document);
+
+    /// <inheritdoc />
+    protected override OpenXmlElement ElementOf(WordParagraph paragraph) => paragraph.Paragraph;
 
     /// <inheritdoc />
     protected override DocumentSegment SegmentOf(WordParagraph paragraph) => paragraph.Segment;

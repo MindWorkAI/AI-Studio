@@ -1,6 +1,7 @@
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
 
+using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 
 namespace AIStudio.Tools.DocumentSegments.PowerPoint;
@@ -31,6 +32,9 @@ internal sealed class PowerPointSegmentFormat : OpenXmlSegmentFormat<Presentatio
 
     /// <inheritdoc />
     protected override IReadOnlyList<SlideTextParagraph> ReadParagraphs(PresentationDocument document) => SlideSegmentReader.Read(document);
+
+    /// <inheritdoc />
+    protected override OpenXmlElement ElementOf(SlideTextParagraph paragraph) => paragraph.Paragraph;
 
     /// <inheritdoc />
     protected override DocumentSegment SegmentOf(SlideTextParagraph paragraph) => paragraph.Segment;

@@ -44,10 +44,15 @@ the repository root and to `app/AGENTS.md`, which apply here as well.
   nest freely makes sure the result stays valid, see `WordParagraphWriter.Allows`.
 - **Prompt texts stay in English, the user's texts do not.** Requests and issues are written for the model.
   The texts of a document are data: they go into the request, never into the system prompt.
-- **Write only into the file the user chose.** The rules of `app/MindWork AI Studio/Tools/PowerPoint/AGENTS.md`
-  hold for every format of Office documents: no copy of the whole file in memory, and `TemplateCopy` from
-  `app/MindWork AI Studio/Tools/OpenXml/` for the copy in the temporary folder. `OpenXmlSegmentFormat` does both
-  for every Office format, so a new one brings only its reader and its writer.
+- **Write only into the file the user chose, and never the whole file through memory.** A document with videos
+  takes hundreds of megabytes, and the SDK saves a package in the update mode of ZipArchive, which loads every entry
+  behind the first changed one. So `OpenXmlSegmentFormat` opens the source for reading only, the writer changes the
+  DOM, and `PackageRewrite` from `app/MindWork AI Studio/Tools/OpenXml/` writes a new archive in which every other
+  entry streams through as it is, a stored one stays stored. The new document comes about in a `StagedDocument`
+  below the data directory, not in the temporary folder, which lives in memory on many Linux systems, and
+  `TargetFile` streams it into the file the user chose. A writer therefore changes only the XML of existing parts and
+  never adds or removes parts or relationships. A new Office format brings only its reader, its writer, and the
+  element of each paragraph (`ElementOf`).
 
 ## Markdown files and other text
 

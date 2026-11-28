@@ -65,32 +65,12 @@ internal sealed class TemplateCopy : IDisposable
     public FileStream OpenForEditing() => new(this.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
     /// <summary>
-    /// Streams the complete document into the file the user chose.
+    /// Streams the complete document into the file the user chose, see TargetFile.WriteOverAsync.
     /// </summary>
-    /// <remarks>
-    /// The file is written over rather than removed and created anew, which the Flatpak would not
-    /// allow. Once writing has begun, a failure removes the file: a half-written document is worse
-    /// than none. A file which cannot even be opened, e.g., because PowerPoint or Word shows it, stays
-    /// as it is.
-    /// </remarks>
     /// <param name="targetPath">The path of the file the user chose. It may exist; the save dialog
     /// asked about overwriting it.</param>
     /// <param name="token">The cancellation token.</param>
-    public async Task WriteIntoAsync(string targetPath, CancellationToken token)
-    {
-        await using var document = new FileStream(this.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var target = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
-        try
-        {
-            await using (target)
-                await document.CopyToAsync(target, token);
-        }
-        catch
-        {
-            this.DeleteQuietly(targetPath);
-            throw;
-        }
-    }
+    public Task WriteIntoAsync(string targetPath, CancellationToken token) => TargetFile.WriteOverAsync(this.FilePath, targetPath, this.logger, token);
 
     /// <summary>
     /// Removes the copy.
@@ -98,21 +78,5 @@ internal sealed class TemplateCopy : IDisposable
     /// <remarks>
     /// A copy of the template left behind would pile up in the temporary folder with every attempt.
     /// </remarks>
-    public void Dispose() => this.DeleteQuietly(this.FilePath);
-
-    /// <summary>
-    /// Removes a file which is of no use anymore, and only reports when that fails.
-    /// </summary>
-    private void DeleteQuietly(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-                File.Delete(path);
-        }
-        catch (Exception e)
-        {
-            this.logger.LogWarning(e, "The file '{FilePath}' cannot be deleted.", path);
-        }
-    }
+    public void Dispose() => TargetFile.DeleteQuietly(this.FilePath, this.logger);
 }

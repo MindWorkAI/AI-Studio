@@ -1,6 +1,10 @@
+using System.IO.Compression;
+using System.IO.Packaging;
+
 using AIStudio.Tests.Tools.PowerPoint;
 using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.DocumentSegments.PowerPoint;
+using AIStudio.Tools.OpenXml;
 using AIStudio.Tools.PowerPoint;
 
 using DocumentFormat.OpenXml;
@@ -238,6 +242,48 @@ public sealed class PowerPointSegmentFormatTests
     }
 
     [Test]
+    public async Task AVideoBehindTheSlidesIsStreamedThroughAsItIs()
+    {
+        const int VIDEO_SIZE = 8 * 1024 * 1024;
+        var video = new byte[VIDEO_SIZE];
+        new Random(1179).NextBytes(video);
+
+        // As PowerPoint stores it: uncompressed, behind the slides, which the update mode of ZipArchive would load into memory:
+        using (var package = Package.Open(this.source, FileMode.Open, FileAccess.ReadWrite))
+        {
+            var slidePart = package.GetParts().Single(part => part.Uri.OriginalString.StartsWith("/ppt/slides/slide", StringComparison.Ordinal));
+            var videoPart = package.CreatePart(new Uri("/ppt/media/video1.mp4", UriKind.Relative), "video/mp4", CompressionOption.NotCompressed);
+            using (var stream = videoPart.GetStream())
+                stream.Write(video);
+
+            slidePart.CreateRelationship(videoPart.Uri, TargetMode.Internal, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/video");
+        }
+
+        var results = await this.ResultsAsync(key => key.ToUpperInvariant());
+        var stagedBefore = StagedFiles();
+        var allocatedBefore = GC.GetTotalAllocatedBytes(true);
+        var result = await this.format.WriteAsync(this.source, this.target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
+        var allocated = GC.GetTotalAllocatedBytes(true) - allocatedBefore;
+
+        using var sourceArchive = ZipFile.OpenRead(this.source);
+        using var targetArchive = ZipFile.OpenRead(this.target);
+        var changedEntries = sourceArchive.Entries.Where(entry => !ContentOf(entry).SequenceEqual(ContentOf(targetArchive.GetEntry(entry.FullName)!))).Select(entry => entry.FullName).ToList();
+        var targetVideo = targetArchive.GetEntry("ppt/media/video1.mp4")!;
+
+        using var document = PresentationDocument.Open(this.target, false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Outcome, Is.EqualTo(SegmentWriteOutcome.WRITTEN));
+            Assert.That(targetArchive.Entries.Select(entry => entry.FullName), Is.EqualTo(sourceArchive.Entries.Select(entry => entry.FullName)), "Every entry keeps its place.");
+            Assert.That(changedEntries, Is.EquivalentTo(new[] { "ppt/slides/slide1.xml", "ppt/notesSlides/notesSlide1.xml" }), "Only the parts with new words change; every other entry keeps its bytes.");
+            Assert.That(targetVideo.CompressedLength, Is.EqualTo(targetVideo.Length), "The video stays uncompressed.");
+            Assert.That(allocated, Is.LessThan(VIDEO_SIZE / 2), "The video goes through the stream, not through memory.");
+            Assert.That(SlideOf(document).Descendants<A.Paragraph>().Select(paragraph => paragraph.InnerText), Has.Member("MISSION TO MARS"), "The new words reach the new document.");
+            Assert.That(StagedFiles().Except(stagedBefore), Is.Empty, "The new document leaves nothing behind in the staging folder.");
+        }
+    }
+
+    [Test]
     public async Task AChangedSourceWritesNothing()
     {
         var result = await this.format.WriteAsync(this.source, this.target, new SegmentResults(new Dictionary<string, SegmentOutcome>()), "de-DE", NullLogger.Instance, CancellationToken.None);
@@ -259,6 +305,20 @@ public sealed class PowerPointSegmentFormatTests
     }
 
     private static P.Slide SlideOf(PresentationDocument document) => document.PresentationPart!.SlideParts.Single().Slide!;
+
+    private static byte[] ContentOf(ZipArchiveEntry entry)
+    {
+        using var stream = entry.Open();
+        using var content = new MemoryStream();
+        stream.CopyTo(content);
+        return content.ToArray();
+    }
+
+    private static HashSet<string> StagedFiles()
+    {
+        var directory = Path.Join(Path.GetTempPath(), StagedDocument.DIRECTORY);
+        return Directory.Exists(directory) ? Directory.EnumerateFiles(directory).ToHashSet() : [];
+    }
 
     private static IEnumerable<OpenXmlElement> RootsOf(PresentationDocument document)
     {
