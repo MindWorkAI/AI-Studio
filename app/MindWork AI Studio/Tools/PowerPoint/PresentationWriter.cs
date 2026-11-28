@@ -118,7 +118,7 @@ internal static partial class PresentationWriter
     /// Whatever lists slides by their IDs has to go with them, or PowerPoint finds references to
     /// nothing and offers to repair the file: custom shows and sections. Sections are written anew
     /// for the new slides. The kept slides lose their place in the list as well, and get it back in
-    /// the order of the deck.
+    /// the order of the deck. So do the links of the kept slides to the removed ones, see UnlinkRemovedSlides.
     /// </remarks>
     /// <param name="presentationPart">The presentation part, which holds the slides.</param>
     /// <param name="presentation">The presentation, which lists the slides.</param>
@@ -127,6 +127,7 @@ internal static partial class PresentationWriter
     private static Dictionary<Uri, SlidePart> RemoveSlides(PresentationPart presentationPart, P.Presentation presentation, IReadOnlySet<Uri> keptSlides)
     {
         var keptSlideParts = new Dictionary<Uri, SlidePart>();
+        var removedSlideParts = new HashSet<OpenXmlPart>();
         foreach (var slideId in presentation.SlideIdList?.Elements<P.SlideId>().ToList() ?? [])
         {
             if (slideId.RelationshipId?.Value is { } relationshipId && presentationPart.TryGetPartById(relationshipId, out var slidePart))
@@ -134,15 +135,56 @@ internal static partial class PresentationWriter
                 if (slidePart is SlidePart keptSlidePart && keptSlides.Contains(keptSlidePart.Uri))
                     keptSlideParts.TryAdd(keptSlidePart.Uri, keptSlidePart);
                 else
+                {
                     presentationPart.DeletePart(slidePart);
+                    removedSlideParts.Add(slidePart);
+                }
             }
 
             slideId.Remove();
         }
 
+        UnlinkRemovedSlides(presentationPart, removedSlideParts);
         presentation.CustomShowList = null;
         RemoveSections(presentation);
         return keptSlideParts;
+    }
+
+    /// <summary>
+    /// Removes the links from what stays in the file to the removed slides, e.g., those of a kept slide with a table of contents.
+    /// </summary>
+    /// <remarks>
+    /// A link to another slide is a relationship of the part which shows it. As long as one leads to a removed slide, the
+    /// Open XML SDK keeps that slide in the file, outside the list of slides, together with its pictures and videos:
+    /// nobody sees it, yet a kept table of contents easily keeps every other slide of the template. Once the last link is
+    /// gone, the SDK drops the slide. The text or shape of a link stays, without the link. A reference other than a link
+    /// keeps its slide rather than pointing into nothing, which would make PowerPoint offer to repair the file.
+    /// </remarks>
+    /// <param name="presentationPart">The presentation part, from which everything which stays can be reached.</param>
+    /// <param name="removedSlideParts">The slides which were removed from the presentation.</param>
+    private static void UnlinkRemovedSlides(PresentationPart presentationPart, IReadOnlySet<OpenXmlPart> removedSlideParts)
+    {
+        var visitedParts = new HashSet<OpenXmlPart>();
+        var pendingParts = new Stack<OpenXmlPart>([presentationPart]);
+        while (pendingParts.TryPop(out var part))
+        {
+            if (!visitedParts.Add(part))
+                continue;
+
+            foreach (var child in part.Parts.ToList())
+            {
+                if (!removedSlideParts.Contains(child.OpenXmlPart))
+                    pendingParts.Push(child.OpenXmlPart);
+                else if (part.RootElement is { } root)
+                {
+                    foreach (var link in root.Descendants<A.HyperlinkType>().Where(link => link.Id?.Value == child.RelationshipId).ToList())
+                        link.Remove();
+
+                    if (!RelationshipIdsOf(root).Contains(child.RelationshipId))
+                        part.DeletePart(child.RelationshipId);
+                }
+            }
+        }
     }
 
     /// <summary>

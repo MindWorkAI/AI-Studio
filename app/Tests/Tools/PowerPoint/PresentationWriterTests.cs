@@ -585,6 +585,41 @@ public sealed class PresentationWriterTests
     }
 
     [Test]
+    public async Task ALinkOfAKeptSlideKeepsNoRemovedSlideInTheFile()
+    {
+        var templateOptions = new TestTemplateOptions(Slides:
+        [
+            new TestSlide(2, (TestPlaceholder.Title(), "Agenda")) { Elements = [TestElement.TextBox(HEADING, "Launch"), TestElement.TextBox(LEFT_TEXT, "Budget")] },
+            new TestSlide(2, (TestPlaceholder.Title(), "Launch")) { Elements = [TestElement.Video(RIGHT_PICTURE, 4, 5, 6)] },
+            new TestSlide(2, (TestPlaceholder.Title(), "Budget"))
+        ]);
+
+        using var templateFile = TestTemplate.Create(templateOptions, Layouts());
+        using (var templateDocument = PresentationDocument.Open(templateFile, true))
+        {
+            // The agenda leads to both other slides, as a table of contents does:
+            var templateSlides = SlidesOf(templateDocument);
+            LinkText(templateSlides[0], "Launch", templateSlides[1]);
+            LinkText(templateSlides[0], "Budget", templateSlides[2]);
+        }
+
+        var (file, _) = await WriteFromAsync(templateFile, new SlideDeckSpec("Weekly", [Keep(1), Keep(3)]), OPTIONS);
+        using var document = PresentationDocument.Open(file, false);
+        var slides = SlidesOf(document);
+        var links = slides[0].Slide!.Descendants<A.HyperlinkOnClick>().ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(document.GetAllParts().OfType<SlidePart>().Count(), Is.EqualTo(2), "The removed slide leaves the file, although the agenda led to it.");
+            Assert.That(document.DataParts, Is.Empty, "The video of the removed slide leaves the file along with it.");
+            Assert.That(links, Has.Count.EqualTo(1), "Only the link to the slide which is gone is gone.");
+            Assert.That(links.Select(link => slides[0].GetPartById(link.Id!.Value!)), Has.All.SameAs(slides[1]), "The link to the kept slide still leads to it.");
+            Assert.That(slides[0].Slide!.InnerText, Does.Contain("Launch"), "The text of the link stays, as a plain text.");
+        }
+    }
+
+    [Test]
     public async Task RemovingAnAnimatedShapeDropsTheAnimationsOfItsSlide()
     {
         using var templateFile = TestTemplate.Create(TEMPLATE_WITH_ELEMENTS with { Slides = [TEMPLATE_WITH_ELEMENTS.Slides![0], TEMPLATE_WITH_ELEMENTS.Slides[0]] }, Layouts());
@@ -689,6 +724,15 @@ public sealed class PresentationWriterTests
     /// </summary>
     private static P.Shape ShapeWithIdOf(SlidePart slide, uint id) => slide.Slide!.Descendants<P.Shape>()
         .Single(shape => shape.NonVisualShapeProperties?.NonVisualDrawingProperties?.Id?.Value == id);
+
+    /// <summary>
+    /// Turns a text of a slide into a link to another slide, as PowerPoint writes one.
+    /// </summary>
+    private static void LinkText(SlidePart slide, string text, SlidePart target)
+    {
+        var run = slide.Slide!.Descendants<A.Run>().Single(run => run.InnerText == text);
+        run.RunProperties = new A.RunProperties(new A.HyperlinkOnClick { Id = slide.GetIdOfPart(slide.AddPart(target)), Action = "ppaction://hlinksldjump" });
+    }
 
     private static TestLayout[] Layouts() =>
     [

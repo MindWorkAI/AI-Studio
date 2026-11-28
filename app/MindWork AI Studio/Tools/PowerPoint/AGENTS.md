@@ -85,6 +85,9 @@ to `app/AGENTS.md`, which apply here as well.
 - **Removing a shape removes what only it used:** its image, chart, or diagram parts, its references to
   videos, sounds, and links, and the animations of its slide, see `PresentationWriter.RemoveShape`.
   Otherwise PowerPoint offers to repair the file, or a video nobody sees stays in it.
+- **Removing a template slide removes the links to it,** see `PresentationWriter.UnlinkRemovedSlides`. As long as
+  a kept slide, e.g., a table of contents, links to a removed slide, the Open XML SDK keeps that slide in the file,
+  outside the list of slides, with all its pictures and videos.
 
 ## Tests
 
