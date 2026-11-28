@@ -19,15 +19,23 @@ public interface IDocumentSegmentFormat
     public string LimitsNotice { get; }
 
     /// <summary>
-    /// The size of the largest document this format reads, in bytes; null for no limit.
+    /// The size of the largest text of a document this format reads on this computer, in bytes, see TextSizeOf.
     /// </summary>
     /// <remarks>
-    /// A format which holds a whole document in memory, e.g., as text and as the tree of its parser, takes many times
-    /// its size while reading and writing it. Its limit keeps that within the memory of this computer, see
-    /// DocumentMemoryBudget, and a larger document is refused with a DocumentTooLargeException. A format of Office
-    /// documents holds only their text parts, so it has none.
+    /// A format holds the text of a document in memory, as bytes, as text, and as the tree of its parser or the DOM of
+    /// the Open XML SDK, and takes many times its size while reading and writing it. Its limit keeps that within the
+    /// memory of this computer, see DocumentMemoryBudget, and a document with a larger text is refused with a
+    /// DocumentTooLargeException.
     /// </remarks>
-    public long? MaxFileSize { get; }
+    public long MaxTextSize { get; }
+
+    /// <summary>
+    /// Measures the text of a document, which the format holds in memory: the whole file of a document which is text
+    /// itself, and the XML of an Office document without its pictures and videos.
+    /// </summary>
+    /// <param name="path">The document.</param>
+    /// <returns>The size in bytes.</returns>
+    public long TextSizeOf(string path);
 
     /// <summary>
     /// Reads the segments of a document, in the order of the document.

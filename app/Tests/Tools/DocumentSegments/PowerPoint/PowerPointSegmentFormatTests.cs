@@ -26,6 +26,7 @@ public sealed class PowerPointSegmentFormatTests
 {
     private const string LINK_ID = "rIdMars";
     private const string RICH_PARAGRAPH = "We fly <1>very</1> far,<2/><3>see the plan</3> on slide <4/>";
+    private const int VIDEO_SIZE = 8 * 1024 * 1024;
 
     private static readonly SlotBounds TEXT_BOX_BOUNDS = new(838_200, 1_825_625, 10_515_600, 1_000_000);
     private static readonly SlotBounds TABLE_BOUNDS = new(838_200, 3_000_000, 10_515_600, 741_680);
@@ -244,20 +245,7 @@ public sealed class PowerPointSegmentFormatTests
     [Test]
     public async Task AVideoBehindTheSlidesIsStreamedThroughAsItIs()
     {
-        const int VIDEO_SIZE = 8 * 1024 * 1024;
-        var video = new byte[VIDEO_SIZE];
-        new Random(1179).NextBytes(video);
-
-        // As PowerPoint stores it: uncompressed, behind the slides, which the update mode of ZipArchive would load into memory:
-        using (var package = Package.Open(this.source, FileMode.Open, FileAccess.ReadWrite))
-        {
-            var slidePart = package.GetParts().Single(part => part.Uri.OriginalString.StartsWith("/ppt/slides/slide", StringComparison.Ordinal));
-            var videoPart = package.CreatePart(new Uri("/ppt/media/video1.mp4", UriKind.Relative), "video/mp4", CompressionOption.NotCompressed);
-            using (var stream = videoPart.GetStream())
-                stream.Write(video);
-
-            slidePart.CreateRelationship(videoPart.Uri, TargetMode.Internal, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/video");
-        }
+        this.AddVideo();
 
         var results = await this.ResultsAsync(key => key.ToUpperInvariant());
         var stagedBefore = StagedFiles();
@@ -284,6 +272,18 @@ public sealed class PowerPointSegmentFormatTests
     }
 
     [Test]
+    public void TheTextOfAPresentationLeavesItsVideosOut()
+    {
+        this.AddVideo();
+
+        long xmlSize;
+        using (var archive = ZipFile.OpenRead(this.source))
+            xmlSize = archive.Entries.Where(entry => entry.FullName.EndsWith(".xml", StringComparison.Ordinal) || entry.FullName.EndsWith(".rels", StringComparison.Ordinal)).Sum(entry => entry.Length);
+
+        Assert.That(this.format.TextSizeOf(this.source), Is.EqualTo(xmlSize).And.LessThan(VIDEO_SIZE), "Only the XML comes into memory, unpacked, never the pictures and videos.");
+    }
+
+    [Test]
     public async Task AChangedSourceWritesNothing()
     {
         var result = await this.format.WriteAsync(this.source, this.target, new SegmentResults(new Dictionary<string, SegmentOutcome>()), "de-DE", NullLogger.Instance, CancellationToken.None);
@@ -305,6 +305,23 @@ public sealed class PowerPointSegmentFormatTests
     }
 
     private static P.Slide SlideOf(PresentationDocument document) => document.PresentationPart!.SlideParts.Single().Slide!;
+
+    /// <summary>
+    /// Adds a video as PowerPoint stores it: uncompressed, behind the slides, which the update mode of ZipArchive would load into memory.
+    /// </summary>
+    private void AddVideo()
+    {
+        var video = new byte[VIDEO_SIZE];
+        new Random(1179).NextBytes(video);
+
+        using var package = Package.Open(this.source, FileMode.Open, FileAccess.ReadWrite);
+        var slidePart = package.GetParts().Single(part => part.Uri.OriginalString.StartsWith("/ppt/slides/slide", StringComparison.Ordinal));
+        var videoPart = package.CreatePart(new Uri("/ppt/media/video1.mp4", UriKind.Relative), "video/mp4", CompressionOption.NotCompressed);
+        using (var stream = videoPart.GetStream())
+            stream.Write(video);
+
+        slidePart.CreateRelationship(videoPart.Uri, TargetMode.Internal, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/video");
+    }
 
     private static byte[] ContentOf(ZipArchiveEntry entry)
     {

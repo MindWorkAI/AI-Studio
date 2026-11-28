@@ -19,7 +19,7 @@ namespace AIStudio.Tools.DocumentSegments;
 /// </para>
 /// <para>
 /// A document larger than its format reads is refused before a single byte is read, with a
-/// DocumentTooLargeException, see IDocumentSegmentFormat.MaxFileSize.
+/// DocumentTooLargeException, see IDocumentSegmentFormat.MaxTextSize.
 /// </para>
 /// </remarks>
 /// <param name="Text">The text of the document.</param>
@@ -41,7 +41,7 @@ public sealed record TextDocumentFile(string Text, Encoding Encoding)
         await using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous))
         {
             if (maxSize is { } limit && stream.Length > limit)
-                throw new DocumentTooLargeException(path, limit);
+                throw new DocumentTooLargeException(path, stream.Length, limit);
 
             bytes = new byte[stream.Length];
             await stream.ReadExactlyAsync(bytes, token);

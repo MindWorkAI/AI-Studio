@@ -1,3 +1,5 @@
+using System.IO.Compression;
+
 using AIStudio.Tools.OpenXml;
 using AIStudio.Tools.Rust;
 
@@ -20,6 +22,16 @@ namespace AIStudio.Tools.DocumentSegments;
 /// <typeparam name="TParagraph">A paragraph as the reader of the format returns it, with all its writer needs.</typeparam>
 internal abstract class OpenXmlSegmentFormat<TDocument, TParagraph> : IDocumentSegmentFormat where TDocument : OpenXmlPackage
 {
+    /// <summary>
+    /// How many times the size of its XML an Office document takes in memory while it is read and written, see
+    /// DocumentMemoryBudget.
+    /// </summary>
+    /// <remarks>
+    /// The DOM of the SDK, the segments, and the new words take up to about 30 times the unpacked size of the XML, as
+    /// measured with a Word document of many short paragraphs; a real presentation with videos took about 18 times.
+    /// </remarks>
+    private const int MEMORY_FACTOR = 30;
+
     #region Implementation of IDocumentSegmentFormat
 
     /// <inheritdoc />
@@ -29,14 +41,26 @@ internal abstract class OpenXmlSegmentFormat<TDocument, TParagraph> : IDocumentS
     public abstract string LimitsNotice { get; }
 
     /// <inheritdoc />
+    public long MaxTextSize => DocumentMemoryBudget.MaxTextSize(MEMORY_FACTOR);
+
+    /// <inheritdoc />
     /// <remarks>
-    /// Only the parts with text come into memory, never the pictures or videos of a document.
+    /// The entries of XML and of relationships count with their unpacked size, which the directory of the archive
+    /// holds, so nothing is unpacked; pictures, videos, and other binary entries never come into memory.
     /// </remarks>
-    public long? MaxFileSize => null;
+    public long TextSizeOf(string path)
+    {
+        using var file = TemplateFile.OpenRead(path);
+        using var archive = new ZipArchive(file, ZipArchiveMode.Read);
+        return archive.Entries
+            .Where(entry => entry.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || entry.FullName.EndsWith(".rels", StringComparison.OrdinalIgnoreCase))
+            .Sum(entry => entry.Length);
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<DocumentSegment>> ReadAsync(string path, CancellationToken token) => Task.Run<IReadOnlyList<DocumentSegment>>(() =>
     {
+        this.RefuseTooLargeText(path);
         using var file = TemplateFile.OpenRead(path);
         using var document = this.Open(file, isEditable: false);
         return this.ReadParagraphs(document).Select(this.SegmentOf).ToList();
@@ -103,6 +127,7 @@ internal abstract class OpenXmlSegmentFormat<TDocument, TParagraph> : IDocumentS
     /// </remarks>
     private SegmentWriteResult WriteInto(string sourcePath, string documentPath, SegmentResults results, string languageTag, CancellationToken token)
     {
+        this.RefuseTooLargeText(sourcePath);
         using var file = TemplateFile.OpenRead(sourcePath);
         using var document = this.Open(file, isEditable: false);
         var paragraphs = this.ReadParagraphs(document);
@@ -128,6 +153,18 @@ internal abstract class OpenXmlSegmentFormat<TDocument, TParagraph> : IDocumentS
 
         PackageRewrite.Write(sourcePath, changedParts, documentPath, token);
         return new(SegmentWriteOutcome.WRITTEN, exactCount, simplifiedCount);
+    }
+
+    /// <summary>
+    /// Refuses a document whose text would not fit into the memory of this computer, before its DOM is read.
+    /// </summary>
+    /// <exception cref="DocumentTooLargeException">The text of the document is larger than MaxTextSize.</exception>
+    private void RefuseTooLargeText(string path)
+    {
+        var textSize = this.TextSizeOf(path);
+        var maxTextSize = this.MaxTextSize;
+        if (textSize > maxTextSize)
+            throw new DocumentTooLargeException(path, textSize, maxTextSize);
     }
 
     /// <summary>

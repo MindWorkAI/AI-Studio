@@ -134,7 +134,8 @@ public sealed class TextDocumentFileTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(file.Text, Is.EqualTo(TEXT));
-            Assert.That(exception!.MaxSize, Is.EqualTo(bytes.Length - 1));
+            Assert.That(exception!.TextSize, Is.EqualTo(bytes.Length));
+            Assert.That(exception.MaxTextSize, Is.EqualTo(bytes.Length - 1));
         }
     }
 
@@ -143,7 +144,7 @@ public sealed class TextDocumentFileTests
     {
         var source = Path.Join(this.testFolder, "page.html");
         await using (var stream = new FileStream(source, FileMode.CreateNew))
-            stream.SetLength(new HtmlSegmentFormat().MaxFileSize!.Value + 1);
+            stream.SetLength(new HtmlSegmentFormat().MaxTextSize + 1);
 
         await Assert.ThrowsAsync<DocumentTooLargeException>(() => new HtmlSegmentFormat().ReadAsync(source, CancellationToken.None));
     }

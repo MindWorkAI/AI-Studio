@@ -27,7 +27,10 @@ public abstract class TextSegmentFormat : IDocumentSegmentFormat
     public abstract string LimitsNotice { get; }
 
     /// <inheritdoc />
-    public long? MaxFileSize => DocumentMemoryBudget.MaxFileSize(this.MemoryFactor);
+    public long MaxTextSize => DocumentMemoryBudget.MaxTextSize(this.MemoryFactor);
+
+    /// <inheritdoc />
+    public long TextSizeOf(string path) => new FileInfo(path).Length;
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<DocumentSegment>> ReadAsync(string path, CancellationToken token)
@@ -75,9 +78,9 @@ public abstract class TextSegmentFormat : IDocumentSegmentFormat
     protected virtual string? DeclaredEncodingOf(string text) => null;
 
     /// <summary>
-    /// Reads a document of this format, which has to be in Unicode and no larger than MaxFileSize, see TextDocumentFile.
+    /// Reads a document of this format, which has to be in Unicode and no larger than MaxTextSize, see TextDocumentFile.
     /// </summary>
     /// <param name="path">The document.</param>
     /// <param name="token">Cancels the reading.</param>
-    protected Task<TextDocumentFile> ReadFileAsync(string path, CancellationToken token) => TextDocumentFile.ReadAsync(path, this.MaxFileSize, this.DeclaredEncodingOf, token);
+    protected Task<TextDocumentFile> ReadFileAsync(string path, CancellationToken token) => TextDocumentFile.ReadAsync(path, this.MaxTextSize, this.DeclaredEncodingOf, token);
 }

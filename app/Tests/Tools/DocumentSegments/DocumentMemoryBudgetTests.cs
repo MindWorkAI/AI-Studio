@@ -5,7 +5,7 @@ using AIStudio.Tools.DocumentSegments.Latex;
 namespace AIStudio.Tests.Tools.DocumentSegments;
 
 /// <summary>
-/// Checks how large a document may be for a format which holds it in memory, as the memory of the computer allows.
+/// Checks how large the text of a document may be for a format which holds it in memory, as the memory of the computer allows.
 /// </summary>
 [TestFixture]
 public sealed class DocumentMemoryBudgetTests
@@ -24,39 +24,45 @@ public sealed class DocumentMemoryBudgetTests
     [TestCase(90, 64, ExpectedResult = 182)]
     [TestCase(55, 64, ExpectedResult = 297)]
     [TestCase(35, 64, ExpectedResult = 468)]
-    public long ADocumentMayTakeAQuarterOfTheMemory(int memoryFactor, long gigabytes) => DocumentMemoryBudget.MaxFileSize(memoryFactor, gigabytes * GIGABYTE) / DocumentMemoryBudget.BYTES_PER_MEGABYTE;
+    public long ADocumentMayTakeAQuarterOfTheMemory(int memoryFactor, long gigabytes) => DocumentMemoryBudget.MaxTextSize(memoryFactor, gigabytes * GIGABYTE) / DocumentMemoryBudget.BYTES_PER_MEGABYTE;
 
     [Test]
     public void ALargeMemoryStillKeepsTheLimitWhichDotNetCanHold()
     {
-        Assert.That(DocumentMemoryBudget.MaxFileSize(35, 256 * GIGABYTE), Is.EqualTo(DocumentMemoryBudget.LARGEST_FILE_SIZE), "No string holds more than about a billion characters.");
+        Assert.That(DocumentMemoryBudget.MaxTextSize(35, 256 * GIGABYTE), Is.EqualTo(DocumentMemoryBudget.LARGEST_TEXT_SIZE), "No string holds more than about a billion characters.");
     }
 
     [Test]
     public void ATinyMemoryStillAllowsOneMegabyte()
     {
-        Assert.That(DocumentMemoryBudget.MaxFileSize(90, 256 * DocumentMemoryBudget.BYTES_PER_MEGABYTE), Is.EqualTo(DocumentMemoryBudget.BYTES_PER_MEGABYTE), "A message must never name a limit of 0 MB.");
+        Assert.That(DocumentMemoryBudget.MaxTextSize(90, 256 * DocumentMemoryBudget.BYTES_PER_MEGABYTE), Is.EqualTo(DocumentMemoryBudget.BYTES_PER_MEGABYTE), "A message must never name a limit of 0 MB.");
     }
 
     [Test]
     public void AnUnknownMemoryCountsAsASmallRaspberryPi()
     {
-        Assert.That(DocumentMemoryBudget.MaxFileSize(90, 0), Is.EqualTo(DocumentMemoryBudget.MaxFileSize(90, 4 * GIGABYTE)));
+        Assert.That(DocumentMemoryBudget.MaxTextSize(90, 0), Is.EqualTo(DocumentMemoryBudget.MaxTextSize(90, 4 * GIGABYTE)));
     }
 
     [Test]
-    public void TheFormatsOfTextFollowTheirMemoryFactors()
+    public void TheFormatsFollowTheirMemoryFactors()
     {
-        var markdown = new MarkdownSegmentFormat().MaxFileSize!.Value;
-        var latex = new LatexSegmentFormat().MaxFileSize!.Value;
-        var html = new HtmlSegmentFormat().MaxFileSize!.Value;
+        var html = new HtmlSegmentFormat().MaxTextSize;
+        var markdown = new MarkdownSegmentFormat().MaxTextSize;
+        var latex = new LatexSegmentFormat().MaxTextSize;
+        var office = DocumentSegmentFormats.For("presentation.pptx")!.MaxTextSize;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(html, Is.LessThanOrEqualTo(markdown), "HtmlAgilityPack takes the most memory per byte.");
             Assert.That(markdown, Is.LessThanOrEqualTo(latex), "The tree of Markdig takes more memory per byte than the parser of LaTeX.");
-            Assert.That(html, Is.InRange(DocumentMemoryBudget.BYTES_PER_MEGABYTE, DocumentMemoryBudget.LARGEST_FILE_SIZE));
-            Assert.That(DocumentSegmentFormats.For("presentation.pptx")!.MaxFileSize, Is.Null, "An Office document holds its pictures and videos apart from its text, which alone comes into memory.");
+            Assert.That(latex, Is.LessThanOrEqualTo(office), "The DOM of the SDK takes the least memory per byte of XML.");
+            Assert.That(html, Is.InRange(DocumentMemoryBudget.BYTES_PER_MEGABYTE, DocumentMemoryBudget.LARGEST_TEXT_SIZE));
         }
     }
+
+    [TestCase(1, ExpectedResult = 1)]
+    [TestCase(1024 * 1024, ExpectedResult = 1)]
+    [TestCase(1024 * 1024 + 1, ExpectedResult = 2)]
+    public long ASizeReadsInWholeMegabytesRoundedUp(long bytes) => DocumentMemoryBudget.MegabytesOf(bytes);
 }

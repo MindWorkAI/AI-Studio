@@ -44,6 +44,13 @@ the repository root and to `app/AGENTS.md`, which apply here as well.
   nest freely makes sure the result stays valid, see `WordParagraphWriter.Allows`.
 - **Prompt texts stay in English, the user's texts do not.** Requests and issues are written for the model.
   The texts of a document are data: they go into the request, never into the system prompt.
+- **Every format limits the text it holds in memory.** A format holds the text of a document in memory, as bytes,
+  as text, and as the tree of its parser or the DOM of the SDK, and takes many times its size while reading and
+  writing it: up to about 90 times for a dense web page, 55 for Markdown, 35 for LaTeX, and 30 for the XML of an
+  Office document, whose pictures and videos never come into memory. `IDocumentSegmentFormat.MaxTextSize` keeps that
+  within a quarter of the memory of the computer, at most 512 MB (`DocumentMemoryBudget`), measured by `TextSizeOf`.
+  The format refuses a larger text before reading it (`DocumentTooLargeException`), and `SelectDocument` when the
+  form is checked, before a run starts. A new format measures its own factor with a dense document.
 - **Write only into the file the user chose, and never the whole file through memory.** A document with videos
   takes hundreds of megabytes, and the SDK saves a package in the update mode of ZipArchive, which loads every entry
   behind the first changed one. So `OpenXmlSegmentFormat` opens the source for reading only, the writer changes the
@@ -69,12 +76,6 @@ when its files name their encoding, how to find that name.
   (`UnsupportedTextEncodingException`). A placeholder for an unreadable character would replace it everywhere in the
   file, also outside of the segments, and new words in UTF-8 would come out garbled in a file which says Latin-1.
   A format whose files name their encoding passes its finder to `TextDocumentFile.ReadAsync`.
-- **Every such format names its limit.** It holds a whole document in memory, as bytes, as text, and as the tree of
-  its parser, and takes many times its size while reading and writing it, up to about 90 times for a dense web page.
-  `IDocumentSegmentFormat.MaxFileSize` keeps that within a quarter of the memory of the computer, at most 512 MB
-  (`DocumentMemoryBudget`), from the factor of each format: 55 for Markdown, 35 for LaTeX, 90 for HTML.
-  `TextDocumentFile` refuses a larger file before reading it (`DocumentTooLargeException`), and `SelectDocument`
-  when the form is checked, before a run starts. A new format measures its own factor with a dense document.
 - **A segment without new words keeps its source.** The writer copies it as it is, so writing every segment back
   unchanged yields the same file; only new words get the markup of the tags as the format recorded it.
 - **New words go into one line.** A model may write line breaks, and in Markdown or LaTeX a blank line would end a
