@@ -3786,12 +3786,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTANALYSIS::DOCUMENTANALYSISASSISTA
 -- Yes, hide the policy definition
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTANALYSIS::DOCUMENTANALYSISASSISTANT::T940701960"] = "Ja, die Definition des Regelwerks ausblenden"
 
--- Please choose a document.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T1072225014"] = "Bitte wählen Sie ein Dokument aus."
-
--- Please choose a document.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T1072225014::INFORMAL"] = "Bitte wähle ein Dokument aus."
-
 -- Reading the document …
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T153794455"] = "Dokument wird gelesen …"
 
@@ -3828,23 +3822,14 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T2470675815"] = "{
 -- The new document was saved.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T2729293509"] = "Das neue Dokument wurde gespeichert."
 
--- This kind of file is not supported. Please choose a Word, PowerPoint, LaTeX, Markdown, or HTML file.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T3124140929"] = "Dateien dieser Art werden nicht unterstützt. Bitte wählen Sie eine Word-, PowerPoint-, LaTeX-, Markdown- oder HTML-Datei aus."
-
--- This kind of file is not supported. Please choose a Word, PowerPoint, LaTeX, Markdown, or HTML file.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T3124140929::INFORMAL"] = "Dateien dieser Art werden nicht unterstützt. Bitte wähle eine Word-, PowerPoint-, LaTeX-, Markdown- oder HTML-Datei aus."
+-- In {0} sections, the AI model did not keep all of the formatting, such as a link or bold type. The new words of these sections are complete all the same.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T3163203828"] = "In {0} Abschnitten hat das KI-Modell nicht alle Formatierungen beibehalten, z. B. einen Link oder Fettdruck. Der neue Text dieser Abschnitte ist trotzdem vollständig."
 
 -- The new document could not be saved. Please check that the original document can be read and that the target file is not open in another program.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T3523533471"] = "Das neue Dokument konnte nicht gespeichert werden. Bitte überprüfen Sie, ob das Originaldokument lesbar ist und ob die Zieldatei nicht in einem anderen Programm geöffnet ist."
 
 -- The new document could not be saved. Please check that the original document can be read and that the target file is not open in another program.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T3523533471::INFORMAL"] = "Das neue Dokument konnte nicht gespeichert werden. Bitte überprüfe, ob das Originaldokument lesbar ist und ob die Zieldatei nicht in einem anderen Programm geöffnet ist."
-
--- In {0} sections, the AI model did not keep all of the formatting, so some of it, such as links or bold words, is missing.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T4068939522"] = "In {0} Abschnitten hat das KI-Modell nicht die gesamte Formatierung beibehalten, sodass einige Elemente wie Links oder fett markierte Wörter fehlen."
-
--- Document
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T4165204724"] = "Dokument"
 
 -- The original document has changed in the meantime. Please start again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T868743874"] = "Das Originaldokument hat sich inzwischen geändert. Bitte starten Sie den Vorgang erneut."
@@ -4672,10 +4657,10 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::GRAMMARSPELLING::ASSISTANTGRAMMARSPELLING
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::GRAMMARSPELLING::ASSISTANTGRAMMARSPELLING::T3823036322"] = "Grammatik und Rechtschreibung eines Dokuments oder eines Textes überprüfen."
 
 -- Check the grammar and spelling of a text which you type or paste, or which you load from a file. The corrected text appears right here, with the changes marked.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::GRAMMARSPELLING::ASSISTANTGRAMMARSPELLING::T4021896692"] = "Überprüfen Sie die Grammatik und Rechtschreibung eines Textes, den Sie eingeben oder einfügen, oder den Sie aus einer Datei laden. Der korrigierte Text erscheint direkt hier, und die Änderungen sind markiert."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::GRAMMARSPELLING::ASSISTANTGRAMMARSPELLING::T4021896692"] = "Überprüfen Sie die Grammatik und Rechtschreibung eines Textes, den Sie eingeben, einfügen oder aus einer Datei laden. Der korrigierte Text erscheint direkt hier, und die Änderungen sind markiert."
 
 -- Check the grammar and spelling of a text which you type or paste, or which you load from a file. The corrected text appears right here, with the changes marked.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::GRAMMARSPELLING::ASSISTANTGRAMMARSPELLING::T4021896692::INFORMAL"] = "Überprüfe die Grammatik und Rechtschreibung eines Textes, den du eingibst oder einfügst, oder den du aus einer Datei lädst. Der korrigierte Text erscheint direkt hier, und die Änderungen sind markiert."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::GRAMMARSPELLING::ASSISTANTGRAMMARSPELLING::T4021896692::INFORMAL"] = "Überprüfe die Grammatik und Rechtschreibung eines Textes, den du eingibst, einfügst oder aus einer Datei lädst. Der korrigierte Text erscheint direkt hier, und die Änderungen sind markiert."
 
 -- Please provide a custom language.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::GRAMMARSPELLING::ASSISTANTGRAMMARSPELLING::T656744944"] = "Bitte geben Sie eine benutzerdefinierte Sprache an."
@@ -6418,10 +6403,10 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::REWRITEIMPROVE::ASSISTANTREWRITEIMPROVE::
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::REWRITEIMPROVE::ASSISTANTREWRITEIMPROVE::T1754663777::INFORMAL"] = "Ein Dokument oder einen Text überarbeiten und verbessern. Bitte beachte, dass die Fähigkeiten der verschiedenen LLM-Anbieter unterschiedlich sein können."
 
 -- Rewrite and improve a text which you type or paste, or which you load from a file. The improved text appears right here, with the changes marked.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::REWRITEIMPROVE::ASSISTANTREWRITEIMPROVE::T1832596558"] = "Überarbeiten und verbessern Sie einen Text, den Sie eingeben oder einfügen, oder den Sie aus einer Datei laden. Der verbesserte Text erscheint direkt hier, und die Änderungen sind markiert."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::REWRITEIMPROVE::ASSISTANTREWRITEIMPROVE::T1832596558"] = "Überarbeiten und verbessern Sie einen Text, den Sie eingeben, einfügen oder aus einer Datei laden. Der verbesserte Text erscheint direkt hier, und die Änderungen sind markiert."
 
 -- Rewrite and improve a text which you type or paste, or which you load from a file. The improved text appears right here, with the changes marked.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::REWRITEIMPROVE::ASSISTANTREWRITEIMPROVE::T1832596558::INFORMAL"] = "Überarbeite und verbessere einen Text, den du eingibst oder einfügst, oder den du aus einer Datei lädst. Der verbesserte Text erscheint direkt hier, und die Änderungen sind markiert."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::REWRITEIMPROVE::ASSISTANTREWRITEIMPROVE::T1832596558::INFORMAL"] = "Überarbeite und verbessere einen Text, den du eingibst, einfügst oder aus einer Datei lädst. Der verbesserte Text erscheint direkt hier, und die Änderungen sind markiert."
 
 -- Rewrite & Improve Text
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::REWRITEIMPROVE::ASSISTANTREWRITEIMPROVE::T1994150308"] = "Text umformulieren & verbessern"
@@ -7330,10 +7315,10 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::TRANSLATION::ASSISTANTTRANSLATION::T13730
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::TRANSLATION::ASSISTANTTRANSLATION::T137304886::INFORMAL"] = "Bitte gib einen Text ein. Du kannst den gewünschten Text aus einem Dokument oder einer Website kopieren."
 
 -- Translate a text which you type or paste, or which you load from a file or a web page. The translation appears right here.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::TRANSLATION::ASSISTANTTRANSLATION::T1928036000"] = "Übersetzen Sie einen Text, den Sie eingeben oder einfügen, oder den Sie aus einer Datei oder einer Webseite laden. Die Übersetzung erscheint direkt hier."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::TRANSLATION::ASSISTANTTRANSLATION::T1928036000"] = "Übersetzen Sie einen Text, den Sie eingeben, einfügen oder aus einer Datei oder von einer Webseite laden. Die Übersetzung erscheint direkt hier."
 
 -- Translate a text which you type or paste, or which you load from a file or a web page. The translation appears right here.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::TRANSLATION::ASSISTANTTRANSLATION::T1928036000::INFORMAL"] = "Übersetze einen Text, den du eingibst oder einfügst, oder den du aus einer Datei oder einer Webseite lädst. Die Übersetzung erscheint direkt hier."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::TRANSLATION::ASSISTANTTRANSLATION::T1928036000::INFORMAL"] = "Übersetze einen Text, den du eingibst, einfügst oder aus einer Datei oder von einer Webseite lädst. Die Übersetzung erscheint direkt hier."
 
 -- Translate
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::TRANSLATION::ASSISTANTTRANSLATION::T2028202101"] = "Übersetzen"
@@ -10529,6 +10514,21 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDIRECTORY::T350096725::INFORMAL"] =
 
 -- Choose Directory
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDIRECTORY::T4256489763"] = "Ordner auswählen"
+
+-- Please choose a document.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDOCUMENT::T1072225014"] = "Bitte wählen Sie ein Dokument aus."
+
+-- Please choose a document.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDOCUMENT::T1072225014::INFORMAL"] = "Bitte wähle ein Dokument aus."
+
+-- This kind of file is not supported. Please choose a Word, PowerPoint, LaTeX, Markdown, or HTML file.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDOCUMENT::T3124140929"] = "Dieser Dateityp wird nicht unterstützt. Bitte wählen Sie eine Datei im Word-, PowerPoint-, LaTeX-, Markdown- oder HTML-Format aus."
+
+-- This kind of file is not supported. Please choose a Word, PowerPoint, LaTeX, Markdown, or HTML file.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDOCUMENT::T3124140929::INFORMAL"] = "Dieser Dateityp wird nicht unterstützt. Bitte wähle eine Datei im Word-, PowerPoint-, LaTeX-, Markdown- oder HTML-Format aus."
+
+-- Document
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDOCUMENT::T4165204724"] = "Dokument"
 
 -- You can also drag & drop the file here.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTFILE::T1984243691"] = "Sie können die Datei auch hierher ziehen und ablegen."
@@ -19917,6 +19917,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1242911840"] = "Ideen, Fachwissen
 -- Thank you very much, Kerstin, for creating the Wiki, for advising us on ERI with real use cases, and for your work on version 2 of the ERI protocol.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1367356224"] = "Vielen herzlichen Dank, Kerstin, für die Erstellung des Wikis, deine Beratung zu ERI anhand realer Anwendungsfälle und deine Arbeit an Version 2 des ERI-Protokolls."
 
+-- Thank you, Sabrina, for bringing file attachments to the chat, for the Slide Assistant and the SWOT Analysis Assistant, for the protection against prompt injection, and for translating, checking, and improving whole documents.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1425196484"] = "Vielen Dank, Sabrina, dass du den Chat um Dateianhänge erweitert, den Folien-Assistenten und den SWOT-Analyse-Assistenten entwickelt, den Schutz vor Prompt-Injection eingebaut und das Übersetzen, Prüfen und Verbessern ganzer Dokumente möglich gemacht hast."
+
 -- Thank you for being the first to contribute a one-time donation.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1470916504"] = "Vielen Dank, dass du die erste einmalige Spende geleistet hast."
 
@@ -19958,9 +19961,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T3091322681"] = "Vielen Dank, Domi
 
 -- Thank you, Prodman, for bringing LiteLLM to AI Studio as a new provider.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T3226413110"] = "Vielen Dank, Prodman, dass du LiteLLM als neuen Anbieter in AI Studio integriert hast."
-
--- Thank you, Sabrina, for bringing file attachments to the chat, for the Slide Assistant and the SWOT Analysis Assistant, and for the protection against prompt injection.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T32630309"] = "Vielen Dank, Sabrina, dass du den Chat um Dateianhänge erweitert, den Folien-Assistenten und den SWOT-Analyse-Assistenten entwickelt und den Schutz vor Prompt-Injection eingebaut hast."
 
 -- German Aerospace Center (DLR)
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T3264998714"] = "Deutsches Zentrum für Luft- und Raumfahrt (DLR)"
@@ -21349,16 +21349,16 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::LATEX::LATEXSEGMENTFORMAT::T
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::MARKDOWNSEGMENTFORMAT::T4053772832"] = "Code, Formeln, Linkziele und eingebettetes HTML bleiben unverändert."
 
 -- Charts, SmartArt, the alternative texts of pictures, the properties of the presentation, such as its title, and the masters and layouts of the slides stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check the text boxes on your slides.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::POWERPOINT::POWERPOINTSEGMENTFORMAT::T1136076172"] = "Diagramme, SmartArt, die Alternativtexte von Bildern, die Eigenschaften der Präsentation, wie z. B. deren Titel, sowie die Folienmaster und Layouts bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfen Sie daher die Textfelder auf Ihren Folien."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::POWERPOINT::POWERPOINTSEGMENTFORMAT::T1136076172"] = "Diagramme, SmartArt, die Alternativtexte von Bildern, die Eigenschaften der Präsentation, z. B. deren Titel, sowie die Folienmaster und Layouts bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfen Sie daher die Textfelder auf Ihren Folien."
 
 -- Charts, SmartArt, the alternative texts of pictures, the properties of the presentation, such as its title, and the masters and layouts of the slides stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check the text boxes on your slides.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::POWERPOINT::POWERPOINTSEGMENTFORMAT::T1136076172::INFORMAL"] = "Diagramme, SmartArt, die Alternativtexte von Bildern, die Eigenschaften der Präsentation, wie z. B. deren Titel, sowie die Folienmaster und Layouts bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfe daher die Textfelder auf deinen Folien."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::POWERPOINT::POWERPOINTSEGMENTFORMAT::T1136076172::INFORMAL"] = "Diagramme, SmartArt, die Alternativtexte von Bildern, die Eigenschaften der Präsentation, z. B. deren Titel, sowie die Folienmaster und Layouts bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfe daher die Textfelder auf deinen Folien."
 
 -- Charts, SmartArt, comments, the alternative texts of pictures, and the properties of the document, such as its title, stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check text boxes and table cells of a fixed size.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T3987467163"] = "Diagramme, SmartArt, Kommentare, die Alternativtexte von Bildern sowie die Eigenschaften des Dokuments, wie z. B. dessen Titel, bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfen Sie daher Textfelder und Tabellenzellen mit fester Größe."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T3987467163"] = "Diagramme, SmartArt, Kommentare, die Alternativtexte von Bildern sowie die Eigenschaften des Dokuments, z. B. dessen Titel, bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfen Sie daher Textfelder und Tabellenzellen mit fester Größe."
 
 -- Charts, SmartArt, comments, the alternative texts of pictures, and the properties of the document, such as its title, stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check text boxes and table cells of a fixed size.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T3987467163::INFORMAL"] = "Diagramme, SmartArt, Kommentare, die Alternativtexte von Bildern sowie die Eigenschaften des Dokuments, wie z. B. dessen Titel, bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfe daher Textfelder und Tabellenzellen mit fester Größe."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T3987467163::INFORMAL"] = "Diagramme, SmartArt, Kommentare, die Alternativtexte von Bildern sowie die Eigenschaften des Dokuments, z. B. dessen Titel, bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfe daher Textfelder und Tabellenzellen mit fester Größe."
 
 -- Please drop a file, not a folder.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DROPPEDFILE::T1472251601"] = "Bitte legen Sie eine Datei ab, keinen Ordner."
