@@ -3831,6 +3831,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T3523533471"] = "D
 -- The new document could not be saved. Please check that the original document can be read and that the target file is not open in another program.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T3523533471::INFORMAL"] = "Das neue Dokument konnte nicht gespeichert werden. Bitte überprüfe, ob das Originaldokument lesbar ist und ob die Zieldatei nicht in einem anderen Programm geöffnet ist."
 
+-- The text of the document takes {0} MB, more than the {1} MB which AI Studio can edit for this kind of document with the memory of this computer. Please split it into smaller files and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T553552598"] = "Der Text des Dokuments belegt {0} MB. Das ist mehr als die {1} MB, die AI Studio bei diesem Dokumenttyp mit dem Arbeitsspeicher dieses Computers bearbeiten kann. Bitte teilen Sie das Dokument in kleinere Dateien auf und versuchen Sie es erneut."
+
+-- The text of the document takes {0} MB, more than the {1} MB which AI Studio can edit for this kind of document with the memory of this computer. Please split it into smaller files and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T553552598::INFORMAL"] = "Der Text des Dokuments belegt {0} MB. Das ist mehr als die {1} MB, die AI Studio bei diesem Dokumenttyp mit dem Arbeitsspeicher dieses Computers bearbeiten kann. Bitte teile das Dokument in kleinere Dateien auf und versuche es erneut."
+
 -- The original document has changed in the meantime. Please start again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T868743874"] = "Das Originaldokument hat sich inzwischen geändert. Bitte starten Sie den Vorgang erneut."
 
@@ -10521,6 +10527,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDOCUMENT::T1072225014"] = "Bitte w�
 -- Please choose a document.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDOCUMENT::T1072225014::INFORMAL"] = "Bitte wähle ein Dokument aus."
 
+-- The text of this document takes {0} MB, more than the {1} MB which AI Studio can edit for this kind of document with the memory of this computer. Please split it into smaller files or choose another one.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDOCUMENT::T2477128964"] = "Der Text dieses Dokuments belegt {0} MB. Das ist mehr als die {1} MB, die AI Studio bei diesem Dokumenttyp mit dem Arbeitsspeicher dieses Computers bearbeiten kann. Bitte teilen Sie das Dokument in kleinere Dateien auf oder wählen Sie ein anderes Dokument aus."
+
+-- The text of this document takes {0} MB, more than the {1} MB which AI Studio can edit for this kind of document with the memory of this computer. Please split it into smaller files or choose another one.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDOCUMENT::T2477128964::INFORMAL"] = "Der Text dieses Dokuments belegt {0} MB. Das ist mehr als die {1} MB, die AI Studio bei diesem Dokumenttyp mit dem Arbeitsspeicher dieses Computers bearbeiten kann. Bitte teile das Dokument in kleinere Dateien auf oder wähle ein anderes Dokument aus."
+
 -- This kind of file is not supported. Please choose a Word, PowerPoint, LaTeX, Markdown, or HTML file.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SELECTDOCUMENT::T3124140929"] = "Dieser Dateityp wird nicht unterstützt. Bitte wählen Sie eine Datei im Word-, PowerPoint-, LaTeX-, Markdown- oder HTML-Format aus."
 
@@ -16824,14 +16836,14 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGGRAMMARSPELLING::T34
 -- Which target language should be preselected?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGGRAMMARSPELLING::T3547337928"] = "Welche Zielsprache soll vorausgewählt werden?"
 
+-- Choose whether the grammar & spelling checker asks you each time whether to check a document or a text, always starts with one of them, or starts with your last choice. After AI Studio restarts, your last choice is gone, and the grammar & spelling checker asks again. You can switch between the two at any time with the button next to the gear icon.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGGRAMMARSPELLING::T3617248892"] = "Wählen Sie, ob die Grammatik- und Rechtschreibprüfung Sie jedes Mal fragt, ob ein Dokument oder ein Text geprüft werden soll, oder ob sie immer mit einem von beiden oder mit Ihrer letzten Auswahl beginnt. AI Studio merkt sich Ihre letzte Auswahl nur bis zum nächsten Neustart; danach fragt die Grammatik- und Rechtschreibprüfung wieder. Mit der Schaltfläche neben dem Zahnradsymbol können Sie jederzeit zwischen beiden wechseln."
+
+-- Choose whether the grammar & spelling checker asks you each time whether to check a document or a text, always starts with one of them, or starts with your last choice. After AI Studio restarts, your last choice is gone, and the grammar & spelling checker asks again. You can switch between the two at any time with the button next to the gear icon.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGGRAMMARSPELLING::T3617248892::INFORMAL"] = "Wähle, ob die Grammatik- und Rechtschreibprüfung dich jedes Mal fragt, ob ein Dokument oder ein Text geprüft werden soll, oder ob sie immer mit einem von beiden oder mit deiner letzten Auswahl beginnt. AI Studio merkt sich deine letzte Auswahl nur bis zum nächsten Neustart; danach fragt die Grammatik- und Rechtschreibprüfung wieder. Mit der Schaltfläche neben dem Zahnradsymbol kannst du jederzeit zwischen beiden wechseln."
+
 -- How should the grammar & spelling checker start?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGGRAMMARSPELLING::T369463242"] = "Wie soll die Grammatik- und Rechtschreibprüfung starten?"
-
--- Choose whether the grammar & spelling checker asks you each time whether to check a document or a text, or always starts with one of them. You can switch between the two at any time with the button next to the gear icon.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGGRAMMARSPELLING::T832058832"] = "Wählen Sie, ob die Grammatik- und Rechtschreibprüfung Sie jedes Mal fragt, ob ein Dokument oder ein Text geprüft werden soll, oder immer mit einem von beiden beginnt. Mit der Schaltfläche neben dem Zahnradsymbol können Sie jederzeit zwischen beiden wechseln."
-
--- Choose whether the grammar & spelling checker asks you each time whether to check a document or a text, or always starts with one of them. You can switch between the two at any time with the button next to the gear icon.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGGRAMMARSPELLING::T832058832::INFORMAL"] = "Wähle, ob die Grammatik- und Rechtschreibprüfung dich jedes Mal fragt, ob ein Dokument oder ein Text geprüft werden soll, oder immer mit einem von beiden beginnt. Mit der Schaltfläche neben dem Zahnradsymbol kannst du jederzeit zwischen beiden wechseln."
 
 -- Assistant: Grammar & Spelling Checker Options
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGGRAMMARSPELLING::T886675455"] = "Assistent: Optionen für die Grammatik- und Rechtschreibprüfung"
@@ -17256,6 +17268,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGREWRITE::T1462295644
 -- Preselect a sentence structure
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGREWRITE::T1621537655"] = "Satzstruktur vorauswählen"
 
+-- Choose whether the rewrite & improve assistant asks you each time whether to improve a document or a text, always starts with one of them, or starts with your last choice. After AI Studio restarts, your last choice is gone, and the rewrite & improve assistant asks again. You can switch between the two at any time with the button next to the gear icon.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGREWRITE::T184722696"] = "Wählen Sie, ob der Assistent „Text umformulieren & verbessern“ Sie jedes Mal fragt, ob ein Dokument oder ein Text verbessert werden soll, oder ob er immer mit einem von beiden oder mit Ihrer letzten Auswahl beginnt. AI Studio merkt sich Ihre letzte Auswahl nur bis zum nächsten Neustart; danach fragt der Assistent wieder. Mit der Schaltfläche neben dem Zahnradsymbol können Sie jederzeit zwischen beiden wechseln."
+
+-- Choose whether the rewrite & improve assistant asks you each time whether to improve a document or a text, always starts with one of them, or starts with your last choice. After AI Studio restarts, your last choice is gone, and the rewrite & improve assistant asks again. You can switch between the two at any time with the button next to the gear icon.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGREWRITE::T184722696::INFORMAL"] = "Wähle, ob der Assistent „Text umformulieren & verbessern“ dich jedes Mal fragt, ob ein Dokument oder ein Text verbessert werden soll, oder ob er immer mit einem von beiden oder mit deiner letzten Auswahl beginnt. AI Studio merkt sich deine letzte Auswahl nur bis zum nächsten Neustart; danach fragt der Assistent wieder. Mit der Schaltfläche neben dem Zahnradsymbol kannst du jederzeit zwischen beiden wechseln."
+
 -- Assistant: Rewrite & Improve Text Options
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGREWRITE::T1995708818"] = "Assistent: Optionen für „Text umformulieren & verbessern“"
 
@@ -17276,12 +17294,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGREWRITE::T3547337928
 
 -- Preselect rewrite & improve text options?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGREWRITE::T3745021518"] = "Optionen für „Text umformulieren & verbessern“ vorauswählen?"
-
--- Choose whether the rewrite & improve assistant asks you each time whether to improve a document or a text, or always starts with one of them. You can switch between the two at any time with the button next to the gear icon.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGREWRITE::T4221619986"] = "Wählen Sie, ob der Assistent „Text umformulieren & verbessern“ Sie jedes Mal fragt, ob ein Dokument oder ein Text verbessert werden soll, oder immer mit einem von beiden beginnt. Mit der Schaltfläche neben dem Zahnradsymbol können Sie jederzeit zwischen beiden wechseln."
-
--- Choose whether the rewrite & improve assistant asks you each time whether to improve a document or a text, or always starts with one of them. You can switch between the two at any time with the button next to the gear icon.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGREWRITE::T4221619986::INFORMAL"] = "Wähle, ob der Assistent „Text umformulieren & verbessern“ dich jedes Mal fragt, ob ein Dokument oder ein Text verbessert werden soll, oder immer mit einem von beiden beginnt. Mit der Schaltfläche neben dem Zahnradsymbol kannst du jederzeit zwischen beiden wechseln."
 
 -- No rewrite & improve text options are preselected
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGREWRITE::T553954963"] = "Es sind keine Optionen für „Text umformulieren & verbessern“ vorausgewählt"
@@ -17676,6 +17688,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGTRANSLATION::T101638
 -- Web content reader is shown
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGTRANSLATION::T1030372436"] = "Der Web-Content-Reader wird angezeigt"
 
+-- Choose whether the translator asks you each time whether to translate a document or a text, always starts with one of them, or starts with your last choice. After AI Studio restarts, your last choice is gone, and the translator asks again. You can switch between the two at any time with the button next to the gear icon.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGTRANSLATION::T115094986"] = "Wählen Sie, ob der Übersetzer Sie jedes Mal fragt, ob ein Dokument oder ein Text übersetzt werden soll, oder ob er immer mit einem von beiden oder mit Ihrer letzten Auswahl beginnt. AI Studio merkt sich Ihre letzte Auswahl nur bis zum nächsten Neustart; danach fragt der Übersetzer wieder. Mit der Schaltfläche neben dem Zahnradsymbol können Sie jederzeit zwischen beiden wechseln."
+
+-- Choose whether the translator asks you each time whether to translate a document or a text, always starts with one of them, or starts with your last choice. After AI Studio restarts, your last choice is gone, and the translator asks again. You can switch between the two at any time with the button next to the gear icon.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGTRANSLATION::T115094986::INFORMAL"] = "Wähle, ob der Übersetzer dich jedes Mal fragt, ob ein Dokument oder ein Text übersetzt werden soll, oder ob er immer mit einem von beiden oder mit deiner letzten Auswahl beginnt. AI Studio merkt sich deine letzte Auswahl nur bis zum nächsten Neustart; danach fragt der Übersetzer wieder. Mit der Schaltfläche neben dem Zahnradsymbol kannst du jederzeit zwischen beiden wechseln."
+
 -- milliseconds
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGTRANSLATION::T1275514075"] = "Millisekunden"
 
@@ -17747,12 +17765,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGTRANSLATION::T419551
 
 -- When enabled, you can preselect the translator options. This might be useful when you prefer a specific target language or LLM model.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGTRANSLATION::T4195511669::INFORMAL"] = "Wenn diese Option aktiviert ist, kannst du die Übersetzeroptionen vorauswählen. Das kann nützlich sein, wenn du eine bestimmte Zielsprache oder ein bestimmtes LLM bevorzugst."
-
--- Choose whether the translator asks you each time whether to translate a document or a text, or always starts with one of them. You can switch between the two at any time with the button next to the gear icon.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGTRANSLATION::T506174308"] = "Wählen Sie, ob der Übersetzer Sie jedes Mal fragt, ob ein Dokument oder ein Text übersetzt werden soll, oder immer mit einem von beiden beginnt. Mit der Schaltfläche neben dem Zahnradsymbol können Sie jederzeit zwischen beiden wechseln."
-
--- Choose whether the translator asks you each time whether to translate a document or a text, or always starts with one of them. You can switch between the two at any time with the button next to the gear icon.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGTRANSLATION::T506174308::INFORMAL"] = "Wähle, ob der Übersetzer dich jedes Mal fragt, ob ein Dokument oder ein Text übersetzt werden soll, oder immer mit einem von beiden beginnt. Mit der Schaltfläche neben dem Zahnradsymbol kannst du jederzeit zwischen beiden wechseln."
 
 -- Preselect the web content reader?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGTRANSLATION::T629158142"] = "Den Web-Content-Reader vorauswählen?"
@@ -20588,6 +20600,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ADDRESSFORMEXTENSIONS::T34398732
 
 -- Always start with a document
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ASSISTANTSTARTMODEEXTENSIONS::T204202312"] = "Immer mit einem Dokument beginnen"
+
+-- Start with the last choice
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ASSISTANTSTARTMODEEXTENSIONS::T3471124513"] = "Mit der letzten Auswahl beginnen"
 
 -- Ask every time
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ASSISTANTSTARTMODEEXTENSIONS::T648770414"] = "Jedes Mal fragen"
