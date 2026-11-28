@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.IO.Packaging;
 
 using AIStudio.Tests.Tools.OpenXml;
 using AIStudio.Tests.Tools.PowerPoint;
@@ -324,19 +323,7 @@ public sealed class PowerPointSegmentFormatTests
     /// <summary>
     /// Adds a video as PowerPoint stores it: uncompressed, behind the slides, which the update mode of ZipArchive would load into memory.
     /// </summary>
-    private void AddVideo()
-    {
-        var video = new byte[VIDEO_SIZE];
-        new Random(1179).NextBytes(video);
-
-        using var package = Package.Open(this.source, FileMode.Open, FileAccess.ReadWrite);
-        var slidePart = package.GetParts().Single(part => part.Uri.OriginalString.StartsWith("/ppt/slides/slide", StringComparison.Ordinal));
-        var videoPart = package.CreatePart(new Uri("/ppt/media/video1.mp4", UriKind.Relative), "video/mp4", CompressionOption.NotCompressed);
-        using (var stream = videoPart.GetStream())
-            stream.Write(video);
-
-        slidePart.CreateRelationship(videoPart.Uri, TargetMode.Internal, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/video");
-    }
+    private void AddVideo() => TestTemplate.AddVideo(this.source, 1, TestTemplate.VideoOf(VIDEO_SIZE));
 
     private static byte[] ContentOf(ZipArchiveEntry entry)
     {

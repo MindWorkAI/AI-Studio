@@ -105,7 +105,7 @@ public sealed class PresentationFileTests
         var targetPath = Path.Join(this.targetFolder, "Mars.pptx");
         await File.WriteAllBytesAsync(targetPath, PREVIOUS_CONTENT);
         var deck = new SlideDeckSpec("Mars", [new SlideSpec("L2", false, "Why Mars", string.Empty, [], [], [1, 2], null)]);
-        var basis = PresentationTemplate.ReadFile(templatePath).DescribeBasisOf(deck);
+        var basis = PresentationTemplate.ReadFile(templatePath, NullLogger.Instance).DescribeBasisOf(deck);
         var temporaryFiles = TemporaryFiles();
         var stagedFiles = StagingFolder.Files();
 
@@ -132,7 +132,7 @@ public sealed class PresentationFileTests
         return templatePath;
     }
 
-    private static IReadOnlyDictionary<string, string> BasisOf(string templatePath) => PresentationTemplate.ReadFile(templatePath).DescribeBasisOf(DECK);
+    private static IReadOnlyDictionary<string, string> BasisOf(string templatePath) => PresentationTemplate.ReadFile(templatePath, NullLogger.Instance).DescribeBasisOf(DECK);
 
     /// <summary>
     /// The files in the folder where the presentations come about; others may have left some there.

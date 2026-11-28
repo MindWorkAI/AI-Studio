@@ -1,3 +1,4 @@
+using System.IO.Packaging;
 using System.Text;
 
 using AIStudio.Tools.PowerPoint;
@@ -224,6 +225,44 @@ internal static class TestTemplate
     {
         using var stream = Create(layouts);
         return PresentationTemplate.Read(stream);
+    }
+
+    /// <summary>
+    /// Adds a video to a slide of a presentation file as PowerPoint stores it: uncompressed, behind the slides, which
+    /// the update mode of ZipArchive would load into memory.
+    /// </summary>
+    /// <param name="path">The presentation file.</param>
+    /// <param name="slideNumber">The 1-based number of the slide in the order of the presentation.</param>
+    /// <param name="video">The content of the video.</param>
+    /// <param name="videoPartName">The name of the part of the video.</param>
+    public static void AddVideo(string path, int slideNumber, byte[] video, string videoPartName = "/ppt/media/video1.mp4")
+    {
+        Uri slideUri;
+        using (var document = PresentationDocument.Open(path, false))
+        {
+            var presentationPart = document.PresentationPart!;
+            var slideId = presentationPart.Presentation!.SlideIdList!.Elements<P.SlideId>().ElementAt(slideNumber - 1);
+            slideUri = presentationPart.GetPartById(slideId.RelationshipId!.Value!).Uri;
+        }
+
+        using var package = Package.Open(path, FileMode.Open, FileAccess.ReadWrite);
+        var videoPart = package.CreatePart(new Uri(videoPartName, UriKind.Relative), "video/mp4", CompressionOption.NotCompressed);
+        using (var stream = videoPart.GetStream())
+            stream.Write(video);
+
+        package.GetPart(slideUri).CreateRelationship(videoPart.Uri, TargetMode.Internal, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/video");
+    }
+
+    /// <summary>
+    /// The content of a video for a test, which no compression shrinks.
+    /// </summary>
+    /// <param name="size">The size in bytes.</param>
+    /// <param name="seed">Tells videos of the same size apart.</param>
+    public static byte[] VideoOf(int size, int seed = 1179)
+    {
+        var video = new byte[size];
+        new Random(seed).NextBytes(video);
+        return video;
     }
 
     /// <summary>

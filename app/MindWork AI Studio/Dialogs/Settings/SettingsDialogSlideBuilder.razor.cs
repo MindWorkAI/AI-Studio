@@ -76,7 +76,7 @@ public partial class SettingsDialogSlideBuilder : SettingsDialogBase
 
         try
         {
-            this.template = PresentationTemplate.ReadFile(templatePath);
+            this.template = PresentationTemplate.ReadFile(templatePath, this.Logger);
         }
         catch (Exception e)
         {

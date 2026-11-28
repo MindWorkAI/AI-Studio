@@ -8,8 +8,10 @@ to `app/AGENTS.md`, which apply here as well.
 ## How a presentation comes about
 
 1. `PresentationTemplate.Read` reads a .pptx or .potx with the Open XML SDK (`DocumentFormat.OpenXml`):
-   its layouts, grouped into families of color variants, and the slides it carries. Without a template,
-   `PresentationTemplate.CreateDefault` stands in, so that one prompt and one check serve both cases.
+   its layouts, grouped into families of color variants, and the slides it carries. `ReadFile` reads a file
+   through a `PackageSkeleton` from `app/MindWork AI Studio/Tools/OpenXml/`, see "No copy of a file in memory".
+   Without a template, `PresentationTemplate.CreateDefault` stands in, so that one prompt and one check serve
+   both cases.
 2. `ToCatalogPrompt` and `ToTemplateSlidesPrompt` describe the layouts and the chosen template slides to
    the model in words: where each slot sits, what a label belongs to, and how much text fits.
 3. `SlideDeckSpec.TryParse` reads the JSON answer of the model leniently.

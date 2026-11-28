@@ -209,7 +209,7 @@ public partial class SlideAssistant
 
         try
         {
-            this.template = PresentationTemplate.ReadFile(this.templatePath);
+            this.template = PresentationTemplate.ReadFile(this.templatePath, this.Logger);
         }
         catch (Exception e)
         {

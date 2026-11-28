@@ -704,7 +704,7 @@ public sealed class PresentationWriterTests
             await using (var file = new FileStream(templatePath, FileMode.CreateNew, FileAccess.Write))
                 await templateFile.CopyToAsync(file);
 
-            var basis = PresentationTemplate.ReadFile(templatePath).DescribeBasisOf(deck);
+            var basis = PresentationTemplate.ReadFile(templatePath, NullLogger.Instance).DescribeBasisOf(deck);
             var result = await PresentationFile.CreateAsync(templatePath, targetPath, deck, basis, options, pictures ?? new FakePictureSource(), NullLogger.Instance, CancellationToken.None);
             Assert.That(result.IsWritten, Is.True, "The template stays as it is, so the deck still fits.");
             return new WrittenPresentation(new MemoryStream(await File.ReadAllBytesAsync(targetPath)), result);
