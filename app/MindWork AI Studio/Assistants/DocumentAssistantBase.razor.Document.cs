@@ -13,12 +13,6 @@ public abstract partial class DocumentAssistantBase<TSettings>
     /// </summary>
     private const int FILTER_CHUNK_SIZE = 200;
 
-    private static readonly IReadOnlySet<string> NO_TOOLS = new HashSet<string>();
-
-    private static readonly AssistantSessionStateKey<string> DOCUMENT_PATH_STATE_KEY = new(nameof(DocumentPath));
-    private static readonly AssistantSessionStateKey<EditedDocument?> EDITED_DOCUMENT_STATE_KEY = new(nameof(editedDocument));
-    private static readonly AssistantSessionStateKey<SegmentProgress?> DOCUMENT_PROGRESS_STATE_KEY = new(nameof(documentProgress));
-
     [Inject]
     private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 

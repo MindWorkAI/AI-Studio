@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 using AIStudio.Components;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.AssistantLaunch;
@@ -33,8 +35,6 @@ namespace AIStudio.Assistants;
 /// <typeparam name="TSettings">The dialog with the settings of the assistant.</typeparam>
 public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCore<TSettings> where TSettings : IComponent
 {
-    private static readonly AssistantSessionStateKey<AssistantContentMode> MODE_STATE_KEY = new(nameof(Mode));
-
     /// <summary>
     /// What the assistant works on right now; undecided until the user chose.
     /// </summary>
@@ -138,7 +138,7 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     protected override string ProgressText => this.Mode is AssistantContentMode.DOCUMENT ? this.DocumentProgressText : string.Empty;
 
     // A document goes to the model in many small requests, which need no tools:
-    protected override IReadOnlySet<string>? AssistantManagedToolIds => this.Mode is AssistantContentMode.DOCUMENT ? NO_TOOLS : null;
+    protected override IReadOnlySet<string>? AssistantManagedToolIds => this.Mode is AssistantContentMode.DOCUMENT ? FrozenSet<string>.Empty : null;
 
     protected override bool SubmitDisabled => this.isSavingDocument;
 
@@ -171,19 +171,19 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     /// <inheritdoc />
     protected override void CaptureCustomAssistantSessionState(AssistantSessionStateWriter state)
     {
-        state.Set(MODE_STATE_KEY, this.Mode);
-        state.Set(DOCUMENT_PATH_STATE_KEY, this.DocumentPath);
-        state.Set(EDITED_DOCUMENT_STATE_KEY, this.editedDocument);
-        state.Set(DOCUMENT_PROGRESS_STATE_KEY, this.documentProgress);
+        state.Set(DocumentAssistantStateKeys.MODE, this.Mode);
+        state.Set(DocumentAssistantStateKeys.DOCUMENT_PATH, this.DocumentPath);
+        state.Set(DocumentAssistantStateKeys.EDITED_DOCUMENT, this.editedDocument);
+        state.Set(DocumentAssistantStateKeys.DOCUMENT_PROGRESS, this.documentProgress);
     }
 
     /// <inheritdoc />
     protected override void RestoreCustomAssistantSessionState(AssistantSessionStateReader state)
     {
-        state.Restore(MODE_STATE_KEY, value => this.Mode = value);
-        state.Restore(DOCUMENT_PATH_STATE_KEY, value => this.DocumentPath = value);
-        state.Restore(EDITED_DOCUMENT_STATE_KEY, value => this.editedDocument = value);
-        state.Restore(DOCUMENT_PROGRESS_STATE_KEY, value => this.documentProgress = value);
+        state.Restore(DocumentAssistantStateKeys.MODE, value => this.Mode = value);
+        state.Restore(DocumentAssistantStateKeys.DOCUMENT_PATH, value => this.DocumentPath = value);
+        state.Restore(DocumentAssistantStateKeys.EDITED_DOCUMENT, value => this.editedDocument = value);
+        state.Restore(DocumentAssistantStateKeys.DOCUMENT_PROGRESS, value => this.documentProgress = value);
     }
 
     protected override async Task OnAssistantSessionRenderedAsync(AssistantSessionSnapshot snapshot)
