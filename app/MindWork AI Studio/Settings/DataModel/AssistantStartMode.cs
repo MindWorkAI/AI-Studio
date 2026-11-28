@@ -23,4 +23,9 @@ public enum AssistantStartMode
     /// The assistant always starts with a text.
     /// </summary>
     TEXT,
+
+    /// <summary>
+    /// The assistant starts with what the user last chose in it, and asks while the user chose nothing since AI Studio started.
+    /// </summary>
+    LAST_CHOICE,
 }

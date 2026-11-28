@@ -18,6 +18,7 @@ public static class AssistantStartModeExtensions
             AssistantStartMode.ASK_EVERY_TIME => TB("Ask every time"),
             AssistantStartMode.DOCUMENT => TB("Always start with a document"),
             AssistantStartMode.TEXT => TB("Always start with a text"),
+            AssistantStartMode.LAST_CHOICE => TB("Start with the last choice"),
 
             _ => TB("Ask every time"),
         };
@@ -25,10 +26,12 @@ public static class AssistantStartModeExtensions
         /// <summary>
         /// Gets what the assistant works on when it starts; undecided while it still has to ask.
         /// </summary>
-        public AssistantContentMode InitialContentMode => startMode switch
+        /// <param name="lastChoice">What the user last chose in the assistant since AI Studio started; undecided for nothing.</param>
+        public AssistantContentMode InitialContentMode(AssistantContentMode lastChoice) => startMode switch
         {
             AssistantStartMode.DOCUMENT => AssistantContentMode.DOCUMENT,
             AssistantStartMode.TEXT => AssistantContentMode.TEXT,
+            AssistantStartMode.LAST_CHOICE => lastChoice,
 
             _ => AssistantContentMode.UNDECIDED,
         };

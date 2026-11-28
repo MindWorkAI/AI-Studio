@@ -40,6 +40,9 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     /// </summary>
     protected AssistantContentMode Mode { get; private set; }
 
+    [Inject]
+    private LastContentModeService LastContentModes { get; init; } = null!;
+
     private string TB(string fallbackEN) => this.T(fallbackEN, typeof(DocumentAssistantBase<>).Namespace, nameof(DocumentAssistantBase<>));
 
     private new string TA(string fallbackEN) => this.TA(fallbackEN, typeof(DocumentAssistantBase<>).Namespace, nameof(DocumentAssistantBase<>));
@@ -155,7 +158,7 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
         // A text sent here chose the text mode already, and a reset keeps the mode the user chose.
         // A run which is attached afterward brings its own mode, a draft does not:
         if (this.Mode is AssistantContentMode.UNDECIDED)
-            this.Mode = this.StartMode.InitialContentMode;
+            this.Mode = this.StartMode.InitialContentMode(this.LastContentModes.LastOf(this.Component));
 
         await base.OnDefaultsAppliedAsync();
     }
@@ -220,6 +223,7 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     private protected async Task ChooseMode(AssistantContentMode chosenMode)
     {
         this.Mode = chosenMode;
+        this.LastContentModes.Remember(this.Component, chosenMode);
 
         // The issues of the fields of the other mode would stay below the form otherwise:
         if (this.Form is not null)
