@@ -5,29 +5,29 @@
     <MudText Typo="Typo.h6" Class="mb-2">
         @this.Title
     </MudText>
-    <MudText Typo="Typo.body1">
+    <MudJustifiedText Typo="Typo.body1">
         @this.DoneText
-    </MudText>
-    <MudText Typo="Typo.body2">
+    </MudJustifiedText>
+    <MudJustifiedText Typo="Typo.body2">
         @this.SectionsText
-    </MudText>
+    </MudJustifiedText>
     @if (this.Document.Results.CountOf(SegmentStatus.FILTERED) is > 0 and var filteredCount)
     {
-        <MudText Typo="Typo.body2">
+        <MudJustifiedText Typo="Typo.body2">
             @string.Format(T("Sections left unchanged because the prompt injection check found suspicious content in them: {0}"), filteredCount)
-        </MudText>
+        </MudJustifiedText>
     }
     @if (this.Document.Results.CountOf(SegmentStatus.FAILED) is > 0 and var failedCount)
     {
-        <MudText Typo="Typo.body2">
+        <MudJustifiedText Typo="Typo.body2">
             @string.Format(T("Sections left unchanged because the AI model gave no usable answer for them: {0}"), failedCount)
-        </MudText>
+        </MudJustifiedText>
     }
     @if (DocumentSegmentFormats.For(this.Document.SourcePath) is { } format)
     {
-        <MudText Typo="Typo.body2" Class="mt-2">
+        <MudJustifiedText Typo="Typo.body2" Class="mt-2">
             @format.LimitsNotice
-        </MudText>
+        </MudJustifiedText>
     }
     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AppIcons.SAVE" Disabled="@this.IsSaving" OnClick="@this.Save" Class="mt-3">
         @this.SaveText
