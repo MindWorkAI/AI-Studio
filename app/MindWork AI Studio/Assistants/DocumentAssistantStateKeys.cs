@@ -15,7 +15,11 @@ internal static class DocumentAssistantStateKeys
     /// <summary>
     /// What the assistant works on, as the user chose it.
     /// </summary>
-    public static readonly AssistantSessionStateKey<AssistantContentMode> MODE = new("Mode");
+    /// <remarks>
+    /// Kept out of drafts, so that the assistant starts as its settings say whenever the user comes back, e.g., asks
+    /// again what to work on. A run brings its mode along, or its progress and its result would stay hidden.
+    /// </remarks>
+    public static readonly AssistantSessionStateKey<AssistantContentMode> MODE = new("Mode", isKeptOutOfDrafts: true);
 
     /// <summary>
     /// The document the user chose.

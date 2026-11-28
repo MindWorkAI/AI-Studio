@@ -153,7 +153,7 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     protected override async Task OnDefaultsAppliedAsync()
     {
         // A text sent here chose the text mode already, and a reset keeps the mode the user chose.
-        // A session which is attached afterward brings its own mode:
+        // A run which is attached afterward brings its own mode, a draft does not:
         if (this.Mode is AssistantContentMode.UNDECIDED)
             this.Mode = this.StartMode.InitialContentMode;
 

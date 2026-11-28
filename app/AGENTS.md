@@ -199,6 +199,8 @@ assistant brings only its prompts, the texts which name what it does, and its fi
 
 - **Overrides call the base.** `ResetForm`, `CaptureCustomAssistantSessionState`, and
   `RestoreCustomAssistantSessionState` of such an assistant call the base, which keeps the mode and the document.
+  A draft brings back the document but not the mode, so the assistant starts as its settings say whenever the user
+  comes back; a run brings its mode along.
   A text sent to it goes into `ApplyTextLaunchPayloadToText`, after the base switched to the text, and buttons
   below the result of a text, such as "Send to", into `TextFooterButtons`: a document gets none.
 - **The form places two components of the base.** Until the user chose, it shows only `AssistantModeChoice` with
