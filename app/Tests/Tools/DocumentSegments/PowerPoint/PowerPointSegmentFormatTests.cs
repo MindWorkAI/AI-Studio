@@ -1,10 +1,10 @@
 using System.IO.Compression;
 using System.IO.Packaging;
 
+using AIStudio.Tests.Tools.OpenXml;
 using AIStudio.Tests.Tools.PowerPoint;
 using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.DocumentSegments.PowerPoint;
-using AIStudio.Tools.OpenXml;
 using AIStudio.Tools.PowerPoint;
 
 using DocumentFormat.OpenXml;
@@ -248,7 +248,7 @@ public sealed class PowerPointSegmentFormatTests
         this.AddVideo();
 
         var results = await this.ResultsAsync(key => key.ToUpperInvariant());
-        var stagedBefore = StagedFiles();
+        var stagedBefore = StagingFolder.Files();
         var allocatedBefore = GC.GetTotalAllocatedBytes(true);
         var result = await this.format.WriteAsync(this.source, this.target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
         var allocated = GC.GetTotalAllocatedBytes(true) - allocatedBefore;
@@ -267,7 +267,7 @@ public sealed class PowerPointSegmentFormatTests
             Assert.That(targetVideo.CompressedLength, Is.EqualTo(targetVideo.Length), "The video stays uncompressed.");
             Assert.That(allocated, Is.LessThan(VIDEO_SIZE / 2), "The video goes through the stream, not through memory.");
             Assert.That(SlideOf(document).Descendants<A.Paragraph>().Select(paragraph => paragraph.InnerText), Has.Member("MISSION TO MARS"), "The new words reach the new document.");
-            Assert.That(StagedFiles().Except(stagedBefore), Is.Empty, "The new document leaves nothing behind in the staging folder.");
+            Assert.That(StagingFolder.Files().Except(stagedBefore), Is.Empty, "The new document leaves nothing behind in the staging folder.");
         }
     }
 
@@ -329,12 +329,6 @@ public sealed class PowerPointSegmentFormatTests
         using var content = new MemoryStream();
         stream.CopyTo(content);
         return content.ToArray();
-    }
-
-    private static HashSet<string> StagedFiles()
-    {
-        var directory = Path.Join(Path.GetTempPath(), StagedDocument.DIRECTORY);
-        return Directory.Exists(directory) ? Directory.EnumerateFiles(directory).ToHashSet() : [];
     }
 
     private static IEnumerable<OpenXmlElement> RootsOf(PresentationDocument document)

@@ -4,6 +4,8 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 
+using Microsoft.Extensions.Logging.Abstractions;
+
 using A = DocumentFormat.OpenXml.Drawing;
 using P = DocumentFormat.OpenXml.Presentation;
 using P14 = DocumentFormat.OpenXml.Office2010.PowerPoint;
@@ -321,16 +323,8 @@ public sealed class PresentationWriterTests
             new TestLayout("A Content", TestPlaceholder.Title(), TestPlaceholder.Text(1, TestTemplate.MASTER_BODY_BOUNDS), TestPlaceholder.Footer(10, FOOTER)),
             new TestLayout("B Content", TestPlaceholder.Title(), TestPlaceholder.Text(2, TestTemplate.MASTER_BODY_BOUNDS), TestPlaceholder.Footer(12, FOOTER)));
 
-        var template = PresentationTemplate.Read(templateFile);
-        templateFile.Position = 0;
-
-        using var output = new MemoryStream();
-        await templateFile.CopyToAsync(output);
-        output.Position = 0;
-        await PresentationWriter.WriteAsync(output, template, new SlideDeckSpec("Weekly", [Keep(1)]), OPTIONS with { VariantLabel = "B" }, new FakePictureSource(), CancellationToken.None);
-        output.Position = 0;
-
-        using var document = PresentationDocument.Open(output, false);
+        var (file, _) = await WriteFromAsync(templateFile, new SlideDeckSpec("Weekly", [Keep(1)]), OPTIONS with { VariantLabel = "B" });
+        using var document = PresentationDocument.Open(file, false);
         var slide = SlidesOf(document)[0];
         using (Assert.EnterMultipleScope())
         {
@@ -696,19 +690,29 @@ public sealed class PresentationWriterTests
     /// <summary>
     /// Writes a presentation from a template file of the test's own, e.g., from a presentation written before.
     /// </summary>
+    /// <remarks>
+    /// The presentation comes about as in the Slide Assistant: from a template file into the file the user chose.
+    /// </remarks>
     private static async Task<WrittenPresentation> WriteFromAsync(Stream templateFile, SlideDeckSpec deck, PresentationWriteOptions options, IPictureSource? pictures = null)
     {
-        templateFile.Position = 0;
-        var template = PresentationTemplate.Read(templateFile);
-        templateFile.Position = 0;
+        var folder = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), "mindwork-ai-studio-tests", Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var templatePath = Path.Join(folder, "template.pptx");
+            var targetPath = Path.Join(folder, "presentation.pptx");
+            templateFile.Position = 0;
+            await using (var file = new FileStream(templatePath, FileMode.CreateNew, FileAccess.Write))
+                await templateFile.CopyToAsync(file);
 
-        // The writer edits a copy of the template, as the Slide Assistant does with one on disk:
-        var output = new MemoryStream();
-        await templateFile.CopyToAsync(output);
-        output.Position = 0;
-        var result = await PresentationWriter.WriteAsync(output, template, deck, options, pictures ?? new FakePictureSource(), CancellationToken.None);
-        output.Position = 0;
-        return new WrittenPresentation(output, result);
+            var basis = PresentationTemplate.ReadFile(templatePath).DescribeBasisOf(deck);
+            var result = await PresentationFile.CreateAsync(templatePath, targetPath, deck, basis, options, pictures ?? new FakePictureSource(), NullLogger.Instance, CancellationToken.None);
+            Assert.That(result.IsWritten, Is.True, "The template stays as it is, so the deck still fits.");
+            return new WrittenPresentation(new MemoryStream(await File.ReadAllBytesAsync(targetPath)), result);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     private static List<string> ValidationErrorsOf(PresentationDocument document) => new OpenXmlValidator(FileFormatVersions.Office2019)
@@ -765,5 +769,5 @@ public sealed class PresentationWriterTests
     /// </summary>
     /// <param name="File">The presentation, positioned at its start.</param>
     /// <param name="Result">What happened beyond writing.</param>
-    private sealed record WrittenPresentation(MemoryStream File, PresentationWriteResult Result);
+    private sealed record WrittenPresentation(MemoryStream File, PresentationFileResult Result);
 }

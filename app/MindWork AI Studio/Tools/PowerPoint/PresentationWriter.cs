@@ -34,18 +34,6 @@ internal static partial class PresentationWriter
     private const uint FIRST_SLIDE_ID = 256;
 
     /// <summary>
-    /// The picture formats PowerPoint shows everywhere. WebP, for instance, only newer versions do.
-    /// </summary>
-    private static readonly HashSet<string> SUPPORTED_PICTURE_TYPES = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "image/png",
-        "image/jpeg",
-        "image/gif",
-        "image/bmp",
-        "image/tiff",
-    };
-
-    /// <summary>
     /// Writes the presentation into a copy of the template, which it edits in place.
     /// </summary>
     /// <remarks>
@@ -59,17 +47,9 @@ internal static partial class PresentationWriter
     /// <param name="template">The template as read from the same file.</param>
     /// <param name="deck">The slide deck, already checked against the template.</param>
     /// <param name="options">What the user chose for the presentation as a whole.</param>
-    /// <param name="pictures">Where the pictures the deck refers to come from.</param>
-    /// <param name="token">The cancellation token.</param>
-    /// <returns>What happened beyond writing.</returns>
-    public static async Task<PresentationWriteResult> WriteAsync(Stream presentationFile, PresentationTemplate template, SlideDeckSpec deck, PresentationWriteOptions options, IPictureSource pictures, CancellationToken token)
+    /// <param name="pictures">The pictures the deck refers to, as far as they could be loaded.</param>
+    public static void Write(Stream presentationFile, PresentationTemplate template, SlideDeckSpec deck, PresentationWriteOptions options, StagedPictures pictures)
     {
-        //
-        // Loading the pictures is the only part which waits. The document is edited in one go
-        // afterwards, since the Open XML SDK works synchronously:
-        //
-        var (loadedPictures, skippedPictures) = await LoadPicturesAsync(deck, pictures, token);
-
         using (var document = PresentationDocument.Open(presentationFile, true))
         {
             // A template (.potx) becomes a presentation; everything else about it stays:
@@ -103,7 +83,7 @@ internal static partial class PresentationWriter
                         if (layout is null)
                             throw new InvalidOperationException($"The slide deck writes content into template slide {number}, whose layout has no slots for it. Check the deck before writing it.");
 
-                        EditTemplateSlide(slidePart, templateSlide, new SlideContent(slide, layout, slidePart.SlideLayoutPart?.SlideLayout, loadedPictures, tableStyleId, options.FooterText, slideArea, options.KeepEmptyPicturePlaceholders));
+                        EditTemplateSlide(slidePart, templateSlide, new SlideContent(slide, layout, slidePart.SlideLayoutPart?.SlideLayout, pictures, tableStyleId, options.FooterText, slideArea, options.KeepEmptyPicturePlaceholders));
                     }
                 }
                 else
@@ -113,7 +93,7 @@ internal static partial class PresentationWriter
                     var layoutPart = LayoutPartOf(layoutParts, layout);
                     slidePart = presentationPart.AddNewPart<SlidePart>();
                     slidePart.AddPart(layoutPart);
-                    var content = new SlideContent(slide, layout, layoutPart.SlideLayout, loadedPictures, tableStyleId, options.FooterText, slideArea, options.KeepEmptyPicturePlaceholders);
+                    var content = new SlideContent(slide, layout, layoutPart.SlideLayout, pictures, tableStyleId, options.FooterText, slideArea, options.KeepEmptyPicturePlaceholders);
                     slidePart.Slide = new P.Slide(
                         new P.CommonSlideData(ShapeTreeOf(slidePart, content)),
                         new P.ColorMapOverride(new A.MasterColorMapping()));
@@ -126,29 +106,11 @@ internal static partial class PresentationWriter
 
             WriteSections(presentation, template, deck.Title, slides, slideIds);
         }
-
-        return new PresentationWriteResult(skippedPictures);
     }
 
     private static SlideLayoutPart LayoutPartOf(Dictionary<Uri, SlideLayoutPart> layoutParts, TemplateLayout layout) => layoutParts.TryGetValue(layout.PartUri, out var layoutPart)
         ? layoutPart
         : throw new InvalidOperationException($"The template has no layout at '{layout.PartUri}'. The template was read from another file than the one being written.");
-
-    private static async Task<LoadedPictures> LoadPicturesAsync(SlideDeckSpec deck, IPictureSource pictures, CancellationToken token)
-    {
-        var loaded = new Dictionary<int, SlidePicture>();
-        var skipped = new List<int>();
-        foreach (var number in deck.Slides.SelectMany(slide => slide.Pictures).Distinct())
-        {
-            var picture = await pictures.LoadAsync(number, token);
-            if (picture is { Width: > 0, Height: > 0 } && SUPPORTED_PICTURE_TYPES.Contains(picture.ContentType))
-                loaded[number] = picture;
-            else
-                skipped.Add(number);
-        }
-
-        return new LoadedPictures(loaded, skipped);
-    }
 
     /// <summary>
     /// Removes the slides of the template, which are samples or hints for the user, except those the deck keeps.
@@ -207,17 +169,10 @@ internal static partial class PresentationWriter
     /// <param name="Slide">What goes on the slide.</param>
     /// <param name="Layout">The layout the slide is based on, as read from the template.</param>
     /// <param name="LayoutElement">The same layout in the document being written, whose placeholders the slide refers to.</param>
-    /// <param name="Pictures">The loaded pictures, by their numbers.</param>
+    /// <param name="Pictures">The pictures the deck refers to, as far as they could be loaded.</param>
     /// <param name="TableStyleId">The default table style of the template, if it states one.</param>
     /// <param name="FooterText">The footer text; empty for no footer.</param>
     /// <param name="SlideArea">The area of a slide, in square EMU.</param>
     /// <param name="KeepEmptyPicturePlaceholders">Whether a new slide keeps the picture placeholders which no picture fills.</param>
-    private sealed record SlideContent(SlideSpec Slide, TemplateLayout Layout, P.SlideLayout? LayoutElement, IReadOnlyDictionary<int, SlidePicture> Pictures, string? TableStyleId, string FooterText, double SlideArea, bool KeepEmptyPicturePlaceholders);
-
-    /// <summary>
-    /// The pictures a slide deck refers to, as far as they could be loaded.
-    /// </summary>
-    /// <param name="Pictures">The loaded pictures, by their numbers.</param>
-    /// <param name="Skipped">The numbers of the pictures which cannot be read, or which come in a format PowerPoint does not show.</param>
-    private sealed record LoadedPictures(IReadOnlyDictionary<int, SlidePicture> Pictures, IReadOnlyList<int> Skipped);
+    private sealed record SlideContent(SlideSpec Slide, TemplateLayout Layout, P.SlideLayout? LayoutElement, StagedPictures Pictures, string? TableStyleId, string FooterText, double SlideArea, bool KeepEmptyPicturePlaceholders);
 }

@@ -36,18 +36,22 @@ internal static class PresentationFile
     {
         using var copy = await TemplateCopy.CreateAsync(templatePath, TEMPORARY_DIRECTORY, ".pptx", logger, token);
 
-        PresentationWriteResult written;
+        PresentationTemplate currentTemplate;
         await using (var presentationFile = copy.OpenForEditing())
-        {
-            var currentTemplate = PresentationTemplate.Read(presentationFile);
-            presentationFile.Position = 0;
-            if (!SlideDeckSpecValidator.StillFits(deck, currentTemplate, basis))
-                return PresentationFileResult.TEMPLATE_CHANGED;
+            currentTemplate = PresentationTemplate.Read(presentationFile);
 
-            written = await PresentationWriter.WriteAsync(presentationFile, currentTemplate, deck, options, pictures, token);
-        }
+        if (!SlideDeckSpecValidator.StillFits(deck, currentTemplate, basis))
+            return PresentationFileResult.TEMPLATE_CHANGED;
+
+        // Loading the pictures is the only part which waits. The Open XML SDK works synchronously, so it runs off the thread of the UI:
+        using var stagedPictures = await StagedPictures.LoadAsync(deck, pictures, logger, token);
+        await Task.Run(() =>
+        {
+            using var presentationFile = copy.OpenForEditing();
+            PresentationWriter.Write(presentationFile, currentTemplate, deck, options, stagedPictures);
+        }, token);
 
         await copy.WriteIntoAsync(targetPath, token);
-        return new PresentationFileResult(true, written.SkippedPictures);
+        return new PresentationFileResult(true, stagedPictures.Skipped);
     }
 }

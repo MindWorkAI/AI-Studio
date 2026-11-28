@@ -1,3 +1,4 @@
+using AIStudio.Tests.Tools.OpenXml;
 using AIStudio.Tools.PowerPoint;
 
 using DocumentFormat.OpenXml.Packaging;
@@ -97,6 +98,29 @@ public sealed class PresentationFileTests
         }
     }
 
+    [Test]
+    public async Task APictureWhichFailsLeavesNothingBehind()
+    {
+        var templatePath = await this.CreateTemplateAsync();
+        var targetPath = Path.Join(this.targetFolder, "Mars.pptx");
+        await File.WriteAllBytesAsync(targetPath, PREVIOUS_CONTENT);
+        var deck = new SlideDeckSpec("Mars", [new SlideSpec("L2", false, "Why Mars", string.Empty, [], [], [1, 2], null)]);
+        var basis = PresentationTemplate.ReadFile(templatePath).DescribeBasisOf(deck);
+        var temporaryFiles = TemporaryFiles();
+        var stagedFiles = StagingFolder.Files();
+
+        // The first picture is staged already when the second one fails:
+        await Assert.ThrowsAsync<IOException>(() => PresentationFile.CreateAsync(templatePath, targetPath, deck, basis, OPTIONS, new FailingAtSecondPicture(), NullLogger.Instance, CancellationToken.None));
+
+        var targetContent = await File.ReadAllBytesAsync(targetPath);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(targetContent, Is.EqualTo(PREVIOUS_CONTENT), "The chosen file stays as it was.");
+            Assert.That(StagingFolder.Files(), Is.EquivalentTo(stagedFiles), "The staged picture is gone.");
+            Assert.That(TemporaryFiles(), Is.EquivalentTo(temporaryFiles), "The copy of the template is gone.");
+        }
+    }
+
     private async Task<string> CreateTemplateAsync()
     {
         var templatePath = Path.Join(this.templateFolder, "template.pptx");
@@ -122,5 +146,12 @@ public sealed class PresentationFileTests
     private sealed class NoPictures : IPictureSource
     {
         public Task<SlidePicture?> LoadAsync(int number, CancellationToken token) => Task.FromResult<SlidePicture?>(null);
+    }
+
+    private sealed class FailingAtSecondPicture : IPictureSource
+    {
+        public Task<SlidePicture?> LoadAsync(int number, CancellationToken token) => number < 2
+            ? Task.FromResult<SlidePicture?>(new SlidePicture([1, 2, 3], "image/png", 400, 100))
+            : throw new IOException("The picture cannot be read.");
     }
 }
