@@ -90,7 +90,7 @@ public sealed class PowerPointSegmentFormatTests
     [Test]
     public async Task TheTextsOfSlidesAndNotesBecomeSegmentsWithTags()
     {
-        var keys = (await this.format.ReadAsync(this.source, CancellationToken.None)).Select(segment => segment.Key).ToList();
+        var keys = (await this.format.ReadAsync(this.source, NullLogger.Instance, CancellationToken.None)).Select(segment => segment.Key).ToList();
 
         using (Assert.EnterMultipleScope())
         {
@@ -284,6 +284,21 @@ public sealed class PowerPointSegmentFormatTests
     }
 
     [Test]
+    public async Task ReadingThroughTheSkeletonLeavesNothingBehind()
+    {
+        this.AddVideo();
+        var stagedBefore = StagingFolder.Files();
+
+        var keys = (await this.format.ReadAsync(this.source, NullLogger.Instance, CancellationToken.None)).Select(segment => segment.Key).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(keys, Does.Contain("Mission to Mars"), "The skeleton holds every text of the presentation.");
+            Assert.That(StagingFolder.Files().Except(stagedBefore), Is.Empty, "The skeleton is gone once the presentation is read.");
+        }
+    }
+
+    [Test]
     public async Task AChangedSourceWritesNothing()
     {
         var result = await this.format.WriteAsync(this.source, this.target, new SegmentResults(new Dictionary<string, SegmentOutcome>()), "de-DE", NullLogger.Instance, CancellationToken.None);
@@ -297,7 +312,7 @@ public sealed class PowerPointSegmentFormatTests
 
     private async Task<SegmentResults> ResultsAsync(Func<string, string> transform)
     {
-        var segments = await this.format.ReadAsync(this.source, CancellationToken.None);
+        var segments = await this.format.ReadAsync(this.source, NullLogger.Instance, CancellationToken.None);
         return new SegmentResults(segments
             .Where(segment => segment.HasWords)
             .DistinctBy(segment => segment.Key)

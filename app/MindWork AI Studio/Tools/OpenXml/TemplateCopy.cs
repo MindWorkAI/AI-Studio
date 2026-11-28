@@ -13,7 +13,7 @@ namespace AIStudio.Tools.OpenXml;
 /// The writer edits the copy with the Open XML SDK, which saves it in the update mode of ZipArchive.
 /// That mode loads every entry behind the first changed one into memory, e.g., the pictures and videos
 /// behind the first slide. The Slide Assistant needs it all the same, since it adds and removes parts.
-/// A writer which only changes the XML of existing parts uses PackageRewrite instead, as the document
+/// A writer which only changes the XML of existing parts uses PackageSkeleton instead, as the document
 /// segments do.
 /// </para>
 /// </remarks>
