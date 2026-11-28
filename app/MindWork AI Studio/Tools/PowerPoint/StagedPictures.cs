@@ -2,6 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 
 using AIStudio.Tools.OpenXml;
 
+using DocumentFormat.OpenXml.Packaging;
+
 namespace AIStudio.Tools.PowerPoint;
 
 /// <summary>
@@ -9,7 +11,9 @@ namespace AIStudio.Tools.PowerPoint;
 /// </summary>
 /// <remarks>
 /// A photo takes megabytes, and a deck may show dozens of them. So each picture goes into a StagedDocument right after it
-/// was loaded, and only one of them is in memory at a time. Disposing removes the files.
+/// was loaded, and only one of them is in memory at a time. The writer places a picture into an image part by name only,
+/// and the PackageSkeleton of the template takes it from its file when it writes the presentation. Disposing removes the
+/// files.
 /// </remarks>
 internal sealed class StagedPictures : IDisposable
 {
@@ -29,6 +33,7 @@ internal sealed class StagedPictures : IDisposable
     private readonly Dictionary<int, StagedPicture> pictures = new();
     private readonly List<StagedDocument> files = [];
     private readonly List<int> skipped = [];
+    private readonly Dictionary<string, string> partFiles = new(StringComparer.OrdinalIgnoreCase);
 
     private StagedPictures()
     {
@@ -38,6 +43,12 @@ internal sealed class StagedPictures : IDisposable
     /// The numbers of the pictures which cannot be read, or which come in a format PowerPoint does not show.
     /// </summary>
     public IReadOnlyList<int> Skipped => this.skipped;
+
+    /// <summary>
+    /// The files of the image parts the pictures were placed into, by the names of their entries, see
+    /// PackageSkeleton.EntryNameOf. A picture placed twice, such as an icon, has one file for both parts.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> PartFiles => this.partFiles;
 
     /// <summary>
     /// Loads the pictures a slide deck refers to, one after the other, and puts each into a file of its own.
@@ -83,6 +94,14 @@ internal sealed class StagedPictures : IDisposable
     /// <param name="picture">The picture; null when it was skipped or the deck does not refer to it.</param>
     /// <returns>Whether the picture was loaded.</returns>
     public bool TryGet(int number, [NotNullWhen(true)] out StagedPicture? picture) => this.pictures.TryGetValue(number, out picture);
+
+    /// <summary>
+    /// Places a picture into an image part, which stays empty: the picture comes from its file when the skeleton writes
+    /// the presentation, see PackageSkeleton.TryWriteDocument.
+    /// </summary>
+    /// <param name="picture">The picture.</param>
+    /// <param name="imagePart">The new image part of the slide which shows it.</param>
+    public void Place(StagedPicture picture, ImagePart imagePart) => this.partFiles[PackageSkeleton.EntryNameOf(imagePart.Uri)] = picture.FilePath;
 
     /// <summary>
     /// Removes the files of the pictures.

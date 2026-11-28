@@ -34,16 +34,15 @@ internal static partial class PresentationWriter
     private const uint FIRST_SLIDE_ID = 256;
 
     /// <summary>
-    /// Writes the presentation into a copy of the template, which it edits in place.
+    /// Writes the presentation into the skeleton of the template, which it edits in place.
     /// </summary>
     /// <remarks>
-    /// The caller copies the template, e.g., into a temporary file as PresentationFile does, so that the
-    /// template stays untouched and no further copy of the file is held in memory. The Open XML SDK
-    /// still holds the compressed parts of the whole file in memory while it saves: measured with a
-    /// template of 150 MB, editing a copy on disk allocated about 150 MB, while copying the file into
-    /// memory streams, as this writer did before, allocated about 810 MB.
+    /// The caller hands over a PackageSkeleton of the template, as PresentationFile does, which holds only its XML.
+    /// The Open XML SDK saves it in the update mode of ZipArchive, which loads every entry behind the first changed
+    /// one into memory; with a skeleton, that is XML only, never the pictures and videos of the template. A new picture
+    /// leaves its image part empty as well, and the skeleton takes it from its file later, see StagedPictures.Place.
     /// </remarks>
-    /// <param name="presentationFile">A copy of the template, a .pptx or a .potx, positioned at its start; readable, writable, and seekable.</param>
+    /// <param name="presentationFile">The skeleton of the template, a .pptx or a .potx, see PackageSkeleton.OpenForEditing; readable, writable, and seekable.</param>
     /// <param name="template">The template as read from the same file.</param>
     /// <param name="deck">The slide deck, already checked against the template.</param>
     /// <param name="options">What the user chose for the presentation as a whole.</param>
