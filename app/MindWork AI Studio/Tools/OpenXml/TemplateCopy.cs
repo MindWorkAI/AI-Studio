@@ -5,11 +5,17 @@ namespace AIStudio.Tools.OpenXml;
 /// goes into the file the user chose.
 /// </summary>
 /// <remarks>
-/// Only the complete document is streamed into the file the user chose. Nothing is created next to
-/// that file: inside the Flatpak, the save dialog grants access to exactly the chosen file, and to
-/// nothing next to it. A failure before the document is complete therefore leaves the target
-/// untouched, and neither the template nor the document has to be held in memory. Disposing the
-/// copy removes it.
+/// <para>
+/// Only the complete document is streamed into the file the user chose, see TargetFile, so a failure
+/// before the document is complete leaves the target untouched. Disposing the copy removes it.
+/// </para>
+/// <para>
+/// The writer edits the copy with the Open XML SDK, which saves it in the update mode of ZipArchive.
+/// That mode loads every entry behind the first changed one into memory, e.g., the pictures and videos
+/// behind the first slide. The Slide Assistant needs it all the same, since it adds and removes parts.
+/// A writer which only changes the XML of existing parts uses PackageRewrite instead, as the document
+/// segments do.
+/// </para>
 /// </remarks>
 internal sealed class TemplateCopy : IDisposable
 {
