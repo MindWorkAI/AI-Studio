@@ -82,8 +82,9 @@ to `app/AGENTS.md`, which apply here as well.
   data directory (`StagedDocument`), and the finished presentation is written over the chosen file, never
   moved there (`TargetFile`). `TemplateFile.OpenRead` opens a template which PowerPoint still shows; use
   these rather than a `FileStream` of your own.
-- **Removing a shape removes what only it used:** its image, chart, or diagram parts, and the animations
-  of its slide, see `PresentationWriter.RemoveShape`. Otherwise PowerPoint offers to repair the file.
+- **Removing a shape removes what only it used:** its image, chart, or diagram parts, its references to
+  videos, sounds, and links, and the animations of its slide, see `PresentationWriter.RemoveShape`.
+  Otherwise PowerPoint offers to repair the file, or a video nobody sees stays in it.
 
 ## Tests
 

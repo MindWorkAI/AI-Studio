@@ -565,6 +565,26 @@ public sealed class PresentationWriterTests
     }
 
     [Test]
+    public async Task ARemovedVideoLeavesTheFile()
+    {
+        var templateOptions = new TestTemplateOptions(Slides: [new TestSlide(2, (TestPlaceholder.Title(), "Launch")) { Elements = [TestElement.Video(RIGHT_PICTURE, 4, 5, 6)] }]);
+        var deck = new SlideDeckSpec("Weekly", [Edit(1) with { Removals = ["element 1"] }]);
+
+        var (file, _) = await WriteAsync(deck, OPTIONS, templateOptions);
+        using var document = PresentationDocument.Open(file, false);
+        var slide = SlidesOf(document)[0];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(slide.Slide!.Descendants<P.Picture>(), Is.Empty);
+            Assert.That(slide.ImageParts, Is.Empty, "The poster frame leaves the file along with its shape.");
+            Assert.That(slide.DataPartReferenceRelationships, Is.Empty, "The slide no longer refers to the video.");
+            Assert.That(document.DataParts, Is.Empty, "The video leaves the file along with its shape.");
+        }
+    }
+
+    [Test]
     public async Task RemovingAnAnimatedShapeDropsTheAnimationsOfItsSlide()
     {
         using var templateFile = TestTemplate.Create(TEMPLATE_WITH_ELEMENTS with { Slides = [TEMPLATE_WITH_ELEMENTS.Slides![0], TEMPLATE_WITH_ELEMENTS.Slides[0]] }, Layouts());

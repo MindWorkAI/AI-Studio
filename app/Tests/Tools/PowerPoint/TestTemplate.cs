@@ -463,6 +463,34 @@ internal sealed record TestElement(Func<uint, SlidePart, OpenXmlElement> Create)
     });
 
     /// <summary>
+    /// A video as PowerPoint embeds one: a picture with a poster frame, which refers to the video twice, once for older
+    /// versions of PowerPoint and once for newer ones.
+    /// </summary>
+    public static TestElement Video(SlotBounds bounds, params byte[] data) => new((id, slidePart) =>
+    {
+        var mediaPart = ((PresentationDocument)slidePart.OpenXmlPackage).CreateMediaDataPart(MediaDataPartType.Mp4);
+        using (var stream = new MemoryStream(data))
+            mediaPart.FeedData(stream);
+
+        var posterPart = slidePart.AddImagePart("image/png");
+        using (var stream = new MemoryStream([1, 2, 3]))
+            posterPart.FeedData(stream);
+
+        var videoId = slidePart.AddVideoReferenceRelationship(mediaPart).Id;
+        var mediaId = slidePart.AddMediaReferenceRelationship(mediaPart).Id;
+        return new P.Picture(
+            new P.NonVisualPictureProperties(
+                new P.NonVisualDrawingProperties { Id = id, Name = $"Video {id}" },
+                new P.NonVisualPictureDrawingProperties(new A.PictureLocks { NoChangeAspect = true }),
+                new P.ApplicationNonVisualDrawingProperties(
+                    new A.VideoFromFile { Link = videoId },
+                    new P.ApplicationNonVisualDrawingPropertiesExtensionList(
+                        new P.ApplicationNonVisualDrawingPropertiesExtension(new P14.Media { Embed = mediaId }) { Uri = "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}" }))),
+            new P.BlipFill(new A.Blip { Embed = slidePart.GetIdOfPart(posterPart) }, new A.Stretch(new A.FillRectangle())),
+            new P.ShapeProperties(TransformOf(bounds), new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle }));
+    });
+
+    /// <summary>
     /// A bar chart without data, with a chart part of its own.
     /// </summary>
     public static TestElement Chart(SlotBounds bounds) => new((id, slidePart) =>
