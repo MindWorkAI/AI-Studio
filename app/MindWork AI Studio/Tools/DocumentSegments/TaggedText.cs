@@ -242,6 +242,65 @@ public sealed class TaggedText(IReadOnlyList<TaggedToken> tokens)
     }
 
     /// <summary>
+    /// Moves the white space at the inner edges of each pair outside of it, e.g., "&lt;1&gt; bold&lt;/1&gt;" becomes
+    /// " &lt;1&gt;bold&lt;/1&gt;".
+    /// </summary>
+    /// <remarks>
+    /// For formats whose markup has to touch its words: Markdown shows no emphasis whose markup touches white space
+    /// on its inner side, e.g., "** bold**". Other formats show the same either way.
+    /// </remarks>
+    public TaggedText WithWhiteSpaceOutsideOfPairs()
+    {
+        var tokens = new List<TaggedToken>(this.Tokens.Count + 2);
+        foreach (var token in this.Tokens)
+        {
+            switch (token.Kind)
+            {
+                // White space at the start of the words of a pair goes before its opening tag, and before those of the pairs around it:
+                case TaggedTokenKind.TEXT when tokens.Count > 0 && tokens[^1].Kind is TaggedTokenKind.OPEN:
+                    var words = token.Text.TrimStart();
+                    var openingsStart = tokens.FindLastIndex(previous => previous.Kind is not TaggedTokenKind.OPEN) + 1;
+                    InsertWords(tokens, openingsStart, token.Text[..^words.Length]);
+                    InsertWords(tokens, tokens.Count, words);
+                    break;
+
+                case TaggedTokenKind.TEXT:
+                    InsertWords(tokens, tokens.Count, token.Text);
+                    break;
+
+                // White space at the end of the words of a pair goes after its closing tag, and after those of the pairs around it:
+                case TaggedTokenKind.CLOSE when tokens.Count > 0 && tokens[^1] is { Kind: TaggedTokenKind.TEXT } previousWords:
+                    var kept = previousWords.Text.TrimEnd();
+                    tokens.RemoveAt(tokens.Count - 1);
+                    InsertWords(tokens, tokens.Count, kept);
+                    tokens.Add(token);
+                    InsertWords(tokens, tokens.Count, previousWords.Text[kept.Length..]);
+                    break;
+
+                default:
+                    tokens.Add(token);
+                    break;
+            }
+        }
+
+        return new TaggedText(tokens);
+    }
+
+    /// <summary>
+    /// Inserts words among tokens, merged with words right before them, as TaggedTextBuilder does.
+    /// </summary>
+    private static void InsertWords(List<TaggedToken> tokens, int index, string words)
+    {
+        if (words.Length == 0)
+            return;
+
+        if (index > 0 && tokens[index - 1].Kind is TaggedTokenKind.TEXT)
+            tokens[index - 1] = TaggedToken.Words(tokens[index - 1].Text + words);
+        else
+            tokens.Insert(index, TaggedToken.Words(words));
+    }
+
+    /// <summary>
     /// Finds for every pair the pair it lies in; 0 for none.
     /// </summary>
     private static Dictionary<int, int> ParentsOfPairs(TaggedText taggedText)

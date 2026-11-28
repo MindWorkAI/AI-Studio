@@ -14,8 +14,12 @@ public static class TextSegmentWriter
     /// <remarks>
     /// <para>
     /// A new text whose tags do not fit those of its segment still gets written: its pairs whose both tags
-    /// arrived go back, the others go, and the tags of their own which the model dropped follow the words.
-    /// A segment whose new text equals its source stays exactly as the source holds it.
+    /// arrived go back, the others go, and the tags of their own which the model dropped follow the words,
+    /// unless the segment names them optional, see TextSegment.OptionalPlaceholders. A segment whose new text
+    /// equals its source stays exactly as the source holds it.
+    /// </para>
+    /// <para>
+    /// White space at the inner edges of a pair goes outside of its markup, see TaggedText.WithWhiteSpaceOutsideOfPairs.
     /// </para>
     /// <para>
     /// The segments may come in any order, but must not overlap, since each one replaces its own part of the source.
@@ -95,7 +99,7 @@ public static class TextSegmentWriter
         var openIds = taggedText.Tokens.Where(token => token.Kind is TaggedTokenKind.OPEN).Select(token => token.Id).ToHashSet();
         var closeIds = taggedText.Tokens.Where(token => token.Kind is TaggedTokenKind.CLOSE).Select(token => token.Id).ToHashSet();
         var writtenPlaceholders = new HashSet<int>();
-        foreach (var token in taggedText.Tokens)
+        foreach (var token in taggedText.WithWhiteSpaceOutsideOfPairs().Tokens)
         {
             switch (token.Kind)
             {
@@ -128,7 +132,7 @@ public static class TextSegmentWriter
     {
         foreach (var (id, placeholder) in segment.Placeholders.OrderBy(entry => entry.Key))
         {
-            if (writtenPlaceholders.Contains(id))
+            if (writtenPlaceholders.Contains(id) || segment.OptionalPlaceholders?.Contains(id) is true)
                 continue;
 
             if (builder.Length > 0 && !char.IsWhiteSpace(builder[^1]))

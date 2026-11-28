@@ -157,9 +157,10 @@ public sealed class MarkdownSegmentFormat : TextSegmentFormat
                     this.hardLineBreakId = null;
                     return;
 
+                // Two spaces or a backslash before the line break belong to it. When the model drops it, it stays out
+                // rather than following the words, where its backslash would show:
                 case LineBreakInline:
-                    // Two spaces or a backslash before the line break belong to it:
-                    var lineBreak = this.builder.Placeholder(text[this.position..end]);
+                    var lineBreak = this.builder.Placeholder(text[this.position..end], isOptional: true);
                     this.position = end;
                     this.afterSoftLineBreak = false;
                     this.hardLineBreakId = lineBreak;
@@ -199,7 +200,7 @@ public sealed class MarkdownSegmentFormat : TextSegmentFormat
                         return;
                     }
 
-                    this.builder.Close(pair, text[this.position..end]);
+                    this.builder.Close(pair, ClosingOf(container, text[childrenStart..this.position], text[this.position..end]));
                     break;
 
                 default:
@@ -212,6 +213,21 @@ public sealed class MarkdownSegmentFormat : TextSegmentFormat
             this.afterSoftLineBreak = false;
             this.hardLineBreakId = null;
         }
+
+        /// <summary>
+        /// The markup which the closing tag of a pair stands for.
+        /// </summary>
+        /// <remarks>
+        /// A link which names its definition by its words, e.g., [Markdig] or [Markdig][], would name none with new
+        /// words and turn into words itself. So its closing tag names the definition by the label of the source, as
+        /// in [new words][Markdig].
+        /// </remarks>
+        /// <param name="container">The element of the pair, e.g., a link or emphasis.</param>
+        /// <param name="label">The words of the pair, as the source holds them.</param>
+        /// <param name="closing">The markup after the words, as the source holds it.</param>
+        private static string ClosingOf(ContainerInline container, string label, string closing) => container is LinkInline && closing is "]" or "][]"
+            ? $"][{label}]"
+            : closing;
 
         /// <summary>
         /// Handles what lies between two parts: the indentation or quote marks at the start of a line, which

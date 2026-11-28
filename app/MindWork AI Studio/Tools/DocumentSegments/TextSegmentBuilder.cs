@@ -9,6 +9,7 @@ public sealed class TextSegmentBuilder
     private readonly Dictionary<int, string> openings = [];
     private readonly Dictionary<int, string> closings = [];
     private readonly Dictionary<int, string> placeholders = [];
+    private readonly HashSet<int> optionalPlaceholders = [];
 
     /// <summary>
     /// Adds words, which a model works on.
@@ -43,11 +44,15 @@ public sealed class TextSegmentBuilder
     /// Adds a tag of its own for markup which the model keeps as it is, e.g., a code span.
     /// </summary>
     /// <param name="markup">The markup.</param>
+    /// <param name="isOptional">Whether the writer leaves the tag out when the model dropped it, see TextSegment.OptionalPlaceholders.</param>
     /// <returns>The number of the tag.</returns>
-    public int Placeholder(string markup)
+    public int Placeholder(string markup, bool isOptional = false)
     {
         var id = this.text.Placeholder();
         this.placeholders[id] = markup;
+        if (isOptional)
+            this.optionalPlaceholders.Add(id);
+
         return id;
     }
 
@@ -74,7 +79,7 @@ public sealed class TextSegmentBuilder
     public TextSegment? TryBuild(int start, int end, Func<string, string>? formatWords = null)
     {
         var segment = this.Build(start, end, formatWords);
-        return segment.Segment.HasWords && !segment.Segment.Source.HasTagLikeWords ? segment : null;
+        return segment.Segment is { HasWords: true, Source.HasTagLikeWords: false } ? segment : null;
     }
 
     /// <summary>
@@ -83,5 +88,5 @@ public sealed class TextSegmentBuilder
     /// <param name="start">Where the segment starts in the source.</param>
     /// <param name="end">Where the segment ends in the source, exclusive.</param>
     /// <param name="formatWords">Makes the words of this segment fit the format in place of what the writer gets; null for the writer's.</param>
-    public TextSegment Build(int start, int end, Func<string, string>? formatWords = null) => new(start, end, new DocumentSegment(this.text.Build()), this.openings, this.closings, this.placeholders, formatWords);
+    public TextSegment Build(int start, int end, Func<string, string>? formatWords = null) => new(start, end, new DocumentSegment(this.text.Build()), this.openings, this.closings, this.placeholders, formatWords, this.optionalPlaceholders);
 }

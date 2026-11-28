@@ -205,6 +205,74 @@ public sealed class MarkdownSegmentFormatTests
     }
 
     [Test]
+    public async Task ReferenceLinksKeepTheirDefinitions()
+    {
+        var source = await this.WriteSourceAsync("See [Markdig] and the [guide][] or the [manual][docs].\n\n[Markdig]: https://github.com/xoofx/markdig\n[guide]: https://example.org/guide\n[docs]: https://example.org/docs\n");
+        var target = Path.Join(this.testFolder, "target.md");
+        var results = await this.ResultsAsync(source, key => key == "See <1>Markdig</1> and the <2>guide</2> or the <3>manual</3>."
+            ? "Siehe <1>die Bibliothek</1> und die <2>Anleitung</2> oder das <3>Handbuch</3>."
+            : key);
+
+        await this.format.WriteAsync(source, target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
+        var written = await File.ReadAllTextAsync(target);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(written, Does.StartWith("Siehe [die Bibliothek][Markdig] und die [Anleitung][guide] oder das [Handbuch][docs]."), "New words would name no definition, so the label of the source does.");
+            Assert.That(MarkdownSegmentFormat.SegmentsOf(written).Select(segment => segment.Segment.Key), Is.EqualTo(new[] { "Siehe <1>die Bibliothek</1> und die <2>Anleitung</2> oder das <3>Handbuch</3>." }), "All three stay links.");
+        });
+    }
+
+    [Test]
+    public async Task NewWordsWhichLookLikeMarkdownOfTheExtensionsStayWords()
+    {
+        var source = await this.WriteSourceAsync("First.\n\nSecond.\n\nThird.\n");
+        var target = Path.Join(this.testFolder, "target.md");
+        var newWords = new Dictionary<string, string>
+        {
+            ["First."] = "A. Müller schrieb das.",
+            ["Second."] = "IV. Ergebnisse",
+            ["Third."] = "C++ und ==markiert== und \"\"zitiert\"\"",
+        };
+
+        var results = await this.ResultsAsync(source, key => newWords[key]);
+        await this.format.WriteAsync(source, target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
+        var written = await File.ReadAllTextAsync(target);
+
+        Assert.That(MarkdownSegmentFormat.SegmentsOf(written).Select(segment => segment.Segment.Key), Is.EqualTo(newWords.Values), "No numbered list with a letter or a Roman numeral, no marked words, and no citation.");
+    }
+
+    [Test]
+    public async Task WhiteSpaceAtTheEdgesOfAPairGoesOutsideOfItsMarkup()
+    {
+        var source = await this.WriteSourceAsync("Some **bold** words.\n");
+        var target = Path.Join(this.testFolder, "target.md");
+        var results = await this.ResultsAsync(source, _ => "Einige<1> fette </1>Wörter.");
+
+        await this.format.WriteAsync(source, target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
+        var written = await File.ReadAllTextAsync(target);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(written, Is.EqualTo("Einige **fette** Wörter.\n"), "Markdown shows no emphasis whose markup touches white space on its inner side.");
+            Assert.That(MarkdownSegmentFormat.SegmentsOf(written).Single().Segment.Key, Is.EqualTo("Einige <1>fette</1> Wörter."));
+        });
+    }
+
+    [Test]
+    public async Task ALineBreakWhichTheModelDroppedStaysOut()
+    {
+        var source = await this.WriteSourceAsync("Line one\\\nline two\n");
+        var target = Path.Join(this.testFolder, "target.md");
+        var results = await this.ResultsAsync(source, _ => "Zeile eins und zwei");
+
+        await this.format.WriteAsync(source, target, results, "de-DE", NullLogger.Instance, CancellationToken.None);
+        var written = await File.ReadAllTextAsync(target);
+
+        Assert.That(written, Is.EqualTo("Zeile eins und zwei\n"), "After the words, the backslash of the line break would show.");
+    }
+
+    [Test]
     public async Task WordsWhichReadAsATagStayAsTheyAre()
     {
         var source = await this.WriteSourceAsync("Press &lt;1&gt; to continue.\n\nPress <1 /> as well.\n\nOther words.\n");

@@ -142,6 +142,15 @@ public sealed class TaggedTextTests
         Assert.That(translation.HasSameTagsAs(source, out _), Is.False);
     }
 
+    [TestCase("Sehr<1> fette </1>Wörter", "Sehr <1>fette</1> Wörter")]
+    [TestCase("<1><2> fett</2> und kursiv </1>.", " <1><2>fett</2> und kursiv</1> .")]
+    [TestCase("<1>  </1>", "  <1></1>")]
+    [TestCase("Ohne<1/> Paar ", "Ohne<1/> Paar ")]
+    public void WhiteSpaceAtTheInnerEdgesOfAPairGoesOutsideOfIt(string value, string expected)
+    {
+        Assert.That(Read(value).WithWhiteSpaceOutsideOfPairs().ToString(), Is.EqualTo(expected));
+    }
+
     [Test]
     public void RemovingTheTagsLeavesTheWords()
     {

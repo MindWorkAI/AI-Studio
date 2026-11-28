@@ -71,12 +71,19 @@ when its files name their encoding, how to find that name.
   space like any other. A segment which needs words of another kind, e.g., within an optional argument of LaTeX,
   brings its own function, see `TextSegment.FormatWords`.
 - **Code, formulas, link targets, and embedded HTML are tags of their own or stay out.** Emphasis and links are
-  pairs around their words, so a model never sees an address.
+  pairs around their words, so a model never sees an address. A link which names its definition by its words, e.g.,
+  `[Markdig]` or `[Markdig][]`, gets the label of the source with new words, as in `[new words][Markdig]`.
+- **White space stays outside of a pair.** The writer moves white space at the inner edges of a pair outside of its
+  markup (`TaggedText.WithWhiteSpaceOutsideOfPairs`): Markdown shows no emphasis in `** bold**`.
+- **A tag of its own may be optional.** The writer leaves out what the model dropped of such a tag instead of
+  appending it after the words (`TextSegment.OptionalPlaceholders`), e.g., a line break of Markdown, whose backslash
+  would show at the end of the paragraph.
 - **Words travel decoded and come back encoded, in Markdown as well.** Escaped characters and entities reach the
   model as they read, e.g., `a | b` for `a \| b`, and `MarkdownWords` escapes new words where Markdown would read
-  them as markup: characters of inline markup, a mark which would start a list, a heading, or a quote at the start
-  of a line, e.g., `1. Januar`, and an ampersand which would start an entity. The white space around the words of a
-  segment, e.g., the padding of a table cell, stays outside of it.
+  them as markup: characters of inline markup, also those of the extensions which count only when doubled, such as
+  `==`, a mark which would start a list, a heading, or a quote at the start of a line, e.g., `1. Januar` or
+  `A. Smith`, and an ampersand which would start an entity. The white space around the words of a segment, e.g.,
+  the padding of a table cell, stays outside of it.
 
 ## Word documents
 
