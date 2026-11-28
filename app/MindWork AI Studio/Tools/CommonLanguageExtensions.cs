@@ -72,22 +72,20 @@ public static class CommonLanguageExtensions
         };
 
         /// <summary>
-        /// Names the language whose rules a prompt applies, e.g., to check the spelling and grammar of a text.
+        /// Names the chosen language in a prompt, e.g., the language whose rules a check of spelling and grammar
+        /// applies; null when the user chose none, so that the prompt names the language of the text instead.
         /// </summary>
+        /// <remarks>
+        /// The name of a common language comes in the language of the user interface, so its code follows it.
+        /// </remarks>
         /// <param name="customLanguage">The language the user entered for OTHER.</param>
-        /// <param name="sourceLanguage">How the prompt names the language of the text, when the user chose none.</param>
-        public string PromptRulesLanguage(string customLanguage, string sourceLanguage = "the source language")
+        public string? PromptLanguageName(string customLanguage) => language switch
         {
-            var name = language switch
-            {
-                CommonLanguages.AS_IS => sourceLanguage,
-                CommonLanguages.OTHER => customLanguage,
+            CommonLanguages.AS_IS => null,
+            CommonLanguages.OTHER => string.IsNullOrWhiteSpace(customLanguage) ? null : customLanguage,
 
-                _ => language.Name,
-            };
-
-            return string.IsNullOrWhiteSpace(name) ? sourceLanguage : name;
-        }
+            _ => $"{language.Name} ({language})",
+        };
 
         public string NameSelecting
         {

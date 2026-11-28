@@ -226,15 +226,8 @@ public partial class AssistantGrammarSpelling : DocumentAssistantBase<SettingsDi
 
     /// <summary>
     /// The language whose rules the user chose, for the prompts; null when the assistant uses the language of the text.
-    /// The name of a common language comes in the language of the user interface, so its code follows it.
     /// </summary>
-    private string? TargetLanguage() => this.selectedTargetLanguage switch
-    {
-        CommonLanguages.AS_IS => null,
-        CommonLanguages.OTHER => string.IsNullOrWhiteSpace(this.customTargetLanguage) ? null : this.customTargetLanguage,
-
-        _ => $"{this.selectedTargetLanguage.Name} ({this.selectedTargetLanguage})",
-    };
+    private string? TargetLanguage() => this.selectedTargetLanguage.PromptLanguageName(this.customTargetLanguage);
 
     private async Task ProofreadText()
     {

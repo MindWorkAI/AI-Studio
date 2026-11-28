@@ -200,8 +200,8 @@ public partial class AssistantRewriteImprove : DocumentAssistantBase<SettingsDia
     /// <summary>
     /// Names the language whose rules the prompts apply.
     /// </summary>
-    /// <param name="sourceLanguage">How the prompt names the language of the text, when the user chose none.</param>
-    private string SystemPromptLanguage(string sourceLanguage = "the source language") => this.selectedTargetLanguage.PromptRulesLanguage(this.customTargetLanguage, sourceLanguage);
+    /// <param name="textLanguage">How the prompt names the language of the text, when the user chose none.</param>
+    private string SystemPromptLanguage(string textLanguage = "the source language") => this.selectedTargetLanguage.PromptLanguageName(this.customTargetLanguage) ?? textLanguage;
     
     private async Task RewriteText()
     {
