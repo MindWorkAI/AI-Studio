@@ -1,4 +1,5 @@
 using AIStudio.AIOperations;
+using AIStudio.AIOperations.ConversationSummary;
 using AIStudio.AIOperations.DataSourceChoice;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
@@ -204,6 +205,7 @@ internal sealed class Program
         builder.Services.AddSingleton<ModelImageService>();
         builder.Services.AddSingleton<ToolSettingsService>();
         builder.Services.AddSingleton<WebPageRetrievalService>();
+        builder.Services.AddSingleton<WebContentImportService>();
         builder.Services.AddSingleton<IToolImplementation, ReadWebPageTool>();
         builder.Services.AddSingleton<IToolImplementation, ConfluenceSearchTool>();
         builder.Services.AddSingleton<IWebSearchBackend, SearXNGSearchBackend>();
@@ -268,6 +270,7 @@ internal sealed class Program
         builder.Services.AddSingleton<DataSourceChoiceOperation>();
         builder.Services.AddSingleton<RetrievalContextValidationOperation>();
         builder.Services.AddSingleton<PluginAuditOperation>();
+        builder.Services.AddSingleton<ConversationSummaryOperation>();
         builder.Services.AddTransient<AssistantPluginAuditService>();
         builder.Services.AddHostedService<UpdateService>();
         builder.Services.AddHostedService<TemporaryChatService>();

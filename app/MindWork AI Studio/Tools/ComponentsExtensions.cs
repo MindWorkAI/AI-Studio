@@ -1,7 +1,7 @@
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
-using AIStudio.Tools.Media;
+using AIStudio.Tools.Imports;
 using AIStudio.Tools.PluginSystem;
 
 namespace AIStudio.Tools;
@@ -94,14 +94,14 @@ public static class ComponentsExtensions
         };
 
         /// <summary>
-        /// Gets the kind of media-import owner a component creates for its attachments.
+        /// Gets the kind of import owner a component creates for its attachments.
         /// </summary>
-        /// <value>The media-import owner kind.</value>
-        public MediaImportOwnerKind MediaOwnerKind => component switch
+        /// <value>The import owner kind.</value>
+        public ImportOwnerKind ImportOwnerKind => component switch
         {
-            Components.VISUAL_BRIEFING_ASSISTANT => MediaImportOwnerKind.VISUAL_BRIEFING,
+            Components.VISUAL_BRIEFING_ASSISTANT => ImportOwnerKind.VISUAL_BRIEFING,
 
-            _ => MediaImportOwnerKind.ASSISTANT,
+            _ => ImportOwnerKind.ASSISTANT,
         };
 
         public bool AllowSendTo => component switch
@@ -123,10 +123,11 @@ public static class ComponentsExtensions
             Components.APP_SETTINGS => false,
             Components.WRITER => false,
         
-            Components.AGENT_TEXT_CONTENT_CLEANER => false,
-            Components.AGENT_DATA_SOURCE_SELECTION => false,
-            Components.AGENT_RETRIEVAL_CONTEXT_VALIDATION => false,
-            Components.AGENT_ASSISTANT_PLUGIN_AUDIT => false,
+            Components.AI_TASK_TEXT_CONTENT_CLEANER => false,
+            Components.AI_TASK_DATA_SOURCE_SELECTION => false,
+            Components.AI_TASK_RETRIEVAL_CONTEXT_VALIDATION => false,
+            Components.AI_TASK_ASSISTANT_PLUGIN_AUDIT => false,
+            Components.AI_TASK_CHAT_COMPRESSION => false,
             Components.META_ASSISTANT => false,
         
             _ => true,
@@ -223,10 +224,13 @@ public static class ComponentsExtensions
             Components.BATCH_PROCESSING_ASSISTANT => settingsManager.ConfigurationData.BatchProcessing.PreselectOptions ? settingsManager.ConfigurationData.BatchProcessing.MinimumProviderConfidence : default,
             Components.MODEL_COMPARISON_ASSISTANT => settingsManager.ConfigurationData.ModelComparison.PreselectOptions ? settingsManager.ConfigurationData.ModelComparison.MinimumProviderConfidence : default,
 
-            Components.AGENT_TEXT_CONTENT_CLEANER => settingsManager.ConfigurationData.TextContentCleaner.PreselectAgentOptions ? settingsManager.ConfigurationData.TextContentCleaner.MinimumProviderConfidence : default,
-            Components.AGENT_DATA_SOURCE_SELECTION => settingsManager.ConfigurationData.AgentDataSourceSelection.PreselectAgentOptions ? settingsManager.ConfigurationData.AgentDataSourceSelection.MinimumProviderConfidence : default,
-            Components.AGENT_RETRIEVAL_CONTEXT_VALIDATION => settingsManager.ConfigurationData.AgentRetrievalContextValidation.PreselectAgentOptions ? settingsManager.ConfigurationData.AgentRetrievalContextValidation.MinimumProviderConfidence : default,
-            Components.AGENT_ASSISTANT_PLUGIN_AUDIT => settingsManager.ConfigurationData.AssistantPluginAudit.MinimumProviderConfidence,
+            Components.AI_TASK_TEXT_CONTENT_CLEANER => settingsManager.ConfigurationData.TextContentCleaner.PreselectOptions ? settingsManager.ConfigurationData.TextContentCleaner.MinimumProviderConfidence : default,
+            Components.AI_TASK_DATA_SOURCE_SELECTION => settingsManager.ConfigurationData.DataSourceSelection.PreselectOptions ? settingsManager.ConfigurationData.DataSourceSelection.MinimumProviderConfidence : default,
+            Components.AI_TASK_RETRIEVAL_CONTEXT_VALIDATION => settingsManager.ConfigurationData.RetrievalContextValidation.PreselectOptions ? settingsManager.ConfigurationData.RetrievalContextValidation.MinimumProviderConfidence : default,
+            Components.AI_TASK_ASSISTANT_PLUGIN_AUDIT => settingsManager.ConfigurationData.AssistantPluginAudit.MinimumProviderConfidence,
+
+            // Without a switch for its preselection, and only for the provider picked for it, see DataChatCompression:
+            Components.AI_TASK_CHAT_COMPRESSION => settingsManager.ConfigurationData.ChatCompression.MinimumProviderConfidence,
 
             _ => default,
         };
