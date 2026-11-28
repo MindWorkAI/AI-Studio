@@ -4,6 +4,7 @@ using AIStudio.AIOperations.DataSourceChoice;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.AIOperations.TextContentCleaning;
+using AIStudio.Assistants;
 using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Assistants.ModelComparison;
 using AIStudio.Assistants.VisualBriefing;
@@ -228,6 +229,7 @@ internal sealed class Program
         builder.Services.AddSingleton<ThreadSafeRandom>();
         builder.Services.AddSingleton<AIJobService>();
         builder.Services.AddSingleton<AssistantSessionService>();
+        builder.Services.AddSingleton<LastContentModeService>();
         builder.Services.AddSingleton<VoiceRecordingAvailabilityService>();
         builder.Services.AddSingleton<GlobalShortcutService>();
         builder.Services.AddSingleton<MediaTranscriptionService>();
