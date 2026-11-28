@@ -70,7 +70,7 @@ public abstract partial class DocumentAssistantBase<TSettings>
         IReadOnlyList<DocumentSegment> segments;
         try
         {
-            segments = await format.ReadAsync(sourcePath, token);
+            segments = await format.ReadAsync(sourcePath, this.Logger, token);
         }
         catch (UnsupportedTextEncodingException e)
         {

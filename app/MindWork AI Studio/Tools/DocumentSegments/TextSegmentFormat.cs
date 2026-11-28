@@ -33,7 +33,7 @@ public abstract class TextSegmentFormat : IDocumentSegmentFormat
     public long TextSizeOf(string path) => new FileInfo(path).Length;
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<DocumentSegment>> ReadAsync(string path, CancellationToken token)
+    public async Task<IReadOnlyList<DocumentSegment>> ReadAsync(string path, ILogger logger, CancellationToken token)
     {
         var file = await this.ReadFileAsync(path, token);
         return this.ReadSegments(file.Text).OrderBy(segment => segment.Start).Select(segment => segment.Segment).ToList();

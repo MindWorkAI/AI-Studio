@@ -362,11 +362,11 @@ public sealed class LatexSegmentFormatTests
 
     private void WriteSource(string text) => File.WriteAllText(this.source, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
 
-    private async Task<List<string>> KeysAsync() => (await this.format.ReadAsync(this.source, CancellationToken.None)).Select(segment => segment.Key).ToList();
+    private async Task<List<string>> KeysAsync() => (await this.format.ReadAsync(this.source, NullLogger.Instance, CancellationToken.None)).Select(segment => segment.Key).ToList();
 
     private async Task<SegmentResults> ResultsAsync(Func<string, string> transform)
     {
-        var segments = await this.format.ReadAsync(this.source, CancellationToken.None);
+        var segments = await this.format.ReadAsync(this.source, NullLogger.Instance, CancellationToken.None);
         return new SegmentResults(segments
             .Where(segment => segment.HasWords)
             .DistinctBy(segment => segment.Key)

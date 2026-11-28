@@ -11,7 +11,8 @@ public enum SegmentWriteOutcome
     WRITTEN,
 
     /// <summary>
-    /// The source holds segments the results do not know, i.e., it changed since it was read, so nothing is written.
+    /// The source changed since it was read, e.g., it holds segments the results do not know, or it changed while the
+    /// format wrote, so nothing is written.
     /// </summary>
     SOURCE_CHANGED,
 }

@@ -3,8 +3,8 @@ using AIStudio.Settings;
 namespace AIStudio.Tools.OpenXml;
 
 /// <summary>
-/// A file below the data directory, in which a new Office document comes about before it goes into the file the
-/// user chose, see TargetFile.
+/// A file below the data directory, in which a new Office document or a piece of it comes about, such as the skeleton
+/// of a document or a picture for it, before the document goes into the file the user chose, see TargetFile.
 /// </summary>
 /// <remarks>
 /// <para>

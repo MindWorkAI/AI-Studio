@@ -209,7 +209,7 @@ public partial class SlideAssistant
 
         try
         {
-            this.template = PresentationTemplate.ReadFile(this.templatePath);
+            this.template = PresentationTemplate.ReadFile(this.templatePath, this.Logger);
         }
         catch (Exception e)
         {
@@ -573,7 +573,7 @@ public partial class SlideAssistant
             var result = await PresentationFile.CreateAsync(this.slideDeckTemplatePath, targetPath, deck, this.slideDeckBasis, options, pictures, this.Logger, CancellationToken.None);
             if (!result.IsWritten)
             {
-                this.Logger.LogWarning("The PowerPoint template '{TemplatePath}' changed since the slides were planned, and they no longer fit it.", this.slideDeckTemplatePath);
+                this.Logger.LogWarning("The PowerPoint template '{TemplatePath}' changed since the slides were planned.", this.slideDeckTemplatePath);
                 await this.MessageBus.SendError(new(AppIcons.SLIDES, TA("The template has changed since the slides were planned. Please create the slides again.")));
                 return;
             }
