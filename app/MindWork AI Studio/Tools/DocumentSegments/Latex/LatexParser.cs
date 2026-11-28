@@ -503,7 +503,7 @@ internal sealed class LatexParser
     private LatexArgument? ParseRawArgument(int limit)
     {
         var start = this.position;
-        var depth = 0;
+        var braceDepth = 0;
         for (var index = start; index < limit; index++)
         {
             switch (this.text[index])
@@ -513,12 +513,12 @@ internal sealed class LatexParser
                     break;
 
                 case '{':
-                    depth++;
+                    braceDepth++;
                     break;
 
                 case '}':
-                    depth--;
-                    if (depth > 0)
+                    braceDepth--;
+                    if (braceDepth > 0)
                         break;
 
                     this.position = index + 1;
@@ -828,7 +828,12 @@ internal sealed class LatexParser
     /// <summary>
     /// A brace or a bracket which opens at a position, read up to a limit.
     /// </summary>
+    /// <remarks>
+    /// Only its equality counts, since the parser notes the openings without an end in a set.
+    /// </remarks>
     /// <param name="Position">Where it opens.</param>
     /// <param name="Limit">Up to where its end was looked for.</param>
+    // ReSharper disable NotAccessedPositionalProperty.Local
     private readonly record struct Opening(int Position, int Limit);
+    // ReSharper restore NotAccessedPositionalProperty.Local
 }
