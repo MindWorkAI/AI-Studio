@@ -1,6 +1,5 @@
 using AIStudio.Components;
 using AIStudio.Dialogs;
-using AIStudio.Dialogs.Settings;
 using AIStudio.Settings;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
@@ -448,14 +447,6 @@ public partial class ContentBlockComponent : MSGComponentBase
         foreach (var destination in this.SendToDestinations)
             hash.Add(destination);
 
-        // The export menu lists the format templates, which the user may change from that very menu:
-        foreach (var formatTemplate in this.SettingsManager.ConfigurationData.FormatTemplates)
-        {
-            hash.Add(formatTemplate.Id);
-            hash.Add(formatTemplate.Name);
-            hash.Add(formatTemplate.FilePath);
-        }
-
         switch (this.Content)
         {
             case ContentText text:
@@ -659,19 +650,6 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <summary>
     /// The format templates the given format can be exported into, in the order the settings list them.
     /// </summary>
-    private IEnumerable<FormatTemplate> FormatTemplatesFor(FileExportFormat format) => format.FormatTemplateFilter is { } kind ? this.SettingsManager.ConfigurationData.FormatTemplates.Serving(kind) : [];
-
-    /// <summary>
-    /// Opens the management of the format templates, the same as in the app settings.
-    /// </summary>
-    private async Task ManageFormatTemplates()
-    {
-        await SettingsDialogFormatTemplates.ShowAsync(this.DialogService);
-
-        // This block hears of no change of the settings, so it looks at the templates once the dialog is closed:
-        this.StateHasChanged();
-    }
-
     /// <summary>
     /// Exports the entire message, ending with the notice that AI generated it when that is switched on.
     /// </summary>

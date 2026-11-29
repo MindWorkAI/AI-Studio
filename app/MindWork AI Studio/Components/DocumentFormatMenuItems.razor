@@ -1,0 +1,22 @@
+@inherits MSGComponentBase
+
+@foreach (var documentFormat in FileExportFormat.DocumentFormats)
+{
+    if (documentFormat.FormatTemplateFilter is null)
+    {
+        <MudMenuItem @key="documentFormat" OnClick="@(() => this.Export(documentFormat))" Icon="@documentFormat.Icon" Label="@documentFormat.Name"/>
+    }
+    else
+    {
+        @* A format which takes templates opens a menu of its own, which also leads to managing them: *@
+        <MudMenu @key="documentFormat" StartIcon="@documentFormat.Icon" Label="@documentFormat.Name" MaxHeight="@MenuDefaults.MAX_HEIGHT">
+            <MudMenuItem OnClick="@this.ManageFormatTemplates" Icon="@AppIcons.SETTINGS" Label="@TA("Manage your templates")"/>
+            <MudDivider/>
+            <MudMenuItem OnClick="@(() => this.Export(documentFormat))" Icon="@documentFormat.Icon" Label="@T("Export without template")"/>
+            @foreach (var formatTemplate in this.FormatTemplatesFor(documentFormat))
+            {
+                <MudMenuItem @key="formatTemplate.Id" OnClick="@(() => this.Export(documentFormat, formatTemplate))" Icon="@formatTemplate.Icon" Label="@formatTemplate.Name"/>
+            }
+        </MudMenu>
+    }
+}
