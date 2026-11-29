@@ -1052,8 +1052,6 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
         if (!await WaitForFirstPluginLoadAsync(PluginFactory.FirstLoadCompleted, FIRST_PLUGIN_LOAD_TIMEOUT, token))
             logger.LogWarning("The plugins were not loaded within {TimeoutSeconds:F0} seconds. Indexing starts with the settings as they are, without what the configuration of an organization may add later.", FIRST_PLUGIN_LOAD_TIMEOUT.TotalSeconds);
 
-        // Before the first run: from then on, a sync may be writing an attachment there.
-        MailAttachmentFiles.DeleteLeftovers(logger);
         await this.DeleteOrphanedMailboxIndexesAsync(token);
 
         logger.LogInformation("Embedding background service is ready. Running the initial persisted hash check before activating file watchers.");
