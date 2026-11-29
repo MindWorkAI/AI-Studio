@@ -155,17 +155,21 @@ public static partial class Pandoc
 
         var latestVersion = await FetchLatestVersionAsync();
         var installDir = await GetPandocDataFolder(rustService);
-        var installParentDir = Path.GetDirectoryName(installDir) ?? Path.GetTempPath();
-        var stagingDir = Path.Combine(installParentDir, $"pandoc-install-{Guid.NewGuid():N}");
-        var pandocTempDownloadFile = Path.GetTempFileName();
-        
+        string? downloadDir = null;
+
         LOG.LogInformation("Trying to install Pandoc v{0} to '{1}'...", latestVersion, installDir);
-        
+
         try
         {
-            if (!Directory.Exists(installParentDir))
-                Directory.CreateDirectory(installParentDir);
-            
+            //
+            // The archive and the new Pandoc stay in the temporary folder of AI Studio until the new Pandoc is
+            // complete, so an interrupted installation leaves nothing next to the installation. The folder lies
+            // below the data directory, on the same drive as the installation, so the new Pandoc can move there:
+            //
+            downloadDir = TemporaryFiles.CreateDirectory();
+            var pandocTempDownloadFile = Path.Combine(downloadDir, "archive");
+            var stagingDir = Path.Combine(downloadDir, "pandoc");
+
             //
             // Download the latest Pandoc archive from GitHub:
             //
@@ -238,10 +242,8 @@ public static partial class Pandoc
         }
         finally
         {
-            TryDeleteFile(pandocTempDownloadFile);
-
-            if (Directory.Exists(stagingDir))
-                await TryDeleteFolderAsync(stagingDir);
+            if (downloadDir is not null)
+                await TryDeleteFolderAsync(downloadDir);
 
             INSTALLATION_LOCK.Release();
         }
@@ -334,21 +336,6 @@ public static partial class Pandoc
                 LOG.LogWarning(ex, "Error while {OperationName}; retrying attempt {Attempt}/{MaxAttempts}.", operationName, attempt + 1, maxAttempts);
                 await Task.Delay(TimeSpan.FromMilliseconds(250 * attempt));
             }
-        }
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            return;
-
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex)
-        {
-            LOG.LogWarning(ex, "Was not able to delete temporary Pandoc archive: '{Path}'.", path);
         }
     }
 

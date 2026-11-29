@@ -27,12 +27,19 @@ internal static class TemporaryFiles
     public const string DIRECTORY = $"{FOLDER_NAME}/";
 
     /// <summary>
-    /// The folders in which earlier versions of AI Studio kept their temporary files, relative to the data directory.
+    /// The folders in which earlier versions of AI Studio kept their temporary files, as patterns of folders directly
+    /// in the data directory.
     /// </summary>
     /// <remarks>
-    /// They are deleted on every start, which costs a look per folder, so that no installation keeps them.
+    /// They are deleted on every start, which costs a look per pattern, so that no installation keeps them.
     /// </remarks>
-    private static readonly string[] FOLDERS_OF_EARLIER_VERSIONS = ["mailAttachments"];
+    private static readonly string[] FOLDERS_OF_EARLIER_VERSIONS = ["mailAttachments", "pandoc-install-*"];
+
+    /// <summary>
+    /// Finds the folders of earlier versions also when they are hidden: on Linux and macOS, .NET takes a name which
+    /// begins with a dot for hidden.
+    /// </summary>
+    private static readonly EnumerationOptions ALL_FOLDERS = new() { AttributesToSkip = FileAttributes.None };
 
     private static string? FOLDER_PATH;
 
@@ -57,8 +64,7 @@ internal static class TemporaryFiles
 
         FOLDER_PATH = Path.Join(dataDirectory, FOLDER_NAME);
         Clear(logger);
-        foreach (var folder in FOLDERS_OF_EARLIER_VERSIONS)
-            Delete(Path.Join(dataDirectory, folder), logger);
+        DeleteFoldersOfEarlierVersions(dataDirectory, logger);
     }
 
     /// <summary>
@@ -89,6 +95,25 @@ internal static class TemporaryFiles
     {
         if (FOLDER_PATH is not null)
             Delete(FOLDER_PATH, logger);
+    }
+
+    private static void DeleteFoldersOfEarlierVersions(string dataDirectory, ILogger logger)
+    {
+        if (!Directory.Exists(dataDirectory))
+            return;
+
+        try
+        {
+            foreach (var pattern in FOLDERS_OF_EARLIER_VERSIONS)
+            {
+                foreach (var folder in Directory.EnumerateDirectories(dataDirectory, pattern, ALL_FOLDERS))
+                    Delete(folder, logger);
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "The temporary folders of earlier versions of AI Studio in '{DataDirectory}' could not be looked through. The next start of AI Studio tries again.", dataDirectory);
+        }
     }
 
     private static string GetDirectory()

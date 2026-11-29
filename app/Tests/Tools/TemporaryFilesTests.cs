@@ -79,8 +79,10 @@ public sealed class TemporaryFilesTests
         var leftover = Path.Join(this.TemporaryFolder, "recording.webm");
         var nestedLeftover = Path.Join(this.TemporaryFolder, "briefing", "picture.png");
         var attachmentOfAnEarlierVersion = Path.Join(this.dataDirectory, "mailAttachments", "invoice.pdf");
+        var pandocOfAnInterruptedInstallation = Path.Join(this.dataDirectory, "pandoc-install-0123456789abcdef", "pandoc");
         var chat = Path.Join(this.dataDirectory, "workspaces", "chat.json");
-        foreach (var path in new[] { leftover, nestedLeftover, attachmentOfAnEarlierVersion, chat })
+        var pandoc = Path.Join(this.dataDirectory, "pandoc", "pandoc");
+        foreach (var path in new[] { leftover, nestedLeftover, attachmentOfAnEarlierVersion, pandocOfAnInterruptedInstallation, chat, pandoc })
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(path, "content");
@@ -92,7 +94,9 @@ public sealed class TemporaryFilesTests
         {
             Assert.That(Directory.Exists(this.TemporaryFolder), Is.False);
             Assert.That(Directory.Exists(Path.Join(this.dataDirectory, "mailAttachments")), Is.False);
+            Assert.That(Directory.Exists(Path.GetDirectoryName(pandocOfAnInterruptedInstallation)), Is.False);
             Assert.That(File.ReadAllText(chat), Is.EqualTo("content"));
+            Assert.That(File.ReadAllText(pandoc), Is.EqualTo("content"));
         }
     }
 

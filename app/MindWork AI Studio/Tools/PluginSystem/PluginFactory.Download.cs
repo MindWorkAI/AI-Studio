@@ -44,13 +44,18 @@ public static partial class PluginFactory
         var downloadUrl = $"{serverUrl}/{configPlugId}.zip";
         
         LOG.LogInformation($"Try to download configuration plugin with ID='{configPlugId}' from server='{configServerUrl}' (GET {downloadUrl})");
-        var tempDownloadFile = Path.GetTempFileName();
-        var stagedDirectory = Path.Join(ENTERPRISE_CONFIGURATION_PLUGINS_ROOT, $"{configPlugId}.staging-{Guid.NewGuid():N}");
+        string? downloadDirectory = null;
         string? backupDirectory = null;
         var wasSuccessful = false;
         try
         {
             await LockHotReloadAsync();
+
+            // In the temporary folder of AI Studio, below the data directory: on the drive of the plugins, so the new configuration can move there:
+            downloadDirectory = TemporaryFiles.CreateDirectory();
+            var tempDownloadFile = Path.Join(downloadDirectory, $"{configPlugId}.zip");
+            var stagedDirectory = Path.Join(downloadDirectory, configPlugId.ToString());
+
             using var httpClient = ExternalHttpClientTimeout.CreateHttpClient(ExternalHttpTrustPolicy.ALLOW_CUSTOM_ROOTS_WHEN_HOST_WHITELISTED);
             var response = await httpClient.GetAsync(downloadUrl, cancellationToken);
             if (!response.IsSuccessStatusCode)
@@ -99,30 +104,18 @@ public static partial class PluginFactory
         }
         finally
         {
-            if (Directory.Exists(stagedDirectory))
+            if (downloadDirectory is not null && Directory.Exists(downloadDirectory))
             {
                 try
                 {
-                    Directory.Delete(stagedDirectory, true);
+                    Directory.Delete(downloadDirectory, true);
                 }
                 catch (Exception e)
                 {
-                    LOG.LogError(e, "Failed to delete the staged configuration plugin directory.");
+                    LOG.LogError(e, "Failed to delete the downloaded configuration plugin. The next start of AI Studio deletes it.");
                 }
             }
 
-            if (File.Exists(tempDownloadFile))
-            {
-                try
-                {
-                    File.Delete(tempDownloadFile);
-                }
-                catch (Exception e)
-                {
-                    LOG.LogError(e, "Failed to delete the temporary download file.");
-                }
-            }
-            
             UnlockHotReload();
         }
         
