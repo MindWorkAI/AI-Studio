@@ -6,6 +6,15 @@ using Microsoft.AspNetCore.Components;
 
 namespace AIStudio.Dialogs;
 
+/// <summary>
+/// Adds, edits, or shows a format template: its name and the file of the template.
+/// </summary>
+/// <remarks>
+/// The file stays where it is, see FormatTemplate. Its type is checked before the file itself, so that
+/// a wrong choice on a network share is not looked up. A format template of a configuration plugin opens
+/// read-only, since the organization manages it; an imported one opens like a new one, so that its file,
+/// which a snippet may name without it existing on this computer, is checked before it is added.
+/// </remarks>
 public partial class FormatTemplateDialog : MSGComponentBase
 {
     [CascadingParameter]
@@ -136,9 +145,9 @@ public partial class FormatTemplateDialog : MSGComponentBase
         var addedFormatTemplateSettings = this.CreateFormatTemplateSettings();
 
         if(this.IsEditing)
-            this.Logger.LogInformation($"Edited format template '{addedFormatTemplateSettings.Name}'.");
+            this.Logger.LogInformation("Edited format template '{FormatTemplateName}'.", addedFormatTemplateSettings.Name);
         else
-            this.Logger.LogInformation($"Created format template '{addedFormatTemplateSettings.Name}'.");
+            this.Logger.LogInformation("Created format template '{FormatTemplateName}'.", addedFormatTemplateSettings.Name);
 
         this.MudDialog.Close(DialogResult.Ok(addedFormatTemplateSettings));
     }

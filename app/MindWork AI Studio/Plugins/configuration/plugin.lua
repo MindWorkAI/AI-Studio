@@ -731,7 +731,9 @@ CONFIG["SETTINGS"] = {}
 --
 -- An absolute path works as well. It must be readable on every machine, e.g., on a network
 -- share or in a folder your software distribution fills; for Flatpak installations, it must
--- be readable inside the sandbox.
+-- be readable inside the sandbox. A path is absolute only on the systems which read it so:
+-- macOS and Linux read a path of Windows such as "C:\\Templates\\Corporate.potx" as one
+-- relative to this plugin, see CONFIG["FORMAT_TEMPLATES"] below.
 -- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "C:\\Templates\\Corporate.potx"
 --
 -- Configure the footer text for every slide whose layout has a footer, e.g., the name of
@@ -2067,6 +2069,13 @@ CONFIG["PROFILES"] = {}
 -- share or in a folder your software distribution fills; for Flatpak installations, it must
 -- be readable inside the sandbox. AI Studio does not check such a file when it reads this
 -- plugin; the settings show a warning to users who cannot reach it.
+--
+-- A path is absolute only on the systems which read it so. macOS and Linux read a path of
+-- Windows such as "S:\\Templates\\Letter.dotx" as one relative to this plugin, which does not
+-- hold such a file, and Windows takes a path such as "/Volumes/Templates/Letter.dotx", which
+-- names no drive, for one outside of this plugin. Either way, AI Studio leaves the format
+-- template out. When the computers of your organization run different systems, ship the
+-- template with this plugin, or give each system a configuration of its own.
 CONFIG["FORMAT_TEMPLATES"] = {}
 
 -- A format template shipped with this plugin:
@@ -2076,9 +2085,13 @@ CONFIG["FORMAT_TEMPLATES"] = {}
 --     ["FilePath"] = "templates/Report.dotx"
 -- }
 
--- A format template at an absolute path:
+-- A format template at an absolute path, here on Windows:
 -- CONFIG["FORMAT_TEMPLATES"][#CONFIG["FORMAT_TEMPLATES"]+1] = {
 --     ["Id"] = "00000000-0000-0000-0000-000000000000",
 --     ["Name"] = "<user-friendly name of the format template>",
 --     ["FilePath"] = "S:\\Templates\\Letter.dotx"
 -- }
+--
+-- The same on macOS, e.g., on a mounted network share, or on Linux:
+--     ["FilePath"] = "/Volumes/Templates/Letter.dotx"
+--     ["FilePath"] = "/mnt/templates/Letter.dotx"
