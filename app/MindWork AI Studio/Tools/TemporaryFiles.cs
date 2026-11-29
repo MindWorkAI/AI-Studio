@@ -37,7 +37,7 @@ internal static class TemporaryFiles
     /// <remarks>
     /// They are deleted on every start, which costs a look per pattern, so that no installation keeps them.
     /// </remarks>
-    private static readonly string[] FOLDERS_OF_EARLIER_VERSIONS = ["mailAttachments", "pandoc-install-*"];
+    private static readonly string[] FOLDERS_OF_EARLIER_VERSIONS = ["mailAttachments", "pandoc-install-*", ".document-staging", ".plugin-staging"];
 
     /// <summary>
     /// Finds the folders of earlier versions also when they are hidden: on Linux and macOS, .NET takes a name which
