@@ -108,7 +108,7 @@ public partial class FormatTemplateManagement : MSGComponentBase
 
         var dialogParameters = new DialogParameters<ConfirmDialog>
         {
-            { x => x.Message, string.Format(T("Are you sure you want to delete the format template '{0}'?"), formatTemplate.Name) },
+            { x => x.Message, string.Format(TA("Are you sure you want to delete the format template '{0}'?"), formatTemplate.Name) },
         };
 
         var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Delete Format Template"), dialogParameters, DialogOptions.FULLSCREEN);

@@ -1,7 +1,7 @@
 @inherits MSGComponentBase
 
 <MudJustifiedText Typo="Typo.body1" Class="mb-3">
-    @T("Add your templates here, for example the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.")
+    @TA("Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.")
 </MudJustifiedText>
 <MudTable Items="@this.SettingsManager.ConfigurationData.FormatTemplates" Hover="@true" Class="border-dashed border rounded-lg">
     <ColGroup>
@@ -35,7 +35,7 @@
             @if (context.IsEnterpriseConfiguration)
             {
                 <MudStack Row="true" Class="mb-2 mt-2" Wrap="Wrap.Wrap">
-                    <MudTooltip Text="@T("This format template is managed by your organization.")">
+                    <MudTooltip Text="@TA("This format template is managed by your organization.")">
                         <MudIconButton Color="Color.Info" Icon="@AppIcons.ORGANIZATION" Disabled="true"/>
                     </MudTooltip>
                     <MudTooltip Text="@T("View")">

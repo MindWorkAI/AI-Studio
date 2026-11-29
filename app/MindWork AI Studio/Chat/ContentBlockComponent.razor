@@ -97,7 +97,7 @@
                                 {
                                     @* A format which takes templates opens a menu of its own, which also leads to managing them: *@
                                     <MudMenu StartIcon="@documentFormat.Icon" Label="@documentFormat.Name" MaxHeight="@MenuDefaults.MAX_HEIGHT">
-                                        <MudMenuItem OnClick="@this.ManageFormatTemplates" Icon="@AppIcons.SETTINGS" Label="@T("Manage your templates")"/>
+                                        <MudMenuItem OnClick="@this.ManageFormatTemplates" Icon="@AppIcons.SETTINGS" Label="@TA("Manage your templates")"/>
                                         <MudDivider/>
                                         <MudMenuItem OnClick="@(() => this.ExportDocument(documentFormat))" Icon="@documentFormat.Icon" Label="@T("Export without template")"/>
                                         @foreach (var formatTemplate in this.FormatTemplatesFor(documentFormat))

@@ -146,7 +146,7 @@ public partial class FormatTemplateDialog : MSGComponentBase
     private string? ValidateName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            return T("Please enter a name for the format template.");
+            return TA("Please enter a name for the format template.");
 
         if (name.Length > 40)
             return T("The name of the format template must not exceed 40 characters.");
@@ -162,7 +162,7 @@ public partial class FormatTemplateDialog : MSGComponentBase
     private string? ValidateFilePath(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath))
-            return T("Please select a template file.");
+            return TA("Please select a template file.");
 
         // Checked before the file itself, so that a wrong choice on a network share is not looked up:
         if (!FileTypes.IsAllowedPath(filePath, FileTypes.FORMAT_TEMPLATE))

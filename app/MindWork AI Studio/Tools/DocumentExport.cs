@@ -21,6 +21,8 @@ public static class DocumentExport
 
     private static string TB(string fallbackEn) => I18N.I.T(fallbackEn, typeof(DocumentExport).Namespace, nameof(DocumentExport));
 
+    private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(DocumentExport).Namespace, nameof(DocumentExport));
+
     /// <summary>
     /// Converts the given content to a document and lets the user save it.
     /// </summary>
@@ -66,7 +68,7 @@ public static class DocumentExport
         if (formatTemplate is not null && !await Task.Run(() => File.Exists(formatTemplate.FilePath)))
         {
             LOGGER.LogWarning("The file '{FilePath}' of the format template '{FormatTemplateName}' cannot be found.", formatTemplate.FilePath, formatTemplate.Name);
-            await MessageBus.INSTANCE.SendError(new(AppIcons.FILE_NOT_FOUND, string.Format(TB("The file of the format template '{0}' cannot be found. Please check the template in the settings."), formatTemplate.Name)));
+            await MessageBus.INSTANCE.SendError(new(AppIcons.FILE_NOT_FOUND, string.Format(TA("The file of the format template '{0}' cannot be found. Please check the template in the settings."), formatTemplate.Name)));
             return false;
         }
 
@@ -97,7 +99,7 @@ public static class DocumentExport
         {
             var message = formatTemplate is null
                 ? TB("The export failed.")
-                : string.Format(TB("The export into the format template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."), formatTemplate.Name);
+                : string.Format(TA("The export into the format template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."), formatTemplate.Name);
 
             await MessageBus.INSTANCE.SendError(new(AppIcons.ERROR, message));
             return false;
