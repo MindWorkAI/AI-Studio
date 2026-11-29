@@ -19,11 +19,14 @@ namespace AIStudio.Tools;
 /// </remarks>
 internal static class TemporaryFiles
 {
+    /// <summary>
+    /// The name of the folder in the data directory.
+    /// </summary>
     /// <remarks>
     /// Keep in sync with TEMPORARY_DIRECTORY_NAME in runtime/src/share_sheet.rs: the runtime hands only plugin
     /// archives from this folder to the share sheet of the operating system.
     /// </remarks>
-    private const string FOLDER_NAME = "tmp";
+    public const string FOLDER_NAME = "tmp";
 
     /// <summary>
     /// The folder below the data directory, see DataBackupContents.
@@ -37,7 +40,7 @@ internal static class TemporaryFiles
     /// <remarks>
     /// They are deleted on every start, which costs a look per pattern, so that no installation keeps them.
     /// </remarks>
-    private static readonly string[] FOLDERS_OF_EARLIER_VERSIONS = ["mailAttachments", "pandoc-install-*", ".document-staging", ".plugin-staging"];
+    private static readonly string[] FOLDERS_OF_EARLIER_VERSIONS = ["mailAttachments", "pandoc-install-*", ".document-staging", ".plugin-staging", "media-staging"];
 
     /// <summary>
     /// Finds the folders of earlier versions also when they are hidden: on Linux and macOS, .NET takes a name which

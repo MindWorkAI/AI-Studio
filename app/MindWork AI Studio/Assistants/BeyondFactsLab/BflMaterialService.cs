@@ -376,10 +376,7 @@ public sealed class BflMaterialService(BeyondFactsLabStore store, RustService ru
             return FileExtractionResult.Failed(FileExtractionErrorCode.INVALID_REQUEST, "No transcription provider may hear the recordings of the BeyondFacts Lab.");
         }
 
-        if (SettingsManager.DataDirectory is not { } dataDirectory)
-            return FileExtractionResult.Failed(FileExtractionErrorCode.INTERNAL, "The data directory of AI Studio is not known yet.");
-
-        var location = new BflTranscriptLocation(dataDirectory);
+        var location = new BflTranscriptLocation();
         try
         {
             var transcript = await PersistentMediaTranscript.ReadOrCreateAsync(location, path, provider, mediaTranscriptionService.TranscribeAsync, logger, CancellationToken.None);

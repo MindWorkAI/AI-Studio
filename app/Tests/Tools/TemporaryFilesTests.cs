@@ -82,9 +82,10 @@ public sealed class TemporaryFilesTests
         var pandocOfAnInterruptedInstallation = Path.Join(this.dataDirectory, "pandoc-install-0123456789abcdef", "pandoc");
         var stagedDocument = Path.Join(this.dataDirectory, ".document-staging", "0123456789abcdef.docx");
         var stagedPlugin = Path.Join(this.dataDirectory, ".plugin-staging", "plugin-import.staging-0123456789abcdef", "plugin.lua");
+        var stagedTranscript = Path.Join(this.dataDirectory, "media-staging", "0123456789abcdef", "transcript.md");
         var chat = Path.Join(this.dataDirectory, "workspaces", "chat.json");
         var pandoc = Path.Join(this.dataDirectory, "pandoc", "pandoc");
-        foreach (var path in new[] { leftover, nestedLeftover, attachmentOfAnEarlierVersion, pandocOfAnInterruptedInstallation, stagedDocument, stagedPlugin, chat, pandoc })
+        foreach (var path in new[] { leftover, nestedLeftover, attachmentOfAnEarlierVersion, pandocOfAnInterruptedInstallation, stagedDocument, stagedPlugin, stagedTranscript, chat, pandoc })
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(path, "content");
@@ -99,6 +100,7 @@ public sealed class TemporaryFilesTests
             Assert.That(Directory.Exists(Path.GetDirectoryName(pandocOfAnInterruptedInstallation)), Is.False);
             Assert.That(Directory.Exists(Path.Join(this.dataDirectory, ".document-staging")), Is.False, "A folder whose name begins with a dot counts as hidden on Linux and macOS.");
             Assert.That(Directory.Exists(Path.Join(this.dataDirectory, ".plugin-staging")), Is.False);
+            Assert.That(Directory.Exists(Path.Join(this.dataDirectory, "media-staging")), Is.False);
             Assert.That(File.ReadAllText(chat), Is.EqualTo("content"));
             Assert.That(File.ReadAllText(pandoc), Is.EqualTo("content"));
         }
