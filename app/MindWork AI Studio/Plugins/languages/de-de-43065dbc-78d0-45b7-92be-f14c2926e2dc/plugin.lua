@@ -751,10 +751,10 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3648144402"] = "{0} von {1} Dateien verarbeitet"
 
 -- Choose the format of the result files. Pandoc writes all of them except Markdown, and Word files only without a template. AI Studio offers to install Pandoc when it is missing.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3654379631"] = "Wählen Sie das Format der Ausgabedateien aus. Pandoc erstellt alle Formate außer Markdown; Word-Dateien erstellt es nur ohne Vorlage. Wenn Pandoc nicht installiert ist, bietet AI Studio an, es zu installieren."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3654379631"] = "Wählen Sie das Format der Ergebnisdateien. Pandoc schreibt alle Formate außer Markdown, Word-Dateien aber nur ohne Vorlage. AI Studio bietet an, Pandoc zu installieren, wenn es fehlt."
 
 -- Choose the format of the result files. Pandoc writes all of them except Markdown, and Word files only without a template. AI Studio offers to install Pandoc when it is missing.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3654379631::INFORMAL"] = "Wähle das Format der Ausgabedateien aus. Pandoc erstellt alle Formate außer Markdown; Word-Dateien erstellt es nur ohne Vorlage. Wenn Pandoc nicht installiert ist, bietet AI Studio dir an, es zu installieren."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3654379631::INFORMAL"] = "Wähle das Format der Ergebnisdateien. Pandoc schreibt alle Formate außer Markdown, Word-Dateien aber nur ohne Vorlage. AI Studio bietet an, Pandoc zu installieren, wenn es fehlt."
 
 -- Time
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3756319748"] = "Zeit"
@@ -838,7 +838,7 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T50133258"] = "Stapelverarbeitung starten"
 
 -- The template changed while the result file was written into it, e.g., because Word saved it.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T529355564"] = "Die Vorlage wurde geändert, während die Ergebnisdatei in sie geschrieben wurde, z. B. weil Word sie gespeichert hat."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T529355564"] = "Die Vorlage hat sich geändert, während AI Studio die Ergebnisdatei hineinschrieb, z. B. weil Word sie gespeichert hat."
 
 -- Was not able to read the results table of the previous run. Its completed documents cannot be restored and will be processed again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T544244392"] = "Die Ergebnistabelle des vorherigen Durchlaufs konnte nicht gelesen werden. Die bereits abgeschlossenen Dokumente können nicht wiederhergestellt werden und werden erneut verarbeitet."
@@ -850,10 +850,10 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T6222351"] = "Status"
 
 -- The template of the result files cannot be found. Please check the template, or write the result files without one.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T650109592"] = "Die Vorlage für die Ergebnisdateien wurde nicht gefunden. Bitte überprüfen Sie die Vorlage oder erstellen Sie die Ergebnisdateien ohne Vorlage."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T650109592"] = "Die Vorlage der Ergebnisdateien kann nicht gefunden werden. Bitte überprüfen Sie die Vorlage oder erstellen Sie die Ergebnisdateien ohne Vorlage."
 
 -- The template of the result files cannot be found. Please check the template, or write the result files without one.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T650109592::INFORMAL"] = "Die Vorlage für die Ergebnisdateien wurde nicht gefunden. Bitte überprüfe die Vorlage oder erstelle die Ergebnisdateien ohne Vorlage."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T650109592::INFORMAL"] = "Die Vorlage der Ergebnisdateien kann nicht gefunden werden. Bitte überprüfe die Vorlage oder erstelle die Ergebnisdateien ohne Vorlage."
 
 -- File
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T723007075"] = "Datei"
@@ -868,10 +868,10 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T822136905"] = "Ein separater Ausgabeordner wird bei der Dokumentensuche ausgeschlossen. Dazu gehört der Standardordner „ai-results“, damit Ergebnisse eines früheren Durchlaufs nicht erneut verarbeitet werden. Wenn der Eingabeordner selbst als Ausgabe verwendet wird, werden stattdessen bekannte Batch-Ergebnisdateien ausgeschlossen."
 
 -- Without its pictures, the template of the result files takes {0} MB. With the memory of this computer, AI Studio can write into templates of up to {1} MB. Please choose another template or write the result files without one.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T841679630"] = "Die Vorlage für die Ergebnisdateien ist ohne Bilder {0} MB groß. Mit dem Arbeitsspeicher dieses Computers kann AI Studio Daten in Vorlagen mit einer Größe von bis zu {1} MB einfügen. Bitte wählen Sie eine andere Vorlage oder erstellen Sie die Ergebnisdateien ohne Vorlage."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T841679630"] = "Ohne ihre Bilder belegt die Vorlage der Ergebnisdateien {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio in Vorlagen mit bis zu {1} MB schreiben. Bitte wählen Sie eine andere Vorlage oder erstellen Sie die Ergebnisdateien ohne Vorlage."
 
 -- Without its pictures, the template of the result files takes {0} MB. With the memory of this computer, AI Studio can write into templates of up to {1} MB. Please choose another template or write the result files without one.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T841679630::INFORMAL"] = "Die Vorlage für die Ergebnisdateien ist ohne Bilder {0} MB groß. Mit dem Arbeitsspeicher dieses Computers kann AI Studio Daten in Vorlagen mit einer Größe von bis zu {1} MB einfügen. Bitte wähle eine andere Vorlage oder erstelle die Ergebnisdateien ohne Vorlage."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T841679630::INFORMAL"] = "Ohne ihre Bilder belegt die Vorlage der Ergebnisdateien {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio in Vorlagen mit bis zu {1} MB schreiben. Bitte wähle eine andere Vorlage oder erstelle die Ergebnisdateien ohne Vorlage."
 
 -- Include hidden files and folders?
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T85084423"] = "Versteckte Dateien und Ordner einbeziehen?"
@@ -7018,10 +7018,10 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T21432
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T2143216044::INFORMAL"] = "Wenn für einen Bildplatzhalter im Layout einer neuen Folie kein Bild vorhanden ist, wird er – wie jeder andere leere Platzhalter auch – weggelassen. Behalte diese Platzhalter bei, um später eigene Bilder einzufügen: PowerPoint zeigt sie beim Bearbeiten an und blendet sie in der Bildschirmpräsentation aus."
 
 -- Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read PowerPoint templates of up to {1} MB. Please choose another template.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T3557034632"] = "Ohne die Bilder ist diese Vorlage {0} MB groß. Mit dem Arbeitsspeicher dieses Computers kann AI Studio PowerPoint-Vorlagen mit einer Größe von bis zu {1} MB einlesen. Bitte wählen Sie eine andere Vorlage."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T3557034632"] = "Ohne ihre Bilder belegt diese Vorlage {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio PowerPoint-Vorlagen mit bis zu {1} MB lesen. Bitte wählen Sie eine andere Vorlage."
 
 -- Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read PowerPoint templates of up to {1} MB. Please choose another template.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T3557034632::INFORMAL"] = "Ohne die Bilder ist diese Vorlage {0} MB groß. Mit dem Arbeitsspeicher dieses Computers kann AI Studio PowerPoint-Vorlagen mit einer Größe von bis zu {1} MB einlesen. Bitte wähle eine andere Vorlage."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T3557034632::INFORMAL"] = "Ohne ihre Bilder belegt diese Vorlage {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio PowerPoint-Vorlagen mit bis zu {1} MB lesen. Bitte wähle eine andere Vorlage."
 
 -- Choose a folder with pictures and icons, e.g., the picture library of your organization. The LLM reads only their names, never the pictures themselves, and uses a picture where its name fits a slide; it does not have to use any. So clear names such as “rocket-launch.jpg” help. Only PNG and JPEG pictures count: many icons come as SVG, which the assistant leaves out. A picture whose name, or the name of one of its folders, the chosen folder included, starts with “icon” is an icon. An icon may appear on several slides and goes into picture placeholders of any size, except those which cover half the slide or more, as a background picture does. From a folder with more than {0} pictures, the LLM gets a random {0} of them for each planning.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T4122949257"] = "Wählen Sie einen Ordner mit Bildern und Icons, z. B. die Bildbibliothek Ihrer Organisation. Das LLM liest nur ihre Namen, nie die Bilder selbst, und verwendet ein Bild dort, wo sein Name zu einer Folie passt; es muss keines verwenden. Aussagekräftige Namen wie „rocket-launch.jpg“ helfen daher. Es zählen nur PNG- und JPEG-Bilder: Viele Icons liegen als SVG vor, die der Assistent auslässt. Ein Bild, dessen Name oder der Name eines seiner Ordner, den gewählten Ordner eingeschlossen, mit „icon“ beginnt, ist ein Icon. Ein Icon darf auf mehreren Folien vorkommen und kommt in Bildplatzhalter jeder Größe, außer in solche, die die halbe Folie oder mehr bedecken, wie es ein Hintergrundbild tut. Aus einem Ordner mit mehr als {0} Bildern erhält das LLM bei jeder Planung zufällig {0} davon."
@@ -10096,10 +10096,10 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T1941431282"] =
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T1955378082"] = "Noch keine Dokumentvorlagen konfiguriert."
 
 -- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T2410363932"] = "Fügen Sie hier Ihre Vorlagen hinzu, zum Beispiel die Word- und PowerPoint-Vorlagen Ihrer Organisation. Wenn Sie ein Ergebnis nach Word exportieren, können Sie eine Ihrer Word-Vorlagen auswählen. Im Folienassistenten stehen Ihnen Ihre PowerPoint-Vorlagen zur Verfügung."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T2410363932"] = "Fügen Sie hier Ihre Vorlagen hinzu, z. B. die Word- und PowerPoint-Vorlagen Ihrer Organisation. Wenn Sie ein Ergebnis nach Word exportieren, können Sie eine Ihrer Word-Vorlagen auswählen, und der Folien-Assistent bietet Ihre PowerPoint-Vorlagen an."
 
 -- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T2410363932::INFORMAL"] = "Füge hier deine Vorlagen hinzu, zum Beispiel die Word- und PowerPoint-Vorlagen deiner Organisation. Wenn du ein Ergebnis nach Word exportierst, kannst du eine deiner Word-Vorlagen auswählen. Im Folienassistenten stehen dir deine PowerPoint-Vorlagen zur Verfügung."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T2410363932::INFORMAL"] = "Füge hier deine Vorlagen hinzu, z. B. die Word- und PowerPoint-Vorlagen deiner Organisation. Wenn du ein Ergebnis nach Word exportierst, kannst du eine deiner Word-Vorlagen auswählen, und der Folien-Assistent bietet deine PowerPoint-Vorlagen an."
 
 -- Edit Format Template
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T2823861742"] = "Dokumentvorlage bearbeiten"
@@ -14866,10 +14866,10 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T1847791252"] = "Aktua
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T1941431282"] = "Die Vorlagendatei kann nicht gefunden werden."
 
 -- Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T2373578504"] = "Fügen Sie eine Vorlage hinzu, zum Beispiel eine Word- oder PowerPoint-Vorlage Ihrer Organisation. AI Studio merkt sich den Speicherort der Datei, sodass eine neue Version der Vorlage sofort übernommen wird."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T2373578504"] = "Fügen Sie eine Vorlage hinzu, z. B. eine Word- oder PowerPoint-Vorlage Ihrer Organisation. AI Studio merkt sich den Speicherort der Datei, sodass eine neue Version der Vorlage sofort wirksam wird."
 
 -- Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T2373578504::INFORMAL"] = "Füge eine Vorlage hinzu, zum Beispiel eine Word- oder PowerPoint-Vorlage deiner Organisation. AI Studio merkt sich den Speicherort der Datei, sodass eine neue Version der Vorlage sofort übernommen wird."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T2373578504::INFORMAL"] = "Füge eine Vorlage hinzu, z. B. eine Word- oder PowerPoint-Vorlage deiner Organisation. AI Studio merkt sich den Speicherort der Datei, sodass eine neue Version der Vorlage sofort wirksam wird."
 
 -- Add
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T2646845972"] = "Hinzufügen"
@@ -16531,19 +16531,19 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T29
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2958253681"] = "Nur der ausgewählte Ordner wird verarbeitet"
 
 -- Choose the format of new result files. Pandoc writes all of them except Markdown, and Word files only without a template.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3055422781"] = "Wählen Sie das Format für neue Ergebnisdateien aus. Pandoc schreibt Dateien in allen Formaten außer Markdown. Word-Dateien kann es nur ohne Vorlage erstellen."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3055422781"] = "Wählen Sie das Format neuer Ergebnisdateien. Pandoc schreibt alle Formate außer Markdown, Word-Dateien aber nur ohne Vorlage."
 
 -- Choose the format of new result files. Pandoc writes all of them except Markdown, and Word files only without a template.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3055422781::INFORMAL"] = "Wähle das Format für neue Ergebnisdateien aus. Pandoc schreibt Dateien in allen Formaten außer Markdown. Word-Dateien kann es nur ohne Vorlage erstellen."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3055422781::INFORMAL"] = "Wähle das Format neuer Ergebnisdateien. Pandoc schreibt alle Formate außer Markdown, Word-Dateien aber nur ohne Vorlage."
 
 -- Include subfolders by default?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3106330739"] = "Unterordner standardmäßig einbeziehen?"
 
 -- New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your format templates, which you add in the app settings. Choose no template to let Pandoc write the result files.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3111234311"] = "Neue Ausgabedateien werden anhand dieser Vorlage erstellt. Dabei bleiben Formatvorlagen, Seitenlayout, Kopf- und Fußzeilen sowie Logos erhalten. In der Liste finden Sie die Vorlagen für dieses Format, die Sie in den App-Einstellungen hinzufügen. Wählen Sie „Keine Vorlage“, damit Pandoc die Ausgabedateien erstellt."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3111234311"] = "AI Studio schreibt neue Ergebnisdateien in diese Vorlage, sodass sie deren Formatvorlagen, Seitenlayout, Kopf- und Fußzeilen und Logos behalten. Die Liste bietet die Vorlagen dieses Formats unter Ihren Dokumentvorlagen an, die Sie in den App-Einstellungen hinzufügen. Wählen Sie „Keine Vorlage“, damit Pandoc die Ergebnisdateien schreibt."
 
 -- New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your format templates, which you add in the app settings. Choose no template to let Pandoc write the result files.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3111234311::INFORMAL"] = "Neue Ausgabedateien werden anhand dieser Vorlage erstellt. Dabei bleiben Formatvorlagen, Seitenlayout, Kopf- und Fußzeilen sowie Logos erhalten. In der Liste findest du die Vorlagen für dieses Format, die du in den App-Einstellungen hinzufügst. Wähle „Keine Vorlage“, damit Pandoc die Ausgabedateien erstellt."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3111234311::INFORMAL"] = "AI Studio schreibt neue Ergebnisdateien in diese Vorlage, sodass sie deren Formatvorlagen, Seitenlayout, Kopf- und Fußzeilen und Logos behalten. Die Liste bietet die Vorlagen dieses Formats unter deinen Dokumentvorlagen an, die du in den App-Einstellungen hinzufügst. Wähle „Keine Vorlage“, damit Pandoc die Ergebnisdateien schreibt."
 
 -- Missing policy ({0})
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3137266534"] = "Fehlendes Regelwerk ({0})"
@@ -20119,7 +20119,7 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1470916504"] = "Vielen Dank, dass
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1714878838"] = "Vielen Dank, Peer, für deinen Mut, als zweite Person das Projekt finanziell zu unterstützen."
 
 -- Thank you, Sabrina, for bringing file attachments to the chat, for the Slide Assistant and the SWOT Analysis Assistant, for the protection against prompt injection, for translating, checking, and improving whole documents, and for the export into Word templates.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1852459341"] = "Vielen Dank, Sabrina, für die Möglichkeit, Dateien an den Chat anzuhängen, den Folienassistenten und den SWOT-Analyse-Assistenten, den Schutz vor Prompt-Injection, das Übersetzen, Überprüfen und Verbessern ganzer Dokumente sowie den Export in Word-Vorlagen."
+UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1852459341"] = "Vielen Dank, Sabrina, für die Dateianhänge im Chat, den Folien-Assistenten und den SWOT-Analyse-Assistenten, den Schutz vor Prompt-Injection, das Übersetzen, Prüfen und Verbessern ganzer Dokumente sowie den Export in Word-Vorlagen."
 
 -- Individual Contributors
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1874835680"] = "Einzelspender"
@@ -21556,10 +21556,10 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1713926719"] = "Der Export wa
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1895034475"] = "Der Export ist fehlgeschlagen."
 
 -- Without its pictures, the format template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2804763937"] = "Die Formatvorlage „{0}“ ist ohne Bilder {1} MB groß. Mit dem Arbeitsspeicher dieses Computers kann AI Studio in Vorlagen mit einer Größe von bis zu {2} MB schreiben. Bitte wählen Sie eine andere Vorlage aus oder exportieren Sie ohne Vorlage."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2804763937"] = "Ohne ihre Bilder belegt die Dokumentvorlage „{0}“ {1} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio in Vorlagen mit bis zu {2} MB schreiben. Bitte wählen Sie eine andere Vorlage oder exportieren Sie ohne Vorlage."
 
 -- Without its pictures, the format template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2804763937::INFORMAL"] = "Die Formatvorlage „{0}“ ist ohne Bilder {1} MB groß. Mit dem Arbeitsspeicher dieses Computers kann AI Studio in Vorlagen mit einer Größe von bis zu {2} MB schreiben. Bitte wähle eine andere Vorlage aus oder exportiere ohne Vorlage."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2804763937::INFORMAL"] = "Ohne ihre Bilder belegt die Dokumentvorlage „{0}“ {1} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio in Vorlagen mit bis zu {2} MB schreiben. Bitte wähle eine andere Vorlage oder exportiere ohne Vorlage."
 
 -- The file of the format template '{0}' cannot be found. Please check the template in the settings.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2859252913"] = "Die Datei der Dokumentvorlage „{0}“ kann nicht gefunden werden. Bitte überprüfen Sie die Vorlage in den Einstellungen."
