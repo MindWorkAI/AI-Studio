@@ -69,6 +69,7 @@ public sealed class DataRestoreOpenPointsTests
     {
         var missingFolder = Path.Combine(this.testDirectory, "missing");
         var missingFile = Path.Combine(this.testDirectory, "missing.txt");
+        var missingTemplate = Path.Combine(this.testDirectory, "missing.dotx");
         var settings = new Data();
         settings.DataSources.Add(new DataSourceLocalDirectory { Id = "missing-directory", Name = "Projects", Path = missingFolder });
         settings.DataSources.Add(new DataSourceLocalDirectory { Id = "existing-directory", Name = "Notes", Path = this.testDirectory });
@@ -76,6 +77,7 @@ public sealed class DataRestoreOpenPointsTests
         settings.BatchProcessing.InputDirectory = missingFolder;
         settings.BatchProcessing.OutputDirectory = this.testDirectory;
         settings.BatchProcessing.PromptFilePath = missingFile;
+        settings.BatchProcessing.ResultFormatTemplatePath = missingTemplate;
         settings.PromptOptimizer.PreselectedCustomPromptGuidePath = missingFile;
         settings.App.ExternalHttpCustomRootCertificatesEnabled = true;
         settings.App.ExternalHttpCustomRootCertificateBundlePath = missingFile;
@@ -90,6 +92,7 @@ public sealed class DataRestoreOpenPointsTests
             new(DataRestoreOpenPointKind.DATA_SOURCE_NOT_FOUND, "Handbook"),
             new(DataRestoreOpenPointKind.BATCH_PROCESSING_PATH_NOT_FOUND, missingFolder),
             new(DataRestoreOpenPointKind.BATCH_PROCESSING_PATH_NOT_FOUND, missingFile),
+            new(DataRestoreOpenPointKind.BATCH_PROCESSING_PATH_NOT_FOUND, missingTemplate),
             new(DataRestoreOpenPointKind.PROMPT_OPTIMIZER_GUIDE_NOT_FOUND, missingFile),
             new(DataRestoreOpenPointKind.CERTIFICATE_BUNDLE_NOT_FOUND, missingFile),
             new(DataRestoreOpenPointKind.ERI_SERVER_DIRECTORY_NOT_FOUND, "Wiki server"),
