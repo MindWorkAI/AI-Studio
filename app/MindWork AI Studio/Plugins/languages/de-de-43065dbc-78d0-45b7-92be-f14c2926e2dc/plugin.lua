@@ -20088,6 +20088,12 @@ UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T1133173666"] = "Der Anbieter
 -- The provider '{0}' refused the request. Your account might not be allowed to use the selected model, or the provider might not serve your region.
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T1133173666::INFORMAL"] = "Der Anbieter „{0}“ hat die Anfrage abgelehnt. Möglicherweise ist dein Konto nicht für die Nutzung des ausgewählten Modells berechtigt, oder der Anbieter ist in deiner Region nicht verfügbar."
 
+-- AI Studio could not send the media file to the provider '{0}', because the connection to it failed. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T171993942"] = "AI Studio konnte die Mediendatei nicht an den Anbieter „{0}“ senden, weil die Verbindung zu ihm fehlgeschlagen ist. Bitte versuchen Sie es erneut."
+
+-- AI Studio could not send the media file to the provider '{0}', because the connection to it failed. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T171993942::INFORMAL"] = "AI Studio konnte die Mediendatei nicht an den Anbieter „{0}“ senden, weil die Verbindung zu ihm fehlgeschlagen ist. Bitte versuche es erneut."
+
 -- Tried to stream the LLM provider '{0}' answer. Was not able to read the stream. The message is: '{1}'
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T1856278860"] = "Der Versuch, die Antwort des LLM-Anbieters „{0}“ zu streamen, ist fehlgeschlagen. Der Stream konnte nicht gelesen werden. Die Meldung lautet: „{1}“"
 

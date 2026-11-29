@@ -42,7 +42,7 @@ public sealed partial class PluginInstallService
         try
         {
             token.ThrowIfCancellationRequested();
-            if (!this.TryCreateStagingDirectory(PLUGIN_IMPORT_DIRECTORY_PREFIX, out stagingDirectory, out var stagingIssue))
+            if (!this.TryCreateStagingDirectory(out stagingDirectory, out var stagingIssue))
                 return Error(stagingIssue);
 
             await PluginArchive.ExtractAsync(archivePath, stagingDirectory, token);

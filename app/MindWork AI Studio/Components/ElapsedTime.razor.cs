@@ -27,8 +27,11 @@ public partial class ElapsedTime : MSGComponentBase
 
     protected override async Task OnInitializedAsync()
     {
+        // Taken before the first await: Blazor may dispose the component meanwhile, see "Loops of a component" in app/AGENTS.md:
+        var tickToken = this.tickCancellation.Token;
         await base.OnInitializedAsync();
-        this.TickAsync(this.tickCancellation.Token).Observe($"{nameof(ElapsedTime)}: counting the elapsed time");
+        if (!tickToken.IsCancellationRequested)
+            this.TickAsync(tickToken).Observe($"{nameof(ElapsedTime)}: counting the elapsed time");
     }
 
     #endregion

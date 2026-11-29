@@ -36,14 +36,13 @@ public sealed record ManagedTranscriptAttachment(string FileName, string FilePat
     /// <inheritdoc />
     public override FileAttachment WithFilePath(string filePath) => new ManagedTranscriptAttachment(this.FileName, filePath, this.FileSizeBytes, this.OriginalFileName, this.IsStaged) { ProvenanceId = this.ProvenanceId, Version = this.Version };
 
-    /// <summary>Creates a transcript in an operation-specific staging directory.</summary>
+    /// <summary>Creates a transcript in an operation-specific folder of the temporary folder of AI Studio, see TemporaryFiles.</summary>
     /// <param name="originalPath">Original media path.</param>
     /// <param name="transcript">Provider transcript.</param>
     /// <returns>The staged managed attachment.</returns>
     public static async Task<ManagedTranscriptAttachment> CreateStagedAsync(string originalPath, string transcript)
     {
-        var operationDirectory = Path.Combine(SettingsManager.DataDirectory!, "media-staging", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(operationDirectory);
+        var operationDirectory = TemporaryFiles.CreateDirectory();
         var originalFileName = Path.GetFileName(originalPath);
         var stagingPath = Path.Combine(operationDirectory, $"{Guid.NewGuid():N}.md");
         await File.WriteAllTextAsync(stagingPath, BuildMarkdown(originalFileName, transcript), new UTF8Encoding(false));
@@ -82,7 +81,7 @@ public sealed record ManagedTranscriptAttachment(string FileName, string FilePat
             return false;
 
         var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var isStaging = segments is ["media-staging", _, _]
+        var isStaging = segments is [TemporaryFiles.FOLDER_NAME, _, _]
                         && Guid.TryParseExact(segments[1], "N", out _)
                         && !string.IsNullOrWhiteSpace(segments[2]);
         
