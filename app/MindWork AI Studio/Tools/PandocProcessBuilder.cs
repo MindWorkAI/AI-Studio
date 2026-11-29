@@ -160,8 +160,9 @@ public sealed class PandocProcessBuilder
             }
             else if (!Directory.Exists(localInstallationRootDirectory))
             {
+                // The usual case until the user installs Pandoc through AI Studio, so no warning:
                 if (shouldLog)
-                    LOGGER.LogWarning("The local Pandoc installation directory does not exist: '{LocalInstallationRootDirectory}'.", localInstallationRootDirectory);
+                    LOGGER.LogInformation("The local Pandoc installation directory does not exist: '{LocalInstallationRootDirectory}'.", localInstallationRootDirectory);
             }
             else
             {
@@ -234,7 +235,7 @@ public sealed class PandocProcessBuilder
             // When no local installation was found, we assume that the pandoc executable is in the system PATH:
             //
             if (shouldLog)
-                LOGGER.LogWarning("Falling back to system PATH for the Pandoc executable: '{ExecutableName}'.", PandocExecutableName);
+                LOGGER.LogInformation("Falling back to system PATH for the Pandoc executable: '{ExecutableName}'.", PandocExecutableName);
             
             return new(PandocExecutableName, false);
         }
