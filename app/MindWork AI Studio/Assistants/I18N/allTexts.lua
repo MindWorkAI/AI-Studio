@@ -20086,6 +20086,12 @@ UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T1133173666"] = "The provider
 -- The provider '{0}' refused the request. Your account might not be allowed to use the selected model, or the provider might not serve your region.
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T1133173666::INFORMAL"] = "The provider '{0}' refused the request. Your account might not be allowed to use the selected model, or the provider might not serve your region."
 
+-- AI Studio could not send the media file to the provider '{0}', because the connection to it failed. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T171993942"] = "AI Studio could not send the media file to the provider '{0}', because the connection to it failed. Please try again."
+
+-- AI Studio could not send the media file to the provider '{0}', because the connection to it failed. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T171993942::INFORMAL"] = "AI Studio could not send the media file to the provider '{0}', because the connection to it failed. Please try again."
+
 -- Tried to stream the LLM provider '{0}' answer. Was not able to read the stream. The message is: '{1}'
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T1856278860"] = "Tried to stream the LLM provider '{0}' answer. Was not able to read the stream. The message is: '{1}'"
 
