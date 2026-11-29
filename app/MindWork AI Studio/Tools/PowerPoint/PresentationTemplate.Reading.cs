@@ -1,3 +1,4 @@
+using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.OpenXml;
 
 using DocumentFormat.OpenXml.Packaging;
@@ -70,12 +71,34 @@ internal sealed partial class PresentationTemplate
     /// <param name="path">The path of the template file.</param>
     /// <param name="logger">Where to report a skeleton which cannot be removed.</param>
     /// <returns>The template.</returns>
-    public static PresentationTemplate ReadFile(string path, ILogger logger)
+    /// <exception cref="DocumentTooLargeException">The XML of the template would not fit into the memory of this computer.</exception>
+    public static PresentationTemplate ReadFile(string path, ILogger logger) => ReadFile(path, MaxTemplateXmlSize, logger);
+
+    /// <summary>
+    /// Reads the template file at the given path, unless its XML is larger than the given size.
+    /// </summary>
+    /// <remarks>
+    /// The XML comes into memory as the DOM of the SDK, many times its size, so a template whose XML is too large
+    /// is refused before its skeleton is written.
+    /// </remarks>
+    /// <param name="path">The path of the template file.</param>
+    /// <param name="maxXmlSize">The size of the largest XML of a template to read, in bytes, see MaxTemplateXmlSize.</param>
+    /// <param name="logger">Where to report a skeleton which cannot be removed.</param>
+    /// <returns>The template.</returns>
+    /// <exception cref="DocumentTooLargeException">The XML of the template is larger than maxXmlSize.</exception>
+    public static PresentationTemplate ReadFile(string path, long maxXmlSize, ILogger logger)
     {
+        PackageSkeleton.RefuseTooLargeXml(path, maxXmlSize);
         using var skeleton = PackageSkeleton.Create(path, Path.GetExtension(path), logger, CancellationToken.None);
         using var stream = skeleton.OpenRead();
         return Read(stream);
     }
+
+    /// <summary>
+    /// The size of the largest XML of a template which AI Studio reads on this computer, in bytes, see
+    /// PackageSkeleton.XmlSizeOf.
+    /// </summary>
+    public static long MaxTemplateXmlSize => DocumentMemoryBudget.MaxTextSize(DocumentMemoryBudget.OPEN_XML_MEMORY_FACTOR);
 
     /// <summary>
     /// Reads the layouts of a template, and the slides it carries.

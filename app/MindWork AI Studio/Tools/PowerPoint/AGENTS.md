@@ -83,6 +83,11 @@ to `app/AGENTS.md`, which apply here as well.
   never hold the whole file in a `MemoryStream`. A new picture leaves its image part empty in the skeleton,
   and the skeleton takes it from its file when it writes the presentation (`StagedPictures.Place`); only one
   picture is in memory at a time.
+- **The XML of a template has to fit into the memory of the computer.** It comes into memory as the DOM of the
+  SDK, so `PresentationTemplate.ReadFile` refuses a template whose XML takes more than `DocumentMemoryBudget`
+  allows with `OPEN_XML_MEMORY_FACTOR` (`DocumentTooLargeException`), and the Slide Assistant and its settings
+  say so with `SlideAssistantTexts.WhyTheTemplateIsTooLarge`. A presentation is written only from a template which
+  was read, so `PresentationFile` needs no check of its own.
 - **Write only into the file the user chose.** Inside the Flatpak, the save dialog grants access to
   exactly that file, so nothing may be created, renamed, or moved next to it. Staged files go below the
   data directory (`StagedDocument`), and the finished presentation is written over the chosen file, never

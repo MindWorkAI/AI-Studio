@@ -3,6 +3,7 @@
 using AIStudio.Assistants.SlideBuilder;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.PowerPoint;
 using AIStudio.Tools.Rust;
 
@@ -28,6 +29,11 @@ public partial class SettingsDialogSlideBuilder : SettingsDialogBase
     /// The preselected template, whose slides the dialog offers; null while none is preselected or it cannot be read.
     /// </summary>
     private PresentationTemplate? template;
+
+    /// <summary>
+    /// Why the preselected template was not read, when its XML would not fit into the memory of this computer; null otherwise.
+    /// </summary>
+    private DocumentTooLargeException? tooLargeTemplate;
 
     /// <summary>
     /// The path the template and the layout options were read from; null before the first reading.
@@ -77,6 +83,7 @@ public partial class SettingsDialogSlideBuilder : SettingsDialogBase
 
         this.templatePathRead = templatePath;
         this.template = null;
+        this.tooLargeTemplate = null;
         this.layoutOptions = [];
         if (string.IsNullOrWhiteSpace(templatePath) || !File.Exists(templatePath))
             return;
@@ -84,6 +91,12 @@ public partial class SettingsDialogSlideBuilder : SettingsDialogBase
         try
         {
             this.template = PresentationTemplate.ReadFile(templatePath, this.Logger);
+        }
+        catch (DocumentTooLargeException e)
+        {
+            this.Logger.LogWarning("The PowerPoint template '{TemplatePath}' does not fit into the memory of this computer: {Reason}", templatePath, e.Message);
+            this.tooLargeTemplate = e;
+            return;
         }
         catch (Exception e)
         {

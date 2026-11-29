@@ -3,6 +3,7 @@ using System.Globalization;
 using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.PowerPoint;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
@@ -34,6 +35,12 @@ public partial class SlideAssistant
     private bool keepEmptyPicturePlaceholders;
     private string? variantLabel;
     private PresentationTemplate? template;
+
+    /// <summary>
+    /// Why the chosen template was not read, when its XML would not fit into the memory of this computer; null otherwise.
+    /// </summary>
+    private DocumentTooLargeException? tooLargeTemplate;
+
     private SlideDeckSpec? slideDeck;
     private bool isWritingPresentation;
 
@@ -198,6 +205,7 @@ public partial class SlideAssistant
     private void LoadTemplate()
     {
         this.template = null;
+        this.tooLargeTemplate = null;
         if (string.IsNullOrWhiteSpace(this.templatePath))
             return;
 
@@ -210,6 +218,12 @@ public partial class SlideAssistant
         try
         {
             this.template = PresentationTemplate.ReadFile(this.templatePath, this.Logger);
+        }
+        catch (DocumentTooLargeException e)
+        {
+            this.Logger.LogWarning("The PowerPoint template '{TemplatePath}' does not fit into the memory of this computer: {Reason}", this.templatePath, e.Message);
+            this.tooLargeTemplate = e;
+            return;
         }
         catch (Exception e)
         {
@@ -320,6 +334,9 @@ public partial class SlideAssistant
 
         if (!File.Exists(path))
             return T("The template file cannot be found.");
+
+        if (this.tooLargeTemplate is not null)
+            return SlideAssistantTexts.WhyTheTemplateIsTooLarge(this.tooLargeTemplate);
 
         if (this.template is null)
             return TA("The template cannot be read. Please choose a PowerPoint presentation or template (.pptx, .potx).");
