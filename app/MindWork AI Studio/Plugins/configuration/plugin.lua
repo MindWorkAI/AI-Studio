@@ -724,7 +724,10 @@ CONFIG["SETTINGS"] = {}
 -- available. Requires AI Studio v26.11.2 or newer.
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFormatTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
--- AI Studio v26.10.1 and v26.11.1 took the path of the file instead, and ignore the Id above:
+-- AI Studio v26.10.1 and v26.11.1 took the path of the file instead, and ignore the Id above.
+-- Until May 2027, AI Studio still reads this path when the Id above is not set: it then uses the
+-- format template of this plugin with the same file, or adds one named after the file. Set both
+-- while your devices run different versions, then the Id only:
 -- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "Corporate.potx"
 --
 -- Configure the footer text for every slide whose layout has a footer, e.g., the name of

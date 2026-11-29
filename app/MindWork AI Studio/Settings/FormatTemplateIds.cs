@@ -25,6 +25,14 @@ public static class FormatTemplateIds
     /// <param name="path">The path of the file, as the settings stored it.</param>
     public static string OfFormerSlideTemplate(string path) => Of($"former-slide-template/{path}");
 
+    /// <summary>
+    /// Gets the ID of the format template which a configuration plugin gets for the path of a PowerPoint template
+    /// it gives the Slide Assistant in the setting of AI Studio v26.11.1, see FormerSlideTemplatePath.
+    /// </summary>
+    /// <param name="configPluginId">The ID of the configuration plugin.</param>
+    /// <param name="path">The path of the file, as the plugin states it.</param>
+    public static string OfFormerSlideTemplateOfPlugin(Guid configPluginId, string path) => Of($"former-slide-template-of-plugin/{configPluginId}/{path}");
+
     private static string Of(string input)
     {
         var bytesOfInput = Encoding.UTF8.GetBytes($"{NAMESPACE}{input}");
