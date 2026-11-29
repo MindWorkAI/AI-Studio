@@ -19,6 +19,10 @@ namespace AIStudio.Tools;
 /// </remarks>
 internal static class TemporaryFiles
 {
+    /// <remarks>
+    /// Keep in sync with TEMPORARY_DIRECTORY_NAME in runtime/src/share_sheet.rs: the runtime hands only plugin
+    /// archives from this folder to the share sheet of the operating system.
+    /// </remarks>
     private const string FOLDER_NAME = "tmp";
 
     /// <summary>
