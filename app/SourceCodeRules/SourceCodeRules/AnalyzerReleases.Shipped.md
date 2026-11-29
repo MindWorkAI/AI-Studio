@@ -22,3 +22,4 @@
  MWAIS0016 | Style    | Error    | ClassicExtensionMethodAnalyzer
  MWAIS0017 | Usage    | Error    | IconCatalogAnalyzer
  MWAIS0018 | Usage    | Error    | SystemLineBreakAnalyzer
+ MWAIS0019 | Usage    | Error    | TemporaryFolderAnalyzer

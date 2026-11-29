@@ -929,7 +929,9 @@ public sealed class MediaTranscriptionService(
         try
         {
             // In the temporary folder of the system, unlike the upload: AI Studio empties its own one whenever it starts, and a diagnostic has to outlast a restart:
+#pragma warning disable MWAIS0019
             var diagnosticDirectory = Path.Combine(Path.GetTempPath(), "mindwork-ai-studio-media", "diagnostics");
+#pragma warning restore MWAIS0019
             Directory.CreateDirectory(diagnosticDirectory);
             var diagnosticPath = Path.Combine(diagnosticDirectory, $"{operationId:N}.webm");
             File.Move(normalizedPath, diagnosticPath, overwrite: true);
