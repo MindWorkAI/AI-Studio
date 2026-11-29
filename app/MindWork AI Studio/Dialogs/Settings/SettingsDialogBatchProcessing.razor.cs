@@ -1,5 +1,6 @@
 using AIStudio.Assistants.BatchProcessing;
 using AIStudio.Settings;
+using AIStudio.Tools.Rust;
 
 namespace AIStudio.Dialogs.Settings;
 
@@ -50,6 +51,13 @@ public partial class SettingsDialogBatchProcessing : SettingsDialogBase
         .. FileExportFormat.AnswerFormats
             .Select(value => new ConfigurationSelectData<FileExportFormat>(value.Name, value))
     ];
+
+    /// <summary>
+    /// What the preselection of the template offers: no template, then the format templates of a kind, see
+    /// ConfigurationSelectDataFactory.GetFormatTemplatesData.
+    /// </summary>
+    /// <param name="kind">The kind of template the preselected file format takes.</param>
+    private IEnumerable<ConfigurationSelectData<string>> ResultFormatTemplateData(FileTypeFilter kind) => ConfigurationSelectDataFactory.GetFormatTemplatesData(this.SettingsManager.ConfigurationData.FormatTemplates, kind, this.SettingsManager.ConfigurationData.BatchProcessing.ResultFormatTemplatePath);
 
     private IReadOnlyList<ConfigurationSelectData<BatchProcessingCsvSeparator>> CsvSeparatorData =>
     [

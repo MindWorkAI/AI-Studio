@@ -865,10 +865,22 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataBatchProcessing.OutputMode"] = "INDIVIDUAL_FILES"
 --
 -- Configure the file format of the individual result files. Used only when the output
--- mode is INDIVIDUAL_FILES. Everything except MARKDOWN is converted by Pandoc, which
--- AI Studio installs on demand.
+-- mode is INDIVIDUAL_FILES. Pandoc, which AI Studio installs on demand, writes every format
+-- except MARKDOWN, and MICROSOFT_WORD only when no Word template is configured, see below.
 -- Allowed values are: MICROSOFT_WORD, OPEN_DOCUMENT_TEXT, LATEX, MARKDOWN, HTML
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFileFormat"] = "MARKDOWN"
+--
+-- Configure the Word template (.docx, .dotx) the result files are written into, when their
+-- format is MICROSOFT_WORD. The result files then keep the styles, the page layout, the headers
+-- and footers, and the logos of the template, and AI Studio writes them without Pandoc. Leave it
+-- empty for no template. Requires AI Studio v26.11.2 or newer; older versions ignore it.
+--
+-- Users choose the template from the Word templates among their format templates, see
+-- CONFIG["FORMAT_TEMPLATES"] below. To preselect or lock one of the format templates of this
+-- plugin, give the same path here. The path follows the rules of
+-- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] above: relative to this plugin.lua for a
+-- file this plugin ships, or absolute.
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplatePath"] = "Report.dotx"
 --
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvFileName"] = "batch-results.csv"
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultColumnHeader"] = "Result"
@@ -907,6 +919,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataBatchProcessing.PreselectedPolicyId.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.OutputMode.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFileFormat.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplatePath.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvFileName.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultColumnHeader.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvSeparator.AllowUserOverride"] = true
@@ -2057,7 +2070,9 @@ CONFIG["PROFILES"] = {}
 -- the template sets for new tables. A style the template lacks gets a plain definition.
 --
 -- To preselect or lock one of these PowerPoint templates in the Slide Assistant, set
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] to the same path, see above.
+-- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] to the same path, see above. To do so
+-- with one of these Word templates for the result files of the Batch Processing Assistant, set
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplatePath"], see above as well.
 --
 -- The simplest way is to ship the template with this plugin: put the file next to this
 -- plugin.lua, or into a folder below it, and give its path relative to this plugin.lua. The

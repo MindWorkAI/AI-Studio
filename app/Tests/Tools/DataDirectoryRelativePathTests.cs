@@ -109,6 +109,7 @@ public sealed class DataDirectoryRelativePathTests
     public void ATemplateOfAConfigurationPluginIsStoredRelative()
     {
         var pluginTemplatePath = Path.Combine(this.dataDirectory, "plugins", "configuration", "templates", "Corporate.potx");
+        var pluginWordTemplatePath = Path.Combine(this.dataDirectory, "plugins", "configuration", "templates", "Letter.dotx");
         var userTemplatePath = Path.Combine(ELSEWHERE, "Report.dotx");
         var settings = new Data
         {
@@ -116,10 +117,12 @@ public sealed class DataDirectoryRelativePathTests
             [
                 new FormatTemplate(1, Guid.NewGuid().ToString(), "Corporate", pluginTemplatePath),
                 new FormatTemplate(2, Guid.NewGuid().ToString(), "Report", userTemplatePath),
+                new FormatTemplate(3, Guid.NewGuid().ToString(), "Letter", pluginWordTemplatePath),
             ],
         };
 
         settings.SlideBuilder.TemplatePath = pluginTemplatePath;
+        settings.BatchProcessing.ResultFormatTemplatePath = pluginWordTemplatePath;
 
         var json = JsonSerializer.Serialize(settings, SettingsManager.JSON_OPTIONS);
         var restored = JsonSerializer.Deserialize<Data>(json, SettingsManager.JSON_OPTIONS)!;
@@ -127,10 +130,12 @@ public sealed class DataDirectoryRelativePathTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(json, Does.Contain("\"plugins/configuration/templates/Corporate.potx\""));
-            Assert.That(json, Does.Not.Contain(JsonEncodedText.Encode(this.dataDirectory).ToString()), "Neither the format template nor the template of the Slide Assistant names the data directory of this computer.");
+            Assert.That(json, Does.Contain("\"plugins/configuration/templates/Letter.dotx\""));
+            Assert.That(json, Does.Not.Contain(JsonEncodedText.Encode(this.dataDirectory).ToString()), "Neither the format templates nor the templates of the Slide Assistant and the Batch Processing Assistant name the data directory of this computer.");
             Assert.That(json, Does.Contain(JsonEncodedText.Encode(userTemplatePath).ToString()), "A template of the user stays where it is, so its path stays absolute.");
-            Assert.That(restored.FormatTemplates.Select(formatTemplate => formatTemplate.FilePath), Is.EqualTo(new[] { pluginTemplatePath, userTemplatePath }), "In memory, every path is absolute again.");
+            Assert.That(restored.FormatTemplates.Select(formatTemplate => formatTemplate.FilePath), Is.EqualTo(new[] { pluginTemplatePath, userTemplatePath, pluginWordTemplatePath }), "In memory, every path is absolute again.");
             Assert.That(restored.SlideBuilder.TemplatePath, Is.EqualTo(pluginTemplatePath));
+            Assert.That(restored.BatchProcessing.ResultFormatTemplatePath, Is.EqualTo(pluginWordTemplatePath));
         }
     }
 
