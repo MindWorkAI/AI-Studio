@@ -135,7 +135,7 @@ public sealed class WordDocumentWriterTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
-            Assert.That(paragraphs.Select(TextOf), Is.EqualTo(new[] { string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, "Mars is close to Earth." }), "What the template places between its cover page and its first heading stays, the sample chapter goes.");
+            Assert.That(paragraphs.Select(TextOf), Is.EqualTo(new[] { string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, "Mars is close to Earth." }), "What the template places between its cover page and its first heading stays, the sample chapter goes, and so do all entries of the table of contents, also those in paragraphs of their own.");
             Assert.That(paragraphs[2].Descendants<W.FieldCode>().Select(code => code.Text.Trim()), Is.EqualTo(new[] { "TOC \\o \"1-3\"" }), "The table of contents keeps its field, without the entries for the chapters of the sample text.");
             Assert.That(paragraphs.Skip(2).Take(2).SelectMany(paragraph => paragraph.Descendants<W.FieldChar>()).Select(mark => mark.FieldCharType?.InnerText), Is.EqualTo(new[] { "begin", "separate", "end" }));
             Assert.That(settings?.GetFirstChild<W.UpdateFieldsOnOpen>()?.Val?.Value, Is.True, "Word lists the headings of the answer in the table of contents once it updates the field.");

@@ -466,8 +466,9 @@ internal static class TestWordTemplate
     }
 
     /// <summary>
-    /// A table of contents, as a field with the result Word last computed, an entry for each of two
-    /// chapters. Each entry has a field of its own for the page number.
+    /// A table of contents, as a field with the result Word last computed, an entry for each of three
+    /// chapters. Each entry has a field of its own for the page number. The entry in the middle is a
+    /// paragraph of its own, without any mark of the field.
     /// </summary>
     private static IEnumerable<W.Paragraph> TableOfContents()
     {
@@ -482,6 +483,7 @@ internal static class TestWordTemplate
             new W.Run(new W.Text("2")),
             new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.End }));
 
+        yield return new W.Paragraph(new W.Run(new W.Text("A chapter in between")));
         yield return new W.Paragraph(
             new W.Run(new W.Text("Another chapter")),
             new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.End }));

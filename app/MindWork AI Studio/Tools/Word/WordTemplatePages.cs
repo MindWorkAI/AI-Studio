@@ -205,9 +205,10 @@ internal sealed class WordTemplatePages
     /// field stays, so that Word lists the headings of the answer once it updates it; until then, the
     /// table stays empty rather than naming chapters which the document lacks, or showing errors for
     /// the page numbers of them. The result runs from the separate mark of the field to its end mark,
-    /// often across many paragraphs; those between the two go.
+    /// often across many paragraphs; those between the two go, from the body and from the blocks.
     /// </remarks>
-    private static void EmptyTablesOfContents(IEnumerable<OpenXmlElement> blocks)
+    /// <param name="blocks">The blocks of the front matter, which are blocks of the body.</param>
+    private static void EmptyTablesOfContents(List<OpenXmlElement> blocks)
     {
         foreach (var code in blocks.SelectMany(block => block.Descendants<W.FieldCode>()).Where(code => code.Text.TrimStart().StartsWith("TOC", StringComparison.OrdinalIgnoreCase)).ToList())
         {
@@ -253,6 +254,9 @@ internal sealed class WordTemplatePages
             foreach (var element in result)
                 element.Remove();
         }
+
+        // The paragraphs of entries between the marks left the body; the front matter would bring them back otherwise:
+        blocks.RemoveAll(block => block.Parent is null);
     }
 
     /// <summary>
