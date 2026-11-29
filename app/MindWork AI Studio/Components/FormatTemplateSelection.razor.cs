@@ -86,7 +86,7 @@ public partial class FormatTemplateSelection : MSGComponentBase
     {
         var path = filePath ?? string.Empty;
         foreach (var option in this.Options)
-            if (option.Value == path)
+            if (FilePathComparer.INSTANCE.Equals(option.Value, path))
                 return option.Name;
 
         return Path.GetFileName(path);
@@ -97,7 +97,7 @@ public partial class FormatTemplateSelection : MSGComponentBase
         if (string.IsNullOrWhiteSpace(filePath))
             return AppIcons.NO_TEMPLATE;
 
-        return this.SettingsManager.ConfigurationData.FormatTemplates.Serving(this.Kind).FirstOrDefault(formatTemplate => formatTemplate.FilePath == filePath)?.Icon ?? AppIcons.FORMAT_TEMPLATE;
+        return this.SettingsManager.ConfigurationData.FormatTemplates.Serving(this.Kind).FirstOrDefault(formatTemplate => FilePathComparer.INSTANCE.Equals(formatTemplate.FilePath, filePath))?.Icon ?? AppIcons.FORMAT_TEMPLATE;
     }
 
     private Task OpenSettingsDialog() => SettingsDialogFormatTemplates.ShowAsync(this.DialogService);

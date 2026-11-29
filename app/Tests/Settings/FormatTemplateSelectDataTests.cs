@@ -55,5 +55,27 @@ public sealed class FormatTemplateSelectDataTests
         Assert.That(entries.Select(entry => entry.Value), Is.EqualTo(new[] { string.Empty, SLIDES.FilePath }), "A selection needs distinct values.");
     }
 
+    [Test]
+    public void AnotherSpellingOfThePathNamesTheSameTemplate()
+    {
+        // A configuration plugin may state the path with a detour, which a file dialog never returns:
+        var detour = Path.Combine(Path.GetDirectoryName(SLIDES.FilePath)!, "..", "templates", "Slides.potx");
+        var entries = ConfigurationSelectDataFactory.GetFormatTemplatesData(FORMAT_TEMPLATES, FileTypes.POWER_POINT_TEMPLATE, detour).ToList();
+
+        Assert.That(entries.Select(entry => entry.Value), Is.EqualTo(new[] { string.Empty, detour, LECTURE.FilePath }), "The entry of the template keeps the spelling of the choice, so that a select finds it among the entries.");
+    }
+
+    [Test]
+    public void APathInAnotherCaseNamesTheSameTemplateWhereTheSystemSaysSo()
+    {
+        var otherCase = SLIDES.FilePath.ToUpperInvariant();
+        var entries = ConfigurationSelectDataFactory.GetFormatTemplatesData(FORMAT_TEMPLATES, FileTypes.POWER_POINT_TEMPLATE, otherCase).ToList();
+
+        if (OperatingSystem.IsWindows())
+            Assert.That(entries.Select(entry => entry.Value), Is.EqualTo(new[] { string.Empty, otherCase, LECTURE.FilePath }), "Windows does not tell the case of letters apart.");
+        else
+            Assert.That(entries.Select(entry => entry.Value), Is.EqualTo(new[] { string.Empty, SLIDES.FilePath, LECTURE.FilePath, otherCase }), "Linux and macOS tell the case of letters apart, so the path names another file.");
+    }
+
     private static FormatTemplate TemplateAt(string name, string fileName) => new(1, Guid.NewGuid().ToString(), name, Path.Combine(Path.GetTempPath(), "templates", fileName));
 }

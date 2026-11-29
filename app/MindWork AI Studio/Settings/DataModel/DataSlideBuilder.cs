@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using System.Text.Json.Serialization;
 
 using AIStudio.Assistants.SlideBuilder;
 using AIStudio.Provider;
@@ -25,8 +26,10 @@ public class DataSlideBuilder(Expression<Func<Data, DataSlideBuilder>>? configSe
     /// <remarks>
     /// Empty for no template, which makes the assistant plan an outline only. Like the other
     /// preselections, the template applies only while preselection is enabled: an organization
-    /// which wants its corporate template used for sure locks PreselectOptions as well.
+    /// which wants its corporate template used for sure locks PreselectOptions as well. A template
+    /// which a configuration plugin ships lies below the data directory and is stored relative to it.
     /// </remarks>
+    [JsonConverter(typeof(DataDirectoryRelativePathConverter))]
     public string TemplatePath { get; set; } = ManagedConfiguration.Register(configSelection, value => value.TemplatePath, string.Empty);
 
     /// <summary>

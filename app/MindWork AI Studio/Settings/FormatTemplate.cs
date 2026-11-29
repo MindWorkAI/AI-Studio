@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
 
@@ -12,7 +14,9 @@ namespace AIStudio.Settings;
 /// </summary>
 /// <remarks>
 /// The file stays where the user keeps it, so that a new version of the template takes effect at
-/// once. Hence, FilePath is the absolute path of a file of the user, not one below the data directory.
+/// once. Hence, FilePath is the absolute path of the file, mostly one of the user. A template which a
+/// configuration plugin ships lies below the data directory, though, and is stored relative to it,
+/// so that a backup of the data directory names it on another computer as well.
 /// Which documents a template serves follows from the type of its file, cf. FileTypes.FORMAT_TEMPLATE
 /// and Serves: a Word template serves the export to Word, a PowerPoint template the Slide Assistant.
 /// Further kinds, such as OpenDocument templates, join that filter once something uses them.
@@ -34,7 +38,10 @@ public record FormatTemplate(
     public override uint Num { get; set; } = Num;
     public override string Id { get; set; } = Id;
     public override string Name { get; set; } = Name;
+
+    [JsonConverter(typeof(DataDirectoryRelativePathConverter))]
     public string FilePath { get; set; } = FilePath;
+
     public override bool IsEnterpriseConfiguration { get; set; } = IsEnterpriseConfiguration;
     public override Guid EnterpriseConfigurationPluginId { get; set; } = EnterpriseConfigurationPluginId;
 

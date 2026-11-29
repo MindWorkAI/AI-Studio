@@ -320,7 +320,9 @@ public static class ConfigurationSelectDataFactory
     /// The first entry chooses no template. A path which no format template of the kind names,
     /// e.g., the template of an organization which only its configuration plugin states, or one
     /// whose format template was deleted, stays as an entry of its own, named after its file:
-    /// nothing changes behind the back of the user.
+    /// nothing changes behind the back of the user. Paths which name the same file, e.g., in another
+    /// case of letters on Windows, are one entry, see FilePathComparer; the entry of the current
+    /// choice keeps its spelling, so that a select finds it among the entries.
     /// </remarks>
     /// <param name="formatTemplates">The format templates, e.g., those of the settings.</param>
     /// <param name="kind">The kind of template, one of the children of FileTypes.FORMAT_TEMPLATE.</param>
@@ -330,10 +332,10 @@ public static class ConfigurationSelectDataFactory
     {
         yield return new(TB("No template"), string.Empty);
 
-        var listedPaths = new HashSet<string>(StringComparer.Ordinal) { string.Empty };
+        var listedPaths = new HashSet<string>(FilePathComparer.INSTANCE) { string.Empty };
         foreach (var formatTemplate in formatTemplates.Serving(kind))
             if (listedPaths.Add(formatTemplate.FilePath))
-                yield return new(formatTemplate.Name, formatTemplate.FilePath);
+                yield return new(formatTemplate.Name, FilePathComparer.INSTANCE.Equals(formatTemplate.FilePath, currentPath) ? currentPath : formatTemplate.FilePath);
 
         if (!string.IsNullOrWhiteSpace(currentPath) && listedPaths.Add(currentPath))
             yield return new(Path.GetFileName(currentPath), currentPath);
