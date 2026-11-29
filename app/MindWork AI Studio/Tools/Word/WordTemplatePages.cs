@@ -89,13 +89,19 @@ internal sealed class WordTemplatePages
     public IReadOnlyList<W.Run> NextPageShapes { get; private init; } = [];
 
     /// <summary>
-    /// Reads the pages of a template.
+    /// Reads the pages of a template, and prepares a cover page and what follows it for the document.
     /// </summary>
+    /// <remarks>
+    /// The front matter after a cover page consists of the blocks of the body themselves, so preparing it changes the
+    /// body: its tables of contents lose their entries, see EmptyTablesOfContents, and when the main section is another
+    /// one, the front matter ends with a section of its own, see EndWithSection. WordSections.MergeSections relies on
+    /// that section in the body, so it runs after this.
+    /// </remarks>
     /// <param name="body">The body of the template, not cleared yet.</param>
     /// <param name="styles">The styles of the template, which tell the headings.</param>
     /// <param name="estimate">Estimates where the paragraphs of the template start on their page.</param>
     /// <returns>What the pages hold.</returns>
-    public static WordTemplatePages Of(W.Body body, WordStyles styles, WordLayoutEstimate estimate)
+    public static WordTemplatePages Prepare(W.Body body, WordStyles styles, WordLayoutEstimate estimate)
     {
         var sections = body.Descendants<W.SectionProperties>().ToList();
         var blocks = body.ChildElements.Where(element => element is not W.SectionProperties).ToList();
@@ -251,7 +257,7 @@ internal sealed class WordTemplatePages
 
     /// <summary>
     /// Removes what links a block to comments and notes, which go with the rest of the body, see
-    /// WordDocumentWriter.RemoveWhatOnlyTheBodyUsed.
+    /// WordPackageCleanup.RemoveWhatOnlyTheBodyUsed.
     /// </summary>
     private static OpenXmlElement WithoutCommentsAndNotes(OpenXmlElement block)
     {

@@ -15,11 +15,15 @@ templates of their format templates.
 2. `WordDocumentWriter.Write` opens the skeleton with the Open XML SDK (`DocumentFormat.OpenXml`), turns a
    template (.dotx) into a document, and replaces the body: everything goes but a cover page with what
    follows it up to the text, and the properties of the last section, together with whatever only the
-   body used. Before, `WordTemplatePages` reads what the pages keep, and `MergeSections` hands the last
-   section the layout of the main section and what the document keeps of the sections before it.
+   body used. Before, `WordTemplatePages.Prepare` reads what the pages keep and prepares a cover page
+   with what follows it, and `WordSections` hands the last section the layout of the main section and
+   what the document keeps of the sections before it. Afterward, `WordFooterClearance` keeps the text
+   clear of the shapes of the footers, and `WordPackageCleanup` removes what only the old body used.
 3. `MarkdownWordConverter` reads the Markdown with Markdig, through `Markdown.SAFE_MARKDOWN_PIPELINE`,
-   and turns its blocks into paragraphs and tables. `WordStyles` finds the styles they use in the
-   template, and `WordNumbering` adds the numbering of the lists.
+   once, and turns its blocks into paragraphs and tables: `MarkdownWordInlines` converts what a block
+   holds within its lines, such as bold text and links, `MarkdownWordLists` the lists, and
+   `MarkdownWordTables` the tables. `WordStyles` finds the styles they use in the template, and
+   `WordNumbering` adds the numbering of the lists.
 
 Some things Markdown knows have no counterpart which a template could style: math stays in the notation
 of TeX, a picture is replaced by its description, and the footnotes follow the text as a list, with their
@@ -48,7 +52,7 @@ numbers raised, rather than going to the foot of the page.
   the styles of the template; a table takes the style the template names for new tables. Only what
   Markdown itself marks, such as bold text or the alignment of a column, is formatted directly.
 - **Lists take the numbering of the template.** "List Bullet", "List Number", or "List Paragraph" of a
-  template often bring the bullets or numbers of the organization along. `MarkdownWordConverter.ListLookOf`
+  template often bring the bullets or numbers of the organization along. `MarkdownWordLists.LookOf`
   picks the first one whose numbering is of the kind of the list; only without one does a list get a
   numbering of its own. The further paragraphs of an item switch the numbering of their style off.
 - **List items keep the indentation of their style.** Word lets the indentation of a style win over
@@ -83,7 +87,7 @@ numbers raised, rather than going to the foot of the page.
   copy of that section, and the answer starts on a new page.
 - **The last section inherits what the removed sections state.** Corporate templates state their headers
   and footers once, in the first section, e.g., a cover page, and the sections after it inherit them, as
-  Word lets a section without a header or footer of a kind do. `WordDocumentWriter.MergeSections` hands
+  Word lets a section without a header or footer of a kind do. `WordSections.MergeSections` hands
   them to the last section before the others go. The first page of the document is the first page of
   the template: its own header and footer come from the first section, and an empty paragraph makes up
   for a larger top margin there, so that the text starts below a picture in that header.
@@ -102,7 +106,7 @@ numbers raised, rather than going to the foot of the page.
 - **A first page with columns of its own stays a section of its own.** Some templates run the text
   of their first page in other columns than on the pages after it, e.g., next to a wide margin for
   pictures, which is on the left on the first page and on the right on the others.
-  `WordDocumentWriter.FirstPageSectionOf` keeps a copy of the first section then, and `EndFirstPage`
+  `WordSections.FirstPageSectionOf` keeps a copy of the first section then, and `EndFirstPage`
   ends it where `WordLayoutEstimate` finds the page well filled. Only Word knows where it breaks a
   page, so the estimate errs on the safe side: it counts the characters with the width of a common
   font, but fills only part of the page, for fonts with wider characters. A first page with room to
@@ -122,7 +126,7 @@ numbers raised, rather than going to the foot of the page.
 - **The text stays clear of the shapes of the footers.** Word keeps the text away from the text of a
   footer, but not from the shapes floating in it, e.g., an address in a text box. Templates keep
   their sample text short enough to end above them; an answer runs on. So
-  `WordDocumentWriter.KeepTextClearOfFooters` moves the bottom margin of each section up as far as
+  `WordFooterClearance.KeepTextClearOfFooters` moves the bottom margin of each section up as far as
   such a shape reaches across the text, see `WordShapes.FootOf`. Only the footers the pages of the
   section show count, and only shapes in the lower half of the page which lie across the text: a
   logo in a wide margin beside the text is in nobody's way.
@@ -131,7 +135,7 @@ numbers raised, rather than going to the foot of the page.
   last section inherits its headers and footers, as Word lets it, rather than referring to them as well.
 - **Removing the body removes what only it used:** pictures, charts, embedded objects, the headers of
   removed sections, the targets of links, comments, and notes, see
-  `WordDocumentWriter.RemoveWhatOnlyTheBodyUsed`. Otherwise Word offers to repair the file, or the
+  `WordPackageCleanup.RemoveWhatOnlyTheBodyUsed`. Otherwise Word offers to repair the file, or the
   document carries hidden remains of the template. It runs last, once the content is in place, so
   that whatever the document still refers to stays, e.g., the header of a first page of its own.
 

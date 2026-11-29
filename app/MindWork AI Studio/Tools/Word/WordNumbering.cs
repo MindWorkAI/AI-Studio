@@ -9,7 +9,7 @@ namespace AIStudio.Tools.Word;
 /// </summary>
 /// <remarks>
 /// A list takes the numbering of the template when the template has one of its kind, e.g., the
-/// bullets of the organization; see MarkdownWordConverter.ListLookOf. Otherwise, the lists get
+/// bullets of the organization; see MarkdownWordLists.LookOf. Otherwise, the lists get
 /// definitions of their own, next to those of the template: one for bullets and one for numbers,
 /// each nine levels deep. Every numbered list gets an instance of its own, which starts the count
 /// anew; Word would otherwise go on counting where the list before stopped. Bullets have nothing to
