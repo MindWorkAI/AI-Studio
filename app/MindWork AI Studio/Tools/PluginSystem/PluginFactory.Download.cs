@@ -57,7 +57,11 @@ public static partial class PluginFactory
             var stagedDirectory = Path.Join(downloadDirectory, configPlugId.ToString());
 
             using var httpClient = ExternalHttpClientTimeout.CreateHttpClient(ExternalHttpTrustPolicy.ALLOW_CUSTOM_ROOTS_WHEN_HOST_WHITELISTED);
-            var response = await httpClient.GetAsync(downloadUrl, cancellationToken);
+            // Only the headers, so the archive goes to the disk instead of into memory. The time limit of the client
+            // then covers the headers alone, so the token keeps it for the whole download:
+            using var downloadTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            downloadTimeout.CancelAfter(httpClient.Timeout);
+            using var response = await httpClient.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, downloadTimeout.Token);
             if (!response.IsSuccessStatusCode)
             {
                 LOG.LogError($"Failed to download the enterprise configuration plugin. HTTP Status: {response.StatusCode}");
@@ -66,7 +70,7 @@ public static partial class PluginFactory
 
             await using(var tempFileStream = File.Create(tempDownloadFile))
             {
-                await response.Content.CopyToAsync(tempFileStream, cancellationToken);
+                await response.Content.CopyToAsync(tempFileStream, downloadTimeout.Token);
             }
 
             await ExtractConfigPluginArchiveAsync(tempDownloadFile, stagedDirectory, cancellationToken);

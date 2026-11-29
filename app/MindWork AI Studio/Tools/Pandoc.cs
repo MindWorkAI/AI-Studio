@@ -181,7 +181,10 @@ public static partial class Pandoc
                 return;
             }
 
-            using var response = await WEB_CLIENT.GetAsync(uri);
+            // Only the headers, so the archive goes to the disk instead of into memory. The time limit of the client
+            // then covers the headers alone, so the token keeps it for the whole download:
+            using var downloadTimeout = new CancellationTokenSource(WEB_CLIENT.Timeout);
+            using var response = await WEB_CLIENT.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, downloadTimeout.Token);
             if (!response.IsSuccessStatusCode)
             {
                 await MessageBus.INSTANCE.SendError(new(AppIcons.ERROR, TB("AI Studio couldn't install Pandoc because the archive was not found.")));
@@ -192,7 +195,7 @@ public static partial class Pandoc
             // Download the archive to the temporary file:
             await using (var tempFileStream = File.Create(pandocTempDownloadFile))
             {
-                await response.Content.CopyToAsync(tempFileStream);
+                await response.Content.CopyToAsync(tempFileStream, downloadTimeout.Token);
                 await tempFileStream.FlushAsync();
             }
 
