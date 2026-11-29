@@ -1,5 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Settings;
+using AIStudio.Tools.DocumentSegments;
+using AIStudio.Tools.OpenXml;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Word;
@@ -72,6 +74,9 @@ public static class DocumentExport
             return false;
         }
 
+        if (formatTemplate is not null && !await FitsIntoMemoryAsync(formatTemplate))
+            return false;
+
         var response = await rustService.SaveFile(dialogTitle, [fileTypeFilter], format.ToSuggestedFileName(fileName));
         if (response.UserCancelled)
         {
@@ -107,6 +112,35 @@ public static class DocumentExport
 
         await feedback.SucceededAsync(AppIcons.SUCCESS, TB("The export succeeded."), response.SaveFilePath, true);
         return true;
+    }
+
+    /// <summary>
+    /// Checks that the XML of a template fits into the memory of this computer, before the user chooses a path, and
+    /// tells the user when it does not, see WordDocumentFile.MaxTemplateXmlSize.
+    /// </summary>
+    /// <remarks>
+    /// A template which cannot be read passes: the export tells the user about it then, with the reason in the log.
+    /// </remarks>
+    private static async Task<bool> FitsIntoMemoryAsync(FormatTemplate formatTemplate)
+    {
+        long xmlSize;
+        try
+        {
+            xmlSize = await Task.Run(() => PackageSkeleton.XmlSizeOf(formatTemplate.FilePath));
+        }
+        catch (Exception e)
+        {
+            LOGGER.LogWarning(e, "Cannot read the size of the format template '{FormatTemplateName}' at '{FilePath}'.", formatTemplate.Name, formatTemplate.FilePath);
+            return true;
+        }
+
+        var maxXmlSize = WordDocumentFile.MaxTemplateXmlSize;
+        if (xmlSize <= maxXmlSize)
+            return true;
+
+        LOGGER.LogWarning("The XML of the format template '{FormatTemplateName}' at '{FilePath}' takes {XmlSize} bytes, more than the {MaxXmlSize} bytes which fit into the memory of this computer.", formatTemplate.Name, formatTemplate.FilePath, xmlSize, maxXmlSize);
+        await MessageBus.INSTANCE.SendError(new(AppIcons.FORMAT_TEMPLATE, string.Format(TA("Without its pictures, the format template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one."), formatTemplate.Name, DocumentMemoryBudget.MegabytesOf(xmlSize), DocumentMemoryBudget.MegabytesOf(maxXmlSize))));
+        return false;
     }
 
     /// <summary>

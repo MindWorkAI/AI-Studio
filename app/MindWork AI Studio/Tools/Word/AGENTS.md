@@ -76,6 +76,10 @@ numbers raised, rather than going to the foot of the page.
   a package it opens for reading only into the temporary folder of the system, which lives in memory on many
   Linux systems. So the writer edits the `PackageSkeleton` of the template, never the template or a copy of
   it, and a `MemoryStream` with the whole file is out of the question.
+- **The XML of a template has to fit into the memory of the computer.** It comes into memory as the DOM of the
+  SDK, so `WordDocumentFile` refuses a template whose XML takes more than `DocumentMemoryBudget` allows with
+  `OPEN_XML_MEMORY_FACTOR` (`DocumentTooLargeException`), and `DocumentExport` tells the user so before the
+  save dialog. `PackageSkeleton.XmlSizeOf` reads the size from the directory of the archive, without unpacking.
 - **Write only into the file the user chose.** Inside the Flatpak, the save dialog grants access to
   exactly that file. `StagedDocument` and `TargetFile` keep this rule; use them rather than a `FileStream`
   of your own.

@@ -1,4 +1,6 @@
 using AIStudio.Tests.Tools.OpenXml;
+using AIStudio.Tools.DocumentSegments;
+using AIStudio.Tools.OpenXml;
 using AIStudio.Tools.Word;
 
 using DocumentFormat.OpenXml.Packaging;
@@ -73,6 +75,36 @@ public sealed class WordDocumentFileTests
             Assert.That(File.ReadAllBytes(targetPath), Is.EqualTo(PREVIOUS_CONTENT));
             Assert.That(StagingFolder.Files(), Is.EquivalentTo(stagedFiles), "The skeleton of the template and the staged document are gone.");
         }
+    }
+
+    [Test]
+    public async Task ATemplateTooLargeForTheMemoryLeavesTheChosenFileAlone()
+    {
+        var templatePath = await this.CreateTemplateAsync();
+        var xmlSize = PackageSkeleton.XmlSizeOf(templatePath);
+        var targetPath = Path.Join(this.targetFolder, "Mars.docx");
+        await File.WriteAllBytesAsync(targetPath, PREVIOUS_CONTENT);
+        var stagedFiles = StagingFolder.Files();
+
+        var error = await Assert.ThrowsAsync<DocumentTooLargeException>(() => WordDocumentFile.CreateAsync(templatePath, targetPath, MARKDOWN, WordHeadingLevels.AS_THEY_ARE, xmlSize - 1, NullLogger.Instance, CancellationToken.None));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(error?.TextSize, Is.EqualTo(xmlSize), "The message names the size of the XML, which comes into memory, not the one of the file with its pictures.");
+            Assert.That(error?.MaxTextSize, Is.EqualTo(xmlSize - 1));
+            Assert.That(File.ReadAllBytes(targetPath), Is.EqualTo(PREVIOUS_CONTENT));
+            Assert.That(StagingFolder.Files(), Is.EquivalentTo(stagedFiles), "No skeleton came about.");
+        }
+    }
+
+    [Test]
+    public async Task ATemplateWhoseXmlFitsIntoTheMemoryIsWritten()
+    {
+        var templatePath = await this.CreateTemplateAsync();
+        var targetPath = Path.Join(this.targetFolder, "Mars.docx");
+
+        var isWritten = await WordDocumentFile.CreateAsync(templatePath, targetPath, MARKDOWN, WordHeadingLevels.AS_THEY_ARE, PackageSkeleton.XmlSizeOf(templatePath), NullLogger.Instance, CancellationToken.None);
+
+        Assert.That(isWritten, Is.True);
     }
 
     [Test]
