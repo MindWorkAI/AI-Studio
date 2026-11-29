@@ -27,10 +27,10 @@ internal static class WordDocumentWriter
     /// Writes the Markdown into a copy of the template, which it edits in place.
     /// </summary>
     /// <remarks>
-    /// The caller copies the template, e.g., into a temporary file as WordDocumentFile does, so that
-    /// the template stays untouched and no further copy of the file is held in memory.
+    /// The caller hands over the PackageSkeleton of the template, opened for editing, as WordDocumentFile does: the
+    /// template stays untouched, and the SDK saves only XML, never the pictures of the template.
     /// </remarks>
-    /// <param name="documentFile">A copy of the template, a .docx or a .dotx, positioned at its start; readable, writable, and seekable.</param>
+    /// <param name="documentFile">The skeleton of the template, a .docx or a .dotx, positioned at its start; readable, writable, and seekable.</param>
     /// <param name="markdown">The Markdown text to write.</param>
     /// <param name="headingLevels">The heading levels of the Markdown which become the first heading
     /// level of the template, see MarkdownWordConverter.HeadingLevelsOf.</param>

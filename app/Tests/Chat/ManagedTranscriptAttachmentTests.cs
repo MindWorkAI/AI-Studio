@@ -1,5 +1,8 @@
 using AIStudio.Chat;
 using AIStudio.Settings;
+using AIStudio.Tools;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Chat;
 
@@ -9,7 +12,7 @@ namespace AIStudio.Tests.Chat;
 /// <remarks>
 /// A transcript carries a full path, which a chat file edited outside the app may point anywhere. AI
 /// Studio therefore deletes a file only where it keeps transcripts itself: in the transcript folder of a
-/// chat, or in the staging area.
+/// chat, or in a folder of its own in the temporary folder of AI Studio.
 /// </remarks>
 [TestFixture]
 [NonParallelizable]
@@ -26,12 +29,16 @@ public sealed class ManagedTranscriptAttachmentTests
         this.testDirectory = Path.Combine(Path.GetTempPath(), $"ai-studio-transcripts-{Guid.NewGuid():N}");
         Directory.CreateDirectory(this.testDirectory);
         SettingsManager.DataDirectory = this.testDirectory;
+
+        // The app sets its temporary folder below the same data directory:
+        TemporaryFiles.Initialize(this.testDirectory, NullLogger.Instance);
     }
 
     [TearDown]
     public void RemoveDataDirectory()
     {
         SettingsManager.DataDirectory = this.previousDataDirectory;
+        TemporaryFiles.Initialize(TestHost.DATA_DIRECTORY, NullLogger.Instance);
 
         try
         {
@@ -40,6 +47,33 @@ public sealed class ManagedTranscriptAttachmentTests
         catch (IOException)
         {
             // A temporary directory we could not remove says nothing about the code under test.
+        }
+    }
+
+    [Test]
+    public async Task AStagedTranscriptIsDeletedTogetherWithItsFolder()
+    {
+        var transcript = await ManagedTranscriptAttachment.CreateStagedAsync("/Users/person/Kickoff.mp4", "Guten Tag.");
+        var folder = Path.GetDirectoryName(transcript.FilePath)!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Path.GetDirectoryName(folder), Is.EqualTo(Path.Combine(this.testDirectory, "tmp")), "The transcript waits in the temporary folder of AI Studio.");
+            Assert.That(ManagedTranscriptAttachment.TryDeleteOwnedFile(transcript), Is.True);
+            Assert.That(File.Exists(transcript.FilePath), Is.False);
+            Assert.That(Directory.Exists(folder), Is.False);
+        }
+    }
+
+    [Test]
+    public void AFileDirectlyInTheTemporaryFolderStays()
+    {
+        var file = WriteTranscript(Path.Combine(this.testDirectory, "tmp"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ManagedTranscriptAttachment.TryDeleteOwnedFile(file), Is.False, "A staged transcript has a folder of its own.");
+            Assert.That(File.Exists(file.FilePath), Is.True);
         }
     }
 

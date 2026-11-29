@@ -12,7 +12,7 @@ changelog entries.
    `gh pr list -R MindWorkAI/AI-Studio --state merged --limit 1000 --search "merged:>=<YYYY-MM-DD>" --json author --jq '[.[].author.login] | unique | .[]'`,
    with the date of the last release tag from `git log -1 --format=%cs <last release tag>`; skip bots
 3. Commit changelog
-4. Run from `app/Build`: `dotnet run release --action <build|month|year>`
+4. Run from `app/Build`: `dotnet run -- release --action <build|month|year>`
 5. Create PR with version bump and changes
 6. After PR merge, maintainer creates git tag: `vX.Y.Z`
 7. GitHub Actions builds release binaries for all platforms
@@ -42,6 +42,14 @@ name, and says what they built. It never compares contributors or counts their c
 order of the list is chronological only. Bug reports
 alone and commissioned work outside this repository get no entry on the supporters page; the changelog may
 still thank them.
+
+**Ideas, expertise, and concepts.** A person whose idea, expertise, or concept shapes a part of AI Studio,
+such as the researcher who designed an assistant and wrote its content, gets an entry in the list "Ideas,
+Expertise, and Concepts" on the supporters page, also without any contribution to this repository. The maintainer decides who counts, and the person agrees
+to be named. Their entry gives their full name, since they may have no GitHub account, and links to a page
+of their own if they have one:
+`<Supporter Name="<first name> <last name>" Type="SupporterType.INDIVIDUAL" URL="<their page>" Acknowledgment="@T("…")"/>`,
+or without `URL`. The list is sorted by when the idea, expertise, or concept came to AI Studio.
 
 The credit choice in the pull request template is binding:
 

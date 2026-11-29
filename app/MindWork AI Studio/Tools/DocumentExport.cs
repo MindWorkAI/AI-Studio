@@ -11,7 +11,7 @@ namespace AIStudio.Tools;
 /// </summary>
 /// <remarks>
 /// A document comes about in one of two ways. Exported into a format template, AI Studio writes it
-/// into a copy of the template itself, see Tools/Word. Without a template, Pandoc converts the
+/// into the template itself, see Tools/Word. Without a template, Pandoc converts the
 /// content. Everything around the conversion is the same for both: the text, the notice that AI
 /// generated it, the save dialog, and what the user hears about the export.
 /// </remarks>
@@ -53,7 +53,7 @@ public static class DocumentExport
         if (!markdownContent.TryGetExportMarkdown(out var markdownText, format.FollowsPageAnchors))
         {
             LOGGER.LogWarning("Cannot export the content as {ExportFormat}, because it carries no text.", format);
-            await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.Cancel, TB("Only text messages can be exported.")));
+            await MessageBus.INSTANCE.SendError(new(AppIcons.WARNING, TB("Only text messages can be exported.")));
             return false;
         }
 
@@ -66,7 +66,7 @@ public static class DocumentExport
         if (formatTemplate is not null && !await Task.Run(() => File.Exists(formatTemplate.FilePath)))
         {
             LOGGER.LogWarning("The file '{FilePath}' of the format template '{FormatTemplateName}' cannot be found.", formatTemplate.FilePath, formatTemplate.Name);
-            await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.Cancel, string.Format(TB("The file of the format template '{0}' cannot be found. Please check the template in the settings."), formatTemplate.Name)));
+            await MessageBus.INSTANCE.SendError(new(AppIcons.FILE_NOT_FOUND, string.Format(TB("The file of the format template '{0}' cannot be found. Please check the template in the settings."), formatTemplate.Name)));
             return false;
         }
 
@@ -99,16 +99,16 @@ public static class DocumentExport
                 ? TB("The export failed.")
                 : string.Format(TB("The export into the format template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."), formatTemplate.Name);
 
-            await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.Cancel, message));
+            await MessageBus.INSTANCE.SendError(new(AppIcons.ERROR, message));
             return false;
         }
 
-        await feedback.SucceededAsync(Icons.Material.Filled.CheckCircle, TB("The export succeeded."), response.SaveFilePath, true);
+        await feedback.SucceededAsync(AppIcons.SUCCESS, TB("The export succeeded."), response.SaveFilePath, true);
         return true;
     }
 
     /// <summary>
-    /// Writes the Markdown into a copy of the template, and the result into the target.
+    /// Writes the Markdown into the template, and the document into the target.
     /// </summary>
     /// <remarks>
     /// Only Word templates serve an export so far, cf. FileExportFormatExtensions.FormatTemplateFilter,
@@ -125,7 +125,12 @@ public static class DocumentExport
         try
         {
             var headingLevels = content.TryGetMarkdownText(out var answer) ? MarkdownWordConverter.HeadingLevelsOf(answer) : WordHeadingLevels.AS_THEY_ARE;
-            await WordDocumentFile.CreateAsync(formatTemplate.FilePath, targetPath, markdownText, headingLevels, LOGGER, CancellationToken.None);
+            if (!await WordDocumentFile.CreateAsync(formatTemplate.FilePath, targetPath, markdownText, headingLevels, LOGGER, CancellationToken.None))
+            {
+                LOGGER.LogWarning("The format template '{FormatTemplateName}' at '{FilePath}' changed while the export was written into it.", formatTemplate.Name, formatTemplate.FilePath);
+                return false;
+            }
+
             LOGGER.LogInformation("Exporting into the format template '{FormatTemplateName}' succeeded.", formatTemplate.Name);
             return true;
         }

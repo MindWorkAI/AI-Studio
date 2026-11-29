@@ -1,4 +1,6 @@
 using AIStudio.Chat;
+using AIStudio.Chat.Compression;
+using AIStudio.Dialogs;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
@@ -6,9 +8,11 @@ using AIStudio.Dialogs.Settings;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.Web;
 
 using Microsoft.AspNetCore.Components;
 
@@ -52,6 +56,9 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     [Inject]
     private AssistantLaunchService AssistantLaunchService { get; init; } = null!;
 
+    [Inject]
+    private ConversationTokenCounter TokenCounter { get; init; } = null!;
+
     /// <summary>
     /// Gets the job service used to run assistant-created chats independently from the assistant UI.
     /// </summary>
@@ -60,7 +67,13 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
 
     [Inject]
     protected MediaTranscriptionService MediaTranscriptionService { get; init; } = null!;
-    
+
+    /// <summary>
+    /// Loads web content for the web content readers of this assistant, also while the user is elsewhere.
+    /// </summary>
+    [Inject]
+    private WebContentImportService WebContentImportService { get; init; } = null!;
+
     protected abstract string Title { get; }
     
     protected abstract string Description { get; }
@@ -95,7 +108,16 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     protected abstract Func<Task> SubmitAction { get; }
     
     protected virtual bool SubmitDisabled => false;
-    
+
+    /// <summary>
+    /// Whether the assistant shows its submit button at all.
+    /// </summary>
+    /// <remarks>
+    /// An assistant which first asks what to work on, e.g., a document or a text, hides the button
+    /// until the user chose, since there is nothing to submit before.
+    /// </remarks>
+    protected virtual bool ShowSubmit => true;
+
     private protected virtual RenderFragment? Body => null;
 
     private protected virtual RenderFragment? AfterSubmitContent => null;
@@ -134,6 +156,16 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     protected virtual bool ShowReset => true;
 
     /// <summary>
+    /// Whether the footer shows the confidence card of the selected provider, and the submit button its confidence,
+    /// when the user wants to see confidences, see DataConfidence.ShowProviderConfidence.
+    /// </summary>
+    /// <remarks>
+    /// An assistant which works with several providers at once turns this off: the footer would show only one of them.
+    /// It shows the confidence next to each provider selection instead, see ProviderSelectionWithConfidence.
+    /// </remarks>
+    protected virtual bool ShowProviderConfidence => true;
+
+    /// <summary>
     /// Whether the system prompt starts with the current date and time.
     /// </summary>
     /// <remarks>
@@ -164,7 +196,26 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         }
     }
 
+    /// <summary>
+    /// The thread with which a chat continues the conversation of this assistant.
+    /// </summary>
+    /// <remarks>
+    /// It decides what the chat holds, not its system prompt: SendToAssistant sets that afterward from
+    /// ChatSystemPrompt, whichever thread an assistant builds here.
+    /// </remarks>
     protected virtual ChatThread ConvertToChatThread => this.CreateSendToChatThread();
+
+    /// <summary>
+    /// Which system prompt a chat gets which continues the conversation of this assistant: the default prompt
+    /// of AI Studio, the prompt of this assistant, or a prompt this assistant writes for the chat.
+    /// </summary>
+    /// <remarks>
+    /// There is no default on purpose, so that every assistant decides this itself. Its own prompt may
+    /// forbid follow-up questions or demand JSON, and the default prompt of AI Studio knows nothing about its
+    /// role and its settings. An assistant which starts no chat from its conversation chooses the default
+    /// prompt of AI Studio.
+    /// </remarks>
+    protected abstract ChatSystemPromptChoice ChatSystemPrompt { get; }
 
     /// <summary>
     /// Takes over a text which another assistant or a chat sent to this assistant.
@@ -188,6 +239,18 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// They stay until the form is reset, which removes the text as well.
     /// </remarks>
     private ChatRestrictions transferredRestrictions = ChatRestrictions.NONE;
+
+    /// <summary>
+    /// The prompt this assistant wrote for a chat which continues its conversation, built when that
+    /// conversation started; null when the assistant chose no prompt of its own or ran no conversation yet.
+    /// </summary>
+    /// <remarks>
+    /// It follows the settings of the run, not the form as it is when the user sends the result on: the
+    /// user may have changed the form since, e.g., the target language, without running the assistant
+    /// again. The prompt of the assistant itself comes from its thread for the same reason, see
+    /// WithChatSystemPrompt.
+    /// </remarks>
+    private string? customChatSystemPromptOfRun;
 
     /// <summary>
     /// What everything this assistant holds demands: the text sent to it and what its current thread read.
@@ -220,8 +283,14 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     protected CancellationTokenSource? CancellationTokenSource;
     private bool isDisposed;
     private AssistantSessionKey assistantSessionKey;
-    private MediaImportOwner CurrentMediaImportOwner => MediaImportOwner.ForAssistant(this.assistantSessionKey);
+    private ImportOwner CurrentImportOwner => ImportOwner.ForAssistant(this.assistantSessionKey);
     private Guid? assistantSessionId;
+
+    /// <summary>
+    /// Whether the user decided already in this run to send a request which nearly fills the context window, see
+    /// ConfirmContextWindowAsync; reset whenever a run starts.
+    /// </summary>
+    private bool askedAboutContextWindow;
 
     /// <summary>
     /// When the running session started, which the time below the progress bar counts from; null while
@@ -234,6 +303,21 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     private AssistantSessionSnapshot? lastAttachedAssistantSessionSnapshot;
 
     /// <summary>
+    /// What this assistant holds once its defaults are applied, before the user changed anything; null until
+    /// then, e.g., for a hidden assistant which sends the user to the overview instead.
+    /// </summary>
+    /// <remarks>
+    /// When the user leaves the assistant, it stores a draft only if its state differs from this one, see
+    /// SaveDraftIfChanged. A reset makes the state after the reset the new one.
+    /// </remarks>
+    private Dictionary<string, IAssistantSessionSnapshotField>? stateWithDefaults;
+
+    /// <summary>
+    /// Whether this assistant holds a text sent to it, which it keeps in a draft even when the user changed nothing else.
+    /// </summary>
+    private bool holdsSentText;
+
+    /// <summary>
     /// Gets whether the Blazor component instance has already been disposed.
     /// </summary>
     protected bool IsAssistantComponentDisposed => this.isDisposed;
@@ -244,7 +328,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     protected bool HasAssistantSession => this.assistantSessionId is not null;
 
     /// <summary>Gets whether this assistant currently owns active media work.</summary>
-    protected bool IsMediaImportBusy => this.MediaTranscriptionService.IsBusy(this.CurrentMediaImportOwner);
+    protected bool IsMediaImportBusy => this.MediaTranscriptionService.IsBusy(this.CurrentImportOwner);
 
     /// <summary>
     /// Gets the assistant-specific identifier used to distinguish session slots.
@@ -260,6 +344,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         {
             this.transferredRestrictions = textLaunchPayload.Restrictions;
             this.ApplyTextLaunchPayload(textLaunchPayload);
+            this.holdsSentText = true;
         }
 
         this.MediaTranscriptionService.StateChanged += this.OnMediaImportStateChanged;
@@ -291,6 +376,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         this.SelectedToolIds = this.ToolRegistry.GetDefaultToolIds(this.Component);
         await this.OnDefaultsAppliedAsync();
         this.assistantSessionKey = new(this.Component, this.AssistantSessionInstanceId);
+        this.stateWithDefaults = this.CaptureAssistantSessionState();
         await this.AttachAssistantSessionIfAvailable();
         await this.ConsumeMediaOutcomeAsync();
     }
@@ -323,18 +409,26 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
 
     private string TB(string fallbackEN) => this.T(fallbackEN, typeof(AssistantBase<>).Namespace, nameof(AssistantBase<>));
 
-    private string SubmitButtonStyle => this.SettingsManager.ConfigurationData.Confidence.ShowProviderConfidence ? this.ProviderSettings.UsedLLMProvider.GetConfidence(this.SettingsManager).StyleBorder(this.SettingsManager) : string.Empty;
+    /// <summary>
+    /// Gets a text of this base class which addresses the reader; the collector files it under AssistantBase, not
+    /// under the assistant which derives from it.
+    /// </summary>
+    private new string TA(string fallbackEN) => this.TA(fallbackEN, typeof(AssistantBase<>).Namespace, nameof(AssistantBase<>));
+
+    private bool ShowsProviderConfidence => this.ShowProviderConfidence && this.SettingsManager.ConfigurationData.Confidence.ShowProviderConfidence;
+
+    private string SubmitButtonStyle => this.ShowsProviderConfidence ? this.ProviderSettings.UsedLLMProvider.GetConfidence(this.SettingsManager).StyleBorder(this.SettingsManager) : string.Empty;
 
     private IReadOnlyList<Tools.Components> VisibleSendToAssistants => this.AssistantLaunchService.GetDestinationsFor(this.Component);
     
     protected string? ValidatingProvider(AIStudio.Settings.Provider provider)
     {
         if(provider.UsedLLMProvider == LLMProviders.NONE)
-            return this.TB("Please select a provider.");
+            return this.TA("Please select a provider.");
 
         // A provider which nothing else rules out may still be kept from the text sent here, because of where it came from:
         if (!this.transferredRestrictions.IsLLMProviderAllowed(provider) && ChatRestrictions.NONE.IsLLMProviderAllowed(provider))
-            return this.TB("This provider may not see the text sent to this assistant, because of where the text came from. Please select another provider.");
+            return this.TA("This provider may not see the text sent to this assistant, because of where the text came from. Please select another provider.");
 
         return null;
     }
@@ -352,7 +446,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             return;
         }
 
-        if (this.MediaTranscriptionService.IsBusy(this.CurrentMediaImportOwner))
+        if (this.MediaTranscriptionService.IsBusy(this.CurrentImportOwner))
             return;
 
         var activeSession = this.AssistantSessionService.TryGetSnapshot(this.assistantSessionKey);
@@ -364,6 +458,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
 
         this.CancellationTokenSource = new();
         this.IsProcessing = true;
+        this.askedAboutContextWindow = false;
         var startedSession = await this.AssistantSessionService.TryBeginAsync(this.assistantSessionKey, this.Title, this.CancellationTokenSource, this.ChatThread, this.CaptureAssistantSessionState(), this);
         if (startedSession.IsActive is not true || startedSession.Key != this.assistantSessionKey)
         {
@@ -394,14 +489,14 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             sessionStatus = AssistantSessionStatus.FAILED;
             errorMessage = e.UserMessage;
             this.Logger.LogError(e, "The provider request failed for assistant '{AssistantTitle}'. Status={StatusCode}, Reason='{ReasonPhrase}', Body='{ResponseBody}'", this.Title, e.StatusCode, e.ReasonPhrase, e.ResponseBody);
-            await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.CloudOff, e.UserMessage));
+            await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, e.UserMessage));
         }
         catch (Exception e)
         {
             sessionStatus = AssistantSessionStatus.FAILED;
             errorMessage = e.Message;
             this.Logger.LogError(e, "The assistant session '{AssistantTitle}' failed.", this.Title);
-            await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.Stream, string.Format(this.TB("The assistant failed. The message is: '{0}'"), e.Message)));
+            await MessageBus.INSTANCE.SendError(new(AppIcons.ANSWER_STREAM, string.Format(this.TB("The assistant failed. The message is: '{0}'"), e.Message)));
         }
         finally
         {
@@ -418,7 +513,21 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             sessionCancellationTokenSource?.Dispose();
             await this.RefreshAssistantUIAsync();
         }
+
+        // Once the run is over, so that what the assistant does next, e.g., asking where to save, is not part of it:
+        if (!this.isDisposed)
+            await this.OnRunFinishedAsync(sessionStatus);
     }
+
+    /// <summary>
+    /// Called after a run of this assistant ended, while the user still looks at the assistant.
+    /// </summary>
+    /// <remarks>
+    /// An assistant whose result is a file offers to save it here. Nothing calls this when the user left the
+    /// assistant during the run: a dialog would open over whatever they look at now.
+    /// </remarks>
+    /// <param name="status">How the run ended.</param>
+    protected virtual Task OnRunFinishedAsync(AssistantSessionStatus status) => Task.CompletedTask;
 
     /// <summary>
     /// Tells the user that the assistant cannot start with the selected provider, together with whatever else is missing.
@@ -498,6 +607,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         };
 
         this.AssignRuntimeIdentity(this.ChatThread);
+        this.RememberCustomChatSystemPrompt();
     }
 
     protected Guid CreateChatThread(Guid workspaceId, string name)
@@ -516,8 +626,15 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         };
         
         this.AssignRuntimeIdentity(this.ChatThread);
+        this.RememberCustomChatSystemPrompt();
         return chatId;
     }
+
+    /// <summary>
+    /// Builds the prompt this assistant writes for a chat which continues its conversation, when it chose
+    /// one, from the settings of the run which starts now.
+    /// </summary>
+    private void RememberCustomChatSystemPrompt() => this.customChatSystemPromptOfRun = this.ChatSystemPrompt is { Source: ChatSystemPromptSource.CUSTOM } choice ? choice.BuildCustomPrompt() : null;
 
     /// <summary>
     /// Sets who runs the given thread: this assistant's component and, for an assistant plugin, its name.
@@ -633,9 +750,13 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// <param name="useSelectedTools">Whether the model may use the tools the user selected. False for a request
     /// which must rely on what the conversation holds already, e.g., one which reconciles results the tools
     /// gathered before.</param>
-    /// <returns>The answer, or an empty string when the provider failed.</returns>
+    /// <returns>The answer, or an empty string when the provider failed or the user kept the request from being
+    /// sent, see ConfirmContextWindowAsync.</returns>
     protected async Task<string> AddAIResponseAsync(DateTimeOffset time, bool hideContentFromUser = false, bool useSelectedTools = true)
     {
+        if (!await this.ConfirmContextWindowAsync(time))
+            return string.Empty;
+
         var manageCancellationLocally = this.CancellationTokenSource is null;
         this.CancellationTokenSource ??= new CancellationTokenSource();
         
@@ -730,7 +851,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         catch (ProviderRequestException e)
         {
             this.Logger.LogError(e, "The provider request failed for assistant '{AssistantTitle}'. Status={StatusCode}, Reason='{ReasonPhrase}', Body='{ResponseBody}'", this.Title, e.StatusCode, e.ReasonPhrase, e.ResponseBody);
-            await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.CloudOff, e.UserMessage));
+            await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, e.UserMessage));
 
             if (this.ResultingContentBlock is not null && string.IsNullOrWhiteSpace(aiText.Text))
             {
@@ -758,6 +879,60 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             //
             aiText.ResetStreamingHandlers();
         }
+    }
+
+    /// <summary>
+    /// Asks the user what to do when the request about to be sent nearly fills the context window of the model, or no
+    /// longer fits into it, e.g., because of its files.
+    /// </summary>
+    /// <remarks>
+    /// Without it, the user hears only afterward that the request was too long, from the error of the provider, or not
+    /// at all, when the provider leaves out a part of it. It asks from the share on from which the chat asks as well,
+    /// see ConversationTokens.AsksBeforeSending, and only where the model states its window. The count takes the
+    /// conversation of the assistant with its files and the system prompt it stores, but neither what the request adds
+    /// to the system prompt nor the tools; it is an estimate, which rather asks too late than too early. A file which
+    /// the counter has not read yet is read for it once, so the first request with a large file waits a little longer.
+    /// <br/><br/>
+    ///
+    /// It asks at most once per run: a run with several requests which goes on after the user chose to send anyway
+    /// would otherwise ask again with every request. When the user does not send, the request leaves the conversation,
+    /// and the run stops as if the user had stopped it, so that no later request of the run goes out instead.
+    /// <br/><br/>
+    ///
+    /// When the settings say to send without asking, the request goes out without the dialog. An assistant compresses
+    /// nothing, so it asks when the settings say to compress, see ContextWindowFullHandling.Decide.
+    /// <br/><br/>
+    ///
+    /// Requests which do not go through AddAIResponseAsync are not covered: the SWOT analysis, the stages of the
+    /// Visual Briefing, the hidden requests of the BeyondFacts Lab, the batch processing, and the generation of
+    /// assistant plugins send on their own. The chats of assistants decide for themselves, see
+    /// EmbeddedChat.ShowsContextWindow.
+    /// </remarks>
+    /// <param name="time">When the request was added, see AddUserRequest.</param>
+    /// <returns>True when the request is to be sent.</returns>
+    private async Task<bool> ConfirmContextWindowAsync(DateTimeOffset time)
+    {
+        if (this.askedAboutContextWindow || this.ChatThread is not { } thread)
+            return true;
+
+        var parts = ConversationParts.Of(thread, thread.SystemPrompt, string.Empty, null, this.ProviderSettings.SupportsImageInput(), null);
+        var tokens = await this.TokenCounter.CountAsync(this.ProviderSettings, parts, thread.ReportedHistoryFor(this.ProviderSettings.Model), this.CancellationTokenSource?.Token ?? CancellationToken.None);
+        var options = ChatCompressionOptions.Of(this.SettingsManager.ConfigurationData.ChatCompression);
+        if (!tokens.AsksBeforeSending(options.ShareToAsk))
+            return true;
+
+        this.askedAboutContextWindow = true;
+        if (ContextWindowFullHandling.Decide(options.WhenContextWindowFills, ChatCompressionOffer.NONE, canSendAnyway: true, mayCompressAutomatically: false) is ContextWindowFullAction.SEND)
+            return true;
+
+        if (await ContextWindowFullDialog.ShowAsync(this.DialogService, tokens, ContextWindowFullSubject.ASSISTANT_REQUEST, ChatCompressionOffer.NONE) is ContextWindowFullDecision.SEND_ANYWAY)
+            return true;
+
+        thread.Blocks.RemoveAll(block => block.Role is ChatRole.USER && block.Time == time);
+        if (this.CancellationTokenSource is { } cancellation)
+            await cancellation.CancelAsync();
+
+        return false;
     }
 
     /// <summary>
@@ -831,10 +1006,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     {
         var originalChatThread = this.ChatThread ?? new ChatThread();
         if (string.IsNullOrWhiteSpace(this.SendToChatVisibleUserPromptText))
-            return originalChatThread with
-            {
-                SystemPrompt = SystemPrompts.DEFAULT,
-            };
+            return originalChatThread;
 
         var transferredBlocks = originalChatThread.Blocks
             .Select(block => block.Role is ChatRole.USER
@@ -845,8 +1017,41 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         transferredBlocks.Insert(0, this.CreateSendToChatPrompt(originalChatThread.Blocks));
         return originalChatThread with
         {
-            SystemPrompt = SystemPrompts.DEFAULT,
             Blocks = transferredBlocks,
+        };
+    }
+
+    /// <summary>
+    /// Gives a chat which continues the conversation of this assistant the system prompt this assistant
+    /// chose in ChatSystemPrompt, together with where it comes from.
+    /// </summary>
+    /// <remarks>
+    /// The prompt of this assistant is the one its conversation ran with, and a prompt it wrote for the
+    /// chat is the one built when that conversation started: the form may have changed since. Only a
+    /// conversation restored without that prompt gets one built now. A prompt which turns out empty is a mistake of the assistant; the chat then gets the default prompt
+    /// of AI Studio rather than none at all.
+    /// </remarks>
+    /// <param name="chatThread">The thread of the chat, which this assistant built in ConvertToChatThread.</param>
+    /// <returns>A copy of the thread with the system prompt of the chat.</returns>
+    private ChatThread WithChatSystemPrompt(ChatThread chatThread)
+    {
+        var choice = this.ChatSystemPrompt;
+        var promptOfAssistant = this.ChatThread?.SystemPrompt is { } threadPrompt && !string.IsNullOrWhiteSpace(threadPrompt) ? threadPrompt : this.SystemPrompt;
+        var prompt = choice.Source is ChatSystemPromptSource.CUSTOM && this.customChatSystemPromptOfRun is { } promptOfRun ? promptOfRun : choice.CreatePrompt(promptOfAssistant);
+        if (string.IsNullOrWhiteSpace(prompt))
+        {
+            this.Logger.LogError("The system prompt which the assistant '{Component}' chose for the chat ({Source}) is empty. The chat gets the default prompt of AI Studio instead.", this.Component, choice.Source);
+            return chatThread with { SystemPrompt = SystemPrompts.DEFAULT, SystemPromptOrigin = null };
+        }
+
+        return chatThread with
+        {
+            SystemPrompt = prompt,
+            SystemPromptOrigin = choice.Source is ChatSystemPromptSource.AI_STUDIO_DEFAULT ? null : new ChatSystemPromptOrigin
+            {
+                Source = choice.Source,
+                AssistantName = this.Title,
+            },
         };
     }
 
@@ -912,8 +1117,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         // The chat starts from the conversation of this assistant, unless it only takes the text for the next message:
         if (destination is Tools.Components.CHAT && !sendToButton.SendToChatAsInput)
         {
-            var convertedChatThread = this.ConvertToChatThread;
-            convertedChatThread = convertedChatThread with { SelectedProvider = this.ProviderSettings.Id };
+            var convertedChatThread = this.WithChatSystemPrompt(this.ConvertToChatThread with { SelectedProvider = this.ProviderSettings.Id });
 
             //
             // The chat holds what this assistant held, whichever thread the assistant builds it from: some
@@ -939,16 +1143,19 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     private async Task InnerResetForm()
     {
         if ((this.AssistantSessionService.TryGetSnapshot(this.assistantSessionKey)?.IsActive ?? false)
-            || this.MediaTranscriptionService.IsBusy(this.CurrentMediaImportOwner))
+            || this.MediaTranscriptionService.IsBusy(this.CurrentImportOwner)
+            || this.WebContentImportService.IsBusy(this.CurrentImportOwner))
             return;
 
         await this.AssistantSessionService.ClearAsync(this.assistantSessionKey);
-        this.MediaTranscriptionService.ClearOwnerState(this.CurrentMediaImportOwner);
+        this.MediaTranscriptionService.ClearOwnerState(this.CurrentImportOwner);
+        this.WebContentImportService.ClearOwnerState(this.CurrentImportOwner);
         this.assistantSessionId = null;
         this.ClearConversationState();
 
         // The text sent here is gone with the form, and what it demanded goes with it:
         this.transferredRestrictions = ChatRestrictions.NONE;
+        this.customChatSystemPromptOfRun = null;
         this.ProviderSettings = Settings.Provider.NONE;
         
         await this.JsRuntime.ClearDiv(BEFORE_RESULT_DIV_ID);
@@ -962,6 +1169,10 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         this.InputIsValid = false;
         this.InputIssues = [];
         
+        // The draft is gone with the reset, see ClearAsync above, and the form starts anew:
+        this.stateWithDefaults = this.CaptureAssistantSessionState();
+        this.holdsSentText = false;
+
         if (this.Form is not null)
             await this.Form.ResetValidationAsync();
 
@@ -986,6 +1197,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
 
     protected override void DisposeResources()
     {
+        this.SaveDraftIfChanged();
         this.MediaTranscriptionService.StateChanged -= this.OnMediaImportStateChanged;
         this.isDisposed = true;
         try
@@ -1002,9 +1214,9 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     }
 
     /// <summary>Refreshes assistant actions when the shared import lane changes.</summary>
-    private void OnMediaImportStateChanged(MediaImportOwner owner)
+    private void OnMediaImportStateChanged(ImportOwner owner)
     {
-        if (owner == this.CurrentMediaImportOwner)
+        if (owner == this.CurrentImportOwner)
             this.InvokeAsync(async () =>
             {
                 await this.ConsumeMediaOutcomeAsync();
@@ -1015,29 +1227,29 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// <summary>Consumes a terminal media notification when this assistant is visible.</summary>
     private async Task ConsumeMediaOutcomeAsync()
     {
-        var outcome = this.MediaTranscriptionService.TryConsumeOutcome(this.CurrentMediaImportOwner);
+        var outcome = this.MediaTranscriptionService.TryConsumeOutcome(this.CurrentImportOwner);
         if (outcome is null)
             return;
 
         if (outcome.Failures.Count > 0)
         {
-            var message = string.Join(Environment.NewLine, outcome.Failures.Select(failure => $"{failure.FileName}: {failure.UserMessage}"));
-            await this.MessageBus.SendError(new(Icons.Material.Filled.VoiceChat, message));
+            var message = string.Join('\n',outcome.Failures.Select(failure => $"{failure.FileName}: {failure.UserMessage}"));
+            await this.MessageBus.SendError(new(AppIcons.VOICE_TRANSCRIPTION, message));
         }
         else if (outcome.Status is MediaImportStatus.FAILED)
         {
-            await this.MessageBus.SendError(new(Icons.Material.Filled.VoiceChat, this.TB("The media file could not be transcribed.")));
+            await this.MessageBus.SendError(new(AppIcons.VOICE_TRANSCRIPTION, this.TB("The media file could not be transcribed.")));
         }
 
         if (outcome.Warnings.Count > 0)
         {
-            var message = string.Join(Environment.NewLine, outcome.Warnings.Select(warning => $"{warning.FileName}: {warning.UserMessage}"));
-            await this.MessageBus.SendWarning(new(Icons.Material.Filled.VoiceChat, message));
+            var message = string.Join('\n',outcome.Warnings.Select(warning => $"{warning.FileName}: {warning.UserMessage}"));
+            await this.MessageBus.SendWarning(new(AppIcons.VOICE_TRANSCRIPTION, message));
         }
 
         if (outcome.Status is MediaImportStatus.CANCELLED)
         {
-            await this.MessageBus.SendWarning(new(Icons.Material.Filled.VoiceChat, this.TB("The media transcription was canceled.")));
+            await this.MessageBus.SendWarning(new(AppIcons.VOICE_TRANSCRIPTION, this.TB("The media transcription was canceled.")));
         }
     }
 
@@ -1104,6 +1316,12 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// <returns>A task that completes after the session was attached.</returns>
     private async Task AttachAssistantSessionIfAvailable()
     {
+        //
+        // A draft gives way to a run, which is newer, and to a text sent here, which the user chose to work on.
+        // It is taken in any case, so that a draft from before the user chose to discard inputs is gone, too:
+        //
+        var draft = this.AssistantSessionService.TryTakeDraft(this.assistantSessionKey);
+
         var snapshot = this.AssistantSessionService.TryGetSnapshot(this.assistantSessionKey);
         if (snapshot?.IsActive ?? false)
         {
@@ -1112,10 +1330,73 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         }
 
         snapshot = this.AssistantSessionService.TryTakeInactiveSnapshot(this.assistantSessionKey);
-        if (snapshot is null)
+        if (snapshot is not null)
+        {
+            await this.AttachAssistantSession(snapshot, restoreClientOnlyContent: true);
+            return;
+        }
+
+        if (draft is not null && !this.holdsSentText && this.KeepsInputsWhenLeaving)
+            await this.RestoreDraft(draft);
+    }
+
+    /// <summary>
+    /// Restores what this assistant held when the user left it, see SaveDraftIfChanged.
+    /// </summary>
+    /// <remarks>
+    /// A draft is not a run, so this component takes over no session ID and does not count as attached to a
+    /// session: an assistant such as the I18N one loads its data anew, as on any other start. Flags of work
+    /// in progress stay as they are, see AssistantSessionStateKey.IsKeptOutOfDrafts.
+    /// </remarks>
+    /// <param name="draft">The draft to restore.</param>
+    /// <returns>A task that completes after the component was refreshed.</returns>
+    private async Task RestoreDraft(AssistantSessionSnapshot draft)
+    {
+        this.ImportAssistantSessionState(draft.State, isDraft: true);
+        await this.OnAssistantSessionAttachedAsync(draft);
+        this.pendingRenderedAssistantSessionSnapshot = draft;
+        await this.RefreshAssistantUIAsync();
+    }
+
+    /// <summary>
+    /// Gets whether assistants keep the inputs of the user when the user leaves them, as the user or the
+    /// organization chose on the assistants page, see DataAssistantsPage.InputsWhenLeaving.
+    /// </summary>
+    /// <remarks>
+    /// When not, an assistant behaves as before v26.11.2: it stores no draft and starts anew. Runs are not
+    /// affected, since their sessions keep their state either way.
+    /// </remarks>
+    private bool KeepsInputsWhenLeaving => this.SettingsManager.ConfigurationData.AssistantsPage.InputsWhenLeaving is AssistantInputsWhenLeaving.KEEP_INPUTS;
+
+    /// <summary>
+    /// Stores what this assistant holds as a draft, so that it is there again when the user comes back.
+    /// </summary>
+    /// <remarks>
+    /// While a run goes on, its session keeps the state, so there is no draft. Neither is there one while
+    /// the assistant holds just its defaults, see IsWorthADraft, nor when the user chose to discard the
+    /// inputs, see KeepsInputsWhenLeaving. This runs while the component is disposed, so it must neither
+    /// wait nor throw.
+    /// </remarks>
+    private void SaveDraftIfChanged()
+    {
+        if (this.stateWithDefaults is null || !this.KeepsInputsWhenLeaving)
             return;
 
-        await this.AttachAssistantSession(snapshot, restoreClientOnlyContent: true);
+        try
+        {
+            if (this.AssistantSessionService.TryGetSnapshot(this.assistantSessionKey)?.IsActive ?? false)
+                return;
+
+            var state = this.CaptureAssistantSessionState();
+            if (!IsWorthADraft(state, this.stateWithDefaults, this.holdsSentText))
+                return;
+
+            this.AssistantSessionService.SaveDraft(this.assistantSessionKey, this.Title, this.ChatThread, state);
+        }
+        catch (Exception e)
+        {
+            this.Logger.LogError(e, "Could not store the draft of the assistant '{AssistantTitle}'.", this.Title);
+        }
     }
 
     /// <summary>
@@ -1194,6 +1475,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         state.Set(IS_PROCESSING_STATE_KEY, this.IsProcessing);
         state.Set(SELECTED_TOOL_IDS_STATE_KEY, this.SelectedToolIds);
         state.Set(TRANSFERRED_RESTRICTIONS_STATE_KEY, this.transferredRestrictions);
+        state.Set(CUSTOM_CHAT_SYSTEM_PROMPT_STATE_KEY, this.customChatSystemPromptOfRun);
         this.CaptureCustomAssistantSessionState(state);
 
         return state.ToDictionary();
@@ -1209,9 +1491,10 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// Restores the base assistant state and assistant-specific typed state values from a session snapshot.
     /// </summary>
     /// <param name="state">The captured assistant state to import.</param>
-    private void ImportAssistantSessionState(IReadOnlyDictionary<string, IAssistantSessionSnapshotField> state)
+    /// <param name="isDraft">Whether the state comes from a draft rather than from a run.</param>
+    private void ImportAssistantSessionState(IReadOnlyDictionary<string, IAssistantSessionSnapshotField> state, bool isDraft = false)
     {
-        var reader = new AssistantSessionStateReader(state, this.Title);
+        var reader = new AssistantSessionStateReader(state, this.Title, isDraft);
         reader.Restore(PROVIDER_SETTINGS_STATE_KEY, value => this.ProviderSettings = value);
         reader.Restore(INPUT_IS_VALID_STATE_KEY, value => this.InputIsValid = value);
         reader.Restore(CURRENT_PROFILE_STATE_KEY, value => this.CurrentProfile = value);
@@ -1223,6 +1506,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         reader.Restore(IS_PROCESSING_STATE_KEY, value => this.IsProcessing = value);
         reader.Restore(SELECTED_TOOL_IDS_STATE_KEY, value => this.SelectedToolIds = this.ToolRegistry.NormalizeSelection(value));
         reader.Restore(TRANSFERRED_RESTRICTIONS_STATE_KEY, value => this.transferredRestrictions = value);
+        reader.Restore(CUSTOM_CHAT_SYSTEM_PROMPT_STATE_KEY, value => this.customChatSystemPromptOfRun = value);
         this.RestoreCustomAssistantSessionState(reader);
     }
 

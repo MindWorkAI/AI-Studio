@@ -109,7 +109,7 @@ public partial class AssistantBatchProcessing
             ? T("The selected model cannot read images, so the image among the selected files will fail. All other files are processed as usual.")
             : string.Format(T("The selected model cannot read images, so the {0} images among the selected files will fail. All other files are processed as usual."), numImages);
 
-        await this.MessageBus.SendWarning(new(Icons.Material.Filled.ImageNotSupported, warning));
+        await this.MessageBus.SendWarning(new(AppIcons.IMAGE_NOT_SUPPORTED, warning));
     }
 
     /// <summary>
@@ -119,7 +119,7 @@ public partial class AssistantBatchProcessing
     {
         this.isProcessingBatch = true;
         var stopwatch = Stopwatch.StartNew();
-        var delayRange = this.GetEffectiveDelayRange();
+        var pauseRange = this.EffectivePauseRange;
         this.Logger.LogInformation(
             "Batch processing started. InputDirectory='{InputDirectory}', OutputDirectory='{OutputDirectory}', TotalFiles={TotalFiles}, RestoredFiles={RestoredFiles}, Model='{Model}', MinimumDelaySeconds={MinimumDelaySeconds}, MaximumDelaySeconds={MaximumDelaySeconds}.",
             this.inputDirectory,
@@ -127,8 +127,8 @@ public partial class AssistantBatchProcessing
             this.fileResults.Count,
             this.fileResults.Count(fileResult => fileResult.Status is BatchProcessingFileStatus.DONE),
             this.ProviderSettings.Model,
-            delayRange.Minimum,
-            delayRange.Maximum);
+            pauseRange.MinimumSeconds,
+            pauseRange.MaximumSeconds);
 
         // We use the cancellation token of the assistant base class, which
         // creates it before it calls us and disposes it after we returned.
@@ -166,7 +166,7 @@ public partial class AssistantBatchProcessing
 
                 var anotherFileIsWaiting = this.fileResults.Skip(index + 1).Any(nextFile => nextFile.Status is not BatchProcessingFileStatus.DONE);
                 if (anotherFileIsWaiting)
-                    await this.WaitBeforeNextFileAsync(delayRange.Minimum, delayRange.Maximum, token);
+                    await this.WaitBeforeNextFileAsync(pauseRange, token);
             }
         }
         finally
@@ -196,9 +196,9 @@ public partial class AssistantBatchProcessing
             if (failedFiles > 0)
             {
                 var failureMessage = failedFiles == 1
-                    ? T("The batch run finished, but one file could not be processed. See the progress table and log for details.")
-                    : string.Format(T("The batch run finished, but {0} files could not be processed. See the progress table and log for details."), failedFiles);
-                await this.MessageBus.SendError(new(Icons.Material.Filled.Error, failureMessage));
+                    ? TA("The batch run finished, but one file could not be processed. See the progress table and log for details.")
+                    : string.Format(TA("The batch run finished, but {0} files could not be processed. See the progress table and log for details."), failedFiles);
+                await this.MessageBus.SendError(new(AppIcons.ERROR, failureMessage));
             }
         }
     }

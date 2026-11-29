@@ -26,7 +26,7 @@
             @if (this.templateIdsWithMissingFile.Contains(context.Id))
             {
                 <MudTooltip Text="@T("The template file cannot be found.")">
-                    <MudIcon Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Size="Size.Small" Class="mr-1"/>
+                    <MudIcon Icon="@AppIcons.FILE_NOT_FOUND" Color="Color.Warning" Size="Size.Small" Class="mr-1"/>
                 </MudTooltip>
             }
             @context.FilePath
@@ -36,10 +36,10 @@
             {
                 <MudStack Row="true" Class="mb-2 mt-2" Wrap="Wrap.Wrap">
                     <MudTooltip Text="@T("This format template is managed by your organization.")">
-                        <MudIconButton Color="Color.Info" Icon="@Icons.Material.Filled.Business" Disabled="true"/>
+                        <MudIconButton Color="Color.Info" Icon="@AppIcons.ORGANIZATION" Disabled="true"/>
                     </MudTooltip>
                     <MudTooltip Text="@T("View")">
-                        <MudIconButton Color="Color.Info" Icon="@Icons.Material.Filled.Visibility" OnClick="@(() => this.ViewFormatTemplate(context))"/>
+                        <MudIconButton Color="Color.Info" Icon="@AppIcons.PREVIEW" OnClick="@(() => this.ViewFormatTemplate(context))"/>
                     </MudTooltip>
                 </MudStack>
             }
@@ -47,11 +47,11 @@
             {
                 <MudStack Row="true" Class="mb-2 mt-2" Wrap="Wrap.Wrap">
                     <MudTooltip Text="@T("Edit")">
-                        <MudIconButton Color="Color.Info" Icon="@Icons.Material.Filled.Edit" OnClick="@(() => this.EditFormatTemplate(context))"/>
+                        <MudIconButton Color="Color.Info" Icon="@AppIcons.EDIT" OnClick="@(() => this.EditFormatTemplate(context))"/>
                     </MudTooltip>
                     <AdminExportButton OnClick="@(() => this.ExportFormatTemplate(context))" />
                     <MudTooltip Text="@T("Delete")">
-                        <MudIconButton Color="Color.Error" Icon="@Icons.Material.Filled.Delete" OnClick="@(() => this.DeleteFormatTemplate(context))"/>
+                        <MudIconButton Color="Color.Error" Icon="@AppIcons.DELETE" OnClick="@(() => this.DeleteFormatTemplate(context))"/>
                     </MudTooltip>
                 </MudStack>
             }

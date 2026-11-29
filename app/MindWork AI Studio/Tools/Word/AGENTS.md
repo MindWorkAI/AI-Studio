@@ -8,9 +8,11 @@ templates of their format templates.
 
 ## How a document comes about
 
-1. `WordDocumentFile.CreateAsync` copies the template into the temporary folder with `TemplateCopy` from
-   `app/MindWork AI Studio/Tools/OpenXml/`, and streams the result into the target once it is complete.
-2. `WordDocumentWriter.Write` opens the copy with the Open XML SDK (`DocumentFormat.OpenXml`), turns a
+1. `WordDocumentFile.CreateAsync` writes a `PackageSkeleton` of the template, which holds only its XML, lets
+   the writer edit it, and has the skeleton write the document into a `StagedDocument`, with the pictures of
+   the template streamed through. `TargetFile` streams the document into the target once it is complete. All
+   three live in `app/MindWork AI Studio/Tools/OpenXml/` and serve every Office document AI Studio reads or writes.
+2. `WordDocumentWriter.Write` opens the skeleton with the Open XML SDK (`DocumentFormat.OpenXml`), turns a
    template (.dotx) into a document, and replaces the body: everything goes but a cover page with what
    follows it up to the text, and the properties of the last section, together with whatever only the
    body used. Before, `WordTemplatePages` reads what the pages keep, and `MergeSections` hands the last
@@ -63,11 +65,15 @@ numbers raised, rather than going to the foot of the page.
   of the answer. A heading brings its own space along.
 - **A body and a table cell end with a paragraph,** and two tables never follow each other directly,
   or Word joins them. `MarkdownWordConverter.EndWithParagraph` and the case for tables see to it.
-- **No copy of a file in memory.** Templates of organizations carry pictures and easily reach a hundred
-  megabytes. Let the writer edit a copy on disk; a `MemoryStream` with the whole file multiplies what
-  the Open XML SDK holds anyway.
+- **No copy of a file in memory, nor in the temporary folder of the system.** Templates of organizations
+  carry pictures and easily reach a hundred megabytes. The SDK saves a package it opened for editing in the
+  update mode of ZipArchive, which loads every entry behind the first changed one into memory, and it copies
+  a package it opens for reading only into the temporary folder of the system, which lives in memory on many
+  Linux systems. So the writer edits the `PackageSkeleton` of the template, never the template or a copy of
+  it, and a `MemoryStream` with the whole file is out of the question.
 - **Write only into the file the user chose.** Inside the Flatpak, the save dialog grants access to
-  exactly that file. `TemplateCopy` keeps this rule; use it rather than a `FileStream` of your own.
+  exactly that file. `StagedDocument` and `TargetFile` keep this rule; use them rather than a `FileStream`
+  of your own.
 - **The pages of the answer take the layout of the main section.** The main section holds the text of
   the template up to its last heading after the first page (`WordTemplatePages.MainSection`), i.e.,
   the layout of its chapters. Sections after it go with the sample text, e.g., pages of instructions

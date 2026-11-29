@@ -32,7 +32,7 @@ public static class FormatTemplateExtensions
         /// <remarks>
         /// An extension rather than a property of the record, which would end up in the stored settings.
         /// </remarks>
-        public string Icon => formatTemplate.IsEnterpriseConfiguration ? Icons.Material.Filled.Business : Icons.Material.Filled.Description;
+        public string Icon => formatTemplate.IsEnterpriseConfiguration ? AppIcons.ORGANIZATION : AppIcons.FORMAT_TEMPLATE;
 
         /// <summary>
         /// The kind of the template and the extension of its file, as the list of the templates shows

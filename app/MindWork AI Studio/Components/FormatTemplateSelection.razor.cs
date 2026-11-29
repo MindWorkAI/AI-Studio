@@ -36,7 +36,7 @@ public partial class FormatTemplateSelection : MSGComponentBase
     public string Label { get; set; } = string.Empty;
 
     [Parameter]
-    public string Icon { get; set; } = Icons.Material.Filled.Description;
+    public string Icon { get; set; } = AppIcons.FORMAT_TEMPLATE;
 
     [Parameter]
     public Func<string, string?> Validation { get; set; } = _ => null;
@@ -95,9 +95,9 @@ public partial class FormatTemplateSelection : MSGComponentBase
     private string IconOf(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath))
-            return Icons.Material.Filled.LayersClear;
+            return AppIcons.NO_TEMPLATE;
 
-        return this.SettingsManager.ConfigurationData.FormatTemplates.Serving(this.Kind).FirstOrDefault(formatTemplate => formatTemplate.FilePath == filePath)?.Icon ?? Icons.Material.Filled.Description;
+        return this.SettingsManager.ConfigurationData.FormatTemplates.Serving(this.Kind).FirstOrDefault(formatTemplate => formatTemplate.FilePath == filePath)?.Icon ?? AppIcons.FORMAT_TEMPLATE;
     }
 
     private Task OpenSettingsDialog() => SettingsDialogFormatTemplates.ShowAsync(this.DialogService);

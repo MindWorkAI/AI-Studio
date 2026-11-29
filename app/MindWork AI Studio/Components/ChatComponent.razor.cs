@@ -1,6 +1,9 @@
 using System.Globalization;
 
+using AIStudio.AIOperations;
+using AIStudio.AIOperations.ConversationSummary;
 using AIStudio.Chat;
+using AIStudio.Chat.Compression;
 using AIStudio.Dialogs;
 using AIStudio.Provider;
 using AIStudio.Settings;
@@ -10,6 +13,7 @@ using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
+using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.Services;
 
@@ -74,6 +78,9 @@ public partial class ChatComponent : MSGComponentBase
 
     [Inject]
     private ConversationTokenCounter ConversationTokenCounter { get; init; } = null!;
+
+    [Inject]
+    private ChatCompressionService CompressionService { get; init; } = null!;
     
     [Inject]
     private IJSRuntime JsRuntime { get; init; } = null!;
@@ -102,6 +109,18 @@ public partial class ChatComponent : MSGComponentBase
     private Profile currentProfile = Profile.NO_PROFILE;
     private ChatTemplate currentChatTemplate = ChatTemplate.NO_CHAT_TEMPLATE;
     private bool hasUnsavedChanges;
+
+    /// <summary>
+    /// Whether the open chat is being compressed right now, see CompressCurrentChatAsync.
+    /// </summary>
+    /// <remarks>
+    /// From the moment the user confirmed the summary until the new chat is open, or until the summary
+    /// took the place of the earlier messages, nothing may be sent: a message sent meanwhile would go
+    /// into the chat being left, and its answer would be written there while the user already looks
+    /// at the new chat, or it would be summarized away.
+    /// </remarks>
+    private bool isCompressing;
+
     private bool mustScrollToBottomAfterRender;
     private InnerScrolling scrollingArea = null!;
     private byte scrollRenderCountdown;
@@ -257,7 +276,7 @@ public partial class ChatComponent : MSGComponentBase
                 budget = string.Format(this.T("{0}, of which approx. {1} from tools"), budget, TokenAmount.Format(this.conversationTokens.ToolTokens, this.currentCulture));
 
             if (this.conversationTokens.DraftTokens > 0)
-                budget = string.Format(this.T("{0}, plus approx. {1} for your message"), budget, TokenAmount.Format(this.conversationTokens.DraftTokens, this.currentCulture));
+                budget = string.Format(this.TA("{0}, plus approx. {1} for your message"), budget, TokenAmount.Format(this.conversationTokens.DraftTokens, this.currentCulture));
 
             //
             // The pictures of the whole conversation, not of the message being written: every one
@@ -284,7 +303,7 @@ public partial class ChatComponent : MSGComponentBase
         this.currentCulture = CommonTools.DeriveActiveCultureOrInvariant(activeLanguagePlugin.IETFTag);
     }
 
-    private MediaImportOwner CurrentMediaImportOwner => MediaImportOwner.ForChat(this.ChatThread?.ChatId ?? this.draftMediaOwnerId);
+    private ImportOwner CurrentImportOwner => ImportOwner.ForChat(this.ChatThread?.ChatId ?? this.draftMediaOwnerId);
 
     // Unfortunately, we need the input field reference to blur the focus away. Without
     // this, we cannot clear the input field.
@@ -386,11 +405,12 @@ public partial class ChatComponent : MSGComponentBase
             this.ApplyToolSelectionOfLoadedChat();
 
             //
-            // Apply the chat template of the incoming chat to the composer. Like everywhere else,
-            // a draft the user typed themselves wins: we must not discard it just because someone
-            // started a preconfigured chat in the meantime.
+            // Apply the chat template of the incoming chat to the composer, which replaces what the
+            // chat template preselected for new chats put there: a chat from an assistant uses none.
+            // Like everywhere else, a draft the user typed themselves wins: we must not discard it
+            // just because someone started a preconfigured chat in the meantime.
             //
-            if (deferredRequest.ApplySelectedChatTemplateToComposer && !this.ComposerState.HasUserDraft)
+            if (!this.ComposerState.HasUserDraft)
                 this.ComposerState.ApplyTemplate(this.SettingsManager.GetChatTemplateById(this.ChatThread.SelectedChatTemplate));
 
             // That draft is the message of the incoming chat now:
@@ -512,9 +532,9 @@ public partial class ChatComponent : MSGComponentBase
     }
 
     /// <summary>Refreshes send and attachment controls when the media import lane changes.</summary>
-    private void OnMediaImportStateChanged(MediaImportOwner owner)
+    private void OnMediaImportStateChanged(ImportOwner owner)
     {
-        if (owner == this.CurrentMediaImportOwner)
+        if (owner == this.CurrentImportOwner)
             this.InvokeAsync(async () =>
             {
                 await this.ConsumeMediaOutcomeAsync();
@@ -525,29 +545,29 @@ public partial class ChatComponent : MSGComponentBase
     /// <summary>Consumes a terminal media notification when its chat is visible.</summary>
     private async Task ConsumeMediaOutcomeAsync()
     {
-        var outcome = this.MediaTranscriptionService.TryConsumeOutcome(this.CurrentMediaImportOwner);
+        var outcome = this.MediaTranscriptionService.TryConsumeOutcome(this.CurrentImportOwner);
         if (outcome is null)
             return;
 
         if (outcome.Failures.Count > 0)
         {
-            var message = string.Join(Environment.NewLine, outcome.Failures.Select(failure => $"{failure.FileName}: {failure.UserMessage}"));
-            await this.MessageBus.SendError(new(Icons.Material.Filled.VoiceChat, message));
+            var message = string.Join('\n',outcome.Failures.Select(failure => $"{failure.FileName}: {failure.UserMessage}"));
+            await this.MessageBus.SendError(new(AppIcons.VOICE_TRANSCRIPTION, message));
         }
         else if (outcome.Status is MediaImportStatus.FAILED)
         {
-            await this.MessageBus.SendError(new(Icons.Material.Filled.VoiceChat, this.T("The media file could not be transcribed.")));
+            await this.MessageBus.SendError(new(AppIcons.VOICE_TRANSCRIPTION, this.T("The media file could not be transcribed.")));
         }
 
         if (outcome.Warnings.Count > 0)
         {
-            var message = string.Join(Environment.NewLine, outcome.Warnings.Select(warning => $"{warning.FileName}: {warning.UserMessage}"));
-            await this.MessageBus.SendWarning(new(Icons.Material.Filled.VoiceChat, message));
+            var message = string.Join('\n',outcome.Warnings.Select(warning => $"{warning.FileName}: {warning.UserMessage}"));
+            await this.MessageBus.SendWarning(new(AppIcons.VOICE_TRANSCRIPTION, message));
         }
 
         if (outcome.Status is MediaImportStatus.CANCELLED)
         {
-            await this.MessageBus.SendWarning(new(Icons.Material.Filled.VoiceChat, this.T("The media transcription was canceled.")));
+            await this.MessageBus.SendWarning(new(AppIcons.VOICE_TRANSCRIPTION, this.T("The media transcription was canceled.")));
         }
     }
 
@@ -788,22 +808,100 @@ public partial class ChatComponent : MSGComponentBase
 
     private bool IsCurrentChatStreaming => this.ChatThread is not null && this.AIJobService.IsChatGenerationActive(this.ChatThread.ChatId);
     
-    private string ProviderPlaceholder => this.IsProviderSelected ? T("Type your input here...") : T("Select a provider first");
+    private string ProviderPlaceholder => this.IsProviderSelected ? TA("Type your input here...") : TA("Select a provider first");
 
     private string InputLabel
     {
         get
         {
             if (this.IsProviderSelected)
-                return string.Format(T("Your Prompt (use selected instance '{0}', provider '{1}')"), this.Provider.InstanceName, this.Provider.UsedLLMProvider.Name);
+                return string.Format(TA("Your Prompt (use selected instance '{0}', provider '{1}')"), this.Provider.InstanceName, this.Provider.UsedLLMProvider.Name);
             
-            return this.T("Select a provider first");
+            return this.TA("Select a provider first");
         }
     }
 
     private bool CanThreadBeSaved => this.ChatThread is not null && this.ChatThread.Blocks.Any(b => !b.HideFromUser);
 
-    private bool CanThreadBeCopied => this.CanThreadBeSaved && !this.IsCurrentChatStreaming && !this.MediaTranscriptionService.IsBusy(this.CurrentMediaImportOwner);
+    private bool CanThreadBeCopied => this.CanThreadBeSaved && !this.IsCurrentChatStreaming && !this.MediaTranscriptionService.IsBusy(this.CurrentImportOwner);
+
+    /// <summary>
+    /// Whether the open chat can be compressed into a new chat.
+    /// </summary>
+    /// <remarks>
+    /// Compressing copies the chat, so whatever stops a copy stops it as well. Without workspaces, it
+    /// replaces the earlier messages instead, see ContextWindowFullHandling.TargetFor. Beyond that, the
+    /// conversation continues with the selected provider, so it has to be one the chat allows; some
+    /// model has to be large enough for the summary, see IsWindowTooSmallForCompression; and the chat
+    /// needs a finished answer of the AI, which compressing keeps word for word.
+    /// </remarks>
+    private bool CanThreadBeCompressed => this.AllowsCompression
+                                          && !this.IsWindowTooSmallForCompression
+                                          && ChatCompressionPlan.HasFinishedAnswer(this.ChatThread!);
+
+    /// <summary>
+    /// Whether this chat may be compressed at all, whatever its length and the model; see CanThreadBeCompressed.
+    /// </summary>
+    /// <remarks>
+    /// The notice before sending asks the rest, so that it can say why compressing would not help, see
+    /// ChatCompressionService.OfferBeforeSendingAsync.
+    /// </remarks>
+    private bool AllowsCompression => this.CanThreadBeCopied
+                                      && !this.isCompressing
+                                      && this.IsProviderSelected
+                                      && this.ChatThread.IsLLMProviderAllowed(this.Provider);
+
+    /// <summary>
+    /// Whether no model is large enough to write the summary of this chat, see ConversationSummaryBudget.MIN_CONTEXT_WINDOW.
+    /// </summary>
+    /// <remarks>
+    /// The model picked for compressing may write it for a chat whose own model is too small, see
+    /// ChatCompressionService.ChooseWriter. Other reasons why no model may write it rule out the chat itself
+    /// already, see AllowsCompression.
+    /// </remarks>
+    private bool IsWindowTooSmallForCompression => this.IsProviderSelected
+                                                   && this.ChatThread is { } chat
+                                                   && this.CompressionService.ChooseWriter(chat, this.Provider) is { HasProvider: false, FallbackIssue: AIOperationProviderIssue.CONTEXT_WINDOW_TOO_SMALL };
+
+    /// <summary>
+    /// What the compress button says it does, or why it is switched off for the selected model.
+    /// </summary>
+    /// <remarks>
+    /// The minimum is a limit, so it is written out in full: the short form of the token count would round it.
+    /// </remarks>
+    private string CompressTooltip
+    {
+        get
+        {
+            if (this.IsWindowTooSmallForCompression)
+                return string.Format(T("Compressing a chat needs a model with a context window of at least {0} tokens."), ConversationSummaryBudget.MIN_CONTEXT_WINDOW.ToString("N0", this.currentCulture));
+
+            return this.AreWorkspacesDisabled
+                ? T("Compress this chat: its summary takes the place of the earlier messages.")
+                : T("Compress this chat & switch to a new chat with its summary.");
+        }
+    }
+
+    /// <summary>
+    /// Whether the user switched off the workspaces, so that chats are never stored.
+    /// </summary>
+    private bool AreWorkspacesDisabled => this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.DISABLE_WORKSPACES;
+
+    /// <summary>
+    /// Compresses the chat when the user clicks its button.
+    /// </summary>
+    /// <remarks>
+    /// The button continues in a new chat, as compressing after asking does, see ContextWindowFullHandling.TargetFor;
+    /// without workspaces, it replaces the earlier messages.
+    /// </remarks>
+    private Task CompressFromButtonAsync() => this.CompressCurrentChatAsync(ContextWindowFullHandling.TargetFor(ContextWindowFullBehavior.ASK, this.AreWorkspacesDisabled), startsAutomatically: false);
+
+    /// <summary>
+    /// How many blocks the example conversation of the chat template of the given chat holds, see ChatCompressionPlan.Of.
+    /// </summary>
+    /// <param name="chat">The chat.</param>
+    /// <returns>The number of blocks, 0 without a chat template.</returns>
+    private int ExampleConversationLengthOf(ChatThread chat) => this.SettingsManager.GetChatTemplateById(chat.SelectedChatTemplate).ExampleConversation.Count;
 
     /// <summary>
     /// Whether a chat template can be made from the open chat. While an answer is being written, the template would copy it unfinished.
@@ -827,12 +925,12 @@ public partial class ChatComponent : MSGComponentBase
     /// Not while an answer is being written, just like the text of the message, and not while the
     /// audio or video files of the chat are being transcribed.
     /// </remarks>
-    private bool CanAttachFiles => !this.IsCurrentChatStreaming && !this.MediaTranscriptionService.IsBusy(this.CurrentMediaImportOwner);
+    private bool CanAttachFiles => !this.IsCurrentChatStreaming && !this.MediaTranscriptionService.IsBusy(this.CurrentImportOwner);
 
     // The chat template locks the profile for good, an answer being written only until it is complete:
     private string ProfileDisabledText => this.currentChatTemplate.AllowProfileUsage
         ? T("Profile changes are locked while a response is running.")
-        : T("Profile usage is disabled according to your chat template settings.");
+        : TA("Profile usage is disabled according to your chat template settings.");
 
     /// <summary>
     /// Whether the open chat can move into a workspace, which is exactly when the workspace tree offers it.
@@ -846,25 +944,30 @@ public partial class ChatComponent : MSGComponentBase
     /// </remarks>
     private bool CanThreadBeMoved => this.ChatThread is not null
                                      && !this.IsCurrentChatStreaming
-                                     && !this.MediaTranscriptionService.IsBusy(this.CurrentMediaImportOwner)
+                                     && !this.MediaTranscriptionService.IsBusy(this.CurrentImportOwner)
                                      && WorkspaceBehaviour.IsChatExisting(new LoadChat(this.ChatThread.WorkspaceId, this.ChatThread.ChatId));
+
+    private bool HasSentFileAttachments => this.ChatThread?.HasSentFileAttachments() ?? false;
+
+    /// <summary>
+    /// Shows the files of all sent messages, each version of a file once, see ChatThread.CollectSentFileAttachments.
+    /// </summary>
+    /// <remarks>
+    /// Without removing: the overview gathers several messages, and a removal could not tell which one it belongs to.
+    /// </remarks>
+    private async Task ShowSentFileAttachments()
+    {
+        if (this.ChatThread is null)
+            return;
+
+        await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.ChatThread.CollectSentFileAttachments(), canRemove: false);
+    }
 
     private string TooltipAddChatToWorkspace => string.Format(T("Start new chat in workspace '{0}'"), this.currentWorkspaceName);
 
     private string UserInputStyle => this.SettingsManager.ConfigurationData.Confidence.ShowProviderConfidence ? this.Provider.UsedLLMProvider.GetConfidence(this.SettingsManager).SetColorStyle(this.SettingsManager) : string.Empty;
 
     private string UserInputClass => $"{(this.SettingsManager.ConfigurationData.Confidence.ShowProviderConfidence ? "confidence-border" : string.Empty)} {this.TokenBudgetClass}".Trim();
-
-    /// <summary>
-    /// How much of the model's context window the conversation already takes.
-    /// </summary>
-    /// <remarks>
-    /// Zero whenever nobody wrote the window down. There is then nothing to be full of, and a share
-    /// of an unknown total would be a number made up on the spot.
-    /// </remarks>
-    private double TokenBudgetFill => this.conversationTokens is { IsKnown: true, Window.IsKnown: true }
-        ? (double) this.conversationTokens.Tokens / this.conversationTokens.Window.DefaultTokens
-        : 0d;
 
     /// <summary>
     /// What the number under the input field is coloured with, if anything.
@@ -886,10 +989,12 @@ public partial class ChatComponent : MSGComponentBase
             // Too many pictures is the same kind of news as a full window: the request will be
             // refused, and for the same reason -- more was put in than the model takes.
             //
-            if (this.conversationTokens.TooManyImages || this.TokenBudgetFill >= 1d)
+            if (this.conversationTokens.TooManyImages || this.conversationTokens.FillShare >= 1d)
                 return "token-budget-exceeded";
 
-            return this.TokenBudgetFill >= WINDOW_NEARLY_FULL ? "token-budget-nearly-full" : string.Empty;
+            // The number warns before AI Studio asks, also when the user lets it ask early:
+            var nearlyFull = Math.Min(WINDOW_NEARLY_FULL, ChatCompressionOptions.Of(this.SettingsManager.ConfigurationData.ChatCompression).ShareToAsk);
+            return this.conversationTokens.FillShare >= nearlyFull ? "token-budget-nearly-full" : string.Empty;
         }
     }
     
@@ -1001,7 +1106,7 @@ public partial class ChatComponent : MSGComponentBase
     /// <remarks>
     /// As with the tools, a template which carries no options says nothing and leaves the chat
     /// defaults in place. A template which carries them answers more than which sources to search:
-    /// whether data sources are used at all, and whether an agent picks them for each message.
+    /// whether data sources are used at all, and whether an AI operation picks them for each message.
     /// </remarks>
     private DataSourceOptions GetAutomaticDataSourceOptions() =>
         this.currentChatTemplate.DataSourceOptions?.CreateCopy() ?? this.SettingsManager.ConfigurationData.Chat.PreselectedDataSourceOptions.CreateCopy();
@@ -1167,13 +1272,9 @@ public partial class ChatComponent : MSGComponentBase
         }
         else
         {
-            this.currentProfile = string.IsNullOrWhiteSpace(this.ChatThread.SelectedProfile)
-                ? this.SettingsManager.GetProfileById(this.currentProfile.Id)
-                : this.SettingsManager.GetProfileById(this.ChatThread.SelectedProfile);
-
-            this.currentChatTemplate = string.IsNullOrWhiteSpace(this.ChatThread.SelectedChatTemplate)
-                ? this.SettingsManager.GetChatTemplateById(this.currentChatTemplate.Id)
-                : this.SettingsManager.GetChatTemplateById(this.ChatThread.SelectedChatTemplate);
+            // What the thread selected, read as the thread reads it, so that an empty selection is none:
+            this.currentProfile = this.SettingsManager.GetProfileById(this.ChatThread.SelectedProfile);
+            this.currentChatTemplate = this.SettingsManager.GetChatTemplateById(this.ChatThread.SelectedChatTemplate);
         }
 
         if (!this.ComposerState.HasUserDraft && previousChatTemplate != this.currentChatTemplate)
@@ -1182,7 +1283,7 @@ public partial class ChatComponent : MSGComponentBase
         await this.ApplyUpdatedAutomaticDataSourceOptionsAfterConfigurationChange();
     }
 
-    private IReadOnlyList<DataSourceAgentSelected> GetAgentSelectedDataSources()
+    private IReadOnlyList<DataSourceAISelected> GetAISelectedDataSources()
     {
         if (this.ChatThread is null)
             return [];
@@ -1235,9 +1336,9 @@ public partial class ChatComponent : MSGComponentBase
         if (!this.IsProviderSelected)
             return true;
         
-        if(this.IsCurrentChatStreaming)
+        if(this.IsCurrentChatStreaming || this.isCompressing)
             return true;
-        
+
         if(!this.ChatThread.IsLLMProviderAllowed(this.Provider))
             return true;
         
@@ -1251,27 +1352,10 @@ public partial class ChatComponent : MSGComponentBase
         
         this.hasUnsavedChanges = true;
         this.ComposerState.MarkUserDraft();
-        var key = keyEvent.Code.ToLowerInvariant();
-        
-        // Was the enter key (either enter or numpad enter) pressed?
-        var isEnter = key is "enter" or "numpadenter";
-        
-        // Was a modifier key pressed as well?
-        var isModifier = keyEvent.AltKey || keyEvent.CtrlKey || keyEvent.MetaKey || keyEvent.ShiftKey;
 
         // Depending on the user's settings, might react to shortcuts:
-        switch (this.SettingsManager.ConfigurationData.Chat.ShortcutSendBehavior)
-        {
-            case SendBehavior.ENTER_IS_SENDING:
-                if (!isModifier && isEnter)
-                    await this.SendMessage();
-                break;
-            
-            case SendBehavior.MODIFER_ENTER_IS_SENDING:
-                if (isEnter && isModifier)
-                    await this.SendMessage();
-                break;
-        }
+        if (this.SettingsManager.ConfigurationData.Chat.ShortcutSendBehavior.IsSendShortcut(keyEvent))
+            await this.SendMessage();
     }
 
     private async Task ApplyMarkdownFormat(string formatType)
@@ -1418,7 +1502,7 @@ public partial class ChatComponent : MSGComponentBase
             this.ComposerState.Clear();
             chat.WorkspaceId = await this.ResolveWorkspaceOfFirstThreadAsync();
         }
-        else if (unstoredChatBeingLeft is not null && (!unstoredChatBeingLeft.Draft.IsEmpty || this.MediaTranscriptionService.IsBusy(MediaImportOwner.ForChat(unstoredChatBeingLeft.ChatId))))
+        else if (unstoredChatBeingLeft is not null && (!unstoredChatBeingLeft.Draft.IsEmpty || this.MediaTranscriptionService.IsBusy(ImportOwner.ForChat(unstoredChatBeingLeft.ChatId))))
         {
             // Deleting the workspace took the chat along. Storing it would bring the workspace back, as an unnamed one:
             if (!WorkspaceBehaviour.IsWorkspaceExisting(unstoredChatBeingLeft.WorkspaceId))
@@ -1638,10 +1722,10 @@ public partial class ChatComponent : MSGComponentBase
         // the AI job service would turn a second answer down only after the chat got its message and
         // an empty answer, which then stays.
         //
-        if (this.IsCurrentChatStreaming)
+        if (this.IsCurrentChatStreaming || this.isCompressing)
             return;
 
-        if (this.MediaTranscriptionService.IsBusy(this.CurrentMediaImportOwner))
+        if (this.MediaTranscriptionService.IsBusy(this.CurrentImportOwner))
             return;
 
         await this.RefreshProviderSelectionFromConfigurationAsync();
@@ -1650,6 +1734,17 @@ public partial class ChatComponent : MSGComponentBase
             return;
         
         if(!this.ChatThread.IsLLMProviderAllowed(this.Provider))
+            return;
+
+        //
+        // Not when an answer is only generated again: no new message is sent then, and what the
+        // user is writing stays in the composer.
+        //
+        if (!reuseLastUserPrompt && !await this.ConfirmContextWindowAsync())
+            return;
+
+        // The notice may have waited for the user, while another message was sent or the chat was compressed:
+        if (this.IsCurrentChatStreaming || this.isCompressing)
             return;
 
         this.RefreshCurrentProfileAndChatTemplate();
@@ -1775,7 +1870,7 @@ public partial class ChatComponent : MSGComponentBase
         this.ChatThread!.RuntimeComponent = Tools.Components.CHAT;
         this.ChatThread.RuntimeAssistantName = string.Empty;
         this.ChatThread.SelectedToolIds = [..this.selectedToolIds];
-        this.ChatThread.RuntimeSelectedToolIds = this.ToolRegistry.FilterToolIdsForProvider(this.Provider, this.selectedToolIds, this.ChatThread.RequiredOutboundDataRestriction.Restriction);
+        this.ChatThread.RuntimeSelectedToolIds = this.GetSelectedToolIdsForRequest(this.ChatThread);
 
         // From here on, the AI job stores the chat, while chats are stored automatically:
         this.unstoredChat = null;
@@ -1931,7 +2026,7 @@ public partial class ChatComponent : MSGComponentBase
         {
             var dialogParameters = new DialogParameters<ConfirmDialog>
             {
-                { x => x.Message, T("Are you sure you want to start a new chat? All unsaved changes will be lost.") },
+                { x => x.Message, TA("Are you sure you want to start a new chat? All unsaved changes will be lost.") },
             };
         
             var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Start New Chat"), dialogParameters, DialogOptions.FULLSCREEN);
@@ -2088,7 +2183,7 @@ public partial class ChatComponent : MSGComponentBase
         
         var dialogParameters = new DialogParameters<WorkspaceSelectionDialog>
         {
-            { x => x.Message, T("Please select the workspace where you want to move the chat to.") },
+            { x => x.Message, TA("Please select the workspace where you want to move the chat to.") },
             { x => x.SelectedWorkspace, this.ChatThread?.WorkspaceId ?? Guid.Empty },
             { x => x.ConfirmText, T("Move chat") },
         };
@@ -2188,6 +2283,291 @@ public partial class ChatComponent : MSGComponentBase
         await this.ChatThreadChanged.InvokeAsync(this.ChatThread);
     }
 
+    /// <summary>
+    /// Compresses the open chat: the AI summarizes it, and the conversation continues in a new chat, or the summary
+    /// takes the place of the earlier messages.
+    /// </summary>
+    /// <remarks>
+    /// The dialog writes the summary, see ChatCompressionDialog; where the conversation goes on is up to the caller,
+    /// see ContextWindowFullHandling.TargetFor. The summary passes the prompt injection filter before it becomes a
+    /// message, since a model reads it again, and the conversation continues with the provider of this chat, also
+    /// when another model wrote the summary.<br/><br/>
+    ///
+    /// Once the user confirmed the summary, or the summary started without asking, nothing can be sent until the
+    /// chat is compressed, see isCompressing.
+    /// </remarks>
+    /// <param name="target">Where the conversation goes on.</param>
+    /// <param name="startsAutomatically">Whether the summary starts without asking, since the settings say so, see ChatCompressionDialog.StartsAutomatically.</param>
+    /// <returns>True when the chat was compressed.</returns>
+    private async Task<bool> CompressCurrentChatAsync(ChatCompressionTarget target, bool startsAutomatically)
+    {
+        if (this.ChatThread is not { } sourceChat || !this.CanThreadBeCompressed)
+            return false;
+
+        // The new chat takes the message being written along, so the draft has to say what the user wrote:
+        var continuesInNewChat = target is ChatCompressionTarget.NEW_CHAT;
+        if (continuesInNewChat && this.ComposerState.HasUserDraft)
+            this.MirrorComposerIntoDraft(sourceChat);
+
+        // In the same chat, the message being written stays in the field, so a last message without an answer is summarized:
+        var exampleConversationLength = this.ExampleConversationLengthOf(sourceChat);
+        var plan = ChatCompressionPlan.Of(sourceChat, exampleConversationLength, continuesInNewChat && sourceChat.Draft.IsEmpty);
+        if (plan is null)
+        {
+            await this.MessageBus.SendWarning(new(AppIcons.COMPRESS_CHAT, TA("There is nothing to summarize yet before your last message and the last answer of the AI.")));
+            return false;
+        }
+
+        var provider = this.Provider;
+        var sourceName = ChatCompression.NameOf(sourceChat.Name);
+        var blockCount = sourceChat.Blocks.Count;
+        var storesChatFirst = continuesInNewChat && (this.hasUnsavedChanges || !WorkspaceBehaviour.IsChatExisting(new(sourceChat.WorkspaceId, sourceChat.ChatId)));
+        var dialogParameters = new DialogParameters<ChatCompressionDialog>
+        {
+            { x => x.SourceChat, sourceChat },
+            { x => x.Plan, plan },
+            { x => x.ChatProvider, provider },
+            { x => x.Target, target },
+            { x => x.SuggestedName, ChatCompression.NameOfContinuation(sourceChat.Name) },
+            { x => x.StoresChatFirst, storesChatFirst },
+            { x => x.StartsAutomatically, startsAutomatically },
+        };
+
+        var dialogReference = await this.DialogService.ShowAsync<ChatCompressionDialog>(T("Compress Chat"), dialogParameters, DialogOptions.BLOCKING_FULLSCREEN);
+        var dialogResult = await dialogReference.Result;
+        if (dialogResult is null || dialogResult.Canceled || dialogResult.Data is not ChatCompressionDialogResult result)
+            return false;
+
+        // Nothing may continue a chat which is no longer the open one:
+        if (this.ChatThread?.ChatId != sourceChat.ChatId || this.IsCurrentChatStreaming || this.isCompressing)
+            return false;
+
+        // Replacing the earlier messages needs the very messages which were summarized:
+        if (!continuesInNewChat && (!ReferenceEquals(this.ChatThread, sourceChat) || sourceChat.Blocks.Count != blockCount))
+        {
+            await this.MessageBus.SendWarning(new(AppIcons.COMPRESS_CHAT, TA("This chat changed while the AI wrote its summary, so AI Studio did not compress it. Please try again.")));
+            return false;
+        }
+
+        this.isCompressing = true;
+        this.StateHasChanged();
+        try
+        {
+            return continuesInNewChat
+                ? await this.ContinueInNewChatAsync(sourceChat, exampleConversationLength, sourceName, result, provider, storesChatFirst)
+                : await this.ReplaceEarlierMessagesAsync(sourceChat, exampleConversationLength, sourceName, result.Summary, provider);
+        }
+        finally
+        {
+            this.isCompressing = false;
+            this.StateHasChanged();
+        }
+    }
+
+    /// <summary>
+    /// Continues the conversation of a compressed chat in a new chat, which opens in its place.
+    /// </summary>
+    /// <remarks>
+    /// The compressed chat stays as it is, so the whole conversation remains available. It is stored first when it
+    /// has unsaved changes or was never stored at all, e.g., a chat an assistant started while chats are stored by
+    /// hand: the conversation would be gone once the new chat opens otherwise. The dialog says so beforehand, and when
+    /// storing fails, nothing is compressed.<br/><br/>
+    ///
+    /// The new chat is a copy of this one whose messages give way to the summary and the last exchange, see
+    /// ChatCompression.TurnIntoContinuation. It thus keeps the workspace, the profile, the chat template, the tools,
+    /// the data sources, and the restrictions of this chat.<br/><br/>
+    ///
+    /// The message the user is writing goes into the new chat, as with a copy. So does a last message which never got
+    /// an answer, when the user writes nothing, see ChatCompressionPlan. The predefined message of a chat template is
+    /// no message of the user and stays behind.
+    /// </remarks>
+    /// <param name="sourceChat">The compressed chat, which is the open one.</param>
+    /// <param name="exampleConversationLength">How many blocks the example conversation of the chat template holds.</param>
+    /// <param name="sourceName">The name of the compressed chat, as the summary calls it.</param>
+    /// <param name="result">What the dialog returned: the name of the new chat and the summary.</param>
+    /// <param name="provider">The provider of the chat, which the new chat continues with.</param>
+    /// <param name="storesChatFirst">Whether the compressed chat is stored first.</param>
+    /// <returns>True when the new chat is open.</returns>
+    private async Task<bool> ContinueInNewChatAsync(ChatThread sourceChat, int exampleConversationLength, string sourceName, ChatCompressionDialogResult result, AIStudio.Settings.Provider provider, bool storesChatFirst)
+    {
+        if (storesChatFirst || this.hasUnsavedChanges)
+        {
+            await this.SaveThread();
+            if (!WorkspaceBehaviour.IsChatExisting(new(sourceChat.WorkspaceId, sourceChat.ChatId)))
+            {
+                await this.MessageBus.SendError(new(AppIcons.COMPRESS_CHAT, TA("This chat could not be saved, so AI Studio did not compress it. Please try again.")));
+                return false;
+            }
+        }
+
+        await this.FlushDraftAsync();
+
+        // A model reads the summary again in the new chat, so what the AI wrote passes the filter first:
+        var payload = await this.AssistantLaunchService.CreateTextPayloadAsync(result.Summary, writtenByModel: true, sourceChat.CaptureRestrictions(), sourceName);
+        var summaryMessage = ChatCompression.SummaryMessage(ChatCompressionTarget.NEW_CHAT, sourceName, payload.Text);
+        Action<ChatThread> turnIntoContinuation = copy => ChatCompression.TurnIntoContinuation(copy, exampleConversationLength, ChatCompressionTarget.NEW_CHAT, summaryMessage, payload.Restrictions, provider.Id);
+
+        ChatThread continuation;
+        try
+        {
+            continuation = this.Workspaces is null
+                ? await WorkspaceBehaviour.CopyChatAsync(sourceChat, result.Name, turnIntoContinuation)
+                : await this.Workspaces.CopyChatAsync(sourceChat, result.Name, turnIntoContinuation);
+        }
+        catch (Exception e)
+        {
+            this.Logger.LogError(e, $"The compressed chat '{sourceChat.ChatId}' could not be continued in a new chat.");
+            await this.MessageBus.SendError(new(AppIcons.COMPRESS_CHAT, T("The new chat could not be created. This chat stays as it is.")));
+            return false;
+        }
+
+        this.ChatThread = continuation;
+        this.hasUnsavedChanges = false;
+
+        // The new chat is on the disk already, and the message being written moved into it:
+        this.unstoredChat = null;
+        this.ComposerState.Clear();
+        this.ComposerState.RestoreFromDraft(continuation.Draft);
+
+        await this.SyncForegroundChatAsync();
+        this.MarkCurrentChatAsLoadedParameter();
+        await this.SyncWorkspaceHeaderWithChatThreadAsync();
+        await this.ChatThreadChanged.InvokeAsync(this.ChatThread);
+
+        // The new chat forgot which data sources an AI operation picked for the last request of the old one:
+        this.dataSourceSelectionComponent?.ChangeOptionWithoutSaving(continuation.DataSourceOptions, continuation.AISelectedDataSources);
+        this.tokenTracker?.Nudge();
+        return true;
+    }
+
+    /// <summary>
+    /// Lets the summary take the place of the earlier messages of the open chat.
+    /// </summary>
+    /// <remarks>
+    /// For a user who chose to compress in place, and for chats without workspaces, which are never stored and thus
+    /// have no new chat to switch to. The chat changes itself, so everything which refers to it stays valid; the last
+    /// message of the user and the last answer of the AI stay as they are, and the message being written stays in the
+    /// field, see ChatCompression.TurnIntoContinuation.<br/><br/>
+    ///
+    /// A chat which is stored, automatically or by hand, is stored again right away, since the dialog said that AI
+    /// Studio does not keep the earlier messages. Only then are the transcripts of the summarized messages deleted:
+    /// the stored chat must never refer to a deleted file. A chat which was never stored keeps its unsaved changes.
+    /// </remarks>
+    /// <param name="chat">The open chat.</param>
+    /// <param name="exampleConversationLength">How many blocks the example conversation of the chat template holds.</param>
+    /// <param name="sourceName">The name of the chat, as the summary calls it.</param>
+    /// <param name="summary">The summary the AI wrote.</param>
+    /// <param name="provider">The provider of the chat, which the conversation continues with.</param>
+    /// <returns>True when the summary took the place of the earlier messages.</returns>
+    private async Task<bool> ReplaceEarlierMessagesAsync(ChatThread chat, int exampleConversationLength, string sourceName, string summary, AIStudio.Settings.Provider provider)
+    {
+        // A model reads the summary again, so what the AI wrote passes the filter first:
+        var payload = await this.AssistantLaunchService.CreateTextPayloadAsync(summary, writtenByModel: true, chat.CaptureRestrictions(), sourceName);
+        var summaryMessage = ChatCompression.SummaryMessage(ChatCompressionTarget.SAME_CHAT, sourceName, payload.Text);
+
+        var formerTranscripts = chat.ManagedTranscripts();
+        ChatCompression.TurnIntoContinuation(chat, exampleConversationLength, ChatCompressionTarget.SAME_CHAT, summaryMessage, payload.Restrictions, provider.Id);
+
+        var storageBehavior = this.SettingsManager.ConfigurationData.Workspace.StorageBehavior;
+        var isStored = storageBehavior is not WorkspaceStorageBehavior.DISABLE_WORKSPACES && WorkspaceBehaviour.IsChatExisting(new(chat.WorkspaceId, chat.ChatId));
+        if (storageBehavior is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY || isStored)
+        {
+            await this.SaveThread();
+            this.hasUnsavedChanges = false;
+        }
+        else if (storageBehavior is not WorkspaceStorageBehavior.DISABLE_WORKSPACES)
+            this.hasUnsavedChanges = true;
+
+        chat.DeleteTranscriptsNoLongerReferenced(formerTranscripts);
+        await this.ChatThreadChanged.InvokeAsync(chat);
+
+        // The chat forgot which data sources an AI operation picked for its last request:
+        this.dataSourceSelectionComponent?.ChangeOptionWithoutSaving(chat.DataSourceOptions, chat.AISelectedDataSources);
+        this.tokenTracker?.Nudge();
+        return true;
+    }
+
+    /// <summary>
+    /// Asks the user what to do when the message about to be sent fills the context window of the
+    /// model, or no longer fits into it.
+    /// </summary>
+    /// <remarks>
+    /// Judged by the token count under the input field, the very number the user sees, so no request
+    /// is made for it. That count does not cover images, and it knows no window where nobody wrote
+    /// one down, e.g., for many self-hosted models; the notice then stays away, just as the number
+    /// keeps its colour, see ConversationTokens.AsksBeforeSending.<br/><br/>
+    ///
+    /// Compressing is offered only where this chat allows it, see AllowsCompression, and where it
+    /// makes enough room; otherwise, the notice says why it would not help, see
+    /// ChatCompressionService.OfferBeforeSendingAsync. The message being written goes along into the
+    /// new chat unchanged, or stays in the field when the chat is compressed in place, and the user
+    /// sends it afterward, see CompressCurrentChatAsync.<br/><br/>
+    ///
+    /// The settings may say to send without asking or to compress without asking, see
+    /// ContextWindowFullHandling.Decide. Compressing without asking counts the conversation again
+    /// afterward, checks once more that the chat allows its provider, since the summary may bring
+    /// restrictions along, and decides once more without compressing again. Then the message goes
+    /// out, in the new chat or in the same one.
+    /// </remarks>
+    /// <param name="mayCompressAutomatically">False when the chat was compressed for this message already.</param>
+    /// <returns>True when the message is to be sent.</returns>
+    private async Task<bool> ConfirmContextWindowAsync(bool mayCompressAutomatically = true)
+    {
+        var options = ChatCompressionOptions.Of(this.SettingsManager.ConfigurationData.ChatCompression);
+        if (!this.conversationTokens.AsksBeforeSending(options.ShareToAsk))
+            return true;
+
+        var target = ContextWindowFullHandling.TargetFor(options.WhenContextWindowFills, this.AreWorkspacesDisabled);
+        var offer = await this.OfferCompressionAsync(options);
+        switch (ContextWindowFullHandling.Decide(options.WhenContextWindowFills, offer, canSendAnyway: true, mayCompressAutomatically))
+        {
+            case ContextWindowFullAction.SEND:
+                return true;
+
+            case ContextWindowFullAction.COMPRESS:
+                //
+                // The user meant to send what is in the composer, so it goes along into the new chat,
+                // even the untouched message of a chat template, which compressing leaves behind otherwise:
+                //
+                this.ComposerState.MarkUserDraft();
+                if (!await this.CompressCurrentChatAsync(target, startsAutomatically: true))
+                    return false;
+
+                this.conversationTokens = await this.CountConversationAsync(CancellationToken.None);
+                if (!this.ChatThread.IsLLMProviderAllowed(this.Provider))
+                    return false;
+
+                return await this.ConfirmContextWindowAsync(mayCompressAutomatically: false);
+        }
+
+        switch (await ContextWindowFullDialog.ShowAsync(this.DialogService, this.conversationTokens, ContextWindowFullSubject.CHAT, offer, compressionTarget: target, recheckOffer: () => this.OfferCompressionAsync(ChatCompressionOptions.Of(this.SettingsManager.ConfigurationData.ChatCompression))))
+        {
+            case ContextWindowFullDecision.SEND_ANYWAY:
+                return true;
+
+            case ContextWindowFullDecision.COMPRESS:
+                // As above, what is in the composer goes along:
+                this.ComposerState.MarkUserDraft();
+                await this.CompressCurrentChatAsync(target, startsAutomatically: false);
+                return false;
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Decides whether the notice before sending offers to compress this chat, or why it would not help.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is offered where this chat does not allow compressing, see AllowsCompression.
+    /// </remarks>
+    /// <param name="options">The settings of compressing, read once for this decision.</param>
+    /// <returns>Whether compressing is offered, or why not.</returns>
+    private async Task<ChatCompressionOffer> OfferCompressionAsync(ChatCompressionOptions options) => this.AllowsCompression
+        ? await this.CompressionService.OfferBeforeSendingAsync(this.ChatThread!, this.ExampleConversationLengthOf(this.ChatThread!), this.Provider, this.conversationTokens, options)
+        : ChatCompressionOffer.NONE;
+
     private async Task LoadedChatChanged(bool notifyParent = true)
     {
         this.hasUnsavedChanges = false;
@@ -2273,13 +2653,16 @@ public partial class ChatComponent : MSGComponentBase
 
         await this.ProviderChanged.InvokeAsync(this.Provider);
 
-        // Try to select the profile:
-        if (!string.IsNullOrWhiteSpace(chatProfile))
+        //
+        // A chat shows the profile and the chat template its thread uses. The thread reads an empty
+        // selection as none (see ChatThread.BuildSystemPrompt), e.g., in a chat started from an
+        // assistant, so the chat must not keep those preselected for new chats instead:
+        //
+        if (this.ChatThread is not null)
+        {
             this.currentProfile = this.SettingsManager.GetProfileById(chatProfile);
-        
-        // Try to select the chat template:
-        if (!string.IsNullOrWhiteSpace(chatChatTemplate))
             this.currentChatTemplate = this.SettingsManager.GetChatTemplateById(chatChatTemplate);
+        }
     }
 
     private async Task ToggleWorkspaceOverlay()
@@ -2421,10 +2804,35 @@ public partial class ChatComponent : MSGComponentBase
     /// component reference, which is only set once the component has rendered.
     ///
     /// Called by the tracker, never directly. Whoever thinks something changed nudges it instead,
-    /// and it decides when the work is worth doing.
+    /// and it decides when the work is worth doing. Whoever needs the count right away, such as the
+    /// notice before sending after compressing, counts with CountConversationAsync.
     /// </remarks>
     /// <param name="token">Ends the count when the component goes away.</param>
     private async Task RecountTokensAsync(CancellationToken token)
+    {
+        var counted = await this.CountConversationAsync(token);
+        if (token.IsCancellationRequested)
+            return;
+
+        await this.InvokeAsync(() =>
+        {
+            if (counted == this.conversationTokens)
+                return;
+
+            this.conversationTokens = counted;
+            this.StateHasChanged();
+        });
+    }
+
+    /// <summary>
+    /// Counts what the next request would take out of the model's context window, see RecountTokensAsync.
+    /// </summary>
+    /// <remarks>
+    /// Unlike the tracker, which waits for a quiet moment, this counts right away.
+    /// </remarks>
+    /// <param name="token">Ends the count when nobody needs it anymore.</param>
+    /// <returns>What the conversation takes together with the message being written.</returns>
+    private async Task<ConversationTokens> CountConversationAsync(CancellationToken token)
     {
         var provider = AIStudio.Settings.Provider.NONE;
         var parts = ConversationParts.NOTHING;
@@ -2451,24 +2859,13 @@ public partial class ChatComponent : MSGComponentBase
             // of it would tell a person their window is empty while their first message is not.
             //
             var thread = this.ChatThread ?? this.NewChatThread(string.Empty, this.currentWorkspaceId);
-            var toolDefinitions = this.GetRunnableToolDefinitions(offersSemanticSearch);
+            var toolDefinitions = this.GetRunnableToolDefinitions(thread, offersSemanticSearch);
             provider = this.Provider;
             parts = ConversationParts.Of(thread, this.BuildSystemPromptFor(thread, toolDefinitions), this.UserInput, this.ComposerState.FileAttachments, provider.SupportsImageInput(), toolDefinitions);
             reported = thread.ReportedHistoryFor(provider.Model);
         });
 
-        var counted = await this.ConversationTokenCounter.CountAsync(provider, parts, reported, token);
-        if (token.IsCancellationRequested)
-            return;
-
-        await this.InvokeAsync(() =>
-        {
-            if (counted == this.conversationTokens)
-                return;
-
-            this.conversationTokens = counted;
-            this.StateHasChanged();
-        });
+        return await this.ConversationTokenCounter.CountAsync(provider, parts, reported, token);
     }
 
     /// <summary>
@@ -2484,6 +2881,44 @@ public partial class ChatComponent : MSGComponentBase
     /// <param name="toolDefinitions">The tools whose policy the prompt states.</param>
     /// <returns>The system prompt as it would be sent.</returns>
     private string BuildSystemPromptFor(ChatThread thread, IReadOnlyList<ToolDefinition> toolDefinitions) => thread.BuildSystemPrompt(this.SettingsManager, toolDefinitions).Text;
+
+    /// <summary>
+    /// Shows the system prompt the next request would send, and what it was assembled from.
+    /// </summary>
+    /// <remarks>
+    /// Before the first message there is no thread yet, and the one a new chat would start with
+    /// stands in for it, as it does for the token count.
+    ///
+    /// The tools are asked for the way a request asks for them, not the way the token count does:
+    /// a dialog which promises the prompt as the AI receives it has to show the instructions as the
+    /// request words them, see GetOfferedToolDefinitionsAsync.
+    ///
+    /// What the prompt is made of comes from ChatThread.BuildSystemPrompt, which decides it; only
+    /// the names of the tools are looked up here, because the thread does not know the registry.
+    /// How the next message searches the data sources comes along, since the retrieved data in the
+    /// prompt belongs to the last message, and the dialog has to say what happens with the next.
+    /// </remarks>
+    private async Task ShowSystemPrompt()
+    {
+        var thread = this.ChatThread ?? this.NewChatThread(string.Empty, this.currentWorkspaceId);
+        var toolDefinitions = await this.GetOfferedToolDefinitionsAsync(thread);
+        var retrievalMode = await this.GetRetrievalModeOfNextRequestAsync();
+        var prepared = thread.BuildSystemPrompt(this.SettingsManager, toolDefinitions);
+        var toolNames = prepared.Parts
+            .SelectMany(part => part.Tools)
+            .Select(definition => this.ToolRegistry.GetImplementation(definition.ImplementationKey)?.GetDisplayName() ?? definition.Function.Name)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var dialogParameters = new DialogParameters<SystemPromptDialog>
+        {
+            { x => x.Prompt, prepared },
+            { x => x.ToolNames, toolNames },
+            { x => x.RetrievalMode, retrievalMode },
+        };
+
+        await this.DialogService.ShowAsync<SystemPromptDialog>(T("Complete system prompt of this chat"), dialogParameters, DialogOptions.FULLSCREEN);
+    }
 
     /// <summary>
     /// The tools the next request would offer the model.
@@ -2509,12 +2944,12 @@ public partial class ChatComponent : MSGComponentBase
     /// private hosts configured, leaves Read Web Page nothing to offer, and only the request finds
     /// that out, see ReadWebPageTool.ResolveFunctionAsync.
     /// </remarks>
+    /// <param name="thread">The thread the next request continues.</param>
     /// <param name="offersSemanticSearch">Whether the next request offers Semantic Search, see OffersSemanticSearchAsync.</param>
     /// <returns>The definitions of the selected tools, and of Semantic Search when it is offered.</returns>
-    private IReadOnlyList<ToolDefinition> GetRunnableToolDefinitions(bool offersSemanticSearch)
+    private IReadOnlyList<ToolDefinition> GetRunnableToolDefinitions(ChatThread thread, bool offersSemanticSearch)
     {
-        var outboundDataRestriction = (this.ChatThread?.RequiredOutboundDataRestriction ?? OutboundDataRequirement.NONE).Restriction;
-        var definitions = this.ToolRegistry.FilterToolIdsForProvider(this.Provider, this.selectedToolIds, outboundDataRestriction)
+        var definitions = this.GetSelectedToolIdsForRequest(thread)
             .Select(this.ToolRegistry.GetDefinition)
             .Where(definition => definition is not null)
             .Select(definition => definition!)
@@ -2527,6 +2962,50 @@ public partial class ChatComponent : MSGComponentBase
     }
 
     /// <summary>
+    /// The tools the next request offers the model, each as that request words it.
+    /// </summary>
+    /// <remarks>
+    /// Asked the way the providers ask right before sending: the same selection, the same provider
+    /// settings and trust, the chat as the request finds it. Only then do the tools answer what
+    /// they offer and how they word their instructions, see ToolRegistry.GetRunnableToolsAsync.
+    /// So a tool which is not configured, or has nothing to offer in this chat, stays out, and
+    /// Read Web Page, Search Confluence, Search Mails, and Semantic Search state the rules which
+    /// actually apply.
+    ///
+    /// Unlike GetRunnableToolDefinitions, this may ask the servers of ERI data sources, which is
+    /// fine when somebody opens a dialog, but not while somebody types. In the chat, the tool
+    /// selection is always visible, so the request may always run tools.
+    /// </remarks>
+    /// <param name="thread">The thread the next request continues.</param>
+    /// <returns>The definitions of the tools as the next request offers them.</returns>
+    private async Task<IReadOnlyList<ToolDefinition>> GetOfferedToolDefinitionsAsync(ChatThread thread)
+    {
+        var context = new ToolResolutionContext
+        {
+            Provider = this.Provider,
+            Component = Tools.Components.CHAT,
+            ProviderConfidence = this.Provider.UsedLLMProvider.GetConfidence(this.SettingsManager).Level,
+            ChatThread = thread,
+        };
+
+        var mayRunTools = this.SettingsManager.IsToolSelectionVisible(Tools.Components.CHAT);
+        var offeredTools = await this.ToolRegistry.GetRunnableToolsAsync(context, this.GetSelectedToolIdsForRequest(thread), mayRunTools);
+        return offeredTools.Select(tool => tool.Definition).ToList();
+    }
+
+    /// <summary>
+    /// The tools the user selected, as far as the next request may offer them.
+    /// </summary>
+    /// <remarks>
+    /// Left out are tools the provider is not trusted enough for and tools the internal content of
+    /// the chat keeps back. Sending, the token count, and the system prompt dialog all start from
+    /// this one selection.
+    /// </remarks>
+    /// <param name="thread">The thread the next request continues.</param>
+    /// <returns>The IDs of the selected tools the next request may offer.</returns>
+    private HashSet<string> GetSelectedToolIdsForRequest(ChatThread thread) => this.ToolRegistry.FilterToolIdsForProvider(this.Provider, this.selectedToolIds, thread.RequiredOutboundDataRestriction.Restriction);
+
+    /// <summary>
     /// Whether the next request offers the model Semantic Search, as far as this can be told without asking the data sources.
     /// </summary>
     /// <remarks>
@@ -2535,14 +3014,25 @@ public partial class ChatComponent : MSGComponentBase
     /// there, the number the provider reported takes over anyway, see ChatThread.ReportedHistoryFor.
     /// </remarks>
     /// <returns>True when the next request offers Semantic Search, as far as can be told.</returns>
-    private async Task<bool> OffersSemanticSearchAsync()
+    private async Task<bool> OffersSemanticSearchAsync() => await this.GetRetrievalModeOfNextRequestAsync() is DataSourceRetrievalMode.SEMANTIC_SEARCH;
+
+    /// <summary>
+    /// How the next request searches the data sources of the chat.
+    /// </summary>
+    /// <remarks>
+    /// The same questions the RAG process asks when a message is sent: whether data sources are
+    /// switched on for the chat at all, and then how they are searched, see
+    /// ToolRegistry.GetEffectiveRetrievalModeAsync.
+    /// </remarks>
+    /// <returns>How the data sources are searched, or null when the next request searches none.</returns>
+    private async Task<DataSourceRetrievalMode?> GetRetrievalModeOfNextRequestAsync()
     {
         var options = this.GetCurrentDataSourceOptions();
         if (!PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager) || !options.IsEnabled())
-            return false;
+            return null;
 
         var retrievalMode = await this.ToolRegistry.GetEffectiveRetrievalModeAsync(options, this.Provider, Tools.Components.CHAT);
-        return retrievalMode.Mode is DataSourceRetrievalMode.SEMANTIC_SEARCH;
+        return retrievalMode.Mode;
     }
 
     /// <summary>

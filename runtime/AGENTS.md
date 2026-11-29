@@ -42,6 +42,34 @@ the window as an HttpOnly session cookie before the window opens the app (`chang
   `APP_HOST` and in `Program.cs` together, since no test compares them. `AppAccessRuntimeAgreementTests`
   only checks that both sides use the same cookie name and environment variable.
 
+**Only the runtime lets links leave the window.** AI Studio shows a single window, and a browser outside
+it cannot show the app, since it lacks the session cookie. Therefore:
+
+- `should_open_in_system_browser` in `app_window.rs` alone decides which address goes to the system: a
+  website, another local server, or a `mailto:` or `tel:` link, but never an address of the app. The
+  handlers for navigations and for new windows both ask it.
+- On Linux, `open_in_system_browser` hands such an address to the desktop portal, as the Flatpak does
+  anyway; the opener plugin only steps in when there is no portal. Started from an AppImage, xdg-open
+  inherits the environment of the AppImage, and the browser stays closed without any error.
+- The handler for new windows always denies the window. Only a window which `setup` builds itself can
+  have that handler, which is why `tauri.conf.json` sets `"create": false`.
+- Keep the link script of the opener plugin switched off (`open_js_links_on_click(false)`): it opens
+  every link clicked while holding Shift or Ctrl in the system browser, links of the app included. The
+  shell plugin has a link script as well, which cannot be switched off and opens every link with a
+  target the same way.
+- `link_guard.js` takes every click which would open a link somewhere else away from both scripts and
+  from the page. On a link of the app, the click does nothing; on any other link, it goes on to the
+  webview, whose request for a new window or a navigation reaches the runtime. Therefore, give a link
+  with a target no click handler of its own: no script of the page sees its click.
+- No script of the page may open or start anything, so `capabilities/default.json` grants the opener
+  and shell plugins nothing. The runtime calls both from Rust, which needs no permission, e.g., to
+  start the .NET server in `dotnet.rs`.
+
+**The right-click menu shows only in text fields and on selected text,** never on a link: its other
+entries, such as going back, reloading, or opening a link in a new window, make no sense in the app.
+`context_menu_guard.js` hides it everywhere else, in every frame, but only in release builds, since
+development builds need the menu to open the developer tools.
+
 **Runtime API handlers never block.** All calls of the .NET app share one HTTP/2 connection, and the
 task driving it may wait on exactly the Tokio worker which a blocking handler occupies, so a single
 blocking handler can hold up the whole app. Therefore:
@@ -60,6 +88,39 @@ blocking handler can hold up the whole app. Therefore:
   in a block instead.
 - `runtime_api::test_support::assert_runtime_stays_free` tests a handler which waits for a lock. Run
   such a test with `#[tokio::test(flavor = "multi_thread", worker_threads = 1)]`.
+
+**The runtime writes no temporary files of its own into the temporary folder of the system,** whose memory
+it would take on many Linux systems, and always in a Flatpak. The .NET app keeps its temporary files in `tmp/`
+below the data directory (`TemporaryFiles`) and hands the runtime the paths, e.g., for the output of a media
+job. Only tests use the temporary folder of the system, and the start log as its last resort when no other
+folder is writable (`log.rs`). `TEMPORARY_DIRECTORY_NAME` in
+`share_sheet.rs` names that folder, since the runtime shares only plugin archives from it.
+
+**AI Studio restarts itself only through `own_restart.rs`.** Since Tauri 2.12.6, a restart on macOS starts
+the new instance in the background, so that it takes no focus away from the app the user works in. AI
+Studio restarts itself only on behalf of the user, after an update or the restore of a backup, and the
+user then expects to see the app again. The new instance cannot bring its window to the front by itself:
+macOS lets an app become active only when the active app allows it. Therefore:
+
+- Call `own_restart::restart` or `own_restart::request_restart`, never `AppHandle::restart` or
+  `AppHandle::request_restart` directly. Both note that AI Studio restarts itself.
+- On `RunEvent::Exit`, which comes right before Tauri starts the new instance, `start_new_instance_in_front`
+  lets the old instance, which is still the active app, start the new one in the foreground and ends the
+  process.
+- Call `own_restart::restart` outside the main thread only. On the main thread, Tauri restarts the app at
+  once, without `RunEvent::Exit`, and therefore in the background.
+
+**Every build uses the Rust toolchain of `metadata.txt`.** Line 6 names it for the pipeline, the cloud
+sessions, and, since MindWorkAI/Flatpak#41, the Flatpak as well, which installs that toolchain instead of
+the extension `org.freedesktop.Sdk.Extension.rust-stable` of Flathub, which lagged behind by several
+versions. Therefore:
+
+- `rust-version` in `Cargo.toml` names the minor version of line 6, such as `1.100`. Clippy refuses every
+  API of the standard library which is newer (`incompatible_msrv`).
+- Raise both together when you upgrade Rust. The build script writes line 6 from the local `rustc` but
+  leaves `rust-version` alone. Never raise `rust-version` above line 6: Cargo then refuses the toolchain
+  of line 6, and the pipeline and the Flatpak fail.
+- Never silence `incompatible_msrv`. When the code needs a newer API, upgrade Rust first.
 
 ## IPC Communication Flow
 1. Rust runtime starts and generates TLS certificate

@@ -1,3 +1,4 @@
+using AIStudio.Tests.Tools.OpenXml;
 using AIStudio.Tools.Word;
 
 using DocumentFormat.OpenXml.Packaging;
@@ -42,17 +43,18 @@ public sealed class WordDocumentFileTests
         var templateContent = await File.ReadAllBytesAsync(templatePath);
         var targetPath = Path.Join(this.targetFolder, "Mars.docx");
         await File.WriteAllBytesAsync(targetPath, PREVIOUS_CONTENT);
-        var temporaryFiles = TemporaryFiles();
+        var stagedFiles = StagingFolder.Files();
 
-        await WordDocumentFile.CreateAsync(templatePath, targetPath, MARKDOWN, WordHeadingLevels.AS_THEY_ARE, NullLogger.Instance, CancellationToken.None);
+        var isWritten = await WordDocumentFile.CreateAsync(templatePath, targetPath, MARKDOWN, WordHeadingLevels.AS_THEY_ARE, NullLogger.Instance, CancellationToken.None);
 
         using var document = WordprocessingDocument.Open(targetPath, false);
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(isWritten, Is.True);
             Assert.That(Directory.GetFileSystemEntries(this.targetFolder), Is.EqualTo(new[] { targetPath }), "Nothing else came about next to the chosen file.");
             Assert.That(document.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("MarsClose to Earth."), "The chosen file holds the document instead of what it held before.");
             Assert.That(File.ReadAllBytes(templatePath), Is.EqualTo(templateContent), "The template stays as it is.");
-            Assert.That(TemporaryFiles(), Is.EquivalentTo(temporaryFiles), "The copy of the template is gone.");
+            Assert.That(StagingFolder.Files(), Is.EquivalentTo(stagedFiles), "The skeleton of the template and the staged document are gone.");
         }
     }
 
@@ -63,13 +65,13 @@ public sealed class WordDocumentFileTests
         await File.WriteAllBytesAsync(templatePath, [1, 2, 3, 4]);
         var targetPath = Path.Join(this.targetFolder, "Mars.docx");
         await File.WriteAllBytesAsync(targetPath, PREVIOUS_CONTENT);
-        var temporaryFiles = TemporaryFiles();
+        var stagedFiles = StagingFolder.Files();
 
         await Assert.CatchAsync(() => WordDocumentFile.CreateAsync(templatePath, targetPath, MARKDOWN, WordHeadingLevels.AS_THEY_ARE, NullLogger.Instance, CancellationToken.None));
         using (Assert.EnterMultipleScope())
         {
             Assert.That(File.ReadAllBytes(targetPath), Is.EqualTo(PREVIOUS_CONTENT));
-            Assert.That(TemporaryFiles(), Is.EquivalentTo(temporaryFiles), "The copy of the template is gone.");
+            Assert.That(StagingFolder.Files(), Is.EquivalentTo(stagedFiles), "The skeleton of the template and the staged document are gone.");
         }
     }
 
@@ -78,10 +80,14 @@ public sealed class WordDocumentFileTests
     {
         var templatePath = await this.CreateTemplateAsync();
 
-        await WordDocumentFile.CreateAsync(templatePath, templatePath, MARKDOWN, WordHeadingLevels.AS_THEY_ARE, NullLogger.Instance, CancellationToken.None);
+        var isWritten = await WordDocumentFile.CreateAsync(templatePath, templatePath, MARKDOWN, WordHeadingLevels.AS_THEY_ARE, NullLogger.Instance, CancellationToken.None);
 
         using var document = WordprocessingDocument.Open(templatePath, false);
-        Assert.That(document.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("MarsClose to Earth."), "The template was copied before it was written over.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isWritten, Is.True);
+            Assert.That(document.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("MarsClose to Earth."), "The template was read completely before it was written over.");
+        }
     }
 
     private async Task<string> CreateTemplateAsync()
@@ -90,14 +96,5 @@ public sealed class WordDocumentFileTests
         using var template = TestWordTemplate.Create(new TestWordTemplateOptions(AsTemplate: true));
         await File.WriteAllBytesAsync(templatePath, template.ToArray());
         return templatePath;
-    }
-
-    /// <summary>
-    /// The files in the folder where the documents come about; others may have left some there.
-    /// </summary>
-    private static string[] TemporaryFiles()
-    {
-        var folder = Path.Join(Path.GetTempPath(), "mindwork-ai-studio-documents");
-        return Directory.Exists(folder) ? Directory.GetFiles(folder) : [];
     }
 }

@@ -34,7 +34,7 @@ public sealed class SettingsStorageTests
 
     private const string SETTINGS_FILENAME = "settings.json";
 
-    private const string BACKUP_FILENAME = "settings.v6.json";
+    private const string BACKUP_FILENAME = "settings.v7.json";
 
     private string? previousConfigDirectory;
     private string? previousDataDirectory;
@@ -87,8 +87,8 @@ public sealed class SettingsStorageTests
         {
             Assert.That(File.Exists(settingsPath), Is.True, "The settings file was never written.");
             Assert.That(File.Exists(backupPath), Is.True, "The settings backup file was never written.");
-            Assert.That(ReadSettingsFile(settingsPath)?.Version, Is.EqualTo(Version.V6), "The settings file could not be read back.");
-            Assert.That(ReadSettingsFile(backupPath)?.Version, Is.EqualTo(Version.V6), "The settings backup file could not be read back.");
+            Assert.That(ReadSettingsFile(settingsPath)?.Version, Is.EqualTo(Version.V7), "The settings file could not be read back.");
+            Assert.That(ReadSettingsFile(backupPath)?.Version, Is.EqualTo(Version.V7), "The settings backup file could not be read back.");
         }
     }
 
@@ -102,9 +102,10 @@ public sealed class SettingsStorageTests
         // Every store writes its settings next to the previous ones and renames afterwards. The
         // temporary file carries a name of its own, so two stores cannot collide over it -- but a
         // store which gave up halfway would leave one lying around, and the next start would find
-        // a configuration directory filling up with them.
+        // a configuration directory filling up with them. The pattern covers the names of AtomicFile,
+        // ending in ".tmp", and the earlier ones, ending in ".tmp-" and a GUID.
         //
-        var leftovers = Directory.GetFiles(this.testDirectory, "*.tmp-*").Select(Path.GetFileName).ToList();
+        var leftovers = Directory.GetFiles(this.testDirectory, "*.tmp*").Select(Path.GetFileName).ToList();
         Assert.That(leftovers, Is.Empty, $"Temporary settings files were left behind: {string.Join(", ", leftovers)}.");
     }
 

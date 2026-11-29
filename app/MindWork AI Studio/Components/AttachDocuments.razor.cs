@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Dialogs;
+using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
@@ -14,10 +15,10 @@ using DialogOptions = Dialogs.DialogOptions;
 
 public partial class AttachDocuments : MSGComponentBase
 {
-    private readonly MediaImportOwner fallbackMediaImportOwner = new(MediaImportOwnerKind.CHAT, $"attachments:{Guid.NewGuid():N}");
+    private readonly ImportOwner fallbackImportOwner = new(ImportOwnerKind.CHAT, $"attachments:{Guid.NewGuid():N}");
 
     [CascadingParameter]
-    private MediaImportOwner? ImportOwner { get; set; }
+    private ImportOwner? ImportOwner { get; set; }
 
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(AttachDocuments).Namespace, nameof(AttachDocuments));
 
@@ -32,6 +33,18 @@ public partial class AttachDocuments : MSGComponentBase
 
     [Parameter]
     public Func<HashSet<FileAttachment>, Task> OnChange { get; set; } = _ => Task.CompletedTask;
+
+    /// <summary>
+    /// Takes the audio and video files the user dropped or chose, for an owner which transcribes them itself.
+    /// </summary>
+    /// <remarks>
+    /// Without it, this control transcribes them, after asking the user, and attaches their transcripts. With it, the
+    /// files go to the owner as they arrived, once their format passed AllowedFileTypes: the owner checks the
+    /// transcription provider against rules of its own, asks the user, and keeps the transcripts where it wants them,
+    /// as the BeyondFacts Lab does.
+    /// </remarks>
+    [Parameter]
+    public EventCallback<IReadOnlyList<string>> OnMediaFiles { get; set; }
 
     /// <summary>
     /// Makes this component the default target of its area, meaning of its page, assistant, or
@@ -110,11 +123,11 @@ public partial class AttachDocuments : MSGComponentBase
     private static readonly string DROP_FILES_HERE_TEXT = TB("Drop files here to attach them.");
 
     private bool isFileDialogOpen;
-    private MediaImportOwner EffectiveImportOwner => this.OwnerChat is not null
-        ? MediaImportOwner.ForChat(this.OwnerChat.ChatId)
-        : this.ImportOwner ?? this.fallbackMediaImportOwner;
+    private ImportOwner EffectiveImportOwner => this.OwnerChat is not null
+        ? Tools.Imports.ImportOwner.ForChat(this.OwnerChat.ChatId)
+        : this.ImportOwner ?? this.fallbackImportOwner;
 
-    private MediaImportTarget EffectiveMediaImportTarget => new(this.EffectiveImportOwner, string.IsNullOrWhiteSpace(this.Name) ? "attachments" : this.Name);
+    private ImportTarget EffectiveImportTarget => new(this.EffectiveImportOwner, string.IsNullOrWhiteSpace(this.Name) ? "attachments" : this.Name);
 
     private bool IsUnavailable => this.Disabled || this.isFileDialogOpen || this.MediaTranscriptionService.IsBusy(this.EffectiveImportOwner);
 
@@ -136,7 +149,7 @@ public partial class AttachDocuments : MSGComponentBase
     }
 
     /// <summary>Refreshes disabled controls when the shared import lane changes.</summary>
-    private void OnMediaImportStateChanged(MediaImportOwner owner)
+    private void OnMediaImportStateChanged(ImportOwner owner)
     {
         if (owner == this.EffectiveImportOwner)
             this.InvokeAsync(async () =>
@@ -159,30 +172,30 @@ public partial class AttachDocuments : MSGComponentBase
 
         if (outcome.Failures.Count > 0)
         {
-            var message = string.Join(Environment.NewLine, outcome.Failures.Select(failure => $"{failure.FileName}: {failure.UserMessage}"));
-            await this.MessageBus.SendError(new(Icons.Material.Filled.VoiceChat, message));
+            var message = string.Join('\n',outcome.Failures.Select(failure => $"{failure.FileName}: {failure.UserMessage}"));
+            await this.MessageBus.SendError(new(AppIcons.VOICE_TRANSCRIPTION, message));
         }
         else if (outcome.Status is MediaImportStatus.FAILED)
         {
-            await this.MessageBus.SendError(new(Icons.Material.Filled.VoiceChat, this.T("The media file could not be transcribed.")));
+            await this.MessageBus.SendError(new(AppIcons.VOICE_TRANSCRIPTION, this.T("The media file could not be transcribed.")));
         }
 
         if (outcome.Warnings.Count > 0)
         {
-            var message = string.Join(Environment.NewLine, outcome.Warnings.Select(warning => $"{warning.FileName}: {warning.UserMessage}"));
-            await this.MessageBus.SendWarning(new(Icons.Material.Filled.VoiceChat, message));
+            var message = string.Join('\n',outcome.Warnings.Select(warning => $"{warning.FileName}: {warning.UserMessage}"));
+            await this.MessageBus.SendWarning(new(AppIcons.VOICE_TRANSCRIPTION, message));
         }
 
         if (outcome.Status is MediaImportStatus.CANCELLED)
         {
-            await this.MessageBus.SendWarning(new(Icons.Material.Filled.VoiceChat, this.T("The media transcription was canceled.")));
+            await this.MessageBus.SendWarning(new(AppIcons.VOICE_TRANSCRIPTION, this.T("The media transcription was canceled.")));
         }
     }
 
     /// <summary>Reattaches completed owner results after progress updates or navigation.</summary>
     private async Task SyncCompletedMediaAttachmentsAsync()
     {
-        var delivery = this.MediaTranscriptionService.GetPendingDelivery(this.EffectiveMediaImportTarget);
+        var delivery = this.MediaTranscriptionService.GetPendingDelivery(this.EffectiveImportTarget);
         // Owners that persist their own sources have already taken the media over when the batch
         // started, so re-adding the delivered transcripts here would duplicate them.
         var completed = this.EffectiveImportOwner.Kind.PersistsOwnSources
@@ -335,7 +348,7 @@ public partial class AttachDocuments : MSGComponentBase
     /// <returns>
     /// The files this call attached, in the order they arrived. Media files are never among them:
     /// they go to the transcription service and become attachments only once their transcript is
-    /// ready, which is long after this call has returned.
+    /// ready, which is long after this call has returned, or they go to OnMediaFiles.
     /// </returns>
     private async Task<IReadOnlyList<FileAttachment>> AddFileBatchAsync(IEnumerable<string> paths)
     {
@@ -346,7 +359,7 @@ public partial class AttachDocuments : MSGComponentBase
             var rejectedPaths = pathList.Where(path => !FileTypes.IsAllowedPath(path, this.AllowedFileTypes)).ToArray();
             pathList.RemoveAll(path => rejectedPaths.Contains(path, StringComparer.Ordinal));
             if (rejectedPaths.Length > 0)
-                await this.MessageBus.SendWarning(new(Icons.Material.Filled.Warning, this.T("Some files do not use an allowed format and were not attached.")));
+                await this.MessageBus.SendWarning(new(AppIcons.WARNING, this.T("Some files do not use an allowed format and were not attached.")));
         }
 
         var inaccessiblePaths = pathList.Where(path => !File.Exists(path)).ToList();
@@ -354,8 +367,8 @@ public partial class AttachDocuments : MSGComponentBase
         {
             this.Logger.LogWarning("Could not access {Count} dropped or selected file(s): {Paths}", inaccessiblePaths.Count, string.Join(", ", inaccessiblePaths));
             await this.MessageBus.SendWarning(new(
-                Icons.Material.Filled.Warning,
-                this.T("Some files could not be accessed. Please select them with the file chooser instead.")));
+                AppIcons.WARNING,
+                this.TA("Some files could not be accessed. Please select them with the file chooser instead.")));
         }
 
         var existingPaths = pathList.Except(inaccessiblePaths).ToList();
@@ -400,11 +413,17 @@ public partial class AttachDocuments : MSGComponentBase
         if (mediaPaths.Count is 0)
             return attached;
 
+        if (this.OnMediaFiles.HasDelegate)
+        {
+            await this.OnMediaFiles.InvokeAsync(mediaPaths);
+            return attached;
+        }
+
         if (string.IsNullOrWhiteSpace(this.SettingsManager.ConfigurationData.App.UseTranscriptionProvider))
         {
             await this.MessageBus.SendWarning(new(
-                Icons.Material.Filled.VoiceChat,
-                this.T("Media files require a configured transcription provider. Configure one in the transcription settings.")));
+                AppIcons.VOICE_TRANSCRIPTION,
+                this.TA("Media files require a configured transcription provider. Configure one in the transcription settings.")));
             return attached;
         }
 
@@ -445,7 +464,7 @@ public partial class AttachDocuments : MSGComponentBase
             await this.OnChange(this.DocumentPaths);
         }
 
-        this.MediaTranscriptionService.TryStartAttachmentBatch(mediaPaths, this.EffectiveMediaImportTarget, this.OwnerChat);
+        this.MediaTranscriptionService.TryStartAttachmentBatch(mediaPaths, this.EffectiveImportTarget, this.OwnerChat);
         return attached;
     }
 
