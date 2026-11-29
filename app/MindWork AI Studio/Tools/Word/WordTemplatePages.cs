@@ -85,7 +85,8 @@ internal sealed class WordTemplatePages
     /// <summary>
     /// The shapes of the design of the first page of the main section, each in a run of its own, for
     /// the page after the first one; none when the main section is the first one, or the first page
-    /// is a cover page.
+    /// is a cover page. When the main section continues the first page, they are the shapes of the
+    /// page after it, since those of the first page stay there.
     /// </summary>
     public IReadOnlyList<W.Run> NextPageShapes { get; private init; } = [];
 
@@ -143,7 +144,9 @@ internal sealed class WordTemplatePages
         {
             var mainArea = WordTextArea.Of(mainSection);
             var mainStart = blocks.FindIndex(block => block is W.Paragraph { ParagraphProperties.SectionProperties: { } section } && section == sections[mainIndex - 1]) + 1;
-            nextPageShapes = WordShapes.DesignOf(PageFrom(blocks, mainStart, sections), mainArea, mainArea.Top, estimate);
+
+            // A main section which continues the first page starts a page of its own only after it; the first page keeps the shapes before:
+            nextPageShapes = WordShapes.DesignOf(PageFrom(blocks, Math.Max(mainStart, firstPage.Count), sections), mainArea, mainArea.Top, estimate);
         }
 
         return new WordTemplatePages

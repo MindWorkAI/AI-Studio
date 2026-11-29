@@ -309,6 +309,37 @@ public sealed class WordDocumentWriterTests
     }
 
     [Test]
+    public void TheShapesOfAMainSectionOnTheFirstPageStayOnTheFirstPage()
+    {
+        const string MAIN_SECTION_BACKGROUND = "Picture behind the text of the main section";
+        var markdown = string.Join("\n\n", Enumerable.Range(1, 200).Select(number => $"Paragraph {number}."));
+
+        // The main section continues the first page, and its first paragraph floats a picture behind the text:
+        using var file = Write(markdown, new TestWordTemplateOptions(SidebarLayout: true, Shapes: true), template =>
+        {
+            var body = template.MainDocumentPart!.Document!.Body!;
+            var mainSection = body.Elements<W.SectionProperties>().Single();
+            mainSection.InsertBefore(new W.SectionType { Val = W.SectionMarkValues.Continuous }, mainSection.GetFirstChild<W.PageSize>());
+
+            var background = (W.Run)body.Descendants<DW.Anchor>().Single(shape => ShapeNameOf(shape) == TestWordTemplate.BACKGROUND_PICTURE).Ancestors<W.Run>().First().CloneNode(true);
+            var properties = background.Descendants<DW.DocProperties>().Single();
+            properties.Id = 15U;
+            properties.Name = MAIN_SECTION_BACKGROUND;
+            body.Elements<W.Paragraph>().Single(paragraph => paragraph.InnerText.StartsWith("Replace this text", StringComparison.Ordinal)).Append(background);
+        });
+
+        using var document = WordprocessingDocument.Open(file, false);
+
+        var paragraphs = ParagraphsOf(document);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(paragraphs[0].Descendants<DW.Anchor>().Select(ShapeNameOf), Is.EquivalentTo(new[] { TestWordTemplate.MARGIN_PICTURE, TestWordTemplate.MARGIN_CAPTION, TestWordTemplate.BACKGROUND_PICTURE, MAIN_SECTION_BACKGROUND }), "The main section starts on the first page, so its shapes belong to that page.");
+            Assert.That(document.MainDocumentPart!.Document!.Body!.Descendants<DW.Anchor>().Count(), Is.EqualTo(4), "No shape of the first page shows on the next page as well; the picture in the margin of the main section lies in the text of the first page, which goes.");
+        }
+    }
+
+    [Test]
     public void ShapesOfTheNextPageNeedAPageOfItsOwn()
     {
         using var file = Write("Mars is close to Earth.", new TestWordTemplateOptions(Shapes: true));
