@@ -1,5 +1,3 @@
-using DialogOptions = AIStudio.Dialogs.DialogOptions;
-
 namespace AIStudio.Dialogs.Settings;
 
 public partial class SettingsDialogFormatTemplates : SettingsDialogBase
