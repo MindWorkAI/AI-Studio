@@ -367,6 +367,28 @@ public sealed class WordDocumentWriterTests
     }
 
     [Test]
+    public void TheTextStaysClearOfTheShapesOfAFooterInAContentControl()
+    {
+        // Templates often keep their footer in a content control, e.g., one which Word fills with the page number:
+        using var file = Write("Mars is close to Earth.", new TestWordTemplateOptions(CoverPage: true, FooterShapes: true), template =>
+        {
+            var footer = template.MainDocumentPart!.FooterParts.Single().Footer!;
+            var paragraph = footer.Elements<W.Paragraph>().Single();
+            paragraph.Remove();
+            footer.Append(new W.SdtBlock(new W.SdtProperties(), new W.SdtContentBlock(paragraph)));
+        });
+
+        using var document = WordprocessingDocument.Open(file, false);
+
+        var margin = document.MainDocumentPart!.Document!.Body!.Elements<W.SectionProperties>().Single().GetFirstChild<W.PageMargin>()!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(margin.Bottom?.Value, Is.EqualTo(TestWordTemplate.FOOTER_CLEARANCE), "The text ends above the address in the content control, which floats across it.");
+        }
+    }
+
+    [Test]
     public void AFirstPageWithoutFooterKeepsItsBottomMargin()
     {
         var markdown = string.Join("\n\n", Enumerable.Range(1, 200).Select(number => $"Paragraph {number}."));

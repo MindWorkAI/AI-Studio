@@ -120,7 +120,7 @@ internal static class WordShapes
     /// shapes, together with the space it keeps from text, in twentieths of a point; 0 when there is none.</returns>
     public static int FootOf(W.Footer footer, WordTextArea area, int footerDistance, WordLayoutEstimate estimate)
     {
-        var blocks = footer.ChildElements.Where(element => element is W.Paragraph or W.Table).ToList();
+        var blocks = BlocksOf(footer).ToList();
         var blockTop = area.PageHeight - footerDistance - blocks.Sum(block => estimate.HeightOf(block, area.ColumnWidth));
         var foot = 0L;
         foreach (var block in blocks)
@@ -133,6 +133,20 @@ internal static class WordShapes
         }
 
         return (int)((foot + WordTextArea.EMU_PER_TWIP - 1) / WordTextArea.EMU_PER_TWIP);
+    }
+
+    /// <summary>
+    /// Returns the paragraphs and tables of a footer, in their order, also those within content controls, e.g., one
+    /// which Word fills with the page number.
+    /// </summary>
+    private static IEnumerable<OpenXmlElement> BlocksOf(OpenXmlElement container)
+    {
+        foreach (var element in container.ChildElements)
+            if (element is W.Paragraph or W.Table)
+                yield return element;
+            else if (element is W.SdtBlock { SdtContentBlock: { } content })
+                foreach (var block in BlocksOf(content))
+                    yield return block;
     }
 
     /// <summary>
