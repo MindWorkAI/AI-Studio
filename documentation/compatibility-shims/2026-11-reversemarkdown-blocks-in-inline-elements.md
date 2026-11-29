@@ -1,7 +1,8 @@
 # ReverseMarkdown Blocks in Inline Elements
 
-- Status: Active
+- Status: Removed
 - Introduced: 2026-11-26
+- Removed: 2026-11-28, with ReverseMarkdown 6.3.1, which puts a space at the edges of a block which it flattens into the text of an inline element, unless whitespace is there already ([mysticmind/reversemarkdown-net#441](https://github.com/mysticmind/reversemarkdown-net/pull/441)). A figure with a caption inside a link now becomes one image with the caption as its alt text, as everywhere else, instead of every image of the figure.
 - Remove after: when a ReverseMarkdown release keeps the words of the blocks apart which it writes into the text of an inline element, such as a link, see [mysticmind/reversemarkdown-net#440](https://github.com/mysticmind/reversemarkdown-net/issues/440)
 - Code references:
   - `app/MindWork AI Studio/Tools/HTMLParser.cs` (`UnwrapBlocksInsideInlineElements`, `IsBlockInsideInlineElement`, `NeedsSeparator`, `INLINE_ELEMENTS`, `BLOCK_ELEMENTS`)
