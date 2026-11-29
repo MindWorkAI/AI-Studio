@@ -3,8 +3,9 @@
 These instructions cover the Word tools in `app/MindWork AI Studio/Tools/Word/`, with which AI Studio
 exports an answer into a Word template of the user. They add to the `AGENTS.md` in the repository root and
 to `app/AGENTS.md`, which apply here as well. Without a template, Pandoc writes the document instead; that
-path does not run through here. Users choose the template in the export menu of an answer, among the Word
-templates of their format templates.
+path does not run through here. Users choose the template in an export menu for documents, such as that of
+a chat answer or of a result of the BeyondFacts Lab, among the Word templates of their format templates;
+`DocumentFormatMenuItems` builds that part of every such menu.
 
 ## How a document comes about
 

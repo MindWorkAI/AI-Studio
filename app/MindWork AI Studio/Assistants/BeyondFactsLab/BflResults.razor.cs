@@ -3,6 +3,7 @@ using System.Globalization;
 using AIStudio.Chat;
 using AIStudio.Components;
 using AIStudio.Dialogs;
+using AIStudio.Settings;
 using AIStudio.Tools.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -374,19 +375,20 @@ public partial class BflResults : MSGComponentBase
     /// </summary>
     /// <remarks>
     /// The format knows who writes it, as in the chat: Pandoc writes documents and HTML, AI Studio itself writes
-    /// Markdown.
+    /// Markdown and fills a Word template.
     /// </remarks>
     /// <param name="kind">The kind of result.</param>
     /// <param name="confirmed">The confirmed version.</param>
     /// <param name="format">The format of the file.</param>
-    private async Task ExportAsync(BflResultKind kind, BflResultVersion confirmed, FileExportFormat format)
+    /// <param name="formatTemplate">The template to export into; null to write the document without one.</param>
+    private async Task ExportAsync(BflResultKind kind, BflResultVersion confirmed, FileExportFormat format, FormatTemplate? formatTemplate = null)
     {
         var fileName = $"{this.ProjectName} - {kind.Title}";
         this.saving.Add(kind);
         try
         {
             if (format.UsesPandoc)
-                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, this.DisclosureService, kind.Title, format, new ContentText { Text = this.Shown(kind, confirmed.Text) }, fileName);
+                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, this.DisclosureService, kind.Title, format, new ContentText { Text = this.Shown(kind, confirmed.Text) }, fileName, formatTemplate);
             else
                 await PlainFileExport.ToFile(this.RustService, kind.Title, format, this.DisclosureService.AddDisclosureToMarkdown(this.Shown(kind, confirmed.Text)), fileName);
         }

@@ -195,8 +195,9 @@ come about along a `PackageSkeleton` of their template, in a `StagedDocument` wh
 file the user chose, all from `app/MindWork AI Studio/Tools/OpenXml/`.
 
 Word and PowerPoint templates are format templates (`Settings/FormatTemplate.cs`), which users keep in the
-app settings: the export menu of an answer lists the Word templates, the Slide Assistant the PowerPoint
-ones. Which templates of a kind a place offers, and how it shows them, comes from `FormatTemplateExtensions`;
+app settings: the export menus of documents list the Word templates, the Slide Assistant the PowerPoint
+ones. Every export menu which offers the document formats, such as that of a chat answer or of a result of
+the BeyondFacts Lab, takes them from `DocumentFormatMenuItems`, so that each one lists the templates. Which templates of a kind a place offers, and how it shows them, comes from `FormatTemplateExtensions`;
 a selection of them is `FormatTemplateSelection`. A new kind of template joins `FileTypes.FORMAT_TEMPLATE`
 once something uses it.
 
