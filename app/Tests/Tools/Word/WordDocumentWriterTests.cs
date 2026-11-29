@@ -658,6 +658,46 @@ public sealed class WordDocumentWriterTests
     }
 
     [Test]
+    public void ListsTakeTheNumberingOfTheTemplateThroughAListStyle()
+    {
+        // Word keeps the dashes in a list style: the definition of "List Paragraph" only names it, and the levels belong to the definition of the list style:
+        using var file = Write("- Earth\n- Mars", new TestWordTemplateOptions(ListNumbering: true), template =>
+        {
+            const string LIST_STYLE_ID = "Aufzhlungszeichen";
+            const int LIST_STYLE_INSTANCE_ID = 9;
+            var mainPart = template.MainDocumentPart!;
+            mainPart.StyleDefinitionsPart!.Styles!.Append(new W.Style
+            {
+                Type = W.StyleValues.Numbering,
+                StyleId = LIST_STYLE_ID,
+                StyleName = new W.StyleName { Val = "Dashes of the organization" },
+                StyleParagraphProperties = new W.StyleParagraphProperties { NumberingProperties = new W.NumberingProperties { NumberingId = new W.NumberingId { Val = LIST_STYLE_INSTANCE_ID } } },
+            });
+
+            var numbering = mainPart.NumberingDefinitionsPart!.Numbering!;
+            var namingDefinition = numbering.Elements<W.AbstractNum>().Single(definition => definition.Elements<W.Level>().Any(level => level.NumberingFormat?.Val?.Value == W.NumberFormatValues.Bullet));
+            var styleDefinition = (W.AbstractNum)namingDefinition.CloneNode(true);
+            styleDefinition.AbstractNumberId = 5;
+            styleDefinition.StyleLink = new W.StyleLink { Val = LIST_STYLE_ID };
+            namingDefinition.RemoveAllChildren<W.Level>();
+            namingDefinition.NumberingStyleLink = new W.NumberingStyleLink { Val = LIST_STYLE_ID };
+
+            numbering.InsertAfter(styleDefinition, numbering.Elements<W.AbstractNum>().Last());
+            numbering.Append(new W.NumberingInstance(new W.AbstractNumId { Val = 5 }) { NumberID = LIST_STYLE_INSTANCE_ID });
+        });
+
+        using var document = WordprocessingDocument.Open(file, false);
+
+        var items = ParagraphsOf(document).Where(paragraph => paragraph.ParagraphProperties?.NumberingProperties is not null).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(items.Select(item => item.ParagraphProperties!.NumberingProperties!.NumberingId!.Val!.Value), Is.All.EqualTo(TestWordTemplate.BULLET_INSTANCE_ID), "The list takes the dashes of the template, which the list style holds.");
+            Assert.That(items.Select(item => item.ParagraphProperties!.ParagraphStyleId?.Val?.Value), Is.All.EqualTo(TestWordTemplate.LIST_PARAGRAPH_STYLE_ID));
+        }
+    }
+
+    [Test]
     public void ListsTakeTheNumberingOfTheTemplate()
     {
         using var file = Write("- Earth\n- Mars\n  - Phobos\n\n1. Launch\n2. Land\n\nBetween the lists.\n\n1. Return", new TestWordTemplateOptions(ListNumbering: true));

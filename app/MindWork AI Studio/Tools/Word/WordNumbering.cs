@@ -118,14 +118,39 @@ internal sealed class WordNumbering(MainDocumentPart mainPart)
         return instance?.AbstractNumId?.Val?.Value;
     }
 
+    /// <summary>
+    /// Returns a level of the definition a numbering instance refers to.
+    /// </summary>
+    /// <remarks>
+    /// Word keeps a numbering which a list style holds, e.g., the bullets of an organization, in a definition which
+    /// names that style. The definition other numbering refers to names the list style only, without levels of its
+    /// own, so the levels come from the definition of the instance the list style refers to.
+    /// </remarks>
+    /// <param name="instanceId">The ID of the numbering instance.</param>
+    /// <param name="level">The level, starting with 0.</param>
+    /// <returns>The level; null when the definition states none.</returns>
     private W.Level? LevelOf(int instanceId, int level)
     {
         if (this.DefinitionOf(instanceId) is not { } definitionId)
             return null;
 
-        var definition = this.ExistingNumbering?.Elements<W.AbstractNum>().FirstOrDefault(candidate => candidate.AbstractNumberId?.Value == definitionId);
+        var definition = this.AbstractNumOf(definitionId);
+        if (definition?.NumberingStyleLink?.Val?.Value is { } listStyleId && this.ListStyleInstanceOf(listStyleId) is { } listStyleInstance && this.DefinitionOf(listStyleInstance) is { } listStyleDefinitionId)
+            definition = this.AbstractNumOf(listStyleDefinitionId);
+
         return definition?.Elements<W.Level>().FirstOrDefault(candidate => candidate.LevelIndex?.Value == level);
     }
+
+    private W.AbstractNum? AbstractNumOf(int definitionId) => this.ExistingNumbering?.Elements<W.AbstractNum>().FirstOrDefault(candidate => candidate.AbstractNumberId?.Value == definitionId);
+
+    /// <summary>
+    /// Returns the numbering instance which a list style refers to.
+    /// </summary>
+    /// <param name="styleId">The ID of the list style.</param>
+    /// <returns>The ID of the instance; null when the template has no such list style.</returns>
+    private int? ListStyleInstanceOf(string styleId) => mainPart.StyleDefinitionsPart?.Styles?.Elements<W.Style>()
+        .FirstOrDefault(style => style.StyleId?.Value == styleId && style.StyleType is "numbering")?
+        .StyleParagraphProperties?.NumberingProperties?.NumberingId?.Val?.Value;
 
     private W.Numbering Numbering
     {
