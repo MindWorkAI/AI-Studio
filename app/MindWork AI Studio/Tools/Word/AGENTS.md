@@ -37,7 +37,8 @@ numbers raised, rather than going to the foot of the page.
   e.g., "heading 1", in every language, while the ID follows the language of the Word which saved the
   file: a German Word stores the first heading as "berschrift1". `WordStyles` looks up the name and adds
   a plain definition when the template lacks a style; a heading level it lacks looks like the nearest
-  one above it which the template defines.
+  one above it which the template defines, and is numbered as many levels deeper when the template
+  numbers that one, e.g., 1.1 below chapter 1.
 - **The top heading level of the answer becomes the first one of the template.** Models start with
   `##`, and templates often style or number their chapters from the first level on. The levels are
   read from the answer alone (`MarkdownWordConverter.HeadingLevelsOf`), because the sources AI Studio

@@ -432,6 +432,32 @@ public sealed class WordDocumentWriterTests
     }
 
     [Test]
+    public void AnAddedHeadingLevelIsNumberedOneLevelDeeper()
+    {
+        // The chapters of the template are numbered, e.g., 1, 2, 3:
+        using var file = Write("# Mars\n\n## Orbit\n\nClose to Earth.", new TestWordTemplateOptions(ListNumbering: true), template =>
+        {
+            var heading = template.MainDocumentPart!.StyleDefinitionsPart!.Styles!.Elements<W.Style>().Single(style => style.StyleId?.Value == TestWordTemplate.HEADING_1_STYLE_ID);
+            heading.StyleParagraphProperties!.NumberingProperties = new W.NumberingProperties
+            {
+                NumberingLevelReference = new W.NumberingLevelReference { Val = 0 },
+                NumberingId = new W.NumberingId { Val = TestWordTemplate.NUMBER_INSTANCE_ID },
+            };
+        });
+
+        using var document = WordprocessingDocument.Open(file, false);
+
+        var addedStyle = StylesOf(document).Single(style => style.StyleName?.Val?.Value == "heading 2");
+        var numbering = addedStyle.StyleParagraphProperties?.NumberingProperties;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(numbering?.NumberingId?.Val?.Value, Is.EqualTo(TestWordTemplate.NUMBER_INSTANCE_ID), "The added heading level takes the numbering of the chapters.");
+            Assert.That(numbering?.NumberingLevelReference?.Val?.Value, Is.EqualTo(1), "It is numbered one level deeper, e.g., 1.1, rather than counted as a chapter of its own.");
+        }
+    }
+
+    [Test]
     public void TheTopHeadingOfTheAnswerTakesTheFirstHeadingOfTheTemplate()
     {
         // Models start with the second level; the sources AI Studio adds below the answer start with the first:

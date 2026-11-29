@@ -70,8 +70,10 @@ internal sealed class WordStyles
     /// <remarks>
     /// A heading level the template lacks looks like the nearest one above it which the template
     /// has, so that it fits the design: a template with a first level in 11 pt would look odd with a
-    /// second level in 14 pt. Only a template without any heading gets plain definitions which step
-    /// down in size.
+    /// second level in 14 pt. When the template numbers that heading, e.g., its chapters, the added
+    /// level is numbered as many levels deeper, e.g., 1.1 below chapter 1; it would otherwise inherit
+    /// the level of the numbering as well and count as a chapter of its own. Only a template without
+    /// any heading gets plain definitions which step down in size.
     /// </remarks>
     /// <param name="level">The level of the heading, from 1 to 6.</param>
     /// <returns>The ID of the style.</returns>
@@ -81,12 +83,13 @@ internal sealed class WordStyles
         return this.IdOf("paragraph", $"heading {level}", () => this.TemplateHeadingAbove(level) is { } headingAbove ? new W.Style
         {
             StyleName = new W.StyleName { Val = $"heading {level}" },
-            BasedOn = new W.BasedOn { Val = headingAbove },
+            BasedOn = new W.BasedOn { Val = headingAbove.StyleId },
             NextParagraphStyle = this.DefaultParagraphNext(),
             UIPriority = new W.UIPriority { Val = 9 },
             PrimaryStyle = new W.PrimaryStyle(),
             StyleParagraphProperties = new W.StyleParagraphProperties
             {
+                NumberingProperties = this.NumberingBelow(headingAbove, level),
                 OutlineLevel = new W.OutlineLevel { Val = level - 1 },
             },
         } : new W.Style
@@ -125,17 +128,37 @@ internal sealed class WordStyles
     private W.BasedOn? DefaultParagraphBase() => this.defaultParagraphStyleId is { } id ? new W.BasedOn { Val = id } : null;
 
     /// <summary>
-    /// Returns the ID of the nearest heading above the given level which the template itself defines.
+    /// Returns the nearest heading above the given level which the template itself defines.
     /// </summary>
     /// <param name="level">The level of the heading.</param>
-    /// <returns>The ID of the style; null when the template defines no heading above the level.</returns>
-    private string? TemplateHeadingAbove(int level)
+    /// <returns>The style and its level; null when the template defines no heading above the level.</returns>
+    private TemplateHeading? TemplateHeadingAbove(int level)
     {
         for (var above = level - 1; above >= 1; above--)
             if (this.FindId("paragraph", $"heading {above}") is { } id && !this.addedIds.Contains(id))
-                return id;
+                return new(id, above);
 
         return null;
+    }
+
+    /// <summary>
+    /// Returns the numbering of a heading level the template lacks, as many levels deeper as it is below the heading of the template.
+    /// </summary>
+    /// <param name="headingAbove">The heading of the template which the added level looks like.</param>
+    /// <param name="level">The level of the added heading.</param>
+    /// <returns>The numbering; null when the template does not number that heading.</returns>
+    private W.NumberingProperties? NumberingBelow(TemplateHeading headingAbove, int level)
+    {
+        var numbering = this.ParagraphStyleOf(headingAbove.StyleId)?.StyleParagraphProperties?.NumberingProperties;
+        if (numbering?.NumberingId?.Val?.Value is not (> 0 and var instance))
+            return null;
+
+        var numberingLevel = (numbering.NumberingLevelReference?.Val?.Value ?? 0) + level - headingAbove.Level;
+        return new W.NumberingProperties
+        {
+            NumberingLevelReference = new W.NumberingLevelReference { Val = Math.Min(numberingLevel, WordNumbering.LEVELS - 1) },
+            NumberingId = new W.NumberingId { Val = instance },
+        };
     }
 
     /// <summary>
@@ -392,4 +415,11 @@ internal sealed class WordStyles
         var id = name.Replace(" ", string.Empty);
         return id.Length is 0 ? id : $"{char.ToUpperInvariant(id[0])}{id[1..]}";
     }
+
+    /// <summary>
+    /// A heading style which the template itself defines.
+    /// </summary>
+    /// <param name="StyleId">The ID of the style.</param>
+    /// <param name="Level">The level of the heading, from 1 on.</param>
+    private readonly record struct TemplateHeading(string StyleId, int Level);
 }
