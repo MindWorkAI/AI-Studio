@@ -106,6 +106,19 @@ public sealed class WordLayoutEstimateTests
     }
 
     [Test]
+    public void TheLettersOfATextBoxDoNotEnlargeItsParagraph()
+    {
+        // A text box floats elsewhere, e.g., a title in big letters next to the paragraph which anchors it:
+        var textBox = new W.TextBoxContent(new W.Paragraph(new W.Run(new W.RunProperties(new W.FontSize { Val = "144" }), new W.Text("Title"))));
+        var paragraph = new W.Paragraph(
+            new W.ParagraphProperties { ParagraphStyleId = new W.ParagraphStyleId { Val = NORMAL_STYLE_ID } },
+            new W.Run(new W.Text("Mars")),
+            new W.Run(textBox));
+
+        Assert.That(this.estimate.HeightOf(paragraph, WIDTH), Is.EqualTo(this.estimate.HeightOf(ParagraphOf(NORMAL_STYLE_ID, new W.Text("Mars")), WIDTH)));
+    }
+
+    [Test]
     public void AHeadingDoesNotEndThePage()
     {
         var blocks = Enumerable.Range(0, 9).Select(_ => ParagraphOf(EXACT_STYLE_ID, new W.Text("Mars")))

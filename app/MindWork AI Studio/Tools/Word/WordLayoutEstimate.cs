@@ -220,7 +220,8 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
         var properties = paragraph.ParagraphProperties;
         look.ApplyParagraph(properties);
         look.ApplyRun(properties?.ParagraphMarkRunProperties);
-        foreach (var runProperties in paragraph.Descendants<W.RunProperties>())
+        // The letters of a text box, which floats elsewhere, take no room in the paragraph:
+        foreach (var runProperties in paragraph.OwnDescendants<W.RunProperties>())
             if (WordNumbers.TryRead(runProperties.FontSize?.Val?.Value, out var size))
                 look.FontSize = Math.Max(look.FontSize, size);
 
