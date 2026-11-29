@@ -47,14 +47,24 @@ public partial class FormatTemplateSelection : MSGComponentBase
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
 
-    private IReadOnlyList<ConfigurationSelectData<string>> Options => ConfigurationSelectDataFactory.GetFormatTemplatesData(this.SettingsManager.ConfigurationData.FormatTemplates, this.Kind, this.FilePath).ToList();
+    /// <summary>
+    /// The entries to choose from, built anew when the choice, the kind, or the templates change rather than with
+    /// each render, where the select asks for the name of every entry.
+    /// </summary>
+    private IReadOnlyList<ConfigurationSelectData<string>> options = [];
 
     #region Overrides of ComponentBase
 
     protected override async Task OnInitializedAsync()
     {
-        this.ApplyFilters([], [ Event.CONFIGURATION_CHANGED ]);
+        this.ApplyFilters([], [ Event.CONFIGURATION_CHANGED, Event.PLUGINS_RELOADED ]);
         await base.OnInitializedAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        this.BuildOptions();
+        base.OnParametersSet();
     }
 
     #endregion
@@ -65,12 +75,17 @@ public partial class FormatTemplateSelection : MSGComponentBase
     {
         // A template may come, go, or get another name meanwhile, e.g., in the management this selection leads to:
         if (triggeredEvent is Event.CONFIGURATION_CHANGED or Event.PLUGINS_RELOADED)
+        {
+            this.BuildOptions();
             this.StateHasChanged();
+        }
 
         return Task.CompletedTask;
     }
 
     #endregion
+
+    private void BuildOptions() => this.options = ConfigurationSelectDataFactory.GetFormatTemplatesData(this.SettingsManager.ConfigurationData.FormatTemplates, this.Kind, this.FilePath).ToList();
 
     private async Task SelectionChanged(string? filePath)
     {
@@ -79,13 +94,14 @@ public partial class FormatTemplateSelection : MSGComponentBase
             return;
 
         this.FilePath = filePath ?? string.Empty;
+        this.BuildOptions();
         await this.FilePathChanged.InvokeAsync(this.FilePath);
     }
 
     private string NameOf(string? filePath)
     {
         var path = filePath ?? string.Empty;
-        foreach (var option in this.Options)
+        foreach (var option in this.options)
             if (FilePathComparer.INSTANCE.Equals(option.Value, path))
                 return option.Name;
 

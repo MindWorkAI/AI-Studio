@@ -27,6 +27,16 @@ public partial class FormatTemplateManagement : MSGComponentBase
     /// </summary>
     private IReadOnlySet<string> templateIdsWithMissingFile = new HashSet<string>();
 
+    /// <summary>
+    /// The files the latest lookup looks for, so that a change of something else does not start another one.
+    /// </summary>
+    private IReadOnlyList<TemplateFile> lookedUpFiles = [];
+
+    /// <summary>
+    /// Ends the latest lookup unheard, once a newer one or the end of the component replaces it.
+    /// </summary>
+    private CancellationTokenSource? lookupCancellation;
+
     #region Overrides of ComponentBase
 
     protected override async Task OnInitializedAsync()
@@ -51,19 +61,39 @@ public partial class FormatTemplateManagement : MSGComponentBase
         }
     }
 
+    protected override void DisposeResources()
+    {
+        this.lookupCancellation?.Cancel();
+        this.lookupCancellation?.Dispose();
+        base.DisposeResources();
+    }
+
     #endregion
 
     /// <summary>
     /// Looks up which template files cannot be found.
     /// </summary>
     /// <remarks>
-    /// Done once after each change rather than with each render, and on a background thread: a
-    /// template on a network share which is not connected can take a while to answer.
+    /// Done once after each change of the templates or their files rather than with each render, and on a background
+    /// thread: a template on a network share which is not connected can take a while to answer. Changes may come
+    /// faster than that, so only the latest lookup counts; an earlier one, which may finish later, ends unheard.
     /// </remarks>
     private async Task FindMissingFilesAsync()
     {
-        var formatTemplates = this.SettingsManager.ConfigurationData.FormatTemplates.ToList();
-        this.templateIdsWithMissingFile = await Task.Run(() => formatTemplates.Where(formatTemplate => !File.Exists(formatTemplate.FilePath)).Select(formatTemplate => formatTemplate.Id).ToHashSet());
+        var files = this.SettingsManager.ConfigurationData.FormatTemplates.Select(formatTemplate => new TemplateFile(formatTemplate.Id, formatTemplate.FilePath)).ToList();
+        if (files.SequenceEqual(this.lookedUpFiles))
+            return;
+
+        this.lookedUpFiles = files;
+        this.lookupCancellation?.Cancel();
+        this.lookupCancellation?.Dispose();
+        this.lookupCancellation = new CancellationTokenSource();
+
+        // Taken before the lookup, since a newer one or the end of the component disposes the source meanwhile:
+        var token = this.lookupCancellation.Token;
+        var missingFileIds = await Task.Run(() => files.Where(file => !File.Exists(file.FilePath)).Select(file => file.Id).ToHashSet());
+        if (!token.IsCancellationRequested)
+            this.templateIdsWithMissingFile = missingFileIds;
     }
 
     private async Task EditFormatTemplate(FormatTemplate formatTemplate)
@@ -121,4 +151,11 @@ public partial class FormatTemplateManagement : MSGComponentBase
 
         await this.MessageBus.SendMessage<bool>(this, Event.CONFIGURATION_CHANGED);
     }
+
+    /// <summary>
+    /// The file of a format template, as a lookup looks for it.
+    /// </summary>
+    /// <param name="Id">The ID of the format template.</param>
+    /// <param name="FilePath">The path of its file.</param>
+    private sealed record TemplateFile(string Id, string FilePath);
 }
