@@ -167,6 +167,31 @@ public sealed class WordDocumentWriterTests
     }
 
     [Test]
+    public void ATableOfContentsInASectionOfItsOwnLeavesNoEmptyPage()
+    {
+        // The table of contents ends a section of its own rather than the page, before the first chapter:
+        using var file = Write("Mars is close to Earth.", new TestWordTemplateOptions(EmptyCoverPage: true, TableOfContents: true, SecondChapterSection: true), template =>
+        {
+            var pageBreak = template.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Single(paragraph => paragraph.Descendants<W.Break>().Any(lineBreak => lineBreak.Type?.Value == W.BreakValues.Page));
+            pageBreak.RemoveAllChildren();
+            pageBreak.Append(new W.ParagraphProperties { SectionProperties = new W.SectionProperties(new W.PageSize { Width = 11_906U, Height = 16_838U }, new W.PageMargin { Top = 1247, Bottom = 709, Left = 851U, Right = 851U }) });
+        });
+
+        using var document = WordprocessingDocument.Open(file, false);
+
+        var paragraphs = ParagraphsOf(document);
+        var sections = document.MainDocumentPart!.Document!.Body!.Descendants<W.SectionProperties>().ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(sections, Has.Count.EqualTo(3), "The cover page, the table of contents, and the answer have sections of their own, and no empty section comes between them.");
+            Assert.That(paragraphs[^2].ParagraphProperties?.SectionProperties, Is.SameAs(sections[1]), "The table of contents ends with the section of the template.");
+            Assert.That(paragraphs[^1].InnerText, Is.EqualTo("Mars is close to Earth."));
+            Assert.That(sections[2].GetFirstChild<W.SectionType>(), Is.Null, "The answer starts on a new page, although the second chapter continues the page in the template.");
+        }
+    }
+
+    [Test]
     public void PagesAfterTheTextOfTheTemplateGo()
     {
         using var file = Write("Mars is close to Earth.", new TestWordTemplateOptions(AppendixPage: true));
@@ -781,10 +806,19 @@ public sealed class WordDocumentWriterTests
             .NumberingFormat?.Val?.InnerText;
     }
 
-    private static MemoryStream Write(string markdown, TestWordTemplateOptions? options = null, WordHeadingLevels? headingLevels = null)
+    private static MemoryStream Write(string markdown, TestWordTemplateOptions? options = null, WordHeadingLevels? headingLevels = null) => Write(markdown, options, _ => { }, headingLevels);
+
+    /// <summary>
+    /// Writes the Markdown into a test template which a case changes first, for what only that case needs.
+    /// </summary>
+    private static MemoryStream Write(string markdown, TestWordTemplateOptions? options, Action<WordprocessingDocument> changeTemplate, WordHeadingLevels? headingLevels = null)
     {
         // The writer edits a copy of the template, as WordDocumentFile does with one on disk:
         var file = TestWordTemplate.Create(options);
+        using (var template = WordprocessingDocument.Open(file, true))
+            changeTemplate(template);
+
+        file.Position = 0;
         WordDocumentWriter.Write(file, markdown, headingLevels ?? WordHeadingLevels.AS_THEY_ARE);
         file.Position = 0;
         return file;

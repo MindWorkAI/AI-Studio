@@ -54,9 +54,10 @@ internal sealed class WordTemplatePages
     public int SectionsOfFrontMatter { get; private init; }
 
     /// <summary>
-    /// Whether the front matter ends with a section of its own, a copy of the section in which it
-    /// ends in the template, since the main section is another one; the main section starts on a
-    /// new page after it.
+    /// Whether the front matter ends with a section of its own, since the main section is another
+    /// one than the section the text of the template starts in: the section of the template which
+    /// ends the front matter, or else a copy of the section in which it ends there. The main section
+    /// starts on a new page after it.
     /// </summary>
     public bool FrontMatterEndsSection { get; private init; }
 
@@ -114,8 +115,10 @@ internal sealed class WordTemplatePages
             EmptyTablesOfContents(frontMatter);
 
             var frontMatterSection = firstHeading < 0 ? null : SectionOf(blocks, firstHeading, sections);
-            var endsSection = frontMatterSection is not null && mainSection is not null && frontMatterSection != mainSection;
-            if (endsSection)
+            var precedesOtherSection = frontMatterSection is not null && mainSection is not null && frontMatterSection != mainSection;
+
+            // A front matter which ends a section of its own in the template, e.g., a table of contents, needs no other one, which would add an empty page:
+            if (precedesOtherSection && !EndsSection(frontMatter[^1]))
                 EndWithSection(frontMatter, (W.SectionProperties)frontMatterSection!.CloneNode(true));
 
             var sectionsOfFrontMatter = frontMatter.Count(EndsSection);
@@ -124,7 +127,7 @@ internal sealed class WordTemplatePages
                 FirstPageIsCover = true,
                 FrontMatter = frontMatter.Select(WithoutCommentsAndNotes).ToList(),
                 SectionsOfFrontMatter = sectionsOfFrontMatter,
-                FrontMatterEndsSection = endsSection,
+                FrontMatterEndsSection = precedesOtherSection,
                 MainSection = mainSection ?? sections.ElementAtOrDefault(sectionsOfFrontMatter) ?? sections.LastOrDefault(),
             };
         }
