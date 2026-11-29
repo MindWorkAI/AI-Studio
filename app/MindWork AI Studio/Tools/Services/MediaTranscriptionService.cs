@@ -498,8 +498,8 @@ public sealed class MediaTranscriptionService(
     /// <returns>A typed terminal result.</returns>
     private async Task<MediaTranscriptionResult> TranscribeCoreAsync(string mediaPath, MediaOperation operation, bool updateImportState, TranscriptionProvider? checkedProvider = null)
     {
-        var normalizedPath = Path.Combine(Path.GetTempPath(), "mindwork-ai-studio-media", $"{operation.Id:N}.webm");
-        Directory.CreateDirectory(Path.GetDirectoryName(normalizedPath)!);
+        // Hours of a recording take hundreds of megabytes, see TemporaryFiles:
+        var normalizedPath = TemporaryFiles.GetFilePath(".webm");
 
         // Logged next to the operation ID: users recognize the file they picked, whereas an ID only
         // helps when correlating log lines. The name alone is enough and keeps full paths out of
@@ -928,6 +928,7 @@ public sealed class MediaTranscriptionService(
 
         try
         {
+            // In the temporary folder of the system, unlike the upload: AI Studio empties its own one whenever it starts, and a diagnostic has to outlast a restart:
             var diagnosticDirectory = Path.Combine(Path.GetTempPath(), "mindwork-ai-studio-media", "diagnostics");
             Directory.CreateDirectory(diagnosticDirectory);
             var diagnosticPath = Path.Combine(diagnosticDirectory, $"{operationId:N}.webm");
