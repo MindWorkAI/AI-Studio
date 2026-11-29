@@ -1,5 +1,9 @@
 using AIStudio.Settings;
+using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.Media;
+using AIStudio.Tools.OpenXml;
+using AIStudio.Tools.Rust;
+using AIStudio.Tools.Word;
 
 namespace AIStudio.Assistants.BatchProcessing;
 
@@ -17,6 +21,62 @@ public partial class AssistantBatchProcessing
     }
 
     private string? ValidateFilePatterns(string patterns) => FileNamePatterns.Validate(patterns);
+
+    /// <summary>
+    /// Checks that the chosen template suits the format of the result files.
+    /// </summary>
+    /// <remarks>
+    /// Whether the file can be found is checked once when the run starts, see CanWriteIntoResultFilesTemplateAsync:
+    /// a template on a network share which is not connected can take a while to answer, and the form validates
+    /// with every change.
+    /// </remarks>
+    private string? ValidateResultFormatTemplate(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || this.resultFileFormat.FormatTemplateFilter is not { } kind || FileTypes.IsAllowedPath(path, kind))
+            return null;
+
+        return string.Format(TA("Please choose a template of this format ({0})."), string.Join(", ", kind.FilterExtensions.Select(extension => $".{extension}")));
+    }
+
+    /// <summary>
+    /// Checks once before the first document that the template of the result files can be found and fits into the
+    /// memory of this computer, see WordDocumentFile.MaxTemplateXmlSize.
+    /// </summary>
+    /// <remarks>
+    /// Checking per document would spend time and tokens on answers which cannot be written anywhere. On a
+    /// background thread, because a template on a network share which is not connected can take a while to answer.
+    /// A template which cannot be read otherwise passes: each document then fails with the reason, which the log keeps.
+    /// </remarks>
+    /// <param name="templatePath">The path of the template.</param>
+    /// <returns>Whether the run may start.</returns>
+    private async Task<bool> CanWriteIntoResultFilesTemplateAsync(string templatePath)
+    {
+        if (!await Task.Run(() => File.Exists(templatePath)))
+        {
+            this.Logger.LogWarning("The template '{TemplatePath}' of the result files cannot be found.", templatePath);
+            this.AddInputIssue(TA("The template of the result files cannot be found. Please check the template, or write the result files without one."));
+            return false;
+        }
+
+        long xmlSize;
+        try
+        {
+            xmlSize = await Task.Run(() => PackageSkeleton.XmlSizeOf(templatePath));
+        }
+        catch (Exception e)
+        {
+            this.Logger.LogWarning(e, "Cannot read the size of the template '{TemplatePath}' of the result files.", templatePath);
+            return true;
+        }
+
+        var maxXmlSize = WordDocumentFile.MaxTemplateXmlSize;
+        if (xmlSize <= maxXmlSize)
+            return true;
+
+        this.Logger.LogWarning("The XML of the template '{TemplatePath}' of the result files takes {XmlSize} bytes, more than the {MaxXmlSize} bytes which fit into the memory of this computer.", templatePath, xmlSize, maxXmlSize);
+        this.AddInputIssue(string.Format(TA("Without its pictures, the template of the result files takes {0} MB. With the memory of this computer, AI Studio can write into templates of up to {1} MB. Please choose another template or write the result files without one."), DocumentMemoryBudget.MegabytesOf(xmlSize), DocumentMemoryBudget.MegabytesOf(maxXmlSize)));
+        return false;
+    }
 
     private string? ValidateCsvFileName(string fileName)
     {

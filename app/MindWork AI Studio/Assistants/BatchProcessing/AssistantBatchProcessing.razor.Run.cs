@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 
 using AIStudio.Settings;
+using AIStudio.Tools.Word;
 
 namespace AIStudio.Assistants.BatchProcessing;
 
@@ -16,12 +17,16 @@ public partial class AssistantBatchProcessing
         var (resolvedOutputDirectory, files) = runPreparation.Value;
 
         //
-        // Every format but Markdown is written by Pandoc, so it has to be there before the first
-        // document. Asking per document would put the installation dialog in front of the user
-        // hundreds of times, and starting without it would spend time and tokens on answers we
-        // cannot write anywhere:
+        // Pandoc writes every format but Markdown, and Word only without a template, so it has to be
+        // there before the first document. Asking per document would put the installation dialog in
+        // front of the user hundreds of times, and starting without it would spend time and tokens on
+        // answers we cannot write anywhere. The same goes for a template we cannot write into:
         //
-        if (this.outputMode is BatchProcessingOutputMode.INDIVIDUAL_FILES && this.resultFileFormat.UsesPandoc)
+        var templatePath = this.ResultFilesTemplatePath;
+        if (templatePath.Length > 0 && !await this.CanWriteIntoResultFilesTemplateAsync(templatePath))
+            return;
+
+        if (this.outputMode is BatchProcessingOutputMode.INDIVIDUAL_FILES && this.resultFileFormat.UsesPandoc && templatePath.Length == 0)
         {
             var pandocState = await this.PandocAvailability.EnsureAvailabilityAsync(showSuccessMessage: false, showDialog: true);
             if (!pandocState.IsAvailable)
@@ -270,7 +275,20 @@ public partial class AssistantBatchProcessing
                 //
                 var resultText = this.DisclosureService.AddDisclosureToMarkdown(aiAnswer);
                 var resultFilePath = Path.Join(resolvedOutputDirectory, this.CreateResultFileName(fileResult.FileName));
-                if (this.resultFileFormat.UsesPandoc)
+                if (this.ResultFilesTemplatePath is { Length: > 0 } templatePath)
+                {
+                    //
+                    // Only Word templates serve a format so far, so the Word writer takes every template, as in
+                    // DocumentExport. The top heading level of the answer becomes the first heading level of the
+                    // template, read from the answer alone, without the notice that AI generated it:
+                    //
+                    if (!await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, MarkdownWordConverter.HeadingLevelsOf(aiAnswer), this.Logger, token))
+                    {
+                        this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("The template changed while the result file was written into it, e.g., because Word saved it."));
+                        return;
+                    }
+                }
+                else if (this.resultFileFormat.UsesPandoc)
                 {
                     //
                     // Pandoc reports a failure instead of throwing, because one document which
@@ -286,6 +304,11 @@ public partial class AssistantBatchProcessing
                     await File.WriteAllTextAsync(resultFilePath, resultText, this.resultFileFormat.FileEncoding, CancellationToken.None);
 
                 this.FinishFileResult(fileResult, BatchProcessingFileStatus.DONE, Path.GetFileName(resultFilePath));
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                // Writing into a template stops when the run is canceled:
+                this.FinishFileResult(fileResult, BatchProcessingFileStatus.CANCELED, T("The batch run was canceled."));
             }
             catch (Exception e)
             {
