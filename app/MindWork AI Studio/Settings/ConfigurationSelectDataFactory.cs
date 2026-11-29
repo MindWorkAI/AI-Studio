@@ -312,36 +312,6 @@ public static class ConfigurationSelectDataFactory
     }
 
     /// <summary>
-    /// Returns the format templates of a kind to choose from, by the paths of their files.
-    /// </summary>
-    /// <remarks>
-    /// A choice is stored as the path of the file, as the Slide Assistant has always stored its
-    /// template, so that configuration plugins which state the path of a template keep working.
-    /// The first entry chooses no template. A path which no format template of the kind names,
-    /// e.g., the template of an organization which only its configuration plugin states, or one
-    /// whose format template was deleted, stays as an entry of its own, named after its file:
-    /// nothing changes behind the back of the user. Paths which name the same file, e.g., in another
-    /// case of letters on Windows, are one entry, see FilePathComparer; the entry of the current
-    /// choice keeps its spelling, so that a select finds it among the entries.
-    /// </remarks>
-    /// <param name="formatTemplates">The format templates, e.g., those of the settings.</param>
-    /// <param name="kind">The kind of template, one of the children of FileTypes.FORMAT_TEMPLATE.</param>
-    /// <param name="currentPath">The path chosen now; empty for no template.</param>
-    /// <returns>The entries, each with the path of its file as its value; an empty path for no template.</returns>
-    public static IEnumerable<ConfigurationSelectData<string>> GetFormatTemplatesData(IEnumerable<FormatTemplate> formatTemplates, FileTypeFilter kind, string currentPath)
-    {
-        yield return new(TB("No template"), string.Empty);
-
-        var listedPaths = new HashSet<string>(FilePathComparer.INSTANCE) { string.Empty };
-        foreach (var formatTemplate in formatTemplates.Serving(kind))
-            if (listedPaths.Add(formatTemplate.FilePath))
-                yield return new(formatTemplate.Name, FilePathComparer.INSTANCE.Equals(formatTemplate.FilePath, currentPath) ? currentPath : formatTemplate.FilePath);
-
-        if (!string.IsNullOrWhiteSpace(currentPath) && listedPaths.Add(currentPath))
-            yield return new(Path.GetFileName(currentPath), currentPath);
-    }
-
-    /// <summary>
     /// Returns the format templates of a kind to choose from, by their IDs.
     /// </summary>
     /// <remarks>

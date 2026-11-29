@@ -265,7 +265,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             this.numberOfBulletPoints = 0;
             this.pictureLibraryPath = string.Empty;
             this.StartCountingPictureLibrary();
-            this.templatePath = string.Empty;
+            this.templateId = string.Empty;
             this.LoadTemplate();
         }
     }
@@ -274,7 +274,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     {
         if (this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions)
         {
-            this.templatePath = this.SettingsManager.ConfigurationData.SlideBuilder.TemplatePath;
+            this.templateId = this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedFormatTemplate;
             this.LoadTemplate();
             this.ApplyPreselectedTemplateSlideUses();
             this.footerText = this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedFooterText;
@@ -365,7 +365,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         state.Set(IMPORTANT_ASPECTS_STATE_KEY, this.importantAspects);
         state.SetHashSet(LOADED_DOCUMENT_PATHS_STATE_KEY, this.loadedDocumentPaths);
         state.SetHashSet(SLIDE_PICTURES_STATE_KEY, this.slidePictures);
-        state.Set(TEMPLATE_PATH_STATE_KEY, this.templatePath);
+        state.Set(TEMPLATE_ID_STATE_KEY, this.templateId);
         state.Set(FOOTER_TEXT_STATE_KEY, this.footerText);
         state.Set(KEEP_EMPTY_PICTURE_PLACEHOLDERS_STATE_KEY, this.keepEmptyPicturePlaceholders);
         state.Set(VARIANT_LABEL_STATE_KEY, this.variantLabel ?? string.Empty);
@@ -384,7 +384,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     /// <inheritdoc />
     protected override void RestoreCustomAssistantSessionState(AssistantSessionStateReader state)
     {
-        var previousTemplatePath = this.templatePath;
+        var previousTemplateId = this.templateId;
         var previousSlideDeckAnswer = this.slideDeckAnswer;
         var previousPictureLibraryPath = this.pictureLibraryPath;
 
@@ -404,7 +404,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         state.Restore(IMPORTANT_ASPECTS_STATE_KEY, value => this.importantAspects = value);
         state.RestoreHashSet(LOADED_DOCUMENT_PATHS_STATE_KEY, this.loadedDocumentPaths);
         state.RestoreHashSet(SLIDE_PICTURES_STATE_KEY, this.slidePictures);
-        state.Restore(TEMPLATE_PATH_STATE_KEY, value => this.templatePath = value);
+        state.Restore(TEMPLATE_ID_STATE_KEY, value => this.templateId = value);
         state.Restore(FOOTER_TEXT_STATE_KEY, value => this.footerText = value);
         state.Restore(KEEP_EMPTY_PICTURE_PLACEHOLDERS_STATE_KEY, value => this.keepEmptyPicturePlaceholders = value);
         state.Restore(VARIANT_LABEL_STATE_KEY, value => this.variantLabel = value.Length > 0 ? value : null);
@@ -425,7 +425,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         // template is read on the thread of the renderer, maybe from a network drive. So each one is
         // read again only when what it was read from has changed:
         //
-        if (string.Equals(previousTemplatePath, this.templatePath, StringComparison.Ordinal))
+        if (string.Equals(previousTemplateId, this.templateId, StringComparison.Ordinal))
             this.FitChoicesToTemplate();
         else
             this.LoadTemplate();

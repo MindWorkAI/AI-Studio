@@ -719,22 +719,13 @@ CONFIG["SETTINGS"] = {}
 --
 -- Users choose the template from the PowerPoint templates among their format templates, see
 -- CONFIG["FORMAT_TEMPLATES"] below. To preselect or lock one of the format templates of this
--- plugin, give the same path here. A path which no format template names works as well: the
--- assistant lists it under the name of its file.
+-- plugin, give its Id here. An Id which names no PowerPoint template counts as no template;
+-- when it is locked, the assistant tells users that the template of their organization is not
+-- available. Requires AI Studio v26.11.2 or newer.
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFormatTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
--- The simplest way is to ship the template with this plugin: put the file next to this
--- plugin.lua, or into a folder below it, and give its path relative to this plugin.lua. The
--- path must stay inside the plugin directory, i.e., no '..' segments and no links pointing
--- out of it. When the file is missing or the path is rejected, AI Studio logs a warning, and
--- this plugin does not manage the template: users keep the one they chose, or have none.
+-- AI Studio v26.10.1 and v26.11.1 took the path of the file instead, and ignore the Id above:
 -- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "Corporate.potx"
---
--- An absolute path works as well. It must be readable on every machine, e.g., on a network
--- share or in a folder your software distribution fills; for Flatpak installations, it must
--- be readable inside the sandbox. A path is absolute only on the systems which read it so:
--- macOS and Linux read a path of Windows such as "C:\\Templates\\Corporate.potx" as one
--- relative to this plugin, see CONFIG["FORMAT_TEMPLATES"] below.
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "C:\\Templates\\Corporate.potx"
 --
 -- Configure the footer text for every slide whose layout has a footer, e.g., the name of
 -- the organization. Leave it empty for no footer.
@@ -816,7 +807,7 @@ CONFIG["SETTINGS"] = {}
 --
 -- Allow users to choose another template or change the defaults locally.
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectOptions.AllowUserOverride"] = true
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFormatTemplate.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFooterText.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedMaxBulletPointsPerSlide.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedKeepEmptyPicturePlaceholders.AllowUserOverride"] = true
@@ -2068,7 +2059,7 @@ CONFIG["PROFILES"] = {}
 -- the template sets for new tables. A style the template lacks gets a plain definition.
 --
 -- To preselect or lock one of these PowerPoint templates in the Slide Assistant, set
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] to the same path, see above. To do so
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFormatTemplate"] to its Id, see above. To do so
 -- with one of these Word templates for the result files of the Batch Processing Assistant, set
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplate"] to its Id, see above as well.
 --

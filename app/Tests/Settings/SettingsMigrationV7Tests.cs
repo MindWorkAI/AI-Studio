@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Provider;
@@ -12,7 +13,7 @@ namespace AIStudio.Tests.Settings;
 
 /// <summary>
 /// Checks the migration of the settings to version V7, which took the word "agent" out of the settings
-/// of the AI tasks.
+/// of the AI tasks and turned the template of the Slide Assistant into a format template.
 /// </summary>
 /// <remarks>
 /// The keys of the managed settings name a class and a property, so they change as well. Without the
@@ -225,6 +226,160 @@ public sealed class SettingsMigrationV7Tests
             Assert.That(stored["ManagedLockedConfigurations"]!.AsObject().ContainsKey("DataAssistantPluginAudit.PreselectedProvider"), Is.True);
         }
     }
+
+    [Test]
+    public void ATemplateTheUserChoseBecomesAFormatTemplateOfTheirOwn()
+    {
+        var userTemplatePath = this.UserTemplatePath;
+        var settings = Migrate(V6SettingsWithSlideTemplate(userTemplatePath, string.Empty));
+
+        var formatTemplate = settings.FormatTemplates.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(formatTemplate.Id, Is.EqualTo(FormatTemplateIds.OfFormerSlideTemplate(userTemplatePath)), "The same file gives the same ID, whenever the settings are migrated.");
+            Assert.That(formatTemplate.Name, Is.EqualTo("Corporate"), "Named after its file.");
+            Assert.That(formatTemplate.FilePath, Is.EqualTo(userTemplatePath));
+            Assert.That(formatTemplate.IsEnterpriseConfiguration, Is.False);
+            Assert.That(formatTemplate.Num, Is.EqualTo(1));
+            Assert.That(settings.NextFormatTemplateNum, Is.EqualTo(2));
+            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.EqualTo(formatTemplate.Id));
+            Assert.That(settings.SlideBuilder.PreselectedFooterText, Is.EqualTo("Example Organization"), "The other preselections stay.");
+            Assert.That(settings.SlideBuilder.PreselectOptions, Is.False);
+        }
+    }
+
+    [Test]
+    public void WithoutATemplateNoFormatTemplateComesAbout()
+    {
+        var settings = Migrate(V6SettingsWithSlideTemplate(string.Empty, string.Empty));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(settings.FormatTemplates, Is.Empty);
+            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ALockedTemplateWaitsForItsPlugin()
+    {
+        var userTemplatePath = this.UserTemplatePath;
+        var managedState = $$"""
+            "ManagedLockedConfigurations": { "DataSlideBuilder.TemplatePath": "{{CONFIG_PLUGIN_ID}}" },
+            "ManagedUserValueSnapshots": { "DataSlideBuilder.TemplatePath": {{Json(JsonSerializer.Serialize(userTemplatePath, SettingsManager.JSON_OPTIONS))}} }
+            """;
+
+        var settings = Migrate(V6SettingsWithSlideTemplate(this.PluginTemplatePath, managedState));
+
+        var formatTemplate = settings.FormatTemplates.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.Empty, "The plugin locks its template anew when it starts.");
+            Assert.That(settings.ManagedLockedConfigurations, Is.EquivalentTo(new Dictionary<string, Guid> { ["DataSlideBuilder.PreselectedFormatTemplate"] = CONFIG_PLUGIN_ID }));
+            Assert.That(formatTemplate.FilePath, Is.EqualTo(userTemplatePath), "The template of the plugin becomes no template of the user, but the one the user had before does.");
+            Assert.That(settings.ManagedUserValueSnapshots, Is.EquivalentTo(new Dictionary<string, string> { ["DataSlideBuilder.PreselectedFormatTemplate"] = JsonSerializer.Serialize(formatTemplate.Id, SettingsManager.JSON_OPTIONS) }), "Without the plugin, the user gets back their template.");
+        }
+    }
+
+    [Test]
+    public void ADefaultOfAPluginWhichTheUserLeftAsItWasIsAppliedAnew()
+    {
+        var pluginTemplatePath = this.PluginTemplatePath;
+        var managedState = $$"""
+            "ManagedEditableDefaults": { "DataSlideBuilder.TemplatePath": { "ConfigPluginId": "{{CONFIG_PLUGIN_ID}}", "LastAppliedValue": {{Json(pluginTemplatePath)}} } }
+            """;
+
+        var settings = Migrate(V6SettingsWithSlideTemplate(pluginTemplatePath, managedState));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.Empty);
+            Assert.That(settings.ManagedEditableDefaults, Is.Empty, "Without a state, the plugin applies its default as the first time.");
+            Assert.That(settings.FormatTemplates, Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ADefaultOfAPluginWhichTheUserChangedStaysTheirChoice()
+    {
+        var userTemplatePath = this.UserTemplatePath;
+        var pluginTemplatePath = this.PluginTemplatePath;
+        var managedState = $$"""
+            "ManagedEditableDefaults": { "DataSlideBuilder.TemplatePath": { "ConfigPluginId": "{{CONFIG_PLUGIN_ID}}", "LastAppliedValue": {{Json(pluginTemplatePath)}} } },
+            "ManagedUserValueSnapshots": { "DataSlideBuilder.TemplatePath": {{Json(JsonSerializer.Serialize(userTemplatePath, SettingsManager.JSON_OPTIONS))}} }
+            """;
+
+        var settings = Migrate(V6SettingsWithSlideTemplate(userTemplatePath, managedState));
+
+        var formatTemplate = settings.FormatTemplates.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(formatTemplate.FilePath, Is.EqualTo(userTemplatePath), "The choice and the snapshot name the same file, so they share one format template.");
+            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.EqualTo(formatTemplate.Id));
+            Assert.That(settings.ManagedEditableDefaults.Keys, Is.EquivalentTo(new[] { "DataSlideBuilder.PreselectedFormatTemplate" }));
+            Assert.That(settings.ManagedEditableDefaults["DataSlideBuilder.PreselectedFormatTemplate"].LastAppliedValue, Is.EqualTo(pluginTemplatePath), "No ID equals the former value, so the plugin leaves the choice alone.");
+        }
+    }
+
+    [Test]
+    public void TheSettingOfTheSlideTemplateIsRegisteredUnderItsNewName()
+    {
+        _ = new Data();
+        var registeredSettingNames = ManagedConfiguration.RegisteredSettings.Select(setting => setting.SettingName).ToHashSet(StringComparer.Ordinal);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registeredSettingNames, Does.Contain(SettingsMigrations.SLIDE_TEMPLATE_SETTING_NAME));
+            Assert.That(registeredSettingNames, Does.Not.Contain(SettingsMigrations.FORMER_SLIDE_TEMPLATE_SETTING_NAME));
+        }
+    }
+
+    [Test]
+    public async Task LoadingSettingsOfVersionV6StoresTheTemplateAsAFormatTemplate()
+    {
+        var settingsPath = Path.Combine(this.testDirectory, SETTINGS_FILENAME);
+        await File.WriteAllTextAsync(settingsPath, V6SettingsWithSlideTemplate(this.UserTemplatePath, string.Empty));
+
+        var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
+        await settingsManager.LoadSettings();
+
+        var stored = JsonNode.Parse(await File.ReadAllTextAsync(settingsPath))!.AsObject();
+        var storedSlideBuilder = stored["SlideBuilder"]!.AsObject();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(storedSlideBuilder.ContainsKey("TemplatePath"), Is.False);
+            Assert.That(storedSlideBuilder["PreselectedFormatTemplate"]!.GetValue<string>(), Is.EqualTo(FormatTemplateIds.OfFormerSlideTemplate(this.UserTemplatePath)));
+            Assert.That(stored["FormatTemplates"]!.AsArray(), Has.Count.EqualTo(1));
+        }
+    }
+
+    /// <summary>
+    /// A template of the user, outside of the data directory.
+    /// </summary>
+    private string UserTemplatePath => Path.Combine(Path.GetDirectoryName(this.testDirectory)!, "elsewhere", "Corporate.potx");
+
+    /// <summary>
+    /// A template which a configuration plugin ships, below the data directory.
+    /// </summary>
+    private string PluginTemplatePath => Path.Combine(this.testDirectory, "plugins", ".config", "Corporate.potx");
+
+    /// <summary>
+    /// Builds settings of version V6 whose Slide Assistant names a template by the path of its file.
+    /// </summary>
+    /// <param name="templatePath">The path of the template; empty for none.</param>
+    /// <param name="managedState">More properties of the settings, e.g., the state of managed settings; empty for none.</param>
+    private static string V6SettingsWithSlideTemplate(string templatePath, string managedState) => $$"""
+        {
+          "Version": "V6",
+          {{(managedState.Length > 0 ? $"{managedState}," : string.Empty)}}
+          "SlideBuilder": { "TemplatePath": {{Json(templatePath)}}, "PreselectedFooterText": "Example Organization", "PreselectOptions": false }
+        }
+        """;
+
+    /// <summary>
+    /// Writes a text as a JSON string.
+    /// </summary>
+    private static string Json(string text) => $"\"{JsonEncodedText.Encode(text)}\"";
 
     private static Data Migrate(string settingsJson) => SettingsMigrations.Migrate(NullLogger<SettingsManager>.Instance, Version.V6, settingsJson, SettingsManager.JSON_OPTIONS);
 }

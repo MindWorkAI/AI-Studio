@@ -30,7 +30,17 @@ public partial class SlideAssistant
     /// </remarks>
     private const int MAX_REPORTED_ISSUES = 12;
 
+    /// <summary>
+    /// The ID of the chosen format template; empty for none.
+    /// </summary>
+    private string templateId = string.Empty;
+
+    /// <summary>
+    /// The file of the chosen template, as LoadTemplate read it; empty for none, and for an ID which names no
+    /// PowerPoint template.
+    /// </summary>
     private string templatePath = string.Empty;
+
     private string footerText = string.Empty;
     private bool keepEmptyPicturePlaceholders;
     private string? variantLabel;
@@ -92,7 +102,7 @@ public partial class SlideAssistant
     /// </remarks>
     private readonly Dictionary<string, string> slideDeckBasis = new(StringComparer.Ordinal);
 
-    private static readonly AssistantSessionStateKey<string> TEMPLATE_PATH_STATE_KEY = new(nameof(templatePath));
+    private static readonly AssistantSessionStateKey<string> TEMPLATE_ID_STATE_KEY = new(nameof(templateId));
     private static readonly AssistantSessionStateKey<string> FOOTER_TEXT_STATE_KEY = new(nameof(footerText));
     private static readonly AssistantSessionStateKey<bool> KEEP_EMPTY_PICTURE_PLACEHOLDERS_STATE_KEY = new(nameof(keepEmptyPicturePlaceholders));
     private static readonly AssistantSessionStateKey<string> VARIANT_LABEL_STATE_KEY = new(nameof(variantLabel));
@@ -117,7 +127,7 @@ public partial class SlideAssistant
     /// The template is a preselection, so a lock binds only while preselection is enabled. Without
     /// preselection, the assistant starts without a template, and the user may choose one.
     /// </remarks>
-    private bool IsTemplateLocked => this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions && ManagedConfiguration.TryGet(x => x.SlideBuilder, x => x.TemplatePath, out var meta) && meta.IsLocked;
+    private bool IsTemplateLocked => this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions && ManagedConfiguration.TryGet(x => x.SlideBuilder, x => x.PreselectedFormatTemplate, out var meta) && meta.IsLocked;
 
     /// <summary>
     /// Whether the template of the organization is locked, but cannot be read right now, e.g.,
@@ -125,9 +135,10 @@ public partial class SlideAssistant
     /// </summary>
     /// <remarks>
     /// The user cannot choose another template then, so it must not block the form. The assistant
-    /// plans an outline instead, as without a template, and the form says why.
+    /// plans an outline instead, as without a template, and the form says why. The same holds for
+    /// an ID which names no template, e.g., of a configuration which is not complete.
     /// </remarks>
-    private bool IsLockedTemplateUnavailable => this.IsTemplateLocked && !string.IsNullOrWhiteSpace(this.templatePath) && this.template is null;
+    private bool IsLockedTemplateUnavailable => this.IsTemplateLocked && !string.IsNullOrWhiteSpace(this.templateId) && this.template is null;
 
     /// <summary>
     /// Whether the organization locked the layouts for kinds of slides.
@@ -149,7 +160,7 @@ public partial class SlideAssistant
     /// <summary>
     /// Whether preselection is enabled and the chosen template is the preselected one.
     /// </summary>
-    private bool IsPreselectedTemplate => this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions && this.template is not null && string.Equals(this.templatePath, this.SettingsManager.ConfigurationData.SlideBuilder.TemplatePath, StringComparison.Ordinal);
+    private bool IsPreselectedTemplate => this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions && this.template is not null && string.Equals(this.templateId, this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedFormatTemplate, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// What the user chose for the slides of the template, as the model and the check of its answer see it; empty without a template.
@@ -200,12 +211,14 @@ public partial class SlideAssistant
     /// </summary>
     /// <remarks>
     /// A template which cannot be read leaves no template at all. The form then says why, and
-    /// nothing is planned for layouts nobody can write.
+    /// nothing is planned for layouts nobody can write. The file is the one the format template
+    /// names now; whatever the assistant plans and writes uses this file until it reads again.
     /// </remarks>
     private void LoadTemplate()
     {
         this.template = null;
         this.tooLargeTemplate = null;
+        this.templatePath = this.SettingsManager.ConfigurationData.FormatTemplates.FindServing(FileTypes.POWER_POINT_TEMPLATE, this.templateId)?.FilePath ?? string.Empty;
         if (string.IsNullOrWhiteSpace(this.templatePath))
             return;
 
@@ -252,9 +265,9 @@ public partial class SlideAssistant
             this.templateSlideUses = DefaultTemplateSlideUsesOf(this.template);
     }
 
-    private async Task OnTemplateChanged(string path)
+    private async Task OnTemplateChanged(string formatTemplateId)
     {
-        this.templatePath = path;
+        this.templateId = formatTemplateId;
         this.templateSlideUses = [];
         this.LoadTemplate();
         this.ApplyPreselectedTemplateSlideUses();
@@ -326,13 +339,17 @@ public partial class SlideAssistant
     /// </summary>
     private string PromptChosenLayouts() => this.ChosenLayoutsOfTemplate.ToPromptRules();
 
-    private string? ValidateTemplate(string path)
+    private string? ValidateTemplate(string formatTemplateId)
     {
         // The warning below the field explains this case, since the user cannot change the template:
-        if (string.IsNullOrWhiteSpace(path) || this.IsLockedTemplateUnavailable)
+        if (string.IsNullOrWhiteSpace(formatTemplateId) || this.IsLockedTemplateUnavailable)
             return null;
 
-        if (!File.Exists(path))
+        // An ID which names no PowerPoint template counts as no template, and the selection shows it so:
+        if (this.templatePath.Length == 0)
+            return null;
+
+        if (!File.Exists(this.templatePath))
             return T("The template file cannot be found.");
 
         if (this.tooLargeTemplate is not null)

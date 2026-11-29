@@ -170,26 +170,6 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
     private string ResultFilesTemplatePath => this.outputMode is BatchProcessingOutputMode.INDIVIDUAL_FILES ? this.ResultFormatTemplate?.FilePath ?? string.Empty : string.Empty;
 
     /// <summary>
-    /// The file of the chosen format template, as FormatTemplateSelection takes the choice; empty for none.
-    /// </summary>
-    private string ResultFormatTemplateFile => this.ResultFormatTemplate?.FilePath ?? string.Empty;
-
-    /// <summary>
-    /// Takes the template which FormatTemplateSelection offers by the path of its file.
-    /// </summary>
-    /// <param name="filePath">The path of the file of the chosen template; empty for none.</param>
-    private void ChooseResultFormatTemplate(string filePath)
-    {
-        if (this.resultFileFormat.FormatTemplateFilter is not { } kind || string.IsNullOrWhiteSpace(filePath))
-        {
-            this.resultFormatTemplateId = string.Empty;
-            return;
-        }
-
-        this.resultFormatTemplateId = this.SettingsManager.ConfigurationData.FormatTemplates.Serving(kind).FirstOrDefault(formatTemplate => FilePathComparer.INSTANCE.Equals(formatTemplate.FilePath, filePath))?.Id ?? string.Empty;
-    }
-
-    /// <summary>
     /// The header of the column of the results table that holds the AI answer.
     /// </summary>
     private string ResultColumnHeader => string.IsNullOrWhiteSpace(this.resultColumnHeader) ? T("Result") : this.resultColumnHeader.Trim();

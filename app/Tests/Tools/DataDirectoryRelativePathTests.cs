@@ -121,8 +121,6 @@ public sealed class DataDirectoryRelativePathTests
             ],
         };
 
-        settings.SlideBuilder.TemplatePath = pluginTemplatePath;
-
         var json = JsonSerializer.Serialize(settings, SettingsManager.JSON_OPTIONS);
         var restored = JsonSerializer.Deserialize<Data>(json, SettingsManager.JSON_OPTIONS)!;
 
@@ -130,10 +128,9 @@ public sealed class DataDirectoryRelativePathTests
         {
             Assert.That(json, Does.Contain("\"plugins/configuration/templates/Corporate.potx\""));
             Assert.That(json, Does.Contain("\"plugins/configuration/templates/Letter.dotx\""));
-            Assert.That(json, Does.Not.Contain(JsonEncodedText.Encode(this.dataDirectory).ToString()), "Neither the format templates nor the template of the Slide Assistant name the data directory of this computer.");
+            Assert.That(json, Does.Not.Contain(JsonEncodedText.Encode(this.dataDirectory).ToString()), "No format template names the data directory of this computer.");
             Assert.That(json, Does.Contain(JsonEncodedText.Encode(userTemplatePath).ToString()), "A template of the user stays where it is, so its path stays absolute.");
             Assert.That(restored.FormatTemplates.Select(formatTemplate => formatTemplate.FilePath), Is.EqualTo(new[] { pluginTemplatePath, userTemplatePath, pluginWordTemplatePath }), "In memory, every path is absolute again.");
-            Assert.That(restored.SlideBuilder.TemplatePath, Is.EqualTo(pluginTemplatePath));
         }
     }
 

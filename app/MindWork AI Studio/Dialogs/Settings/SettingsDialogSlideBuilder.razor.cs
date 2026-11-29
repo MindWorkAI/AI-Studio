@@ -44,7 +44,7 @@ public partial class SettingsDialogSlideBuilder : SettingsDialogBase
     /// What the preselection of the template offers: no template, then the PowerPoint format templates,
     /// see ConfigurationSelectDataFactory.GetFormatTemplatesData.
     /// </summary>
-    private IEnumerable<ConfigurationSelectData<string>> TemplateOptions => ConfigurationSelectDataFactory.GetFormatTemplatesData(this.SettingsManager.ConfigurationData.FormatTemplates, FileTypes.POWER_POINT_TEMPLATE, this.SettingsManager.ConfigurationData.SlideBuilder.TemplatePath);
+    private IEnumerable<ConfigurationSelectData<string>> TemplateOptions => ConfigurationSelectDataFactory.GetFormatTemplatesData(this.SettingsManager.ConfigurationData.FormatTemplates, FileTypes.POWER_POINT_TEMPLATE);
 
     /// <summary>
     /// What the preselection of the maximum number of bullet points offers: no maximum, then 1 up to the most a slide may hold.
@@ -75,9 +75,13 @@ public partial class SettingsDialogSlideBuilder : SettingsDialogBase
     /// <summary>
     /// Reads the layouts and the slides of the preselected template, unless they were read from it already.
     /// </summary>
+    /// <remarks>
+    /// The file is the one the preselected format template names now, so a template whose file changed in the
+    /// app settings is read again.
+    /// </remarks>
     private void ReadTemplate()
     {
-        var templatePath = this.SettingsManager.ConfigurationData.SlideBuilder.TemplatePath;
+        var templatePath = this.SettingsManager.ConfigurationData.FormatTemplates.FindServing(FileTypes.POWER_POINT_TEMPLATE, this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedFormatTemplate)?.FilePath ?? string.Empty;
         if (string.Equals(templatePath, this.templatePathRead, StringComparison.Ordinal))
             return;
 
@@ -114,13 +118,13 @@ public partial class SettingsDialogSlideBuilder : SettingsDialogBase
     /// The choices number the slides of a template, so they mean nothing for another one. A lock of
     /// the organization keeps them, though: its template and its choices belong together.
     /// </remarks>
-    private void SetTemplatePath(string path)
+    private void SetTemplate(string formatTemplateId)
     {
         var settings = this.SettingsManager.ConfigurationData.SlideBuilder;
-        if (string.Equals(settings.TemplatePath, path, StringComparison.Ordinal))
+        if (string.Equals(settings.PreselectedFormatTemplate, formatTemplateId, StringComparison.OrdinalIgnoreCase))
             return;
 
-        settings.TemplatePath = path;
+        settings.PreselectedFormatTemplate = formatTemplateId;
         if (!AreTemplateSlideUsesLocked())
             settings.PreselectedTemplateSlideUses = new();
     }

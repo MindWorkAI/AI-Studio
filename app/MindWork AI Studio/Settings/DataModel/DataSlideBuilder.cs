@@ -1,5 +1,4 @@
 ﻿using System.Linq.Expressions;
-using System.Text.Json.Serialization;
 
 using AIStudio.Assistants.SlideBuilder;
 using AIStudio.Provider;
@@ -21,16 +20,16 @@ public class DataSlideBuilder(Expression<Func<Data, DataSlideBuilder>>? configSe
     }
 
     /// <summary>
-    /// The PowerPoint presentation or template (.pptx, .potx) whose layouts the slides use.
+    /// The ID of the format template whose layouts the slides use, i.e., of a PowerPoint presentation or
+    /// template (.pptx, .potx).
     /// </summary>
     /// <remarks>
-    /// Empty for no template, which makes the assistant plan an outline only. Like the other
-    /// preselections, the template applies only while preselection is enabled: an organization
-    /// which wants its corporate template used for sure locks PreselectOptions as well. A template
-    /// which a configuration plugin ships lies below the data directory and is stored relative to it.
+    /// Empty for no template, which makes the assistant plan an outline only, and so is an ID which names no
+    /// PowerPoint template. Like the other preselections, the template applies only while preselection is
+    /// enabled: an organization which wants its corporate template used for sure locks PreselectOptions as
+    /// well. Up to version V6, the settings stored the path of the file instead, see DataSlideBuilderV6.
     /// </remarks>
-    [JsonConverter(typeof(DataDirectoryRelativePathConverter))]
-    public string TemplatePath { get; set; } = ManagedConfiguration.Register(configSelection, value => value.TemplatePath, string.Empty);
+    public string PreselectedFormatTemplate { get; set; } = ManagedConfiguration.Register(configSelection, value => value.PreselectedFormatTemplate, string.Empty);
 
     /// <summary>
     /// Preselect the footer text of the slides?

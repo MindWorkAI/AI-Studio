@@ -11,20 +11,23 @@ namespace AIStudio.Components;
 /// Assistant, and leads to their management.
 /// </summary>
 /// <remarks>
-/// The choice is the path of the file of the template, see ConfigurationSelectDataFactory.GetFormatTemplatesData,
-/// which the settings of an assistant share. The export menu of an answer lists the Word templates
-/// itself, as entries of a menu, with the same helpers, see FormatTemplateExtensions.
+/// The choice is the ID of the template, see ConfigurationSelectDataFactory.GetFormatTemplatesData,
+/// which the settings of an assistant share. An ID which names no template of the kind shows as no
+/// template, but stays the choice until the user picks another one: a choice which an organization locked
+/// may name a template which comes back, e.g., once its configuration is complete again. The export menu of
+/// an answer lists the Word templates itself, as entries of a menu, with the same helpers, see
+/// FormatTemplateExtensions.
 /// </remarks>
 public partial class FormatTemplateSelection : MSGComponentBase
 {
     /// <summary>
-    /// The path of the file of the chosen template; empty for no template.
+    /// The ID of the chosen template; empty for no template.
     /// </summary>
     [Parameter]
-    public string FilePath { get; set; } = string.Empty;
+    public string FormatTemplateId { get; set; } = string.Empty;
 
     [Parameter]
-    public EventCallback<string> FilePathChanged { get; set; }
+    public EventCallback<string> FormatTemplateIdChanged { get; set; }
 
     /// <summary>
     /// The kind of template to choose from, one of the children of FileTypes.FORMAT_TEMPLATE.
@@ -38,6 +41,9 @@ public partial class FormatTemplateSelection : MSGComponentBase
     [Parameter]
     public string Icon { get; set; } = AppIcons.FORMAT_TEMPLATE;
 
+    /// <summary>
+    /// Checks the choice; it gets the ID of the chosen template.
+    /// </summary>
     [Parameter]
     public Func<string, string?> Validation { get; set; } = _ => null;
 
@@ -48,10 +54,15 @@ public partial class FormatTemplateSelection : MSGComponentBase
     private IDialogService DialogService { get; init; } = null!;
 
     /// <summary>
-    /// The entries to choose from, built anew when the choice, the kind, or the templates change rather than with
-    /// each render, where the select asks for the name of every entry.
+    /// The entries to choose from, built anew when the kind or the templates change rather than with each render,
+    /// where the select asks for the name of every entry.
     /// </summary>
     private IReadOnlyList<ConfigurationSelectData<string>> options = [];
+
+    /// <summary>
+    /// The entry the select shows: no template for an ID which names no template of the kind.
+    /// </summary>
+    private string ShownFormatTemplateId => this.options.Where(option => string.Equals(option.Value, this.FormatTemplateId, StringComparison.OrdinalIgnoreCase)).Select(option => option.Value).FirstOrDefault() ?? string.Empty;
 
     #region Overrides of ComponentBase
 
@@ -85,35 +96,28 @@ public partial class FormatTemplateSelection : MSGComponentBase
 
     #endregion
 
-    private void BuildOptions() => this.options = ConfigurationSelectDataFactory.GetFormatTemplatesData(this.SettingsManager.ConfigurationData.FormatTemplates, this.Kind, this.FilePath).ToList();
+    private void BuildOptions() => this.options = ConfigurationSelectDataFactory.GetFormatTemplatesData(this.SettingsManager.ConfigurationData.FormatTemplates, this.Kind).ToList();
 
-    private async Task SelectionChanged(string? filePath)
+    private async Task SelectionChanged(string? formatTemplateId)
     {
         // A choice locked by the organization stays as it is:
         if (this.Disabled)
             return;
 
-        this.FilePath = filePath ?? string.Empty;
-        this.BuildOptions();
-        await this.FilePathChanged.InvokeAsync(this.FilePath);
+        this.FormatTemplateId = formatTemplateId ?? string.Empty;
+        await this.FormatTemplateIdChanged.InvokeAsync(this.FormatTemplateId);
     }
 
-    private string NameOf(string? filePath)
-    {
-        var path = filePath ?? string.Empty;
-        foreach (var option in this.options)
-            if (FilePathComparer.INSTANCE.Equals(option.Value, path))
-                return option.Name;
+    private string? ValidateChoice(string _) => this.Validation(this.FormatTemplateId);
 
-        return Path.GetFileName(path);
-    }
+    private string NameOf(string? formatTemplateId) => this.options.Where(option => string.Equals(option.Value, formatTemplateId ?? string.Empty, StringComparison.OrdinalIgnoreCase)).Select(option => option.Name).FirstOrDefault() ?? string.Empty;
 
-    private string IconOf(string filePath)
+    private string IconOf(string formatTemplateId)
     {
-        if (string.IsNullOrWhiteSpace(filePath))
+        if (string.IsNullOrWhiteSpace(formatTemplateId))
             return AppIcons.NO_TEMPLATE;
 
-        return this.SettingsManager.ConfigurationData.FormatTemplates.Serving(this.Kind).FirstOrDefault(formatTemplate => FilePathComparer.INSTANCE.Equals(formatTemplate.FilePath, filePath))?.Icon ?? AppIcons.FORMAT_TEMPLATE;
+        return this.SettingsManager.ConfigurationData.FormatTemplates.FindServing(this.Kind, formatTemplateId)?.Icon ?? AppIcons.FORMAT_TEMPLATE;
     }
 
     private Task OpenSettingsDialog() => SettingsDialogFormatTemplates.ShowAsync(this.DialogService);

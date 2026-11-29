@@ -364,9 +364,18 @@ public static class SettingsMigrations
         // The background agents became AI tasks, so their settings no longer speak of agents: the data
         // source selection and the retrieval context validation got new classes, and every AI task
         // calls its options and its provider like the assistants do. The managed settings follow.
+        // The Slide Assistant chooses its template among the format templates, by their IDs, instead
+        // of by the path of a file.
         //
 
         logger.LogInformation("Migrating from v6 to v7...");
+        var managedEditableDefaults = RenameManagedSettingsV6ToV7(previousConfig.ManagedEditableDefaults);
+        var managedLockedConfigurations = RenameManagedSettingsV6ToV7(previousConfig.ManagedLockedConfigurations);
+        var managedUserValueSnapshots = RenameManagedSettingsV6ToV7(previousConfig.ManagedUserValueSnapshots);
+        var formatTemplates = previousConfig.FormatTemplates;
+        var nextFormatTemplateNum = previousConfig.NextFormatTemplateNum;
+        var slideTemplate = MigrateSlideTemplateV6ToV7(previousConfig.SlideBuilder.TemplatePath, formatTemplates, ref nextFormatTemplateNum, managedLockedConfigurations, managedEditableDefaults, managedUserValueSnapshots);
+
         return new()
         {
             Version = Version.V7,
@@ -380,10 +389,11 @@ public static class SettingsMigrations
             MailboxSettings = previousConfig.MailboxSettings,
             Profiles = previousConfig.Profiles,
             ChatTemplates = previousConfig.ChatTemplates,
+            FormatTemplates = formatTemplates,
             EnabledPlugins = previousConfig.EnabledPlugins,
-            ManagedEditableDefaults = RenameManagedSettingsV6ToV7(previousConfig.ManagedEditableDefaults),
-            ManagedLockedConfigurations = RenameManagedSettingsV6ToV7(previousConfig.ManagedLockedConfigurations),
-            ManagedUserValueSnapshots = RenameManagedSettingsV6ToV7(previousConfig.ManagedUserValueSnapshots),
+            ManagedEditableDefaults = managedEditableDefaults,
+            ManagedLockedConfigurations = managedLockedConfigurations,
+            ManagedUserValueSnapshots = managedUserValueSnapshots,
             AssistantPluginAudits = previousConfig.AssistantPluginAudits,
             AppliedEnterpriseAssistantActivations = previousConfig.AppliedEnterpriseAssistantActivations,
             StoredDataPathsAreRelative = previousConfig.StoredDataPathsAreRelative,
@@ -393,6 +403,7 @@ public static class SettingsMigrations
             NextDataSourceNum = previousConfig.NextDataSourceNum,
             NextProfileNum = previousConfig.NextProfileNum,
             NextChatTemplateNum = previousConfig.NextChatTemplateNum,
+            NextFormatTemplateNum = nextFormatTemplateNum,
             NextDocumentAnalysisPolicyNum = previousConfig.NextDocumentAnalysisPolicyNum,
             App = previousConfig.App,
             Chat = previousConfig.Chat,
@@ -478,7 +489,29 @@ public static class SettingsMigrations
             RewriteImprove = previousConfig.RewriteImprove,
             PromptOptimizer = previousConfig.PromptOptimizer,
             EMail = previousConfig.EMail,
-            SlideBuilder = previousConfig.SlideBuilder,
+            SlideBuilder = new(x => x.SlideBuilder)
+            {
+                PreselectedFormatTemplate = slideTemplate,
+                PreselectedFooterText = previousConfig.SlideBuilder.PreselectedFooterText,
+                PreselectedMaxBulletPointsPerSlide = previousConfig.SlideBuilder.PreselectedMaxBulletPointsPerSlide,
+                PreselectedKeepEmptyPicturePlaceholders = previousConfig.SlideBuilder.PreselectedKeepEmptyPicturePlaceholders,
+                PreselectedPictureLibraryPath = previousConfig.SlideBuilder.PreselectedPictureLibraryPath,
+                PreselectedLayouts = previousConfig.SlideBuilder.PreselectedLayouts,
+                PreselectedTemplateSlideUses = previousConfig.SlideBuilder.PreselectedTemplateSlideUses,
+                PreselectOptions = previousConfig.SlideBuilder.PreselectOptions,
+                PreselectedProfile = previousConfig.SlideBuilder.PreselectedProfile,
+                PreselectedProvider = previousConfig.SlideBuilder.PreselectedProvider,
+                PreselectedTargetLanguage = previousConfig.SlideBuilder.PreselectedTargetLanguage,
+                PreselectedOtherLanguage = previousConfig.SlideBuilder.PreselectedOtherLanguage,
+                PreselectedAudienceProfile = previousConfig.SlideBuilder.PreselectedAudienceProfile,
+                PreselectedAudienceAgeGroup = previousConfig.SlideBuilder.PreselectedAudienceAgeGroup,
+                PreselectedAudienceOrganizationalLevel = previousConfig.SlideBuilder.PreselectedAudienceOrganizationalLevel,
+                PreselectedAudienceExpertise = previousConfig.SlideBuilder.PreselectedAudienceExpertise,
+                PreselectedOccasion = previousConfig.SlideBuilder.PreselectedOccasion,
+                PreselectedOtherOccasion = previousConfig.SlideBuilder.PreselectedOtherOccasion,
+                PreselectedImportantAspects = previousConfig.SlideBuilder.PreselectedImportantAspects,
+                MinimumProviderConfidence = previousConfig.SlideBuilder.MinimumProviderConfidence,
+            },
             AssistantBuilder = previousConfig.AssistantBuilder,
             VisualBriefing = previousConfig.VisualBriefing,
             BeyondFactsLab = previousConfig.BeyondFactsLab,
@@ -509,5 +542,94 @@ public static class SettingsMigrations
             renamedStates[MANAGED_SETTING_NAMES_V6_TO_V7.GetValueOrDefault(settingName, settingName)] = state;
 
         return renamedStates;
+    }
+
+    /// <summary>
+    /// The name of the managed setting which held the path of the template of the Slide Assistant up to version V6.
+    /// </summary>
+    internal const string FORMER_SLIDE_TEMPLATE_SETTING_NAME = "DataSlideBuilder.TemplatePath";
+
+    /// <summary>
+    /// The name of the managed setting which holds the ID of the template of the Slide Assistant since version V7.
+    /// </summary>
+    internal const string SLIDE_TEMPLATE_SETTING_NAME = "DataSlideBuilder.PreselectedFormatTemplate";
+
+    /// <summary>
+    /// Turns the path of the template of the Slide Assistant into the ID of a format template.
+    /// </summary>
+    /// <remarks>
+    /// A template the user chose becomes a format template of their own. A value which a configuration plugin
+    /// set goes back to that plugin, which sets it anew when it starts: a locked template keeps its lock without
+    /// a value, and a default the user left as it was is applied once more. A default the user changed keeps its
+    /// state with the former value, which no ID equals, so that the plugin leaves the choice of the user alone.
+    /// The value the user had before a plugin took the setting over becomes a format template of their own, too.
+    /// </remarks>
+    /// <param name="templatePath">The path of the template as version V6 stored it; empty for none.</param>
+    /// <param name="formatTemplates">The format templates, which get the templates of the user.</param>
+    /// <param name="nextFormatTemplateNum">The number of the next format template.</param>
+    /// <param name="managedLockedConfigurations">The locks of the managed settings, by their names since version V7.</param>
+    /// <param name="managedEditableDefaults">The defaults of the managed settings, by their names since version V7.</param>
+    /// <param name="managedUserValueSnapshots">The values of the user before a plugin took a setting over, by their names since version V7.</param>
+    /// <returns>The ID of the format template; empty for none.</returns>
+    private static string MigrateSlideTemplateV6ToV7(string templatePath, List<FormatTemplate> formatTemplates, ref uint nextFormatTemplateNum, Dictionary<string, Guid> managedLockedConfigurations, Dictionary<string, ManagedEditableDefaultState> managedEditableDefaults, Dictionary<string, string> managedUserValueSnapshots)
+    {
+        if (managedUserValueSnapshots.Remove(FORMER_SLIDE_TEMPLATE_SETTING_NAME, out var snapshot))
+            managedUserValueSnapshots[SLIDE_TEMPLATE_SETTING_NAME] = JsonSerializer.Serialize(OwnFormatTemplateOf(PathOfSnapshot(snapshot), formatTemplates, ref nextFormatTemplateNum), SettingsManager.JSON_OPTIONS);
+
+        if (managedLockedConfigurations.Remove(FORMER_SLIDE_TEMPLATE_SETTING_NAME, out var lockingPluginId))
+        {
+            managedLockedConfigurations[SLIDE_TEMPLATE_SETTING_NAME] = lockingPluginId;
+            return string.Empty;
+        }
+
+        if (managedEditableDefaults.Remove(FORMER_SLIDE_TEMPLATE_SETTING_NAME, out var editableDefault))
+        {
+            if (string.Equals(templatePath, editableDefault.LastAppliedValue, StringComparison.Ordinal))
+                return string.Empty;
+
+            managedEditableDefaults[SLIDE_TEMPLATE_SETTING_NAME] = editableDefault;
+        }
+
+        return OwnFormatTemplateOf(templatePath, formatTemplates, ref nextFormatTemplateNum);
+    }
+
+    /// <summary>
+    /// Reads the path of a template from the snapshot of a setting, which holds it as JSON.
+    /// </summary>
+    /// <param name="snapshot">The JSON of the snapshot.</param>
+    /// <returns>The path; empty when the snapshot holds none.</returns>
+    private static string PathOfSnapshot(string snapshot)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<string>(snapshot, SettingsManager.JSON_OPTIONS) ?? string.Empty;
+        }
+        catch (JsonException)
+        {
+            return string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Finds the format template of the user for a file, or adds one named after the file.
+    /// </summary>
+    /// <param name="path">The path of the file; empty for none.</param>
+    /// <param name="formatTemplates">The format templates.</param>
+    /// <param name="nextFormatTemplateNum">The number of the next format template.</param>
+    /// <returns>The ID of the format template; empty for no file.</returns>
+    private static string OwnFormatTemplateOf(string path, List<FormatTemplate> formatTemplates, ref uint nextFormatTemplateNum)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return string.Empty;
+
+        var formatTemplate = formatTemplates.FirstOrDefault(candidate => !candidate.IsEnterpriseConfiguration && FilePathComparer.INSTANCE.Equals(candidate.FilePath, path));
+        if (formatTemplate is null)
+        {
+            var name = Path.GetFileNameWithoutExtension(path);
+            formatTemplate = new FormatTemplate(nextFormatTemplateNum++, FormatTemplateIds.OfFormerSlideTemplate(path), string.IsNullOrWhiteSpace(name) ? Path.GetFileName(path) : name, path);
+            formatTemplates.Add(formatTemplate);
+        }
+
+        return formatTemplate.Id;
     }
 }

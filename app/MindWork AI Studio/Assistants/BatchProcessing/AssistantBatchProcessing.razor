@@ -167,7 +167,7 @@ else
 
     @if (this.resultFileFormat.FormatTemplateFilter is { } formatTemplateKind)
     {
-        <FormatTemplateSelection FilePath="@this.ResultFormatTemplateFile" FilePathChanged="@this.ChooseResultFormatTemplate" Kind="@formatTemplateKind" Label="@T("Template")" Icon="@this.resultFileFormat.Icon" Validation="@this.ValidateResultFormatTemplate" Disabled="@this.isProcessingBatch"/>
+        <FormatTemplateSelection @bind-FormatTemplateId="@this.resultFormatTemplateId" Kind="@formatTemplateKind" Label="@T("Template")" Icon="@this.resultFileFormat.Icon" Validation="@this.ValidateResultFormatTemplate" Disabled="@this.isProcessingBatch"/>
     }
 
     <MudJustifiedText Typo="Typo.body2" Class="mb-3">

@@ -30,9 +30,9 @@ public partial class AssistantBatchProcessing
     /// CanWriteIntoResultFilesTemplateAsync: a template on a network share which is not connected can take a
     /// while to answer, and the form validates with every change.
     /// </remarks>
-    private string? ValidateResultFormatTemplate(string _)
+    private string? ValidateResultFormatTemplate(string formatTemplateId)
     {
-        if (string.IsNullOrWhiteSpace(this.resultFormatTemplateId) || this.resultFileFormat.FormatTemplateFilter is not { } kind || this.ResultFormatTemplate is not null)
+        if (string.IsNullOrWhiteSpace(formatTemplateId) || this.resultFileFormat.FormatTemplateFilter is not { } kind || this.ResultFormatTemplate is not null)
             return null;
 
         return string.Format(TA("Please choose a template of this format ({0})."), string.Join(", ", kind.FilterExtensions.Select(extension => $".{extension}")));

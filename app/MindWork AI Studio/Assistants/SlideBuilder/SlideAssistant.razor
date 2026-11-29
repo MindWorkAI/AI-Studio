@@ -119,7 +119,7 @@
 <MudJustifiedText Typo="Typo.body1" Class="mb-2">
     @SlideAssistantTexts.WhatTheLLMKnowsOfLayouts
 </MudJustifiedText>
-<FormatTemplateSelection FilePath="@this.templatePath" FilePathChanged="@this.OnTemplateChanged" Kind="@FileTypes.POWER_POINT_TEMPLATE" Label="@T("PowerPoint template")" Icon="@AppIcons.SLIDES" Validation="@this.ValidateTemplate" Disabled="@this.IsTemplateLocked"/>
+<FormatTemplateSelection FormatTemplateId="@this.templateId" FormatTemplateIdChanged="@this.OnTemplateChanged"Kind="@FileTypes.POWER_POINT_TEMPLATE" Label="@T("PowerPoint template")" Icon="@AppIcons.SLIDES" Validation="@this.ValidateTemplate" Disabled="@this.IsTemplateLocked"/>
 @if (this.IsLockedTemplateUnavailable)
 {
     <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">@TA("The PowerPoint template of your organization is not available right now, e.g., because its network drive cannot be reached. Until it is, the assistant plans an outline only.")</MudAlert>
