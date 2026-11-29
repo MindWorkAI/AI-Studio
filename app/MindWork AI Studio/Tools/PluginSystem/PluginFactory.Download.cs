@@ -82,7 +82,7 @@ public static partial class PluginFactory
                 Directory.Move(configDirectory, backupDirectory);
             }
 
-            Directory.Move(stagedDirectory, configDirectory);
+            MoveDeploymentIntoPlace(stagedDirectory, configDirectory);
             if (!string.IsNullOrWhiteSpace(backupDirectory) && Directory.Exists(backupDirectory))
                 Directory.Delete(backupDirectory, true);
 
@@ -124,6 +124,21 @@ public static partial class PluginFactory
         }
         
         return wasSuccessful;
+    }
+
+    /// <summary>
+    /// Moves a downloaded deployment of an organization from the temporary folder of AI Studio to its place.
+    /// </summary>
+    /// <remarks>
+    /// Unlike unpacking, Directory.Move creates no missing folders above its destination. The folder of the
+    /// deployments is missing on a new installation until the first deployment arrives, and once somebody deleted it.
+    /// </remarks>
+    /// <param name="stagedDirectory">The unpacked deployment.</param>
+    /// <param name="deploymentDirectory">The directory of the deployment, named after its configuration ID. It must not exist.</param>
+    internal static void MoveDeploymentIntoPlace(string stagedDirectory, string deploymentDirectory)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(deploymentDirectory)!);
+        Directory.Move(stagedDirectory, deploymentDirectory);
     }
 
     private static async Task ExtractConfigPluginArchiveAsync(string sourceArchiveFileName, string destinationDirectory, CancellationToken token)
