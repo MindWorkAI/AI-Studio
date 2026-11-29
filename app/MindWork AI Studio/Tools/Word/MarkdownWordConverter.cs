@@ -53,6 +53,23 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     private const int GRID_WIDTH = 9000;
 
     /// <summary>
+    /// What the table style of the template shows of a table: the look of the header row and banded rows, but neither
+    /// the look of the last row and the first or last column, nor banded columns. Word writes these switches once more
+    /// as a number, for versions which read only that one.
+    /// </summary>
+    private const string TABLE_LOOK = "0420";
+
+    /// <summary>
+    /// The thickness of the line Markdown draws across the page, in eighths of a point: three quarters of a point, as Word draws it.
+    /// </summary>
+    private const uint THEMATIC_BREAK_SIZE = 6;
+
+    /// <summary>
+    /// The space between that line and the text, in points.
+    /// </summary>
+    private const uint THEMATIC_BREAK_SPACE = 1;
+
+    /// <summary>
     /// How many levels each heading moves up, so that the top level of the answer becomes the first
     /// heading level of the template.
     /// </summary>
@@ -254,14 +271,14 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     /// </remarks>
     /// <param name="isOrdered">Whether the list counts its items rather than marking them with bullets.</param>
     /// <returns>The ID of the paragraph style, and the numbering instance of the template; null for a numbering of its own.</returns>
-    private (string StyleId, int? TemplateInstance) ListLookOf(bool isOrdered)
+    private WordListLook ListLookOf(bool isOrdered)
     {
         if (styles.DedicatedListStyleOf(isOrdered) is { } dedicatedStyle && styles.NumberingOf(dedicatedStyle) is { } dedicatedInstance && numbering.IsOfKind(dedicatedInstance, isOrdered))
-            return (dedicatedStyle, dedicatedInstance);
+            return new(dedicatedStyle, dedicatedInstance);
 
         var listParagraph = styles.ListParagraph;
         int? templateInstance = styles.NumberingOf(listParagraph) is { } instance && numbering.IsOfKind(instance, isOrdered) ? instance : null;
-        return (listParagraph, templateInstance);
+        return new(listParagraph, templateInstance);
     }
 
     /// <summary>
@@ -285,7 +302,7 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     {
         level = Math.Min(level, WordNumbering.LEVELS - 1);
         var (styleId, templateInstance) = this.ListLookOf(list.IsOrdered);
-        var instance = numbering.InstanceFor(list.IsOrdered, int.TryParse(list.OrderedStart, out var start) ? start : 1, level, templateInstance);
+        var instance = numbering.InstanceFor(list.IsOrdered, WordNumbers.Read(list.OrderedStart) ?? 1, level, templateInstance);
         var styleIndentation = templateInstance is not null && level is 0 ? styles.IndentationOf(styleId) : null;
         var textIndentation = styleIndentation is null ? numbering.TextIndentationOf(instance, level) : WordNumbering.LeftOf(styleIndentation) ?? 0;
         foreach (var item in list.OfType<ListItemBlock>())
@@ -318,7 +335,7 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
                             // The instance 0 stands for no numbering at all, and without the hanging
                             // indentation of the style, the first line starts with the others:
                             properties.NumberingProperties = new W.NumberingProperties { NumberingId = new W.NumberingId { Val = 0 } };
-                            properties.Indentation = new W.Indentation { Left = textIndentation.ToString(), Hanging = "0" };
+                            properties.Indentation = new W.Indentation { Left = WordNumbers.Write(textIndentation), Hanging = "0" };
                         }
 
                         elements.Add(paragraph);
@@ -349,10 +366,10 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
             new W.TableProperties
             {
                 TableStyle = new W.TableStyle { Val = styles.Table },
-                TableWidth = new W.TableWidth { Width = FULL_TABLE_WIDTH.ToString(), Type = W.TableWidthUnitValues.Pct },
-                TableLook = new W.TableLook { Val = "0420", FirstRow = true, LastRow = false, FirstColumn = false, LastColumn = false, NoHorizontalBand = false, NoVerticalBand = true },
+                TableWidth = new W.TableWidth { Width = WordNumbers.Write(FULL_TABLE_WIDTH), Type = W.TableWidthUnitValues.Pct },
+                TableLook = new W.TableLook { Val = TABLE_LOOK, FirstRow = true, LastRow = false, FirstColumn = false, LastColumn = false, NoHorizontalBand = false, NoVerticalBand = true },
             },
-            new W.TableGrid(Enumerable.Range(0, columns).Select(_ => new W.GridColumn { Width = (GRID_WIDTH / columns).ToString() })));
+            new W.TableGrid(Enumerable.Range(0, columns).Select(_ => new W.GridColumn { Width = WordNumbers.Write(GRID_WIDTH / columns) })));
 
         foreach (var row in rows)
         {
@@ -388,7 +405,7 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
 
         var tableCell = new W.TableCell(new W.TableCellProperties
         {
-            TableCellWidth = new W.TableCellWidth { Width = (FULL_TABLE_WIDTH / columns).ToString(), Type = W.TableWidthUnitValues.Pct },
+            TableCellWidth = new W.TableCellWidth { Width = WordNumbers.Write(FULL_TABLE_WIDTH / columns), Type = W.TableWidthUnitValues.Pct },
         });
 
         tableCell.Append(content);
@@ -457,7 +474,7 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     {
         ParagraphBorders = new W.ParagraphBorders
         {
-            BottomBorder = new W.BottomBorder { Val = W.BorderValues.Single, Size = 6U, Space = 1U, Color = "auto" },
+            BottomBorder = new W.BottomBorder { Val = W.BorderValues.Single, Size = THEMATIC_BREAK_SIZE, Space = THEMATIC_BREAK_SPACE, Color = "auto" },
         },
     });
 

@@ -1,4 +1,3 @@
-using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 
 using W = DocumentFormat.OpenXml.Wordprocessing;
@@ -106,7 +105,7 @@ internal sealed class WordNumbering(MainDocumentPart mainPart)
     /// </summary>
     /// <param name="indentation">The indentation, e.g., of a level of a numbering.</param>
     /// <returns>The indentation from the left margin, in twentieths of a point; null when it states none.</returns>
-    public static int? LeftOf(W.Indentation? indentation) => int.TryParse(indentation?.Left?.Value ?? indentation?.Start?.Value, out var left) ? left : null;
+    public static int? LeftOf(W.Indentation? indentation) => WordNumbers.Read(indentation?.Left?.Value ?? indentation?.Start?.Value);
 
     /// <summary>
     /// The numbering of the document as it is, without adding a part for it.
@@ -154,12 +153,12 @@ internal sealed class WordNumbering(MainDocumentPart mainPart)
                 LevelJustification = new W.LevelJustification { Val = W.LevelJustificationValues.Left },
                 PreviousParagraphProperties = new W.PreviousParagraphProperties
                 {
-                    Indentation = new W.Indentation { Left = IndentationOf(level).ToString(), Hanging = HANGING_INDENTATION.ToString() },
+                    Indentation = new W.Indentation { Left = WordNumbers.Write(IndentationOf(level)), Hanging = WordNumbers.Write(HANGING_INDENTATION) },
                 },
             });
 
         // The file lists all definitions before the instances which refer to them:
-        this.Insert(definition, (OpenXmlElement?)this.Numbering.GetFirstChild<W.NumberingInstance>() ?? this.Numbering.GetFirstChild<W.NumberingIdMacAtCleanup>());
+        this.Numbering.InsertBeforeFirst(definition, element => element is W.NumberingInstance or W.NumberingIdMacAtCleanup);
         return id;
     }
 
@@ -170,20 +169,7 @@ internal sealed class WordNumbering(MainDocumentPart mainPart)
         if (restart is not null)
             instance.Append(restart);
 
-        this.Insert(instance, this.Numbering.GetFirstChild<W.NumberingIdMacAtCleanup>());
+        this.Numbering.InsertBeforeFirst(instance, element => element is W.NumberingIdMacAtCleanup);
         return id;
-    }
-
-    /// <summary>
-    /// Inserts an element into the numbering, before the first element which has to follow it.
-    /// </summary>
-    /// <param name="element">The element to insert.</param>
-    /// <param name="follower">The first element which has to follow it; null to append it.</param>
-    private void Insert(OpenXmlElement element, OpenXmlElement? follower)
-    {
-        if (follower is null)
-            this.Numbering.Append(element);
-        else
-            this.Numbering.InsertBefore(element, follower);
     }
 }

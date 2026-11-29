@@ -47,8 +47,38 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
     /// </summary>
     private const int CELL_MARGIN = 108;
 
+    /// <summary>
+    /// How many twentieths of a point make a half point, the unit of font sizes.
+    /// </summary>
+    private const int TWIPS_PER_HALF_POINT = 10;
+
+    /// <summary>
+    /// The least share of a column which the text of a paragraph keeps, however far it moves in: a quarter.
+    /// </summary>
+    private const int LEAST_TEXT_WIDTH_SHARE = 4;
+
+    /// <summary>
+    /// How many characters a tab counts for, as Word places tab stops every half inch by default.
+    /// </summary>
+    private const int TAB_WIDTH_IN_CHARACTERS = 4;
+
+    /// <summary>
+    /// A single line in the unit of an automatic line spacing, which counts 240ths of a line.
+    /// </summary>
+    private const int SINGLE_LINE = 240;
+
+    /// <summary>
+    /// The height of a line in which spacing in lines counts, in twentieths of a point: 12 pt.
+    /// </summary>
+    private const int SPACING_LINE_HEIGHT = 240;
+
+    /// <summary>
+    /// The space Word leaves around paragraphs of web pages, where the spacing is automatic, in twentieths of a point: 14 pt.
+    /// </summary>
+    private const int AUTOMATIC_SPACING = 280;
+
     private readonly Dictionary<string, W.Style> paragraphStyles = styles?.Elements<W.Style>()
-        .Where(style => (style.Type?.InnerText ?? "paragraph") == "paragraph" && style.StyleId?.Value is not null)
+        .Where(style => style.StyleType is "paragraph" && style.StyleId?.Value is not null)
         .GroupBy(style => style.StyleId!.Value!)
         .ToDictionary(group => group.Key, group => group.First()) ?? new Dictionary<string, W.Style>();
 
@@ -116,17 +146,17 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
     private int HeightOf(W.Paragraph paragraph, int width)
     {
         var look = this.LookOf(paragraph);
-        var textWidth = Math.Max(width - look.Left - look.Right, width / 4);
-        var characterWidth = look.FontSize * 10 * CHARACTER_WIDTH;
+        var textWidth = Math.Max(width - look.Left - look.Right, width / LEAST_TEXT_WIDTH_SHARE);
+        var characterWidth = look.FontSize * TWIPS_PER_HALF_POINT * CHARACTER_WIDTH;
         var lines = LineLengthsOf(paragraph).Sum(length => Math.Max(1, (int)Math.Ceiling(length * characterWidth / textWidth)));
 
-        var singleLine = look.FontSize * 10 * LINE_HEIGHT;
+        var singleLine = look.FontSize * TWIPS_PER_HALF_POINT * LINE_HEIGHT;
         var lineHeight = look.LineRule switch
         {
             "exact" => look.Line,
             "atLeast" => Math.Max(look.Line, singleLine),
 
-            _ => singleLine * look.Line / 240,
+            _ => singleLine * look.Line / SINGLE_LINE,
         };
 
         var pictures = paragraph.OwnDescendants<DW.Inline>().Sum(picture => (picture.Extent?.Cy?.Value ?? 0) / WordTextArea.EMU_PER_TWIP);
@@ -158,7 +188,7 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
                     break;
 
                 case W.TabChar:
-                    lengths[^1] += 4;
+                    lengths[^1] += TAB_WIDTH_IN_CHARACTERS;
                     break;
 
                 case W.Break or W.CarriageReturn:
@@ -191,7 +221,7 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
         look.ApplyParagraph(properties);
         look.ApplyRun(properties?.ParagraphMarkRunProperties);
         foreach (var runProperties in paragraph.Descendants<W.RunProperties>())
-            if (int.TryParse(runProperties.FontSize?.Val?.Value, out var size))
+            if (WordNumbers.TryRead(runProperties.FontSize?.Val?.Value, out var size))
                 look.FontSize = Math.Max(look.FontSize, size);
 
         if (properties?.Indentation is null && properties?.NumberingProperties is { NumberingId.Val.Value: > 0 and var instance } numberingProperties)
@@ -235,7 +265,7 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
         /// <summary>
         /// The line spacing: a height for an exact or a least one, in 240ths of a single line for an automatic one.
         /// </summary>
-        public int Line { get; private set; } = 240;
+        public int Line { get; private set; } = SINGLE_LINE;
 
         public string LineRule { get; private set; } = "auto";
 
@@ -249,12 +279,20 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
         /// The space above the paragraph. Spacing in lines counts lines of 12 pt, and automatic spacing
         /// is what Word leaves around paragraphs of web pages.
         /// </summary>
-        public int SpaceBefore => this.beforeAutomatically ? 280 : this.beforeLines is { } lines ? lines * 240 / 100 : this.before;
+        public int SpaceBefore => SpaceOf(this.beforeAutomatically, this.beforeLines, this.before);
 
         /// <summary>
         /// The space below the paragraph, counted as SpaceBefore is.
         /// </summary>
-        public int SpaceAfter => this.afterAutomatically ? 280 : this.afterLines is { } lines ? lines * 240 / 100 : this.after;
+        public int SpaceAfter => SpaceOf(this.afterAutomatically, this.afterLines, this.after);
+
+        /// <summary>
+        /// Counts a space before or after a paragraph in twentieths of a point.
+        /// </summary>
+        /// <param name="isAutomatic">Whether the spacing is automatic.</param>
+        /// <param name="lines">The spacing in hundredths of a line; null when the paragraph states it in points.</param>
+        /// <param name="twips">The spacing in twentieths of a point.</param>
+        private static int SpaceOf(bool isAutomatic, int? lines, int twips) => isAutomatic ? AUTOMATIC_SPACING : lines is { } hundredths ? hundredths * SPACING_LINE_HEIGHT / 100 : twips;
 
         /// <summary>
         /// Takes over what paragraph properties state, e.g., those of a style.
@@ -266,10 +304,10 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
 
             if (properties.GetFirstChild<W.SpacingBetweenLines>() is { } spacing)
             {
-                if (int.TryParse(spacing.Before?.Value, out var spaceBefore))
+                if (WordNumbers.TryRead(spacing.Before?.Value, out var spaceBefore))
                     this.before = spaceBefore;
 
-                if (int.TryParse(spacing.After?.Value, out var spaceAfter))
+                if (WordNumbers.TryRead(spacing.After?.Value, out var spaceAfter))
                     this.after = spaceAfter;
 
                 if (spacing.BeforeLines?.Value is { } linesBefore)
@@ -284,7 +322,7 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
                 if (spacing.AfterAutoSpacing?.Value is { } automaticallyAfter)
                     this.afterAutomatically = automaticallyAfter;
 
-                if (int.TryParse(spacing.Line?.Value, out var line))
+                if (WordNumbers.TryRead(spacing.Line?.Value, out var line))
                     this.Line = line;
 
                 if (spacing.LineRule?.InnerText is { } rule)
@@ -296,12 +334,12 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
                 if (WordNumbering.LeftOf(indentation) is { } left)
                     this.Left = left;
 
-                if (int.TryParse(indentation.Right?.Value ?? indentation.End?.Value, out var right))
+                if (WordNumbers.TryRead(indentation.Right?.Value ?? indentation.End?.Value, out var right))
                     this.Right = right;
             }
 
             if (properties.GetFirstChild<W.KeepNext>() is { } keepNext)
-                this.KeepsWithNext = keepNext.Val?.Value is not false;
+                this.KeepsWithNext = keepNext.IsOn;
         }
 
         /// <summary>
@@ -309,7 +347,7 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
         /// </summary>
         public void ApplyRun(OpenXmlElement? properties)
         {
-            if (int.TryParse(properties?.GetFirstChild<W.FontSize>()?.Val?.Value, out var size))
+            if (WordNumbers.TryRead(properties?.GetFirstChild<W.FontSize>()?.Val?.Value, out var size))
                 this.FontSize = size;
         }
     }

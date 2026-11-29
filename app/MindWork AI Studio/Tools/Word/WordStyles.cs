@@ -38,7 +38,7 @@ internal sealed class WordStyles
     {
         this.styles = styles;
         this.defaultTableStyleId = defaultTableStyleId;
-        var defaultParagraphStyle = styles.Elements<W.Style>().FirstOrDefault(style => IsOfType(style, "paragraph") && style.Default?.Value is true);
+        var defaultParagraphStyle = styles.Elements<W.Style>().FirstOrDefault(style => style.StyleType is "paragraph" && style.Default?.Value is true);
         this.defaultParagraphStyleId = defaultParagraphStyle?.StyleId?.Value;
         this.LeavesNoSpaceAfterParagraphs = LeavesNoSpaceAfter(defaultParagraphStyle?.StyleParagraphProperties?.SpacingBetweenLines, styles.DocDefaults?.ParagraphPropertiesDefault?.ParagraphPropertiesBaseStyle?.SpacingBetweenLines);
     }
@@ -92,7 +92,7 @@ internal sealed class WordStyles
         } : new W.Style
         {
             StyleName = new W.StyleName { Val = $"heading {level}" },
-            BasedOn = this.defaultParagraphStyleId is { } basedOn ? new W.BasedOn { Val = basedOn } : null,
+            BasedOn = this.DefaultParagraphBase(),
             NextParagraphStyle = this.DefaultParagraphNext(),
             UIPriority = new W.UIPriority { Val = 9 },
             PrimaryStyle = new W.PrimaryStyle(),
@@ -117,6 +117,12 @@ internal sealed class WordStyles
     /// </summary>
     /// <returns>The reference to the default paragraph style; null when the template has none.</returns>
     private W.NextParagraphStyle? DefaultParagraphNext() => this.defaultParagraphStyleId is { } id ? new W.NextParagraphStyle { Val = id } : null;
+
+    /// <summary>
+    /// Makes a style which the template lacks build on the default paragraph style of the template, e.g., its font.
+    /// </summary>
+    /// <returns>The reference to the default paragraph style; null when the template has none.</returns>
+    private W.BasedOn? DefaultParagraphBase() => this.defaultParagraphStyleId is { } id ? new W.BasedOn { Val = id } : null;
 
     /// <summary>
     /// Returns the ID of the nearest heading above the given level which the template itself defines.
@@ -164,7 +170,7 @@ internal sealed class WordStyles
     public string CodeBlock => this.IdOf("paragraph", "HTML Preformatted", () => new W.Style
     {
         StyleName = new W.StyleName { Val = "HTML Preformatted" },
-        BasedOn = this.defaultParagraphStyleId is { } basedOn ? new W.BasedOn { Val = basedOn } : null,
+        BasedOn = this.DefaultParagraphBase(),
         UIPriority = new W.UIPriority { Val = 99 },
         UnhideWhenUsed = new W.UnhideWhenUsed(),
         StyleParagraphProperties = new W.StyleParagraphProperties
@@ -180,13 +186,13 @@ internal sealed class WordStyles
     public string ListParagraph => this.IdOf("paragraph", "List Paragraph", () => new W.Style
     {
         StyleName = new W.StyleName { Val = "List Paragraph" },
-        BasedOn = this.defaultParagraphStyleId is { } basedOn ? new W.BasedOn { Val = basedOn } : null,
+        BasedOn = this.DefaultParagraphBase(),
         UIPriority = new W.UIPriority { Val = 34 },
         PrimaryStyle = new W.PrimaryStyle(),
         StyleParagraphProperties = new W.StyleParagraphProperties
         {
             ContextualSpacing = new W.ContextualSpacing(),
-            Indentation = new W.Indentation { Left = WordNumbering.IndentationOf(0).ToString() },
+            Indentation = new W.Indentation { Left = WordNumbers.Write(WordNumbering.IndentationOf(0)) },
         },
     });
 
@@ -219,7 +225,7 @@ internal sealed class WordStyles
     /// <param name="styleId">The ID of the paragraph style; null for the default style.</param>
     public bool IsHeading(string? styleId) => styleId is not null && this.ParagraphStyleOf(styleId)?.StyleName?.Val?.Value is { } name && name.StartsWith("heading ", StringComparison.OrdinalIgnoreCase);
 
-    private W.Style? ParagraphStyleOf(string styleId) => this.styles.Elements<W.Style>().FirstOrDefault(candidate => candidate.StyleId?.Value == styleId && IsOfType(candidate, "paragraph"));
+    private W.Style? ParagraphStyleOf(string styleId) => this.styles.Elements<W.Style>().FirstOrDefault(candidate => candidate.StyleId?.Value == styleId && candidate.StyleType is "paragraph");
 
     /// <summary>
     /// The ID of the paragraph style of a title, e.g., in a box on the first page; null when the template has none.
@@ -237,7 +243,7 @@ internal sealed class WordStyles
     public string Quote => this.IdOf("paragraph", "Quote", () => new W.Style
     {
         StyleName = new W.StyleName { Val = "Quote" },
-        BasedOn = this.defaultParagraphStyleId is { } basedOn ? new W.BasedOn { Val = basedOn } : null,
+        BasedOn = this.DefaultParagraphBase(),
         NextParagraphStyle = this.DefaultParagraphNext(),
         UIPriority = new W.UIPriority { Val = 29 },
         PrimaryStyle = new W.PrimaryStyle(),
@@ -252,7 +258,7 @@ internal sealed class WordStyles
     /// The ID of the table style: the one the template names for new tables, otherwise the plain
     /// grid which Word offers first.
     /// </summary>
-    public string Table => this.defaultTableStyleId is { } defaultId && this.styles.Elements<W.Style>().Any(style => IsOfType(style, "table") && style.StyleId?.Value == defaultId)
+    public string Table => this.defaultTableStyleId is { } defaultId && this.styles.Elements<W.Style>().Any(style => style.StyleType is "table" && style.StyleId?.Value == defaultId)
         ? defaultId
         : this.IdOf("table", "Table Grid", () => new W.Style
         {
@@ -327,7 +333,7 @@ internal sealed class WordStyles
         if (this.idsByName.TryGetValue(key, out var id))
             return id;
 
-        var candidates = this.styles.Elements<W.Style>().Where(candidate => IsOfType(candidate, type) && candidate.StyleId?.Value is not null).ToList();
+        var candidates = this.styles.Elements<W.Style>().Where(candidate => candidate.StyleType == type && candidate.StyleId?.Value is not null).ToList();
         var guessedId = IdFrom(name);
         var found = candidates.FirstOrDefault(candidate => string.Equals(candidate.StyleName?.Val?.Value, name, StringComparison.OrdinalIgnoreCase))
                     ?? candidates.FirstOrDefault(candidate => string.Equals(candidate.StyleId!.Value, guessedId, StringComparison.OrdinalIgnoreCase));
@@ -355,7 +361,7 @@ internal sealed class WordStyles
         var after = own?.After?.Value ?? defaults?.After?.Value;
         var afterLines = own?.AfterLines?.Value ?? defaults?.AfterLines?.Value;
         var afterAutomatically = own?.AfterAutoSpacing?.Value ?? defaults?.AfterAutoSpacing?.Value;
-        return afterAutomatically is not true && afterLines is null or <= 0 && (!int.TryParse(after, out var twips) || twips <= 0);
+        return afterAutomatically is not true && afterLines is null or <= 0 && (!WordNumbers.TryRead(after, out var twips) || twips <= 0);
     }
 
     /// <summary>
@@ -386,9 +392,4 @@ internal sealed class WordStyles
         var id = name.Replace(" ", string.Empty);
         return id.Length is 0 ? id : $"{char.ToUpperInvariant(id[0])}{id[1..]}";
     }
-
-    /// <summary>
-    /// Whether a style is of the given type. A style which states none is a paragraph style.
-    /// </summary>
-    private static bool IsOfType(W.Style style, string type) => (style.Type?.InnerText ?? "paragraph") == type;
 }

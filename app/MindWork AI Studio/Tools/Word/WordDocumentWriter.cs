@@ -24,6 +24,16 @@ internal static class WordDocumentWriter
     private const string RELATIONSHIPS_NAMESPACE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
     /// <summary>
+    /// The distance between the bottom edge of the page and the footer when the section states none, in twentieths of a point: half an inch, as in Word.
+    /// </summary>
+    private const uint DEFAULT_FOOTER_DISTANCE = 720;
+
+    /// <summary>
+    /// The height of the paragraph which carries the shapes of a page that starts with a table, in twentieths of a point: a single point.
+    /// </summary>
+    private const int SHAPE_PARAGRAPH_HEIGHT = 20;
+
+    /// <summary>
     /// Writes the Markdown into a copy of the template, which it edits in place.
     /// </summary>
     /// <remarks>
@@ -75,8 +85,9 @@ internal static class WordDocumentWriter
         KeepTextClearOfFooters(mainPart, firstPageSection, sectionProperties, pages, estimate);
         if (firstPageSection is not null && sectionProperties is not null)
         {
-            (sectionProperties, var nextPageStart) = EndFirstPage(content, firstPageSection, sectionProperties, estimate);
-            PlaceShapes(content, nextPageStart, pages.NextPageShapes);
+            var firstPageEnd = EndFirstPage(content, firstPageSection, sectionProperties, estimate);
+            sectionProperties = firstPageEnd.LastSection;
+            PlaceShapes(content, firstPageEnd.NextPageStart, pages.NextPageShapes);
         }
 
         PlaceShapes(content, 0, pages.FirstPageShapes);
@@ -126,13 +137,13 @@ internal static class WordDocumentWriter
     /// <param name="estimate">Estimates how much room the content takes up.</param>
     /// <returns>The properties of the section which the body ends with, and the index of the first
     /// block of the next page in the content; its count when everything fits on the first page.</returns>
-    private static (W.SectionProperties LastSection, int NextPageStart) EndFirstPage(List<OpenXmlElement> content, W.SectionProperties firstPageSection, W.SectionProperties lastSection, WordLayoutEstimate estimate)
+    private static WordFirstPageEnd EndFirstPage(List<OpenXmlElement> content, W.SectionProperties firstPageSection, W.SectionProperties lastSection, WordLayoutEstimate estimate)
     {
         var count = estimate.CountFittingOnFirstPage(content, WordTextArea.Of(firstPageSection));
         if (count == content.Count)
         {
             lastSection.Parent!.ReplaceChild(firstPageSection, lastSection);
-            return (firstPageSection, count);
+            return new(firstPageSection, count);
         }
 
         // The last paragraph of a section carries its properties:
@@ -145,7 +156,7 @@ internal static class WordDocumentWriter
         if (count < content.Count && content[count] is W.Paragraph { HasChildren: false })
             content.RemoveAt(count);
 
-        return (lastSection, count);
+        return new(lastSection, count);
     }
 
     /// <summary>
@@ -167,7 +178,7 @@ internal static class WordDocumentWriter
     /// <param name="estimate">Estimates the height of the paragraphs of the footers.</param>
     private static void KeepTextClearOfFooters(MainDocumentPart mainPart, W.SectionProperties? firstPageSection, W.SectionProperties? lastSection, WordTemplatePages pages, WordLayoutEstimate estimate)
     {
-        var hasEvenPages = mainPart.DocumentSettingsPart?.Settings?.GetFirstChild<W.EvenAndOddHeaders>() is { } evenAndOdd && evenAndOdd.Val?.Value is not false;
+        var hasEvenPages = mainPart.DocumentSettingsPart?.Settings?.GetFirstChild<W.EvenAndOddHeaders>().IsOn is true;
         if (firstPageSection is not null)
             KeepTextClearOf(FootersOf(mainPart, firstPageSection, [], true, hasEvenPages), firstPageSection, estimate);
 
@@ -189,7 +200,7 @@ internal static class WordDocumentWriter
     /// <param name="hasEvenPages">Whether the document shows other headers and footers on even pages.</param>
     private static IEnumerable<W.Footer> FootersOf(MainDocumentPart mainPart, W.SectionProperties section, IReadOnlyList<W.SectionProperties> sectionsBefore, bool firstPageOnly, bool hasEvenPages)
     {
-        var hasFirstPage = section.GetFirstChild<W.TitlePage>() is { } titlePage && titlePage.Val?.Value is not false;
+        var hasFirstPage = section.GetFirstChild<W.TitlePage>().IsOn;
         var pages = new List<string>();
         if (hasFirstPage)
             pages.Add("first");
@@ -203,7 +214,7 @@ internal static class WordDocumentWriter
         // The nearest section which states a footer of a kind passes it on:
         var references = sectionsBefore.Reverse().Prepend(section).SelectMany(candidate => candidate.Elements<W.FooterReference>()).ToList();
         foreach (var page in pages)
-            if (references.FirstOrDefault(reference => TypeOf(reference) == page)?.Id?.Value is { } id && mainPart.TryGetPartById(id, out var part) && part is FooterPart { Footer: { } footer })
+            if (references.FirstOrDefault(reference => reference.PageType == page)?.Id?.Value is { } id && mainPart.TryGetPartById(id, out var part) && part is FooterPart { Footer: { } footer })
                 yield return footer;
     }
 
@@ -216,7 +227,7 @@ internal static class WordDocumentWriter
             return;
 
         var area = WordTextArea.Of(section);
-        var foot = footers.Select(footer => WordShapes.FootOf(footer, area, (int)(margin.Footer?.Value ?? 720U), estimate)).DefaultIfEmpty(0).Max();
+        var foot = footers.Select(footer => WordShapes.FootOf(footer, area, (int)(margin.Footer?.Value ?? DEFAULT_FOOTER_DISTANCE), estimate)).DefaultIfEmpty(0).Max();
 
         // A negative margin keeps its size even when the footer grows:
         if (foot > area.Bottom)
@@ -239,7 +250,7 @@ internal static class WordDocumentWriter
             return;
 
         if (content[pageStart] is not W.Paragraph paragraph)
-            content.Insert(pageStart, paragraph = SpaceOf(20));
+            content.Insert(pageStart, paragraph = SpaceOf(SHAPE_PARAGRAPH_HEIGHT));
 
         OpenXmlElement? previous = paragraph.ParagraphProperties;
         foreach (var shape in shapes)
@@ -298,14 +309,14 @@ internal static class WordDocumentWriter
         var firstSection = sections[0];
         var sectionsBefore = keepsFirstPage ? 1 : pages.SectionsOfFrontMatter;
         var partsOfSectionsBefore = sections.Take(sectionsBefore).SelectMany(section => section.Elements<W.HeaderFooterReferenceType>()).Select(reference => reference.Id?.Value).ToHashSet();
-        var references = new Dictionary<(Type Kind, string Pages), W.HeaderFooterReferenceType>();
+        var references = new Dictionary<ReferenceKind, W.HeaderFooterReferenceType>();
         foreach (var reference in sections.Take(mainIndex + 1).Skip(sectionsBefore).SelectMany(section => section.Elements<W.HeaderFooterReferenceType>()))
-            if (sectionsBefore > 0 ? !partsOfSectionsBefore.Contains(reference.Id?.Value) : TypeOf(reference) is not "first")
-                references[(reference.GetType(), TypeOf(reference))] = reference;
+            if (sectionsBefore > 0 ? !partsOfSectionsBefore.Contains(reference.Id?.Value) : reference.PageType is not "first")
+                references[ReferenceKind.Of(reference)] = reference;
 
         if (sectionsBefore is 0)
-            foreach (var reference in firstSection.Elements<W.HeaderFooterReferenceType>().Where(reference => TypeOf(reference) is "first"))
-                references[(reference.GetType(), "first")] = reference;
+            foreach (var reference in firstSection.Elements<W.HeaderFooterReferenceType>().Where(reference => reference.PageType is "first"))
+                references[ReferenceKind.Of(reference)] = reference;
 
         //
         // The references go first in the properties of a section. Cloned before the old ones are
@@ -325,16 +336,11 @@ internal static class WordDocumentWriter
             return 0;
 
         lastSection.RemoveAllChildren<W.TitlePage>();
-        if (firstSection.GetFirstChild<W.TitlePage>() is { } titlePage && titlePage.Val?.Value is not false)
+        if (firstSection.GetFirstChild<W.TitlePage>().IsOn)
             InsertTitlePage(lastSection);
 
         return Math.Max(0, WordTextArea.Of(firstSection).Top - WordTextArea.Of(lastSection).Top);
     }
-
-    /// <summary>
-    /// The type of a header or footer reference: "default", "first", or "even". A reference which states none is the default one.
-    /// </summary>
-    private static string TypeOf(W.HeaderFooterReferenceType reference) => reference.Type?.InnerText ?? "default";
 
     /// <summary>
     /// Switches on a header and footer of their own for the first page of a section.
@@ -345,7 +351,7 @@ internal static class WordDocumentWriter
     private static void InsertTitlePage(W.SectionProperties section)
     {
         string[] followers = ["textDirection", "bidi", "rtlGutter", "docGrid", "printerSettings", "footnoteColumns", "sectPrChange"];
-        InsertBeforeFirst(section, new W.TitlePage(), element => followers.Contains(element.LocalName));
+        section.InsertBeforeFirst(new W.TitlePage(), element => followers.Contains(element.LocalName));
     }
 
     /// <summary>
@@ -363,18 +369,7 @@ internal static class WordDocumentWriter
         settings.RemoveAllChildren<W.UpdateFieldsOnOpen>();
 
         string[] followers = ["hdrShapeDefaults", "footnotePr", "endnotePr", "compat", "docVars", "rsids", "attachedSchema", "themeFontLang", "clrSchemeMapping", "doNotIncludeSubdocsInStats", "doNotAutoCompressPictures", "forceUpgrade", "captions", "readModeInkLockDown", "smartTagType", "shapeDefaults", "doNotEmbedSmartTags", "decimalSymbol", "listSeparator"];
-        InsertBeforeFirst(settings, new W.UpdateFieldsOnOpen { Val = true }, element => followers.Contains(element.LocalName) || element.NamespaceUri != settings.NamespaceUri);
-    }
-
-    /// <summary>
-    /// Inserts an element before the first child which the schema wants after it, or at the end.
-    /// </summary>
-    private static void InsertBeforeFirst(OpenXmlElement parent, OpenXmlElement element, Func<OpenXmlElement, bool> isFollower)
-    {
-        if (parent.ChildElements.FirstOrDefault(isFollower) is { } follower)
-            parent.InsertBefore(element, follower);
-        else
-            parent.Append(element);
+        settings.InsertBeforeFirst(new W.UpdateFieldsOnOpen { Val = true }, element => followers.Contains(element.LocalName) || element.NamespaceUri != settings.NamespaceUri);
     }
 
     /// <summary>
@@ -382,7 +377,7 @@ internal static class WordDocumentWriter
     /// </summary>
     private static W.Paragraph SpaceOf(int height) => new(new W.ParagraphProperties
     {
-        SpacingBetweenLines = new W.SpacingBetweenLines { Before = "0", After = "0", Line = height.ToString(), LineRule = W.LineSpacingRuleValues.Exact },
+        SpacingBetweenLines = new W.SpacingBetweenLines { Before = "0", After = "0", Line = WordNumbers.Write(height), LineRule = W.LineSpacingRuleValues.Exact },
     });
 
     /// <summary>
@@ -469,4 +464,14 @@ internal static class WordDocumentWriter
     /// Whether a footnote or endnote is a note of the text rather than a separator Word draws above the notes.
     /// </summary>
     private static bool IsNote(EnumValue<W.FootnoteEndnoteValues>? type) => (type?.InnerText ?? "normal") == "normal";
+
+    /// <summary>
+    /// What a reference of a section refers to: a header or a footer, for which pages of the section.
+    /// </summary>
+    /// <param name="IsHeader">Whether it refers to a header rather than a footer.</param>
+    /// <param name="PageType">The pages which show it, see WordElementExtensions.PageType.</param>
+    private readonly record struct ReferenceKind(bool IsHeader, string PageType)
+    {
+        public static ReferenceKind Of(W.HeaderFooterReferenceType reference) => new(reference is W.HeaderReference, reference.PageType);
+    }
 }

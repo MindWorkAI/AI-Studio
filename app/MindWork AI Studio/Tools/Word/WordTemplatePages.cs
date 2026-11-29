@@ -286,7 +286,7 @@ internal sealed class WordTemplatePages
     /// <summary>
     /// Determines whether a block starts on a new page, or Word broke the page within it when it last laid the text out.
     /// </summary>
-    private static bool StartsNewPage(OpenXmlElement block) => block is W.Paragraph { ParagraphProperties.PageBreakBefore: { } pageBreakBefore } && pageBreakBefore.Val?.Value is not false
+    private static bool StartsNewPage(OpenXmlElement block) => block is W.Paragraph paragraph && paragraph.ParagraphProperties?.PageBreakBefore.IsOn is true
         || block.OwnDescendants<W.LastRenderedPageBreak>().Any();
 
     /// <summary>

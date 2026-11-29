@@ -183,7 +183,7 @@ internal static class WordShapes
     /// <param name="area">The page and its text area.</param>
     /// <param name="paragraphTop">Where the paragraph which anchors the shape starts, in twentieths of a point.</param>
     /// <returns>The left and top edges and the size, in EMU; null when the shape states no position Word 2007 could read.</returns>
-    private static (long Left, long Top, long Width, long Height)? BoundsOf(DW.Anchor anchor, WordTextArea area, int paragraphTop)
+    private static WordShapeBounds? BoundsOf(DW.Anchor anchor, WordTextArea area, int paragraphTop)
     {
         var extent = anchor.GetFirstChild<DW.Extent>();
         var width = extent?.Cx?.Value ?? 0;
@@ -191,7 +191,7 @@ internal static class WordShapes
         var isPlacedOnThePage = anchor.SimplePos?.Value is true;
         var left = isPlacedOnThePage ? anchor.SimplePosition?.X?.Value : HorizontalPositionOf(anchor, width, area);
         var top = isPlacedOnThePage ? anchor.SimplePosition?.Y?.Value : VerticalPositionOf(anchor, height, area, paragraphTop);
-        return left is { } x && top is { } y ? (x, y, width, height) : null;
+        return left is { } x && top is { } y ? new WordShapeBounds(x, y, width, height) : null;
     }
 
     /// <summary>

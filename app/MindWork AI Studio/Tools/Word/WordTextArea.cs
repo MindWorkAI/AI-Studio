@@ -22,6 +22,26 @@ internal readonly record struct WordTextArea(int PageWidth, int PageHeight, int 
     public const long EMU_PER_TWIP = 635;
 
     /// <summary>
+    /// The width of a page whose section states none: US Letter, 8.5 inches.
+    /// </summary>
+    private const uint DEFAULT_PAGE_WIDTH = 12_240;
+
+    /// <summary>
+    /// The height of a page whose section states none: US Letter, 11 inches.
+    /// </summary>
+    private const uint DEFAULT_PAGE_HEIGHT = 15_840;
+
+    /// <summary>
+    /// A margin which the section does not state: one inch.
+    /// </summary>
+    private const int DEFAULT_MARGIN = 1440;
+
+    /// <summary>
+    /// The space between two columns when the section states none: half an inch.
+    /// </summary>
+    private const int DEFAULT_COLUMN_SPACE = 720;
+
+    /// <summary>
     /// Reads the page and the text area of a section.
     /// </summary>
     /// <remarks>
@@ -37,15 +57,15 @@ internal readonly record struct WordTextArea(int PageWidth, int PageHeight, int 
         var margin = section.GetFirstChild<W.PageMargin>();
         var columns = section.GetFirstChild<W.Columns>();
         return new(
-            (int)(size?.Width?.Value ?? 12_240U),
-            (int)(size?.Height?.Value ?? 15_840U),
-            Math.Abs(margin?.Top?.Value ?? 1440),
-            (int)(margin?.Right?.Value ?? 1440U),
-            Math.Abs(margin?.Bottom?.Value ?? 1440),
-            (int)(margin?.Left?.Value ?? 1440U),
+            (int)(size?.Width?.Value ?? DEFAULT_PAGE_WIDTH),
+            (int)(size?.Height?.Value ?? DEFAULT_PAGE_HEIGHT),
+            Math.Abs(margin?.Top?.Value ?? DEFAULT_MARGIN),
+            (int)(margin?.Right?.Value ?? DEFAULT_MARGIN),
+            Math.Abs(margin?.Bottom?.Value ?? DEFAULT_MARGIN),
+            (int)(margin?.Left?.Value ?? DEFAULT_MARGIN),
             (int)(margin?.Gutter?.Value ?? 0U),
             Math.Max(1, (int)(columns?.ColumnCount?.Value ?? 1)),
-            int.TryParse(columns?.Space?.Value, out var space) ? space : 720);
+            WordNumbers.Read(columns?.Space?.Value) ?? DEFAULT_COLUMN_SPACE);
     }
 
     /// <summary>
