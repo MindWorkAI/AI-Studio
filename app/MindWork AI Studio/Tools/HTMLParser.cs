@@ -1,9 +1,7 @@
-using System.Collections.Frozen;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
 using AIStudio.Tools.Web;
-using AngleSharp.Dom;
 using HtmlAgilityPack;
 using ReverseMarkdown;
 
@@ -14,21 +12,6 @@ public sealed class HTMLParser
     private const string USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) MindWorkAIStudio/1.0";
     private const int MAX_REDIRECTS = 10;
     private const int DEFAULT_MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
-
-    /// <summary>
-    /// The elements which ReverseMarkdown reads as inline elements around their content, such as a link.
-    /// </summary>
-    private static readonly FrozenSet<string> INLINE_ELEMENTS = new[] { "a", "abbr", "b", "cite", "del", "em", "i", "s", "span", "strike", "strong", "sub", "sup" }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// The elements which ReverseMarkdown reads as blocks of their own, or as containers of blocks. Tables and pre are
-    /// left out: their content keeps its own structure inside an inline element as well.
-    /// </summary>
-    private static readonly FrozenSet<string> BLOCK_ELEMENTS = new[]
-    {
-        "article", "aside", "blockquote", "dd", "div", "dl", "dt", "figcaption", "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6",
-        "header", "hr", "li", "main", "nav", "ol", "p", "section", "ul",
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// The one converter every HTML to Markdown conversion runs through.
@@ -47,7 +30,6 @@ public sealed class HTMLParser
         Tags = { Unknown = Config.UnknownTagsOption.Bypass },
         Formatting = { RemoveComments = true },
         Links = { SmartHref = true },
-        Preprocess = { { "Unwrap the blocks inside inline elements", UnwrapBlocksInsideInlineElements } },
     });
 
     /// <summary>
@@ -271,74 +253,4 @@ public sealed class HTMLParser
     /// <param name="html">The HTML content to parse.</param>
     /// <returns>The converted Markdown content.</returns>
     public static string ParseToMarkdown(string html) => CONVERTER.Convert(html);
-
-    /// <summary>
-    /// Replaces every block inside an inline element by its content, with a space before and after it.
-    /// </summary>
-    /// <param name="root">The document element of the HTML, as ReverseMarkdown parsed it.</param>
-    /// <remarks>
-    /// Compatibility shim, see documentation/compatibility-shims/2026-11-reversemarkdown-blocks-in-inline-elements.md;
-    /// remove it once ReverseMarkdown separates such blocks itself, see
-    /// https://github.com/mysticmind/reversemarkdown-net/issues/440.<br/><br/>
-    /// Many pages wrap a whole teaser in a link: a heading, a line of metadata, and a summary, each a block of its own.
-    /// A link holds no blocks in Markdown, so ReverseMarkdown 6 writes their texts one after another into the text of
-    /// the link, without anything in between, e.g., "Java77.721 Abrufeheise security". Spaces next to such blocks alone
-    /// were not enough: a first attempt which only added them still left most teasers on the start page of a news site
-    /// glued together. Hence, each block gives way to its content, which the library then reads as part of the inline
-    /// element, spaces included. The result is what the library makes of such a block anyway, only with the words
-    /// apart. Where whitespace is there already, nothing is added, and inside pre the text stays exactly as it is.<br/><br/>
-    /// The blocks are taken from the outside in, so an inner block sees the neighbors it got when its outer block gave
-    /// way. Every conversion parses a document of its own, so this step changes nothing which another thread could see.
-    /// </remarks>
-    private static void UnwrapBlocksInsideInlineElements(IElement root)
-    {
-        var blocks = root.QuerySelectorAll("*").Where(IsBlockInsideInlineElement).ToList();
-        foreach (var block in blocks)
-        {
-            if (block.Parent is not { } parent)
-                continue;
-
-            if (NeedsSeparator(block.PreviousSibling, atItsEnd: true))
-                parent.InsertBefore(block.Owner!.CreateTextNode(" "), block);
-
-            if (NeedsSeparator(block.NextSibling, atItsEnd: false))
-                parent.InsertBefore(block.Owner!.CreateTextNode(" "), block.NextSibling);
-
-            foreach (var child in block.ChildNodes.ToArray())
-                parent.InsertBefore(child, block);
-
-            block.Remove();
-        }
-    }
-
-    private static bool IsBlockInsideInlineElement(IElement element)
-    {
-        if (!BLOCK_ELEMENTS.Contains(element.LocalName))
-            return false;
-
-        var insideInlineElement = false;
-        for (var ancestor = element.ParentElement; ancestor is not null; ancestor = ancestor.ParentElement)
-        {
-            if (ancestor.LocalName.Equals("pre", StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            if (INLINE_ELEMENTS.Contains(ancestor.LocalName))
-                insideInlineElement = true;
-        }
-
-        return insideInlineElement;
-    }
-
-    /// <summary>
-    /// Whether the node next to a block runs into the block without whitespace in between.
-    /// </summary>
-    /// <param name="neighbor">The node right before or after the block, if any.</param>
-    /// <param name="atItsEnd">True when the neighbor comes before the block, so its last character touches the block.</param>
-    private static bool NeedsSeparator(INode? neighbor, bool atItsEnd) => neighbor switch
-    {
-        null => false,
-        IText { Data.Length: 0 } => false,
-        IText text => !char.IsWhiteSpace(atItsEnd ? text.Data[^1] : text.Data[0]),
-        _ => true,
-    };
 }

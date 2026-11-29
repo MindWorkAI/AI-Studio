@@ -8,8 +8,8 @@ namespace AIStudio.TrimSmokeTest;
 /// <remarks>
 /// The trimmer therefore removes every part of ReverseMarkdown which nothing but reflection reaches, and
 /// Trimming.props suppresses the warnings which would name such a part. The converter of HTMLParser takes only the
-/// built-in readers and writers, which need no reflection, and a preprocessing step of our own. The HTML and the
-/// expected Markdown are those of HTMLParserConversionTests in app/Tests/Tools, which run untrimmed.
+/// built-in readers and writers, which need no reflection. The HTML and the expected Markdown are those of
+/// HTMLParserConversionTests in app/Tests/Tools, which run untrimmed.
 /// </remarks>
 public static class MarkdownChecks
 {
