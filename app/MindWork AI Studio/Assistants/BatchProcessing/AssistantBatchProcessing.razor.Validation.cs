@@ -2,7 +2,6 @@ using AIStudio.Settings;
 using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.OpenXml;
-using AIStudio.Tools.Rust;
 using AIStudio.Tools.Word;
 
 namespace AIStudio.Assistants.BatchProcessing;
@@ -23,16 +22,17 @@ public partial class AssistantBatchProcessing
     private string? ValidateFilePatterns(string patterns) => FileNamePatterns.Validate(patterns);
 
     /// <summary>
-    /// Checks that the chosen template suits the format of the result files.
+    /// Checks that the chosen template is one of the format templates of the format of the result files.
     /// </summary>
     /// <remarks>
-    /// Whether the file can be found is checked once when the run starts, see CanWriteIntoResultFilesTemplateAsync:
-    /// a template on a network share which is not connected can take a while to answer, and the form validates
-    /// with every change.
+    /// An ID which names no such template, e.g., of a template deleted meanwhile, does not silently let Pandoc
+    /// write the result files. Whether the file can be found is checked once when the run starts, see
+    /// CanWriteIntoResultFilesTemplateAsync: a template on a network share which is not connected can take a
+    /// while to answer, and the form validates with every change.
     /// </remarks>
-    private string? ValidateResultFormatTemplate(string path)
+    private string? ValidateResultFormatTemplate(string _)
     {
-        if (string.IsNullOrWhiteSpace(path) || this.resultFileFormat.FormatTemplateFilter is not { } kind || FileTypes.IsAllowedPath(path, kind))
+        if (string.IsNullOrWhiteSpace(this.resultFormatTemplateId) || this.resultFileFormat.FormatTemplateFilter is not { } kind || this.ResultFormatTemplate is not null)
             return null;
 
         return string.Format(TA("Please choose a template of this format ({0})."), string.Join(", ", kind.FilterExtensions.Select(extension => $".{extension}")));

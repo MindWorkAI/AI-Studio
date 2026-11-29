@@ -57,7 +57,6 @@ public sealed class ManagedSettingsCoverageTests
     private static readonly IReadOnlyDictionary<string, string> SAMPLE_TEXTS_BY_SETTING = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["DataSlideBuilder.TemplatePath"] = Path.Combine(Path.GetTempPath(), "Corporate.potx").Replace('\\', '/'),
-        ["DataBatchProcessing.ResultFormatTemplatePath"] = Path.Combine(Path.GetTempPath(), "Report.dotx").Replace('\\', '/'),
         ["DataSlideBuilder.PreselectedPictureLibraryPath"] = Path.Combine(Path.GetTempPath(), "Pictures").Replace('\\', '/'),
         ["DataPromptOptimizer.PreselectedCustomPromptGuidePath"] = Path.Combine(Path.GetTempPath(), "Prompting-Guide.md").Replace('\\', '/'),
     };

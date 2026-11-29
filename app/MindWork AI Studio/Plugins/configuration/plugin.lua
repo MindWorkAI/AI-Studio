@@ -877,10 +877,8 @@ CONFIG["SETTINGS"] = {}
 --
 -- Users choose the template from the Word templates among their format templates, see
 -- CONFIG["FORMAT_TEMPLATES"] below. To preselect or lock one of the format templates of this
--- plugin, give the same path here. The path follows the rules of
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] above: relative to this plugin.lua for a
--- file this plugin ships, or absolute.
--- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplatePath"] = "Report.dotx"
+-- plugin, give its Id here. An Id which names no Word template counts as no template.
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvFileName"] = "batch-results.csv"
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultColumnHeader"] = "Result"
@@ -919,7 +917,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataBatchProcessing.PreselectedPolicyId.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.OutputMode.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFileFormat.AllowUserOverride"] = true
--- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplatePath.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplate.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvFileName.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultColumnHeader.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvSeparator.AllowUserOverride"] = true
@@ -2072,7 +2070,7 @@ CONFIG["PROFILES"] = {}
 -- To preselect or lock one of these PowerPoint templates in the Slide Assistant, set
 -- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] to the same path, see above. To do so
 -- with one of these Word templates for the result files of the Batch Processing Assistant, set
--- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplatePath"], see above as well.
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplate"] to its Id, see above as well.
 --
 -- The simplest way is to ship the template with this plugin: put the file next to this
 -- plugin.lua, or into a folder below it, and give its path relative to this plugin.lua. The

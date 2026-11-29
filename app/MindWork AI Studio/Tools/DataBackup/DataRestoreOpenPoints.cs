@@ -72,9 +72,8 @@ public static class DataRestoreOpenPoints
             if (!string.IsNullOrWhiteSpace(folder) && !Directory.Exists(folder))
                 openPoints.Add(new(DataRestoreOpenPointKind.BATCH_PROCESSING_PATH_NOT_FOUND, folder));
 
-        foreach (var file in new[] { batchProcessing.PromptFilePath, batchProcessing.ResultFormatTemplatePath })
-            if (!string.IsNullOrWhiteSpace(file) && !File.Exists(file))
-                openPoints.Add(new(DataRestoreOpenPointKind.BATCH_PROCESSING_PATH_NOT_FOUND, file));
+        if (!string.IsNullOrWhiteSpace(batchProcessing.PromptFilePath) && !File.Exists(batchProcessing.PromptFilePath))
+            openPoints.Add(new(DataRestoreOpenPointKind.BATCH_PROCESSING_PATH_NOT_FOUND, batchProcessing.PromptFilePath));
 
         var promptGuidePath = settings.PromptOptimizer.PreselectedCustomPromptGuidePath;
         if (!string.IsNullOrWhiteSpace(promptGuidePath) && !File.Exists(promptGuidePath))

@@ -1,6 +1,7 @@
 using AIStudio.Components;
 using AIStudio.Dialogs.Settings;
 using AIStudio.Provider;
+using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Services;
 
@@ -123,13 +124,13 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
     private FileExportFormat resultFileFormat = FileExportFormat.MARKDOWN;
 
     /// <summary>
-    /// The format template the result files are written into; empty for none.
+    /// The ID of the format template the result files are written into; empty for none.
     /// </summary>
     /// <remarks>
     /// It stays when the user switches to a format which takes no template, so that it is back when they switch
     /// again; ResultFilesTemplatePath tells whether it applies.
     /// </remarks>
-    private string resultFormatTemplatePath = string.Empty;
+    private string resultFormatTemplateId = string.Empty;
 
     private string resultColumnHeader = string.Empty;
     private string csvFileName = string.Empty;
@@ -153,14 +154,40 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
     private int numTooLargeFiles;
 
     /// <summary>
-    /// The format template the result files of this run are written into; empty when Pandoc or AI Studio itself
-    /// writes them without one.
+    /// The chosen format template of the format of the result files; null for none, for a format which takes no
+    /// template, and for an ID which names no template of that format.
+    /// </summary>
+    private FormatTemplate? ResultFormatTemplate => this.resultFileFormat.FormatTemplateFilter is { } kind ? this.SettingsManager.ConfigurationData.FormatTemplates.FindServing(kind, this.resultFormatTemplateId) : null;
+
+    /// <summary>
+    /// The file of the format template the result files of this run are written into; empty when Pandoc or
+    /// AI Studio itself writes them without one.
     /// </summary>
     /// <remarks>
     /// A template applies only to individual result files of a format which takes templates, see
     /// FileExportFormatExtensions.FormatTemplateFilter.
     /// </remarks>
-    private string ResultFilesTemplatePath => this.outputMode is BatchProcessingOutputMode.INDIVIDUAL_FILES && this.resultFileFormat.FormatTemplateFilter is not null ? this.resultFormatTemplatePath : string.Empty;
+    private string ResultFilesTemplatePath => this.outputMode is BatchProcessingOutputMode.INDIVIDUAL_FILES ? this.ResultFormatTemplate?.FilePath ?? string.Empty : string.Empty;
+
+    /// <summary>
+    /// The file of the chosen format template, as FormatTemplateSelection takes the choice; empty for none.
+    /// </summary>
+    private string ResultFormatTemplateFile => this.ResultFormatTemplate?.FilePath ?? string.Empty;
+
+    /// <summary>
+    /// Takes the template which FormatTemplateSelection offers by the path of its file.
+    /// </summary>
+    /// <param name="filePath">The path of the file of the chosen template; empty for none.</param>
+    private void ChooseResultFormatTemplate(string filePath)
+    {
+        if (this.resultFileFormat.FormatTemplateFilter is not { } kind || string.IsNullOrWhiteSpace(filePath))
+        {
+            this.resultFormatTemplateId = string.Empty;
+            return;
+        }
+
+        this.resultFormatTemplateId = this.SettingsManager.ConfigurationData.FormatTemplates.Serving(kind).FirstOrDefault(formatTemplate => FilePathComparer.INSTANCE.Equals(formatTemplate.FilePath, filePath))?.Id ?? string.Empty;
+    }
 
     /// <summary>
     /// The header of the column of the results table that holds the AI answer.
@@ -229,7 +256,7 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
             this.selectedPolicy = null;
             this.outputMode = BatchProcessingOutputMode.INDIVIDUAL_FILES;
             this.resultFileFormat = FileExportFormat.MARKDOWN;
-            this.resultFormatTemplatePath = string.Empty;
+            this.resultFormatTemplateId = string.Empty;
             this.resultColumnHeader = string.Empty;
             this.csvFileName = string.Empty;
             this.csvSeparator = BatchProcessingCsvSeparator.SEMICOLON;
@@ -253,7 +280,7 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
             .FirstOrDefault(policy => policy.Id == settings.PreselectedPolicyId);
         this.outputMode = settings.OutputMode;
         this.resultFileFormat = settings.ResultFileFormat;
-        this.resultFormatTemplatePath = settings.ResultFormatTemplatePath;
+        this.resultFormatTemplateId = settings.ResultFormatTemplate;
         this.resultColumnHeader = settings.ResultColumnHeader;
         this.csvFileName = settings.CsvFileName;
         this.csvSeparator = settings.CsvSeparator;

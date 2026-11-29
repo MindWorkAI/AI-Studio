@@ -1,5 +1,4 @@
 using System.Linq.Expressions;
-using System.Text.Json.Serialization;
 
 using AIStudio.Assistants.BatchProcessing;
 using AIStudio.Provider;
@@ -79,16 +78,16 @@ public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessin
     public static bool IsValidResultFileFormat(FileExportFormat format) => FileExportFormat.AnswerFormats.Contains(format);
 
     /// <summary>
-    /// The format template the individual result files are written into, e.g., a Word template (.docx, .dotx).
+    /// The ID of the format template the individual result files are written into, e.g., of a Word template
+    /// (.docx, .dotx).
     /// </summary>
     /// <remarks>
-    /// Empty for no template, which lets Pandoc write the result files. It applies only while the result files
-    /// are written in a format which takes templates, see FileExportFormatExtensions.FormatTemplateFilter, and,
-    /// like the other defaults, only while preselection is enabled. A template which a configuration plugin
-    /// ships lies below the data directory and is stored relative to it.
+    /// Empty for no template, which lets Pandoc write the result files, and so is an ID which names no format
+    /// template of the format. It applies only while the result files are written in a format which takes
+    /// templates, see FileExportFormatExtensions.FormatTemplateFilter, and, like the other defaults, only while
+    /// preselection is enabled. A configuration plugin names one of the format templates of the organization.
     /// </remarks>
-    [JsonConverter(typeof(DataDirectoryRelativePathConverter))]
-    public string ResultFormatTemplatePath { get; set; } = ManagedConfiguration.Register(configSelection, value => value.ResultFormatTemplatePath, string.Empty);
+    public string ResultFormatTemplate { get; set; } = ManagedConfiguration.Register(configSelection, value => value.ResultFormatTemplate, string.Empty);
 
     public string CsvFileName { get; set; } = ManagedConfiguration.Register(configSelection, value => value.CsvFileName, string.Empty);
 

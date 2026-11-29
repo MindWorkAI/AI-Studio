@@ -340,6 +340,23 @@ public static class ConfigurationSelectDataFactory
         if (!string.IsNullOrWhiteSpace(currentPath) && listedPaths.Add(currentPath))
             yield return new(Path.GetFileName(currentPath), currentPath);
     }
+
+    /// <summary>
+    /// Returns the format templates of a kind to choose from, by their IDs.
+    /// </summary>
+    /// <remarks>
+    /// The first entry chooses no template. An ID which names no format template of the kind, e.g., of a template
+    /// the user deleted, counts as no template: whoever reads the choice finds no template for it.
+    /// </remarks>
+    /// <param name="formatTemplates">The format templates, e.g., those of the settings.</param>
+    /// <param name="kind">The kind of template, one of the children of FileTypes.FORMAT_TEMPLATE.</param>
+    /// <returns>The entries, each with the ID of its template as its value; an empty ID for no template.</returns>
+    public static IEnumerable<ConfigurationSelectData<string>> GetFormatTemplatesData(IEnumerable<FormatTemplate> formatTemplates, FileTypeFilter kind)
+    {
+        yield return new(TB("No template"), string.Empty);
+        foreach (var formatTemplate in formatTemplates.Serving(kind))
+            yield return new(formatTemplate.Name, formatTemplate.Id);
+    }
     
     public static IEnumerable<ConfigurationSelectData<ConfidenceSchemes>> GetConfidenceSchemesData()
     {

@@ -21,6 +21,20 @@ public static class FormatTemplateExtensions
         /// <param name="kind">The kind of template, one of the children of FileTypes.FORMAT_TEMPLATE.</param>
         /// <returns>The format templates whose file is of that kind.</returns>
         public IEnumerable<FormatTemplate> Serving(FileTypeFilter kind) => formatTemplates.Where(formatTemplate => formatTemplate.Serves(kind));
+
+        /// <summary>
+        /// Finds the format template of the given kind with the given ID, e.g., the one a setting chose.
+        /// </summary>
+        /// <param name="kind">The kind of template, one of the children of FileTypes.FORMAT_TEMPLATE.</param>
+        /// <param name="id">The ID of the format template; empty for no template.</param>
+        /// <returns>The format template; null for an empty ID and for one which names no template of that kind.</returns>
+        public FormatTemplate? FindServing(FileTypeFilter kind, string id)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+                return null;
+
+            return formatTemplates.Serving(kind).FirstOrDefault(formatTemplate => string.Equals(formatTemplate.Id, id, StringComparison.OrdinalIgnoreCase));
+        }
     }
 
     /// <param name="formatTemplate">The format template.</param>

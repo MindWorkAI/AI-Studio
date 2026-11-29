@@ -57,7 +57,7 @@ public partial class SettingsDialogBatchProcessing : SettingsDialogBase
     /// ConfigurationSelectDataFactory.GetFormatTemplatesData.
     /// </summary>
     /// <param name="kind">The kind of template the preselected file format takes.</param>
-    private IEnumerable<ConfigurationSelectData<string>> ResultFormatTemplateData(FileTypeFilter kind) => ConfigurationSelectDataFactory.GetFormatTemplatesData(this.SettingsManager.ConfigurationData.FormatTemplates, kind, this.SettingsManager.ConfigurationData.BatchProcessing.ResultFormatTemplatePath);
+    private IEnumerable<ConfigurationSelectData<string>> ResultFormatTemplateData(FileTypeFilter kind) => ConfigurationSelectDataFactory.GetFormatTemplatesData(this.SettingsManager.ConfigurationData.FormatTemplates, kind);
 
     private IReadOnlyList<ConfigurationSelectData<BatchProcessingCsvSeparator>> CsvSeparatorData =>
     [
