@@ -326,6 +326,9 @@ public sealed class ContentText : IContent
         this.WebAddressesFromTools = new(StringComparer.Ordinal);
         this.PendingWebAddressesFromTools = new(StringComparer.Ordinal);
         this.PendingToolConversation = [];
+
+        // A chart stays as long as its anchor stays in the text, e.g., of an answer which is continued:
+        this.Charts.RemoveAll(chart => !this.Text.Contains(ChatChartMarkdown.Anchor(chart.Id), StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -437,6 +440,9 @@ public sealed class ContentText : IContent
 
         if (chunk.Sources.Count > 0 || chunk.Passages.Count > 0)
             this.AddSources(chunk.Sources, chunk.Passages);
+
+        if (chunk.Charts.Count > 0)
+            this.Charts.AddRange(chunk.Charts);
 
         this.RecordReportedUsage(chunk.Usage, modelId, blockCount);
     }

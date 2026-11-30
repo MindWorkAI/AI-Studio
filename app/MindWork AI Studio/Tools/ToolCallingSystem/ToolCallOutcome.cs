@@ -1,3 +1,4 @@
+using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.RAG;
@@ -40,6 +41,11 @@ public sealed record ToolCallOutcome(string Content, ToolInvocationTrace Trace)
     /// The passages of the sources, as the model received them in the result.
     /// </summary>
     public IReadOnlyList<SourcePassage> Passages { get; init; } = [];
+
+    /// <summary>
+    /// The chart the user sees in the answer at the place of the call, see ToolExecutionResult.Chart.
+    /// </summary>
+    public ChatChartSpec? Chart { get; init; }
 
     /// <summary>
     /// The web addresses in the result, as request keys, except those the model wrote into the call.
