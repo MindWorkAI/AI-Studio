@@ -230,6 +230,12 @@ public partial class ChatComponent : MSGComponentBase
 
     private const string REMEMBER_CHAT_ANCHOR_FUNCTION = "rememberChatAnchor";
     private const string RESTORE_CHAT_ANCHOR_FUNCTION = "restoreChatAnchor";
+    private const string FIT_COMPOSER_FUNCTION = "fitComposer";
+
+    /// <summary>
+    /// The text of the composer as the field was last measured for it, see FitComposerIfNeededAsync.
+    /// </summary>
+    private string? fittedComposerText;
 
     /// <summary>
     /// How much of the window must be used before the number starts saying so.
@@ -463,6 +469,9 @@ public partial class ChatComponent : MSGComponentBase
         {
             this.ComposerState.SetUserInput(value);
             this.KeepComposerInDraft();
+
+            // The field measures itself while it is typed in, see FitComposerIfNeededAsync:
+            this.fittedComposerText = value;
 
             // Also for text which arrives without a key, e.g., pasted with the mouse:
             this.HasUnsavedChanges = true;
@@ -770,7 +779,30 @@ public partial class ChatComponent : MSGComponentBase
         // spread over this file -- and which kept missing one.
         //
         this.tokenTracker?.Nudge();
+        await this.FitComposerIfNeededAsync();
         await base.OnAfterRenderAsync(firstRender);
+    }
+
+    /// <summary>
+    /// Lets the field of the composer fit a text which did not come from typing: one sent here, a template,
+    /// the draft of another chat, a formatting, or an emptied field.
+    /// </summary>
+    /// <remarks>
+    /// MudBlazor measures the field while it is typed in, when the window changes its size, and after a
+    /// render which changed its text. A text which arrives while the field is not laid out yet, such as
+    /// while a new chat opens, was measured as empty, so the field stayed at three lines and hid the rest
+    /// of the text without letting it scroll. So the page measures the field once more after it was laid
+    /// out, and from then on whenever its width changes, e.g., when the list beside the chat is hidden,
+    /// see fitComposer in app.js.
+    /// </remarks>
+    private async Task FitComposerIfNeededAsync()
+    {
+        var text = this.ComposerState.UserInput;
+        if (text == this.fittedComposerText)
+            return;
+
+        if (await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, FIT_COMPOSER_FUNCTION, CHAT_INPUT_ID))
+            this.fittedComposerText = text;
     }
 
     protected override async Task OnParametersSetAsync()

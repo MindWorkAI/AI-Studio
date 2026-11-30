@@ -1210,3 +1210,41 @@ window.dropZones = {
         return Array.from(document.querySelectorAll('[data-drop-zone-id]'), zone => zone.getAttribute('data-drop-zone-id'))
     }
 }
+
+// Lets the field of the composer fit its text once the browser laid it out, for a text which came from the app
+// rather than from typing, see ChatComponent.FitComposerIfNeededAsync. MudBlazor measures the field itself, but
+// only while it is typed in, when the window changes its size, or right after a render: a text which arrives
+// while the field is not laid out yet stays measured as empty. From the first call on, the field is measured
+// again whenever its width changes, such as when the list beside the chat is hidden or shown.
+let fittedComposer = null
+let composerWidthObserver = null
+
+window.fitComposer = function (id) {
+    const field = document.getElementById(id)
+    if (!field)
+        return
+
+    if (fittedComposer !== field) {
+        composerWidthObserver?.disconnect()
+        fittedComposer = field
+        let width = field.clientWidth
+        composerWidthObserver = new ResizeObserver(() => {
+            if (!field.isConnected) {
+                composerWidthObserver.disconnect()
+                fittedComposer = null
+                return
+            }
+
+            // The field's own height changes when it is measured, which must not measure it again:
+            if (field.clientWidth === width)
+                return
+
+            width = field.clientWidth
+            window.mudInputSizing?.adjustHeight(field)
+        })
+
+        composerWidthObserver.observe(field)
+    }
+
+    requestAnimationFrame(() => window.mudInputSizing?.adjustHeight(field))
+}
