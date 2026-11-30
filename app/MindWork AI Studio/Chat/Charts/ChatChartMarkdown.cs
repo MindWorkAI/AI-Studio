@@ -74,6 +74,18 @@ public static class ChatChartMarkdown
     }
 
     /// <summary>
+    /// Leaves out the lines which are anchors, e.g., for the raw text the chat shows while an answer streams.
+    /// </summary>
+    public static string WithoutAnchors(string text)
+    {
+        if (!text.Contains(ANCHOR_START, StringComparison.Ordinal))
+            return text;
+
+        var lines = text.Split('\n');
+        return string.Join('\n', lines.Where(line => !TryReadAnchor(line, out _)));
+    }
+
+    /// <summary>
     /// Writes the anchor, the title, and the table of the chart, with LF line endings and without a line break at
     /// the end.
     /// </summary>

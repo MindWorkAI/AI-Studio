@@ -722,6 +722,9 @@ public static class AppIcons
     /// <summary>Marks the tool which shows data as a chart in an answer.</summary>
     public const string CHAT_CHART = LucideIcons.CHART_COLUMN_INCREASING;
 
+    /// <summary>Switches a chart in an answer to the table of its data.</summary>
+    public const string CHAT_CHART_TABLE = LucideIcons.TABLE_2;
+
     /// <summary>Stands for the purpose area medicine.</summary>
     public const string MEDICINE = LucideIcons.STETHOSCOPE;
 

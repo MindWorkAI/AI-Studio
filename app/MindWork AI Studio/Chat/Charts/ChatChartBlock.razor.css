@@ -1,0 +1,116 @@
+/*
+ * The chart card of the chart design system: the plot surface with a 1 px border and 12 px corners, no
+ * shadow; a header with an icon tile, title, and subtitle; a cream footer which says where the chart comes
+ * from. The colors arrive as CSS variables from ChatChartBlock, for the light or the dark app.
+ */
+.chat-chart-card {
+    background: var(--chart-plot);
+    border: 1px solid var(--chart-border);
+    border-radius: 12px;
+    overflow: hidden;
+    font-family: var(--chart-font);
+    color: var(--chart-text);
+}
+
+.chat-chart-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 20px 20px 12px 20px;
+}
+
+.chat-chart-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--chart-tint);
+    color: var(--chart-accent);
+}
+
+.chat-chart-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.chat-chart-title {
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 500;
+    color: var(--chart-ink);
+    overflow-wrap: anywhere;
+}
+
+.chat-chart-subtitle {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--chart-secondary);
+    overflow-wrap: anywhere;
+}
+
+.chat-chart-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+
+.chat-chart-plot {
+    width: 100%;
+    padding: 0 20px;
+    box-sizing: border-box;
+}
+
+.chat-chart-table {
+    padding: 0 20px 4px 20px;
+    overflow-x: auto;
+}
+
+.chat-chart-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    padding: 0 20px 16px 20px;
+}
+
+.chat-chart-kpi {
+    padding: 12px 16px;
+    border: 1px solid var(--chart-border);
+    border-radius: 8px;
+}
+
+.chat-chart-kpi-highlight {
+    background: color-mix(in srgb, var(--chart-sun) 28%, transparent);
+}
+
+.chat-chart-kpi-value {
+    font-size: 40px;
+    line-height: 44px;
+    font-weight: 400;
+    color: var(--chart-ink);
+    overflow-wrap: anywhere;
+}
+
+.chat-chart-kpi-unit {
+    font-size: 16px;
+    line-height: 22px;
+    color: var(--chart-secondary);
+}
+
+.chat-chart-kpi-label {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--chart-secondary);
+}
+
+.chat-chart-footer {
+    margin-top: 12px;
+    padding: 8px 20px;
+    background: var(--chart-footer);
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--chart-secondary);
+}
