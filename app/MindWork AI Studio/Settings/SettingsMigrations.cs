@@ -372,8 +372,9 @@ public static class SettingsMigrations
         var managedEditableDefaults = RenameManagedSettingsV6ToV7(previousConfig.ManagedEditableDefaults);
         var managedLockedConfigurations = RenameManagedSettingsV6ToV7(previousConfig.ManagedLockedConfigurations);
         var managedUserValueSnapshots = RenameManagedSettingsV6ToV7(previousConfig.ManagedUserValueSnapshots);
-        var formatTemplates = previousConfig.FormatTemplates;
-        var nextFormatTemplateNum = previousConfig.NextFormatTemplateNum;
+        // Version V6 knew no format templates, so the templates of the Slide Assistant are the first ones:
+        List<FormatTemplate> formatTemplates = [];
+        uint nextFormatTemplateNum = 1;
         var slideTemplate = MigrateSlideTemplateV6ToV7(previousConfig.SlideBuilder.TemplatePath, formatTemplates, ref nextFormatTemplateNum, managedLockedConfigurations, managedEditableDefaults, managedUserValueSnapshots);
 
         return new()

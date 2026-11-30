@@ -64,14 +64,6 @@ public sealed class DataV6
     public List<ChatTemplate> ChatTemplates { get; set; } = [];
 
     /// <summary>
-    /// List of configured format templates.
-    /// </summary>
-    /// <remarks>
-    /// No release stored them in this version, but builds under development did, before version V7.
-    /// </remarks>
-    public List<FormatTemplate> FormatTemplates { get; set; } = [];
-
-    /// <summary>
     /// List of enabled plugins.
     /// </summary>
     public List<Guid> EnabledPlugins { get; set; } = [];
@@ -136,11 +128,6 @@ public sealed class DataV6
     /// The next chat template number to use.
     /// </summary>
     public uint NextChatTemplateNum { get; set; } = 1;
-
-    /// <summary>
-    /// The next format template number to use.
-    /// </summary>
-    public uint NextFormatTemplateNum { get; set; } = 1;
 
     /// <summary>
     /// The next document analysis policy number to use.

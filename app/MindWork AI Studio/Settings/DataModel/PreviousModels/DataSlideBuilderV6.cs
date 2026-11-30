@@ -1,5 +1,3 @@
-using System.Text.Json.Serialization;
-
 using AIStudio.Assistants.SlideBuilder;
 using AIStudio.Provider;
 using AIStudio.Tools.PowerPoint;
@@ -18,9 +16,8 @@ public sealed class DataSlideBuilderV6
     /// The PowerPoint presentation or template (.pptx, .potx) whose layouts the slides use; empty for none.
     /// </summary>
     /// <remarks>
-    /// A template which a configuration plugin ships lies below the data directory and is stored relative to it.
+    /// Always a full path, also for a template which a configuration plugin ships below the data directory.
     /// </remarks>
-    [JsonConverter(typeof(DataDirectoryRelativePathConverter))]
     public string TemplatePath { get; set; } = string.Empty;
 
     public string PreselectedFooterText { get; set; } = string.Empty;
