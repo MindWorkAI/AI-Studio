@@ -1198,6 +1198,206 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataPromptOptimizer.MinimumProviderConfidence.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataPromptOptimizer.PreselectedProvider.AllowUserOverride"] = true
 
+-- Configure defaults for the Translation assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Configure how long the live translation waits after the last keystroke, in milliseconds.
+-- Allowed values are 500 to 3000.
+-- CONFIG["SETTINGS"]["DataTranslation.DebounceIntervalMilliseconds"] = 1500
+--
+-- Whether the translator asks on start to translate a document or a text, or starts with one of
+-- them right away.
+-- Allowed values are: ASK_EVERY_TIME, DOCUMENT, TEXT, LAST_CHOICE
+-- CONFIG["SETTINGS"]["DataTranslation.StartMode"] = "ASK_EVERY_TIME"
+--
+-- Preselect the options of the Translation assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectOptions"] = true
+--
+-- Preselect the live translation?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectLiveTranslation"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataTranslation.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectContentCleaner"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectedTargetLanguage"] = "EN_US"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Translation assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataTranslation.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Translation assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataTranslation.DebounceIntervalMilliseconds.AllowUserOverride"] = true
+
+-- Configure defaults for the Text Summarizer assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Text Summarizer assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectOptions"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectContentCleaner"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedOtherLanguage"] = ""
+--
+-- Preselect the complexity?
+-- Allowed values are: NO_CHANGE, SIMPLE_LANGUAGE, TEEN_LANGUAGE, EVERYDAY_LANGUAGE,
+-- POPULAR_SCIENCE_LANGUAGE, SCIENTIFIC_LANGUAGE_FIELD_EXPERTS, SCIENTIFIC_LANGUAGE_OTHER_EXPERTS
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedComplexity"] = "NO_CHANGE"
+--
+-- Preselect any expertise in a field?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedExpertInField"] = ""
+--
+-- Preselect any important aspects that the summarizer should take into account?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedImportantAspects"] = ""
+--
+-- Configure the minimum provider confidence required for the Text Summarizer assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataTextSummarizer.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Text Summarizer assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Grammar & Spelling assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Whether the grammar & spelling checker asks on start to check a document or a text, or starts
+-- with one of them right away.
+-- Allowed values are: ASK_EVERY_TIME, DOCUMENT, TEXT, LAST_CHOICE
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.StartMode"] = "ASK_EVERY_TIME"
+--
+-- Preselect the options of the Grammar & Spelling assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Grammar & Spelling assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Grammar & Spelling assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.StartMode.AllowUserOverride"] = true
+
+-- Configure defaults for the Rewrite & Improve assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Whether the rewrite & improve assistant asks on start to improve a document or a text, or starts
+-- with one of them right away.
+-- Allowed values are: ASK_EVERY_TIME, DOCUMENT, TEXT, LAST_CHOICE
+-- CONFIG["SETTINGS"]["DataRewriteImprove.StartMode"] = "ASK_EVERY_TIME"
+--
+-- Preselect the options of the Rewrite & Improve assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedOtherLanguage"] = ""
+--
+-- Preselect any writing style?
+-- Allowed values are: NOT_SPECIFIED, EVERYDAY, BUSINESS, SCIENTIFIC, JOURNALISTIC, LITERARY,
+-- TECHNICAL, MARKETING, ACADEMIC, LEGAL, CHANGELOG
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedWritingStyle"] = "NOT_SPECIFIED"
+--
+-- Preselect any voice style?
+-- Allowed values are: NOT_SPECIFIED, ACTIVE, PASSIVE
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedSentenceStructure"] = "NOT_SPECIFIED"
+--
+-- Configure the minimum provider confidence required for the Rewrite & Improve assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataRewriteImprove.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Rewrite & Improve assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataRewriteImprove.StartMode.AllowUserOverride"] = true
+
+-- Configure defaults for the Synonyms assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Synonyms assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectOptions"] = true
+--
+-- Preselect the language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectedLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Synonyms assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataSynonyms.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Synonyms assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectOptions.AllowUserOverride"] = true
+
 -- Configure enterprise approvals for assistant plugins.
 -- Each approval is matched only by the current SHA-256 hash over all Lua files
 -- in the assistant plugin folder, in canonical sorted order.
