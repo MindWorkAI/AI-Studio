@@ -218,6 +218,11 @@ public sealed class Data
     /// Gets the managed settings of compressing a chat.
     /// </summary>
     public DataChatCompression ChatCompression { get; set; } = new(x => x.ChatCompression);
+
+    /// <summary>
+    /// Gets the managed settings of the AI task which analyzes document templates.
+    /// </summary>
+    public DataDocumentStructureAnalysis DocumentStructureAnalysis { get; set; } = new(x => x.DocumentStructureAnalysis);
     
     public DataAgenda Agenda { get; set; } = new();
     

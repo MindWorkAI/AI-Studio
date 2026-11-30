@@ -1776,6 +1776,25 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataChatCompression.MaxSummaryTokens.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChatCompression.ContextWindowFullBehavior.AllowUserOverride"] = true
 
+-- Configure the AI task which analyzes Word templates before an export fills them. It runs once
+-- per template file and finds out what the places and parts of the template mean, e.g., which
+-- field takes the date of a letter and where its text goes. AI Studio keeps the result until the
+-- file changes.
+--
+-- Configure a dedicated provider which analyzes the templates.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
+-- provider which wrote the content to export analyzes the template, or else the app-wide default.
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of every provider which analyzes a template, also of those
+-- AI Studio falls back to. Templates may be confidential themselves.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.MinimumProviderConfidence.AllowUserOverride"] = true
+
 -- Example chat templates for this configuration:
 CONFIG["CHAT_TEMPLATES"] = {}
 

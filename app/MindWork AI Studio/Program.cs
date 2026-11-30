@@ -1,6 +1,7 @@
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ConversationSummary;
 using AIStudio.AIOperations.DataSourceChoice;
+using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.AIOperations.TextContentCleaning;
@@ -273,6 +274,7 @@ internal sealed class Program
         builder.Services.AddSingleton<RetrievalContextValidationOperation>();
         builder.Services.AddSingleton<PluginAuditOperation>();
         builder.Services.AddSingleton<ConversationSummaryOperation>();
+        builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
         builder.Services.AddTransient<AssistantPluginAuditService>();
         builder.Services.AddHostedService<UpdateService>();
         builder.Services.AddHostedService<TemporaryChatService>();

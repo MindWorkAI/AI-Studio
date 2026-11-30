@@ -461,6 +461,10 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         if (!maxSummaryTokensIsValid && settingsTable.TryGetValue("DataChatCompression.MaxSummaryTokens", out _))
             LOG.LogWarning("The most tokens of a summary configured by plugin {ConfigPluginId} for chat compression must be between {MinimumTokens} and {MaximumTokens}.", this.Id, DataChatCompression.MIN_SUMMARY_TOKENS, DataChatCompression.MAX_SUMMARY_TOKENS);
 
+        // Config: the analysis of document templates
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentStructureAnalysis, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentStructureAnalysis, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+
         // Config: enterprise-managed approvals for assistant plugins
         this.TryProcessEnterpriseApprovedAssistantPlugins(settingsTable, dryRun);
         

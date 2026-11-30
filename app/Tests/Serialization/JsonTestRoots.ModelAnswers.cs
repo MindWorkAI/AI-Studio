@@ -1,5 +1,6 @@
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.DataSourceChoice;
+using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.Assistants.BeyondFactsLab;
@@ -29,6 +30,7 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(List<SelectedDataSource>), AIOperationsJson.OPTIONS));
         yield return Case(new(typeof(RetrievalContextValidationAnswer), AIOperationsJson.OPTIONS));
         yield return Case(new(typeof(PluginAuditResult), AIOperationsJson.OPTIONS));
+        yield return Case(new(typeof(DocumentStructureAnswer), AIOperationsJson.OPTIONS));
 
         // The Assistant Builder, for assistant plugins and for direct chat launchers:
         yield return Case(new(typeof(LuaResponse), LuaResponse.JSON_OPTIONS));

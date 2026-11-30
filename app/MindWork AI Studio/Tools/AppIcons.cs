@@ -530,6 +530,9 @@ public static class AppIcons
     /// <summary>Marks a document template, such as a Word or PowerPoint template of the user or of the organization, or the settings which list them.</summary>
     public const string DOCUMENT_TEMPLATE = LucideIcons.LAYOUT_TEMPLATE;
 
+    /// <summary>Marks the AI task which finds out what the places and parts of a document template mean, or its settings.</summary>
+    public const string DOCUMENT_STRUCTURE_ANALYSIS = LucideIcons.SCAN_TEXT;
+
     /// <summary>Shows a dialog or an editor in fullscreen.</summary>
     public const string FULLSCREEN = LucideIcons.MAXIMIZE;
 
