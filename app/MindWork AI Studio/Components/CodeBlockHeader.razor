@@ -1,0 +1,12 @@
+@* The bar above a code block or a formula: what it is written in on the left, its buttons on the right,
+   see app.css. *@
+<div class="markdown-code-block-header">
+    @if (this.Label is not null)
+    {
+        <MudText Typo="Typo.caption" HtmlTag="span" Class="mud-text-secondary">@this.Label</MudText>
+    }
+    <div class="markdown-code-block-buttons">
+        @this.Actions
+        <CodeBlockCopyButton Text="@this.Text"/>
+    </div>
+</div>

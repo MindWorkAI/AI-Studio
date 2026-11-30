@@ -8,7 +8,8 @@ namespace AIStudio.Components;
 /// <summary>
 /// A code block in a language which AI Studio highlights itself, see CodeHighlighters. It is rendered
 /// in the markup of MudBlazor.Markdown, so that it looks like the blocks the library highlights: the
-/// same classes, the same colors of the theme, and the same copy button.
+/// same classes and the same colors of the theme. Its copy button stands in the header above it, see
+/// CodeBlockHeader.
 /// </summary>
 /// <remarks>
 /// Its parameters are strings only. Blazor then renders it again only when the code or the language
@@ -34,10 +35,6 @@ public sealed class HighlightedCodeBlock : ComponentBase
     {
         builder.OpenElement(0, "div");
         builder.AddAttribute(1, "class", "hljs mud-markdown-code-highlight");
-
-        builder.OpenComponent<CodeBlockCopyButton>(2);
-        builder.AddComponentParameter(3, nameof(CodeBlockCopyButton.Text), this.Code);
-        builder.CloseComponent();
 
         //
         // MudMarkdown leaves the typography of its code blocks at the default value, and so do we:

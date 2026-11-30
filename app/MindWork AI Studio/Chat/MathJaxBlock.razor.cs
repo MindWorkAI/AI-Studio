@@ -3,11 +3,11 @@ using Microsoft.AspNetCore.Components;
 namespace AIStudio.Chat;
 
 /// <summary>
-/// A formula of its own in the chat, which MathJax typesets, with a button to copy it and the actions
-/// of its file, such as a button to save it.
+/// A formula of its own in the chat, which MathJax typesets, under the header of a code block with a
+/// button to copy it and the actions of its file, such as a button to save it.
 /// </summary>
 /// <remarks>
-/// The buttons stand next to the element MathJax typesets, not inside it: MathJax replaces the content
+/// The header stands above the element MathJax typesets, not inside it: MathJax replaces the content
 /// of that element, see chat-math.js.
 /// </remarks>
 public partial class MathJaxBlock
@@ -35,8 +35,13 @@ public partial class MathJaxBlock
     public RenderFragment<MessageFile>? Actions { get; init; }
 
     private string RootClass => string.IsNullOrWhiteSpace(this.Class)
-        ? "formula-block"
-        : $"formula-block {this.Class}";
+        ? "markdown-code-block formula-block"
+        : $"markdown-code-block formula-block {this.Class}";
+
+    /// <summary>
+    /// The actions of the file in the header, or none when the formula cannot be saved.
+    /// </summary>
+    private RenderFragment? HeaderActions => this.File is not null && this.Actions is not null ? this.Actions(this.File) : null;
 
     private string MathText => $"$$\n{this.Value}\n$$";
 }

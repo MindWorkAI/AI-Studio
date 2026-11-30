@@ -80,6 +80,23 @@ public static class FileExportFormatExtensions
         };
 
         /// <summary>
+        /// Returns the name of the language a code block of the format is written in, as the header of
+        /// the block shows it, for example HTML. Names of languages are proper names and stay
+        /// untranslated.
+        /// </summary>
+        /// <value>The name of the language, or an empty string for a format no code block names.</value>
+        public string LanguageName => format switch
+        {
+            FileExportFormat.LATEX => "LaTeX",
+            FileExportFormat.MARKDOWN => "Markdown",
+            FileExportFormat.HTML => "HTML",
+            FileExportFormat.CSV => "CSV",
+            FileExportFormat.TSV => "TSV",
+
+            _ => string.Empty,
+        };
+
+        /// <summary>
         /// Returns the icon of the format.
         /// </summary>
         /// <value>The icon of the format.</value>

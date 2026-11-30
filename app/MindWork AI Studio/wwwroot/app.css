@@ -298,27 +298,43 @@ html[data-resizing-sidebar] * {
     user-select: none !important;
 }
 
+/*
+ * A code block, and a formula of its own, stands in a frame with a header on top, see CodeBlockHeader:
+ * the language on the left, the buttons on the right, always in sight. The frame is the 1 px line
+ * MudMarkdown draws around a code block, now around the header and the code together; the code keeps
+ * the colors of the theme. The header is a step from the color of the code towards the text: darker
+ * in light, lighter in dark.
+ */
+.mud-markdown-body .markdown-code-block,
+.markdown-code-block.formula-block {
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+    overflow: hidden;
+}
+
+.mud-markdown-body .markdown-code-block .mud-markdown-code-highlight {
+    border: 0;
+    border-radius: 0;
+}
+
 /* Fixed the margin for the Markdown code blocks */
-.mud-card-content .mud-markdown-body .hljs.mud-markdown-code-highlight {
-    margin-bottom:2em;
+.mud-card-content .mud-markdown-body .markdown-code-block {
+    margin-bottom: 2em;
 }
 
-/* The actions of a code block, such as saving it, appear left of its copy button, which is 36px wide plus a margin of 8px */
-.mud-markdown-body .code-block-with-actions {
-    position: relative;
+.markdown-code-block-header {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 32px;
+    padding: 0 4px 0 12px;
+    background-color: color-mix(in srgb, var(--mud-markdown-codehightlight-background) 92%, var(--mud-palette-text-primary));
 }
 
-.mud-markdown-body .code-block-actions {
-    position: absolute;
-    display: none;
-    top: 0;
-    right: 44px;
-}
-
-/* Both appear while the pointer is on the code block, and the copy button stays while it is on the actions, which are no part of the block */
-.mud-markdown-body .code-block-with-actions:hover > .code-block-actions,
-.mud-markdown-body .code-block-with-actions:hover .mud-markdown-code-highlight-copybtn {
-    display: block;
+.markdown-code-block-buttons {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
 }
 
 .justified-markdown .mud-markdown-body p,
@@ -398,26 +414,10 @@ html[data-resizing-sidebar] * {
     margin-right: 0 !important;
 }
 
-/* The buttons of a formula, such as copying and saving it, appear while the pointer is on it, as they do at a code block */
-.formula-block {
-    position: relative;
-}
-
-.formula-block > .formula-block-actions {
-    position: absolute;
-    display: none;
-    top: 0;
-    right: 0;
-}
-
-.formula-block:hover > .formula-block-actions {
-    display: flex;
-}
-
-/* The copy button stands in the row of the other buttons, not in the corner of a code block */
-.formula-block > .formula-block-actions .mud-markdown-code-highlight-copybtn {
-    position: static;
-    display: block;
+/* A formula stands below its header on the color of the code, as a code block does. */
+.formula-block > .chat-mathjax-block {
+    padding: 8px 12px;
+    background-color: var(--mud-markdown-codehightlight-background);
 }
 
 .log-viewer-shell {

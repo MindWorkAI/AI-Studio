@@ -84,6 +84,17 @@
 }
 
 /*
+ * In dark mode, MudMarkdown's quote in an answer fades into the page: a fill of 4 % white and text in
+ * the secondary color. It reads like a code block of the theme instead, on the color of the code,
+ * with its line and its text brighter.
+ */
+.message-block.is-dark:not(.is-prompt) ::deep blockquote {
+    border-left-color: var(--mud-palette-text-secondary);
+    background-color: var(--mud-markdown-codehightlight-background);
+    color: var(--mud-palette-text-primary);
+}
+
+/*
  * In a chat, an answer stands on the page without a frame, as its text needs no box to tell it apart
  * from the prompts. Its code blocks keep their own frame.
  */

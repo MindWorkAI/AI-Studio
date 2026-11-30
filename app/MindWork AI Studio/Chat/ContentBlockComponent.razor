@@ -176,7 +176,7 @@
                                         var renderPlan = this.GetMarkdownRenderPlan(textContent.Text);
                                         RenderFragment<MessageFile> saveButton = file =>
                                             @<MudTooltip Text="@this.SaveAsLabel(file)" Placement="Placement.Top">
-                                                <MudIconButton Icon="@AppIcons.EXPORT" Color="Color.Primary" Variant="Variant.Filled" Class="ma-2" OnClick="@(() => this.ExportFile(file))"/>
+                                                <MudIconButton Icon="@AppIcons.EXPORT" Size="Size.Small" Class="icon-button-compact" OnClick="@(() => this.ExportFile(file))"/>
                                             </MudTooltip>;
                                     }
                                     @foreach (var segment in renderPlan.Segments)
