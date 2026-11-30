@@ -37,7 +37,7 @@ public sealed class WordTemplateFillerTests
         using var stream = Create(new TestWordFormTemplateOptions(LegacyFormFields: true, FramedFields: true));
         using var document = WordprocessingDocument.Open(stream, true);
 
-        var unsupported = Fill(document, new SlotValue(DATE_FIELD, DateFill()), new SlotValue(FRAME_FIELD, TextFill("A value ä ß € é ø ş ł ж 日本 한")));
+        var unsupported = Fill(document, Named(DATE_FIELD, DateFill()), Named(FRAME_FIELD, TextFill("A value ä ß € é ø ş ł ж 日本 한")));
 
         var date = FormFieldNamed(document, DATE_FIELD);
         using (Assert.EnterMultipleScope())
@@ -56,7 +56,7 @@ public sealed class WordTemplateFillerTests
         using var stream = Create(new TestWordFormTemplateOptions(LegacyFormFields: true));
         using var document = WordprocessingDocument.Open(stream, true);
 
-        Fill(document, new SlotValue(URGENT_FIELD, new WordSlotFill(string.Empty, false, null, [])), new SlotValue(PRIORITY_FIELD, TextFill(PRIORITIES[2])));
+        Fill(document, Named(URGENT_FIELD, new WordSlotFill(string.Empty, false, null, [])), Named(PRIORITY_FIELD, TextFill(PRIORITIES[2])));
 
         using (Assert.EnterMultipleScope())
         {
@@ -72,7 +72,7 @@ public sealed class WordTemplateFillerTests
         using var stream = Create(new TestWordFormTemplateOptions(ContentControls: true));
         using var document = WordprocessingDocument.Open(stream, true);
 
-        Fill(document, new SlotValue(REFERENCE_CONTROL, TextFill("Ref. 42\twith a tab")));
+        Fill(document, Named(REFERENCE_CONTROL, TextFill("Ref. 42\twith a tab")));
 
         var control = ControlNamed(document, REFERENCE_CONTROL);
         using (Assert.EnterMultipleScope())
@@ -90,7 +90,7 @@ public sealed class WordTemplateFillerTests
         using var stream = Create(new TestWordFormTemplateOptions(ContentControls: true));
         using var document = WordprocessingDocument.Open(stream, true);
 
-        Fill(document, new SlotValue(DUE_DATE_CONTROL, DateFill()), new SlotValue(STATUS_CONTROL, TextFill(STATUSES[1])), new SlotValue(APPROVED_CONTROL, new WordSlotFill(string.Empty, true, null, [])));
+        Fill(document, Named(DUE_DATE_CONTROL, DateFill()), Named(STATUS_CONTROL, TextFill(STATUSES[1])), Named(APPROVED_CONTROL, new WordSlotFill(string.Empty, true, null, [])));
 
         var dueDate = ControlNamed(document, DUE_DATE_CONTROL);
         var status = ControlNamed(document, STATUS_CONTROL);
@@ -116,7 +116,7 @@ public sealed class WordTemplateFillerTests
         using (var coreStream = core.GetStream(FileMode.Create, FileAccess.Write))
             coreStream.Write(Encoding.UTF8.GetBytes(CORE_PROPERTIES));
 
-        Fill(document, new SlotValue(TITLE_CONTROL, TextFill("A new title")));
+        Fill(document, Named(TITLE_CONTROL, TextFill("A new title")));
 
         XDocument coreXml;
         using (var coreStream = core.GetStream(FileMode.Open, FileAccess.Read))
@@ -138,7 +138,7 @@ public sealed class WordTemplateFillerTests
         using var stream = Create(new TestWordFormTemplateOptions(ContentControls: true));
         using var document = WordprocessingDocument.Open(stream, true);
 
-        Fill(document, new SlotValue(TITLE_CONTROL, TextFill("A new title")));
+        Fill(document, Named(TITLE_CONTROL, TextFill("A new title")));
 
         using (Assert.EnterMultipleScope())
         {
@@ -153,7 +153,7 @@ public sealed class WordTemplateFillerTests
         using var stream = Create(new TestWordFormTemplateOptions(ContentControls: true, LegacyFormFields: true));
         using var document = WordprocessingDocument.Open(stream, true);
 
-        var unsupported = Fill(document, new SlotValue(STATUS_CONTROL, TextFill("Archived")), new SlotValue(PRIORITY_FIELD, TextFill("Urgent")));
+        var unsupported = Fill(document, Named(STATUS_CONTROL, TextFill("Archived")), Named(PRIORITY_FIELD, TextFill("Urgent")));
 
         using (Assert.EnterMultipleScope())
         {
@@ -179,6 +179,80 @@ public sealed class WordTemplateFillerTests
         }
     }
 
+    [Test]
+    public void ABookmarkKeepsCoveringItsValue()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(Bookmarks: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+
+        var unsupported = Fill(document, Named(RECIPIENT_BOOKMARK, TextFill("Ms. Example")), Named(INSERTION_BOOKMARK, TextFill("Inserted")));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupported, Is.Empty);
+            Assert.That(TextWithin(document, RECIPIENT_BOOKMARK), Is.EqualTo("Ms. Example"), "Fields which repeat the bookmark show the new text.");
+            Assert.That(ParagraphsWithin(document, RECIPIENT_BOOKMARK).Single().InnerText, Is.EqualTo("Dear Ms. Example,"));
+            Assert.That(TextWithin(document, INSERTION_BOOKMARK), Is.EqualTo("Inserted"), "An empty place gets its text between the start and the end of the bookmark.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [TestCase(3)]
+    [TestCase(1)]
+    public void ABookmarkAroundParagraphsTakesALinePerParagraph(int lines)
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(Bookmarks: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+        var expected = Enumerable.Range(1, lines).Select(line => $"Line {line}").ToList();
+
+        Fill(document, Named(LETTER_BOOKMARK, TextFill(string.Join('\n', expected))));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ParagraphsWithin(document, LETTER_BOOKMARK).Select(paragraph => paragraph.InnerText), Is.EqualTo(expected), "The bookmark still covers every line.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AFrameTakesFurtherLinesAtItsPosition()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(FramedFields: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+
+        Fill(document, Showing(SAMPLE_FRAME_TEXT, TextFill("First line\nSecond line")));
+
+        var framed = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Where(paragraph => paragraph.InnerText is "First line" or "Second line").ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(framed, Has.Count.EqualTo(2));
+            Assert.That(framed.Select(paragraph => paragraph.ParagraphProperties?.FrameProperties), Has.All.Not.Null, "A further line takes the frame of the line before it.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ACellATextBoxAndAParagraphTakeTheirValues()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(PropertiesTable: true, TextBox: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+
+        var unsupported = Fill(document, Showing(SAMPLE_OWNER, TextFill("Ms. Example\nDepartment")), Showing(SAMPLE_NUMBER, TextFill("R-2026-17")), Showing(SAMPLE_SUBJECT, TextFill("A new subject")));
+
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var owner = body.Descendants<W.Table>().Single().Elements<W.TableRow>().ElementAt(1).Elements<W.TableCell>().ElementAt(1);
+        var subject = body.Elements<W.Paragraph>().Single(paragraph => paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value == SUBJECT_STYLE_ID);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupported, Is.Empty);
+            Assert.That(owner.Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "Ms. Example", "Department" }));
+            Assert.That(body.Descendants<W.TextBoxContent>().Single().InnerText, Is.EqualTo("R-2026-17"));
+            Assert.That(body.Descendants<AlternateContentFallback>(), Is.Empty, "Word before 2010 would still show the sample of the text box.");
+            Assert.That(subject.InnerText, Is.EqualTo("A new subject"));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
     [TestCase("dd.MM.yyyy", "en-US", "30.11.2026")]
     [TestCase("M/d/yyyy", "de-DE", "11/30/2026", Description = "A slash stays a slash in every culture.")]
     [TestCase("d. MMMM yyyy", "de-DE", "30. November 2026")]
@@ -192,7 +266,7 @@ public sealed class WordTemplateFillerTests
     private static IReadOnlyList<string> Fill(WordprocessingDocument document, params SlotValue[] values)
     {
         var reading = WordTemplateOutlineReader.Read(document);
-        var slots = values.ToDictionary(value => reading.Outline.Slots.Single(slot => slot.Name == value.Name).Id, value => value.Value);
+        var slots = values.ToDictionary(value => reading.Outline.Slots.Single(value.Matches).Id, value => value.Value);
         return WordTemplateFiller.FillSlots(document, reading.Map, new WordFillPlan(slots, new Dictionary<string, WordRegionFill>()), US_ENGLISH);
     }
 
@@ -209,6 +283,30 @@ public sealed class WordTemplateFillerTests
     private static OpenXmlElement ControlNamed(WordprocessingDocument document, string alias) => document.MainDocumentPart!.Document!.Descendants()
         .Single(element => element is W.SdtRun or W.SdtBlock && element.GetFirstChild<W.SdtProperties>()?.GetFirstChild<W.SdtAlias>()?.Val?.Value == alias);
 
+    /// <summary>
+    /// Returns the text between the start and the end of a bookmark of the body.
+    /// </summary>
+    private static string TextWithin(WordprocessingDocument document, string bookmark)
+    {
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var start = body.Descendants<W.BookmarkStart>().Single(candidate => candidate.Name?.Value == bookmark);
+        var end = body.Descendants<W.BookmarkEnd>().Single(candidate => candidate.Id?.Value == start.Id?.Value);
+        return string.Concat(body.Descendants().SkipWhile(element => element != start).TakeWhile(element => element != end).OfType<W.Text>().Select(text => text.Text));
+    }
+
+    /// <summary>
+    /// Returns the paragraphs of the body from the one with the start of a bookmark to the one with its end.
+    /// </summary>
+    private static List<W.Paragraph> ParagraphsWithin(WordprocessingDocument document, string bookmark)
+    {
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var start = body.Descendants<W.BookmarkStart>().Single(candidate => candidate.Name?.Value == bookmark);
+        var end = body.Descendants<W.BookmarkEnd>().Single(candidate => candidate.Id?.Value == start.Id?.Value);
+        var first = start.Ancestors<W.Paragraph>().First();
+        var last = end.Ancestors<W.Paragraph>().First();
+        return body.Elements<W.Paragraph>().SkipWhile(paragraph => paragraph != first).TakeWhile(paragraph => paragraph != last).Append(last).ToList();
+    }
+
     private static W.SdtProperties PropertiesOf(OpenXmlElement control) => control.GetFirstChild<W.SdtProperties>()!;
 
     private static string TextOf(OpenXmlElement control) => string.Concat(control.Descendants<W.Text>().Select(text => text.Text));
@@ -218,8 +316,12 @@ public sealed class WordTemplateFillerTests
         .Select(error => $"{error.Part?.Uri} {error.Path?.XPath}: {error.Description}")
         .ToList();
 
+    private static SlotValue Named(string name, WordSlotFill value) => new(slot => slot.Name == name, value);
+
+    private static SlotValue Showing(string sample, WordSlotFill value) => new(slot => slot.Sample == sample, value);
+
     /// <summary>
-    /// What a test fills into the slot of a name.
+    /// What a test fills into the slot it finds in the outline.
     /// </summary>
-    private sealed record SlotValue(string Name, WordSlotFill Value);
+    private sealed record SlotValue(Func<WordOutlineSlot, bool> Matches, WordSlotFill Value);
 }

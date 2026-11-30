@@ -60,6 +60,11 @@ internal static class WordTemplateFiller
             {
                 WordSlotKind.FORM_FIELD => FormFieldEditOf(handle, fill, context),
                 WordSlotKind.CONTENT_CONTROL => ContentControlEditOf(handle, fill, context),
+                WordSlotKind.BOOKMARK => BookmarkEditOf(handle, fill, context),
+                WordSlotKind.FRAME => ParagraphsEditOf(handle.Paragraphs, fill.Text.Split('\n'), context, keepsParagraphs: true),
+                WordSlotKind.TABLE_CELL => ParagraphsEditOf(handle.Paragraphs, fill.Text.Split('\n'), context, keepsParagraphs: false),
+                WordSlotKind.TEXT_BOX => TextBoxEditOf(handle, fill, context),
+                WordSlotKind.PARAGRAPH => ParagraphsEditOf(handle.Paragraphs, [fill.Text], context, keepsParagraphs: true),
 
                 _ => null,
             };
@@ -109,6 +114,72 @@ internal static class WordTemplateFiller
             replaceResult();
             if (input is not null)
                 SetDefault(input, text);
+        };
+    }
+
+    /// <summary>
+    /// Works out how to fill a bookmark: the text between its start and its end within a paragraph, an empty place,
+    /// or whole paragraphs.
+    /// </summary>
+    /// <remarks>
+    /// The new text goes between the start and the end of the bookmark, so that the fields which repeat the bookmark,
+    /// e.g., REF fields in the headers, show it as well. Marks of other ranges within it stay.
+    /// </remarks>
+    /// <returns>The change; null when the start and the end of the bookmark lie at different depths of the paragraph.</returns>
+    private static Action? BookmarkEditOf(WordSlotHandle handle, WordSlotFill fill, FillContext context)
+    {
+        if (handle.Elements is not [W.BookmarkStart start] || handle.BookmarkEnd is not { } end || fill.Text.Length is 0)
+            return null;
+
+        if (handle.Paragraphs.Count > 0)
+            return ParagraphsEditOf(handle.Paragraphs, fill.Text.Split('\n'), context, keepsParagraphs: false);
+
+        if (start.Parent is null || end.Parent != start.Parent || !start.ElementsAfter().Contains(end))
+            return null;
+
+        var between = start.ElementsAfter().TakeWhile(element => element != end).ToList();
+        var paragraph = start.Ancestors<W.Paragraph>().FirstOrDefault();
+        var sample = between.SelectMany(RunsOf).ToList();
+        var look = sample.Count > 0
+            ? WordSlotText.LookOf(sample, paragraph, context.PlaceholderStyleIds)
+            : WordSlotText.LookOf(start.ElementsBefore().Reverse().SelectMany(RunsOf), paragraph, context.PlaceholderStyleIds);
+
+        return () =>
+        {
+            foreach (var element in between.Where(element => !WordParagraphText.MarksRange(element)))
+                element.Remove();
+
+            start.InsertAfterSelf(WordSlotText.RunOf(fill.Text, look));
+        };
+    }
+
+    /// <summary>
+    /// Works out how to write lines into paragraphs, e.g., of a frame, a cell, or a bookmark around paragraphs.
+    /// </summary>
+    /// <returns>The change; null when there are no paragraphs or no text.</returns>
+    private static Action? ParagraphsEditOf(IReadOnlyList<W.Paragraph> paragraphs, IReadOnlyList<string> lines, FillContext context, bool keepsParagraphs)
+    {
+        if (paragraphs.Count is 0 || lines is [{ Length: 0 }])
+            return null;
+
+        var look = WordSlotText.LookOf(paragraphs.SelectMany(paragraph => paragraph.OwnDescendants<W.Run>()), paragraphs[0], context.PlaceholderStyleIds);
+        return () => WordParagraphText.Replace(paragraphs, lines, look, keepsParagraphs);
+    }
+
+    /// <summary>
+    /// Works out how to fill a text box, without the copy in the older markup of shapes, which would still show the sample.
+    /// </summary>
+    /// <returns>The change; null when the text box has no paragraphs or the value no text.</returns>
+    private static Action? TextBoxEditOf(WordSlotHandle handle, WordSlotFill fill, FillContext context)
+    {
+        if (handle.Elements is not [W.TextBoxContent box] || ParagraphsEditOf(box.Elements<W.Paragraph>().ToList(), fill.Text.Split('\n'), context, keepsParagraphs: false) is not { } edit)
+            return null;
+
+        var olderCopy = box.Ancestors<AlternateContent>().FirstOrDefault()?.GetFirstChild<AlternateContentFallback>();
+        return () =>
+        {
+            edit();
+            olderCopy?.Remove();
         };
     }
 
@@ -237,7 +308,7 @@ internal static class WordTemplateFiller
         if (field.Separate is not null && result.Count > 0 && result[^1].NextSibling() != end)
             return null;
 
-        var look = WordSlotText.LookOf(result.SelectMany(element => element is W.Run run ? new[] { run } : element.Descendants<W.Run>()).Append(begin), field.Paragraph, context.PlaceholderStyleIds);
+        var look = WordSlotText.LookOf(result.SelectMany(RunsOf).Append(begin), field.Paragraph, context.PlaceholderStyleIds);
         return () =>
         {
             foreach (var element in result.Where(element => element is not (W.BookmarkStart or W.BookmarkEnd or W.CommentRangeStart or W.CommentRangeEnd or W.PermStart or W.PermEnd)))
@@ -312,6 +383,8 @@ internal static class WordTemplateFiller
 
         _ => null,
     };
+
+    private static IEnumerable<W.Run> RunsOf(OpenXmlElement element) => element is W.Run run ? [run] : element.OwnDescendants<W.Run>();
 
     private static W.ListItem? ItemOf(IEnumerable<W.ListItem> items, string choice) => items.FirstOrDefault(item => WordTemplateOutlineReader.ChoiceOf(item.DisplayText?.Value ?? item.Value?.Value ?? string.Empty) == choice);
 
