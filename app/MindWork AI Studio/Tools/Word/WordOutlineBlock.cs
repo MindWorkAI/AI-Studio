@@ -1,0 +1,68 @@
+using System.Text.Json.Serialization;
+
+namespace AIStudio.Tools.Word;
+
+/// <summary>
+/// A paragraph, table, or content control at the top level of the body of a Word template, as a model reads it in
+/// the outline of the template.
+/// </summary>
+/// <remarks>
+/// A model names the parts of the body which take the content of an export as ranges of these blocks. A switch which
+/// is off is left out of the JSON, so that the outline of a long template stays short.
+/// </remarks>
+public sealed record WordOutlineBlock
+{
+    /// <summary>
+    /// The ID of the block, e.g., "B4", in the order of the body.
+    /// </summary>
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>
+    /// What the block is.
+    /// </summary>
+    public WordBlockKind Kind { get; set; }
+
+    /// <summary>
+    /// The name of the style of the block, as Word names it, or the name of the content control; null for the default style.
+    /// </summary>
+    public string? Style { get; set; }
+
+    /// <summary>
+    /// The beginning of the text of the block; null when it shows none, or when it continues a run of blocks of the same style.
+    /// </summary>
+    public string? Preview { get; set; }
+
+    /// <summary>
+    /// The number of the section which holds the block, starting with 1.
+    /// </summary>
+    public int Section { get; set; }
+
+    /// <summary>
+    /// The level of a heading, starting with 1; null for a block which is no heading.
+    /// </summary>
+    public int? HeadingLevel { get; set; }
+
+    /// <summary>
+    /// Whether the block ends its section.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EndsSection { get; set; }
+
+    /// <summary>
+    /// Whether the block ends a page, or starts on a new one.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool BreaksPage { get; set; }
+
+    /// <summary>
+    /// Whether the block ends a column, so that the text after it continues in the next column of its section.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool BreaksColumn { get; set; }
+
+    /// <summary>
+    /// Whether the block lies on the first page, as far as the template states where pages end.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsOnFirstPage { get; set; }
+}

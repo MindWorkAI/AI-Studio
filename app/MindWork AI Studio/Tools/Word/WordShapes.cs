@@ -191,6 +191,23 @@ internal static class WordShapes
     }
 
     /// <summary>
+    /// Returns where a shape lies on the page, when its position does not depend on where Word lays out a paragraph.
+    /// </summary>
+    /// <remarks>
+    /// A shape placed in relation to a paragraph or a line lies wherever Word breaks the text, which only Word knows.
+    /// </remarks>
+    /// <param name="anchor">The shape.</param>
+    /// <param name="area">The page and its text area.</param>
+    /// <returns>The left and top edges and the size, in EMU; null when the position is not known.</returns>
+    internal static WordShapeBounds? PageBoundsOf(DW.Anchor anchor, WordTextArea area)
+    {
+        if (anchor.SimplePos?.Value is not true && PositionsOf<DW.VerticalPosition>(anchor).FirstOrDefault()?.RelativeFrom?.InnerText is "paragraph" or "line")
+            return null;
+
+        return BoundsOf(anchor, area, 0);
+    }
+
+    /// <summary>
     /// Returns where a shape lies on the page.
     /// </summary>
     /// <param name="anchor">The shape.</param>

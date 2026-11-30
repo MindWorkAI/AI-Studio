@@ -1,0 +1,329 @@
+using System.Security.Cryptography;
+using System.Text;
+
+using DocumentFormat.OpenXml;
+
+using W = DocumentFormat.OpenXml.Wordprocessing;
+
+namespace AIStudio.Tools.Word;
+
+internal sealed partial class WordTemplateOutlineReader
+{
+    /// <summary>
+    /// How many labels a slot gets at most.
+    /// </summary>
+    private const int MAX_SLOT_LABELS = 3;
+
+    /// <summary>
+    /// How many entries of a list the outline shows at most.
+    /// </summary>
+    private const int MAX_CHOICES = 50;
+
+    /// <summary>
+    /// How many characters of the fingerprint of a slot the map keeps.
+    /// </summary>
+    private const int FINGERPRINT_LENGTH = 16;
+
+    /// <summary>
+    /// Builds the outline and the map once the whole template is read: the slots of the frames, the labels, the IDs,
+    /// the blocks, and the sections.
+    /// </summary>
+    private WordTemplateReading Finish(IReadOnlyList<OpenXmlElement> blocks, IReadOnlyList<W.SectionProperties> sections, IReadOnlyList<WordTextArea> areas, int[] sectionOfBlock, bool[] isOnFirstPage)
+    {
+        this.AddFrameLabels();
+        this.AddFrameSlots();
+
+        var outline = new WordTemplateOutline { Language = this.LanguageOf() };
+        var handles = new Dictionary<string, WordSlotHandle>(StringComparer.Ordinal);
+        for (var index = 0; index < this.slots.Count; index++)
+        {
+            var pending = this.slots[index];
+            var slot = this.SlotOf(pending, $"S{WordNumbers.Write(index + 1)}");
+            outline.Slots.Add(slot);
+            handles[slot.Id] = new WordSlotHandle(slot, FingerprintOf(pending), pending.Elements, pending.Fields, pending.Paragraphs, pending.BookmarkEnd);
+        }
+
+        var listed = Math.Min(blocks.Count, MAX_BLOCKS);
+        var runOfStyle = 0;
+        WordOutlineBlock? previous = null;
+        for (var index = 0; index < listed; index++)
+        {
+            var block = this.BlockOf(blocks[index], index, sectionOfBlock[index], isOnFirstPage[index]);
+            var continuesRun = block is { Kind: WordBlockKind.PARAGRAPH, HeadingLevel: null } && previous is { Kind: WordBlockKind.PARAGRAPH, HeadingLevel: null } && previous.Style == block.Style && previous.Section == block.Section;
+            runOfStyle = continuesRun ? runOfStyle + 1 : 0;
+            previous = block;
+
+            // A long run of paragraphs of the same style in a section, e.g., the sample text of a chapter, shows only its beginning:
+            if (runOfStyle >= 2)
+                block.Preview = null;
+
+            outline.Blocks.Add(block);
+        }
+
+        if (blocks.Count > listed)
+            outline.OmittedBlocks = blocks.Count - listed;
+
+        for (var index = 0; index < sections.Count; index++)
+            outline.Sections.Add(this.SectionOf(index, sections[index], areas[index], sectionOfBlock, listed));
+
+        var referencesByBookmark = this.references.ToDictionary(pair => pair.Key, IReadOnlyList<WordField> (pair) => pair.Value, StringComparer.OrdinalIgnoreCase);
+        return new WordTemplateReading(outline, new WordTemplateMap(handles, blocks, referencesByBookmark));
+    }
+
+    /// <summary>
+    /// Adds the text of each frame as a label, line by line, without the lines which hold slots.
+    /// </summary>
+    private void AddFrameLabels()
+    {
+        foreach (var frame in this.frames)
+        {
+            if (frame.Box is not { } box)
+                continue;
+
+            var lines = frame.Lines.Select((paragraph, line) => frame.LinesWithSlots.Contains(line) ? string.Empty : WordOutlineText.OfParagraph(paragraph)).ToList();
+            if (lines.Any(line => line.Trim().Length > 0))
+                this.labels.Add(new WordOutlineLabel(frame.Context.Surface, frame.Context.Part, box, lines, frame.Lines[0]));
+        }
+    }
+
+    /// <summary>
+    /// Adds a slot for the text of each frame of the body, i.e., for its lines without slots of their own, where the frame starts.
+    /// </summary>
+    /// <remarks>
+    /// The frames go from the last to the first, so that a slot inserted for a later frame moves none of an earlier one.
+    /// </remarks>
+    private void AddFrameSlots()
+    {
+        for (var index = this.frames.Count - 1; index >= 0; index--)
+        {
+            var frame = this.frames[index];
+            if (!frame.Context.IsBody)
+                continue;
+
+            var lines = Enumerable.Range(0, frame.Lines.Count).Where(line => !frame.LinesWithSlots.Contains(line)).ToList();
+            if (lines.Count is 0)
+                continue;
+
+            var paragraphs = lines.Select(line => frame.Lines[line]).ToList();
+            var slot = new WordPendingSlot
+            {
+                Kind = WordSlotKind.FRAME,
+                Type = "text",
+                Context = frame.Context,
+                Style = this.StyleNameOf(paragraphs[0]),
+                Sample = string.Join('\n', paragraphs.Select(WordOutlineText.OfParagraph)),
+                Lines = paragraphs.Count,
+                Frame = frame,
+                FrameLine = lines[0],
+            };
+
+            slot.Elements.AddRange(paragraphs);
+            slot.Paragraphs.AddRange(paragraphs);
+            this.slots.Insert(frame.SlotIndex, slot);
+        }
+    }
+
+    private WordOutlineSlot SlotOf(WordPendingSlot pending, string id)
+    {
+        var location = new StringBuilder(pending.Context.Location);
+        if (pending.Context.IsInTextBox)
+            location.Append(", text box");
+
+        if (pending.Context.IsInTable)
+            location.Append(", table");
+
+        if (pending.Frame is not null)
+            location.Append(", frame");
+
+        var repeats = pending.Kind is WordSlotKind.FIELD or WordSlotKind.CONTENT_CONTROL ? pending.Elements.Count - 1 : 0;
+        if (pending.Name is { } name && (pending.Kind is WordSlotKind.FORM_FIELD or WordSlotKind.BOOKMARK || pending.Type is "ASK") && this.references.TryGetValue(name, out var fields))
+            repeats += fields.Count;
+
+        var slotLabels = this.LabelsOf(pending);
+        return new WordOutlineSlot
+        {
+            Id = id,
+            Kind = pending.Kind,
+            Type = pending.Type,
+            Location = location.ToString(),
+            Style = pending.Style,
+            Sample = WordOutlineText.Shorten(pending.Sample, MAX_SAMPLE_LENGTH),
+            Name = pending.Name is null ? null : WordOutlineText.Shorten(pending.Name, MAX_LABEL_LENGTH),
+            Hint = pending.Hint is null ? null : WordOutlineText.Shorten(pending.Hint, MAX_SAMPLE_LENGTH),
+            Choices = pending.Choices?.Take(MAX_CHOICES).Select(choice => WordOutlineText.Shorten(choice, MAX_LABEL_LENGTH) ?? string.Empty).ToList(),
+            MaxLength = pending.MaxLength,
+            Lines = pending.Lines > 1 ? pending.Lines : null,
+            Labels = slotLabels.Count > 0 ? slotLabels : null,
+            Block = pending.Context.Block is { } block && block < MAX_BLOCKS ? BlockIdOf(block) : null,
+            RepeatedBy = repeats > 0 ? repeats : null,
+        };
+    }
+
+    /// <summary>
+    /// Returns the labels of a slot, nearest first: the label of its line of a frame, the text right before it, and
+    /// the labels above or left of it on its page.
+    /// </summary>
+    private List<string> LabelsOf(WordPendingSlot slot)
+    {
+        var candidates = this.labels.Where(label => !IsOwnLabel(slot, label)).ToList();
+        var found = new List<string>();
+        if (slot.Frame is { Box: { } frameBox } frame && WordOutlineGeometry.LineLabelOf(frameBox, frame.Lines.Count, slot.Context.Surface, candidates) is { } lineLabel)
+        {
+            var lines = slot.Kind is WordSlotKind.FRAME
+                ? Enumerable.Range(0, frame.Lines.Count).Where(line => !frame.LinesWithSlots.Contains(line))
+                : [slot.FrameLine];
+
+            found.AddRange(lines.Where(line => line < lineLabel.Lines.Count).Select(line => lineLabel.Lines[line].Trim()).Where(line => line.Length > 0));
+
+            // The label as a whole would only repeat its lines:
+            candidates.Remove(lineLabel);
+        }
+
+        if (slot.InlineLabel is { } inline)
+            found.Add(inline);
+
+        if (BoxOf(slot) is { } box)
+            found.AddRange(WordOutlineGeometry.LabelsOf(box, slot.Context.Surface, candidates));
+
+        return found
+            .Select(label => WordOutlineText.Shorten(label, MAX_LABEL_LENGTH))
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal)
+            .Take(MAX_SLOT_LABELS)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Determines whether a label is the text of the slot itself, or of the frame or text box which holds it.
+    /// </summary>
+    private static bool IsOwnLabel(WordPendingSlot slot, WordOutlineLabel label)
+    {
+        if (slot.Frame is { } frame && frame.Lines.Count > 0 && frame.Lines[0] == label.Element)
+            return true;
+
+        return slot.Elements.Any(element => element == label.Element || element.Ancestors().Contains(label.Element)) || slot.Paragraphs.Any(paragraph => paragraph == label.Element);
+    }
+
+    /// <summary>
+    /// Returns where a slot lies on its page: its own box, the line of its frame, or the box of its text box.
+    /// </summary>
+    private static WordPageBox? BoxOf(WordPendingSlot slot)
+    {
+        if (slot.Box is { } box)
+            return box;
+
+        if (slot.Frame?.Box is { } frameBox)
+        {
+            if (slot.Kind is WordSlotKind.FRAME)
+                return frameBox;
+
+            var lineHeight = frameBox.Height / Math.Max(1, slot.Frame.Lines.Count);
+            return new WordPageBox(frameBox.Left, frameBox.Top + lineHeight * slot.FrameLine, frameBox.Width, lineHeight);
+        }
+
+        return slot.Context.TextBox;
+    }
+
+    /// <summary>
+    /// Returns what tells whether a slot still looks as it did when a model analyzed it: how the template marks it,
+    /// its name, its part, its text, and its lines.
+    /// </summary>
+    private static string FingerprintOf(WordPendingSlot slot)
+    {
+        var sample = string.Join(' ', slot.Sample.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var text = string.Join('|', slot.Kind.ToString(), slot.Type, slot.Name ?? string.Empty, slot.Context.Part, sample, WordNumbers.Write(slot.Lines));
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..FINGERPRINT_LENGTH];
+    }
+
+    private WordOutlineBlock BlockOf(OpenXmlElement element, int index, int section, bool isOnFirstPage)
+    {
+        var (kind, style) = element switch
+        {
+            W.Table table => new BlockKindAndStyle(WordBlockKind.TABLE, this.TableStyleNameOf(table)),
+            W.SdtBlock control => new BlockKindAndStyle(WordBlockKind.CONTENT_CONTROL, control.SdtProperties?.GetFirstChild<W.SdtAlias>()?.Val?.Value ?? control.SdtProperties?.GetFirstChild<W.Tag>()?.Val?.Value),
+
+            _ => new BlockKindAndStyle(WordBlockKind.PARAGRAPH, this.StyleNameOf(element as W.Paragraph)),
+        };
+
+        return new WordOutlineBlock
+        {
+            Id = BlockIdOf(index),
+            Kind = kind,
+            Style = style is null ? null : WordOutlineText.Shorten(style, MAX_LABEL_LENGTH),
+            Preview = WordOutlineText.Shorten(WordOutlineText.Of(element), MAX_PREVIEW_LENGTH),
+            Section = section + 1,
+            HeadingLevel = this.HeadingLevelOf(element),
+            EndsSection = EndsSection(element),
+            BreaksPage = StartsNewPage(element) || element.Descendants<W.Break>().Any(page => page.Type?.Value == W.BreakValues.Page),
+            BreaksColumn = BreaksColumn(element),
+            IsOnFirstPage = isOnFirstPage,
+        };
+    }
+
+    private WordOutlineSection SectionOf(int index, W.SectionProperties section, WordTextArea area, int[] sectionOfBlock, int listed)
+    {
+        var first = Array.IndexOf(sectionOfBlock, index);
+        var last = Array.LastIndexOf(sectionOfBlock, index);
+        var columns = WordTextArea.ColumnsOf(section);
+        return new WordOutlineSection
+        {
+            Number = index + 1,
+            FirstBlock = first >= 0 && first < listed ? BlockIdOf(first) : null,
+            LastBlock = last >= 0 && last < listed ? BlockIdOf(last) : null,
+            ColumnWidths = columns.Select(column => column.Width).ToList(),
+            ColumnLabels = columns.Count > 1 ? this.ColumnLabelsOf(index, area, columns) : null,
+        };
+    }
+
+    /// <summary>
+    /// Returns the labels of the columns of a section, from the headers its pages show: for each column, the label
+    /// above the text and within the column which ends nearest to the text.
+    /// </summary>
+    /// <returns>The label of each column, empty for a column without one; null when no column has a label.</returns>
+    private List<string>? ColumnLabelsOf(int section, WordTextArea area, IReadOnlyList<WordColumn> columns)
+    {
+        if (!this.partsOfSections.TryGetValue(section, out var parts))
+            return null;
+
+        var shownParts = parts.Select(part => part.Uri.ToString()).ToHashSet(StringComparer.Ordinal);
+        var candidates = this.labels.Where(label => shownParts.Contains(label.Part) && label.Box.Top < area.Top + area.ColumnHeight / 2).ToList();
+        var columnLabels = columns
+            .Select(column => candidates
+                .Where(label => label.Box.Left + label.Box.Width / 2 >= column.Left && label.Box.Left + label.Box.Width / 2 <= column.Left + column.Width)
+                .OrderBy(label => Math.Abs(area.Top - label.Box.Bottom))
+                .Select(label => WordOutlineText.Shorten(label.Text, MAX_LABEL_LENGTH))
+                .FirstOrDefault() ?? string.Empty)
+            .ToList();
+
+        return columnLabels.Any(label => label.Length > 0) ? columnLabels : null;
+    }
+
+    private string? TableStyleNameOf(W.Table table)
+    {
+        if (table.GetFirstChild<W.TableProperties>()?.TableStyle?.Val?.Value is not { } id)
+            return null;
+
+        return this.mainPart.StyleDefinitionsPart?.Styles?.Elements<W.Style>().FirstOrDefault(style => style.StyleId?.Value == id)?.StyleName?.Val?.Value ?? id;
+    }
+
+    /// <summary>
+    /// Returns the language the template states for its text: that of its default formatting, or of its settings.
+    /// </summary>
+    private string? LanguageOf()
+    {
+        var styles = this.mainPart.StyleDefinitionsPart?.Styles;
+        var language = styles?.DocDefaults?.RunPropertiesDefault?.RunPropertiesBaseStyle?.Languages?.Val?.Value;
+        if (this.defaultParagraphStyleId is { } id && this.paragraphStyles.TryGetValue(id, out var style) && style.StyleRunProperties?.Languages?.Val?.Value is { Length: > 0 } ownLanguage)
+            language = ownLanguage;
+
+        language ??= this.mainPart.DocumentSettingsPart?.Settings?.GetFirstChild<W.ThemeFontLanguages>()?.Val?.Value;
+        return string.IsNullOrWhiteSpace(language) ? null : language;
+    }
+
+    private static string BlockIdOf(int index) => $"B{WordNumbers.Write(index + 1)}";
+
+    /// <summary>
+    /// What a block is, and the name of its style or content control.
+    /// </summary>
+    private readonly record struct BlockKindAndStyle(WordBlockKind Kind, string? Style);
+}

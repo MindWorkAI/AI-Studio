@@ -1,0 +1,29 @@
+namespace AIStudio.Tests.Tools.Word;
+
+/// <summary>
+/// What a test template of forms holds besides its subject line, its sample chapter, and its two sections.
+/// </summary>
+/// <param name="LegacyFormFields">Whether the template holds form fields of the older kind: a date with a help text, a length
+/// limit, and a format, a check box, a list, and a field which shows the current date.</param>
+/// <param name="FramedFields">Whether two frames hold values at fixed positions on the first page: one with a form field
+/// above a line of text, and one of two form fields, whose frame comes from its style.</param>
+/// <param name="HeaderLabels">Whether text boxes in the header of the first page label the frames: one right above the
+/// first frame, and one of two lines left of the second frame, line by line.</param>
+/// <param name="Bookmarks">Whether bookmarks mark places: around a name, at an empty place, around two paragraphs, and
+/// one which Word keeps for itself.</param>
+/// <param name="PropertyFields">Whether fields show document properties, one of them twice, and a date, and whether
+/// the header of the following pages repeats the bookmarked name with a reference and with the short form of one.</param>
+/// <param name="PropertiesTable">Whether a table of labels and values holds an empty value and a sample one.</param>
+/// <param name="ContentControls">Whether content controls take values: text which shows its placeholder, a date, a list,
+/// a check box, two controls bound to the title of the document, a group around a control, and a picture.</param>
+/// <param name="TextBox">Whether a text box on the first page holds a sample number, with a copy in the older markup of shapes.</param>
+/// <param name="HiddenText">Whether the subject line and a label in the header hide an instruction from the reader.</param>
+/// <param name="NoteColumns">Whether the last section runs in two columns of different widths, the second one after a column
+/// break, and text boxes in the header of the following pages label both columns.</param>
+internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false)
+{
+    /// <summary>
+    /// A template which holds everything at once.
+    /// </summary>
+    public static readonly TestWordFormTemplateOptions ALL = new(true, true, true, true, true, true, true, true, true, true);
+}

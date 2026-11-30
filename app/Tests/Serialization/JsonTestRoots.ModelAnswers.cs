@@ -11,6 +11,7 @@ using AIStudio.Assistants.SWOTAnalysis;
 using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.PowerPoint;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.Word;
 
 namespace AIStudio.Tests.Serialization;
 
@@ -63,5 +64,8 @@ public static partial class JsonTestRoots
 
         // The segments of a document, which a model works on:
         yield return Case(new(typeof(SegmentBatch), SegmentJson.PROMPT_OPTIONS));
+
+        // The outline of a Word template, which a model analyzes:
+        yield return Case(new(typeof(WordTemplateOutline), WordTemplateOutlineJson.PROMPT_OPTIONS));
     }
 }

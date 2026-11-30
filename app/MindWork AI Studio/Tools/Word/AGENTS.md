@@ -146,8 +146,47 @@ numbers raised, rather than going to the foot of the page.
   document carries hidden remains of the template. It runs last, once the content is in place, so
   that whatever the document still refers to stays, e.g., the header of a first page of its own.
 
+## Filling a template
+
+Templates of organizations often hold places to fill, e.g., the date, the recipient, and the subject of a
+letter. To fill them, AI Studio and a model share the work: AI Studio reads the template and writes into
+it, while the model only says what the places mean and what goes into them. The model never sees the XML.
+
+`WordTemplateOutlineReader.Read` reads a template once and returns two things: the outline
+(`WordTemplateOutline`), which a model reads as JSON (`WordTemplateOutlineJson`), and a map
+(`WordTemplateMap`) from the IDs of the outline to the elements of the opened document. The outline lists:
+
+- the slots, `S1`, `S2`, and so on: the places an export may fill, with how the template marks them
+  (`WordSlotKind`). These are form fields of the older kind, content controls, fields such as DOCPROPERTY
+  or DATE, bookmarks, frames, cells next to a label, text boxes in the body, and short paragraphs in a style
+  of their own before the first heading;
+- the blocks of the body, `B1`, `B2`, and so on, with a preview, of which a model names the ranges that
+  take the content;
+- the sections, with the widths of their columns and the labels above them.
+
+Rules which are easy to break:
+
+- **The same file gives the same IDs.** The reader walks the body first, then the headers and footers in
+  the order of the sections which show them. It never depends on the order of a hash set or on the culture
+  of the computer. Each slot has a fingerprint; when they differ, a stored analysis no longer fits the file.
+- **Reading changes nothing.** So the reader reads a template opened for reading as well as one opened for
+  editing, before the first change.
+- **Labels come from where things lie, not from their names.** Templates often place a label apart from its
+  value, e.g., as a text box in the header right above a frame in the body. `WordOutlineGeometry` finds the
+  label above or left of a slot on the same pages, line by line for frames of several lines. A slot whose
+  position follows a paragraph has no known position. Within a line, the text since the value before a slot labels it.
+- **Hidden text stays out of the outline,** because instructions to a model hide there, and so does every
+  field instruction but the kind of the field and its name. The texts of the outline still come from the
+  template, so they pass the prompt injection filter before a model reads them.
+- **A shape counts once.** A text box of Word 2010 and later comes with a copy in the older markup (VML) for
+  older versions; only the newer one is read.
+- **Several fields of one value are one slot:** fields of the same document property, and content controls
+  bound to the same property. REF fields, and fields which name only a bookmark, repeat a bookmark and are
+  no slot of their own; the outline counts them in `RepeatedBy`.
+
 ## Tests
 
 The tests in `app/Tests/Tools/Word/` build their templates in code with `TestWordTemplate`, so no binary
 template is checked in. A test which writes a document also runs the `OpenXmlValidator` over it, see
-`ValidationErrorsOf`.
+`ValidationErrorsOf`. `TestWordFormTemplate` builds a template of forms with the places an export may fill.
+Its names and texts are made up: never take those of the template of an organization, not even in a test.

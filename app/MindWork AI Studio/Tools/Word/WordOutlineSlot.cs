@@ -1,0 +1,81 @@
+namespace AIStudio.Tools.Word;
+
+/// <summary>
+/// A place of a Word template which an export may fill, as a model reads it in the outline of the template.
+/// </summary>
+/// <remarks>
+/// The texts come from the template, so they are filtered for prompt injections before a model reads them.
+/// A property without a value is left out of the JSON.
+/// </remarks>
+public sealed record WordOutlineSlot
+{
+    /// <summary>
+    /// The ID of the slot, e.g., "S3", in the order in which the template states the slots.
+    /// </summary>
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>
+    /// How the template marks the place.
+    /// </summary>
+    public WordSlotKind Kind { get; set; }
+
+    /// <summary>
+    /// What kind of value the place takes, e.g., "text", "date", "dropdown", "checkbox", or the field, e.g., "DOCPROPERTY".
+    /// </summary>
+    public string Type { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Where the place is, e.g., "body, first page, frame" or "header of the first page, text box".
+    /// </summary>
+    public string Location { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The name of the paragraph style of the place, as Word names it; null for the default style.
+    /// </summary>
+    public string? Style { get; set; }
+
+    /// <summary>
+    /// The text the place shows in the template, shortened; null when it is empty.
+    /// </summary>
+    public string? Sample { get; set; }
+
+    /// <summary>
+    /// The name the template gives the place, e.g., of the bookmark, the form field, the content control, or the property; null for none.
+    /// </summary>
+    public string? Name { get; set; }
+
+    /// <summary>
+    /// What else the template states about the place, e.g., the help text of a form field or the format of a date; null for nothing.
+    /// </summary>
+    public string? Hint { get; set; }
+
+    /// <summary>
+    /// The entries of a list to choose from; null when the place offers none.
+    /// </summary>
+    public List<string>? Choices { get; set; }
+
+    /// <summary>
+    /// How many characters the place takes at most; null when the template sets no limit.
+    /// </summary>
+    public int? MaxLength { get; set; }
+
+    /// <summary>
+    /// How many lines the place has, e.g., a frame of several paragraphs; null for one line.
+    /// </summary>
+    public int? Lines { get; set; }
+
+    /// <summary>
+    /// The texts which label the place, nearest first, e.g., a text box right above a frame or the cell left of a cell; null for none.
+    /// </summary>
+    public List<string>? Labels { get; set; }
+
+    /// <summary>
+    /// The ID of the block of the body which holds the place, e.g., "B4"; null for a place outside the body, e.g., in a header.
+    /// </summary>
+    public string? Block { get; set; }
+
+    /// <summary>
+    /// How many fields elsewhere in the template repeat the value of this place, e.g., in the headers of the following pages; null for none.
+    /// </summary>
+    public int? RepeatedBy { get; set; }
+}

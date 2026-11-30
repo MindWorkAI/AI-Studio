@@ -379,7 +379,7 @@ internal static class TestWordTemplate
     /// <summary>
     /// A page of DIN A4.
     /// </summary>
-    private static W.PageSize PageSize() => new() { Width = (uint)PAGE_WIDTH, Height = (uint)PAGE_HEIGHT };
+    internal static W.PageSize PageSize() => new() { Width = (uint)PAGE_WIDTH, Height = (uint)PAGE_HEIGHT };
 
     private static W.PageMargin PageMarginOf(int top, int left = SIDE_MARGIN, int right = SIDE_MARGIN, int bottom = BOTTOM_MARGIN) => new() { Top = top, Right = (uint)right, Bottom = bottom, Left = (uint)left, Header = 709U, Footer = 709U, Gutter = 0U };
 
@@ -515,7 +515,7 @@ internal static class TestWordTemplate
     /// <summary>
     /// A shape which floats around the text, the way Word anchors one at a paragraph.
     /// </summary>
-    private static DW.Anchor AnchorOf(uint id, string name, DW.HorizontalPosition horizontal, DW.VerticalPosition vertical, long width, long height, bool behindText, OpenXmlElement wrap, A.Graphic graphic) => new(
+    internal static DW.Anchor AnchorOf(uint id, string name, DW.HorizontalPosition horizontal, DW.VerticalPosition vertical, long width, long height, bool behindText, OpenXmlElement wrap, A.Graphic graphic) => new(
         new DW.SimplePosition { X = 0L, Y = 0L },
         horizontal,
         vertical,
@@ -538,9 +538,9 @@ internal static class TestWordTemplate
         AllowOverlap = true,
     };
 
-    private static DW.HorizontalPosition HorizontalOf(DW.HorizontalRelativePositionValues relativeFrom, long offset) => new(new DW.PositionOffset(offset.ToString(CultureInfo.InvariantCulture))) { RelativeFrom = relativeFrom };
+    internal static DW.HorizontalPosition HorizontalOf(DW.HorizontalRelativePositionValues relativeFrom, long offset) => new(new DW.PositionOffset(offset.ToString(CultureInfo.InvariantCulture))) { RelativeFrom = relativeFrom };
 
-    private static DW.VerticalPosition VerticalOf(DW.VerticalRelativePositionValues relativeFrom, long offset) => new(new DW.PositionOffset(offset.ToString(CultureInfo.InvariantCulture))) { RelativeFrom = relativeFrom };
+    internal static DW.VerticalPosition VerticalOf(DW.VerticalRelativePositionValues relativeFrom, long offset) => new(new DW.PositionOffset(offset.ToString(CultureInfo.InvariantCulture))) { RelativeFrom = relativeFrom };
 
     /// <summary>
     /// Adds a picture to the template.
@@ -589,14 +589,14 @@ internal static class TestWordTemplate
     /// <summary>
     /// A text box, the way Word 2010 and later store one.
     /// </summary>
-    private static A.Graphic TextBoxGraphicOf(long width, long height, params W.Paragraph[] paragraphs) => new(
+    internal static A.Graphic TextBoxGraphicOf(long width, long height, params W.Paragraph[] paragraphs) => new(
         new A.GraphicData(
             new WPS.WordprocessingShape(
                 new WPS.NonVisualDrawingShapeProperties { TextBox = true },
                 new WPS.ShapeProperties(
                     new A.Transform2D(new A.Offset { X = 0L, Y = 0L }, new A.Extents { Cx = width, Cy = height }),
                     new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle }),
-                new WPS.TextBoxInfo2(new W.TextBoxContent(paragraphs)),
+                new WPS.TextBoxInfo2(new W.TextBoxContent(paragraphs.AsEnumerable())),
                 new WPS.TextBodyProperties()))
         {
             Uri = WORDPROCESSING_SHAPE_NAMESPACE,

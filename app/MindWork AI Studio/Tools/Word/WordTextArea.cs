@@ -69,6 +69,45 @@ internal readonly record struct WordTextArea(int PageWidth, int PageHeight, int 
     }
 
     /// <summary>
+    /// Reads the columns of the text of a section, also those of different widths.
+    /// </summary>
+    /// <remarks>
+    /// A section whose columns are not of equal width states the width of each and the space after it; all
+    /// others get columns of <see cref="ColumnWidth"/>.
+    /// </remarks>
+    /// <param name="section">The properties of the section.</param>
+    /// <returns>The columns, from left to right.</returns>
+    public static List<WordColumn> ColumnsOf(W.SectionProperties section)
+    {
+        var area = Of(section);
+        var columns = section.GetFirstChild<W.Columns>();
+        var stated = columns?.Elements<W.Column>().ToList() ?? [];
+        var left = area.Left + area.Gutter;
+        var result = new List<WordColumn>();
+        if (columns?.EqualWidth?.Value is not true && stated.Count > 1)
+        {
+            for (var index = 0; index < stated.Count; index++)
+            {
+                var width = WordNumbers.Read(stated[index].Width?.Value) ?? area.ColumnWidth;
+                var space = index < stated.Count - 1 ? WordNumbers.Read(stated[index].Space?.Value) ?? area.ColumnSpace : 0;
+                result.Add(new WordColumn(left, width, space));
+                left += width + space;
+            }
+
+            return result;
+        }
+
+        for (var index = 0; index < area.Columns; index++)
+        {
+            var space = index < area.Columns - 1 ? area.ColumnSpace : 0;
+            result.Add(new WordColumn(left, area.ColumnWidth, space));
+            left += area.ColumnWidth + space;
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// The width of a column of the text.
     /// </summary>
     public int ColumnWidth => Math.Max(1, (this.PageWidth - this.Left - this.Right - this.Gutter - this.ColumnSpace * (this.Columns - 1)) / this.Columns);
