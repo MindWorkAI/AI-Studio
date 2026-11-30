@@ -816,6 +816,66 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedLayouts.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedTemplateSlideUses.AllowUserOverride"] = true
 
+-- Configure further defaults for the Slide Assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Configure the preselected profile for the Slide Assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected provider for the Slide Assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedOtherLanguage"] = ""
+--
+-- Preselect the audience profile?
+-- Allowed values are: UNSPECIFIED, STUDENTS, SCIENTISTS, LAWYERS, INVESTORS, ENGINEERS,
+-- SOFTWARE_DEVELOPERS, JOURNALISTS, HEALTHCARE_PROFESSIONALS, PUBLIC_OFFICIALS,
+-- BUSINESS_PROFESSIONALS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceProfile"] = "UNSPECIFIED"
+--
+-- Preselect the audience age group?
+-- Allowed values are: UNSPECIFIED, CHILDREN, TEENAGERS, ADULTS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceAgeGroup"] = "UNSPECIFIED"
+--
+-- Preselect the audience organizational level?
+-- Allowed values are: UNSPECIFIED, TRAINEES, INDIVIDUAL_CONTRIBUTORS, TEAM_LEADS, MANAGERS,
+-- EXECUTIVES, BOARD_MEMBERS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceOrganizationalLevel"] = "UNSPECIFIED"
+--
+-- Preselect the audience expertise?
+-- Allowed values are: UNSPECIFIED, NON_EXPERTS, BASIC, INTERMEDIATE, EXPERTS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceExpertise"] = "UNSPECIFIED"
+--
+-- Preselect the occasion of the presentation?
+-- Allowed values are: UNSPECIFIED, TALK, KEYNOTE, CONFERENCE_TALK, LECTURE, TRAINING, WORKSHOP,
+-- MULTI_DAY_WORKSHOP, THESIS_DEFENSE, RESEARCH_RESULTS, PROJECT_REPORT, MANAGEMENT_REPORT, PITCH,
+-- PRODUCT_PRESENTATION, KICK_OFF, TEAM_MEETING, OTHER
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedOccasion"] = "UNSPECIFIED"
+--
+-- Preselect any other occasion?
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedOtherOccasion"] = ""
+--
+-- Preselect any important aspects that the Slide Builder should take into account?
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedImportantAspects"] = ""
+--
+-- Configure the minimum provider confidence required for the Slide Assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataSlideBuilder.MinimumProviderConfidence"] = "NONE"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedProfile.AllowUserOverride"] = true
+
 -- Configure defaults for the Batch Processing Assistant.
 -- Preselection must be enabled for the remaining batch settings to take effect.
 -- CONFIG["SETTINGS"]["DataBatchProcessing.PreselectOptions"] = true
@@ -1732,6 +1792,68 @@ CONFIG["SETTINGS"] = {}
 --
 -- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
 -- CONFIG["SETTINGS"]["DataCoding.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Bias of the Day assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Restrict to one bias per day?
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.RestrictOneBiasPerDay"] = true
+--
+-- Preselect the options of the Bias of the Day assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectOptions"] = true
+--
+-- Preselect the language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Bias of the Day assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected profile for the Bias of the Day assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected provider for the Bias of the Day assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.RestrictOneBiasPerDay.AllowUserOverride"] = true
+
+-- Configure defaults for the Localization assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Localization assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataI18N.PreselectOptions"] = true
+--
+-- Preselect the language plugin whose translations the new texts are compared to, by the ID of
+-- that plugin.
+-- CONFIG["SETTINGS"]["DataI18N.PreselectedLanguagePluginId"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataI18N.PreselectedTargetLanguage"] = "EN_GB"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataI18N.PreselectOtherLanguage"] = ""
+--
+-- Configure the preselected provider for the Localization assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataI18N.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataI18N.PreselectOptions.AllowUserOverride"] = true
 
 -- Configure enterprise approvals for assistant plugins.
 -- Each approval is matched only by the current SHA-256 hash over all Lua files
