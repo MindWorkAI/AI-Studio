@@ -1398,6 +1398,215 @@ CONFIG["SETTINGS"] = {}
 -- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
 -- CONFIG["SETTINGS"]["DataSynonyms.PreselectOptions.AllowUserOverride"] = true
 
+-- Configure defaults for the Agenda assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Agenda assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectOptions"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectName"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectTopic"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectObjective"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectModerator"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectDuration"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectStartTime"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectIntroduceParticipants"] = true
+--
+-- Preselect any agenda options?
+-- Allowed values are: NOT_SPECIFIED, PEER_TO_PEER, SMALL_GROUP, LARGE_GROUP,
+-- MULTIPLE_SMALL_GROUPS, MULTIPLE_LARGE_GROUPS, SYMPOSIUM, CONFERENCE, CONGRESS, LARGE_EVENT
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectNumberParticipants"] = "NOT_SPECIFIED"
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectActiveParticipation"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectIsMeetingVirtual"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectLocation"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectJointDinner"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectSocialActivity"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectArriveAndDepart"] = true
+--
+-- Preselect the approximate lunch time, in minutes. Allowed values are 0 to 120.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectLunchTime"] = 0
+--
+-- Preselect the approximate break time, in minutes. Allowed values are 0 to 60.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectBreakTime"] = 0
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Agenda assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataAgenda.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Agenda assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the Agenda assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the E-Mail assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the E-Mail assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataEMail.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataEMail.PreselectOtherLanguage"] = ""
+--
+-- Preselect any writing style?
+-- Allowed values are: NONE, BUSINESS_FORMAL, BUSINESS_INFORMAL, ACADEMIC, PERSONAL
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedWritingStyle"] = "NONE"
+--
+-- Preselect a greeting phrase?
+-- CONFIG["SETTINGS"]["DataEMail.Greeting"] = ""
+--
+-- Preselect the sender name for the closing salutation?
+-- CONFIG["SETTINGS"]["DataEMail.SenderName"] = ""
+--
+-- Configure the minimum provider confidence required for the E-Mail assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataEMail.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the E-Mail assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the E-Mail assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataEMail.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Legal Check assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Legal Check assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectOptions"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataLegalCheck.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectContentCleaner"] = true
+--
+-- Configure the minimum provider confidence required for the Legal Check assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataLegalCheck.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Legal Check assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the Legal Check assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Job Posting assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Job Posting assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectOptions"] = true
+--
+-- The mandatory information for the job posting.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedMandatoryInformation"] = ""
+--
+-- The job description.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedJobDescription"] = ""
+--
+-- The qualifications required for the job.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedQualifications"] = ""
+--
+-- What are the responsibilities of the job?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedResponsibilities"] = ""
+--
+-- Which company name should be preselected?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedCompanyName"] = ""
+--
+-- Where should the work be done?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedWorkLocation"] = ""
+--
+-- The preselected country legal framework.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedCountryLegalFramework"] = ""
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedTargetLanguage"] = "EN_US"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Job Posting assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataJobPostings.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Job Posting assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectOptions.AllowUserOverride"] = true
+
 -- Configure enterprise approvals for assistant plugins.
 -- Each approval is matched only by the current SHA-256 hash over all Lua files
 -- in the assistant plugin folder, in canonical sorted order.

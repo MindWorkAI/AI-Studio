@@ -646,6 +646,64 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         ManagedConfiguration.TryProcessConfiguration(x => x.Synonyms, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.Synonyms, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
 
+        // Config: Agenda assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectName, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectTopic, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectObjective, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectModerator, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectDuration, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectStartTime, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectIntroduceParticipants, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectNumberParticipants, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectActiveParticipation, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectIsMeetingVirtual, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectLocation, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectJointDinner, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectSocialActivity, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectArriveAndDepart, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectLunchTime, this.Id, settingsTable, dryRun, validator: DataAgenda.IsValidLunchTime);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectBreakTime, this.Id, settingsTable, dryRun, validator: DataAgenda.IsValidBreakTime);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectedOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
+
+        // Config: E-Mail assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectedWritingStyle, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.Greeting, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.SenderName, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
+
+        // Config: Legal Check assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.HideWebContentReader, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.PreselectWebContentReader, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.PreselectContentCleaner, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
+
+        // Config: Job Posting assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedMandatoryInformation, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedJobDescription, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedQualifications, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedResponsibilities, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedCompanyName, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedWorkLocation, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedCountryLegalFramework, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+
         // Config: the tool selection of each assistant, and its preselected tools?
         // Chat, Coding, Slide Builder, and Batch Processing always show their tools, so they have no visibility:
         ManagedConfiguration.TryProcessConfiguration(x => x.Chat, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);

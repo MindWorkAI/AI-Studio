@@ -21,64 +21,74 @@ public sealed class DataAgenda(Expression<Func<Data, DataAgenda>>? configSelecti
     /// <summary>
     /// Preselect any agenda options?
     /// </summary>
-    public bool PreselectOptions { get; set; }
+    public bool PreselectOptions { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectOptions, false);
 
-    public string PreselectName { get; set; } = string.Empty;
+    public string PreselectName { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectName, string.Empty);
 
-    public string PreselectTopic { get; set; } = string.Empty;
+    public string PreselectTopic { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectTopic, string.Empty);
 
-    public string PreselectObjective { get; set; } = string.Empty;
+    public string PreselectObjective { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectObjective, string.Empty);
 
-    public string PreselectModerator { get; set; } = string.Empty;
+    public string PreselectModerator { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectModerator, string.Empty);
 
-    public string PreselectDuration { get; set; } = string.Empty;
+    public string PreselectDuration { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectDuration, string.Empty);
 
-    public string PreselectStartTime { get; set; } = string.Empty;
+    public string PreselectStartTime { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectStartTime, string.Empty);
 
-    public bool PreselectIntroduceParticipants { get; set; }
+    public bool PreselectIntroduceParticipants { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectIntroduceParticipants, false);
 
-    public NumberParticipants PreselectNumberParticipants { get; set; } = NumberParticipants.NOT_SPECIFIED;
+    public NumberParticipants PreselectNumberParticipants { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectNumberParticipants, NumberParticipants.NOT_SPECIFIED);
 
-    public bool PreselectActiveParticipation { get; set; }
+    public bool PreselectActiveParticipation { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectActiveParticipation, false);
 
-    public bool PreselectIsMeetingVirtual { get; set; } = true;
+    public bool PreselectIsMeetingVirtual { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectIsMeetingVirtual, true);
 
-    public string PreselectLocation { get; set; } = string.Empty;
+    public string PreselectLocation { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectLocation, string.Empty);
 
-    public bool PreselectJointDinner { get; set; }
+    public bool PreselectJointDinner { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectJointDinner, false);
 
-    public bool PreselectSocialActivity { get; set; }
+    public bool PreselectSocialActivity { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectSocialActivity, false);
 
-    public bool PreselectArriveAndDepart { get; set; }
+    public bool PreselectArriveAndDepart { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectArriveAndDepart, false);
 
-    public int PreselectLunchTime { get; set; }
+    public int PreselectLunchTime { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectLunchTime, 0);
 
-    public int PreselectBreakTime { get; set; }
+    public int PreselectBreakTime { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectBreakTime, 0);
+
+    /// <summary>
+    /// Whether a lunch time in minutes fits the settings, whose slider goes up to 120.
+    /// </summary>
+    public static bool IsValidLunchTime(int value) => value is >= 0 and <= 120;
+
+    /// <summary>
+    /// Whether a break time in minutes fits the settings, whose slider goes up to 60.
+    /// </summary>
+    public static bool IsValidBreakTime(int value) => value is >= 0 and <= 60;
     
     /// <summary>
     /// Preselect the target language?
     /// </summary>
-    public CommonLanguages PreselectedTargetLanguage { get; set; }
+    public CommonLanguages PreselectedTargetLanguage { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedTargetLanguage, CommonLanguages.AS_IS);
     
     /// <summary>
     /// Preselect any other language?
     /// </summary>
-    public string PreselectedOtherLanguage { get; set; } = string.Empty;
+    public string PreselectedOtherLanguage { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedOtherLanguage, string.Empty);
     
     /// <summary>
     /// The minimum confidence level required for a provider to be considered.
     /// </summary>
-    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ConfidenceLevel.NONE;
+    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ManagedConfiguration.Register(configSelection, x => x.MinimumProviderConfidence, ConfidenceLevel.NONE);
     
     /// <summary>
     /// Preselect a agenda provider?
     /// </summary>
-    public string PreselectedProvider { get; set; } = string.Empty;
+    public string PreselectedProvider { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedProvider, string.Empty);
 
     /// <summary>
     /// Preselect a profile?
     /// </summary>
-    public string PreselectedProfile { get; set; } = string.Empty;
+    public string PreselectedProfile { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedProfile, string.Empty);
 
     /// <summary>
     /// Show the tool selection in this assistant, as a configuration plugin presets it?
