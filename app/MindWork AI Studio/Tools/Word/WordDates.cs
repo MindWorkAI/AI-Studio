@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace AIStudio.Tools.Word;
 
@@ -13,6 +14,11 @@ internal static class WordDates
     private const string WEEKDAY = "dddd";
 
     /// <summary>
+    /// The mark of the time of day in a picture of Word.
+    /// </summary>
+    private const string AM_PM = "AM/PM";
+
+    /// <summary>
     /// The characters which separate the weekday from the rest of a date, e.g., the comma of "Monday, November 30, 2026".
     /// </summary>
     private static readonly char[] SEPARATORS = [' ', ',', '\u060C', '\u3001'];
@@ -25,6 +31,52 @@ internal static class WordDates
     /// <param name="culture">The culture of the language of the document.</param>
     /// <returns>The date.</returns>
     public static string LongDateOf(DateOnly date, CultureInfo culture) => date.ToString(WithoutWeekday(culture.DateTimeFormat.LongDatePattern), culture);
+
+    /// <summary>
+    /// Writes a date with a picture of Word, e.g., "dd.MM.yyyy" of a form field or "d. MMMM yyyy" of a DATE field.
+    /// </summary>
+    /// <remarks>
+    /// Word and .NET share the letters of a date, but not the rest: a slash or a colon is the separator of the culture
+    /// in .NET and itself in Word, and Word quotes text with single quotes. So every character but the letters of a
+    /// date or time goes into the format of .NET as itself.
+    /// </remarks>
+    /// <param name="date">The date.</param>
+    /// <param name="picture">The picture of Word.</param>
+    /// <param name="culture">The culture of the language of the place, for the names of months and weekdays.</param>
+    /// <returns>The date.</returns>
+    public static string Write(DateOnly date, string picture, CultureInfo culture)
+    {
+        var format = new StringBuilder();
+        for (var index = 0; index < picture.Length; index++)
+        {
+            var character = picture[index];
+            if (character is '\'')
+            {
+                var end = picture.IndexOf('\'', index + 1);
+                foreach (var literal in end < 0 ? picture[(index + 1)..] : picture[(index + 1)..end])
+                    format.Append('\\').Append(literal);
+
+                index = end < 0 ? picture.Length : end;
+                continue;
+            }
+
+            if (string.Compare(picture, index, AM_PM, 0, AM_PM.Length, StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                format.Append("tt");
+                index += AM_PM.Length - 1;
+                continue;
+            }
+
+            if (character is 'd' or 'M' or 'y' or 'h' or 'H' or 'm' or 's')
+                format.Append(character);
+            else
+                format.Append('\\').Append(character);
+        }
+
+        // .NET reads a format of one letter as a standard format, e.g., "d" as the short date:
+        var pattern = format.Length is 1 ? $"%{format}" : format.ToString();
+        return date.ToDateTime(TimeOnly.MinValue).ToString(pattern, culture);
+    }
 
     /// <summary>
     /// Removes the weekday from a date pattern, together with what separates it from the rest of the date.

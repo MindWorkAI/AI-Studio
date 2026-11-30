@@ -83,6 +83,13 @@ internal sealed partial class WordTemplateOutlineReader
     }
 
     /// <summary>
+    /// Returns an entry of a list as the outline states it, so that an export finds the entry a model chose.
+    /// </summary>
+    /// <param name="entry">The entry, as the template states it.</param>
+    /// <returns>The entry, shortened.</returns>
+    internal static string ChoiceOf(string entry) => WordOutlineText.Shorten(entry, MAX_LABEL_LENGTH) ?? string.Empty;
+
+    /// <summary>
     /// Reads the outline of a Word template.
     /// </summary>
     /// <param name="document">The template, opened for reading or for editing; nothing in it changes.</param>

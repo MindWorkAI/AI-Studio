@@ -151,7 +151,7 @@ internal sealed partial class WordTemplateOutlineReader
             Sample = WordOutlineText.Shorten(pending.Sample, MAX_SAMPLE_LENGTH),
             Name = pending.Name is null ? null : WordOutlineText.Shorten(pending.Name, MAX_LABEL_LENGTH),
             Hint = pending.Hint is null ? null : WordOutlineText.Shorten(pending.Hint, MAX_SAMPLE_LENGTH),
-            Choices = pending.Choices?.Take(MAX_CHOICES).Select(choice => WordOutlineText.Shorten(choice, MAX_LABEL_LENGTH) ?? string.Empty).ToList(),
+            Choices = pending.Choices?.Take(MAX_CHOICES).Select(ChoiceOf).ToList(),
             MaxLength = pending.MaxLength,
             Lines = pending.Lines > 1 ? pending.Lines : null,
             HasFixedLines = pending.HasFixedLines,

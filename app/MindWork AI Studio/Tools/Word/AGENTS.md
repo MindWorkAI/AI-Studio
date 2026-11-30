@@ -198,6 +198,19 @@ Rules which are easy to break:
 - **Several fields of one value are one slot:** fields of the same document property, and content controls
   bound to the same property. REF fields, and fields which name only a bookmark, repeat a bookmark and are
   no slot of their own; the outline counts them in `RepeatedBy`.
+- **The filler knows every change before it makes the first one.** `WordTemplateFiller` works out the change of
+  each slot of a plan, then changes the document. A slot whose markup it cannot fill, e.g., a field whose result
+  spans several parents, stays as it is and is reported, but is never half filled. The SDK saves a document as it
+  is when it closes, so a caller which falls back to another way of writing starts with a new skeleton.
+- **A filled slot looks like its sample.** `WordSlotText` takes the run properties of the first visible run of the
+  sample, or else those of the mark of the paragraph, but not what only marks the sample: hidden text, the style
+  "Placeholder Text", found by its name, a highlight, and the marks of tracked changes.
+- **Bound content controls write their store first.** Word shows the value of the store in every control bound to
+  it whenever it opens the document, so `WordBoundValue` writes the core or extended properties or the custom XML
+  part, then every control of the binding. A binding whose store or node is missing goes, since Word would show
+  its empty value instead.
+- **Dates take the format of their place.** A form field, a date control, or a DATE field states a picture of
+  Word, which `WordDates.Write` turns into a format of .NET: a slash or a colon stays itself there, unlike in .NET.
 
 ## Tests
 
