@@ -20,32 +20,32 @@ public sealed class DataMyTasks(Expression<Func<Data, DataMyTasks>>? configSelec
     /// <summary>
     /// Do you want to preselect any options?
     /// </summary>
-    public bool PreselectOptions { get; set; }
+    public bool PreselectOptions { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectOptions, false);
     
     /// <summary>
     /// Preselect the target language?
     /// </summary>
-    public CommonLanguages PreselectedTargetLanguage { get; set; }
+    public CommonLanguages PreselectedTargetLanguage { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedTargetLanguage, CommonLanguages.AS_IS);
     
     /// <summary>
     /// Preselect any other language?
     /// </summary>
-    public string PreselectOtherLanguage { get; set; } = string.Empty;
+    public string PreselectOtherLanguage { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectOtherLanguage, string.Empty);
     
     /// <summary>
     /// The minimum confidence level required for a provider to be considered.
     /// </summary>
-    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ConfidenceLevel.NONE;
+    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ManagedConfiguration.Register(configSelection, x => x.MinimumProviderConfidence, ConfidenceLevel.NONE);
     
     /// <summary>
     /// The preselected provider.
     /// </summary>
-    public string PreselectedProvider { get; set; } = string.Empty;
+    public string PreselectedProvider { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedProvider, string.Empty);
     
     /// <summary>
     /// Preselect a profile?
     /// </summary>
-    public string PreselectedProfile { get; set; } = string.Empty;
+    public string PreselectedProfile { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedProfile, string.Empty);
 
     /// <summary>
     /// Show the tool selection in this assistant, as a configuration plugin presets it?

@@ -1607,6 +1607,132 @@ CONFIG["SETTINGS"] = {}
 -- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
 -- CONFIG["SETTINGS"]["DataJobPostings.PreselectOptions.AllowUserOverride"] = true
 
+-- Configure defaults for the SWOT Analysis assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the SWOT Analysis assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectOptions"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectContentCleaner"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect another target language?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedOtherLanguage"] = ""
+--
+-- Preselect any aspects that the SWOT analysis should focus on?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedImportantAspects"] = ""
+--
+-- Configure the minimum provider confidence required for the SWOT Analysis assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the SWOT Analysis assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the My Tasks assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the My Tasks assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the My Tasks assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataMyTasks.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the My Tasks assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the My Tasks assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Icon Finder assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Icon Finder assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectOptions"] = true
+--
+-- The preselected icon source.
+-- Allowed values are: GENERIC, ICONS8, FLAT_ICON, FONT_AWESOME, MATERIAL_ICONS, FEATHER_ICONS,
+-- BOOTSTRAP_ICONS
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectedSource"] = "GENERIC"
+--
+-- Configure the minimum provider confidence required for the Icon Finder assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataIconFinder.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Icon Finder assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Coding assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Coding assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataCoding.PreselectOptions"] = true
+--
+-- Preselect the compiler messages?
+-- CONFIG["SETTINGS"]["DataCoding.PreselectCompilerMessages"] = true
+--
+-- Configure the minimum provider confidence required for the Coding assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataCoding.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Coding assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataCoding.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the Coding assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataCoding.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataCoding.PreselectOptions.AllowUserOverride"] = true
+
 -- Configure enterprise approvals for assistant plugins.
 -- Each approval is matched only by the current SHA-256 hash over all Lua files
 -- in the assistant plugin folder, in canonical sorted order.

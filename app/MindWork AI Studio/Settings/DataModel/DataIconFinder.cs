@@ -21,22 +21,22 @@ public sealed class DataIconFinder(Expression<Func<Data, DataIconFinder>>? confi
     /// <summary>
     /// Do we want to preselect any icon options?
     /// </summary>
-    public bool PreselectOptions { get; set; }
+    public bool PreselectOptions { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectOptions, false);
     
     /// <summary>
     /// The preselected icon source.
     /// </summary>
-    public IconSources PreselectedSource { get; set; }
+    public IconSources PreselectedSource { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedSource, IconSources.GENERIC);
 
     /// <summary>
     /// The minimum confidence level required for a provider to be considered.
     /// </summary>
-    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ConfidenceLevel.NONE;
+    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ManagedConfiguration.Register(configSelection, x => x.MinimumProviderConfidence, ConfidenceLevel.NONE);
 
     /// <summary>
     /// The preselected icon provider.
     /// </summary>
-    public string PreselectedProvider { get; set; } = string.Empty;
+    public string PreselectedProvider { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedProvider, string.Empty);
 
     /// <summary>
     /// Show the tool selection in this assistant, as a configuration plugin presets it?

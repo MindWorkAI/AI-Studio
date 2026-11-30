@@ -21,12 +21,12 @@ public sealed class DataCoding(Expression<Func<Data, DataCoding>>? configSelecti
     /// <summary>
     /// Preselect any coding options?
     /// </summary>
-    public bool PreselectOptions { get; set; }
+    public bool PreselectOptions { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectOptions, false);
 
     /// <summary>
     /// Preselect the compiler messages?
     /// </summary>
-    public bool PreselectCompilerMessages { get; set; }
+    public bool PreselectCompilerMessages { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectCompilerMessages, false);
 
     /// <summary>
     /// Preselect the coding language for new contexts?
@@ -41,17 +41,17 @@ public sealed class DataCoding(Expression<Func<Data, DataCoding>>? configSelecti
     /// <summary>
     /// The minimum confidence level required for a provider to be considered.
     /// </summary>
-    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ConfidenceLevel.NONE;
+    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ManagedConfiguration.Register(configSelection, x => x.MinimumProviderConfidence, ConfidenceLevel.NONE);
     
     /// <summary>
     /// Which coding provider should be preselected?
     /// </summary>
-    public string PreselectedProvider { get; set; } = string.Empty;
+    public string PreselectedProvider { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedProvider, string.Empty);
     
     /// <summary>
     /// Preselect a profile?
     /// </summary>
-    public string PreselectedProfile { get; set; } = string.Empty;
+    public string PreselectedProfile { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedProfile, string.Empty);
 
     /// <summary>
     /// The tools or tool collections to preselect in this assistant, as a configuration plugin presets them.
