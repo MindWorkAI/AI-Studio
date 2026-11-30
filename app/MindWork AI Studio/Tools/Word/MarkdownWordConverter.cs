@@ -106,12 +106,21 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     /// separates the blocks, the way such a template separates its own text. Lists, quotations, and
     /// tables count as one block each, and a heading brings its own space along.
     /// </remarks>
-    public List<OpenXmlElement> Convert(MarkdownDocument document, int topHeadingLevel, bool skipsTitle)
+    public List<OpenXmlElement> Convert(MarkdownDocument document, int topHeadingLevel, bool skipsTitle) => this.Convert(skipsTitle ? document.Skip(1).ToList() : document.ToList(), topHeadingLevel);
+
+    /// <summary>
+    /// Converts blocks of a Markdown text into paragraphs and tables, e.g., those which fill a region of a template.
+    /// </summary>
+    /// <param name="blocks">The blocks at the top level of the text, in their order.</param>
+    /// <param name="topHeadingLevel">The heading level which becomes the first heading level of the template,
+    /// see WordHeadingLevels. A heading above it becomes one of the first level as well.</param>
+    /// <returns>The paragraphs and tables, in the order the document lists them. The last one is a paragraph.</returns>
+    public List<OpenXmlElement> Convert(IReadOnlyList<Markdig.Syntax.Block> blocks, int topHeadingLevel)
     {
         this.headingShift = Math.Max(0, topHeadingLevel - 1);
         var elements = new List<OpenXmlElement>();
         W.Paragraph? lastSeparator = null;
-        foreach (var block in skipsTitle ? document.Skip(1) : document)
+        foreach (var block in blocks)
         {
             var elementsBefore = elements.Count;
             this.AddBlock(block, elements);

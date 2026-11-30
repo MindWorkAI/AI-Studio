@@ -213,8 +213,8 @@ internal sealed class WordTemplatePages
     /// the page numbers of them. The result runs from the separate mark of the field to its end mark,
     /// often across many paragraphs; those between the two go, from the body and from the blocks.
     /// </remarks>
-    /// <param name="blocks">The blocks of the front matter, which are blocks of the body.</param>
-    private static void EmptyTablesOfContents(List<OpenXmlElement> blocks)
+    /// <param name="blocks">Blocks of the body, e.g., those of the front matter, or those a filled template keeps.</param>
+    internal static void EmptyTablesOfContents(List<OpenXmlElement> blocks)
     {
         foreach (var code in blocks.SelectMany(block => block.Descendants<W.FieldCode>()).Where(code => code.Text.TrimStart().StartsWith("TOC", StringComparison.OrdinalIgnoreCase)).ToList())
         {

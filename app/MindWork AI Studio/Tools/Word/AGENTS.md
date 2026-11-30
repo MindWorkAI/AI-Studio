@@ -179,6 +179,12 @@ every slot and region of the plan exists, every value fits its slot, and every b
 place or is left out for a reason. A slot without a format of its own shows a date in full, without the weekday, in
 the language of the template (`WordDates.LongDateOf`).
 
+`WordTemplateFiller.Fill` fills a template as a whole: the blocks of the content (`WordContent`) go into the regions
+and into the slots which take them, the values into the other slots. `WordDocumentFile.CreateAsync` with a
+`WordTemplateFilling` chooses between it and `WordDocumentWriter`: when the fingerprints of the file differ from those
+of the analysis, or the content would go where the filler cannot write, the content replaces the body instead, in a
+new skeleton, and the outcome (`WordFillOutcome`) tells why, so that the user hears about it.
+
 Rules which are easy to break:
 
 - **The same file gives the same IDs.** The reader walks the body first, then the headers and footers in
@@ -227,6 +233,20 @@ Rules which are easy to break:
   comments in the whole document before their parts, and a footnote or endnote only when no text calls it.
 - **Dates take the format of their place.** A form field, a date control, or a DATE field states a picture of
   Word, which `WordDates.Write` turns into a format of .NET: a slash or a colon stays itself there, unlike in .NET.
+- **Everything around a region stays.** Unlike `WordDocumentWriter`, the filler keeps the sections, the cover page,
+  the shapes, and the text outside the regions: `WordRegions` replaces only the blocks of a region. The marks of
+  bookmarks and permissions within it wrap the new content, shapes placed in relation to the page or its margins
+  move to its first paragraph, and the section in which the region starts runs on to its last paragraph. The section
+  after the region states the headers and footers which it inherited from the sections within. A region which runs
+  to the end of the body hands its first section to the end of the body, since Word would show an empty page for
+  an empty last section.
+- **A slot within a region goes with it.** The filler leaves such a slot out of the plan, since filling it first
+  could even add to the document, e.g., the further lines of a frame. Fields which repeat a bookmark within a region
+  keep what they show, as text (`WordFieldResults.KeepResultEditOf`), because the bookmark wraps all of the new
+  content then.
+- **A slot takes the content only where it holds paragraphs:** a bookmark around paragraphs or in an otherwise empty
+  paragraph, a content control of rich text, a cell, or a text box. Any other slot which a plan gives blocks of the
+  content, regions which overlap, and aligned columns make the export fall back.
 
 ## Tests
 

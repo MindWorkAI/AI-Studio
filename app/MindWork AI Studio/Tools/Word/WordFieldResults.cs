@@ -94,6 +94,44 @@ internal static class WordFieldResults
     }
 
     /// <summary>
+    /// Works out how to replace a field with the result it shows, whose runs stay as they are, e.g., a REF field whose
+    /// bookmark now marks far more than the field should repeat.
+    /// </summary>
+    /// <param name="field">The field.</param>
+    /// <returns>The change; null when the runs of the field span several parents.</returns>
+    public static Action? KeepResultEditOf(WordField field)
+    {
+        if (field.Simple is { } simple)
+        {
+            return () =>
+            {
+                foreach (var child in simple.ChildElements.Where(child => child is not W.FieldData).ToList())
+                {
+                    child.Remove();
+                    simple.InsertBeforeSelf(child);
+                }
+
+                simple.Remove();
+            };
+        }
+
+        if (field.Begin is not { } begin || field.End is not { } end || begin.Parent != end.Parent || ResultOf(field) is null)
+            return null;
+
+        // Everything up to the separator, or without one up to the end, is the instruction:
+        var resultStart = field.Separate ?? end;
+        var instruction = begin.ElementsAfter().TakeWhile(element => element != resultStart).Prepend(begin).ToList();
+        return () =>
+        {
+            foreach (var element in instruction.Where(element => !WordParagraphText.MarksRange(element)))
+                element.Remove();
+
+            field.Separate?.Remove();
+            end.Remove();
+        };
+    }
+
+    /// <summary>
     /// Returns the runs which a field shows: those of its stored result, or of a field without a separator, all of them.
     /// </summary>
     /// <param name="field">The field.</param>

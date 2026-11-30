@@ -61,19 +61,92 @@ internal static class WordDocumentFile
             return PackageSkeleton.Create(templatePath, ".docx", logger, token);
         }, token);
         using var document = StagedDocument.Create(".docx", logger);
-        var isWritten = await Task.Run(() =>
-        {
-            using (var skeletonFile = skeleton.OpenForEditing())
-                WordDocumentWriter.Write(skeletonFile, markdown, headingLevels);
-
-            return skeleton.TryWriteDocument([], ReadOnlyDictionary<string, string>.Empty, document.FilePath, token);
-        }, token);
-
-        if (!isWritten)
+        if (!await Task.Run(() => TryWrite(skeleton, markdown, headingLevels, document, token), token))
             return false;
 
         await document.WriteIntoAsync(targetPath, token);
         return true;
+    }
+
+    /// <summary>
+    /// Fills the skeleton of the template with the content as a plan says, and writes the document into the target.
+    /// </summary>
+    /// <remarks>
+    /// When the template no longer fits the analysis the plan was made for, or the content would go where AI Studio
+    /// cannot write, the content replaces the body of the template instead, as without a plan. That happens in a new
+    /// skeleton, since the SDK saves a document as it is when it closes. The outcome tells why, so that the caller
+    /// can tell the user. Throws as the overload without a plan does.
+    /// </remarks>
+    /// <param name="templatePath">The path of the template, a .docx or a .dotx.</param>
+    /// <param name="targetPath">The path of the file the user chose. It may exist; the save dialog asked about overwriting it.</param>
+    /// <param name="content">The content to write.</param>
+    /// <param name="filling">What goes where, see WordTemplateFilling.</param>
+    /// <param name="headingLevels">The heading levels of the content which become the first heading level of the template.</param>
+    /// <param name="logger">Where to report slots which stay as they are, why the plan did not fit, and a staged file which cannot be removed.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>How the export ended; TEMPLATE_CHANGED_MEANWHILE when nothing was written.</returns>
+    /// <exception cref="DocumentTooLargeException">The XML of the template would not fit into the memory of this computer.</exception>
+    public static async Task<WordFillOutcome> CreateAsync(string templatePath, string targetPath, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger, CancellationToken token)
+    {
+        // The Open XML SDK works synchronously, so it runs off the thread of the UI, and so does every step through a whole file:
+        var maxXmlSize = MaxTemplateXmlSize;
+        using var skeleton = await Task.Run(() =>
+        {
+            PackageSkeleton.RefuseTooLargeXml(templatePath, maxXmlSize);
+            return PackageSkeleton.Create(templatePath, ".docx", logger, token);
+        }, token);
+        using var document = StagedDocument.Create(".docx", logger);
+        var outcome = await Task.Run(() => TryFill(skeleton, content, filling, headingLevels, logger), token);
+
+        bool isWritten;
+        if (outcome is WordFillOutcome.FILLED)
+            isWritten = await Task.Run(() => skeleton.TryWriteDocument([], ReadOnlyDictionary<string, string>.Empty, document.FilePath, token), token);
+        else
+        {
+            using var freshSkeleton = await Task.Run(() => PackageSkeleton.Create(templatePath, ".docx", logger, token), token);
+            isWritten = await Task.Run(() => TryWrite(freshSkeleton, content.Markdown, headingLevels, document, token), token);
+        }
+
+        if (!isWritten)
+            return WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
+
+        await document.WriteIntoAsync(targetPath, token);
+        return outcome;
+    }
+
+    /// <summary>
+    /// Fills the skeleton of a template as a plan says.
+    /// </summary>
+    /// <returns>FILLED, or why the skeleton is of no use for the document.</returns>
+    private static WordFillOutcome TryFill(PackageSkeleton skeleton, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger)
+    {
+        try
+        {
+            using var skeletonFile = skeleton.OpenForEditing();
+            var outcome = WordTemplateFiller.Fill(skeletonFile, content, filling, headingLevels, logger);
+            if (outcome is not WordFillOutcome.FILLED)
+                logger.LogWarning("AI Studio did not fill the Word template, but wrote the content in place of its body ({Outcome}).", outcome);
+
+            return outcome;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Writing the content in place of the body still gives the user a document:
+            logger.LogWarning(e, "AI Studio could not fill the Word template, so it wrote the content in place of its body.");
+            return WordFillOutcome.TEMPLATE_NOT_SUPPORTED;
+        }
+    }
+
+    /// <summary>
+    /// Writes the Markdown in place of the body of a skeleton, and the document into the staged file.
+    /// </summary>
+    /// <returns>Whether the document was written; false when the template changed meanwhile.</returns>
+    private static bool TryWrite(PackageSkeleton skeleton, string markdown, WordHeadingLevels headingLevels, StagedDocument document, CancellationToken token)
+    {
+        using (var skeletonFile = skeleton.OpenForEditing())
+            WordDocumentWriter.Write(skeletonFile, markdown, headingLevels);
+
+        return skeleton.TryWriteDocument([], ReadOnlyDictionary<string, string>.Empty, document.FilePath, token);
     }
 
     /// <summary>

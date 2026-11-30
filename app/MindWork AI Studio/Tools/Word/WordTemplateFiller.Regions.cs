@@ -1,0 +1,242 @@
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+
+using W = DocumentFormat.OpenXml.Wordprocessing;
+
+namespace AIStudio.Tools.Word;
+
+internal static partial class WordTemplateFiller
+{
+    /// <summary>
+    /// Fills a template as a whole: the content goes into its regions and into the slots which take it, the values
+    /// into the other slots.
+    /// </summary>
+    /// <remarks>
+    /// Before the first change, the filler reads the template again and checks that it still fits the analysis the
+    /// plan was made for, and that every region and every slot which takes the content can be replaced. Only then
+    /// does it change the document. Everything outside the regions stays as the template has it, unlike in
+    /// WordDocumentWriter: the sections, the cover page, and the shapes keep their places. A slot within a region
+    /// goes with it, so the filler leaves it out of the plan.
+    /// </remarks>
+    /// <param name="documentFile">The skeleton of the template, a .docx or a .dotx, positioned at its start; readable, writable, and seekable.</param>
+    /// <param name="content">The content to export.</param>
+    /// <param name="filling">What goes where, and what else filling needs.</param>
+    /// <param name="headingLevels">The heading levels of the content, whose top level becomes the first heading level of the template.</param>
+    /// <param name="logger">Where to report slots which stay as they are.</param>
+    /// <returns>FILLED, or why the template stayed as it was.</returns>
+    public static WordFillOutcome Fill(Stream documentFile, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger)
+    {
+        using var document = WordprocessingDocument.Open(documentFile, true);
+        var mainPart = document.MainDocumentPart ?? throw new InvalidDataException("The file contains no Word document.");
+        var root = mainPart.Document ?? throw new InvalidDataException("The file contains no Word document.");
+        var body = root.Body ?? throw new InvalidDataException("The file contains no Word document.");
+
+        var map = WordTemplateOutlineReader.Read(document).Map;
+        if (!FitsTheAnalysis(map, filling))
+            return WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS;
+
+        if (PlacesOf(map, filling.Plan) is not { } places || places.Any(place => place.ContentBlocks.Any(index => index < 0 || index >= content.Blocks.Count)))
+            return WordFillOutcome.TEMPLATE_NOT_SUPPORTED;
+
+        // A template (.dotx) becomes a document; everything else about it stays:
+        if (document.DocumentType != WordprocessingDocumentType.Document)
+            document.ChangeDocumentType(WordprocessingDocumentType.Document);
+
+        var numbering = new WordNumbering(mainPart);
+        var converter = new MarkdownWordConverter(mainPart, WordStyles.Of(mainPart), numbering);
+
+        // The footnotes follow the text of the last region, or else of the last slot which takes the content:
+        var footnotesPlace = places.LastOrDefault(place => place.IsRegion) ?? places.LastOrDefault();
+        var converted = places.Select(place => converter.Convert(BlocksOf(place, content, place == footnotesPlace), headingLevels.TopLevel)).ToList();
+
+        var replaced = places.SelectMany(place => WordRegions.ElementsOf(place.Blocks)).ToHashSet();
+        var unsupported = FillSlots(document, map, WithoutSlotsWithin(filling.Plan, map, replaced), filling.UnfilledFields, filling.Culture);
+        if (unsupported.Count > 0)
+            logger.LogWarning("The export left {Count} slots of the Word template as they are, because the template marks them in a way AI Studio cannot fill: {Slots}", unsupported.Count, string.Join(", ", unsupported));
+
+        // Worked out before the regions change, while the bookmarks still mark what the fields repeat:
+        var keptResults = KeptResultsOf(map, replaced);
+        for (var index = 0; index < places.Count; index++)
+        {
+            WordRegions.Replace(places[index].Blocks, converted[index]);
+            places[index].Also?.Invoke();
+        }
+
+        foreach (var edit in keptResults)
+            edit();
+
+        WordTemplatePages.EmptyTablesOfContents(body.ChildElements.ToList());
+        if (WordSettings.HoldsOutdatedFields(root))
+            WordSettings.UpdateFieldsOnOpen(mainPart);
+
+        KeepTextClearOfFooters(mainPart, body, converted, numbering);
+
+        // Only now does the document refer to everything it keeps:
+        WordPackageCleanup.RemoveWhatOnlyTheBodyUsed(mainPart);
+        return WordFillOutcome.FILLED;
+    }
+
+    /// <summary>
+    /// Whether the slots of a template are still those which the analysis read, by their fingerprints.
+    /// </summary>
+    private static bool FitsTheAnalysis(WordTemplateMap map, WordTemplateFilling filling)
+    {
+        var fingerprints = map.Fingerprints;
+        return fingerprints.Count == filling.Fingerprints.Count && fingerprints.All(pair => filling.Fingerprints.TryGetValue(pair.Key, out var expected) && expected == pair.Value);
+    }
+
+    /// <summary>
+    /// Returns where the content goes: the regions in the order of the body, then the slots which take the content.
+    /// </summary>
+    /// <returns>The places; null when one of them cannot be replaced.</returns>
+    private static List<ContentPlace>? PlacesOf(WordTemplateMap map, WordFillPlan plan)
+    {
+        var places = new List<ContentPlace>();
+        foreach (var region in plan.Regions.Values.OrderBy(region => region.FirstBlock))
+        {
+            if (region.FirstBlock < 0 || region.LastBlock >= map.Blocks.Count || region.LastBlock < region.FirstBlock)
+                return null;
+
+            // Aligned columns become a table, which this way of writing does not know:
+            var blocks = map.Blocks.Skip(region.FirstBlock).Take(region.LastBlock - region.FirstBlock + 1).ToList();
+            if (region.Rows is not null || !WordRegions.CanReplace(blocks))
+                return null;
+
+            places.Add(new ContentPlace(blocks, region.Blocks, true, null));
+        }
+
+        foreach (var (id, fill) in plan.Slots.Where(pair => pair.Value.Blocks.Count > 0).OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            if (!map.Slots.TryGetValue(id, out var handle) || ContentPlaceOf(handle, fill.Blocks) is not { } place || !WordRegions.CanReplace(place.Blocks))
+                return null;
+
+            places.Add(place);
+        }
+
+        // Two places which share an element would replace it twice:
+        var elements = places.SelectMany(place => WordRegions.ElementsOf(place.Blocks)).ToList();
+        return elements.Distinct().Count() == elements.Count && !places.Any(place => place.Blocks.Any(block => block.Ancestors().Any(elements.Contains))) ? places : null;
+    }
+
+    /// <summary>
+    /// Returns where a slot takes the content: the paragraphs within a bookmark, a paragraph with nothing but an
+    /// empty bookmark, the content of a content control around paragraphs, of a cell, or of a text box.
+    /// </summary>
+    /// <returns>The place; null when the slot cannot take the content.</returns>
+    private static ContentPlace? ContentPlaceOf(WordSlotHandle handle, IReadOnlyList<int> contentBlocks)
+    {
+        switch (handle.Slot.Kind)
+        {
+            case WordSlotKind.BOOKMARK when handle.Paragraphs.Count > 0:
+                return new ContentPlace(handle.Paragraphs, contentBlocks, false, null);
+
+            case WordSlotKind.BOOKMARK when handle.Elements is [W.BookmarkStart { Parent: W.Paragraph paragraph }] && WordOutlineText.OfParagraph(paragraph).Trim().Length is 0:
+                return new ContentPlace([paragraph], contentBlocks, false, null);
+
+            // A control of plain text holds a single paragraph at most:
+            case WordSlotKind.CONTENT_CONTROL when handle.Elements is [W.SdtBlock { SdtContentBlock: { } blockContent } control] && control.SdtProperties?.GetFirstChild<W.SdtContentText>() is null:
+                return new ContentPlace(BlocksWithin(blockContent), contentBlocks, false, () => control.SdtProperties?.RemoveAllChildren<W.ShowingPlaceholder>());
+
+            case WordSlotKind.TABLE_CELL when handle.Elements is [W.TableCell cell]:
+                return new ContentPlace(BlocksWithin(cell), contentBlocks, false, null);
+
+            // The copy of the text box in the older markup of shapes would still show the sample:
+            case WordSlotKind.TEXT_BOX when handle.Elements is [W.TextBoxContent box]:
+                var olderCopy = box.Ancestors<AlternateContent>().FirstOrDefault()?.GetFirstChild<AlternateContentFallback>();
+                return new ContentPlace(BlocksWithin(box), contentBlocks, false, () => olderCopy?.Remove());
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// Returns a plan without the slots which lie within the replaced elements, since they go with them.
+    /// </summary>
+    /// <remarks>
+    /// Filling such a slot first could even add to the document, e.g., the paragraphs of a frame for further lines.
+    /// A slot of several places, e.g., fields of one document property, stays as long as one of them stays.
+    /// </remarks>
+    private static WordFillPlan WithoutSlotsWithin(WordFillPlan plan, WordTemplateMap map, IReadOnlySet<OpenXmlElement> replaced)
+    {
+        var within = map.Slots.Where(pair => LiesWithin(pair.Value, replaced)).Select(pair => pair.Key).ToHashSet(StringComparer.Ordinal);
+        if (within.Count is 0)
+            return plan;
+
+        var slots = plan.Slots.Where(pair => pair.Value.Blocks.Count > 0 || !within.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        return plan with { Slots = slots, Unfilled = plan.Unfilled.Where(id => !within.Contains(id)).ToList() };
+    }
+
+    private static bool LiesWithin(WordSlotHandle handle, IReadOnlySet<OpenXmlElement> replaced)
+    {
+        var places = handle.Elements.Concat(handle.Paragraphs).Concat(handle.Fields.Select(field => field.Paragraph)).ToList();
+        return places.Count > 0 && places.All(place => place.Ancestors().Prepend(place).Any(replaced.Contains));
+    }
+
+    /// <summary>
+    /// Works out how the fields which repeat a bookmark within the replaced elements keep what they show, as text.
+    /// </summary>
+    /// <remarks>
+    /// The bookmark wraps all of the new content then, see WordRegions; a field which repeated it would show all of
+    /// that once Word updates it, e.g., a REF field in a header. Fields within the replaced elements go with them.
+    /// </remarks>
+    private static List<Action> KeptResultsOf(WordTemplateMap map, IReadOnlySet<OpenXmlElement> replaced) => replaced
+        .SelectMany(element => element.Descendants().Prepend(element).OfType<W.BookmarkStart>())
+        .Select(start => start.Name?.Value)
+        .OfType<string>()
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Where(map.References.ContainsKey)
+        .SelectMany(name => map.References[name])
+        .Where(field => !field.Paragraph.Ancestors().Prepend(field.Paragraph).Any(replaced.Contains))
+        .Select(WordFieldResults.KeepResultEditOf)
+        .OfType<Action>()
+        .ToList();
+
+    /// <summary>
+    /// Keeps the text of the sections which took content clear of the shapes of their footers.
+    /// </summary>
+    private static void KeepTextClearOfFooters(MainDocumentPart mainPart, W.Body body, IReadOnlyList<List<OpenXmlElement>> converted, WordNumbering numbering)
+    {
+        var sections = body.Elements<W.Paragraph>().Select(paragraph => paragraph.ParagraphProperties?.SectionProperties).OfType<W.SectionProperties>().ToList();
+        if (body.Elements<W.SectionProperties>().LastOrDefault() is { } finalSection)
+            sections.Add(finalSection);
+
+        var withNewText = converted.Where(blocks => blocks.Count > 0).Select(blocks => SectionOf(blocks[^1], body)).OfType<W.SectionProperties>().ToHashSet();
+        if (withNewText.Count > 0)
+            WordFooterClearance.KeepTextClearOfFooters(mainPart, sections, withNewText, new WordLayoutEstimate(mainPart.StyleDefinitionsPart?.Styles, numbering));
+    }
+
+    /// <summary>
+    /// Returns the properties of the section which holds an element of the body or of something within it; null for
+    /// an element outside the body, e.g., in a header.
+    /// </summary>
+    private static W.SectionProperties? SectionOf(OpenXmlElement element, W.Body body)
+    {
+        var block = element.Parent == body ? element : element.Ancestors().FirstOrDefault(ancestor => ancestor.Parent == body);
+        if (block is null)
+            return null;
+
+        return block.ElementsAfter().Prepend(block).OfType<W.Paragraph>().Select(paragraph => paragraph.ParagraphProperties?.SectionProperties).OfType<W.SectionProperties>().FirstOrDefault()
+               ?? body.Elements<W.SectionProperties>().LastOrDefault();
+    }
+
+    private static List<OpenXmlElement> BlocksWithin(OpenXmlElement container) => container.ChildElements.Where(child => child is W.Paragraph or W.Table or W.SdtBlock).ToList();
+
+    private static List<Markdig.Syntax.Block> BlocksOf(ContentPlace place, WordContent content, bool takesFootnotes)
+    {
+        var blocks = place.ContentBlocks.Select(index => content.Blocks[index]).ToList();
+        if (takesFootnotes && content.Footnotes is { } footnotes)
+            blocks.Add(footnotes);
+
+        return blocks;
+    }
+
+    /// <summary>
+    /// A place of a template which takes blocks of the content: a region, or a slot which takes the content itself.
+    /// </summary>
+    /// <param name="Blocks">The blocks of the template which the content replaces.</param>
+    /// <param name="ContentBlocks">The indexes of the blocks of the content which go there.</param>
+    /// <param name="IsRegion">Whether the place is a region of the body.</param>
+    /// <param name="Also">What else changes once the content is there, e.g., a content control stops showing its placeholder; null for nothing.</param>
+    private sealed record ContentPlace(IReadOnlyList<OpenXmlElement> Blocks, IReadOnlyList<int> ContentBlocks, bool IsRegion, Action? Also);
+}

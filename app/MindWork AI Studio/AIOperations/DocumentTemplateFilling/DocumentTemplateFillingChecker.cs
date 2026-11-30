@@ -113,7 +113,7 @@ internal static class DocumentTemplateFillingChecker
             if (regions.ContainsKey(id))
                 return DocumentTemplateFillingResult.NotAnswered($"The AI filled the region {id} twice.");
 
-            var fill = RegionFillOf(answer, region, placements, out var issue);
+            var fill = RegionFillOf(answer, region, request.Outline, placements, out var issue);
             if (fill is null)
                 return DocumentTemplateFillingResult.NotAnswered(issue ?? $"The AI filled the region {id} in a way which does not fit it.");
 
@@ -127,7 +127,7 @@ internal static class DocumentTemplateFillingChecker
         // The blocks left out:
         //
         var hasValues = slots.Values.Any(fill => fill.Blocks.Count is 0);
-        var hasRows = regions.Values.Any(fill => fill.Rows.Count > 0);
+        var hasRows = regions.Values.Any(fill => fill.Rows is { Count: > 0 });
         foreach (var omitted in reply.Omitted ?? [])
         {
             var id = omitted.Block?.Trim() ?? string.Empty;
@@ -147,7 +147,7 @@ internal static class DocumentTemplateFillingChecker
         if (placements.FirstUnplaced is { } unplaced)
             return DocumentTemplateFillingResult.NotAnswered($"The AI neither placed nor left out the block {ContentBlockIdOf(unplaced)}.");
 
-        if (request.ContentBlocks.Count > 0 && slots.Count is 0 && regions.Values.All(fill => fill.Blocks.Count is 0 && fill.Rows.Count is 0))
+        if (request.ContentBlocks.Count > 0 && slots.Count is 0 && regions.Values.All(fill => fill.Blocks.Count is 0 && fill.Rows is not { Count: > 0 }))
             return DocumentTemplateFillingResult.NotAnswered("The AI put nothing of the content into the template.");
 
         var unfilled = request.Structure.Slots
@@ -261,9 +261,17 @@ internal static class DocumentTemplateFillingChecker
     /// Checks what the model put into one region.
     /// </summary>
     /// <returns>What goes into the region; null when it does not fit, which the issue tells.</returns>
-    private static WordRegionFill? RegionFillOf(FilledRegionAnswer answer, DocumentRegion region, ContentPlacements placements, out string? issue)
+    private static WordRegionFill? RegionFillOf(FilledRegionAnswer answer, DocumentRegion region, WordTemplateOutline outline, ContentPlacements placements, out string? issue)
     {
         issue = null;
+        var first = outline.Blocks.FindIndex(block => block.Id == region.FirstBlock);
+        var last = outline.Blocks.FindIndex(block => block.Id == region.LastBlock);
+        if (first < 0 || last < first)
+        {
+            issue = $"The region {region.Id} names blocks which the template does not have.";
+            return null;
+        }
+
         if (region.Kind is DocumentRegionKind.FLOW)
         {
             if (answer.Rows is { Count: > 0 })
@@ -273,7 +281,7 @@ internal static class DocumentTemplateFillingChecker
             }
 
             var indexes = placements.TryPlace(answer.Blocks ?? [], $"the region {region.Id}", out issue);
-            return indexes is null ? null : new WordRegionFill(indexes, []);
+            return indexes is null ? null : new WordRegionFill(first, last, indexes, null);
         }
 
         if (answer.Blocks is { Count: > 0 })
@@ -295,7 +303,7 @@ internal static class DocumentTemplateFillingChecker
             rows.Add(cells.Select(cell => (cell ?? string.Empty).ReplaceLineEndings("\n").Trim()).ToList());
         }
 
-        return new WordRegionFill([], rows);
+        return new WordRegionFill(first, last, [], rows);
     }
 
     /// <summary>

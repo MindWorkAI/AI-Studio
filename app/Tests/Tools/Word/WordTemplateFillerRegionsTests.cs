@@ -1,0 +1,364 @@
+using System.Globalization;
+
+using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Word;
+
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+using W = DocumentFormat.OpenXml.Wordprocessing;
+
+using static AIStudio.Tests.Tools.Word.TestWordFormTemplate;
+
+namespace AIStudio.Tests.Tools.Word;
+
+/// <summary>
+/// Checks how an export writes its content into the regions of a Word template and into the slots which take it.
+/// </summary>
+/// <remarks>
+/// Each test reads the template, plans what goes where as the check of an answer of the AI task would, and fills the
+/// template; then it checks the document, also with the validator of the Open XML SDK.
+/// </remarks>
+[TestFixture]
+public sealed class WordTemplateFillerRegionsTests
+{
+    private const string CONTENT = "## Orbit\n\nClose to Earth: ä ß € é ø ş ł ж 日本 한.\n\n- Phobos\n- Deimos";
+    private const string FIRST_NEW_PARAGRAPH = "First new paragraph.";
+    private const string SECOND_NEW_PARAGRAPH = "Second new paragraph.";
+    private const string KEPT_NOTE = "A note of the subject line.";
+    private const string SAMPLE_NOTE_OF_THE_CHAPTER = "A note of the sample chapter.";
+
+    private static readonly CultureInfo US_ENGLISH = CultureInfo.GetCultureInfo("en-US");
+
+    private string testFolder = string.Empty;
+
+    [SetUp]
+    public void CreateFolder() => this.testFolder = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), "mindwork-ai-studio-tests", Guid.NewGuid().ToString("N"))).FullName;
+
+    [TearDown]
+    public void RemoveFolder() => Directory.Delete(this.testFolder, true);
+
+    [Test]
+    public void ARegionTakesTheContentWhileEverythingAroundItStays()
+    {
+        using var stream = Create();
+        var before = BodyOf(stream).ChildElements.Select(element => element.OuterXml).ToList();
+
+        var firstBlock = -1;
+        var outcome = Fill(stream, CONTENT, map => RegionPlan(firstBlock = IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 1, 2));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var after = body.ChildElements.Select(element => element.OuterXml).ToList();
+        var heading = body.Elements<W.Paragraph>().Single(paragraph => paragraph.InnerText == "Orbit");
+        var sectionEnd = body.Elements<W.Paragraph>().Single(paragraph => paragraph.ParagraphProperties?.SectionProperties is not null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(firstBlock, Is.EqualTo(2));
+            Assert.That(after.Take(firstBlock), Is.EqualTo(before.Take(firstBlock)), "The subject line and the page break before the region stay as they are.");
+            Assert.That(after.TakeLast(3), Is.EqualTo(before.TakeLast(3)), "The blocks after the region and the last section stay as they are.");
+            Assert.That(heading.ParagraphProperties?.ParagraphStyleId?.Val?.Value, Is.EqualTo(HEADING_1_STYLE_ID), "The top heading level of the content becomes the first one of the template.");
+            Assert.That(body.InnerText, Does.Contain("Close to Earth: ä ß € é ø ş ł ж 日本 한."));
+            Assert.That(body.InnerText, Does.Not.Contain(SAMPLE_TEXT).And.Not.Contain(SAMPLE_CHAPTER), "The sample text of the region goes.");
+            Assert.That(sectionEnd.InnerText, Is.EqualTo("Deimos"), "The end of the section moves to the last new paragraph.");
+            Assert.That(sectionEnd.ParagraphProperties!.SectionProperties!.Elements<W.HeaderReference>().Count(), Is.EqualTo(2), "The section keeps its headers.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void TheMarksOfARegionWrapItsNewContent()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(Bookmarks: true, PropertyFields: true));
+
+        var outcome = Fill(stream, $"{FIRST_NEW_PARAGRAPH}\n\n{SECOND_NEW_PARAGRAPH}", (map, outline) => RegionPlan(IndexOf(map, $"Dear {SAMPLE_RECIPIENT},"), IndexOf(map, SECOND_LETTER_PARAGRAPH), 0, 1) with
+        {
+            // A value for a slot within the region goes with the region:
+            Slots = new Dictionary<string, WordSlotFill> { [outline.Slots.Single(slot => slot.Name == RECIPIENT_BOOKMARK).Id] = new("A new recipient", null, null, []) },
+        });
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var header = document.MainDocumentPart!.HeaderParts.Select(part => part.Header!).Single(candidate => candidate.InnerText.StartsWith(HEADER_TEXT, StringComparison.Ordinal));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            foreach (var bookmark in new[] { RECIPIENT_BOOKMARK, INSERTION_BOOKMARK, LETTER_BOOKMARK })
+                Assert.That(TextWithin(document, bookmark), Is.EqualTo($"{FIRST_NEW_PARAGRAPH}{SECOND_NEW_PARAGRAPH}"), $"The bookmark {bookmark} wraps the new content.");
+
+            Assert.That(document.MainDocumentPart!.Document!.Body!.InnerText, Does.Not.Contain("A new recipient"));
+            Assert.That(header.Descendants<W.FieldCode>().Concat<OpenXmlElement>(header.Descendants<W.SimpleField>()), Is.Empty, "The fields which repeated a bookmark within the region become text.");
+            Assert.That(header.InnerText, Is.EqualTo($"{HEADER_TEXT}, {SAMPLE_RECIPIENT}, {SAMPLE_RECIPIENT}"), "The fields keep what they showed.");
+            Assert.That(BookmarkIssuesOf(document), Is.Empty);
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void BookmarksWhichTakeTheContentWrapIt()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(Bookmarks: true));
+
+        var outcome = Fill(stream, $"{FIRST_NEW_PARAGRAPH}\n\n{SECOND_NEW_PARAGRAPH}\n\nAn inserted paragraph.", (_, outline) => SlotPlan(
+            new SlotContent(outline.Slots.Single(slot => slot.Name == LETTER_BOOKMARK).Id, [0, 1]),
+            new SlotContent(outline.Slots.Single(slot => slot.Name == INSERTION_BOOKMARK).Id, [2])));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(TextWithin(document, LETTER_BOOKMARK), Is.EqualTo($"{FIRST_NEW_PARAGRAPH}{SECOND_NEW_PARAGRAPH}"), "The bookmark around paragraphs wraps the new paragraphs.");
+            Assert.That(TextWithin(document, INSERTION_BOOKMARK), Is.EqualTo("An inserted paragraph."), "The bookmark at an empty place wraps the new paragraph.");
+            Assert.That(document.MainDocumentPart!.Document!.Body!.InnerText, Does.Not.Contain(FIRST_LETTER_PARAGRAPH).And.Contain($"Dear {SAMPLE_RECIPIENT},"));
+            Assert.That(BookmarkIssuesOf(document), Is.Empty);
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ANoteOfTextWhichStaysStays()
+    {
+        using var stream = Create();
+        AddNotes(stream);
+
+        var outcome = Fill(stream, "Close to Earth.[^1]\n\n[^1]: Seen from Mars.", map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var mainPart = document.MainDocumentPart!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(mainPart.FootnotesPart!.Footnotes!.Elements<W.Footnote>().Select(note => note.Id?.Value), Is.EqualTo(new long?[] { -1, 0, 1 }), "The note of the subject line stays, that of the sample chapter goes.");
+            Assert.That(mainPart.Document!.Body!.Elements<W.Paragraph>().First().Descendants<W.FootnoteReference>().Single().Id?.Value, Is.EqualTo(1));
+            Assert.That(mainPart.Document.Body.InnerText, Does.Contain("Seen from Mars."), "The footnotes of the content follow the text of the region.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AReportWithACoverPageAndTwoChapterSectionsStaysValid()
+    {
+        using var stream = TestWordTemplate.Create(new TestWordTemplateOptions(CoverPage: true, TableOfContents: true, SecondChapterSection: true, Shapes: true));
+        var cover = BodyOf(stream).ChildElements[0].OuterXml;
+
+        var outcome = Fill(stream, CONTENT, map => RegionPlan(IndexOf(map, TestWordTemplate.SAMPLE_CHAPTER), map.Blocks.Count - 1, 0, 1, 2));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var mainPart = document.MainDocumentPart!;
+        var body = mainPart.Document!.Body!;
+        var lastSection = body.Elements<W.SectionProperties>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(body.ChildElements[0].OuterXml, Is.EqualTo(cover), "The cover page stays as it is.");
+            Assert.That(body.Descendants<W.SectionProperties>().Count(), Is.EqualTo(2), "The cover page keeps its section; the content runs on in the section in which the region starts.");
+            Assert.That(lastSection.GetFirstChild<W.SectionType>(), Is.Null, "The section of the second chapter, which held nothing else, is gone rather than left empty.");
+            Assert.That(lastSection.GetFirstChild<W.PageMargin>()?.Bottom?.Value, Is.Not.EqualTo(TestWordTemplate.CHAPTER_BOTTOM_MARGIN));
+            Assert.That(body.Descendants<W.FieldCode>().Any(code => code.Text.TrimStart().StartsWith("TOC", StringComparison.Ordinal)), Is.True, "The table of contents keeps its field.");
+            Assert.That(mainPart.DocumentSettingsPart?.Settings?.GetFirstChild<W.UpdateFieldsOnOpen>(), Is.Not.Null, "Word updates the table of contents when it opens the document.");
+            Assert.That(body.Descendants<W.Hyperlink>(), Is.Empty, "The sample link goes with the region.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void APlanForAnotherVersionOfTheTemplateChangesNothing()
+    {
+        using var stream = Create();
+        var before = BodyOf(stream).OuterXml;
+
+        var outcome = Fill(stream, CONTENT, map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0), fingerprints => fingerprints.ToDictionary(pair => pair.Key, pair => $"{pair.Value}-changed"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS));
+            Assert.That(BodyOf(stream).OuterXml, Is.EqualTo(before));
+        }
+    }
+
+    [Test]
+    public void RegionsWhichOverlapChangeNothing()
+    {
+        using var stream = Create();
+        var before = BodyOf(stream).OuterXml;
+
+        var outcome = Fill(stream, CONTENT, map =>
+        {
+            var first = IndexOf(map, SAMPLE_CHAPTER);
+            return new WordFillPlan(new Dictionary<string, WordSlotFill>(), new Dictionary<string, WordRegionFill>
+            {
+                ["R1"] = new(first, first + 2, [0], null),
+                ["R2"] = new(first + 1, first + 3, [1], null),
+            }, []);
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.TEMPLATE_NOT_SUPPORTED));
+            Assert.That(BodyOf(stream).OuterXml, Is.EqualTo(before));
+        }
+    }
+
+    [Test]
+    public async Task TheExportFillsTheTemplate()
+    {
+        var template = this.TemplateWithFilling(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 1, 2));
+        var targetPath = Path.Join(this.testFolder, "Orbit.docx");
+
+        var outcome = await WordDocumentFile.CreateAsync(template.Path, targetPath, WordContent.Of(CONTENT), template.Filling, MarkdownWordConverter.HeadingLevelsOf(CONTENT), NullLogger.Instance, CancellationToken.None);
+
+        using var document = WordprocessingDocument.Open(targetPath, false);
+        var text = document.MainDocumentPart!.Document!.Body!.InnerText;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(text, Does.Contain(SAMPLE_SUBJECT).And.Contain("Phobos").And.Contain(SAMPLE_ENTRY));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task AnExportWhoseTemplateChangedSinceItsAnalysisReplacesTheBody()
+    {
+        var template = this.TemplateWithFilling(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 1, 2));
+        var filling = template.Filling with { Fingerprints = new Dictionary<string, string>() };
+        var targetPath = Path.Join(this.testFolder, "Orbit.docx");
+        var templateContent = await File.ReadAllBytesAsync(template.Path);
+
+        var outcome = await WordDocumentFile.CreateAsync(template.Path, targetPath, WordContent.Of(CONTENT), filling, MarkdownWordConverter.HeadingLevelsOf(CONTENT), NullLogger.Instance, CancellationToken.None);
+
+        using var document = WordprocessingDocument.Open(targetPath, false);
+        var text = document.MainDocumentPart!.Document!.Body!.InnerText;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS));
+            Assert.That(text, Does.Contain("Phobos").And.Not.Contain(SAMPLE_ENTRY), "The content replaces the body, as without a plan.");
+            Assert.That(await File.ReadAllBytesAsync(template.Path), Is.EqualTo(templateContent), "The template stays as it is.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    /// <summary>
+    /// Writes the template of forms into the test folder and plans its filling.
+    /// </summary>
+    private TemplateFile TemplateWithFilling(Func<WordTemplateMap, WordFillPlan> planOf)
+    {
+        var templatePath = Path.Join(this.testFolder, "Template.docx");
+        using (var stream = Create())
+            File.WriteAllBytes(templatePath, stream.ToArray());
+
+        using var file = File.Open(templatePath, FileMode.Open, FileAccess.ReadWrite);
+        using var document = WordprocessingDocument.Open(file, true, new OpenSettings { AutoSave = false });
+        var reading = WordTemplateOutlineReader.Read(document);
+        return new TemplateFile(templatePath, new WordTemplateFilling(planOf(reading.Map), reading.Map.Fingerprints, UnfilledFieldsBehavior.KEEP_SAMPLE, US_ENGLISH));
+    }
+
+    private static WordFillOutcome Fill(MemoryStream stream, string markdown, Func<WordTemplateMap, WordFillPlan> planOf, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>? changeFingerprints = null) =>
+        Fill(stream, markdown, (map, _) => planOf(map), changeFingerprints);
+
+    /// <summary>
+    /// Reads the template, plans its filling, and fills it.
+    /// </summary>
+    private static WordFillOutcome Fill(MemoryStream stream, string markdown, Func<WordTemplateMap, WordTemplateOutline, WordFillPlan> planOf, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>? changeFingerprints = null)
+    {
+        WordTemplateFilling filling;
+        using (var document = WordprocessingDocument.Open(stream, true, new OpenSettings { AutoSave = false }))
+        {
+            var reading = WordTemplateOutlineReader.Read(document);
+            var fingerprints = reading.Map.Fingerprints;
+            filling = new WordTemplateFilling(planOf(reading.Map, reading.Outline), changeFingerprints?.Invoke(fingerprints) ?? fingerprints, UnfilledFieldsBehavior.KEEP_SAMPLE, US_ENGLISH);
+        }
+
+        stream.Position = 0;
+        var outcome = WordTemplateFiller.Fill(stream, WordContent.Of(markdown), filling, MarkdownWordConverter.HeadingLevelsOf(markdown), NullLogger.Instance);
+        stream.Position = 0;
+        return outcome;
+    }
+
+    private static WordFillPlan RegionPlan(int firstBlock, int lastBlock, params int[] contentBlocks) => new(
+        new Dictionary<string, WordSlotFill>(),
+        new Dictionary<string, WordRegionFill> { ["R1"] = new(firstBlock, lastBlock, contentBlocks, null) },
+        []);
+
+    private static WordFillPlan SlotPlan(params SlotContent[] slots) => new(
+        slots.ToDictionary(slot => slot.Id, slot => new WordSlotFill(string.Empty, null, null, slot.ContentBlocks)),
+        new Dictionary<string, WordRegionFill>(),
+        []);
+
+    private static int IndexOf(WordTemplateMap map, string text) => map.Blocks.ToList().FindIndex(block => block.InnerText == text);
+
+    private static int LastIndexOf(WordTemplateMap map, string text) => map.Blocks.ToList().FindLastIndex(block => block.InnerText == text);
+
+    /// <summary>
+    /// Adds two footnotes to the template: one to the subject line, which stays, and one to the sample chapter.
+    /// </summary>
+    private static void AddNotes(MemoryStream stream)
+    {
+        using (var document = WordprocessingDocument.Open(stream, true))
+        {
+            var mainPart = document.MainDocumentPart!;
+            mainPart.AddNewPart<FootnotesPart>().Footnotes = new W.Footnotes(
+                new W.Footnote(new W.Paragraph(new W.Run(new W.SeparatorMark()))) { Type = W.FootnoteEndnoteValues.Separator, Id = -1 },
+                new W.Footnote(new W.Paragraph(new W.Run(new W.ContinuationSeparatorMark()))) { Type = W.FootnoteEndnoteValues.ContinuationSeparator, Id = 0 },
+                new W.Footnote(new W.Paragraph(new W.Run(new W.Text(KEPT_NOTE)))) { Id = 1 },
+                new W.Footnote(new W.Paragraph(new W.Run(new W.Text(SAMPLE_NOTE_OF_THE_CHAPTER)))) { Id = 2 });
+
+            var body = mainPart.Document!.Body!;
+            body.Elements<W.Paragraph>().First().Append(new W.Run(new W.FootnoteReference { Id = 1 }));
+            body.Elements<W.Paragraph>().First(paragraph => paragraph.InnerText == SAMPLE_TEXT).Append(new W.Run(new W.FootnoteReference { Id = 2 }));
+        }
+
+        stream.Position = 0;
+    }
+
+    private static W.Body BodyOf(MemoryStream stream)
+    {
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = (W.Body)document.MainDocumentPart!.Document!.Body!.CloneNode(true);
+        stream.Position = 0;
+        return body;
+    }
+
+    /// <summary>
+    /// Returns the text between the start and the end of a bookmark of the body.
+    /// </summary>
+    private static string TextWithin(WordprocessingDocument document, string bookmark)
+    {
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var start = body.Descendants<W.BookmarkStart>().Single(candidate => candidate.Name?.Value == bookmark);
+        var end = body.Descendants<W.BookmarkEnd>().Single(candidate => candidate.Id?.Value == start.Id?.Value);
+        return string.Concat(body.Descendants().SkipWhile(element => element != start).TakeWhile(element => element != end).OfType<W.Text>().Select(text => text.Text));
+    }
+
+    /// <summary>
+    /// Returns what is wrong with the bookmarks of the body, which the validator does not check: every start needs
+    /// exactly one end, and no ID may be used twice.
+    /// </summary>
+    private static List<string> BookmarkIssuesOf(WordprocessingDocument document)
+    {
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var starts = body.Descendants<W.BookmarkStart>().Select(start => start.Id?.Value).ToList();
+        var ends = body.Descendants<W.BookmarkEnd>().Select(end => end.Id?.Value).ToList();
+        return starts.Where(id => ends.Count(end => end == id) != 1).Select(id => $"The bookmark {id} has no single end.")
+            .Concat(starts.GroupBy(id => id).Where(group => group.Count() > 1).Select(group => $"The bookmark ID {group.Key} is used twice."))
+            .ToList();
+    }
+
+    private static List<string> ValidationErrorsOf(WordprocessingDocument document) => new OpenXmlValidator(FileFormatVersions.Office2019)
+        .Validate(document)
+        .Select(error => $"{error.Part?.Uri} {error.Path?.XPath}: {error.Description}")
+        .ToList();
+
+    /// <summary>
+    /// The blocks of the content which a test places into a slot.
+    /// </summary>
+    private sealed record SlotContent(string Id, int[] ContentBlocks);
+
+    /// <summary>
+    /// A template in the test folder, with the plan of its filling.
+    /// </summary>
+    private sealed record TemplateFile(string Path, WordTemplateFilling Filling);
+}

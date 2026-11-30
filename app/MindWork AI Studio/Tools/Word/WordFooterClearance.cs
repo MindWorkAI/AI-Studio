@@ -50,6 +50,22 @@ internal static class WordFooterClearance
     }
 
     /// <summary>
+    /// Moves the bottom margin of some sections up as far as the shapes of their footers reach across the text,
+    /// e.g., of the sections of a filled template whose regions took the content.
+    /// </summary>
+    /// <param name="mainPart">The main part of the document, which keeps the footers.</param>
+    /// <param name="sections">The properties of all sections of the document, in their order.</param>
+    /// <param name="withNewText">The properties of the sections whose text changed.</param>
+    /// <param name="estimate">Estimates the height of the paragraphs of the footers.</param>
+    public static void KeepTextClearOfFooters(MainDocumentPart mainPart, IReadOnlyList<W.SectionProperties> sections, IReadOnlySet<W.SectionProperties> withNewText, WordLayoutEstimate estimate)
+    {
+        var hasEvenPages = mainPart.DocumentSettingsPart?.Settings?.GetFirstChild<W.EvenAndOddHeaders>().IsOn is true;
+        for (var index = 0; index < sections.Count; index++)
+            if (withNewText.Contains(sections[index]))
+                KeepTextClearOf(FootersOf(mainPart, sections[index], sections.Take(index).ToList(), false, hasEvenPages), sections[index], estimate);
+    }
+
+    /// <summary>
     /// Returns the footers which the pages of a section show.
     /// </summary>
     /// <param name="mainPart">The main part of the document, which keeps the footers.</param>

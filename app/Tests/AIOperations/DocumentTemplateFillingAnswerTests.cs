@@ -64,6 +64,8 @@ public sealed class DocumentTemplateFillingAnswerTests
             Assert.That(plan.Slots[AMOUNT].Text, Is.EqualTo("42"));
             Assert.That(plan.Slots.Keys, Does.Not.Contain(FIXED));
             Assert.That(plan.Regions[FLOW].Blocks, Is.EqualTo(new[] { 2 }));
+            Assert.That(plan.Regions[FLOW].Rows, Is.Null);
+            Assert.That(new[] { plan.Regions[FLOW].FirstBlock, plan.Regions[FLOW].LastBlock }, Is.EqualTo(new[] { 1, 2 }), "The region runs over the blocks B2 and B3 of the template.");
             Assert.That(plan.Regions[COLUMNS].Rows, Is.EqualTo(new[] { new[] { "Kickoff", "next week" } }));
         }
     }

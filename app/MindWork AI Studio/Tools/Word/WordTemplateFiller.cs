@@ -17,9 +17,10 @@ namespace AIStudio.Tools.Word;
 /// The filler works on the document the map was read from, opened for editing. It first works out the change of
 /// every slot, then changes the document: a slot whose markup it cannot fill stays as it is, but never half filled.
 /// The SDK saves a document as it is when it closes, so a caller which falls back to another way of writing
-/// starts again with a new skeleton of the template.
+/// starts again with a new skeleton of the template. Fill fills a template as a whole: its slots, see FillSlots, and
+/// its regions, see WordTemplateFiller.Regions.cs.
 /// </remarks>
-internal static class WordTemplateFiller
+internal static partial class WordTemplateFiller
 {
     /// <summary>
     /// The symbol of a checked check box when the control states none: a ballot box with an X.

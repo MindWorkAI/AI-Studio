@@ -72,7 +72,7 @@ internal static class WordDocumentWriter
         // A cover page stays, with what follows it up to the text, e.g., a table of contents, which Word fills when it opens the document:
         content.InsertRange(0, pages.FrontMatter);
         if (pages.FrontMatter.Any(block => block.Descendants<W.FieldChar>().Any() || block.Descendants<W.SimpleField>().Any()))
-            UpdateFieldsOnOpen(mainPart);
+            WordSettings.UpdateFieldsOnOpen(mainPart);
 
         // The estimate knows the styles the content added by now:
         var estimate = new WordLayoutEstimate(mainPart.StyleDefinitionsPart?.Styles, numbering);
@@ -116,24 +116,6 @@ internal static class WordDocumentWriter
         OpenXmlElement? previous = paragraph.ParagraphProperties;
         foreach (var shape in shapes)
             previous = previous is null ? paragraph.PrependChild(shape) : paragraph.InsertAfter(shape, previous);
-    }
-
-    /// <summary>
-    /// Makes Word update the fields of the document when it opens it, after asking, e.g., a table of
-    /// contents, which lists the headings of the answer only then.
-    /// </summary>
-    /// <remarks>
-    /// The schema wants the switch after the settings of the document as a whole and before those of
-    /// its shapes, notes, and compatibility; the extensions of later versions of Word come last.
-    /// </remarks>
-    private static void UpdateFieldsOnOpen(MainDocumentPart mainPart)
-    {
-        var settingsPart = mainPart.DocumentSettingsPart ?? mainPart.AddNewPart<DocumentSettingsPart>();
-        var settings = settingsPart.Settings ??= new W.Settings();
-        settings.RemoveAllChildren<W.UpdateFieldsOnOpen>();
-
-        string[] followers = ["hdrShapeDefaults", "footnotePr", "endnotePr", "compat", "docVars", "rsids", "attachedSchema", "themeFontLang", "clrSchemeMapping", "doNotIncludeSubdocsInStats", "doNotAutoCompressPictures", "forceUpgrade", "captions", "readModeInkLockDown", "smartTagType", "shapeDefaults", "doNotEmbedSmartTags", "decimalSymbol", "listSeparator"];
-        settings.InsertBeforeFirst(new W.UpdateFieldsOnOpen { Val = true }, element => followers.Contains(element.LocalName) || element.NamespaceUri != settings.NamespaceUri);
     }
 
     /// <summary>
