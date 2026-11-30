@@ -35,20 +35,80 @@
  * bubble darker than the dark background reads as a hole in it. MudCard renders the bubble, so its
  * element carries no scope of this component.
  */
+.message-block {
+    --prompt-bubble-color: #eaf0f5;
+}
+
+.message-block.is-dark {
+    --prompt-bubble-color: #404757;
+}
+
 .message-block ::deep .prompt-bubble {
     width: fit-content;
     max-width: 75%;
     margin-left: auto;
     border-radius: 16px;
-    background-color: #eaf0f5;
-}
-
-.message-block.is-dark ::deep .prompt-bubble {
-    background-color: #404757;
+    background-color: var(--prompt-bubble-color);
 }
 
 .message-block ::deep .prompt-bubble .mud-card-content {
     padding: 10px 16px;
+}
+
+/*
+ * In a chat, a long message clamps after four lines of its text and fades out, until Show more opens
+ * it: a prompt from the start, into its bubble, an answer once Collapse all clamped it, into the
+ * page. Tables, code, and formulas are cut like text: the clamp hides what lies below it and splits
+ * nothing. The page marks every message which is longer than the clamp with data-overflows, see
+ * watchClamp in app.js, so the fade and Show more or Show less appear only for such a message: a long
+ * answer offers Show less from the start. An answer still being written has no class message-clamp,
+ * so it offers neither until it is complete.
+ */
+.message-block {
+    --message-clamp-height: 6rem;
+    --message-clamp-fade-color: var(--mud-palette-surface);
+}
+
+.message-block.is-prompt {
+    --message-clamp-fade-color: var(--prompt-bubble-color);
+}
+
+.message-clamp.is-clamped {
+    position: relative;
+    max-height: var(--message-clamp-height);
+    overflow: hidden;
+}
+
+.message-clamp.is-clamped[data-overflows]::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 1.75rem;
+    background: linear-gradient(transparent, var(--message-clamp-fade-color));
+    pointer-events: none;
+}
+
+.message-show-more {
+    display: none;
+}
+
+.message-clamp[data-overflows] + .message-show-more {
+    display: flex;
+}
+
+/* Show more reads as a link, words only: under the pointer, they are underlined, without a box around them. */
+.message-show-more ::deep .mud-button-root {
+    min-width: 0;
+    padding: 0;
+    text-transform: none;
+}
+
+.message-block .message-show-more ::deep .mud-button-root:hover,
+.message-block .message-show-more ::deep .mud-button-root:focus-visible {
+    background-color: transparent;
+    text-decoration: underline;
 }
 
 /*

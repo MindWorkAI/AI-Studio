@@ -19,7 +19,7 @@
 @* A message, and the row of its actions below its card: they act on the whole message, not on a part
    of its text. In a chat, a prompt shows in a bubble on the right instead of the card, with its
    attachments above it, and any other message without a frame, see ContentBlockComponent.razor.css: *@
-<div class="@this.BlockClasses">
+<div class="@this.BlockClasses" @ref="this.blockElement">
 @if (this.IsPromptBubble && this.Content.FileAttachments.Count > 0)
 {
     <div class="d-flex justify-end">
@@ -88,6 +88,9 @@
         </MudCardHeader>
     }
     <MudCardContent>
+        @* In a chat, a long message clamps after four lines and fades out, until Show more opens it: a
+           prompt from the start, an answer once Collapse all shortened it: *@
+        <div class="@this.ClampClasses" @ref="this.clampElement">
         @if (!this.HideContent)
         {
             if (this.Content.IsStreaming)
@@ -267,6 +270,21 @@
                     </MudText>
                     break;
             }
+        }
+        </div>
+        @if (this.UsesChatLayout)
+        {
+            @* Shown only for a message which is longer than the clamp: *@
+            <div class="message-show-more" @ref="this.showMoreElement">
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           Ripple="false"
+                           aria-expanded="@(this.isClamped ? "false" : "true")"
+                           OnClick="@this.ToggleClampAsync">
+                    @(this.isClamped ? T("Show more") : T("Show less"))
+                </MudButton>
+            </div>
         }
     </MudCardContent>
 </MudCard>

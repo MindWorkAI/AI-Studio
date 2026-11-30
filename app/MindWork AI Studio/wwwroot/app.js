@@ -821,6 +821,112 @@ window.followStickyHeader = function(header) {
     stickyHeaderObserver.observe(container);
 }
 
+// Gives the content of a message in the chat the attribute data-overflows while it is taller than the
+// clamp, the CSS variable --message-clamp-height, whether it is clamped at the moment or open, so that
+// Show more and Show less appear only for a message which is longer than the clamp, see
+// ContentBlockComponent. Keeps it current while the message changes its size, e.g., with the window or
+// while an answer streams in. CSS cannot tell whether an element overflows. An attribute rather than a
+// class, since Blazor would overwrite a class it did not render. A message which leaves the page is no
+// longer watched.
+function readClampHeight(element) {
+    const value = getComputedStyle(element).getPropertyValue('--message-clamp-height').trim();
+    const number = parseFloat(value);
+    if (value.endsWith('rem'))
+        return number * parseFloat(getComputedStyle(document.documentElement).fontSize);
+
+    return number;
+}
+
+const clampObserver = new ResizeObserver(entries => {
+    for (const entry of entries) {
+        const element = entry.target;
+        if (!element.isConnected) {
+            clampObserver.unobserve(element);
+            continue;
+        }
+
+        const clampHeight = readClampHeight(element);
+        element.toggleAttribute('data-overflows', Number.isFinite(clampHeight) && element.scrollHeight > clampHeight + 1);
+    }
+});
+
+// Keeps what the user looks at in place while messages change their height. Without it, the box keeps
+// its scroll position in pixels while what lies above shrinks or grows, and the chat jumps away, often
+// to its end. An element is remembered with its distance from the top of the box; as soon as the
+// messages change their height, the box scrolls so that it stands there again, to the pixel. A resize
+// observer does that after the layout and before the browser paints, so the jump never shows; the call
+// from .NET after the render only catches a change the observer missed.
+let chatAnchor = null
+
+const applyAnchor = function (anchor) {
+    anchor.observer.disconnect()
+    if (chatAnchor === anchor)
+        chatAnchor = null
+
+    if (!anchor.element.isConnected)
+        return
+
+    const scrollingBox = findScrollingBox(anchor.element)
+    if (scrollingBox)
+        scrollingBox.scrollTop += anchor.element.getBoundingClientRect().top - scrollingBox.getBoundingClientRect().top - anchor.offset
+}
+
+const rememberAnchor = function (element, keepsStartInView, changingElement) {
+    if (chatAnchor)
+        chatAnchor.observer.disconnect()
+
+    chatAnchor = null
+    const scrollingBox = element ? findScrollingBox(element) : null
+    if (!scrollingBox || !changingElement)
+        return
+
+    const offset = element.getBoundingClientRect().top - scrollingBox.getBoundingClientRect().top
+    const startHeight = changingElement.getBoundingClientRect().height
+    const anchor = { element, offset: keepsStartInView ? Math.max(0, offset) : offset, observer: null }
+
+    // The observer reports the size it finds at first as well, which is no change yet:
+    anchor.observer = new ResizeObserver(() => {
+        if (Math.abs(changingElement.getBoundingClientRect().height - startHeight) >= 0.5)
+            applyAnchor(anchor)
+    })
+
+    anchor.observer.observe(changingElement)
+    chatAnchor = anchor
+}
+
+// For Collapse all and Expand all, where nobody knows which message the user reads: the first message
+// which reaches into the view, with its start in view when the user was reading in its middle.
+window.rememberChatAnchor = function (root) {
+    chatAnchor = null
+    const scrollingBox = root ? findScrollingBox(root) : null
+    if (!scrollingBox)
+        return
+
+    const boxTop = scrollingBox.getBoundingClientRect().top
+    for (const block of root.querySelectorAll('.message-block'))
+        if (block.getBoundingClientRect().bottom > boxTop + 1) {
+            rememberAnchor(block, true, root)
+            return
+        }
+}
+
+// For Show more and Show less of one message: what the user looks at stays exactly where it is. Show
+// more keeps the message itself, so it grows downward; Show less keeps its button under the pointer,
+// so the start of the message comes down toward it.
+window.rememberMessageAnchor = function (element, message) {
+    rememberAnchor(element, false, message)
+}
+
+window.restoreChatAnchor = function () {
+    if (chatAnchor)
+        applyAnchor(chatAnchor)
+}
+
+window.watchClamp = function (element) {
+    if (element)
+        clampObserver.observe(element);
+}
+
 window.setDocumentLanguage = function (ietfTag) {
     document.documentElement.lang = ietfTag
 }

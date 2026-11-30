@@ -208,6 +208,30 @@ public partial class ChatComponent : MSGComponentBase
     private ConversationTokens conversationTokens = ConversationTokens.UNAVAILABLE;
 
     /// <summary>
+    /// The answers of the open chat which clamp after four lines, by their content, see IsMessageClamped.
+    /// </summary>
+    private readonly HashSet<IContent> clampedAnswers = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// The prompts of the open chat which do not clamp, by their content, see IsMessageClamped.
+    /// </summary>
+    private readonly HashSet<IContent> openedPrompts = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// The chat whose messages clampedAnswers and openedPrompts hold.
+    /// </summary>
+    private Guid clampedMessagesChatId = Guid.Empty;
+
+    /// <summary>
+    /// Whether the message at the top of the chat has to be put back in place after the next render, see
+    /// RememberChatAnchorAsync.
+    /// </summary>
+    private bool mustRestoreChatAnchorAfterRender;
+
+    private const string REMEMBER_CHAT_ANCHOR_FUNCTION = "rememberChatAnchor";
+    private const string RESTORE_CHAT_ANCHOR_FUNCTION = "restoreChatAnchor";
+
+    /// <summary>
     /// How much of the window must be used before the number starts saying so.
     /// </summary>
     private const double WINDOW_NEARLY_FULL = 0.8d;
@@ -713,6 +737,12 @@ public partial class ChatComponent : MSGComponentBase
             await this.PositionLoadedChatAsync();
         }
 
+        if (this.mustRestoreChatAnchorAfterRender)
+        {
+            this.mustRestoreChatAnchorAfterRender = false;
+            await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, RESTORE_CHAT_ANCHOR_FUNCTION);
+        }
+
         if(this.mustScrollToBottomAfterRender)
         {
             if (--this.scrollRenderCountdown == 0)
@@ -1023,7 +1053,134 @@ public partial class ChatComponent : MSGComponentBase
     /// Whether the menu of the open chat has any entry. A chat to delete always has a name to change, so
     /// this asks no disk, as it runs with every render.
     /// </summary>
-    private bool HasChatMenu => this.IsRenameOffered || this.IsMoveOffered || this.IsTemplateOffered;
+    private bool HasChatMenu => this.IsRenameOffered || this.IsMoveOffered || this.IsTemplateOffered || this.IsCollapseAllOffered || this.IsExpandAllOffered;
+
+    /// <summary>
+    /// Whether the menu of the open chat offers to collapse all messages: while one of its complete
+    /// answers or one of its prompts is open. An answer still being written stays open, so that it can be
+    /// read along.
+    /// </summary>
+    private bool IsCollapseAllOffered => this.ClampableAnswers.Any(answer => !this.IsAnswerClamped(answer)) || this.VisiblePrompts.Any(prompt => this.openedPrompts.Contains(prompt));
+
+    /// <summary>
+    /// Whether the menu of the open chat offers to open all messages again: while one of its answers or
+    /// one of its prompts is clamped.
+    /// </summary>
+    private bool IsExpandAllOffered => this.ChatThread?.Blocks.Any(block => block is { Role: ChatRole.AI, Content: { } content } && this.IsAnswerClamped(content)) is true || this.VisiblePrompts.Any(prompt => !this.openedPrompts.Contains(prompt));
+
+    /// <summary>
+    /// The prompts of the open chat which show.
+    /// </summary>
+    private IEnumerable<IContent> VisiblePrompts
+    {
+        get
+        {
+            this.ForgetClampedMessagesOfAnotherChat();
+            return this.ChatThread?.Blocks
+                .Where(block => block is { Role: ChatRole.USER, HideFromUser: false, Content: not null })
+                .Select(block => block.Content!) ?? [];
+        }
+    }
+
+    /// <summary>
+    /// The answers of the open chat which Collapse all clamps: the visible and complete ones.
+    /// </summary>
+    private IEnumerable<IContent> ClampableAnswers => this.ChatThread?.Blocks
+        .Where(block => block is { Role: ChatRole.AI, HideFromUser: false, Content: { IsStreaming: false, InitialRemoteWait: false } })
+        .Select(block => block.Content!) ?? [];
+
+    /// <summary>
+    /// Whether a message of the open chat clamps after four lines, see ContentBlockComponent.IsClamped: a
+    /// prompt until it is opened, an answer once it is clamped. The messages of another chat, the one open
+    /// before, count as new, so every chat opens as if it were new.
+    /// </summary>
+    /// <param name="block">The message.</param>
+    /// <returns>Whether the message clamps, or null to leave it to the message.</returns>
+    private bool? IsMessageClamped(ContentBlock block)
+    {
+        this.ForgetClampedMessagesOfAnotherChat();
+        return block switch
+        {
+            { Role: ChatRole.USER, Content: { } prompt } => !this.openedPrompts.Contains(prompt),
+            { Role: ChatRole.AI, Content: { } answer } => this.IsAnswerClamped(answer),
+            _ => null,
+        };
+    }
+
+    private bool IsAnswerClamped(IContent answer)
+    {
+        this.ForgetClampedMessagesOfAnotherChat();
+        return this.clampedAnswers.Contains(answer);
+    }
+
+    /// <summary>
+    /// Notes that Show more or Show less clamped a message of the open chat or opened it.
+    /// </summary>
+    /// <param name="block">The message.</param>
+    /// <param name="isClamped">Whether the message clamps now.</param>
+    private void SetMessageClamped(ContentBlock block, bool isClamped)
+    {
+        this.ForgetClampedMessagesOfAnotherChat();
+        switch (block)
+        {
+            case { Role: ChatRole.USER, Content: { } prompt }:
+                if (isClamped)
+                    this.openedPrompts.Remove(prompt);
+                else
+                    this.openedPrompts.Add(prompt);
+
+                break;
+
+            case { Role: ChatRole.AI, Content: { } answer }:
+                if (isClamped)
+                    this.clampedAnswers.Add(answer);
+                else
+                    this.clampedAnswers.Remove(answer);
+
+                break;
+        }
+    }
+
+    private async Task CollapseAllMessagesAsync()
+    {
+        await this.RememberChatAnchorAsync();
+        this.ForgetClampedMessagesOfAnotherChat();
+        this.clampedAnswers.UnionWith(this.ClampableAnswers);
+        this.openedPrompts.Clear();
+    }
+
+    private async Task ExpandAllMessagesAsync()
+    {
+        await this.RememberChatAnchorAsync();
+        this.ForgetClampedMessagesOfAnotherChat();
+        this.clampedAnswers.Clear();
+        this.openedPrompts.UnionWith(this.VisiblePrompts);
+    }
+
+    /// <summary>
+    /// Remembers which message stands at the top of the chat before all messages change their height at
+    /// once, so that it stands there again once they are rendered, see rememberChatAnchor in app.js.
+    /// </summary>
+    private async Task RememberChatAnchorAsync()
+    {
+        if (await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, REMEMBER_CHAT_ANCHOR_FUNCTION, this.messagesElement))
+            this.mustRestoreChatAnchorAfterRender = true;
+    }
+
+    /// <summary>
+    /// Forgets which messages are clamped once another chat is open. This is kept in memory only and
+    /// never stored with the chat: its file's time of writing is the time of its last change.
+    /// </summary>
+    private void ForgetClampedMessagesOfAnotherChat()
+    {
+        var chatId = this.ChatThread?.ChatId ?? Guid.Empty;
+        if (chatId == this.clampedMessagesChatId)
+            return;
+
+        this.clampedAnswers.Clear();
+        this.openedPrompts.Clear();
+        this.clampedMessagesChatId = chatId;
+    }
 
     /// <summary>
     /// Whether the user may pick another profile, which the open chat carries from then on.

@@ -39,6 +39,21 @@
                         {
                             <MudMenuItem Disabled="@(!this.CanThreadBecomeTemplate)" Icon="@AppIcons.CREATE_CHAT_TEMPLATE" Label="@T("Save as template")" OnClick="@this.SaveChatAsTemplateAsync"/>
                         }
+                        @if (this.IsCollapseAllOffered || this.IsExpandAllOffered)
+                        {
+                            @if (this.IsRenameOffered || this.IsMoveOffered || this.IsTemplateOffered)
+                            {
+                                <MudDivider/>
+                            }
+                            @if (this.IsCollapseAllOffered)
+                            {
+                                <MudMenuItem Icon="@AppIcons.COLLAPSE" Label="@T("Collapse all")" OnClick="@this.CollapseAllMessagesAsync"/>
+                            }
+                            @if (this.IsExpandAllOffered)
+                            {
+                                <MudMenuItem Icon="@AppIcons.EXPAND_ALL" Label="@T("Expand all")" OnClick="@this.ExpandAllMessagesAsync"/>
+                            }
+                        }
                         @if (this.IsDeleteOffered)
                         {
                             <MudDivider/>
@@ -86,6 +101,8 @@
                             IsLastContentBlock="@isLastBlock"
                             AreActionsOnHoverOnly="@(!isLastBlock)"
                             UsesChatLayout="@true"
+                            IsClamped="@this.IsMessageClamped(block)"
+                            IsClampedChanged="@(isClamped => this.SetMessageClamped(block, isClamped))"
                             IsSecondToLastBlock="@isSecondLastBlock"
                             RegenerateFunc="@this.RegenerateBlock"
                             RegenerateEnabled="@(() => this.IsProviderSelected && this.ChatThread.IsLLMProviderAllowed(this.Provider))"

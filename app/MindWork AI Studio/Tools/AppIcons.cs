@@ -251,6 +251,9 @@ public static class AppIcons
     /// <summary>Marks source code, such as a Lua plugin, a programming language, or code contributions.</summary>
     public const string CODE = LucideIcons.CODE;
 
+    /// <summary>Shortens what is long to its start, such as all answers of a chat to their first lines: the two chevrons meet.</summary>
+    public const string COLLAPSE = LucideIcons.CHEVRONS_DOWN_UP;
+
     /// <summary>Stands for a color, such as a color picker or a color variant.</summary>
     public const string COLOR = LucideIcons.PALETTE;
 
@@ -439,6 +442,9 @@ public static class AppIcons
 
     /// <summary>Leaves the fullscreen view.</summary>
     public const string EXIT_FULLSCREEN = LucideIcons.MINIMIZE;
+
+    /// <summary>Opens everything shortened again, such as the clamped messages of a chat: the two chevrons part, the mirror image of COLLAPSE.</summary>
+    public const string EXPAND_ALL = LucideIcons.CHEVRONS_UP_DOWN;
 
     /// <summary>Collapses a section or closes a list, such as a dropdown.</summary>
     public const string EXPAND_LESS = LucideIcons.CHEVRON_UP;

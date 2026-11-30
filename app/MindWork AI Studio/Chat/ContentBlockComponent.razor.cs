@@ -17,6 +17,9 @@ public partial class ContentBlockComponent : MSGComponentBase
 {
     private const string CHAT_MATH_SYNC_FUNCTION = "chatMath.syncContainer";
     private const string CHAT_MATH_DISPOSE_FUNCTION = "chatMath.disposeContainer";
+    private const string WATCH_CLAMP_FUNCTION = "watchClamp";
+    private const string REMEMBER_MESSAGE_ANCHOR_FUNCTION = "rememberMessageAnchor";
+    private const string RESTORE_CHAT_ANCHOR_FUNCTION = "restoreChatAnchor";
 
     /// <summary>
     /// How many files of an answer the export menu lists one by one; beyond that, it groups them by kind.
@@ -72,6 +75,21 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// </summary>
     [Parameter]
     public bool UsesChatLayout { get; set; }
+
+    /// <summary>
+    /// Whether the message in a chat clamps after four lines, see ContentBlockComponent.razor. Null leaves
+    /// it to the message: a prompt clamps from the start, an answer stays open. The chat keeps this in
+    /// memory only, so a chat opens as if it were new.
+    /// </summary>
+    [Parameter]
+    public bool? IsClamped { get; set; }
+
+    /// <summary>
+    /// Tells the chat when Show more or Show less clamps or opens the message, so that Collapse all
+    /// and Expand all know which messages are clamped.
+    /// </summary>
+    [Parameter]
+    public EventCallback<bool> IsClampedChanged { get; set; }
 
     [Parameter]
     public bool IsSecondToLastBlock { get; set; }
@@ -195,6 +213,14 @@ public partial class ContentBlockComponent : MSGComponentBase
     private bool isDisposed;
     private bool showToolTrace;
     private bool isMenuOpen;
+    private bool isClamped;
+    private bool hasClampState;
+    private bool? lastIsClampedParameter;
+    private ElementReference clampElement;
+    private ElementReference blockElement;
+    private ElementReference showMoreElement;
+    private string watchedClampElementId = string.Empty;
+    private bool mustRestoreAnchorAfterRender;
     private readonly HashSet<int> expandedToolInvocations = [];
 
     /// <summary>
@@ -266,6 +292,71 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// Whether the menu below this block has any entry, see ContentBlockComponent.razor.
     /// </summary>
     private bool HasMessageMenu => this.CanExportAnswer || this.CanSendTo || this.IsDetailsOffered || this.IsRollbackOffered || this.RemoveBlockFunc is not null;
+
+    /// <summary>
+    /// The classes of the content of the message, see ContentBlockComponent.razor.css: in a chat, the clamp
+    /// of every message, which offers Show more or Show less once the message is longer than the clamp. An
+    /// answer still being written has none, so it offers neither until it is complete.
+    /// </summary>
+    private string ClampClasses
+    {
+        get
+        {
+            if (!this.UsesChatLayout || this.Content.IsStreaming || this.Content.InitialRemoteWait)
+                return string.Empty;
+
+            return this.isClamped ? "message-clamp is-clamped" : "message-clamp";
+        }
+    }
+
+    /// <summary>
+    /// Takes the clamp from the message the chat hands over, or the one the message starts with: a
+    /// prompt clamps from the start, an answer stays open. The chat decides anew only when it changes its
+    /// mind, such as with Collapse all, so Show more holds until then.
+    /// </summary>
+    private void ApplyClampParameter()
+    {
+        if (!this.hasClampState)
+        {
+            this.hasClampState = true;
+            this.isClamped = this.IsPromptBubble;
+        }
+
+        if (this.IsClamped is not { } isClampedByChat || isClampedByChat == this.lastIsClampedParameter)
+            return;
+
+        this.lastIsClampedParameter = isClampedByChat;
+        this.isClamped = isClampedByChat;
+    }
+
+    /// <summary>
+    /// Opens a clamped message, or clamps it again: right away, and the chat learns it. What the user looks
+    /// at stays exactly where it is, see rememberMessageAnchor in app.js: Show more keeps the message, so
+    /// it grows downward, and Show less keeps its button under the pointer, so the start of the message
+    /// comes down toward it. Otherwise, a long message which clamps would leave the view far below it.
+    /// </summary>
+    private async Task ToggleClampAsync()
+    {
+        var anchor = this.isClamped ? this.blockElement : this.showMoreElement;
+        if (await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, REMEMBER_MESSAGE_ANCHOR_FUNCTION, anchor, this.blockElement))
+            this.mustRestoreAnchorAfterRender = true;
+
+        this.isClamped = !this.isClamped;
+        await this.IsClampedChanged.InvokeAsync(this.isClamped);
+    }
+
+    /// <summary>
+    /// Lets the page tell whether the message is longer than the clamp, so that Show more appears only
+    /// then, see watchClamp in app.js. Each element once.
+    /// </summary>
+    private async Task WatchClampIfNeededAsync()
+    {
+        if (!this.UsesChatLayout || string.IsNullOrEmpty(this.clampElement.Id) || this.clampElement.Id == this.watchedClampElementId)
+            return;
+
+        if (await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, WATCH_CLAMP_FUNCTION, this.clampElement))
+            this.watchedClampElementId = this.clampElement.Id;
+    }
 
     /// <summary>
     /// Whether the time of the message shows at the end of its actions: once it is complete, since an
@@ -470,12 +561,20 @@ public partial class ContentBlockComponent : MSGComponentBase
     protected override Task OnParametersSetAsync()
     {
         this.RegisterStreamingEvents();
+        this.ApplyClampParameter();
         return base.OnParametersSetAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await this.SyncMathRenderIfNeededAsync();
+        await this.WatchClampIfNeededAsync();
+        if (this.mustRestoreAnchorAfterRender)
+        {
+            this.mustRestoreAnchorAfterRender = false;
+            await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, RESTORE_CHAT_ANCHOR_FUNCTION);
+        }
+
         await base.OnAfterRenderAsync(firstRender);
     }
 
@@ -543,6 +642,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         hash.Add(this.UsesChatLayout);
         hash.Add(this.Author);
         hash.Add(this.isMenuOpen);
+        hash.Add(this.isClamped);
         hash.Add(this.TimeSince);
         hash.Add(this.HideContent);
         hash.Add(this.SettingsManager.IsDarkMode);
