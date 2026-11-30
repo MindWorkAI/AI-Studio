@@ -53,7 +53,8 @@ numbers raised, rather than going to the foot of the page.
   (`WordHeadingLevels.TopLevelBelowTitle`). Without a heading at the start, the box keeps its sample text.
 - **New content carries no formatting of its own.** Paragraphs, lists, and tables take their look from
   the styles of the template; a table takes the style the template names for new tables. Only what
-  Markdown itself marks, such as bold text or the alignment of a column, is formatted directly.
+  Markdown itself marks, such as bold text or the alignment of a column, is formatted directly. The table of
+  aligned columns in a filled template is the one exception, see "Filling a template".
 - **Lists take the numbering of the template.** "List Bullet", "List Number", or "List Paragraph" of a
   template often bring the bullets or numbers of the organization along. `MarkdownWordLists.LookOf`
   picks the first one whose numbering is of the kind of the list; only without one does a list get a
@@ -246,7 +247,16 @@ Rules which are easy to break:
   content then.
 - **A slot takes the content only where it holds paragraphs:** a bookmark around paragraphs or in an otherwise empty
   paragraph, a content control of rich text, a cell, or a text box. Any other slot which a plan gives blocks of the
-  content, regions which overlap, and aligned columns make the export fall back.
+  content, and regions which overlap, make the export fall back.
+- **Aligned columns become a table without borders.** In a section of columns whose text belongs together line by
+  line, e.g., entries and the notes on them, Word lets the text of one column flow into the next, so a note keeps
+  the height of its entry only until somebody changes the text above it. `WordAlignedColumns` writes the rows as a
+  table instead, and the section switches to a single column (`WordSections.SwitchToOneColumn`). The table is the
+  one exception to the rule that new content carries no formatting of its own, since no style of the template
+  describes it: it has no style, no borders, no indentation, and no margins of its cells on the left and right,
+  and its cells lie exactly where the columns did, each as wide as its column and the space after it, which its
+  margin on the right keeps free. Their paragraphs take the style which the sample uses in their column. The checker
+  lets a model fill aligned columns only when they make up their section, so that no other text changes its columns.
 
 ## Tests
 

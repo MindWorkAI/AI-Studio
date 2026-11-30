@@ -159,6 +159,12 @@ internal static class WordSections
     }
 
     /// <summary>
+    /// Lets a section run in a single column, e.g., once the text of its columns became a table, see WordAlignedColumns.
+    /// </summary>
+    /// <param name="section">The properties of the section.</param>
+    public static void SwitchToOneColumn(W.SectionProperties section) => section.RemoveAllChildren<W.Columns>();
+
+    /// <summary>
     /// Switches on a header and footer of their own for the first page of a section.
     /// </summary>
     /// <remarks>

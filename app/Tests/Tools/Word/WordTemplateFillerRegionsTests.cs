@@ -203,6 +203,90 @@ public sealed class WordTemplateFillerRegionsTests
     }
 
     [Test]
+    public void AlignedColumnsBecomeATableWhoseCellsLieWhereTheColumnsDid()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(NoteColumns: true));
+        ChangeTemplate(stream, body =>
+        {
+            var note = body.Elements<W.Paragraph>().Single(paragraph => paragraph.InnerText == SAMPLE_NOTE);
+            (note.ParagraphProperties ??= new W.ParagraphProperties()).ParagraphStyleId = new W.ParagraphStyleId { Val = SUBJECT_STYLE_ID };
+        });
+
+        var outcome = Fill(stream, CONTENT, map => ColumnsPlan(IndexOf(map, SAMPLE_ENTRY), map.Blocks.Count - 1, ["Entry one", "Note one"], ["**Entry two**", ""]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var table = body.Elements<W.Table>().Single();
+        var properties = table.GetFirstChild<W.TableProperties>()!;
+        var rows = table.Elements<W.TableRow>().ToList();
+        var cellWidths = rows.Select(row => row.Elements<W.TableCell>().Select(cell => cell.TableCellProperties?.TableCellWidth?.Width?.Value).ToList()).ToList();
+        int[] widths = [ENTRY_COLUMN_WIDTH + COLUMN_SPACE, NOTE_COLUMN_WIDTH];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(properties.TableStyle, Is.Null, "The table takes no style, whose borders and spacing would not fit.");
+            Assert.That(properties.TableWidth?.Width?.Value, Is.EqualTo(WordNumbers.Write(widths.Sum())));
+            Assert.That(properties.TableLayout?.Type?.Value, Is.EqualTo(W.TableLayoutValues.Fixed));
+            Assert.That(properties.TableIndentation?.Width?.Value, Is.Zero);
+            Assert.That(properties.TableCellMarginDefault?.TableCellLeftMargin?.Width?.Value, Is.Zero);
+            Assert.That(properties.TableCellMarginDefault?.TableCellRightMargin?.Width?.Value, Is.Zero);
+            Assert.That(properties.TableBorders?.ChildElements.OfType<W.BorderType>().Select(border => border.Val?.Value).ToList(), Has.Count.EqualTo(6).And.All.EqualTo(W.BorderValues.Nil));
+            Assert.That(table.GetFirstChild<W.TableGrid>()!.Elements<W.GridColumn>().Select(column => column.Width?.Value), Is.EqualTo(widths.Select(WordNumbers.Write)));
+            Assert.That(cellWidths, Has.All.EqualTo(widths.Select(WordNumbers.Write)), "Every row has a cell for each column, as wide as the grid says.");
+            Assert.That(rows.Select(row => row.Elements<W.TableCell>().First().TableCellProperties?.TableCellMargin?.RightMargin?.Width?.Value), Has.All.EqualTo(WordNumbers.Write(COLUMN_SPACE)), "The margin keeps the space between the columns free.");
+            Assert.That(rows.Select(row => row.Elements<W.TableCell>().Last().TableCellProperties?.TableCellMargin), Has.All.Null);
+            Assert.That(rows.Select(row => string.Join('|', row.Elements<W.TableCell>().Select(cell => cell.InnerText))), Is.EqualTo(new[] { "Entry one|Note one", "Entry two|" }));
+            Assert.That(rows[0].Elements<W.TableCell>().Last().Elements<W.Paragraph>().First().ParagraphProperties?.ParagraphStyleId?.Val?.Value, Is.EqualTo(SUBJECT_STYLE_ID), "A cell takes the style the sample uses in its column.");
+            Assert.That(rows[0].Elements<W.TableCell>().First().Elements<W.Paragraph>().First().ParagraphProperties?.ParagraphStyleId, Is.Null);
+            Assert.That(body.Elements<W.SectionProperties>().Single().GetFirstChild<W.Columns>(), Is.Null, "The section runs in a single column.");
+            Assert.That(body.Descendants<W.Break>().Where(element => element.Type?.Value == W.BreakValues.Column), Is.Empty, "No break of a column stays behind.");
+            Assert.That(table.NextSibling(), Is.TypeOf<W.Paragraph>(), "The body ends with a paragraph.");
+            Assert.That(table.PreviousSibling(), Is.Not.TypeOf<W.Table>());
+            Assert.That(body.InnerText, Does.Not.Contain(SAMPLE_ENTRY).And.Not.Contain(SAMPLE_NOTE));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ASingleColumnBecomesATableAsWideAsTheText()
+    {
+        using var stream = Create();
+        var section = BodyOf(stream).Descendants<W.SectionProperties>().First();
+        var margins = section.GetFirstChild<W.PageMargin>()!;
+        var textWidth = (int)section.GetFirstChild<W.PageSize>()!.Width!.Value - (int)margins.Left!.Value - (int)margins.Right!.Value;
+
+        var outcome = Fill(stream, CONTENT, map => ColumnsPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), ["One"], ["Two"]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var table = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single();
+        var sectionEnd = table.NextSibling<W.Paragraph>()!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(table.GetFirstChild<W.TableProperties>()!.TableWidth?.Width?.Value, Is.EqualTo(WordNumbers.Write(textWidth)));
+            Assert.That(table.GetFirstChild<W.TableGrid>()!.Elements<W.GridColumn>().Select(column => column.Width?.Value), Is.EqualTo(new[] { WordNumbers.Write(textWidth) }));
+            Assert.That(table.Descendants<W.TableCellMargin>(), Is.Empty);
+            Assert.That(sectionEnd.ParagraphProperties?.SectionProperties?.Elements<W.HeaderReference>().Count(), Is.EqualTo(2), "The paragraph after the table ends the section.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void RowsWhichDoNotFitTheColumnsChangeNothing()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(NoteColumns: true));
+        var before = BodyOf(stream).OuterXml;
+
+        var outcome = Fill(stream, CONTENT, map => ColumnsPlan(IndexOf(map, SAMPLE_ENTRY), map.Blocks.Count - 1, ["Entry", "Note", "Third"]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.TEMPLATE_NOT_SUPPORTED));
+            Assert.That(BodyOf(stream).OuterXml, Is.EqualTo(before));
+        }
+    }
+
+    [Test]
     public async Task TheExportFillsTheTemplate()
     {
         var template = this.TemplateWithFilling(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 1, 2));
@@ -283,6 +367,11 @@ public sealed class WordTemplateFillerRegionsTests
         new Dictionary<string, WordRegionFill> { ["R1"] = new(firstBlock, lastBlock, contentBlocks, null) },
         []);
 
+    private static WordFillPlan ColumnsPlan(int firstBlock, int lastBlock, params string[][] rows) => new(
+        new Dictionary<string, WordSlotFill>(),
+        new Dictionary<string, WordRegionFill> { ["R1"] = new(firstBlock, lastBlock, [], rows) },
+        []);
+
     private static WordFillPlan SlotPlan(params SlotContent[] slots) => new(
         slots.ToDictionary(slot => slot.Id, slot => new WordSlotFill(string.Empty, null, null, slot.ContentBlocks)),
         new Dictionary<string, WordRegionFill>(),
@@ -310,6 +399,14 @@ public sealed class WordTemplateFillerRegionsTests
             body.Elements<W.Paragraph>().First().Append(new W.Run(new W.FootnoteReference { Id = 1 }));
             body.Elements<W.Paragraph>().First(paragraph => paragraph.InnerText == SAMPLE_TEXT).Append(new W.Run(new W.FootnoteReference { Id = 2 }));
         }
+
+        stream.Position = 0;
+    }
+
+    private static void ChangeTemplate(MemoryStream stream, Action<W.Body> change)
+    {
+        using (var document = WordprocessingDocument.Open(stream, true))
+            change(document.MainDocumentPart!.Document!.Body!);
 
         stream.Position = 0;
     }

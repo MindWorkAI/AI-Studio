@@ -16,7 +16,8 @@ internal static partial class WordTemplateFiller
     /// plan was made for, and that every region and every slot which takes the content can be replaced. Only then
     /// does it change the document. Everything outside the regions stays as the template has it, unlike in
     /// WordDocumentWriter: the sections, the cover page, and the shapes keep their places. A slot within a region
-    /// goes with it, so the filler leaves it out of the plan.
+    /// goes with it, so the filler leaves it out of the plan. The rows of aligned columns become a table, see
+    /// WordAlignedColumns.
     /// </remarks>
     /// <param name="documentFile">The skeleton of the template, a .docx or a .dotx, positioned at its start; readable, writable, and seekable.</param>
     /// <param name="content">The content to export.</param>
@@ -35,7 +36,7 @@ internal static partial class WordTemplateFiller
         if (!FitsTheAnalysis(map, filling))
             return WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS;
 
-        if (PlacesOf(map, filling.Plan) is not { } places || places.Any(place => place.ContentBlocks.Any(index => index < 0 || index >= content.Blocks.Count)))
+        if (PlacesOf(map, filling.Plan, body) is not { } places || places.Any(place => place.ContentBlocks.Any(index => index < 0 || index >= content.Blocks.Count)))
             return WordFillOutcome.TEMPLATE_NOT_SUPPORTED;
 
         // A template (.dotx) becomes a document; everything else about it stays:
@@ -45,9 +46,11 @@ internal static partial class WordTemplateFiller
         var numbering = new WordNumbering(mainPart);
         var converter = new MarkdownWordConverter(mainPart, WordStyles.Of(mainPart), numbering);
 
-        // The footnotes follow the text of the last region, or else of the last slot which takes the content:
-        var footnotesPlace = places.LastOrDefault(place => place.IsRegion) ?? places.LastOrDefault();
-        var converted = places.Select(place => converter.Convert(BlocksOf(place, content, place == footnotesPlace), headingLevels.TopLevel)).ToList();
+        // The footnotes follow the text of the last region which takes blocks, or else of the last slot which does:
+        var footnotesPlace = places.LastOrDefault(place => place.IsRegion && place.Rows is null) ?? places.LastOrDefault(place => place.Rows is null);
+        var converted = places.Select(place => place.Rows is { } rows
+            ? AlignedColumnsOf(place, rows, converter, headingLevels.TopLevel)
+            : converter.Convert(BlocksOf(place, content, place == footnotesPlace), headingLevels.TopLevel)).ToList();
 
         var replaced = places.SelectMany(place => WordRegions.ElementsOf(place.Blocks)).ToHashSet();
         var unsupported = FillSlots(document, map, WithoutSlotsWithin(filling.Plan, map, replaced), filling.UnfilledFields, filling.Culture);
@@ -89,7 +92,7 @@ internal static partial class WordTemplateFiller
     /// Returns where the content goes: the regions in the order of the body, then the slots which take the content.
     /// </summary>
     /// <returns>The places; null when one of them cannot be replaced.</returns>
-    private static List<ContentPlace>? PlacesOf(WordTemplateMap map, WordFillPlan plan)
+    private static List<ContentPlace>? PlacesOf(WordTemplateMap map, WordFillPlan plan, W.Body body)
     {
         var places = new List<ContentPlace>();
         foreach (var region in plan.Regions.Values.OrderBy(region => region.FirstBlock))
@@ -97,12 +100,21 @@ internal static partial class WordTemplateFiller
             if (region.FirstBlock < 0 || region.LastBlock >= map.Blocks.Count || region.LastBlock < region.FirstBlock)
                 return null;
 
-            // Aligned columns become a table, which this way of writing does not know:
             var blocks = map.Blocks.Skip(region.FirstBlock).Take(region.LastBlock - region.FirstBlock + 1).ToList();
-            if (region.Rows is not null || !WordRegions.CanReplace(blocks))
+            if (!WordRegions.CanReplace(blocks))
                 return null;
 
-            places.Add(new ContentPlace(blocks, region.Blocks, true, null));
+            if (region.Rows is null)
+            {
+                places.Add(new ContentPlace(blocks, region.Blocks, true, null));
+                continue;
+            }
+
+            // Aligned columns make up their section, which runs in a single column once they became a table:
+            if (SectionOf(blocks[^1], body) is not { } section || region.Rows.Any(row => row.Count != WordTextArea.ColumnsOf(section).Count))
+                return null;
+
+            places.Add(new ContentPlace(blocks, [], true, () => WordSections.SwitchToOneColumn(section), region.Rows, section));
         }
 
         foreach (var (id, fill) in plan.Slots.Where(pair => pair.Value.Blocks.Count > 0).OrderBy(pair => pair.Key, StringComparer.Ordinal))
@@ -220,6 +232,25 @@ internal static partial class WordTemplateFiller
                ?? body.Elements<W.SectionProperties>().LastOrDefault();
     }
 
+    /// <summary>
+    /// Converts the rows of a region of aligned columns into a table, see WordAlignedColumns, followed by a paragraph
+    /// where the table would otherwise end a section or the body, or meet another table.
+    /// </summary>
+    private static List<OpenXmlElement> AlignedColumnsOf(ContentPlace place, IReadOnlyList<IReadOnlyList<string>> rows, MarkdownWordConverter converter, int topHeadingLevel)
+    {
+        var columns = WordTextArea.ColumnsOf(place.Section!);
+        var styles = WordAlignedColumns.StylesOf(place.Blocks, columns.Count);
+        var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(MarkdownWordConverter.Parse(cell).ToList(), topHeadingLevel), styles[index])).ToList()).ToList();
+
+        List<OpenXmlElement> content = cells.Count > 0 ? [WordAlignedColumns.TableOf(cells, columns)] : [];
+        var last = place.Blocks[^1];
+        var next = last.ElementsAfter().FirstOrDefault(element => !WordParagraphText.MarksRange(element));
+        if (content.Count is 0 || last is W.Paragraph { ParagraphProperties.SectionProperties: not null } || next is not W.Paragraph)
+            content.Add(new W.Paragraph());
+
+        return content;
+    }
+
     private static List<OpenXmlElement> BlocksWithin(OpenXmlElement container) => container.ChildElements.Where(child => child is W.Paragraph or W.Table or W.SdtBlock).ToList();
 
     private static List<Markdig.Syntax.Block> BlocksOf(ContentPlace place, WordContent content, bool takesFootnotes)
@@ -238,5 +269,7 @@ internal static partial class WordTemplateFiller
     /// <param name="ContentBlocks">The indexes of the blocks of the content which go there.</param>
     /// <param name="IsRegion">Whether the place is a region of the body.</param>
     /// <param name="Also">What else changes once the content is there, e.g., a content control stops showing its placeholder; null for nothing.</param>
-    private sealed record ContentPlace(IReadOnlyList<OpenXmlElement> Blocks, IReadOnlyList<int> ContentBlocks, bool IsRegion, Action? Also);
+    /// <param name="Rows">The rows of a region of aligned columns, with a cell of Markdown for each column; null for a place which takes blocks.</param>
+    /// <param name="Section">The section which a region of aligned columns makes up; null for any other place.</param>
+    private sealed record ContentPlace(IReadOnlyList<OpenXmlElement> Blocks, IReadOnlyList<int> ContentBlocks, bool IsRegion, Action? Also, IReadOnlyList<IReadOnlyList<string>>? Rows = null, W.SectionProperties? Section = null);
 }
