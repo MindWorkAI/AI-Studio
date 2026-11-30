@@ -1576,9 +1576,9 @@ public partial class Workspaces : MSGComponentBase
     /// Neither asks about unsaved changes nor opens the copy: which of both a caller needs depends
     /// on where the copy was asked for.
     /// </remarks>
-    public async Task<ChatThread?> CopyChatAsync(ChatThread sourceChat)
+    public async Task<ChatThread?> CopyChatAsync(ChatThread sourceChat, IContent? lastContent = null)
     {
-        var copy = await WorkspaceBehaviour.CopyChatAsync(this.DialogService, sourceChat);
+        var copy = await WorkspaceBehaviour.CopyChatAsync(this.DialogService, sourceChat, lastContent);
         if (copy is not null)
             await this.LoadTreeItemsAsync(startPrefetch: false);
 

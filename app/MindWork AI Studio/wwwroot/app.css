@@ -216,6 +216,14 @@
    its only text. MudBlazor already sizes that span to 1em by 1em and colors it through color, just like
    its SVG icons, so the font only has to fill that box: one line of exactly 1em, centered.
 */
+/*
+   An icon which a meaning of AppIcons draws turned a quarter clockwise, such as AppIcons.FORK: Lucide has its
+   glyph only upright. The class goes on the element around the icon, such as a menu item or a button.
+*/
+.icon-turned-right .mud-icon-root.lucide {
+    transform: rotate(90deg);
+}
+
 .mud-icon-root.lucide {
     font-family: 'Lucide';
     font-style: normal;

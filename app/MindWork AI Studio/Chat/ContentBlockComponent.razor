@@ -388,13 +388,18 @@
                         </div>
                     </MudMenu>
                 }
+                @* Continuing in a copy and in place stand together, so that they read as a pair: *@
+                @if (this.IsContinueInCopyOffered)
+                {
+                    <MudMenuItem Class="icon-turned-right" Icon="@AppIcons.FORK" Label="@T("Continue in a copy from here")" Disabled="@(!this.IsContinueInCopyEnabled())" OnClick="@this.ContinueInCopy"/>
+                }
                 @if (this.IsRollbackOffered)
                 {
-                    <MudMenuItem Icon="@AppIcons.ROLLBACK" Label="@T("Roll back to this response")" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.RollbackBlock"/>
+                    <MudMenuItem Icon="@AppIcons.ROLLBACK" Label="@T("Continue from here...")" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.RollbackBlock"/>
                 }
                 @if (this.RemoveBlockFunc is not null)
                 {
-                    @if (this.CanExportAnswer || this.CanSendTo || this.IsDetailsOffered || this.IsRollbackOffered)
+                    @if (this.CanExportAnswer || this.CanSendTo || this.IsDetailsOffered || this.IsContinueInCopyOffered || this.IsRollbackOffered)
                     {
                         <MudDivider/>
                     }

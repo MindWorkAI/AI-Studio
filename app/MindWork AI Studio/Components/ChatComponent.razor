@@ -107,6 +107,8 @@
                             RegenerateFunc="@this.RegenerateBlock"
                             RegenerateEnabled="@(() => this.IsProviderSelected && this.ChatThread.IsLLMProviderAllowed(this.Provider))"
                             RollbackFunc="@this.RollbackBlock"
+                            ContinueInCopyFunc="@this.ContinueInCopyFunc"
+                            IsContinueInCopyEnabled="@(() => this.CanThreadBeCopied)"
                             BlockActionsEnabled="@(() => this.blockActions.AreAllowed(this.ChatThread))"
                             EditLastBlockFunc="@this.EditLastBlock"
                             EditLastUserBlockFunc="@this.EditLastUserBlock"
@@ -184,7 +186,7 @@
             @if (this.ChatStorage is not WorkspaceStorageBehavior.DISABLE_WORKSPACES)
             {
                 <MudTooltip Text="@T("Copy this chat & continue in the copy.")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                    <MudIconButton Icon="@AppIcons.DUPLICATE" Disabled="@(!this.CanThreadBeCopied)" OnClick="@this.CopyCurrentChat"/>
+                    <MudIconButton Icon="@AppIcons.FORK" Class="icon-turned-right" Disabled="@(!this.CanThreadBeCopied)" OnClick="@(() => this.CopyCurrentChatAsync())"/>
                 </MudTooltip>
             }
             

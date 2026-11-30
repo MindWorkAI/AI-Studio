@@ -383,9 +383,6 @@ public static class AppIcons
     /// <summary>Marks a button that opens a menu below it.</summary>
     public const string DROPDOWN_MENU = LucideIcons.CHEVRON_DOWN;
 
-    /// <summary>Duplicates an item, such as a chat.</summary>
-    public const string DUPLICATE = LucideIcons.COPY_PLUS;
-
     /// <summary>Edits an item, such as a message, a provider, or a profile.</summary>
     public const string EDIT = LucideIcons.PENCIL;
 
@@ -508,6 +505,9 @@ public static class AppIcons
 
     /// <summary>Opens a folder or shows a file in the file manager of the system, also in messages about it.</summary>
     public const string FOLDER_OPEN = LucideIcons.FOLDER_OPEN;
+
+    /// <summary>Continues a chat in a copy, of the whole chat or of the chat up to a message. Drawn turned a quarter clockwise, a line from the left branching into two arrows: whatever shows it carries the class icon-turned-right, see app.css. Lucide's git-fork means a source code repository.</summary>
+    public const string FORK = LucideIcons.SPLIT;
 
     /// <summary>Formats the selected text in bold.</summary>
     public const string FORMAT_BOLD = LucideIcons.LETTER_B;

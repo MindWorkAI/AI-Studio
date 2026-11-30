@@ -114,6 +114,19 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Parameter]
     public Func<IContent, Task>? RollbackFunc { get; set; }
+
+    /// <summary>
+    /// Continues the chat in a copy which holds it up to this message. Null leaves it out of the menu, e.g.,
+    /// for a chat which is not stored.
+    /// </summary>
+    [Parameter]
+    public Func<IContent, Task>? ContinueInCopyFunc { get; set; }
+
+    /// <summary>
+    /// Whether the copy can be made right now. It waits, e.g., while an answer is being written.
+    /// </summary>
+    [Parameter]
+    public Func<bool> IsContinueInCopyEnabled { get; set; } = () => false;
     
     [Parameter]
     public Func<IContent, Task>? EditLastBlockFunc { get; set; }
@@ -285,6 +298,13 @@ public partial class ContentBlockComponent : MSGComponentBase
     private bool IsRollbackOffered => !this.IsLastContentBlock && this.Role is ChatRole.AI && this.RollbackFunc is not null;
 
     /// <summary>
+    /// Whether the menu of this block offers to continue the chat in a copy which ends with it: every prompt
+    /// and every answer. Right above it, an older answer offers to continue from it in place, see
+    /// <see cref="this.IsRollbackOffered"/>, so that the two read as a pair.
+    /// </summary>
+    private bool IsContinueInCopyOffered => this.ContinueInCopyFunc is not null && this.Role is ChatRole.AI or ChatRole.USER && this.Content is ContentText;
+
+    /// <summary>
     /// Whether this block offers to edit it: the last prompt of the chat, with its answer after it or,
     /// when that answer is missing, as the last block, see <see cref="this.EditPromptAsync"/>.
     /// </summary>
@@ -302,7 +322,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <summary>
     /// Whether the menu below this block has any entry, see ContentBlockComponent.razor.
     /// </summary>
-    private bool HasMessageMenu => this.CanExportAnswer || this.CanSendTo || this.IsDetailsOffered || this.IsRollbackOffered || this.RemoveBlockFunc is not null;
+    private bool HasMessageMenu => this.CanExportAnswer || this.CanSendTo || this.IsDetailsOffered || this.IsContinueInCopyOffered || this.IsRollbackOffered || this.RemoveBlockFunc is not null;
 
     /// <summary>
     /// The classes of the content of the message, see ContentBlockComponent.razor.css: in a chat, the clamp
@@ -1109,14 +1129,27 @@ public partial class ContentBlockComponent : MSGComponentBase
         if (this.RemoveBlockFunc is null || !this.BlockActionsEnabled())
             return;
         
-        var remove = await this.DialogService.ShowMessageBoxAsync(
-            T("Remove Message"),
-            TA("Do you really want to remove this message?"),
-            T("Yes, remove it"),
-            T("No, keep it"));
-        
-        if (remove.HasValue && remove.Value)
+        if (await this.ConfirmAsync(T("Remove Message"), TA("Do you really want to remove this message?")))
             await this.RemoveBlockFunc(this.Content);
+    }
+
+    /// <summary>
+    /// Asks before an action on this message which deletes something, in the window which asks before
+    /// deleting a chat or a workspace, see ConfirmDialog, so that every such question of the app looks alike.
+    /// </summary>
+    /// <param name="title">The title of the question.</param>
+    /// <param name="message">What the action deletes.</param>
+    /// <returns>True when the user confirmed.</returns>
+    private async Task<bool> ConfirmAsync(string title, string message)
+    {
+        var dialogParameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.Message, message },
+        };
+
+        var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(title, dialogParameters, Dialogs.DialogOptions.FULLSCREEN);
+        var dialogResult = await dialogReference.Result;
+        return dialogResult is { Canceled: false };
     }
 
     private async Task SendTo(Tools.Components destination)
@@ -1191,13 +1224,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         if(this.Role is not ChatRole.AI)
             return;
         
-        var regenerate = await this.DialogService.ShowMessageBoxAsync(
-            T("Regenerate Message"),
-            TA("Do you really want to regenerate this message?"),
-            T("Yes, regenerate it"),
-            T("No, keep it"));
-        
-        if (regenerate.HasValue && regenerate.Value)
+        if (await this.ConfirmAsync(T("Regenerate Message"), TA("Do you really want to regenerate this message?")))
             await this.RegenerateFunc(this.Content);
     }
 
@@ -1206,14 +1233,16 @@ public partial class ContentBlockComponent : MSGComponentBase
         if (this.RollbackFunc is null || this.Role is not ChatRole.AI || !this.BlockActionsEnabled())
             return;
 
-        var rollback = await this.DialogService.ShowMessageBoxAsync(
-            T("Roll Back Chat"),
-            TA("Do you really want to roll back this chat to this AI response? All later messages and their attachments will be permanently removed."),
-            T("Yes, roll back the chat"),
-            T("No, keep it"));
-
-        if (rollback.HasValue && rollback.Value)
+        if (await this.ConfirmAsync(T("Continue from here?"), TA("All later messages and their attachments are deleted for good. To keep them, choose \u201cContinue in a copy from here\u201d instead.")))
             await this.RollbackFunc(this.Content);
+    }
+
+    private async Task ContinueInCopy()
+    {
+        if (this.ContinueInCopyFunc is null || !this.IsContinueInCopyEnabled())
+            return;
+
+        await this.ContinueInCopyFunc(this.Content);
     }
     
     private async Task EditLastBlock()
@@ -1235,13 +1264,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         if(this.Role is not ChatRole.USER)
             return;
         
-        var edit = await this.DialogService.ShowMessageBoxAsync(
-            T("Edit Message"),
-            TA("Do you really want to edit this message? In order to edit this message, the AI response will be deleted."),
-            T("Yes, remove the AI response and edit it"),
-            T("No, keep it"));
-        
-        if (edit.HasValue && edit.Value)
+        if (await this.ConfirmAsync(T("Edit Message"), TA("Do you really want to edit this message? In order to edit this message, the AI response will be deleted.")))
             await this.EditLastUserBlockFunc(this.Content);
     }
     

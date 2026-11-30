@@ -290,7 +290,7 @@ else
                             {
                                 <MudMenuItem Disabled="@isBusy" Icon="@AppIcons.MOVE_TO_WORKSPACE" Label="@T("Move to workspace")" OnClick="@(() => this.MoveChatFromTreeAsync(chat.ChatPath))"/>
                             }
-                            <MudMenuItem Disabled="@isBusy" Icon="@AppIcons.DUPLICATE" Label="@T("Copy chat")" OnClick="@(() => this.CopyChatFromTreeAsync(chat.ChatPath))"/>
+                            <MudMenuItem Disabled="@isBusy" Class="icon-turned-right" Icon="@AppIcons.FORK" Label="@T("Copy chat")" OnClick="@(() => this.CopyChatFromTreeAsync(chat.ChatPath))"/>
                             <MudDivider/>
                             <MudMenuItem Disabled="@isBusy" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@(() => this.DeleteChatAsync(chat.ChatPath))"/>
                         </CompactMenu>

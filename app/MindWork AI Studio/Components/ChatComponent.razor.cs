@@ -1039,6 +1039,15 @@ public partial class ChatComponent : MSGComponentBase
     /// <summary>
     /// Whether the open chat can be copied. Not the new chat of a place, whose copy would be a second one there.
     /// </summary>
+    /// <summary>
+    /// Continues the chat in a copy which holds it up to a message, as offered in the menu of every message,
+    /// see CopyCurrentChatAsync. Null while the chat cannot be copied at all, such as a new chat or a chat
+    /// which is not stored; the menu then leaves it out.
+    /// </summary>
+    private Func<IContent, Task>? ContinueInCopyFunc => !this.IsNewChat && this.CanThreadBeSaved
+        ? content => this.CopyCurrentChatAsync(content)
+        : null;
+
     private bool CanThreadBeCopied => !this.IsNewChat && this.CanThreadBeSaved && !this.IsCurrentChatStreaming && !this.MediaTranscriptionService.IsBusy(this.CurrentMediaImportOwner);
 
     /// <summary>
@@ -3233,7 +3242,7 @@ public partial class ChatComponent : MSGComponentBase
     }
 
     /// <summary>
-    /// Copies the open chat and continues in the copy.
+    /// Copies the open chat, or the chat up to a message of it, and continues in the copy.
     /// </summary>
     /// <remarks>
     /// Copied is the chat as it stands on the screen, not the state which was stored last. That is
@@ -3246,23 +3255,33 @@ public partial class ChatComponent : MSGComponentBase
     /// opened and clear the composer. Only the transcripts attached to that message are exchanged:
     /// those of the original live in its directory, and the copy got copies of its own.
     /// </remarks>
-    private async Task CopyCurrentChat()
+    /// <param name="lastContent">The message with which the copy ends, or null to copy the whole chat.</param>
+    private async Task CopyCurrentChatAsync(IContent? lastContent = null)
     {
         if (this.ChatThread is null || !this.CanThreadBeCopied)
             return;
 
         var sourceChat = this.ChatThread;
+        var isFromPrompt = lastContent is not null && sourceChat.Blocks.Any(block => ReferenceEquals(block.Content, lastContent) && block.Role is ChatRole.USER);
         var copy = this.Workspaces is null
-            ? await WorkspaceBehaviour.CopyChatAsync(this.DialogService, sourceChat)
-            : await this.Workspaces.CopyChatAsync(sourceChat);
+            ? await WorkspaceBehaviour.CopyChatAsync(this.DialogService, sourceChat, lastContent)
+            : await this.Workspaces.CopyChatAsync(sourceChat, lastContent);
 
         if (copy is null)
             return;
 
-        var transcriptsOfTheOriginal = sourceChat.Draft.MediaTranscripts.Select(transcript => transcript.FilePath).ToHashSet(StringComparer.Ordinal);
-        this.ComposerState.FileAttachments.RemoveWhere(attachment => transcriptsOfTheOriginal.Contains(attachment.FilePath));
-        foreach (var transcript in copy.Draft.MediaTranscripts)
-            this.ComposerState.FileAttachments.Add(transcript);
+        if (isFromPrompt)
+        {
+            // The prompt waits in the composer of the copy, see WorkspaceBehaviour.KeepMessagesUpTo:
+            this.ComposerState.RestoreFromDraft(copy.Draft);
+        }
+        else
+        {
+            var transcriptsOfTheOriginal = sourceChat.Draft.MediaTranscripts.Select(transcript => transcript.FilePath).ToHashSet(StringComparer.Ordinal);
+            this.ComposerState.FileAttachments.RemoveWhere(attachment => transcriptsOfTheOriginal.Contains(attachment.FilePath));
+            foreach (var transcript in copy.Draft.MediaTranscripts)
+                this.ComposerState.FileAttachments.Add(transcript);
+        }
 
         this.ChatThread = copy;
         this.HasUnsavedChanges = false;

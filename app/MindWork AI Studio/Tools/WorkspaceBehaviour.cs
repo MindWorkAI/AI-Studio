@@ -1117,6 +1117,7 @@ public static partial class WorkspaceBehaviour
     /// </summary>
     /// <param name="dialogService">Used to ask for the name.</param>
     /// <param name="sourceChat">The chat to copy. Its own files and state stay untouched.</param>
+    /// <param name="lastContent">The message of the chat with which the copy ends, or null to copy the whole chat.</param>
     /// <returns>The persisted copy. Null when the user canceled the question, in which case nothing was copied.</returns>
     /// <remarks>
     /// This is the one place that asks for the name of a copy, so every way of copying a chat
@@ -1126,7 +1127,7 @@ public static partial class WorkspaceBehaviour
     /// state of the source is not part of the copy: it is rebuilt when the copy gets loaded. When
     /// the copy cannot be written, nothing of it stays behind and the error reaches the caller.
     /// </remarks>
-    public static async Task<ChatThread?> CopyChatAsync(IDialogService dialogService, ChatThread sourceChat)
+    public static async Task<ChatThread?> CopyChatAsync(IDialogService dialogService, ChatThread sourceChat, IContent? lastContent = null)
     {
         var sourceName = string.IsNullOrWhiteSpace(sourceChat.Name) ? TB("Unnamed chat") : sourceChat.Name;
         var dialogParameters = new DialogParameters<SingleInputDialog>
@@ -1145,7 +1146,7 @@ public static partial class WorkspaceBehaviour
         if (dialogResult is null || dialogResult.Canceled)
             return null;
 
-        return await CopyChatAsync(sourceChat, (dialogResult.Data as string)!);
+        return await CopyChatAsync(sourceChat, (dialogResult.Data as string)!, lastContent);
     }
 
     /// <summary>
@@ -1153,8 +1154,9 @@ public static partial class WorkspaceBehaviour
     /// </summary>
     /// <param name="sourceChat">The chat to copy. Its own files and state stay untouched.</param>
     /// <param name="name">The name of the copy.</param>
+    /// <param name="lastContent">The message of the chat with which the copy ends, or null to copy the whole chat.</param>
     /// <returns>The persisted copy.</returns>
-    internal static async Task<ChatThread> CopyChatAsync(ChatThread sourceChat, string name)
+    internal static async Task<ChatThread> CopyChatAsync(ChatThread sourceChat, string name, IContent? lastContent = null)
     {
         var serializedChat = JsonSerializer.Serialize(sourceChat, JSON_OPTIONS);
         var copiedChat = JsonSerializer.Deserialize<ChatThread>(serializedChat, JSON_OPTIONS)
@@ -1164,6 +1166,10 @@ public static partial class WorkspaceBehaviour
             ChatId = Guid.NewGuid(),
             Name = name,
         };
+
+        // Cut before the files are copied, so that the copy gets the files of its own messages only:
+        if (lastContent is not null)
+            KeepMessagesUpTo(copiedChat, sourceChat, lastContent);
 
         var targetDirectory = GetChatDirectory(copiedChat.WorkspaceId, copiedChat.ChatId);
         try
@@ -1190,6 +1196,43 @@ public static partial class WorkspaceBehaviour
             InvalidateWorkspaceTreeCache();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Cuts the copy of a chat back to a message of its original, as a rollback would, see
+    /// ChatThread.RollBackTo. From an answer, the copy ends with that answer. From a prompt, it ends with
+    /// the answer before, and the prompt waits in the composer of the copy, as when editing the last
+    /// prompt, see ChatThread.RemoveForEditing: in place of the message the original waits with. Unlike the
+    /// rollback, nothing deletes a file: the files of the later messages belong to the original.
+    /// </summary>
+    /// <param name="copiedChat">The copy, which holds the same messages in the same order as its original.</param>
+    /// <param name="sourceChat">The original.</param>
+    /// <param name="lastContent">The message of the original from which the copy continues.</param>
+    internal static void KeepMessagesUpTo(ChatThread copiedChat, ChatThread sourceChat, IContent lastContent)
+    {
+        var sourceBlocks = sourceChat.Blocks.OrderBy(x => x.Time).ToList();
+        var lastIndex = sourceBlocks.FindIndex(block => ReferenceEquals(block.Content, lastContent));
+        if (lastIndex < 0)
+            return;
+
+        var copiedBlocks = copiedChat.Blocks.OrderBy(x => x.Time).ToList();
+        var laterBlocks = copiedBlocks.Skip(lastIndex + 1).ToList();
+        foreach (var block in laterBlocks)
+            copiedChat.Blocks.Remove(block);
+
+        var isFromPrompt = sourceBlocks[lastIndex].Role is ChatRole.USER && copiedBlocks[lastIndex].Content is not null;
+        if (isFromPrompt)
+        {
+            copiedChat.Draft = new();
+            copiedChat.RemoveForEditing(copiedBlocks[lastIndex].Content!);
+        }
+
+        if (laterBlocks.Count is 0 && !isFromPrompt)
+            return;
+
+        // Both describe the last retrieval, not a certain message, as for the rollback:
+        copiedChat.AugmentedData = string.Empty;
+        copiedChat.AISelectedDataSources = [];
     }
 
     private static void CopyManagedTranscriptAttachments(ChatThread chat, string targetChatDirectory)
