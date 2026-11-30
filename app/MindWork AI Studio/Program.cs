@@ -18,6 +18,7 @@ using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
@@ -275,6 +276,7 @@ internal sealed class Program
         builder.Services.AddSingleton<PluginAuditOperation>();
         builder.Services.AddSingleton<ConversationSummaryOperation>();
         builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
+        builder.Services.AddSingleton<DocumentTemplateStructureService>();
         builder.Services.AddTransient<AssistantPluginAuditService>();
         builder.Services.AddHostedService<UpdateService>();
         builder.Services.AddHostedService<TemporaryChatService>();

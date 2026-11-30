@@ -1,0 +1,171 @@
+using AIStudio.AIOperations;
+using AIStudio.AIOperations.DocumentStructureAnalysis;
+using AIStudio.Provider;
+using AIStudio.Settings;
+using AIStudio.Tools.Security;
+using AIStudio.Tools.Word;
+
+namespace AIStudio.Tools.DocumentTemplateFilling;
+
+/// <summary>
+/// Finds out what the places and parts of a Word template mean, once per template file.
+/// </summary>
+/// <remarks>
+/// The service reads the outline of the template, filters its texts for prompt injections, and takes the stored
+/// analysis of the file when it still fits. Otherwise the AI task analyzes the outline, and the service keeps
+/// the result, see DocumentTemplateAnalysisStore. It keeps nothing of a call itself, so one instance serves
+/// every export at once.
+/// </remarks>
+public sealed class DocumentTemplateStructureService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, DocumentStructureAnalysisOperation operation, PromptInjectionGuardService guardService, ILogger<DocumentTemplateStructureService> logger)
+{
+    /// <summary>
+    /// The providers which may analyze a template, besides the one of the AI task: the one which wrote the content
+    /// to export, then the app-wide default.
+    /// </summary>
+    /// <remarks>
+    /// The minimum confidence of the AI task applies to all of them, since templates of organizations may be
+    /// confidential themselves. The analysis sends nothing of the content, so the content restricts no provider.
+    /// </remarks>
+    /// <param name="authorProviderId">The ID of the provider which wrote the content to export; null or empty for none.</param>
+    /// <param name="settingsManager">The settings.</param>
+    /// <returns>The options.</returns>
+    public static AIOperationProviderOptions GetProviderOptions(string? authorProviderId, SettingsManager settingsManager) => new()
+    {
+        FallbackProviderIds = [authorProviderId, settingsManager.AppDefaultProviderId],
+        OwnMinimumConfidenceAppliesToFallbacks = true,
+    };
+
+    /// <summary>
+    /// Reads and analyzes a Word template, or takes the stored analysis of its file.
+    /// </summary>
+    /// <param name="templatePath">The path of the template.</param>
+    /// <param name="authorProviderId">The ID of the provider which wrote the content to export; null or empty for none.</param>
+    /// <param name="promptInjectionScope">The action of the export, which reports what the filter removed from the template.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The outline and the analysis, or why there is none.</returns>
+    public async Task<DocumentTemplateAnalysisResult> AnalyzeAsync(string templatePath, string? authorProviderId, PromptInjectionReportingScope promptInjectionScope, CancellationToken token)
+    {
+        string fileHash;
+        WordTemplateReading reading;
+        try
+        {
+            fileHash = await FileContentHash.ComputeAsync(templatePath, token);
+            reading = await WordDocumentFile.ReadOutlineAsync(templatePath, logger, token);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "The document template '{TemplatePath}' cannot be read for its analysis.", templatePath);
+            return DocumentTemplateAnalysisResult.Failed(DocumentTemplateAnalysisIssue.TEMPLATE_UNREADABLE);
+        }
+
+        var fingerprints = reading.Map.Fingerprints;
+        var outline = await this.FilterAsync(reading.Outline, templatePath, promptInjectionScope);
+        var dataDirectory = SettingsManager.DataDirectory;
+        if (!string.IsNullOrWhiteSpace(dataDirectory) && await DocumentTemplateAnalysisStore.TryLoadAsync(dataDirectory, fileHash, fingerprints, DateTimeOffset.UtcNow, logger, token) is { } stored)
+            return new(outline, stored, DocumentTemplateAnalysisIssue.NONE);
+
+        var request = new DocumentStructureAnalysisRequest(outline, ConfidenceLevel.NONE);
+        var choice = providerResolver.Resolve(operation, request, DocumentStructureAnalysisOperation.GetProviderSettings(settingsManager), GetProviderOptions(authorProviderId, settingsManager));
+        if (!choice.HasProvider)
+            return DocumentTemplateAnalysisResult.Failed(DocumentTemplateAnalysisIssue.NO_PROVIDER, outline);
+
+        var result = await operation.RunAsync(request, new AIOperationContext(choice.Provider), token);
+        if (!result.IsAnswered || result.Structure is null)
+            return DocumentTemplateAnalysisResult.Failed(DocumentTemplateAnalysisIssue.NO_USABLE_ANSWER, outline);
+
+        var now = DateTimeOffset.UtcNow;
+        var analysis = new DocumentTemplateAnalysis
+        {
+            Version = WordTemplateOutline.VERSION,
+            LastUsed = now,
+            Fingerprints = fingerprints.ToDictionary(StringComparer.Ordinal),
+            Structure = result.Structure,
+        };
+
+        if (!string.IsNullOrWhiteSpace(dataDirectory))
+        {
+            await DocumentTemplateAnalysisStore.SaveAsync(dataDirectory, fileHash, analysis, logger, token);
+            await DocumentTemplateAnalysisStore.RemoveUnusedAsync(dataDirectory, now, logger, token);
+        }
+
+        return new(outline, analysis, DocumentTemplateAnalysisIssue.NONE);
+    }
+
+    /// <summary>
+    /// Forgets the stored analysis of a Word template, so that the next export analyzes it again.
+    /// </summary>
+    /// <param name="templatePath">The path of the template.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>Whether there was an analysis to forget; false as well when the file cannot be read.</returns>
+    public async Task<bool> ForgetAsync(string templatePath, CancellationToken token)
+    {
+        if (SettingsManager.DataDirectory is not { Length: > 0 } dataDirectory)
+            return false;
+
+        try
+        {
+            return DocumentTemplateAnalysisStore.Forget(dataDirectory, await FileContentHash.ComputeAsync(templatePath, token));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(exception, "The analysis of the document template '{TemplatePath}' cannot be forgotten.", templatePath);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Filters the texts of an outline for prompt injections, in one request: they come from the template, which may
+    /// carry instructions of somebody else.
+    /// </summary>
+    /// <returns>The outline, changed in place.</returns>
+    private async Task<WordTemplateOutline> FilterAsync(WordTemplateOutline outline, string templatePath, PromptInjectionReportingScope promptInjectionScope)
+    {
+        var texts = new List<OutlineText>();
+        Add(outline.Language, text => outline.Language = text);
+        foreach (var slot in outline.Slots)
+        {
+            Add(slot.Style, text => slot.Style = text);
+            Add(slot.Sample, text => slot.Sample = text);
+            Add(slot.Name, text => slot.Name = text);
+            Add(slot.Hint, text => slot.Hint = text);
+            AddAll(slot.Choices);
+            AddAll(slot.Labels);
+        }
+
+        foreach (var block in outline.Blocks)
+        {
+            Add(block.Style, text => block.Style = text);
+            Add(block.Preview, text => block.Preview = text);
+        }
+
+        foreach (var section in outline.Sections)
+            AddAll(section.ColumnLabels);
+
+        var source = PromptInjectionSource.FileContent(templatePath);
+        var filtered = await guardService.SanitizeAsync(texts.Select(text => new PromptInjectionText(text.Text, source)).ToList(), promptInjectionScope);
+        for (var index = 0; index < texts.Count && index < filtered.Count; index++)
+            texts[index].Write(filtered[index]);
+
+        return outline;
+
+        void Add(string? text, Action<string> write)
+        {
+            if (!string.IsNullOrWhiteSpace(text))
+                texts.Add(new OutlineText(text, write));
+        }
+
+        void AddAll(List<string>? list)
+        {
+            for (var index = 0; list is not null && index < list.Count; index++)
+            {
+                var position = index;
+                Add(list[position], text => list[position] = text);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A text of an outline, and how to put its filtered form back.
+    /// </summary>
+    private sealed record OutlineText(string Text, Action<string> Write);
+}

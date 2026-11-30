@@ -1,5 +1,7 @@
 using AIStudio.Dialogs;
 using AIStudio.Settings;
+using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -21,6 +23,9 @@ public partial class DocumentTemplateManagement : MSGComponentBase
 
     [Inject]
     private RustService RustService { get; init; } = null!;
+
+    [Inject]
+    private DocumentTemplateStructureService StructureService { get; init; } = null!;
 
     /// <summary>
     /// The IDs of the document templates whose file cannot be found.
@@ -129,6 +134,24 @@ public partial class DocumentTemplateManagement : MSGComponentBase
         var luaCode = documentTemplate.ExportAsConfigurationSection();
         if (!string.IsNullOrWhiteSpace(luaCode))
             await this.RustService.CopyText2Clipboard(luaCode);
+    }
+
+    /// <summary>
+    /// Whether an export fills the template, so that a model analyzes it.
+    /// </summary>
+    private static bool IsAnalyzed(DocumentTemplate documentTemplate) => documentTemplate.Serves(FileTypes.MS_WORD_TEMPLATE);
+
+    /// <summary>
+    /// Forgets what a model found out about a Word template, e.g., after a model with a better analysis became available.
+    /// </summary>
+    private async Task AnalyzeAgain(DocumentTemplate documentTemplate)
+    {
+        var isForgotten = await this.StructureService.ForgetAsync(documentTemplate.FilePath, CancellationToken.None);
+        var message = isForgotten
+            ? string.Format(T("AI Studio analyzes the template '{0}' again at the next export into it."), documentTemplate.Name)
+            : string.Format(T("AI Studio has not analyzed the template '{0}' yet. It does so at the first export into it."), documentTemplate.Name);
+
+        await this.MessageBus.SendInfo(new(AppIcons.DOCUMENT_STRUCTURE_ANALYSIS, message));
     }
 
     private async Task DeleteDocumentTemplate(DocumentTemplate documentTemplate)

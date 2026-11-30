@@ -1,0 +1,25 @@
+using AIStudio.Tools.Word;
+
+namespace AIStudio.Tools.DocumentTemplateFilling;
+
+/// <summary>
+/// What an export learns about a Word template before it fills it.
+/// </summary>
+/// <param name="Outline">The outline of the template, with its texts filtered for prompt injections; null when the template cannot be read.</param>
+/// <param name="Analysis">What the places and parts of the template mean; null when the template could not be analyzed.</param>
+/// <param name="Issue">Why the template could not be analyzed; NONE when it is.</param>
+public sealed record DocumentTemplateAnalysisResult(WordTemplateOutline? Outline, DocumentTemplateAnalysis? Analysis, DocumentTemplateAnalysisIssue Issue)
+{
+    /// <summary>
+    /// Whether the template is analyzed, so that an export can fill it.
+    /// </summary>
+    public bool IsAnalyzed => this.Issue is DocumentTemplateAnalysisIssue.NONE && this.Outline is not null && this.Analysis is not null;
+
+    /// <summary>
+    /// A template which could not be analyzed.
+    /// </summary>
+    /// <param name="issue">Why.</param>
+    /// <param name="outline">The outline, when the template could be read.</param>
+    /// <returns>The result.</returns>
+    public static DocumentTemplateAnalysisResult Failed(DocumentTemplateAnalysisIssue issue, WordTemplateOutline? outline = null) => new(outline, null, issue);
+}

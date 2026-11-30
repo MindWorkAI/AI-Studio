@@ -3,6 +3,8 @@ using System.Collections.ObjectModel;
 using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.OpenXml;
 
+using DocumentFormat.OpenXml.Packaging;
+
 namespace AIStudio.Tools.Word;
 
 /// <summary>
@@ -72,6 +74,35 @@ internal static class WordDocumentFile
 
         await document.WriteIntoAsync(targetPath, token);
         return true;
+    }
+
+    /// <summary>
+    /// Reads the outline of a Word template: the places an export may fill, the blocks of its body, and its sections.
+    /// </summary>
+    /// <remarks>
+    /// Like the writer, the reader works on a PackageSkeleton of the template, which holds only its XML, and changes
+    /// nothing. The document is closed when the method returns, so of the map, only the fingerprints are of use.
+    /// </remarks>
+    /// <param name="templatePath">The path of the template.</param>
+    /// <param name="logger">The logger.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The outline, and the map of the closed document.</returns>
+    /// <exception cref="DocumentTooLargeException">When the XML of the template takes more memory than this computer can spare.</exception>
+    public static async Task<WordTemplateReading> ReadOutlineAsync(string templatePath, ILogger logger, CancellationToken token)
+    {
+        // The Open XML SDK works synchronously, so it runs off the thread of the UI:
+        using var skeleton = await Task.Run(() =>
+        {
+            PackageSkeleton.RefuseTooLargeXml(templatePath, MaxTemplateXmlSize);
+            return PackageSkeleton.Create(templatePath, ".docx", logger, token);
+        }, token);
+
+        return await Task.Run(() =>
+        {
+            using var skeletonFile = skeleton.OpenForEditing();
+            using var document = WordprocessingDocument.Open(skeletonFile, true, new OpenSettings { AutoSave = false });
+            return WordTemplateOutlineReader.Read(document);
+        }, token);
     }
 
     /// <summary>

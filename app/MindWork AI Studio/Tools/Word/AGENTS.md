@@ -164,6 +164,13 @@ it, while the model only says what the places mean and what goes into them. The 
   take the content;
 - the sections, with the widths of their columns and the labels above them.
 
+What the slots and blocks mean, an AI task finds out: `DocumentStructureAnalysisOperation` in
+`AIOperations/DocumentStructureAnalysis/`. `DocumentTemplateStructureService` in `Tools/DocumentTemplateFilling/`
+reads the outline through `WordDocumentFile.ReadOutlineAsync`, filters its texts for prompt injections, and runs
+the task once per template file. `DocumentTemplateAnalysisStore` keeps the result in the data folder, named after
+the SHA-256 of the file, until nobody used it for 90 days; "Analyze again" in the list of the document templates
+forgets it.
+
 Rules which are easy to break:
 
 - **The same file gives the same IDs.** The reader walks the body first, then the headers and footers in

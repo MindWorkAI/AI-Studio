@@ -10,6 +10,7 @@ using AIStudio.Settings.DataModel.PreviousModels;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.DataBackup;
+using AIStudio.Tools.DocumentTemplateFilling;
 
 namespace AIStudio.Tests.Serialization;
 
@@ -81,6 +82,9 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(ModelComparisonPreset), ModelComparisonJson.PERSISTENCE));
         yield return Case(new(typeof(ModelComparisonRecord), ModelComparisonJson.PERSISTENCE));
         yield return Case(new(typeof(ModelComparisonSeries), ModelComparisonJson.PERSISTENCE));
+
+        // The analyses of Word templates, which an export fills:
+        yield return Case(new(typeof(DocumentTemplateAnalysis), DocumentTemplateAnalysisStore.OPTIONS));
     }
 
     private static TestCaseData Case(JsonTestRoot root, string? purpose = null)
