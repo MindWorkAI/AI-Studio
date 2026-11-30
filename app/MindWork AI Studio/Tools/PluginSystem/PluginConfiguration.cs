@@ -232,7 +232,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         settingsTable = FormerSettingNames.Resolve(settingsTable, this.Name, !dryRun);
 
         // Compatibility shim, remove after 2027-05-31, see FormerSlideTemplatePath. Everything below reads the
-        // template of the Slide Assistant as the ID of a format template only:
+        // template of the Slide Assistant as the ID of a document template only:
         FormerSlideTemplatePath.Resolve(ref mainTable, ref settingsTable, this.Id, this.Name, this.PluginPath, !dryRun);
 
         if (!TryValidateMinimumProviderConfidenceConfiguration(settingsTable, out message))
@@ -309,8 +309,8 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // Config: allow the user to import document analysis policies?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.AllowUserToImportDocumentAnalysisPolicy, this.Id, settingsTable, dryRun);
 
-        // Config: allow the user to import format templates?
-        ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.AllowUserToImportFormatTemplate, this.Id, settingsTable, dryRun);
+        // Config: allow the user to import document templates?
+        ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.AllowUserToImportDocumentTemplate, this.Id, settingsTable, dryRun);
 
         // Config: allow the user to import plugin archives?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.AllowUserToImportPlugins, this.Id, settingsTable, dryRun);
@@ -503,7 +503,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
 
         // Config: Slide Assistant template and defaults?
         ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
-        ManagedConfiguration.TryProcessEditableDefaultId(x => x.SlideBuilder, x => x.PreselectedFormatTemplate, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessEditableDefaultId(x => x.SlideBuilder, x => x.PreselectedDocumentTemplate, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedFooterText, this.Id, settingsTable, dryRun);
 
         var maxBulletPointsIsValid = ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedMaxBulletPointsPerSlide, this.Id, settingsTable, dryRun, validator: DataSlideBuilder.IsValidMaxBulletPointsPerSlide);
@@ -538,7 +538,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         if (!resultFileFormatIsValid && settingsTable.TryGetValue("DataBatchProcessing.ResultFileFormat", out _))
             LOG.LogWarning("The Batch Processing result file format configured by plugin {ConfigPluginId} must be one of {ResultFileFormats}.", this.Id, string.Join(", ", FileExportFormat.AnswerFormats));
 
-        ManagedConfiguration.TryProcessEditableDefaultId(x => x.BatchProcessing, x => x.ResultFormatTemplate, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessEditableDefaultId(x => x.BatchProcessing, x => x.ResultDocumentTemplate, this.Id, settingsTable, dryRun);
 
         ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.CsvFileName, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.ResultColumnHeader, this.Id, settingsTable, dryRun);

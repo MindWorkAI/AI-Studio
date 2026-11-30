@@ -11,7 +11,7 @@ namespace AIStudio.Components;
 /// </summary>
 /// <remarks>
 /// A format which takes templates opens a menu of its own: it leads to the management of the templates, exports
-/// without a template, and lists the format templates of its kind. The entries follow changes of the templates by
+/// without a template, and lists the document templates of its kind. The entries follow changes of the templates by
 /// themselves, so the place which shows the menu needs to know nothing about them.
 /// </remarks>
 public partial class DocumentFormatMenuItems : MSGComponentBase
@@ -48,9 +48,9 @@ public partial class DocumentFormatMenuItems : MSGComponentBase
 
     #endregion
 
-    private IEnumerable<FormatTemplate> FormatTemplatesFor(FileExportFormat format) => format.FormatTemplateFilter is { } kind ? this.SettingsManager.ConfigurationData.FormatTemplates.Serving(kind) : [];
+    private IEnumerable<DocumentTemplate> DocumentTemplatesFor(FileExportFormat format) => format.DocumentTemplateFilter is { } kind ? this.SettingsManager.ConfigurationData.DocumentTemplates.Serving(kind) : [];
 
-    private Task Export(FileExportFormat format, FormatTemplate? formatTemplate = null) => this.OnExport.InvokeAsync(new(format, formatTemplate));
+    private Task Export(FileExportFormat format, DocumentTemplate? documentTemplate = null) => this.OnExport.InvokeAsync(new(format, documentTemplate));
 
-    private Task ManageFormatTemplates() => SettingsDialogFormatTemplates.ShowAsync(this.DialogService);
+    private Task ManageDocumentTemplates() => SettingsDialogDocumentTemplates.ShowAsync(this.DialogService);
 }

@@ -7,39 +7,39 @@ using Microsoft.AspNetCore.Components;
 namespace AIStudio.Components;
 
 /// <summary>
-/// Chooses one of the format templates of a kind, e.g., the PowerPoint template of the Slide
+/// Chooses one of the document templates of a kind, e.g., the PowerPoint template of the Slide
 /// Assistant, and leads to their management.
 /// </summary>
 /// <remarks>
-/// The choice is the ID of the template, see ConfigurationSelectDataFactory.GetFormatTemplatesData,
+/// The choice is the ID of the template, see ConfigurationSelectDataFactory.GetDocumentTemplatesData,
 /// which the settings of an assistant share. An ID which names no template of the kind shows as no
 /// template, but stays the choice until the user picks another one: a choice which an organization locked
 /// may name a template which comes back, e.g., once its configuration is complete again. The export menu of
 /// an answer lists the Word templates itself, as entries of a menu, with the same helpers, see
-/// FormatTemplateExtensions.
+/// DocumentTemplateExtensions.
 /// </remarks>
-public partial class FormatTemplateSelection : MSGComponentBase
+public partial class DocumentTemplateSelection : MSGComponentBase
 {
     /// <summary>
     /// The ID of the chosen template; empty for no template.
     /// </summary>
     [Parameter]
-    public string FormatTemplateId { get; set; } = string.Empty;
+    public string DocumentTemplateId { get; set; } = string.Empty;
 
     [Parameter]
-    public EventCallback<string> FormatTemplateIdChanged { get; set; }
+    public EventCallback<string> DocumentTemplateIdChanged { get; set; }
 
     /// <summary>
-    /// The kind of template to choose from, one of the children of FileTypes.FORMAT_TEMPLATE.
+    /// The kind of template to choose from, one of the children of FileTypes.DOCUMENT_TEMPLATE.
     /// </summary>
     [Parameter]
-    public FileTypeFilter Kind { get; set; } = FileTypes.FORMAT_TEMPLATE;
+    public FileTypeFilter Kind { get; set; } = FileTypes.DOCUMENT_TEMPLATE;
 
     [Parameter]
     public string Label { get; set; } = string.Empty;
 
     [Parameter]
-    public string Icon { get; set; } = AppIcons.FORMAT_TEMPLATE;
+    public string Icon { get; set; } = AppIcons.DOCUMENT_TEMPLATE;
 
     /// <summary>
     /// Checks the choice; it gets the ID of the chosen template.
@@ -62,7 +62,7 @@ public partial class FormatTemplateSelection : MSGComponentBase
     /// <summary>
     /// The entry the select shows: no template for an ID which names no template of the kind.
     /// </summary>
-    private string ShownFormatTemplateId => this.options.Where(option => string.Equals(option.Value, this.FormatTemplateId, StringComparison.OrdinalIgnoreCase)).Select(option => option.Value).FirstOrDefault() ?? string.Empty;
+    private string ShownDocumentTemplateId => this.options.Where(option => string.Equals(option.Value, this.DocumentTemplateId, StringComparison.OrdinalIgnoreCase)).Select(option => option.Value).FirstOrDefault() ?? string.Empty;
 
     #region Overrides of ComponentBase
 
@@ -96,29 +96,29 @@ public partial class FormatTemplateSelection : MSGComponentBase
 
     #endregion
 
-    private void BuildOptions() => this.options = ConfigurationSelectDataFactory.GetFormatTemplatesData(this.SettingsManager.ConfigurationData.FormatTemplates, this.Kind).ToList();
+    private void BuildOptions() => this.options = ConfigurationSelectDataFactory.GetDocumentTemplatesData(this.SettingsManager.ConfigurationData.DocumentTemplates, this.Kind).ToList();
 
-    private async Task SelectionChanged(string? formatTemplateId)
+    private async Task SelectionChanged(string? documentTemplateId)
     {
         // A choice locked by the organization stays as it is:
         if (this.Disabled)
             return;
 
-        this.FormatTemplateId = formatTemplateId ?? string.Empty;
-        await this.FormatTemplateIdChanged.InvokeAsync(this.FormatTemplateId);
+        this.DocumentTemplateId = documentTemplateId ?? string.Empty;
+        await this.DocumentTemplateIdChanged.InvokeAsync(this.DocumentTemplateId);
     }
 
-    private string? ValidateChoice(string _) => this.Validation(this.FormatTemplateId);
+    private string? ValidateChoice(string _) => this.Validation(this.DocumentTemplateId);
 
-    private string NameOf(string? formatTemplateId) => this.options.Where(option => string.Equals(option.Value, formatTemplateId ?? string.Empty, StringComparison.OrdinalIgnoreCase)).Select(option => option.Name).FirstOrDefault() ?? string.Empty;
+    private string NameOf(string? documentTemplateId) => this.options.Where(option => string.Equals(option.Value, documentTemplateId ?? string.Empty, StringComparison.OrdinalIgnoreCase)).Select(option => option.Name).FirstOrDefault() ?? string.Empty;
 
-    private string IconOf(string formatTemplateId)
+    private string IconOf(string documentTemplateId)
     {
-        if (string.IsNullOrWhiteSpace(formatTemplateId))
+        if (string.IsNullOrWhiteSpace(documentTemplateId))
             return AppIcons.NO_TEMPLATE;
 
-        return this.SettingsManager.ConfigurationData.FormatTemplates.FindServing(this.Kind, formatTemplateId)?.Icon ?? AppIcons.FORMAT_TEMPLATE;
+        return this.SettingsManager.ConfigurationData.DocumentTemplates.FindServing(this.Kind, documentTemplateId)?.Icon ?? AppIcons.DOCUMENT_TEMPLATE;
     }
 
-    private Task OpenSettingsDialog() => SettingsDialogFormatTemplates.ShowAsync(this.DialogService);
+    private Task OpenSettingsDialog() => SettingsDialogDocumentTemplates.ShowAsync(this.DialogService);
 }

@@ -22,7 +22,7 @@ public partial class AssistantBatchProcessing
     private string? ValidateFilePatterns(string patterns) => FileNamePatterns.Validate(patterns);
 
     /// <summary>
-    /// Checks that the chosen template is one of the format templates of the format of the result files.
+    /// Checks that the chosen template is one of the document templates of the format of the result files.
     /// </summary>
     /// <remarks>
     /// An ID which names no such template, e.g., of a template deleted meanwhile, does not silently let Pandoc
@@ -30,9 +30,9 @@ public partial class AssistantBatchProcessing
     /// CanWriteIntoResultFilesTemplateAsync: a template on a network share which is not connected can take a
     /// while to answer, and the form validates with every change.
     /// </remarks>
-    private string? ValidateResultFormatTemplate(string formatTemplateId)
+    private string? ValidateResultDocumentTemplate(string documentTemplateId)
     {
-        if (string.IsNullOrWhiteSpace(formatTemplateId) || this.resultFileFormat.FormatTemplateFilter is not { } kind || this.ResultFormatTemplate is not null)
+        if (string.IsNullOrWhiteSpace(documentTemplateId) || this.resultFileFormat.DocumentTemplateFilter is not { } kind || this.ResultDocumentTemplate is not null)
             return null;
 
         return string.Format(TA("Please choose a template of this format ({0})."), string.Join(", ", kind.FilterExtensions.Select(extension => $".{extension}")));

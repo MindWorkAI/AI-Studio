@@ -28,7 +28,7 @@
                 UserAttributes="@SPELLCHECK_ATTRIBUTES"
             />
 
-            <SelectFile @bind-File="@this.DataFilePath" Label="@T("Template file")" FileDialogTitle="@T("Select a format template")" Filter="@([FileTypes.FORMAT_TEMPLATE])" Validation="@this.ValidateFilePath" Disabled="@this.IsReadOnly" EnableDragDrop="true" CatchAllDocuments="true" />
+            <SelectFile @bind-File="@this.DataFilePath" Label="@T("Template file")" FileDialogTitle="@T("Select a format template")" Filter="@([FileTypes.DOCUMENT_TEMPLATE])" Validation="@this.ValidateFilePath" Disabled="@this.IsReadOnly" EnableDragDrop="true" CatchAllDocuments="true" />
         </MudForm>
         <Issues IssuesData="@this.dataIssues"/>
     </DialogContent>

@@ -14,19 +14,19 @@ namespace AIStudio.Tests.Settings;
 /// assistant through a configuration plugin.
 /// </summary>
 /// <remarks>
-/// The plugin runs for real, because only PluginConfiguration stores the format templates of a plugin and
+/// The plugin runs for real, because only PluginConfiguration stores the document templates of a plugin and
 /// resolves their paths relative to the plugin directory. The settings are reached through
 /// Program.SERVICE_PROVIDER, as in the app, and the managed state of a setting is static, which is why this
 /// fixture does not run alongside others.
 /// </remarks>
 [TestFixture]
 [NonParallelizable]
-public sealed class BatchProcessingResultFormatTemplateTests
+public sealed class BatchProcessingResultDocumentTemplateTests
 {
     private static readonly Guid PLUGIN_ID = Guid.Parse("5c1e7a93-0d4b-4f62-a8e5-3b9d2f6c1a07");
 
     /// <summary>
-    /// The ID of the format template the plugin ships.
+    /// The ID of the document template the plugin ships.
     /// </summary>
     private const string PLUGIN_TEMPLATE_ID = "8f3b2c1d-6e4a-4b7f-9c2d-1a0e5f7b3c9d";
 
@@ -55,7 +55,7 @@ public sealed class BatchProcessingResultFormatTemplateTests
 
         // Creating the settings data registers every managed setting:
         this.settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, this.rustService);
-        this.settingsManager.ConfigurationData.BatchProcessing.ResultFormatTemplate = USER_TEMPLATE_ID;
+        this.settingsManager.ConfigurationData.BatchProcessing.ResultDocumentTemplate = USER_TEMPLATE_ID;
 
         this.previousServiceProvider = Program.SERVICE_PROVIDER;
         this.serviceProvider = new ServiceCollection().AddSingleton(this.settingsManager).AddSingleton(this.rustService).BuildServiceProvider();
@@ -75,20 +75,20 @@ public sealed class BatchProcessingResultFormatTemplateTests
     }
 
     [Test]
-    public async Task AFormatTemplateOfThePluginIsPresetByItsId()
+    public async Task ADocumentTemplateOfThePluginIsPresetByItsId()
     {
         using var plugin = await this.RunPluginAsync(PLUGIN_TEMPLATE_ID);
 
-        var chosenTemplate = this.settingsManager.ConfigurationData.FormatTemplates.FindServing(FileTypes.MS_WORD_TEMPLATE, this.ResultFormatTemplate);
+        var chosenTemplate = this.settingsManager.ConfigurationData.DocumentTemplates.FindServing(FileTypes.MS_WORD_TEMPLATE, this.ResultDocumentTemplate);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(this.ResultFormatTemplate, Is.EqualTo(PLUGIN_TEMPLATE_ID));
+            Assert.That(this.ResultDocumentTemplate, Is.EqualTo(PLUGIN_TEMPLATE_ID));
             Assert.That(chosenTemplate?.FilePath, Is.EqualTo(Path.Combine(Path.GetFullPath(this.pluginDirectory), "templates", "Report.dotx")), "The ID leads to the file the plugin ships.");
         }
     }
 
     /// <summary>
-    /// Users choose among format templates freely, so a plugin only presets the template.
+    /// Users choose among document templates freely, so a plugin only presets the template.
     /// </summary>
     [TestCase(false)]
     [TestCase(true)]
@@ -96,31 +96,31 @@ public sealed class BatchProcessingResultFormatTemplateTests
     {
         using var plugin = await this.RunPluginAsync(PLUGIN_TEMPLATE_ID, allowUserOverride);
 
-        ManagedConfiguration.TryGet(x => x.BatchProcessing, x => x.ResultFormatTemplate, out var configMeta);
+        ManagedConfiguration.TryGet(x => x.BatchProcessing, x => x.ResultDocumentTemplate, out var configMeta);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(this.ResultFormatTemplate, Is.EqualTo(PLUGIN_TEMPLATE_ID));
+            Assert.That(this.ResultDocumentTemplate, Is.EqualTo(PLUGIN_TEMPLATE_ID));
             Assert.That(configMeta.IsLocked, Is.False);
             Assert.That(configMeta.ManagedMode, Is.EqualTo(ManagedConfigurationMode.EDITABLE_DEFAULT));
             Assert.That(configMeta.EditableDefaultByConfigPluginId, Is.EqualTo(PLUGIN_ID));
         }
     }
 
-    [TestCase("templates/Report.dotx", Description = "A path is no ID, even when it names the file of a format template.")]
-    [TestCase("Report", Description = "Neither is the name of a format template.")]
+    [TestCase("templates/Report.dotx", Description = "A path is no ID, even when it names the file of a document template.")]
+    [TestCase("Report", Description = "Neither is the name of a document template.")]
     public async Task AValueWhichIsNoIdLeavesTheChoiceOfTheUser(string configuredValue)
     {
         using var plugin = await this.RunPluginAsync(configuredValue);
 
-        ManagedConfiguration.TryGet(x => x.BatchProcessing, x => x.ResultFormatTemplate, out var configMeta);
+        ManagedConfiguration.TryGet(x => x.BatchProcessing, x => x.ResultDocumentTemplate, out var configMeta);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(this.ResultFormatTemplate, Is.EqualTo(USER_TEMPLATE_ID));
+            Assert.That(this.ResultDocumentTemplate, Is.EqualTo(USER_TEMPLATE_ID));
             Assert.That(configMeta.EditableDefaultByConfigPluginId, Is.EqualTo(Guid.Empty), "A value which is no ID presets nothing.");
         }
     }
 
-    private string ResultFormatTemplate => this.settingsManager.ConfigurationData.BatchProcessing.ResultFormatTemplate;
+    private string ResultDocumentTemplate => this.settingsManager.ConfigurationData.BatchProcessing.ResultDocumentTemplate;
 
     /// <summary>
     /// Starts a configuration plugin from the plugin directory of the test, which ships a Word template and
@@ -145,15 +145,15 @@ public sealed class BatchProcessingResultFormatTemplateTests
             IS_MAINTAINED = true
             DEPRECATION_MESSAGE = ""
             CONFIG = {}
-            CONFIG["FORMAT_TEMPLATES"] = {}
-            CONFIG["FORMAT_TEMPLATES"][1] = {
+            CONFIG["DOCUMENT_TEMPLATES"] = {}
+            CONFIG["DOCUMENT_TEMPLATES"][1] = {
                 ["Id"] = "{{PLUGIN_TEMPLATE_ID}}",
                 ["Name"] = "Report",
                 ["FilePath"] = "templates/Report.dotx",
             }
             CONFIG["SETTINGS"] = {}
-            CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplate"] = "{{configuredValue}}"
-            CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplate.AllowUserOverride"] = {{(allowUserOverride ? "true" : "false")}}
+            CONFIG["SETTINGS"]["DataBatchProcessing.ResultDocumentTemplate"] = "{{configuredValue}}"
+            CONFIG["SETTINGS"]["DataBatchProcessing.ResultDocumentTemplate.AllowUserOverride"] = {{(allowUserOverride ? "true" : "false")}}
             """;
 
         var plugin = await PluginFactory.Load(this.pluginDirectory, code);

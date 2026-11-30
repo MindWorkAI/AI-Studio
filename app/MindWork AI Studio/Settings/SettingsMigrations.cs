@@ -364,7 +364,7 @@ public static class SettingsMigrations
         // The background agents became AI tasks, so their settings no longer speak of agents: the data
         // source selection and the retrieval context validation got new classes, and every AI task
         // calls its options and its provider like the assistants do. The managed settings follow.
-        // The Slide Assistant chooses its template among the format templates, by their IDs, instead
+        // The Slide Assistant chooses its template among the document templates, by their IDs, instead
         // of by the path of a file.
         //
 
@@ -372,10 +372,10 @@ public static class SettingsMigrations
         var managedEditableDefaults = RenameManagedSettingsV6ToV7(previousConfig.ManagedEditableDefaults);
         var managedLockedConfigurations = RenameManagedSettingsV6ToV7(previousConfig.ManagedLockedConfigurations);
         var managedUserValueSnapshots = RenameManagedSettingsV6ToV7(previousConfig.ManagedUserValueSnapshots);
-        // Version V6 knew no format templates, so the templates of the Slide Assistant are the first ones:
-        List<FormatTemplate> formatTemplates = [];
-        uint nextFormatTemplateNum = 1;
-        var slideTemplate = MigrateSlideTemplateV6ToV7(previousConfig.SlideBuilder.TemplatePath, formatTemplates, ref nextFormatTemplateNum, managedLockedConfigurations, managedEditableDefaults, managedUserValueSnapshots);
+        // Version V6 knew no document templates, so the templates of the Slide Assistant are the first ones:
+        List<DocumentTemplate> documentTemplates = [];
+        uint nextDocumentTemplateNum = 1;
+        var slideTemplate = MigrateSlideTemplateV6ToV7(previousConfig.SlideBuilder.TemplatePath, documentTemplates, ref nextDocumentTemplateNum, managedLockedConfigurations, managedEditableDefaults, managedUserValueSnapshots);
 
         return new()
         {
@@ -390,7 +390,7 @@ public static class SettingsMigrations
             MailboxSettings = previousConfig.MailboxSettings,
             Profiles = previousConfig.Profiles,
             ChatTemplates = previousConfig.ChatTemplates,
-            FormatTemplates = formatTemplates,
+            DocumentTemplates = documentTemplates,
             EnabledPlugins = previousConfig.EnabledPlugins,
             ManagedEditableDefaults = managedEditableDefaults,
             ManagedLockedConfigurations = managedLockedConfigurations,
@@ -404,7 +404,7 @@ public static class SettingsMigrations
             NextDataSourceNum = previousConfig.NextDataSourceNum,
             NextProfileNum = previousConfig.NextProfileNum,
             NextChatTemplateNum = previousConfig.NextChatTemplateNum,
-            NextFormatTemplateNum = nextFormatTemplateNum,
+            NextDocumentTemplateNum = nextDocumentTemplateNum,
             NextDocumentAnalysisPolicyNum = previousConfig.NextDocumentAnalysisPolicyNum,
             App = previousConfig.App,
             Chat = previousConfig.Chat,
@@ -492,7 +492,7 @@ public static class SettingsMigrations
             EMail = previousConfig.EMail,
             SlideBuilder = new(x => x.SlideBuilder)
             {
-                PreselectedFormatTemplate = slideTemplate,
+                PreselectedDocumentTemplate = slideTemplate,
                 PreselectedFooterText = previousConfig.SlideBuilder.PreselectedFooterText,
                 PreselectedMaxBulletPointsPerSlide = previousConfig.SlideBuilder.PreselectedMaxBulletPointsPerSlide,
                 PreselectedKeepEmptyPicturePlaceholders = previousConfig.SlideBuilder.PreselectedKeepEmptyPicturePlaceholders,
@@ -553,30 +553,30 @@ public static class SettingsMigrations
     /// <summary>
     /// The name of the managed setting which holds the ID of the template of the Slide Assistant since version V7.
     /// </summary>
-    internal const string SLIDE_TEMPLATE_SETTING_NAME = "DataSlideBuilder.PreselectedFormatTemplate";
+    internal const string SLIDE_TEMPLATE_SETTING_NAME = "DataSlideBuilder.PreselectedDocumentTemplate";
 
     /// <summary>
-    /// Turns the path of the template of the Slide Assistant into the ID of a format template.
+    /// Turns the path of the template of the Slide Assistant into the ID of a document template.
     /// </summary>
     /// <remarks>
-    /// A template the user chose becomes a format template of their own. A value which a configuration plugin
+    /// A template the user chose becomes a document template of their own. A value which a configuration plugin
     /// set goes back to that plugin, which sets it anew when it starts. Since version V7, a plugin only presets
     /// the template, so a lock goes away, and the plugin applies its template as a default once more, just like
     /// a default the user left as it was. A default the user changed keeps its state with the former value,
     /// which no ID equals, so that the plugin leaves the choice of the user alone. The value the user had
-    /// before a plugin took the setting over becomes a format template of their own, too.
+    /// before a plugin took the setting over becomes a document template of their own, too.
     /// </remarks>
     /// <param name="templatePath">The path of the template as version V6 stored it; empty for none.</param>
-    /// <param name="formatTemplates">The format templates, which get the templates of the user.</param>
-    /// <param name="nextFormatTemplateNum">The number of the next format template.</param>
+    /// <param name="documentTemplates">The document templates, which get the templates of the user.</param>
+    /// <param name="nextDocumentTemplateNum">The number of the next document template.</param>
     /// <param name="managedLockedConfigurations">The locks of the managed settings, by their names since version V7.</param>
     /// <param name="managedEditableDefaults">The defaults of the managed settings, by their names since version V7.</param>
     /// <param name="managedUserValueSnapshots">The values of the user before a plugin took a setting over, by their names since version V7.</param>
-    /// <returns>The ID of the format template; empty for none.</returns>
-    private static string MigrateSlideTemplateV6ToV7(string templatePath, List<FormatTemplate> formatTemplates, ref uint nextFormatTemplateNum, Dictionary<string, Guid> managedLockedConfigurations, Dictionary<string, ManagedEditableDefaultState> managedEditableDefaults, Dictionary<string, string> managedUserValueSnapshots)
+    /// <returns>The ID of the document template; empty for none.</returns>
+    private static string MigrateSlideTemplateV6ToV7(string templatePath, List<DocumentTemplate> documentTemplates, ref uint nextDocumentTemplateNum, Dictionary<string, Guid> managedLockedConfigurations, Dictionary<string, ManagedEditableDefaultState> managedEditableDefaults, Dictionary<string, string> managedUserValueSnapshots)
     {
         if (managedUserValueSnapshots.Remove(FORMER_SLIDE_TEMPLATE_SETTING_NAME, out var snapshot))
-            managedUserValueSnapshots[SLIDE_TEMPLATE_SETTING_NAME] = JsonSerializer.Serialize(OwnFormatTemplateOf(PathOfSnapshot(snapshot), formatTemplates, ref nextFormatTemplateNum), SettingsManager.JSON_OPTIONS);
+            managedUserValueSnapshots[SLIDE_TEMPLATE_SETTING_NAME] = JsonSerializer.Serialize(OwnDocumentTemplateOf(PathOfSnapshot(snapshot), documentTemplates, ref nextDocumentTemplateNum), SettingsManager.JSON_OPTIONS);
 
         if (managedLockedConfigurations.Remove(FORMER_SLIDE_TEMPLATE_SETTING_NAME))
             return string.Empty;
@@ -589,7 +589,7 @@ public static class SettingsMigrations
             managedEditableDefaults[SLIDE_TEMPLATE_SETTING_NAME] = editableDefault;
         }
 
-        return OwnFormatTemplateOf(templatePath, formatTemplates, ref nextFormatTemplateNum);
+        return OwnDocumentTemplateOf(templatePath, documentTemplates, ref nextDocumentTemplateNum);
     }
 
     /// <summary>
@@ -610,25 +610,25 @@ public static class SettingsMigrations
     }
 
     /// <summary>
-    /// Finds the format template of the user for a file, or adds one named after the file.
+    /// Finds the document template of the user for a file, or adds one named after the file.
     /// </summary>
     /// <param name="path">The path of the file; empty for none.</param>
-    /// <param name="formatTemplates">The format templates.</param>
-    /// <param name="nextFormatTemplateNum">The number of the next format template.</param>
-    /// <returns>The ID of the format template; empty for no file.</returns>
-    private static string OwnFormatTemplateOf(string path, List<FormatTemplate> formatTemplates, ref uint nextFormatTemplateNum)
+    /// <param name="documentTemplates">The document templates.</param>
+    /// <param name="nextDocumentTemplateNum">The number of the next document template.</param>
+    /// <returns>The ID of the document template; empty for no file.</returns>
+    private static string OwnDocumentTemplateOf(string path, List<DocumentTemplate> documentTemplates, ref uint nextDocumentTemplateNum)
     {
         if (string.IsNullOrWhiteSpace(path))
             return string.Empty;
 
-        var formatTemplate = formatTemplates.FirstOrDefault(candidate => !candidate.IsEnterpriseConfiguration && FilePathComparer.INSTANCE.Equals(candidate.FilePath, path));
-        if (formatTemplate is null)
+        var documentTemplate = documentTemplates.FirstOrDefault(candidate => !candidate.IsEnterpriseConfiguration && FilePathComparer.INSTANCE.Equals(candidate.FilePath, path));
+        if (documentTemplate is null)
         {
             var name = Path.GetFileNameWithoutExtension(path);
-            formatTemplate = new FormatTemplate(nextFormatTemplateNum++, FormatTemplateIds.OfFormerSlideTemplate(path), string.IsNullOrWhiteSpace(name) ? Path.GetFileName(path) : name, path);
-            formatTemplates.Add(formatTemplate);
+            documentTemplate = new DocumentTemplate(nextDocumentTemplateNum++, DocumentTemplateIds.OfFormerSlideTemplate(path), string.IsNullOrWhiteSpace(name) ? Path.GetFileName(path) : name, path);
+            documentTemplates.Add(documentTemplate);
         }
 
-        return formatTemplate.Id;
+        return documentTemplate.Id;
     }
 }

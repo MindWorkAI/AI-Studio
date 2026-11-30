@@ -380,15 +380,15 @@ public partial class BflResults : MSGComponentBase
     /// <param name="kind">The kind of result.</param>
     /// <param name="confirmed">The confirmed version.</param>
     /// <param name="format">The format of the file.</param>
-    /// <param name="formatTemplate">The template to export into; null to write the document without one.</param>
-    private async Task ExportAsync(BflResultKind kind, BflResultVersion confirmed, FileExportFormat format, FormatTemplate? formatTemplate = null)
+    /// <param name="documentTemplate">The template to export into; null to write the document without one.</param>
+    private async Task ExportAsync(BflResultKind kind, BflResultVersion confirmed, FileExportFormat format, DocumentTemplate? documentTemplate = null)
     {
         var fileName = $"{this.ProjectName} - {kind.Title}";
         this.saving.Add(kind);
         try
         {
             if (format.UsesPandoc)
-                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, this.DisclosureService, kind.Title, format, new ContentText { Text = this.Shown(kind, confirmed.Text) }, fileName, formatTemplate);
+                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, this.DisclosureService, kind.Title, format, new ContentText { Text = this.Shown(kind, confirmed.Text) }, fileName, documentTemplate);
             else
                 await PlainFileExport.ToFile(this.RustService, kind.Title, format, this.DisclosureService.AddDisclosureToMarkdown(this.Shown(kind, confirmed.Text)), fileName);
         }

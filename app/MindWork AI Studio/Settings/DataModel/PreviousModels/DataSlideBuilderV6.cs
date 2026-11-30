@@ -8,7 +8,7 @@ namespace AIStudio.Settings.DataModel.PreviousModels;
 /// The settings of the Slide Assistant, as settings files up to version V6 store them.
 /// </summary>
 /// <remarks>
-/// They name the template by the path of its file, which version V7 replaced by the ID of a format template.
+/// They name the template by the path of its file, which version V7 replaced by the ID of a document template.
 /// </remarks>
 public sealed class DataSlideBuilderV6
 {

@@ -12,7 +12,7 @@ namespace AIStudio.Tools;
 /// Exports content as a document the user saves, e.g., a Word file.
 /// </summary>
 /// <remarks>
-/// A document comes about in one of two ways. Exported into a format template, AI Studio writes it
+/// A document comes about in one of two ways. Exported into a document template, AI Studio writes it
 /// into the template itself, see Tools/Word. Without a template, Pandoc converts the
 /// content. Everything around the conversion is the same for both: the text, the notice that AI
 /// generated it, the save dialog, and what the user hears about the export.
@@ -39,16 +39,16 @@ public static class DocumentExport
     /// <param name="markdownContent">The content to export.</param>
     /// <param name="fileName">What the document is about, used to suggest a name in the save dialog.
     /// Null falls back to a generic name.</param>
-    /// <param name="formatTemplate">The template to export into; null to let Pandoc write the document.
-    /// It has to serve the format, cf. FormatTemplate.Serves.</param>
+    /// <param name="documentTemplate">The template to export into; null to let Pandoc write the document.
+    /// It has to serve the format, cf. DocumentTemplate.Serves.</param>
     /// <returns>True, when the document was written.</returns>
-    public static async Task<bool> ToDocument(RustService rustService, PandocAvailabilityService pandocAvailability, AIGeneratedContentDisclosureService? disclosureService, string dialogTitle, FileExportFormat format, IContent markdownContent, string? fileName = null, FormatTemplate? formatTemplate = null)
+    public static async Task<bool> ToDocument(RustService rustService, PandocAvailabilityService pandocAvailability, AIGeneratedContentDisclosureService? disclosureService, string dialogTitle, FileExportFormat format, IContent markdownContent, string? fileName = null, DocumentTemplate? documentTemplate = null)
     {
         if (!format.UsesPandoc || format.FileTypeFilter is not { } fileTypeFilter)
             throw new ArgumentOutOfRangeException(nameof(format), format, "Pandoc cannot write this format.");
 
-        if (formatTemplate is not null && !formatTemplate.Serves(format))
-            throw new ArgumentOutOfRangeException(nameof(formatTemplate), formatTemplate.FilePath, $"The format template cannot serve the format {format}.");
+        if (documentTemplate is not null && !documentTemplate.Serves(format))
+            throw new ArgumentOutOfRangeException(nameof(documentTemplate), documentTemplate.FilePath, $"The document template cannot serve the format {format}.");
 
         //
         // We read the text before we ask for a path: when there is nothing to convert, the user
@@ -67,14 +67,14 @@ public static class DocumentExport
         // For the same reason, we look for the template first. On a background thread, because a
         // template on a network share which is not connected can take a while to answer:
         //
-        if (formatTemplate is not null && !await Task.Run(() => File.Exists(formatTemplate.FilePath)))
+        if (documentTemplate is not null && !await Task.Run(() => File.Exists(documentTemplate.FilePath)))
         {
-            LOGGER.LogWarning("The file '{FilePath}' of the format template '{FormatTemplateName}' cannot be found.", formatTemplate.FilePath, formatTemplate.Name);
-            await MessageBus.INSTANCE.SendError(new(AppIcons.FILE_NOT_FOUND, string.Format(TA("The file of the format template '{0}' cannot be found. Please check the template in the settings."), formatTemplate.Name)));
+            LOGGER.LogWarning("The file '{FilePath}' of the document template '{DocumentTemplateName}' cannot be found.", documentTemplate.FilePath, documentTemplate.Name);
+            await MessageBus.INSTANCE.SendError(new(AppIcons.FILE_NOT_FOUND, string.Format(TA("The file of the format template '{0}' cannot be found. Please check the template in the settings."), documentTemplate.Name)));
             return false;
         }
 
-        if (formatTemplate is not null && !await FitsIntoMemoryAsync(formatTemplate))
+        if (documentTemplate is not null && !await FitsIntoMemoryAsync(documentTemplate))
             return false;
 
         var response = await rustService.SaveFile(dialogTitle, [fileTypeFilter], format.ToSuggestedFileName(fileName));
@@ -87,7 +87,7 @@ public static class DocumentExport
         LOGGER.LogInformation("The user chose the path '{SaveFilePath}' for the {ExportFormat} export.", response.SaveFilePath, format);
 
         // Only Pandoc needs to be installed. The service reports a missing Pandoc to the user itself, so we only act on the outcome:
-        if (formatTemplate is null && !(await pandocAvailability.EnsureAvailabilityAsync(showSuccessMessage: false, showDialog: true)).IsAvailable)
+        if (documentTemplate is null && !(await pandocAvailability.EnsureAvailabilityAsync(showSuccessMessage: false, showDialog: true)).IsAvailable)
             return false;
 
         //
@@ -96,15 +96,15 @@ public static class DocumentExport
         //
         await using var feedback = new FileExportFeedback();
         feedback.ShowRunning(response.SaveFilePath);
-        var isWritten = formatTemplate is null
+        var isWritten = documentTemplate is null
             ? await PandocExport.ConvertAsync(rustService, markdownText, response.SaveFilePath, format)
-            : await WriteIntoTemplateAsync(formatTemplate, markdownContent, markdownText, response.SaveFilePath);
+            : await WriteIntoTemplateAsync(documentTemplate, markdownContent, markdownText, response.SaveFilePath);
 
         if (!isWritten)
         {
-            var message = formatTemplate is null
+            var message = documentTemplate is null
                 ? TB("The export failed.")
-                : string.Format(TA("The export into the format template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."), formatTemplate.Name);
+                : string.Format(TA("The export into the format template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."), documentTemplate.Name);
 
             await MessageBus.INSTANCE.SendError(new(AppIcons.ERROR, message));
             return false;
@@ -121,16 +121,16 @@ public static class DocumentExport
     /// <remarks>
     /// A template which cannot be read passes: the export tells the user about it then, with the reason in the log.
     /// </remarks>
-    private static async Task<bool> FitsIntoMemoryAsync(FormatTemplate formatTemplate)
+    private static async Task<bool> FitsIntoMemoryAsync(DocumentTemplate documentTemplate)
     {
         long xmlSize;
         try
         {
-            xmlSize = await Task.Run(() => PackageSkeleton.XmlSizeOf(formatTemplate.FilePath));
+            xmlSize = await Task.Run(() => PackageSkeleton.XmlSizeOf(documentTemplate.FilePath));
         }
         catch (Exception e)
         {
-            LOGGER.LogWarning(e, "Cannot read the size of the format template '{FormatTemplateName}' at '{FilePath}'.", formatTemplate.Name, formatTemplate.FilePath);
+            LOGGER.LogWarning(e, "Cannot read the size of the document template '{DocumentTemplateName}' at '{FilePath}'.", documentTemplate.Name, documentTemplate.FilePath);
             return true;
         }
 
@@ -138,8 +138,8 @@ public static class DocumentExport
         if (xmlSize <= maxXmlSize)
             return true;
 
-        LOGGER.LogWarning("The XML of the format template '{FormatTemplateName}' at '{FilePath}' takes {XmlSize} bytes, more than the {MaxXmlSize} bytes which fit into the memory of this computer.", formatTemplate.Name, formatTemplate.FilePath, xmlSize, maxXmlSize);
-        await MessageBus.INSTANCE.SendError(new(AppIcons.FORMAT_TEMPLATE, string.Format(TA("Without its pictures, the format template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one."), formatTemplate.Name, DocumentMemoryBudget.MegabytesOf(xmlSize), DocumentMemoryBudget.MegabytesOf(maxXmlSize))));
+        LOGGER.LogWarning("The XML of the document template '{DocumentTemplateName}' at '{FilePath}' takes {XmlSize} bytes, more than the {MaxXmlSize} bytes which fit into the memory of this computer.", documentTemplate.Name, documentTemplate.FilePath, xmlSize, maxXmlSize);
+        await MessageBus.INSTANCE.SendError(new(AppIcons.DOCUMENT_TEMPLATE, string.Format(TA("Without its pictures, the format template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one."), documentTemplate.Name, DocumentMemoryBudget.MegabytesOf(xmlSize), DocumentMemoryBudget.MegabytesOf(maxXmlSize))));
         return false;
     }
 
@@ -147,7 +147,7 @@ public static class DocumentExport
     /// Writes the Markdown into the template, and the document into the target.
     /// </summary>
     /// <remarks>
-    /// Only Word templates serve an export so far, cf. FileExportFormatExtensions.FormatTemplateFilter,
+    /// Only Word templates serve an export so far, cf. FileExportFormatExtensions.DocumentTemplateFilter,
     /// so the Word writer takes every template. Like PandocExport.ConvertAsync, this says nothing to
     /// the user and reports only whether the document was written.
     ///
@@ -156,23 +156,23 @@ public static class DocumentExport
     /// WordHeadingLevels. They are read from the answer alone: the sources below it always start
     /// with a heading of the first level.
     /// </remarks>
-    private static async Task<bool> WriteIntoTemplateAsync(FormatTemplate formatTemplate, IContent content, string markdownText, string targetPath)
+    private static async Task<bool> WriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath)
     {
         try
         {
             var headingLevels = content.TryGetMarkdownText(out var answer) ? MarkdownWordConverter.HeadingLevelsOf(answer) : WordHeadingLevels.AS_THEY_ARE;
-            if (!await WordDocumentFile.CreateAsync(formatTemplate.FilePath, targetPath, markdownText, headingLevels, LOGGER, CancellationToken.None))
+            if (!await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, markdownText, headingLevels, LOGGER, CancellationToken.None))
             {
-                LOGGER.LogWarning("The format template '{FormatTemplateName}' at '{FilePath}' changed while the export was written into it.", formatTemplate.Name, formatTemplate.FilePath);
+                LOGGER.LogWarning("The document template '{DocumentTemplateName}' at '{FilePath}' changed while the export was written into it.", documentTemplate.Name, documentTemplate.FilePath);
                 return false;
             }
 
-            LOGGER.LogInformation("Exporting into the format template '{FormatTemplateName}' succeeded.", formatTemplate.Name);
+            LOGGER.LogInformation("Exporting into the document template '{DocumentTemplateName}' succeeded.", documentTemplate.Name);
             return true;
         }
         catch (Exception e)
         {
-            LOGGER.LogError(e, "Exporting into the format template '{FormatTemplateName}' at '{FilePath}' failed.", formatTemplate.Name, formatTemplate.FilePath);
+            LOGGER.LogError(e, "Exporting into the document template '{DocumentTemplateName}' at '{FilePath}' failed.", documentTemplate.Name, documentTemplate.FilePath);
             return false;
         }
     }

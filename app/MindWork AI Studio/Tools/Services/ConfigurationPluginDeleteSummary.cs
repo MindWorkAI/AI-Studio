@@ -5,7 +5,7 @@ namespace AIStudio.Tools.Services;
 /// </summary>
 /// <remarks>
 /// A configuration plugin owns everything it configured. Removing it therefore removes its providers,
-/// data sources, chat templates, profiles, document analysis policies, format templates, and mailboxes,
+/// data sources, chat templates, profiles, document analysis policies, document templates, and mailboxes,
 /// and it resets the settings it had locked. Users cannot see any of that on the plugins page, so we
 /// show it before they confirm the deletion.
 /// </remarks>
@@ -17,7 +17,7 @@ public sealed record ConfigurationPluginDeleteSummary(
     int ChatTemplates,
     int Profiles,
     int DocumentAnalysisPolicies,
-    int FormatTemplates,
+    int DocumentTemplates,
     int LockedSettings,
     int MandatoryInfos,
     int Introductions,
@@ -39,7 +39,7 @@ public sealed record ConfigurationPluginDeleteSummary(
         this.ChatTemplates > 0 ||
         this.Profiles > 0 ||
         this.DocumentAnalysisPolicies > 0 ||
-        this.FormatTemplates > 0 ||
+        this.DocumentTemplates > 0 ||
         this.LockedSettings > 0 ||
         this.MandatoryInfos > 0 ||
         this.Introductions > 0 ||

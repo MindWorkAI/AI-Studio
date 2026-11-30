@@ -274,7 +274,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     {
         if (this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions)
         {
-            this.templateId = this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedFormatTemplate;
+            this.templateId = this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedDocumentTemplate;
             this.LoadTemplate();
             this.ApplyPreselectedTemplateSlideUses();
             this.footerText = this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedFooterText;

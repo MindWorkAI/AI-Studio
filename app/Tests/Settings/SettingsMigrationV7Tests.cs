@@ -13,7 +13,7 @@ namespace AIStudio.Tests.Settings;
 
 /// <summary>
 /// Checks the migration of the settings to version V7, which took the word "agent" out of the settings
-/// of the AI tasks and turned the template of the Slide Assistant into a format template.
+/// of the AI tasks and turned the template of the Slide Assistant into a document template.
 /// </summary>
 /// <remarks>
 /// The keys of the managed settings name a class and a property, so they change as well. Without the
@@ -228,35 +228,35 @@ public sealed class SettingsMigrationV7Tests
     }
 
     [Test]
-    public void ATemplateTheUserChoseBecomesAFormatTemplateOfTheirOwn()
+    public void ATemplateTheUserChoseBecomesADocumentTemplateOfTheirOwn()
     {
         var userTemplatePath = this.UserTemplatePath;
         var settings = Migrate(V6SettingsWithSlideTemplate(userTemplatePath, string.Empty));
 
-        var formatTemplate = settings.FormatTemplates.Single();
+        var documentTemplate = settings.DocumentTemplates.Single();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(formatTemplate.Id, Is.EqualTo(FormatTemplateIds.OfFormerSlideTemplate(userTemplatePath)), "The same file gives the same ID, whenever the settings are migrated.");
-            Assert.That(formatTemplate.Name, Is.EqualTo("Corporate"), "Named after its file.");
-            Assert.That(formatTemplate.FilePath, Is.EqualTo(userTemplatePath));
-            Assert.That(formatTemplate.IsEnterpriseConfiguration, Is.False);
-            Assert.That(formatTemplate.Num, Is.EqualTo(1));
-            Assert.That(settings.NextFormatTemplateNum, Is.EqualTo(2));
-            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.EqualTo(formatTemplate.Id));
+            Assert.That(documentTemplate.Id, Is.EqualTo(DocumentTemplateIds.OfFormerSlideTemplate(userTemplatePath)), "The same file gives the same ID, whenever the settings are migrated.");
+            Assert.That(documentTemplate.Name, Is.EqualTo("Corporate"), "Named after its file.");
+            Assert.That(documentTemplate.FilePath, Is.EqualTo(userTemplatePath));
+            Assert.That(documentTemplate.IsEnterpriseConfiguration, Is.False);
+            Assert.That(documentTemplate.Num, Is.EqualTo(1));
+            Assert.That(settings.NextDocumentTemplateNum, Is.EqualTo(2));
+            Assert.That(settings.SlideBuilder.PreselectedDocumentTemplate, Is.EqualTo(documentTemplate.Id));
             Assert.That(settings.SlideBuilder.PreselectedFooterText, Is.EqualTo("Example Organization"), "The other preselections stay.");
             Assert.That(settings.SlideBuilder.PreselectOptions, Is.False);
         }
     }
 
     [Test]
-    public void WithoutATemplateNoFormatTemplateComesAbout()
+    public void WithoutATemplateNoDocumentTemplateComesAbout()
     {
         var settings = Migrate(V6SettingsWithSlideTemplate(string.Empty, string.Empty));
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(settings.FormatTemplates, Is.Empty);
-            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.Empty);
+            Assert.That(settings.DocumentTemplates, Is.Empty);
+            Assert.That(settings.SlideBuilder.PreselectedDocumentTemplate, Is.Empty);
         }
     }
 
@@ -271,14 +271,14 @@ public sealed class SettingsMigrationV7Tests
 
         var settings = Migrate(V6SettingsWithSlideTemplate(this.PluginTemplatePath, managedState));
 
-        var formatTemplate = settings.FormatTemplates.Single();
+        var documentTemplate = settings.DocumentTemplates.Single();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.Empty, "The plugin presets its template anew when it starts.");
+            Assert.That(settings.SlideBuilder.PreselectedDocumentTemplate, Is.Empty, "The plugin presets its template anew when it starts.");
             Assert.That(settings.ManagedLockedConfigurations, Is.Empty, "Since version V7, a plugin cannot lock the template.");
             Assert.That(settings.ManagedEditableDefaults, Is.Empty, "Without a state, the plugin applies its default once more.");
-            Assert.That(formatTemplate.FilePath, Is.EqualTo(userTemplatePath), "The template of the plugin becomes no template of the user, but the one the user had before does.");
-            Assert.That(settings.ManagedUserValueSnapshots, Is.EquivalentTo(new Dictionary<string, string> { ["DataSlideBuilder.PreselectedFormatTemplate"] = JsonSerializer.Serialize(formatTemplate.Id, SettingsManager.JSON_OPTIONS) }), "Without the plugin, the user gets back their template.");
+            Assert.That(documentTemplate.FilePath, Is.EqualTo(userTemplatePath), "The template of the plugin becomes no template of the user, but the one the user had before does.");
+            Assert.That(settings.ManagedUserValueSnapshots, Is.EquivalentTo(new Dictionary<string, string> { ["DataSlideBuilder.PreselectedDocumentTemplate"] = JsonSerializer.Serialize(documentTemplate.Id, SettingsManager.JSON_OPTIONS) }), "Without the plugin, the user gets back their template.");
         }
     }
 
@@ -294,9 +294,9 @@ public sealed class SettingsMigrationV7Tests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.Empty);
+            Assert.That(settings.SlideBuilder.PreselectedDocumentTemplate, Is.Empty);
             Assert.That(settings.ManagedEditableDefaults, Is.Empty, "Without a state, the plugin applies its default as the first time.");
-            Assert.That(settings.FormatTemplates, Is.Empty);
+            Assert.That(settings.DocumentTemplates, Is.Empty);
         }
     }
 
@@ -312,13 +312,13 @@ public sealed class SettingsMigrationV7Tests
 
         var settings = Migrate(V6SettingsWithSlideTemplate(userTemplatePath, managedState));
 
-        var formatTemplate = settings.FormatTemplates.Single();
+        var documentTemplate = settings.DocumentTemplates.Single();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(formatTemplate.FilePath, Is.EqualTo(userTemplatePath), "The choice and the snapshot name the same file, so they share one format template.");
-            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.EqualTo(formatTemplate.Id));
-            Assert.That(settings.ManagedEditableDefaults.Keys, Is.EquivalentTo(new[] { "DataSlideBuilder.PreselectedFormatTemplate" }));
-            Assert.That(settings.ManagedEditableDefaults["DataSlideBuilder.PreselectedFormatTemplate"].LastAppliedValue, Is.EqualTo(pluginTemplatePath), "No ID equals the former value, so the plugin leaves the choice alone.");
+            Assert.That(documentTemplate.FilePath, Is.EqualTo(userTemplatePath), "The choice and the snapshot name the same file, so they share one document template.");
+            Assert.That(settings.SlideBuilder.PreselectedDocumentTemplate, Is.EqualTo(documentTemplate.Id));
+            Assert.That(settings.ManagedEditableDefaults.Keys, Is.EquivalentTo(new[] { "DataSlideBuilder.PreselectedDocumentTemplate" }));
+            Assert.That(settings.ManagedEditableDefaults["DataSlideBuilder.PreselectedDocumentTemplate"].LastAppliedValue, Is.EqualTo(pluginTemplatePath), "No ID equals the former value, so the plugin leaves the choice alone.");
         }
     }
 
@@ -336,7 +336,7 @@ public sealed class SettingsMigrationV7Tests
     }
 
     [Test]
-    public async Task LoadingSettingsOfVersionV6StoresTheTemplateAsAFormatTemplate()
+    public async Task LoadingSettingsOfVersionV6StoresTheTemplateAsADocumentTemplate()
     {
         var settingsPath = Path.Combine(this.testDirectory, SETTINGS_FILENAME);
         await File.WriteAllTextAsync(settingsPath, V6SettingsWithSlideTemplate(this.UserTemplatePath, string.Empty));
@@ -349,8 +349,8 @@ public sealed class SettingsMigrationV7Tests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(storedSlideBuilder.ContainsKey("TemplatePath"), Is.False);
-            Assert.That(storedSlideBuilder["PreselectedFormatTemplate"]!.GetValue<string>(), Is.EqualTo(FormatTemplateIds.OfFormerSlideTemplate(this.UserTemplatePath)));
-            Assert.That(stored["FormatTemplates"]!.AsArray(), Has.Count.EqualTo(1));
+            Assert.That(storedSlideBuilder["PreselectedDocumentTemplate"]!.GetValue<string>(), Is.EqualTo(DocumentTemplateIds.OfFormerSlideTemplate(this.UserTemplatePath)));
+            Assert.That(stored["DocumentTemplates"]!.AsArray(), Has.Count.EqualTo(1));
         }
     }
 

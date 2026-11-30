@@ -1041,7 +1041,7 @@
   "NextTranscriptionNum": 7,
   "NextDataSourceNum": 7,
   "NextProfileNum": 7,
-  "FormatTemplates": [
+  "DocumentTemplates": [
     {
       "Num": 1,
       "Id": "8b00403e-13b3-8ac4-a9e8-ca04b549d40c",
@@ -1051,7 +1051,7 @@
     }
   ],
   "NextChatTemplateNum": 7,
-  "NextFormatTemplateNum": 2,
+  "NextDocumentTemplateNum": 2,
   "NextDocumentAnalysisPolicyNum": 7,
   "App": {
     "LanguageBehavior": "MANUAL",
@@ -1611,7 +1611,7 @@
     "PreselectedProfile": "PreselectedProfile sample 678"
   },
   "SlideBuilder": {
-    "PreselectedFormatTemplate": "8b00403e-13b3-8ac4-a9e8-ca04b549d40c",
+    "PreselectedDocumentTemplate": "8b00403e-13b3-8ac4-a9e8-ca04b549d40c",
     "PreselectedFooterText": "PreselectedFooterText sample 680",
     "PreselectedMaxBulletPointsPerSlide": 71,
     "PreselectedKeepEmptyPicturePlaceholders": true,

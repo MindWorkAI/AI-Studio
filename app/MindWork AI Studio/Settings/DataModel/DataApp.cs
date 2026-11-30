@@ -322,9 +322,9 @@ public sealed class DataApp(Expression<Func<Data, DataApp>>? configSelection = n
     public bool AllowUserToImportDocumentAnalysisPolicy { get; set; } = ManagedConfiguration.Register(configSelection, n => n.AllowUserToImportDocumentAnalysisPolicy, true);
 
     /// <summary>
-    /// Should the user be allowed to import format templates?
+    /// Should the user be allowed to import document templates?
     /// </summary>
-    public bool AllowUserToImportFormatTemplate { get; set; } = ManagedConfiguration.Register(configSelection, n => n.AllowUserToImportFormatTemplate, true);
+    public bool AllowUserToImportDocumentTemplate { get; set; } = ManagedConfiguration.Register(configSelection, n => n.AllowUserToImportDocumentTemplate, true);
 
     /// <summary>
     /// May the user import a configuration of this type, which somebody else exported?
@@ -340,7 +340,7 @@ public sealed class DataApp(Expression<Func<Data, DataApp>>? configSelection = n
         PluginConfigurationObjectType.CHAT_TEMPLATE => this.AllowUserToImportChatTemplate,
         PluginConfigurationObjectType.DATA_SOURCE => this.AllowUserToImportERIDataSource,
         PluginConfigurationObjectType.DOCUMENT_ANALYSIS_POLICY => this.AllowUserToImportDocumentAnalysisPolicy,
-        PluginConfigurationObjectType.FORMAT_TEMPLATE => this.AllowUserToImportFormatTemplate,
+        PluginConfigurationObjectType.DOCUMENT_TEMPLATE => this.AllowUserToImportDocumentTemplate,
 
         _ => false,
     };

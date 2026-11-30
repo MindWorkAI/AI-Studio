@@ -78,16 +78,16 @@ public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessin
     public static bool IsValidResultFileFormat(FileExportFormat format) => FileExportFormat.AnswerFormats.Contains(format);
 
     /// <summary>
-    /// The ID of the format template the individual result files are written into, e.g., of a Word template
+    /// The ID of the document template the individual result files are written into, e.g., of a Word template
     /// (.docx, .dotx).
     /// </summary>
     /// <remarks>
     /// Empty for no template, which lets Pandoc write the result files, and so is an ID which names no format
     /// template of the format. It applies only while the result files are written in a format which takes
-    /// templates, see FileExportFormatExtensions.FormatTemplateFilter, and, like the other defaults, only while
-    /// preselection is enabled. A configuration plugin names one of the format templates of the organization.
+    /// templates, see FileExportFormatExtensions.DocumentTemplateFilter, and, like the other defaults, only while
+    /// preselection is enabled. A configuration plugin names one of the document templates of the organization.
     /// </remarks>
-    public string ResultFormatTemplate { get; set; } = ManagedConfiguration.Register(configSelection, value => value.ResultFormatTemplate, string.Empty);
+    public string ResultDocumentTemplate { get; set; } = ManagedConfiguration.Register(configSelection, value => value.ResultDocumentTemplate, string.Empty);
 
     public string CsvFileName { get; set; } = ManagedConfiguration.Register(configSelection, value => value.CsvFileName, string.Empty);
 

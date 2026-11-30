@@ -167,12 +167,12 @@ public sealed class FileExportFormatTests
     }
 
     [Test]
-    public void OnlyWordTakesAFormatTemplate()
+    public void OnlyWordTakesADocumentTemplate()
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(FileExportFormat.MICROSOFT_WORD.FormatTemplateFilter, Is.SameAs(FileTypes.MS_WORD_TEMPLATE));
-            Assert.That(FileExportFormat.AnswerFormats.Where(format => format is not FileExportFormat.MICROSOFT_WORD).Select(format => format.FormatTemplateFilter), Is.All.Null, "A format which takes a template gets a menu of its own: say which templates it takes, then name it here.");
+            Assert.That(FileExportFormat.MICROSOFT_WORD.DocumentTemplateFilter, Is.SameAs(FileTypes.MS_WORD_TEMPLATE));
+            Assert.That(FileExportFormat.AnswerFormats.Where(format => format is not FileExportFormat.MICROSOFT_WORD).Select(format => format.DocumentTemplateFilter), Is.All.Null, "A format which takes a template gets a menu of its own: say which templates it takes, then name it here.");
         }
     }
 

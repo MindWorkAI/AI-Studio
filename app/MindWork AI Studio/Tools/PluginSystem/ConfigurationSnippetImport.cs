@@ -118,8 +118,8 @@ public static class ConfigurationSnippetImport
             // The parser left the path untouched, so it may name a file which does not exist here.
             // The form looks it up once the user asks to add the template:
             //
-            case FormatTemplate formatTemplate:
-                result = new(MakeLocal(formatTemplate), string.Empty, hints, []);
+            case DocumentTemplate documentTemplate:
+                result = new(MakeLocal(documentTemplate), string.Empty, hints, []);
                 return true;
 
             default:

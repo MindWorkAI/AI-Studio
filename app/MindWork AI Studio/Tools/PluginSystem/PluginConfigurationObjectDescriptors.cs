@@ -31,7 +31,7 @@ public static class PluginConfigurationObjectDescriptors
 
     public static readonly ConfigurationBaseObjectDescriptor<DataDocumentAnalysisPolicy> DOCUMENT_ANALYSIS_POLICY = new(PluginConfigurationObjectType.DOCUMENT_ANALYSIS_POLICY, "DOCUMENT_ANALYSIS_POLICIES", x => x.DocumentAnalysis.Policies, x => x.NextDocumentAnalysisPolicyNum, ParseDocumentAnalysisPolicy);
 
-    public static readonly ConfigurationBaseObjectDescriptor<FormatTemplate> FORMAT_TEMPLATE = new(PluginConfigurationObjectType.FORMAT_TEMPLATE, "FORMAT_TEMPLATES", x => x.FormatTemplates, x => x.NextFormatTemplateNum, ParseFormatTemplate);
+    public static readonly ConfigurationBaseObjectDescriptor<DocumentTemplate> DOCUMENT_TEMPLATE = new(PluginConfigurationObjectType.DOCUMENT_TEMPLATE, "DOCUMENT_TEMPLATES", x => x.DocumentTemplates, x => x.NextDocumentTemplateNum, ParseDocumentTemplate);
 
     /// <summary>
     /// Every descriptor, in the order in which configuration plugins are read.
@@ -45,7 +45,7 @@ public static class PluginConfigurationObjectDescriptors
         DATA_SOURCE,
         PROFILE,
         DOCUMENT_ANALYSIS_POLICY,
-        FORMAT_TEMPLATE,
+        DOCUMENT_TEMPLATE,
     ];
 
     /// <summary>
@@ -86,6 +86,6 @@ public static class PluginConfigurationObjectDescriptors
     private static bool ParseDocumentAnalysisPolicy(int index, LuaTable table, Guid configPluginId, string pluginPath, bool dryRun, out ConfigurationBaseObject configObject) =>
         DataDocumentAnalysisPolicy.TryProcessConfiguration(index, table, configPluginId, out configObject) && configObject is DataDocumentAnalysisPolicy;
 
-    private static bool ParseFormatTemplate(int index, LuaTable table, Guid configPluginId, string pluginPath, bool dryRun, out ConfigurationBaseObject configObject) =>
-        FormatTemplate.TryParseFormatTemplateTable(index, table, configPluginId, pluginPath, out configObject);
+    private static bool ParseDocumentTemplate(int index, LuaTable table, Guid configPluginId, string pluginPath, bool dryRun, out ConfigurationBaseObject configObject) =>
+        DocumentTemplate.TryParseDocumentTemplateTable(index, table, configPluginId, pluginPath, out configObject);
 }

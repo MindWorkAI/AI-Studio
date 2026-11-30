@@ -87,7 +87,7 @@
                 {
                     <MudTooltip Text="@this.EffectiveExportTitle" Placement="Placement.Bottom">
                         <MudMenu Icon="@AppIcons.EXPORT" MaxHeight="@MenuDefaults.MAX_HEIGHT">
-                            <DocumentFormatMenuItems OnExport="@(choice => this.ExportDocument(choice.Format, choice.FormatTemplate))"/>
+                            <DocumentFormatMenuItems OnExport="@(choice => this.ExportDocument(choice.Format, choice.DocumentTemplate))"/>
                             @if (this.MessageFiles.Count > MAX_FILES_WITHOUT_SUBMENUS)
                             {
                                 <MudDivider/>

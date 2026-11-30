@@ -36,12 +36,12 @@ Plugins can configure:
 - Preview features visibility
 - Preselected profiles
 - Chat templates
-- Format templates, i.e., Word and PowerPoint templates
+- Document templates, i.e., Word and PowerPoint templates
 - etc.
 
 Configuration plugins provide three kinds of values:
 - **Managed settings:** simple values such as booleans, numbers, strings, enums, lists, or sets handled through `ManagedConfiguration`. These values may be locked or used as organization defaults. Which configuration plugin owns a locked setting is persisted in `Data.ManagedLockedConfigurations`, and organization defaults are tracked in `Data.ManagedEditableDefaults`. Both are cleaned up generically by `ManagedConfiguration.CleanupLeftOverManagedConfigurations(...)` when the owning plugin is gone. The value a setting had before a configuration plugin took it over is kept in `Data.ManagedUserValueSnapshots` and restored by that same clean-up, so removing a plugin hands the user's own value back instead of the app default.
-- **Managed configuration objects:** complex Lua tables that are persisted into `SettingsManager.ConfigurationData`, implement `IConfigurationObject`, and are described by a `PluginConfigurationObjectDescriptor` in `PluginConfigurationObjectDescriptors`. Reading them from a plugin and cleaning up the left-over ones go through these descriptors. Examples include providers, profiles, chat templates, data sources, document analysis policies, and format templates. A file such an object names goes through `PluginFilePath`: a path relative to the plugin has to stay inside the plugin directory, without `..` and without a link leading out of it, and an absolute one is not looked up, since an import reads a pasted snippet through the same parser.
+- **Managed configuration objects:** complex Lua tables that are persisted into `SettingsManager.ConfigurationData`, implement `IConfigurationObject`, and are described by a `PluginConfigurationObjectDescriptor` in `PluginConfigurationObjectDescriptors`. Reading them from a plugin and cleaning up the left-over ones go through these descriptors. Examples include providers, profiles, chat templates, data sources, document analysis policies, and document templates. A file such an object names goes through `PluginFilePath`: a path relative to the plugin has to stay inside the plugin directory, without `..` and without a link leading out of it, and an absolute one is not looked up, since an import reads a pasted snippet through the same parser.
 - **Live plugin content:** complex Lua tables that implement `ILivePluginContent` and are read live from running plugins instead of being persisted to `ConfigurationData`. Examples include `MANDATORY_INFOS` and `INTRODUCTIONS`. If live plugin content creates persistent side data, add a dedicated cleanup path for that side data, like mandatory-info acceptances.
 
 When adding configuration plugin capabilities:

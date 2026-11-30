@@ -530,7 +530,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportChatTemplate"] = false
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportERIDataSource"] = false
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportDocumentAnalysisPolicy"] = false
--- CONFIG["SETTINGS"]["DataApp.AllowUserToImportFormatTemplate"] = false
+-- CONFIG["SETTINGS"]["DataApp.AllowUserToImportDocumentTemplate"] = false
 
 -- Configure the user permission to import plugin archives from disk.
 -- When set to false, the import button on the plugins page stays visible but is disabled.
@@ -717,16 +717,16 @@ CONFIG["SETTINGS"] = {}
 -- can create a PowerPoint file from the result. Without a template, the assistant plans an
 -- outline only.
 --
--- Users choose the template from the PowerPoint templates among their format templates, see
--- CONFIG["FORMAT_TEMPLATES"] below. To preselect one of the format templates of this plugin,
+-- Users choose the template from the PowerPoint templates among their document templates, see
+-- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
 -- give its Id here. This is always a default which users can change, in the settings as well as
 -- in the assistant, so this setting cannot be locked and needs no AllowUserOverride. An Id which
 -- names no PowerPoint template counts as no template. Requires AI Studio v26.11.2 or newer.
--- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFormatTemplate"] = "00000000-0000-0000-0000-000000000000"
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedDocumentTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
 -- AI Studio v26.10.1 and v26.11.1 took the path of the file instead, and ignore the Id above.
 -- Until May 2027, AI Studio still reads this path when the Id above is not set: it then uses the
--- format template of this plugin with the same file, or adds one named after the file. Set both
+-- document template of this plugin with the same file, or adds one named after the file. Set both
 -- while your devices run different versions, then the Id only:
 -- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "Corporate.potx"
 --
@@ -868,11 +868,11 @@ CONFIG["SETTINGS"] = {}
 -- and footers, and the logos of the template, and AI Studio writes them without Pandoc. Leave it
 -- empty for no template. Requires AI Studio v26.11.2 or newer; older versions ignore it.
 --
--- Users choose the template from the Word templates among their format templates, see
--- CONFIG["FORMAT_TEMPLATES"] below. To preselect one of the format templates of this plugin,
+-- Users choose the template from the Word templates among their document templates, see
+-- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
 -- give its Id here. This is always a default which users can change, so this setting cannot be
 -- locked and needs no AllowUserOverride. An Id which names no Word template counts as no template.
--- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplate"] = "00000000-0000-0000-0000-000000000000"
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultDocumentTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvFileName"] = "batch-results.csv"
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultColumnHeader"] = "Result"
@@ -2049,8 +2049,8 @@ CONFIG["PROFILES"] = {}
 --     ["Actions"] = "Please always ensure the portion size is ..."
 -- }
 
--- Format templates for this configuration, which users can choose for the documents they create.
--- A format template is a Word document or template (.docx, .dotx), which users can choose when they
+-- Document templates for this configuration, which users can choose for the documents they create.
+-- A document template is a Word document or template (.docx, .dotx), which users can choose when they
 -- export to Word, or a PowerPoint presentation or template (.pptx, .potx), which users can choose in
 -- the Slide Assistant. Users see these templates in the settings, but cannot change or delete them.
 --
@@ -2061,15 +2061,15 @@ CONFIG["PROFILES"] = {}
 -- the template sets for new tables. A style the template lacks gets a plain definition.
 --
 -- To preselect or lock one of these PowerPoint templates in the Slide Assistant, set
--- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFormatTemplate"] to its Id, see above. To do so
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedDocumentTemplate"] to its Id, see above. To do so
 -- with one of these Word templates for the result files of the Batch Processing Assistant, set
--- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplate"] to its Id, see above as well.
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultDocumentTemplate"] to its Id, see above as well.
 --
 -- The simplest way is to ship the template with this plugin: put the file next to this
 -- plugin.lua, or into a folder below it, and give its path relative to this plugin.lua. The
 -- path must stay inside the plugin directory, i.e., no '..' segments and no links pointing
 -- out of it. When the file is missing or the path is rejected, AI Studio logs a warning and
--- leaves the format template out.
+-- leaves the document template out.
 --
 -- An absolute path works as well. It must be readable on every machine, e.g., on a network
 -- share or in a folder your software distribution fills; for Flatpak installations, it must
@@ -2082,19 +2082,19 @@ CONFIG["PROFILES"] = {}
 -- names no drive, for one outside of this plugin. Either way, AI Studio leaves the format
 -- template out. When the computers of your organization run different systems, ship the
 -- template with this plugin, or give each system a configuration of its own.
-CONFIG["FORMAT_TEMPLATES"] = {}
+CONFIG["DOCUMENT_TEMPLATES"] = {}
 
--- A format template shipped with this plugin:
--- CONFIG["FORMAT_TEMPLATES"][#CONFIG["FORMAT_TEMPLATES"]+1] = {
+-- A document template shipped with this plugin:
+-- CONFIG["DOCUMENT_TEMPLATES"][#CONFIG["DOCUMENT_TEMPLATES"]+1] = {
 --     ["Id"] = "00000000-0000-0000-0000-000000000000",
---     ["Name"] = "<user-friendly name of the format template>",
+--     ["Name"] = "<user-friendly name of the document template>",
 --     ["FilePath"] = "templates/Report.dotx"
 -- }
 
--- A format template at an absolute path, here on Windows:
--- CONFIG["FORMAT_TEMPLATES"][#CONFIG["FORMAT_TEMPLATES"]+1] = {
+-- A document template at an absolute path, here on Windows:
+-- CONFIG["DOCUMENT_TEMPLATES"][#CONFIG["DOCUMENT_TEMPLATES"]+1] = {
 --     ["Id"] = "00000000-0000-0000-0000-000000000000",
---     ["Name"] = "<user-friendly name of the format template>",
+--     ["Name"] = "<user-friendly name of the document template>",
 --     ["FilePath"] = "S:\\Templates\\Letter.dotx"
 -- }
 --

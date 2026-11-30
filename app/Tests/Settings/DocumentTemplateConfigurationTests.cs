@@ -10,16 +10,16 @@ using LuaTable = Lua.LuaTable;
 namespace AIStudio.Tests.Settings;
 
 /// <summary>
-/// Checks how a format template is read from a configuration plugin, and that what the app exports
+/// Checks how a document template is read from a configuration plugin, and that what the app exports
 /// can be read back.
 /// </summary>
 /// <remarks>
-/// The file is the one value of a format template which reaches beyond the plugin: a relative path
+/// The file is the one value of a document template which reaches beyond the plugin: a relative path
 /// has to stay inside the plugin directory, and an absolute one must not be looked up, because an
 /// import reads a pasted snippet the same way, before the user agreed to anything.
 /// </remarks>
 [TestFixture]
-public sealed class FormatTemplateConfigurationTests
+public sealed class DocumentTemplateConfigurationTests
 {
     private const string ID = "6b8e1a2c-3d4f-4a5b-9c6d-7e8f9a0b1c2d";
 
@@ -51,7 +51,7 @@ public sealed class FormatTemplateConfigurationTests
     [Test]
     public async Task WhatTheAppExportsIsWhatAConfigurationPluginCanReadBack()
     {
-        var written = new FormatTemplate(3, Guid.NewGuid().ToString(), "Annual \"report\"", Path.Combine(Path.GetTempPath(), "templates", "Annual report.dotx"));
+        var written = new DocumentTemplate(3, Guid.NewGuid().ToString(), "Annual \"report\"", Path.Combine(Path.GetTempPath(), "templates", "Annual report.dotx"));
         var (isValid, read) = await ParseAsync(written.ExportAsConfigurationSection(), string.Empty);
 
         using (Assert.EnterMultipleScope())
@@ -93,7 +93,7 @@ public sealed class FormatTemplateConfigurationTests
 
     [TestCase("../Report.dotx", Description = "A relative path must not leave the plugin directory.")]
     [TestCase("templates/Missing.dotx", Description = "A file the plugin ships has to exist.")]
-    [TestCase("Report.pdf", Description = "A file which is no format template serves no export.")]
+    [TestCase("Report.pdf", Description = "A file which is no document template serves no export.")]
     public async Task AFileWhichCannotServeAsTemplateIsRejected(string filePath) => Assert.That((await ParseAsync(Snippet(ID, "Report", filePath), this.pluginDirectory)).IsValid, Is.False);
 
     [TestCase("../" + OUTSIDE_TEMPLATE)]
@@ -142,10 +142,10 @@ public sealed class FormatTemplateConfigurationTests
     public async Task ATemplateWithoutIdNameOrFileIsRejected(string id, string name, string filePath) => Assert.That((await ParseAsync(Snippet(id, name, filePath), this.pluginDirectory)).IsValid, Is.False);
 
     private static string Snippet(string id, string name, string filePath) =>
-        $$"""CONFIG["FORMAT_TEMPLATES"][#CONFIG["FORMAT_TEMPLATES"]+1] = { ["Id"] = {{LuaTools.ToLuaStringLiteral(id)}}, ["Name"] = {{LuaTools.ToLuaStringLiteral(name)}}, ["FilePath"] = {{LuaTools.ToLuaStringLiteral(filePath)}} }""";
+        $$"""CONFIG["DOCUMENT_TEMPLATES"][#CONFIG["DOCUMENT_TEMPLATES"]+1] = { ["Id"] = {{LuaTools.ToLuaStringLiteral(id)}}, ["Name"] = {{LuaTools.ToLuaStringLiteral(name)}}, ["FilePath"] = {{LuaTools.ToLuaStringLiteral(filePath)}} }""";
 
     /// <summary>
-    /// Reads a format template the way a configuration plugin states it.
+    /// Reads a document template the way a configuration plugin states it.
     /// </summary>
     /// <remarks>
     /// Through a real Lua state rather than a table put together in C#, so that the exported code
@@ -153,8 +153,8 @@ public sealed class FormatTemplateConfigurationTests
     /// </remarks>
     /// <param name="luaCode">The lines a plugin would contain, including the assignment itself.</param>
     /// <param name="pluginPath">The directory of the plugin, against which a relative path is resolved.</param>
-    /// <returns>Whether the format template could be read, and the format template.</returns>
-    private static async Task<(bool IsValid, FormatTemplate FormatTemplate)> ParseAsync(string luaCode, string pluginPath)
+    /// <returns>Whether the document template could be read, and the document template.</returns>
+    private static async Task<(bool IsValid, DocumentTemplate DocumentTemplate)> ParseAsync(string luaCode, string pluginPath)
     {
         var state = LuaState.Create();
         state.OpenBasicLibrary();
@@ -162,16 +162,16 @@ public sealed class FormatTemplateConfigurationTests
 
         await state.DoStringAsync($$"""
                                     CONFIG = {}
-                                    CONFIG["FORMAT_TEMPLATES"] = {}
+                                    CONFIG["DOCUMENT_TEMPLATES"] = {}
                                     {{luaCode}}
                                     """);
 
         if (!state.Environment["CONFIG"].TryRead<LuaTable>(out var configTable) ||
-            !configTable["FORMAT_TEMPLATES"].TryRead<LuaTable>(out var templatesTable) ||
+            !configTable["DOCUMENT_TEMPLATES"].TryRead<LuaTable>(out var templatesTable) ||
             !templatesTable[1].TryRead<LuaTable>(out var templateTable))
-            throw new InvalidOperationException("The code of this test did not produce a format template table.");
+            throw new InvalidOperationException("The code of this test did not produce a document template table.");
 
-        var isValid = FormatTemplate.TryParseFormatTemplateTable(1, templateTable, PLUGIN_ID, pluginPath, out var parsed);
-        return (isValid, (FormatTemplate)parsed);
+        var isValid = DocumentTemplate.TryParseDocumentTemplateTable(1, templateTable, PLUGIN_ID, pluginPath, out var parsed);
+        return (isValid, (DocumentTemplate)parsed);
     }
 }

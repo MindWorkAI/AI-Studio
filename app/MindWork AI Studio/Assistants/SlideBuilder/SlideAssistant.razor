@@ -119,7 +119,7 @@
 <MudJustifiedText Typo="Typo.body1" Class="mb-2">
     @SlideAssistantTexts.WhatTheLLMKnowsOfLayouts
 </MudJustifiedText>
-<FormatTemplateSelection FormatTemplateId="@this.templateId" FormatTemplateIdChanged="@this.OnTemplateChanged" Kind="@FileTypes.POWER_POINT_TEMPLATE" Label="@T("PowerPoint template")" Icon="@AppIcons.SLIDES" Validation="@this.ValidateTemplate"/>
+<DocumentTemplateSelection DocumentTemplateId="@this.templateId" DocumentTemplateIdChanged="@this.OnTemplateChanged" Kind="@FileTypes.POWER_POINT_TEMPLATE" Label="@T("PowerPoint template")" Icon="@AppIcons.SLIDES" Validation="@this.ValidateTemplate"/>
 
 @* The select renders its items again on its own, e.g., while the form validates, when the template may be gone already: *@
 @if (this.template is { } loadedTemplate)

@@ -194,13 +194,13 @@ An answer exported into a Word template is written with the Open XML SDK as well
 come about along a `PackageSkeleton` of their template, in a `StagedDocument` which `TargetFile` streams into the
 file the user chose, all from `app/MindWork AI Studio/Tools/OpenXml/`.
 
-Word and PowerPoint templates are format templates (`Settings/FormatTemplate.cs`), which users keep in the
+Word and PowerPoint templates are document templates (`Settings/DocumentTemplate.cs`), which users keep in the
 app settings: the export menus of documents list the Word templates, the Slide Assistant the PowerPoint
 ones. Every export menu which offers the document formats, such as that of a chat answer or of a result of
-the BeyondFacts Lab, takes them from `DocumentFormatMenuItems`, so that each one lists the templates. Which templates of a kind a place offers, and how it shows them, comes from `FormatTemplateExtensions`;
-a selection of them is `FormatTemplateSelection`. A setting or an assistant keeps the ID of the chosen format
+the BeyondFacts Lab, takes them from `DocumentFormatMenuItems`, so that each one lists the templates. Which templates of a kind a place offers, and how it shows them, comes from `DocumentTemplateExtensions`;
+a selection of them is `DocumentTemplateSelection`. A setting or an assistant keeps the ID of the chosen format
 template, never the path of its file, and finds the template with `FindServing`. A new kind of template joins
-`FileTypes.FORMAT_TEMPLATE` once something uses it.
+`FileTypes.DOCUMENT_TEMPLATE` once something uses it.
 
 **Area guide:** `app/MindWork AI Studio/Tools/Word/AGENTS.md`, with how a document comes about and the
 rules which are easy to break.

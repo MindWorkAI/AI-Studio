@@ -72,12 +72,12 @@ public sealed class Data
     public List<ChatTemplate> ChatTemplates { get; set; } = [];
 
     /// <summary>
-    /// List of configured format templates, e.g., Word templates to export into.
+    /// List of configured document templates, e.g., Word templates to export into.
     /// </summary>
     /// <remarks>
     /// An older version of AI Studio skips this property, so the settings version stays the same.
     /// </remarks>
-    public List<FormatTemplate> FormatTemplates { get; set; } = [];
+    public List<DocumentTemplate> DocumentTemplates { get; set; } = [];
 
     /// <summary>
     /// List of enabled plugins.
@@ -165,9 +165,9 @@ public sealed class Data
     public uint NextChatTemplateNum { get; set; } = 1;
 
     /// <summary>
-    /// The next format template number to use.
+    /// The next document template number to use.
     /// </summary>
-    public uint NextFormatTemplateNum { get; set; } = 1;
+    public uint NextDocumentTemplateNum { get; set; } = 1;
     
     /// <summary>
     /// The next document analysis policy number to use.

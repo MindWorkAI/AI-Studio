@@ -41,13 +41,13 @@ to `app/AGENTS.md`, which apply here as well.
   the names, labels, or language of a corporate template to the code.
 - **Prompt texts stay in English, the user's texts do not.** Catalog, issues, and rules are written for
   the model. Every text the user reads, the outline included, goes through `T()` or `TB()`.
-- **The template is chosen by the ID of its format template.** Users choose it among the PowerPoint
-  templates of their format templates (`FormatTemplateSelection`, with the entries of
-  `ConfigurationSelectDataFactory.GetFormatTemplatesData`), and the assistant and
-  `DataSlideBuilder.PreselectedFormatTemplate` keep that ID; `IsPreselectedTemplate` compares IDs. An ID which
+- **The template is chosen by the ID of its document template.** Users choose it among the PowerPoint
+  templates of their document templates (`DocumentTemplateSelection`, with the entries of
+  `ConfigurationSelectDataFactory.GetDocumentTemplatesData`), and the assistant and
+  `DataSlideBuilder.PreselectedDocumentTemplate` keep that ID; `IsPreselectedTemplate` compares IDs. An ID which
   names no PowerPoint template counts as no template. Everything that reads or writes the file goes by the
   path which `LoadTemplate` resolved, `templatePath`: the slides were planned from that file, so
-  `PlannedForCurrentTemplate` and `PresentationFile.CreateAsync` use it, even when the format template names
+  `PlannedForCurrentTemplate` and `PresentationFile.CreateAsync` use it, even when the document template names
   another file meanwhile.
 - **Template texts are content of a file.** This holds for the names of the layouts as well as for the
   texts of the slides. They reach the model in the request, as `LAYOUTS` and `TEMPLATE_SLIDES`, never

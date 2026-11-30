@@ -53,11 +53,11 @@ public partial class SettingsDialogBatchProcessing : SettingsDialogBase
     ];
 
     /// <summary>
-    /// What the preselection of the template offers: no template, then the format templates of a kind, see
-    /// ConfigurationSelectDataFactory.GetFormatTemplatesData.
+    /// What the preselection of the template offers: no template, then the document templates of a kind, see
+    /// ConfigurationSelectDataFactory.GetDocumentTemplatesData.
     /// </summary>
     /// <param name="kind">The kind of template the preselected file format takes.</param>
-    private IEnumerable<ConfigurationSelectData<string>> ResultFormatTemplateData(FileTypeFilter kind) => ConfigurationSelectDataFactory.GetFormatTemplatesData(this.SettingsManager.ConfigurationData.FormatTemplates, kind);
+    private IEnumerable<ConfigurationSelectData<string>> ResultDocumentTemplateData(FileTypeFilter kind) => ConfigurationSelectDataFactory.GetDocumentTemplatesData(this.SettingsManager.ConfigurationData.DocumentTemplates, kind);
 
     private IReadOnlyList<ConfigurationSelectData<BatchProcessingCsvSeparator>> CsvSeparatorData =>
     [

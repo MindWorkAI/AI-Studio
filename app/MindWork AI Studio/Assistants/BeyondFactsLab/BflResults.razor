@@ -123,7 +123,7 @@
                                      Color="Color.Primary"
                                      MaxHeight="@MenuDefaults.MAX_HEIGHT"
                                      Disabled="@this.IsBusy(kind)">
-                                <DocumentFormatMenuItems OnExport="@(choice => this.ExportAsync(kind, confirmed, choice.Format, choice.FormatTemplate))"/>
+                                <DocumentFormatMenuItems OnExport="@(choice => this.ExportAsync(kind, confirmed, choice.Format, choice.DocumentTemplate))"/>
                                 <MudDivider/>
                                 @foreach (var format in FileExportFormat.TextFormats)
                                 {

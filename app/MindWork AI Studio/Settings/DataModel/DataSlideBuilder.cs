@@ -20,7 +20,7 @@ public class DataSlideBuilder(Expression<Func<Data, DataSlideBuilder>>? configSe
     }
 
     /// <summary>
-    /// The ID of the format template whose layouts the slides use, i.e., of a PowerPoint presentation or
+    /// The ID of the document template whose layouts the slides use, i.e., of a PowerPoint presentation or
     /// template (.pptx, .potx).
     /// </summary>
     /// <remarks>
@@ -29,7 +29,7 @@ public class DataSlideBuilder(Expression<Func<Data, DataSlideBuilder>>? configSe
     /// enabled: an organization which wants its corporate template used for sure locks PreselectOptions as
     /// well. Up to version V6, the settings stored the path of the file instead, see DataSlideBuilderV6.
     /// </remarks>
-    public string PreselectedFormatTemplate { get; set; } = ManagedConfiguration.Register(configSelection, value => value.PreselectedFormatTemplate, string.Empty);
+    public string PreselectedDocumentTemplate { get; set; } = ManagedConfiguration.Register(configSelection, value => value.PreselectedDocumentTemplate, string.Empty);
 
     /// <summary>
     /// Preselect the footer text of the slides?

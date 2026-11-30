@@ -17,11 +17,11 @@ namespace AIStudio.Settings;
 /// once. Hence, FilePath is the absolute path of the file, mostly one of the user. A template which a
 /// configuration plugin ships lies below the data directory, though, and is stored relative to it,
 /// so that a backup of the data directory names it on another computer as well.
-/// Which documents a template serves follows from the type of its file, cf. FileTypes.FORMAT_TEMPLATE
+/// Which documents a template serves follows from the type of its file, cf. FileTypes.DOCUMENT_TEMPLATE
 /// and Serves: a Word template serves the export to Word, a PowerPoint template the Slide Assistant.
 /// Further kinds, such as OpenDocument templates, join that filter once something uses them.
 /// </remarks>
-public record FormatTemplate(
+public record DocumentTemplate(
     uint Num,
     string Id,
     string Name,
@@ -45,14 +45,14 @@ public record FormatTemplate(
     public override bool IsEnterpriseConfiguration { get; set; } = IsEnterpriseConfiguration;
     public override Guid EnterpriseConfigurationPluginId { get; set; } = EnterpriseConfigurationPluginId;
 
-    public FormatTemplate() : this(0, Guid.Empty.ToString(), string.Empty, string.Empty)
+    public DocumentTemplate() : this(0, Guid.Empty.ToString(), string.Empty, string.Empty)
     {
     }
 
     /// <summary>
-    /// Returns the name of the format template.
+    /// Returns the name of the document template.
     /// </summary>
-    /// <returns>The name of the format template.</returns>
+    /// <returns>The name of the document template.</returns>
     public override string ToString() => this.Name;
 
     /// <summary>
@@ -60,17 +60,17 @@ public record FormatTemplate(
     /// </summary>
     /// <param name="format">The export format.</param>
     /// <returns>True, when the file of the template is of the kind the format takes.</returns>
-    public bool Serves(FileExportFormat format) => format.FormatTemplateFilter is { } kind && this.Serves(kind);
+    public bool Serves(FileExportFormat format) => format.DocumentTemplateFilter is { } kind && this.Serves(kind);
 
     /// <summary>
     /// Determines whether the file of this template is of the given kind, e.g., a PowerPoint template.
     /// </summary>
-    /// <param name="kind">The kind of template, one of the children of FileTypes.FORMAT_TEMPLATE.</param>
+    /// <param name="kind">The kind of template, one of the children of FileTypes.DOCUMENT_TEMPLATE.</param>
     /// <returns>True, when the file of the template is of that kind.</returns>
     public bool Serves(FileTypeFilter kind) => FileTypes.IsAllowedPath(this.FilePath, kind);
 
     /// <summary>
-    /// Reads a format template the way a configuration plugin states it.
+    /// Reads a document template the way a configuration plugin states it.
     /// </summary>
     /// <remarks>
     /// A relative path names a file the plugin ships, which has to stay inside the plugin directory.
@@ -78,47 +78,47 @@ public record FormatTemplate(
     /// looked up here: an import reads a pasted snippet through this method as well, and it must not
     /// reach out to a share before the user agreed.
     /// </remarks>
-    /// <param name="idx">The number of the format template in its Lua table, for the log.</param>
-    /// <param name="table">The Lua table of the format template.</param>
-    /// <param name="configPluginId">The ID of the configuration plugin which states the format template.</param>
+    /// <param name="idx">The number of the document template in its Lua table, for the log.</param>
+    /// <param name="table">The Lua table of the document template.</param>
+    /// <param name="configPluginId">The ID of the configuration plugin which states the document template.</param>
     /// <param name="pluginPath">The directory of that plugin, against which a relative path is resolved.</param>
-    /// <param name="formatTemplate">The format template, when it could be read.</param>
-    /// <returns>True when the format template could be read.</returns>
-    public static bool TryParseFormatTemplateTable(int idx, LuaTable table, Guid configPluginId, string pluginPath, out ConfigurationBaseObject formatTemplate)
+    /// <param name="documentTemplate">The document template, when it could be read.</param>
+    /// <returns>True when the document template could be read.</returns>
+    public static bool TryParseDocumentTemplateTable(int idx, LuaTable table, Guid configPluginId, string pluginPath, out ConfigurationBaseObject documentTemplate)
     {
-        formatTemplate = new FormatTemplate();
-        var logger = Program.LOGGER_FACTORY.CreateLogger<FormatTemplate>();
+        documentTemplate = new DocumentTemplate();
+        var logger = Program.LOGGER_FACTORY.CreateLogger<DocumentTemplate>();
         if (!table.TryGetValue("Id", out var idValue) || !idValue.TryRead<string>(out var idText) || !Guid.TryParse(idText, out var id))
         {
-            logger.LogWarning("The configured format template {IdxFormatTemplate} does not contain a valid ID. The ID must be a valid GUID.", idx);
+            logger.LogWarning("The configured document template {IdxDocumentTemplate} does not contain a valid ID. The ID must be a valid GUID.", idx);
             return false;
         }
 
         if (!table.TryGetValue("Name", out var nameValue) || !nameValue.TryRead<string>(out var name) || string.IsNullOrWhiteSpace(name))
         {
-            logger.LogWarning("The configured format template {IdxFormatTemplate} does not contain a valid name.", idx);
+            logger.LogWarning("The configured document template {IdxDocumentTemplate} does not contain a valid name.", idx);
             return false;
         }
 
         if (!table.TryGetValue("FilePath", out var filePathValue) || !filePathValue.TryRead<string>(out var filePath) || string.IsNullOrWhiteSpace(filePath))
         {
-            logger.LogWarning("The configured format template {IdxFormatTemplate} does not contain a file path.", idx);
+            logger.LogWarning("The configured document template {IdxDocumentTemplate} does not contain a file path.", idx);
             return false;
         }
 
         if (!PluginFilePath.TryResolve(filePath, pluginPath, out var resolvedFilePath, out var issue))
         {
-            logger.LogWarning("The file path of the configured format template {IdxFormatTemplate} cannot be used: {Issue}", idx, issue);
+            logger.LogWarning("The file path of the configured document template {IdxDocumentTemplate} cannot be used: {Issue}", idx, issue);
             return false;
         }
 
-        if (!FileTypes.IsAllowedPath(resolvedFilePath, FileTypes.FORMAT_TEMPLATE))
+        if (!FileTypes.IsAllowedPath(resolvedFilePath, FileTypes.DOCUMENT_TEMPLATE))
         {
-            logger.LogWarning("The file of the configured format template {IdxFormatTemplate} is not a supported format template: {FilePath}", idx, resolvedFilePath);
+            logger.LogWarning("The file of the configured document template {IdxDocumentTemplate} is not a supported document template: {FilePath}", idx, resolvedFilePath);
             return false;
         }
 
-        formatTemplate = new FormatTemplate
+        documentTemplate = new DocumentTemplate
         {
             Num = 0, // will be set later by the PluginConfigurationObject
             Id = id.ToString(),
@@ -132,7 +132,7 @@ public record FormatTemplate(
     }
 
     /// <summary>
-    /// Exports the format template as a Lua configuration section.
+    /// Exports the document template as a Lua configuration section.
     /// </summary>
     /// <remarks>
     /// The path stays as it is, so it has to be readable on every machine which reads the
@@ -143,7 +143,7 @@ public record FormatTemplate(
     public string ExportAsConfigurationSection()
     {
         return $$"""
-                CONFIG["FORMAT_TEMPLATES"][#CONFIG["FORMAT_TEMPLATES"]+1] = {
+                CONFIG["DOCUMENT_TEMPLATES"][#CONFIG["DOCUMENT_TEMPLATES"]+1] = {
                     ["Id"] = "{{Guid.NewGuid().ToString()}}",
                     ["Name"] = {{LuaTools.ToLuaStringLiteral(this.Name)}},
                     ["FilePath"] = {{LuaTools.ToLuaStringLiteral(this.FilePath)}},

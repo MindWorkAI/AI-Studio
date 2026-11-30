@@ -2,7 +2,7 @@
 
 @* Centered, as in SecretInputField: an icon button has no baseline of text to align with the select: *@
 <MudStack Row="true" AlignItems="AlignItems.Center" StretchItems="StretchItems.Start" Class="mb-3" Wrap="Wrap.NoWrap">
-    <MudSelect T="string" Strict="@true" Disabled="@this.Disabled" Value="@this.ShownFormatTemplateId" ValueChanged="@this.SelectionChanged" ToStringFunc="@this.NameOf" Adornment="Adornment.Start" AdornmentIcon="@this.Icon" Margin="Margin.Dense" Label="@this.Label" Variant="Variant.Outlined" Validation="@this.ValidateChoice">
+    <MudSelect T="string" Strict="@true" Disabled="@this.Disabled" Value="@this.ShownDocumentTemplateId" ValueChanged="@this.SelectionChanged" ToStringFunc="@this.NameOf" Adornment="Adornment.Start" AdornmentIcon="@this.Icon" Margin="Margin.Dense" Label="@this.Label" Variant="Variant.Outlined" Validation="@this.ValidateChoice">
         @foreach (var option in this.options)
         {
             <MudSelectItem Value="@option.Value">

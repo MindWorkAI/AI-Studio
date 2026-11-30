@@ -31,7 +31,7 @@ public partial class SlideAssistant
     private const int MAX_REPORTED_ISSUES = 12;
 
     /// <summary>
-    /// The ID of the chosen format template; empty for none.
+    /// The ID of the chosen document template; empty for none.
     /// </summary>
     private string templateId = string.Empty;
 
@@ -140,7 +140,7 @@ public partial class SlideAssistant
     /// <summary>
     /// Whether preselection is enabled and the chosen template is the preselected one.
     /// </summary>
-    private bool IsPreselectedTemplate => this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions && this.template is not null && string.Equals(this.templateId, this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedFormatTemplate, StringComparison.OrdinalIgnoreCase);
+    private bool IsPreselectedTemplate => this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions && this.template is not null && string.Equals(this.templateId, this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedDocumentTemplate, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// What the user chose for the slides of the template, as the model and the check of its answer see it; empty without a template.
@@ -191,14 +191,14 @@ public partial class SlideAssistant
     /// </summary>
     /// <remarks>
     /// A template which cannot be read leaves no template at all. The form then says why, and
-    /// nothing is planned for layouts nobody can write. The file is the one the format template
+    /// nothing is planned for layouts nobody can write. The file is the one the document template
     /// names now; whatever the assistant plans and writes uses this file until it reads again.
     /// </remarks>
     private void LoadTemplate()
     {
         this.template = null;
         this.tooLargeTemplate = null;
-        this.templatePath = this.SettingsManager.ConfigurationData.FormatTemplates.FindServing(FileTypes.POWER_POINT_TEMPLATE, this.templateId)?.FilePath ?? string.Empty;
+        this.templatePath = this.SettingsManager.ConfigurationData.DocumentTemplates.FindServing(FileTypes.POWER_POINT_TEMPLATE, this.templateId)?.FilePath ?? string.Empty;
         if (string.IsNullOrWhiteSpace(this.templatePath))
             return;
 
@@ -245,9 +245,9 @@ public partial class SlideAssistant
             this.templateSlideUses = DefaultTemplateSlideUsesOf(this.template);
     }
 
-    private async Task OnTemplateChanged(string formatTemplateId)
+    private async Task OnTemplateChanged(string documentTemplateId)
     {
-        this.templateId = formatTemplateId;
+        this.templateId = documentTemplateId;
         this.templateSlideUses = [];
         this.LoadTemplate();
         this.ApplyPreselectedTemplateSlideUses();
@@ -319,9 +319,9 @@ public partial class SlideAssistant
     /// </summary>
     private string PromptChosenLayouts() => this.ChosenLayoutsOfTemplate.ToPromptRules();
 
-    private string? ValidateTemplate(string formatTemplateId)
+    private string? ValidateTemplate(string documentTemplateId)
     {
-        if (string.IsNullOrWhiteSpace(formatTemplateId))
+        if (string.IsNullOrWhiteSpace(documentTemplateId))
             return null;
 
         // An ID which names no PowerPoint template counts as no template, and the selection shows it so:

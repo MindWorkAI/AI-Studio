@@ -113,11 +113,11 @@ public sealed class DataDirectoryRelativePathTests
         var userTemplatePath = Path.Combine(ELSEWHERE, "Report.dotx");
         var settings = new Data
         {
-            FormatTemplates =
+            DocumentTemplates =
             [
-                new FormatTemplate(1, Guid.NewGuid().ToString(), "Corporate", pluginTemplatePath),
-                new FormatTemplate(2, Guid.NewGuid().ToString(), "Report", userTemplatePath),
-                new FormatTemplate(3, Guid.NewGuid().ToString(), "Letter", pluginWordTemplatePath),
+                new DocumentTemplate(1, Guid.NewGuid().ToString(), "Corporate", pluginTemplatePath),
+                new DocumentTemplate(2, Guid.NewGuid().ToString(), "Report", userTemplatePath),
+                new DocumentTemplate(3, Guid.NewGuid().ToString(), "Letter", pluginWordTemplatePath),
             ],
         };
 
@@ -128,9 +128,9 @@ public sealed class DataDirectoryRelativePathTests
         {
             Assert.That(json, Does.Contain("\"plugins/configuration/templates/Corporate.potx\""));
             Assert.That(json, Does.Contain("\"plugins/configuration/templates/Letter.dotx\""));
-            Assert.That(json, Does.Not.Contain(JsonEncodedText.Encode(this.dataDirectory).ToString()), "No format template names the data directory of this computer.");
+            Assert.That(json, Does.Not.Contain(JsonEncodedText.Encode(this.dataDirectory).ToString()), "No document template names the data directory of this computer.");
             Assert.That(json, Does.Contain(JsonEncodedText.Encode(userTemplatePath).ToString()), "A template of the user stays where it is, so its path stays absolute.");
-            Assert.That(restored.FormatTemplates.Select(formatTemplate => formatTemplate.FilePath), Is.EqualTo(new[] { pluginTemplatePath, userTemplatePath, pluginWordTemplatePath }), "In memory, every path is absolute again.");
+            Assert.That(restored.DocumentTemplates.Select(documentTemplate => documentTemplate.FilePath), Is.EqualTo(new[] { pluginTemplatePath, userTemplatePath, pluginWordTemplatePath }), "In memory, every path is absolute again.");
         }
     }
 

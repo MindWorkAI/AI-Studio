@@ -2,7 +2,7 @@
 
 @foreach (var documentFormat in FileExportFormat.DocumentFormats)
 {
-    if (documentFormat.FormatTemplateFilter is null)
+    if (documentFormat.DocumentTemplateFilter is null)
     {
         <MudMenuItem @key="documentFormat" OnClick="@(() => this.Export(documentFormat))" Icon="@documentFormat.Icon" Label="@documentFormat.Name"/>
     }
@@ -10,12 +10,12 @@
     {
         @* A format which takes templates opens a menu of its own, which also leads to managing them: *@
         <MudMenu @key="documentFormat" StartIcon="@documentFormat.Icon" Label="@documentFormat.Name" MaxHeight="@MenuDefaults.MAX_HEIGHT">
-            <MudMenuItem OnClick="@this.ManageFormatTemplates" Icon="@AppIcons.SETTINGS" Label="@TA("Manage your templates")"/>
+            <MudMenuItem OnClick="@this.ManageDocumentTemplates" Icon="@AppIcons.SETTINGS" Label="@TA("Manage your templates")"/>
             <MudDivider/>
             <MudMenuItem OnClick="@(() => this.Export(documentFormat))" Icon="@documentFormat.Icon" Label="@T("Export without template")"/>
-            @foreach (var formatTemplate in this.FormatTemplatesFor(documentFormat))
+            @foreach (var documentTemplate in this.DocumentTemplatesFor(documentFormat))
             {
-                <MudMenuItem @key="formatTemplate.Id" OnClick="@(() => this.Export(documentFormat, formatTemplate))" Icon="@formatTemplate.Icon" Label="@formatTemplate.Name"/>
+                <MudMenuItem @key="documentTemplate.Id" OnClick="@(() => this.Export(documentFormat, documentTemplate))" Icon="@documentTemplate.Icon" Label="@documentTemplate.Name"/>
             }
         </MudMenu>
     }

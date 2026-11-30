@@ -527,8 +527,8 @@ public static class AppIcons
     /// <summary>Formats the selected text in italics.</summary>
     public const string FORMAT_ITALIC = LucideIcons.ITALIC;
 
-    /// <summary>Marks a format template, such as a Word or PowerPoint template of the user or of the organization, or the settings which list them.</summary>
-    public const string FORMAT_TEMPLATE = LucideIcons.LAYOUT_TEMPLATE;
+    /// <summary>Marks a document template, such as a Word or PowerPoint template of the user or of the organization, or the settings which list them.</summary>
+    public const string DOCUMENT_TEMPLATE = LucideIcons.LAYOUT_TEMPLATE;
 
     /// <summary>Shows a dialog or an editor in fullscreen.</summary>
     public const string FULLSCREEN = LucideIcons.MAXIMIZE;

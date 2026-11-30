@@ -7,33 +7,33 @@ using Microsoft.AspNetCore.Components;
 namespace AIStudio.Dialogs;
 
 /// <summary>
-/// Adds, edits, or shows a format template: its name and the file of the template.
+/// Adds, edits, or shows a document template: its name and the file of the template.
 /// </summary>
 /// <remarks>
-/// The file stays where it is, see FormatTemplate. Its type is checked before the file itself, so that
-/// a wrong choice on a network share is not looked up. A format template of a configuration plugin opens
+/// The file stays where it is, see DocumentTemplate. Its type is checked before the file itself, so that
+/// a wrong choice on a network share is not looked up. A document template of a configuration plugin opens
 /// read-only, since the organization manages it; an imported one opens like a new one, so that its file,
 /// which a snippet may name without it existing on this computer, is checked before it is added.
 /// </remarks>
-public partial class FormatTemplateDialog : MSGComponentBase
+public partial class DocumentTemplateDialog : MSGComponentBase
 {
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = null!;
 
     /// <summary>
-    /// The format template's number in the list.
+    /// The document template's number in the list.
     /// </summary>
     [Parameter]
     public uint DataNum { get; set; }
 
     /// <summary>
-    /// The format template's ID.
+    /// The document template's ID.
     /// </summary>
     [Parameter]
     public string DataId { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
-    /// The format template name chosen by the user.
+    /// The document template name chosen by the user.
     /// </summary>
     [Parameter]
     public string DataName { get; set; } = string.Empty;
@@ -54,12 +54,12 @@ public partial class FormatTemplateDialog : MSGComponentBase
     public bool IsReadOnly { get; init; }
 
     [Inject]
-    private ILogger<FormatTemplateDialog> Logger { get; init; } = null!;
+    private ILogger<DocumentTemplateDialog> Logger { get; init; } = null!;
 
     private static readonly Dictionary<string, object?> SPELLCHECK_ATTRIBUTES = new();
 
     /// <summary>
-    /// The list of used format template names. We need this to check for uniqueness.
+    /// The list of used document template names. We need this to check for uniqueness.
     /// </summary>
     private List<string> UsedNames { get; set; } = [];
 
@@ -71,23 +71,23 @@ public partial class FormatTemplateDialog : MSGComponentBase
     private MudForm form = null!;
 
     /// <summary>
-    /// Returns the parameters which show the given format template in this dialog.
+    /// Returns the parameters which show the given document template in this dialog.
     /// </summary>
-    /// <param name="formatTemplate">The format template to show.</param>
-    /// <param name="isEditing">Whether the dialog changes a stored format template rather than adding one.</param>
-    /// <param name="isReadOnly">Whether the dialog only shows the format template, e.g., one managed by the organization.</param>
+    /// <param name="documentTemplate">The document template to show.</param>
+    /// <param name="isEditing">Whether the dialog changes a stored document template rather than adding one.</param>
+    /// <param name="isReadOnly">Whether the dialog only shows the document template, e.g., one managed by the organization.</param>
     /// <returns>The parameters of the dialog.</returns>
-    public static DialogParameters<FormatTemplateDialog> ParametersOf(FormatTemplate formatTemplate, bool isEditing, bool isReadOnly = false) => new()
+    public static DialogParameters<DocumentTemplateDialog> ParametersOf(DocumentTemplate documentTemplate, bool isEditing, bool isReadOnly = false) => new()
     {
-        { x => x.DataNum, formatTemplate.Num },
-        { x => x.DataId, formatTemplate.Id },
-        { x => x.DataName, formatTemplate.Name },
-        { x => x.DataFilePath, formatTemplate.FilePath },
+        { x => x.DataNum, documentTemplate.Num },
+        { x => x.DataId, documentTemplate.Id },
+        { x => x.DataName, documentTemplate.Name },
+        { x => x.DataFilePath, documentTemplate.FilePath },
         { x => x.IsEditing, isEditing },
         { x => x.IsReadOnly, isReadOnly },
     };
 
-    private FormatTemplate CreateFormatTemplateSettings() => new()
+    private DocumentTemplate CreateDocumentTemplateSettings() => new()
     {
         Num = this.DataNum,
         Id = this.DataId,
@@ -106,7 +106,7 @@ public partial class FormatTemplateDialog : MSGComponentBase
         this.SettingsManager.InjectSpellchecking(SPELLCHECK_ATTRIBUTES);
 
         // Load the used names:
-        this.UsedNames = this.SettingsManager.ConfigurationData.FormatTemplates.Select(x => x.Name.ToLowerInvariant()).ToList();
+        this.UsedNames = this.SettingsManager.ConfigurationData.DocumentTemplates.Select(x => x.Name.ToLowerInvariant()).ToList();
 
         // When editing, we need to load the data:
         if(this.IsEditing)
@@ -140,16 +140,16 @@ public partial class FormatTemplateDialog : MSGComponentBase
         if (!this.dataIsValid)
             return;
 
-        // Use the data model to store the format template.
+        // Use the data model to store the document template.
         // We just return this data to the parent component:
-        var addedFormatTemplateSettings = this.CreateFormatTemplateSettings();
+        var addedDocumentTemplateSettings = this.CreateDocumentTemplateSettings();
 
         if(this.IsEditing)
-            this.Logger.LogInformation("Edited format template '{FormatTemplateName}'.", addedFormatTemplateSettings.Name);
+            this.Logger.LogInformation("Edited document template '{DocumentTemplateName}'.", addedDocumentTemplateSettings.Name);
         else
-            this.Logger.LogInformation("Created format template '{FormatTemplateName}'.", addedFormatTemplateSettings.Name);
+            this.Logger.LogInformation("Created document template '{DocumentTemplateName}'.", addedDocumentTemplateSettings.Name);
 
-        this.MudDialog.Close(DialogResult.Ok(addedFormatTemplateSettings));
+        this.MudDialog.Close(DialogResult.Ok(addedDocumentTemplateSettings));
     }
 
     private string? ValidateName(string name)
@@ -174,8 +174,8 @@ public partial class FormatTemplateDialog : MSGComponentBase
             return TA("Please select a template file.");
 
         // Checked before the file itself, so that a wrong choice on a network share is not looked up:
-        if (!FileTypes.IsAllowedPath(filePath, FileTypes.FORMAT_TEMPLATE))
-            return string.Format(T("The selected file is not a supported format template. Supported file types are: {0}."), string.Join(", ", FileTypes.FORMAT_TEMPLATE.FlattenExtensions().Select(extension => $".{extension}")));
+        if (!FileTypes.IsAllowedPath(filePath, FileTypes.DOCUMENT_TEMPLATE))
+            return string.Format(T("The selected file is not a supported format template. Supported file types are: {0}."), string.Join(", ", FileTypes.DOCUMENT_TEMPLATE.FlattenExtensions().Select(extension => $".{extension}")));
 
         if (!File.Exists(filePath))
             return T("The template file cannot be found.");

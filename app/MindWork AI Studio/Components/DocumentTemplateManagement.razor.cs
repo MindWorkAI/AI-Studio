@@ -9,12 +9,12 @@ using DialogOptions = AIStudio.Dialogs.DialogOptions;
 namespace AIStudio.Components;
 
 /// <summary>
-/// Manages the stored format templates. Used by the format template settings dialog, which the
-/// export menu of an answer opens, and by the format template panel in the app settings. Adding
-/// and importing a format template is up to FormatTemplateAddButtons, which each of them places on
+/// Manages the stored document templates. Used by the document template settings dialog, which the
+/// export menu of an answer opens, and by the document template panel in the app settings. Adding
+/// and importing a document template is up to DocumentTemplateAddButtons, which each of them places on
 /// its own.
 /// </summary>
-public partial class FormatTemplateManagement : MSGComponentBase
+public partial class DocumentTemplateManagement : MSGComponentBase
 {
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
@@ -23,7 +23,7 @@ public partial class FormatTemplateManagement : MSGComponentBase
     private RustService RustService { get; init; } = null!;
 
     /// <summary>
-    /// The IDs of the format templates whose file cannot be found.
+    /// The IDs of the document templates whose file cannot be found.
     /// </summary>
     private IReadOnlySet<string> templateIdsWithMissingFile = new HashSet<string>();
 
@@ -80,7 +80,7 @@ public partial class FormatTemplateManagement : MSGComponentBase
     /// </remarks>
     private async Task FindMissingFilesAsync()
     {
-        var files = this.SettingsManager.ConfigurationData.FormatTemplates.Select(formatTemplate => new TemplateFile(formatTemplate.Id, formatTemplate.FilePath)).ToList();
+        var files = this.SettingsManager.ConfigurationData.DocumentTemplates.Select(documentTemplate => new TemplateFile(documentTemplate.Id, documentTemplate.FilePath)).ToList();
         if (files.SequenceEqual(this.lookedUpFiles))
             return;
 
@@ -96,49 +96,49 @@ public partial class FormatTemplateManagement : MSGComponentBase
             this.templateIdsWithMissingFile = missingFileIds;
     }
 
-    private async Task EditFormatTemplate(FormatTemplate formatTemplate)
+    private async Task EditDocumentTemplate(DocumentTemplate documentTemplate)
     {
-        if (formatTemplate.IsEnterpriseConfiguration)
+        if (documentTemplate.IsEnterpriseConfiguration)
             return;
 
-        var dialogReference = await this.DialogService.ShowAsync<FormatTemplateDialog>(T("Edit Format Template"), FormatTemplateDialog.ParametersOf(formatTemplate, isEditing: true), DialogOptions.FULLSCREEN);
+        var dialogReference = await this.DialogService.ShowAsync<DocumentTemplateDialog>(T("Edit Format Template"), DocumentTemplateDialog.ParametersOf(documentTemplate, isEditing: true), DialogOptions.FULLSCREEN);
         var dialogResult = await dialogReference.Result;
         if (dialogResult is null || dialogResult.Canceled)
             return;
 
-        var editedFormatTemplate = (FormatTemplate)dialogResult.Data!;
-        this.SettingsManager.ConfigurationData.FormatTemplates[this.SettingsManager.ConfigurationData.FormatTemplates.IndexOf(formatTemplate)] = editedFormatTemplate;
+        var editedDocumentTemplate = (DocumentTemplate)dialogResult.Data!;
+        this.SettingsManager.ConfigurationData.DocumentTemplates[this.SettingsManager.ConfigurationData.DocumentTemplates.IndexOf(documentTemplate)] = editedDocumentTemplate;
 
         await this.SettingsManager.StoreSettings();
         await this.MessageBus.SendMessage<bool>(this, Event.CONFIGURATION_CHANGED);
     }
 
-    private async Task ViewFormatTemplate(FormatTemplate formatTemplate)
+    private async Task ViewDocumentTemplate(DocumentTemplate documentTemplate)
     {
-        await this.DialogService.ShowAsync<FormatTemplateDialog>(T("View Format Template"), FormatTemplateDialog.ParametersOf(formatTemplate, isEditing: true, isReadOnly: true), DialogOptions.FULLSCREEN);
+        await this.DialogService.ShowAsync<DocumentTemplateDialog>(T("View Format Template"), DocumentTemplateDialog.ParametersOf(documentTemplate, isEditing: true, isReadOnly: true), DialogOptions.FULLSCREEN);
     }
 
-    private async Task ExportFormatTemplate(FormatTemplate formatTemplate)
+    private async Task ExportDocumentTemplate(DocumentTemplate documentTemplate)
     {
         if (!this.SettingsManager.ConfigurationData.App.ShowAdminSettings)
             return;
 
-        if (formatTemplate.IsEnterpriseConfiguration)
+        if (documentTemplate.IsEnterpriseConfiguration)
             return;
 
-        var luaCode = formatTemplate.ExportAsConfigurationSection();
+        var luaCode = documentTemplate.ExportAsConfigurationSection();
         if (!string.IsNullOrWhiteSpace(luaCode))
             await this.RustService.CopyText2Clipboard(luaCode);
     }
 
-    private async Task DeleteFormatTemplate(FormatTemplate formatTemplate)
+    private async Task DeleteDocumentTemplate(DocumentTemplate documentTemplate)
     {
-        if (formatTemplate.IsEnterpriseConfiguration)
+        if (documentTemplate.IsEnterpriseConfiguration)
             return;
 
         var dialogParameters = new DialogParameters<ConfirmDialog>
         {
-            { x => x.Message, string.Format(TA("Are you sure you want to delete the format template '{0}'?"), formatTemplate.Name) },
+            { x => x.Message, string.Format(TA("Are you sure you want to delete the format template '{0}'?"), documentTemplate.Name) },
         };
 
         var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Delete Format Template"), dialogParameters, DialogOptions.FULLSCREEN);
@@ -146,16 +146,16 @@ public partial class FormatTemplateManagement : MSGComponentBase
         if (dialogResult is null || dialogResult.Canceled)
             return;
 
-        this.SettingsManager.ConfigurationData.FormatTemplates.Remove(formatTemplate);
+        this.SettingsManager.ConfigurationData.DocumentTemplates.Remove(documentTemplate);
         await this.SettingsManager.StoreSettings();
 
         await this.MessageBus.SendMessage<bool>(this, Event.CONFIGURATION_CHANGED);
     }
 
     /// <summary>
-    /// The file of a format template, as a lookup looks for it.
+    /// The file of a document template, as a lookup looks for it.
     /// </summary>
-    /// <param name="Id">The ID of the format template.</param>
+    /// <param name="Id">The ID of the document template.</param>
     /// <param name="FilePath">The path of its file.</param>
     private sealed record TemplateFile(string Id, string FilePath);
 }

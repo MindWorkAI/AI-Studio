@@ -165,9 +165,9 @@ else
         }
     </MudSelect>
 
-    @if (this.resultFileFormat.FormatTemplateFilter is { } formatTemplateKind)
+    @if (this.resultFileFormat.DocumentTemplateFilter is { } documentTemplateKind)
     {
-        <FormatTemplateSelection @bind-FormatTemplateId="@this.resultFormatTemplateId" Kind="@formatTemplateKind" Label="@T("Template")" Icon="@this.resultFileFormat.Icon" Validation="@this.ValidateResultFormatTemplate" Disabled="@this.isProcessingBatch"/>
+        <DocumentTemplateSelection @bind-DocumentTemplateId="@this.resultDocumentTemplateId" Kind="@documentTemplateKind" Label="@T("Template")" Icon="@this.resultFileFormat.Icon" Validation="@this.ValidateResultDocumentTemplate" Disabled="@this.isProcessingBatch"/>
     }
 
     <MudJustifiedText Typo="Typo.body2" Class="mb-3">

@@ -648,14 +648,14 @@ public partial class ContentBlockComponent : MSGComponentBase
     }
     
     /// <summary>
-    /// The format templates the given format can be exported into, in the order the settings list them.
+    /// The document templates the given format can be exported into, in the order the settings list them.
     /// </summary>
     /// <summary>
     /// Exports the entire message, ending with the notice that AI generated it when that is switched on.
     /// </summary>
     /// <param name="format">The format to write.</param>
-    /// <param name="formatTemplate">The template to export into; null to write the document without one.</param>
-    private async Task ExportDocument(FileExportFormat format, FormatTemplate? formatTemplate = null)
+    /// <param name="documentTemplate">The template to export into; null to write the document without one.</param>
+    private async Task ExportDocument(FileExportFormat format, DocumentTemplate? documentTemplate = null)
     {
         try
         {
@@ -665,7 +665,7 @@ public partial class ContentBlockComponent : MSGComponentBase
             //
             var disclosureService = this.GetsAIGeneratedContentDisclosure ? this.DisclosureService : null;
             if (format.UsesPandoc)
-                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName, formatTemplate);
+                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName, documentTemplate);
             else if (this.Content.TryGetExportMarkdown(out var markdown))
                 await PlainFileExport.ToFile(this.RustService, this.EffectiveExportTitle, format, disclosureService?.AddDisclosureToMarkdown(markdown) ?? markdown, this.ExportFileName);
         }
