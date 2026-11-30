@@ -7,6 +7,7 @@ using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem;
 
 // ReSharper disable NotAccessedPositionalProperty.Local
 
@@ -1085,31 +1086,52 @@ public sealed class SettingsManager
 
     public bool AreToolsEnabled() => this.ConfigurationData.Tools.EnableTools;
 
+    /// <summary>
+    /// Whether a component shows its tool selection.
+    /// </summary>
     /// <remarks>
-    /// The document analysis is deliberately absent: there its policy names the tools, so the user
+    /// The user's own choice comes before the factory default, see ToolSelectionFactoryDefaults.
+    /// The document analysis is deliberately hidden: there its policy names the tools, so the user
     /// has nothing to select.
     /// </remarks>
-    public bool IsToolSelectionVisible(AIStudio.Tools.Components component) => component switch
+    public bool IsToolSelectionVisible(AIStudio.Tools.Components component)
     {
-        AIStudio.Tools.Components.CHAT or
-        AIStudio.Tools.Components.CODING_ASSISTANT or
-        AIStudio.Tools.Components.SLIDE_BUILDER_ASSISTANT => true,
-        _ => this.ConfigurationData.Tools.VisibleToolSelectionComponents.Contains(component.ToString()),
-    };
+        var factoryDefault = ToolSelectionFactoryDefaults.Get(component);
+        if (factoryDefault.IsAlwaysVisible)
+            return true;
 
+        var key = component.ToString();
+        if (this.ConfigurationData.Tools.VisibleToolSelectionComponents.Contains(key))
+            return true;
+
+        if (this.ConfigurationData.Tools.HiddenToolSelectionComponents.Contains(key))
+            return false;
+
+        return factoryDefault.IsVisible;
+    }
+
+    /// <summary>
+    /// Stores the user's own choice whether a component shows its tool selection.
+    /// </summary>
+    /// <remarks>
+    /// A component whose selection is always visible has no such choice, so nothing is stored.
+    /// </remarks>
     public void SetToolSelectionVisibility(AIStudio.Tools.Components component, bool isVisible)
     {
-        if (component is
-            AIStudio.Tools.Components.CHAT or
-            AIStudio.Tools.Components.CODING_ASSISTANT or
-            AIStudio.Tools.Components.SLIDE_BUILDER_ASSISTANT)
+        if (ToolSelectionFactoryDefaults.Get(component).IsAlwaysVisible)
             return;
 
         var key = component.ToString();
         if (isVisible)
+        {
             this.ConfigurationData.Tools.VisibleToolSelectionComponents.Add(key);
+            this.ConfigurationData.Tools.HiddenToolSelectionComponents.Remove(key);
+        }
         else
+        {
+            this.ConfigurationData.Tools.HiddenToolSelectionComponents.Add(key);
             this.ConfigurationData.Tools.VisibleToolSelectionComponents.Remove(key);
+        }
     }
 
     /// <summary>

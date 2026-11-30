@@ -538,11 +538,29 @@ public sealed class ToolRegistry
     }
 
     /// <summary>
-    /// The collections preselected in a component, as the user chose them in the settings.
+    /// The collections preselected in a component: as the user chose them in the settings, otherwise as AI Studio ships them.
     /// </summary>
-    public HashSet<string> GetDefaultToolIds(Components component) => this.settingsManager.ConfigurationData.Tools.DefaultToolIdsByComponent.TryGetValue(component.ToString(), out var toolIds)
-        ? this.NormalizeSelection(toolIds)
-        : [];
+    /// <remarks>
+    /// A user who chose, even to select nothing, keeps that choice, whatever a later version ships.
+    /// The factory default leaves out what could not run anyway, see ToolSelectionFactoryDefaults.
+    /// </remarks>
+    public HashSet<string> GetDefaultToolIds(Components component)
+    {
+        if (this.settingsManager.ConfigurationData.Tools.DefaultToolIdsByComponent.TryGetValue(component.ToString(), out var toolIds))
+            return this.NormalizeSelection(toolIds);
+
+        var factoryToolIds = this.NormalizeSelection(ToolSelectionFactoryDefaults.Get(component).ToolIds);
+        factoryToolIds.RemoveWhere(collectionId => !this.IsToolActive(collectionId) || !this.IsAvailableHere(collectionId));
+        return factoryToolIds;
+    }
+
+    /// <summary>
+    /// Whether at least one tool of a collection exists right now, e.g., while its preview is on.
+    /// </summary>
+    private bool IsAvailableHere(string collectionId) => this.GetToolIdsOfCollection(collectionId)
+        .Select(this.GetDefinition)
+        .OfType<ToolDefinition>()
+        .Any(definition => this.implementationsByKey.TryGetValue(definition.ImplementationKey, out var implementation) && implementation.IsAvailable);
 
     /// <summary>
     /// Narrows a selection to the tools the given provider may actually use in this chat.
