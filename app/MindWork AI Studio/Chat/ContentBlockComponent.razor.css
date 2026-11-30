@@ -102,6 +102,7 @@
 .message-show-more ::deep .mud-button-root {
     min-width: 0;
     padding: 0;
+    font-size: var(--mud-typography-body2-size);
     text-transform: none;
 }
 
@@ -213,7 +214,7 @@
     border-radius: 12px;
     background-color: rgba(0, 0, 0, 0.06);
     color: var(--mud-palette-text-secondary);
-    font-size: 12px;
+    font-size: var(--mud-typography-body2-size);
     white-space: nowrap;
     cursor: default;
 }
@@ -242,7 +243,7 @@
     margin: 2px 0;
     padding: 2px 6px;
     color: var(--mud-palette-text-secondary);
-    font-size: var(--mud-typography-body2-size);
+    font-size: var(--mud-typography-body1-size);
     font-weight: normal;
     text-transform: none;
 }
@@ -254,7 +255,7 @@
 
 .answer-flow ::deep .answer-step-icon {
     flex: none;
-    font-size: 16px;
+    font-size: 18px;
     color: var(--mud-palette-action-default);
 }
 
@@ -290,7 +291,7 @@
 .answer-step-details-title {
     margin: 8px 0 2px;
     color: var(--mud-palette-text-secondary);
-    font-size: 12px;
+    font-size: var(--mud-typography-body2-size);
     font-weight: 500;
 }
 
@@ -312,13 +313,13 @@
 }
 
 .answer-step-box .answer-step-details-text {
-    font-size: 12px;
-    line-height: 18px;
+    font-size: var(--mud-typography-body2-size);
+    line-height: 20px;
 }
 
 .answer-step-box ::deep .mud-typography {
-    font-size: 12px;
-    line-height: 18px;
+    font-size: var(--mud-typography-body2-size);
+    line-height: 20px;
 }
 
 /* The tree of a result in the size of its text: its symbols and arrows, and its rows. */

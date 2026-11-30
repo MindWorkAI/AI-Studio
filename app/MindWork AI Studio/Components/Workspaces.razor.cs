@@ -749,7 +749,11 @@ public partial class Workspaces : MSGComponentBase
 
     private bool IsWorkspacesSectionCollapsed => !this.isShowingSearchResults && this.SettingsManager.ConfigurationData.Workspace.IsWorkspacesSectionCollapsed;
 
-    private bool IsTemporaryChatsSectionCollapsed => !this.isShowingSearchResults && this.SettingsManager.ConfigurationData.Workspace.IsTemporaryChatsSectionCollapsed;
+    /// <summary>
+    /// Whether the chats outside of workspaces are collapsed. While workspaces are switched off, the chats
+    /// are alone in the list and never collapse; the stored choice stays for when workspaces come back.
+    /// </summary>
+    private bool IsTemporaryChatsSectionCollapsed => this.areWorkspacesShown && !this.isShowingSearchResults && this.SettingsManager.ConfigurationData.Workspace.IsTemporaryChatsSectionCollapsed;
 
     private static string GetSectionChevron(bool isCollapsed) => isCollapsed ? AppIcons.SECTION_COLLAPSED : AppIcons.SECTION_EXPANDED;
 

@@ -21,7 +21,7 @@ else
         @if (this.areWorkspacesShown)
         {
             <div class="workspace-section-start" @ref="@this.workspacesSectionStart"></div>
-            @this.RenderSectionHeader(T("Workspaces"), this.IsWorkspacesSectionCollapsed, this.IsWorkspaceOfCurrentChatListed, this.ToggleWorkspacesSectionAsync, () => this.workspacesSectionStart, isSecond: false, titleButtons: this.WorkspacesTitleButtons)
+            @this.RenderSectionHeader(T("Workspaces"), this.IsWorkspacesSectionCollapsed, this.IsWorkspaceOfCurrentChatListed, this.ToggleWorkspacesSectionAsync, () => this.workspacesSectionStart, isSecond: false, isCollapsible: true, titleButtons: this.WorkspacesTitleButtons)
 
             @if (!this.IsWorkspacesSectionCollapsed)
             {
@@ -45,7 +45,7 @@ else
 
         <div class="workspace-section-start" @ref="@this.temporaryChatsSectionStart"></div>
         @* Chats outside of workspaces disappear only while the user chose to store them temporarily, so the section says what they are, not what happens to them: *@
-        @this.RenderSectionHeader(T("Chats"), this.IsTemporaryChatsSectionCollapsed, this.IsCurrentChatAmongTemporaryChats, this.ToggleTemporaryChatsSectionAsync, () => this.temporaryChatsSectionStart, isSecond: this.areWorkspacesShown, titleButtons: this.NewChatOutsideWorkspacesButton)
+        @this.RenderSectionHeader(T("Chats"), this.IsTemporaryChatsSectionCollapsed, this.IsCurrentChatAmongTemporaryChats, this.ToggleTemporaryChatsSectionAsync, () => this.temporaryChatsSectionStart, isSecond: this.areWorkspacesShown, isCollapsible: this.areWorkspacesShown, titleButtons: this.NewChatOutsideWorkspacesButton)
 
         @if (!this.IsTemporaryChatsSectionCollapsed)
         {
@@ -87,15 +87,17 @@ else
     /// </para>
     /// <para>
     /// While the section hides the open chat, its title carries the mark of the open chat. The
-    /// results of a search cannot be collapsed, so they have no button.
+    /// results of a search cannot be collapsed, so they have no button. Neither have the chats while
+    /// workspaces are switched off: alone in the list, a collapsed section would leave it empty.
     /// </para>
     /// <para>
     /// The buttons of the section show while the pointer is over the title, or the keyboard is in it,
     /// as the buttons of a row do, see Workspaces.razor.css. So the list stays calm.
     /// </para>
     /// </remarks>
+    /// <param name="isCollapsible">Whether the section can be collapsed, and so has the button beside its title.</param>
     /// <param name="titleButtons">The buttons of the section, see WorkspacesTitleButtons and NewChatOutsideWorkspacesButton. The results of a search show without them.</param>
-    private RenderFragment RenderSectionHeader(string title, bool isCollapsed, bool containsCurrentChat, Func<Task> toggle, Func<ElementReference> sectionStart, bool isSecond, RenderFragment titleButtons) => @<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.NoWrap" Spacing="0" Class="@GetSectionHeaderClasses(isSecond)">
+    private RenderFragment RenderSectionHeader(string title, bool isCollapsed, bool containsCurrentChat, Func<Task> toggle, Func<ElementReference> sectionStart, bool isSecond, bool isCollapsible, RenderFragment titleButtons) => @<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.NoWrap" Spacing="0" Class="@GetSectionHeaderClasses(isSecond)">
         @if (this.isShowingSearchResults)
         {
             <MudText Typo="Typo.button" Class="px-2 py-1 mud-text-secondary">
@@ -109,7 +111,10 @@ else
                 <MudText Typo="Typo.button" Color="@(isMarked ? Color.Primary : Color.Default)" Class="px-2">
                     @title
                 </MudText>
-                <MudIconButton Icon="@GetSectionChevron(isCollapsed)" Color="@(isMarked ? Color.Primary : Color.Default)" aria-label="@title" aria-expanded="@(isCollapsed ? "false" : "true")" OnClick="@toggle"/>
+                @if (isCollapsible)
+                {
+                    <MudIconButton Icon="@GetSectionChevron(isCollapsed)" Color="@(isMarked ? Color.Primary : Color.Default)" aria-label="@title" aria-expanded="@(isCollapsed ? "false" : "true")" OnClick="@toggle"/>
+                }
             </div>
             <div class="workspace-item-actions flex-shrink-0">
                 @titleButtons

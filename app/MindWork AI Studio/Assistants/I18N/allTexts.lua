@@ -7030,9 +7030,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1967611328::INFORMAL"] = 
 -- approx. {0} of {1} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1992478915"] = "approx. {0} of {1} tokens"
 
--- Start a new chat
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T2017149536"] = "Start a new chat"
-
 -- Code
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T2036185364"] = "Code"
 
@@ -7122,9 +7119,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3682097866"] = "Data sour
 
 -- Data source changes are locked while a response is running. Your current selection is shown below and applies again from the next message once the run is finished.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3682097866::INFORMAL"] = "Data source changes are locked while a response is running. Your current selection is shown below and applies again from the next message once the run is finished."
-
--- Start new chat in workspace '{0}'
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3928697643"] = "Start new chat in workspace '{0}'"
 
 -- {0} of {1} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3996190985"] = "{0} of {1} tokens"
@@ -8452,6 +8446,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MUDCOPYCLIPBOARDBUTTON::T3937637647"] = "
 -- Start a new chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::NEWCHATBUTTON::T2017149536"] = "Start a new chat"
 
+-- Current workspace
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::NEWCHATBUTTON::T2345381919"] = "Current workspace"
+
 -- in {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::NEWCHATBUTTON::T270647308"] = "in {0}"
 
@@ -8463,6 +8460,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::NEWCHATBUTTON::T35587454"] = "No workspac
 
 -- Start a new chat in a workspace
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::NEWCHATBUTTON::T400916905"] = "Start a new chat in a workspace"
+
+-- Other workspaces
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::NEWCHATBUTTON::T4093160677"] = "Other workspaces"
 
 -- Only self-hosted providers may use this data source. A chat which found something in it may therefore only use the services configured in AI Studio, such as the allowed private hosts of the tool 'Read Web Page'.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::OUTBOUNDDATARESTRICTIONSELECTION::T1911680179"] = "Only self-hosted providers may use this data source. A chat which found something in it may therefore only use the services configured in AI Studio, such as the allowed private hosts of the tool 'Read Web Page'."

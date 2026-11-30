@@ -1,97 +1,60 @@
 /*
- * The first row of the list: gray, as the new chat of other chat apps is, so it stands apart from the
- * chats below. It fills the top of the list from border to border, where the rounded frame of the list
- * cuts its corners, and is as tall as the title row of the chat beside the list, 40 pixels below the
- * same line, so both read as one band, see ChatComponent. Its icon sits 16 pixels behind the border, as
- * the icons of the rows below do. The yellow block of the search below it spans the list alike, see
- * WorkspaceSearchBar.
- *
- * The row is one button in two parts: the main part starts a plain chat, and the arrow opens the menu
- * of places. Under the pointer, each part doubles the gray across the whole of its own part, up to the
- * line between them, so both read as halves of one button. The corners of the row round off both.
+ * The one New chat of the chat page, in the bar above the chat right after the toggle of the list: a gray
+ * pill of the height of a compact button, round like the toggle and the other buttons of the bar. It is
+ * one button in two parts: the pen starts a plain chat, and the arrow opens the menu of places. Under the
+ * pointer, each part doubles the gray across the whole of its own half, up to the line between them, so
+ * both read as halves of one button. The round ends of the pill cut off both.
  */
-.new-chat-row {
+.new-chat-button {
     display: flex;
     align-items: stretch;
-    height: 40px;
+    height: 32px;
     overflow: hidden;
+    border-radius: 16px;
     background-color: var(--mud-palette-action-default-hover);
 }
 
 /*
- * In the bar above the chat, the row keeps its gray, but loses its text and becomes a pill of the
- * height of a compact button, round like the toggle and the other buttons of the bar. Each part fills
- * its half of the pill, the pen on the left and the arrow on the right, with a little more room toward
- * the round ends. The pen takes the compact size of the arrow, so that the pill looks no larger than
- * the toggle.
+ * The pen takes the icon color of the buttons, and a little more room toward the round end.
  */
-.new-chat-row.is-compact {
-    height: 32px;
-    border-radius: 16px;
-}
-
-.new-chat-row.is-compact .new-chat-row-main {
-    padding: 0 6px 0 10px;
-}
-
-.new-chat-row.is-compact ::deep .mud-menu .mud-icon-button {
-    padding: 0 10px 0 6px;
-}
-
-/*
- * The main part takes the icon color of the buttons for the pen, which the icon takes over, and the
- * text color of the names for its text.
- */
-.new-chat-row-main {
+.new-chat-button-main {
     display: flex;
     flex: 1 1 auto;
     align-items: center;
-    gap: 8px;
     min-width: 0;
-    padding: 0 8px 0 16px;
+    padding: 0 6px 0 10px;
     border: 0;
     background: none;
     color: var(--mud-palette-action-default);
     font: inherit;
-    text-align: left;
     cursor: pointer;
 }
 
-.new-chat-row-main:hover {
+.new-chat-button-main:hover {
     background-color: var(--mud-palette-action-default-hover);
 }
 
 /*
- * The row cuts off what reaches beyond it, so the frame of the keyboard focus stays inside the part.
+ * The pill cuts off what reaches beyond it, so the frame of the keyboard focus stays inside the part.
  */
-.new-chat-row-main:focus-visible {
+.new-chat-button-main:focus-visible {
     outline-offset: -2px;
 }
 
 /*
- * The arrow is a round button of MudBlazor, which takes the shape of its part instead: as tall as the
- * row and square in it, as the main part is in the bar. Its own gray under the pointer is the one of
- * the main part.
+ * The arrow is a round button of MudBlazor, which takes the shape of its half instead: as tall as the
+ * pill, with a little more room toward the round end. Its own gray under the pointer is the one of the pen.
  */
-.new-chat-row ::deep .mud-menu {
+.new-chat-button ::deep .mud-menu {
     align-self: stretch;
 }
 
-.new-chat-row ::deep .mud-menu .mud-icon-button {
-    padding: 0 10px;
+.new-chat-button ::deep .mud-menu .mud-icon-button {
+    padding: 0 10px 0 6px;
     border-radius: 0;
 }
 
-.new-chat-row-text {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--mud-palette-text-primary);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.new-chat-row-divider {
+.new-chat-button-divider {
     flex-shrink: 0;
     align-self: center;
     width: 1px;
@@ -111,9 +74,34 @@
     max-width: 20rem;
 }
 
+/*
+ * The part which scrolls keeps room for its scrollbar at the right, and the part above it the same room,
+ * so that the folders at the end of all entries stand in one column, with a scrollbar or without one.
+ */
+.new-chat-places-fixed,
+.new-chat-places-scroll {
+    scrollbar-gutter: stable;
+}
+
+.new-chat-places-fixed {
+    overflow-y: hidden;
+}
+
 .new-chat-places ::deep .mud-menu-item:not(:has(.mud-menu-item-icon)) .mud-menu-item-text {
     min-width: 0;
     margin-inline-start: calc(var(--icon-size-compact) + 12px);
+}
+
+/*
+ * While the open chat is in a workspace, two small muted headings say why its workspace comes first and
+ * that the others follow the list: plain text, which nobody can click, aligned with the text of the
+ * entries below.
+ */
+.new-chat-places-heading {
+    padding: 8px 16px 2px calc(16px + var(--icon-size-compact) + 12px);
+    color: var(--mud-palette-text-secondary);
+    font-size: var(--mud-typography-body2-size);
+    cursor: default;
 }
 
 .new-chat-place {
