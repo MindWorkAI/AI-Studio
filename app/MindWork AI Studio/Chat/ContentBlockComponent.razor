@@ -3,53 +3,71 @@
 @using AIStudio.Components
 @inherits AIStudio.Components.MSGComponentBase
 
+@{
+    RenderFragment attachmentsButton =
+        @<MudTooltip Text="@T("Number of attachments")" Placement="Placement.Bottom">
+            <MudBadge Content="@this.Content.FileAttachments.Count" Color="Color.Primary" Overlap="true" BadgeClass="sources-card-header">
+                <MudIconButton Icon="@AppIcons.ATTACH_FILE"
+                               OnClick="@this.OpenAttachmentsDialog"/>
+            </MudBadge>
+        </MudTooltip>;
+    RenderFragment timeSince =
+        @<MudTooltip Text="@this.ExactTime" Placement="Placement.Top">
+            <MudText Typo="Typo.body2" HtmlTag="span" Class="message-time mud-text-secondary">@this.TimeSince</MudText>
+        </MudTooltip>;
+}
 @* A message, and the row of its actions below its card: they act on the whole message, not on a part
-   of its text, see ContentBlockComponent.razor.css: *@
+   of its text. In a chat, a prompt shows in a bubble on the right instead of the card, with its
+   attachments above it, and any other message without a frame, see ContentBlockComponent.razor.css: *@
 <div class="@this.BlockClasses">
-<MudCard Class="rounded-lg" Outlined="@true">
-    <MudCardHeader>
-        <CardHeaderAvatar>
-            <MudAvatar Color="@this.Role.Color">
-                <MudIcon Icon="@this.Role.Icon"/>
-            </MudAvatar>
-        </CardHeaderAvatar>
-        <CardHeaderContent>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                <MudText Typo="Typo.body1">
-                    @this.Role.Name
-                </MudText>
-                @if (this.HasToolTrace)
-                {
-                    <MudTooltip Text="@this.GetToolTraceTooltip()" Placement="Placement.Bottom">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Default"
-                                   Size="Size.Small"
-                                   Class="px-2 py-1 rounded-pill"
-                                   Style="min-width:auto; border-width:1px; text-transform:none;"
-                                   OnClick="@this.ToggleToolTrace">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MudIcon Icon="@AppIcons.TOOL" Color="Color.Default" Size="Size.Small" />
-                                <MudIcon Icon="@(this.showToolTrace ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)" Size="Size.Small" />
-                            </MudStack>
-                        </MudButton>
-                    </MudTooltip>
-                }
-            </MudStack>
-        </CardHeaderContent>
-        <CardHeaderActions>
-            <div class="d-flex align-center">
-                @if (this.Content.FileAttachments.Count > 0)
-                {
-                    <MudTooltip Text="@T("Number of attachments")" Placement="Placement.Bottom">
-                        <MudBadge Content="@this.Content.FileAttachments.Count" Color="Color.Primary" Overlap="true" BadgeClass="sources-card-header">
-                            <MudIconButton Icon="@AppIcons.ATTACH_FILE"
-                                           OnClick="@this.OpenAttachmentsDialog"/>
-                        </MudBadge>
-                    </MudTooltip>
-                }
-            </div>
-        </CardHeaderActions>
-    </MudCardHeader>
+@if (this.IsPromptBubble && this.Content.FileAttachments.Count > 0)
+{
+    <div class="d-flex justify-end">
+        @attachmentsButton
+    </div>
+}
+<MudCard Class="@this.CardClasses" Outlined="@(!this.UsesChatLayout)" Elevation="0">
+    @if (!this.IsPromptBubble)
+    {
+        <MudCardHeader>
+            <CardHeaderAvatar>
+                <MudAvatar Color="@this.Role.Color">
+                    <MudIcon Icon="@this.Role.Icon"/>
+                </MudAvatar>
+            </CardHeaderAvatar>
+            <CardHeaderContent>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudText Typo="Typo.body1">
+                        @this.Role.Name
+                    </MudText>
+                    @if (this.HasToolTrace)
+                    {
+                        <MudTooltip Text="@this.GetToolTraceTooltip()" Placement="Placement.Bottom">
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Default"
+                                       Size="Size.Small"
+                                       Class="px-2 py-1 rounded-pill"
+                                       Style="min-width:auto; border-width:1px; text-transform:none;"
+                                       OnClick="@this.ToggleToolTrace">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                    <MudIcon Icon="@AppIcons.TOOL" Color="Color.Default" Size="Size.Small" />
+                                    <MudIcon Icon="@(this.showToolTrace ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)" Size="Size.Small" />
+                                </MudStack>
+                            </MudButton>
+                        </MudTooltip>
+                    }
+                </MudStack>
+            </CardHeaderContent>
+            <CardHeaderActions>
+                <div class="d-flex align-center">
+                    @if (this.Content.FileAttachments.Count > 0)
+                    {
+                        @attachmentsButton
+                    }
+                </div>
+            </CardHeaderActions>
+        </MudCardHeader>
+    }
     <MudCardContent>
         @if (!this.HideContent)
         {
@@ -225,8 +243,13 @@
        and at its end how long ago the message was written. Sources and attachments are no actions: the
        sources keep their list at the end of the answer. As in every menu of the app, an entry which does
        not apply to the message stays out, one which has to wait shows grayed, and without any entry, the
-       menu stays out. *@
+       menu stays out. Below a prompt bubble, the row stands on the right and starts with the time, so
+       that its buttons end at the edge of the bubble. *@
     <div class="message-actions d-flex align-center">
+        @if (this.ShowsTime && this.IsPromptBubble)
+        {
+            @timeSince
+        }
         <MudCopyClipboardButton Content="@this.Content" Type="@this.Type" Size="Size.Small" IsAIGenerated="@this.GetsAIGeneratedContentDisclosure"/>
         @if (this.IsEditOffered)
         {
@@ -301,11 +324,9 @@
                 }
             </CompactMenu>
         }
-        @if (this.ShowsTime)
+        @if (this.ShowsTime && !this.IsPromptBubble)
         {
-            <MudTooltip Text="@this.ExactTime" Placement="Placement.Top">
-                <MudText Typo="Typo.body2" HtmlTag="span" Class="message-time mud-text-secondary">@this.TimeSince</MudText>
-            </MudTooltip>
+            @timeSince
         }
     </div>
 </div>

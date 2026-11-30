@@ -62,6 +62,14 @@ public partial class ContentBlockComponent : MSGComponentBase
     [Parameter]
     public bool AreActionsOnHoverOnly { get; set; }
 
+    /// <summary>
+    /// Whether the message shows as in a chat: a prompt in a tinted bubble on the right, with its actions
+    /// below it on the right, and any other message on the page without a frame. Assistants keep the
+    /// card, which sets their result apart from their fields.
+    /// </summary>
+    [Parameter]
+    public bool UsesChatLayout { get; set; }
+
     [Parameter]
     public bool IsSecondToLastBlock { get; set; }
 
@@ -270,6 +278,18 @@ public partial class ContentBlockComponent : MSGComponentBase
     private string ExactTime => this.Time.LocalDateTime.ToString("g", I18N.I.Culture);
 
     /// <summary>
+    /// Whether this message is a prompt in the layout of a chat, see <see cref="this.UsesChatLayout"/>. Its
+    /// bubble has no header: the side already tells who wrote it.
+    /// </summary>
+    private bool IsPromptBubble => this.UsesChatLayout && this.Role is ChatRole.USER;
+
+    /// <summary>
+    /// The classes of the card, see ContentBlockComponent.razor.css: the bubble of a prompt in a chat,
+    /// no frame for any other message there, and an outlined card everywhere else.
+    /// </summary>
+    private string CardClasses => this.IsPromptBubble ? "prompt-bubble" : this.UsesChatLayout ? "frameless-message" : "rounded-lg";
+
+    /// <summary>
     /// The classes of the message and its actions, see ContentBlockComponent.razor.css.
     /// </summary>
     private string BlockClasses
@@ -277,6 +297,12 @@ public partial class ContentBlockComponent : MSGComponentBase
         get
         {
             var classes = "message-block";
+            if (this.IsPromptBubble)
+                classes += " is-prompt";
+
+            if (this.SettingsManager.IsDarkMode)
+                classes += " is-dark";
+
             if (this.AreActionsOnHoverOnly)
                 classes += " has-hover-actions";
 
@@ -508,6 +534,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         hash.Add(this.IsLastContentBlock);
         hash.Add(this.IsSecondToLastBlock);
         hash.Add(this.AreActionsOnHoverOnly);
+        hash.Add(this.UsesChatLayout);
         hash.Add(this.isMenuOpen);
         hash.Add(this.TimeSince);
         hash.Add(this.HideContent);

@@ -28,6 +28,85 @@
 }
 
 /*
+ * In a chat, a prompt shows in a bubble on the right, as wide as its text and at most three quarters
+ * of the page. Its tint is a blue-gray, which is easier on the eyes than a plain gray; purple would
+ * read as a selected item. In both themes, the bubble is a little lighter or darker than the page in
+ * the direction which lifts it off the page: darker than white, lighter than the dark background. A
+ * bubble darker than the dark background reads as a hole in it. MudCard renders the bubble, so its
+ * element carries no scope of this component.
+ */
+.message-block ::deep .prompt-bubble {
+    width: fit-content;
+    max-width: 75%;
+    margin-left: auto;
+    border-radius: 16px;
+    background-color: #eaf0f5;
+}
+
+.message-block.is-dark ::deep .prompt-bubble {
+    background-color: #404757;
+}
+
+.message-block ::deep .prompt-bubble .mud-card-content {
+    padding: 10px 16px;
+}
+
+/*
+ * The last paragraph, list, or table of the prompt keeps no room below it, which would make the
+ * bubble taller at its bottom than at its top. MudMarkdown sets that room as important.
+ */
+.message-block ::deep .prompt-bubble .mud-markdown-body > :last-child {
+    margin-bottom: 0 !important;
+}
+
+/*
+ * A table inside the bubble shows the tint of the bubble, with its lines and stripes, rather than the
+ * white surface of MudBlazor's tables, which would stand out as a box of its own.
+ */
+.message-block ::deep .prompt-bubble .mud-table {
+    background-color: transparent;
+    box-shadow: none;
+}
+
+/*
+ * A quote inside the bubble takes the blue-gray of the bubble, a step darker in light and a step lighter
+ * in dark, so its line and its fill read as part of the bubble rather than as the neutral gray of
+ * MudMarkdown. Quotes in answers keep MudMarkdown's look.
+ */
+.message-block ::deep .prompt-bubble blockquote {
+    border-left-color: #9aaec4;
+    background-color: #dfe7ef;
+}
+
+.message-block.is-dark ::deep .prompt-bubble blockquote {
+    border-left-color: #7f8ca6;
+    background-color: #4a5266;
+}
+
+/*
+ * In a chat, an answer stands on the page without a frame, as its text needs no box to tell it apart
+ * from the prompts. Its code blocks keep their own frame.
+ */
+.message-block ::deep .frameless-message {
+    background-color: transparent;
+}
+
+/*
+ * Below a prompt bubble, the row stands on the right, with its last button below the end of the text
+ * of the bubble, and the time before the buttons.
+ */
+.message-block.is-prompt .message-actions {
+    justify-content: flex-end;
+    padding-left: 0;
+    padding-right: 11px;
+}
+
+.message-block.is-prompt .message-actions ::deep .message-time {
+    margin-left: 0;
+    margin-right: 6px;
+}
+
+/*
  * A message whose actions show only under the pointer keeps the room of their row, so nothing moves
  * when they show up. They show while the pointer is over the message or its row, while the keyboard
  * is in them, and while their menu is open, which the pointer reaches only by leaving the message.
