@@ -1,4 +1,6 @@
 // ReSharper disable NotAccessedPositionalProperty.Global
+using System.Text.Json;
+
 namespace AIStudio.Provider.Anthropic;
 
 /// <summary>
@@ -18,11 +20,35 @@ public readonly record struct ResponseStreamLine(string Type, int Index, Delta D
     /// </remarks>
     public AnthropicStreamMessage? Message { get; init; }
 
-    /// <inheritdoc />
-    public bool ContainsContent() => this != default && !string.IsNullOrWhiteSpace(this.Delta.Text);
+    /// <summary>
+    /// The block which opens, on the content block start event only.
+    /// </summary>
+    public JsonElement? ContentBlock { get; init; }
+
+    /// <summary>
+    /// Whether this line belongs to the thinking of the model also without any text of it: a block of
+    /// thoughts opens, redacted or not, or the signature which ends one arrives. That tells how long the
+    /// model thought, see ContentStreamChunk.IsThinking.
+    /// </summary>
+    private bool IsThinking => this.Delta.Type is DELTA_SIGNATURE
+                               || (this.ContentBlock is { ValueKind: JsonValueKind.Object } block
+                                   && block.TryGetProperty("type", out var blockType)
+                                   && blockType.ValueKind is JsonValueKind.String
+                                   && blockType.GetString() is TYPE_THINKING or TYPE_REDACTED_THINKING);
+
+    private const string DELTA_SIGNATURE = "signature_delta";
+    private const string TYPE_THINKING = "thinking";
+    private const string TYPE_REDACTED_THINKING = "redacted_thinking";
 
     /// <inheritdoc />
-    public ContentStreamChunk GetContent() => new(this.Delta.Text, []);
+    public bool ContainsContent() => this != default && (!string.IsNullOrWhiteSpace(this.Delta.Text) || !string.IsNullOrEmpty(this.Delta.Thinking) || this.IsThinking);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Thinking travels apart from the text, so that it never becomes part of the answer, see
+    /// ContentStreamChunk.Reasoning.
+    /// </remarks>
+    public ContentStreamChunk GetContent() => new(this.Delta.Text ?? string.Empty, []) { Reasoning = this.Delta.Thinking ?? string.Empty, IsThinking = this.IsThinking };
 
     /// <inheritdoc />
     /// <remarks>

@@ -1092,6 +1092,9 @@ public abstract class BaseProvider : IProvider, ISecretId
         // Check if annotations are supported:
         var annotationSupported = typeof(TAnnotation) != typeof(NoResponsesAnnotationStreamLine) && typeof(TAnnotation) != typeof(NoChatCompletionAnnotationStreamLine);
         
+        // Of a run of chunks which only say that the model thinks, the first one is enough, see ContentStreamChunk.IsOnlyThinking:
+        var isThinkingAnnounced = false;
+
         await foreach (var serverSentEvent in this.ReadServerSentEventsAsync(providerName, "chat completion", requestBuilder, token))
         {
             // Skip lines without a payload. According to the specification,
@@ -1173,8 +1176,14 @@ public abstract class BaseProvider : IProvider, ISecretId
                 if (!providerResponse.ContainsContent())
                     continue;
 
-                // Yield the response:
-                yield return providerResponse.GetContent();
+                // Yield the response, but not each further piece of the same thinking:
+                var content = providerResponse.GetContent();
+                var isOnlyThinking = content.IsOnlyThinking;
+                if (isOnlyThinking && isThinkingAnnounced)
+                    continue;
+
+                isThinkingAnnounced = isOnlyThinking;
+                yield return content;
             }
         }
     }
@@ -1229,6 +1238,15 @@ public abstract class BaseProvider : IProvider, ISecretId
                     yield return new(string.Empty, [], Usage: usage);
 
                 yield break;
+            }
+
+            //
+            // Where the model starts and ends to think, which OpenAI tells without the thoughts:
+            //
+            if (ResponsesReasoningItems.MarksThinking(serverSentEvent.Data))
+            {
+                yield return new(string.Empty, []) { IsThinking = true };
+                continue;
             }
 
             //

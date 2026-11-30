@@ -22,7 +22,11 @@ public sealed class AnthropicMessageStreamAccumulator
     private const string EVENT_MESSAGE_STOP = "message_stop";
     
     private const string DELTA_TEXT = "text_delta";
-    
+    private const string DELTA_THINKING = "thinking_delta";
+
+    private const string TYPE_THINKING = "thinking";
+    private const string TYPE_REDACTED_THINKING = "redacted_thinking";
+
     private readonly Dictionary<int, AnthropicContentBlockBuilder> openBlocks = [];
     private readonly SortedDictionary<int, JsonElement> finishedBlocks = [];
     private readonly Dictionary<string, string> unparsableToolArguments = [];
@@ -61,8 +65,14 @@ public sealed class AnthropicMessageStreamAccumulator
                 return usage.IsKnown ? new AnthropicStreamPart(string.Empty, usage) : AnthropicStreamPart.Nothing;
 
             case EVENT_BLOCK_START:
-                this.openBlocks[line.Index] = new AnthropicContentBlockBuilder(line.ContentBlock);
-                return AnthropicStreamPart.Nothing;
+                var startedBlock = new AnthropicContentBlockBuilder(line.ContentBlock);
+                this.openBlocks[line.Index] = startedBlock;
+
+                //
+                // Where thinking starts and ends tells how long the model thought, also when its
+                // thoughts arrive without text, as redacted ones always do:
+                //
+                return MarksThinking(startedBlock);
             
             case EVENT_BLOCK_DELTA:
                 if (!this.openBlocks.TryGetValue(line.Index, out var openBlock))
@@ -81,13 +91,22 @@ public sealed class AnthropicMessageStreamAccumulator
                     this.openBlocks[line.Index] = openBlock;
                 }
 
-                return new AnthropicStreamPart(openBlock.Append(line.Delta));
+                //
+                // The block keeps its thinking for the next round either way. A copy goes out apart
+                // from the text, which tells that the model thinks:
+                //
+                var textDelta = openBlock.Append(line.Delta);
+                if (line.Delta.Type is DELTA_THINKING && !string.IsNullOrEmpty(line.Delta.Thinking))
+                    return AnthropicStreamPart.Nothing with { ThinkingDelta = line.Delta.Thinking };
+
+                return new AnthropicStreamPart(textDelta);
             
             case EVENT_BLOCK_STOP:
-                if (this.openBlocks.Remove(line.Index, out var finishedBlock))
-                    this.Finish(line.Index, finishedBlock);
-                
-                return AnthropicStreamPart.Nothing;
+                if (!this.openBlocks.Remove(line.Index, out var finishedBlock))
+                    return AnthropicStreamPart.Nothing;
+
+                this.Finish(line.Index, finishedBlock);
+                return MarksThinking(finishedBlock);
             
             case EVENT_MESSAGE_DELTA:
                 //
@@ -152,6 +171,14 @@ public sealed class AnthropicMessageStreamAccumulator
             this.unparsableToolArguments[builder.ToolUseId] = builder.UnparsableToolArguments;
     }
     
+    /// <summary>
+    /// The part for the start or the end of a block: one which marks the thinking of the model for a block
+    /// of thoughts, redacted or not, and nothing for every other block.
+    /// </summary>
+    private static AnthropicStreamPart MarksThinking(AnthropicContentBlockBuilder block) => block.BlockType is TYPE_THINKING or TYPE_REDACTED_THINKING
+        ? AnthropicStreamPart.Nothing with { IsThinking = true }
+        : AnthropicStreamPart.Nothing;
+
     private static JsonElement EmptyTextBlock()
     {
         using var document = JsonDocument.Parse("""{"type":"text","text":""}""");

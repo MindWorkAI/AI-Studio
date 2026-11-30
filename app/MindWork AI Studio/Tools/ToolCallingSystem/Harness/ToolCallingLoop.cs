@@ -55,6 +55,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             ToolCallingRound? round = null;
             var roundStreamedText = false;
 
+            // Of a run of deltas which only say that the model thinks, the first one is enough, see ContentStreamChunk.IsOnlyThinking:
+            var isThinkingAnnounced = false;
+
             //
             // Only the first round passes on what its request cost. Its prompt is the conversation up
             // to the question, which is exactly what the next question will be sent after. Every later
@@ -89,12 +92,17 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 if (!passesOnUsage && delta.Usage.IsKnown)
                 {
                     // A delta which carried nothing but the usage has nothing left to hand over:
-                    if (delta.Content.Length is 0 && delta.Sources.Count is 0)
+                    if (delta.Content.Length is 0 && delta.Sources.Count is 0 && delta.Reasoning.Length is 0 && !delta.IsThinking)
                         continue;
 
                     delta = delta with { Usage = TokenUsage.UNKNOWN };
                 }
 
+                var isOnlyThinking = delta.IsOnlyThinking;
+                if (isOnlyThinking && isThinkingAnnounced)
+                    continue;
+
+                isThinkingAnnounced = isOnlyThinking;
                 if (!string.IsNullOrWhiteSpace(delta.Content))
                 {
                     //

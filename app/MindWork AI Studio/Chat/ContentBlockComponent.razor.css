@@ -227,11 +227,149 @@
     background-color: rgba(255, 255, 255, 0.07);
 }
 
-/* The quiet line above the text of an answer which opens its tool calls. */
-.message-block ::deep .answer-disclosure {
-    text-transform: none;
-    font-size: var(--mud-typography-body2-size);
+/*
+ * The parts of an answer in the order they happened: quiet rows in the secondary text color for each step
+ * of thinking and each tool call, between the parts of the text the model wrote. A tool call opens its
+ * arguments and result below its row, behind a line which runs down from its icon.
+ */
+.answer-flow ::deep .answer-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 28px;
+    margin: 2px 0;
+    padding: 2px 6px;
     color: var(--mud-palette-text-secondary);
+    font-size: var(--mud-typography-body2-size);
+    font-weight: normal;
+    text-transform: none;
+}
+
+.answer-flow ::deep .answer-step .mud-button-label {
+    gap: 8px;
+    min-width: 0;
+}
+
+.answer-flow ::deep .answer-step-icon {
+    flex: none;
+    font-size: 16px;
+    color: var(--mud-palette-action-default);
+}
+
+.answer-step-name {
+    flex: none;
+    color: var(--mud-palette-text-primary);
+}
+
+.answer-step-purpose {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A part of the text which follows a row keeps a little distance to it, as a paragraph does. */
+.answer-flow ::deep .answer-text {
+    margin: 6px 0;
+}
+
+/*
+ * What a tool call was given and what it returned, light and small below its row, each in a gray box of its
+ * own: the arguments as their names and values, the result as text or as its tree. A box scrolls once it is
+ * taller than 240 px, since a page or a search returns far more than anybody reads here.
+ */
+.answer-step-details {
+    align-self: stretch;
+    margin: 2px 0 8px 13px;
+    padding-left: 14px;
+    border-left: 2px solid var(--mud-palette-lines-default);
+}
+
+.answer-step-details-title {
+    margin: 8px 0 2px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.answer-step-details-text {
+    font-size: var(--mud-typography-body2-size);
+    overflow-wrap: anywhere;
+}
+
+.answer-step-details-text.is-result {
+    white-space: pre-wrap;
+}
+
+.answer-step-box {
+    max-height: 240px;
+    overflow: auto;
+    padding: 6px 8px;
+    border-radius: 4px;
+    background-color: var(--mud-palette-background-gray);
+}
+
+.answer-step-box .answer-step-details-text {
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.answer-step-box ::deep .mud-typography {
+    font-size: 12px;
+    line-height: 18px;
+}
+
+/* The tree of a result in the size of its text: its symbols and arrows, and its rows. */
+.answer-step-box ::deep .mud-treeview-item-content {
+    min-height: 22px;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.answer-step-box ::deep .mud-treeview-item-icon,
+.answer-step-box ::deep .mud-treeview-item-arrow {
+    width: 18px;
+    min-width: 0;
+    margin: 0 4px 0 0;
+}
+
+.answer-step-box ::deep .mud-treeview-item-icon .mud-icon-root,
+.answer-step-box ::deep .mud-treeview-item-arrow .mud-icon-root {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+}
+
+.answer-step-box ::deep .mud-treeview-item-arrow .mud-icon-button {
+    padding: 2px;
+}
+
+/*
+ * While the steps go on, their line pulses gently, in place of a progress bar, and so does a tool while
+ * it runs.
+ */
+.answer-step-thinking.is-running,
+.answer-step-name.is-running {
+    animation: answer-steps-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes answer-steps-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.45;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .answer-step-thinking.is-running,
+    .answer-step-name.is-running {
+        animation: none;
+    }
 }
 
 /*

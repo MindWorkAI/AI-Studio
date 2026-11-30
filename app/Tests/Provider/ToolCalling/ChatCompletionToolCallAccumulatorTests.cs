@@ -130,7 +130,33 @@ public sealed class ChatCompletionToolCallAccumulatorTests
             Assert.That(message.Content, Is.EqualTo("The answer."), "And it is not mixed into the answer.");
         }
     }
-    
+
+    [Test]
+    public void ReasoningGoesOutApartFromTheText()
+    {
+        //
+        // vLLM and DeepSeek name it reasoning_content, Ollama, OpenRouter, and Groq reasoning. Either
+        // way it goes out apart from the answer, to tell that the model thinks, while what goes back
+        // with the next round stays as it always was.
+        //
+        var accumulator = new ChatCompletionToolCallAccumulator();
+        var parts = Lines(
+                """{"choices":[{"index":0,"delta":{"reasoning_content":"Thinking "}}]}""",
+                """{"choices":[{"index":0,"delta":{"reasoning":"further."}}]}""",
+                """{"choices":[{"index":0,"delta":{"content":"The answer."}}]}""")
+            .Select(accumulator.Process)
+            .ToList();
+
+        var message = accumulator.Build();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(string.Concat(parts.Select(part => part.ReasoningDelta)), Is.EqualTo("Thinking further."), "Each piece of reasoning goes out as it arrives, under either name.");
+            Assert.That(parts.Take(2).Any(part => part.HasContent), Is.False, "Reasoning alone is no text of the answer.");
+            Assert.That(message!.Content, Is.EqualTo("The answer."), "The answer holds its text alone.");
+            Assert.That(message.ReasoningContent, Is.EqualTo("Thinking "), "What goes back with the next round stays as it was.");
+        }
+    }
+
     [Test]
     public void AToolWhichTakesNothingGetsAnEmptyObject()
     {

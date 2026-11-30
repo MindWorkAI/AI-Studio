@@ -2,21 +2,29 @@
 
 public static class StringExtensions
 {
+    /// <summary>
+    /// The tag some models open their thoughts with, at the start of the text, see RemoveThinkTags.
+    /// </summary>
+    public const string THINK_OPEN_TAG = "<think>";
+
+    /// <summary>
+    /// The tag which closes the thoughts at the start of the text, see RemoveThinkTags.
+    /// </summary>
+    public const string THINK_CLOSE_TAG = "</think>";
+
     /// <param name="text">The text.</param>
     extension(string text)
     {
         public string RemoveThinkTags()
         {
-            const string OPEN_TAG = "<think>";
-            const string CLOSE_TAG = "</think>";
-            if (string.IsNullOrWhiteSpace(text) || !text.StartsWith(OPEN_TAG, StringComparison.Ordinal))
+            if (string.IsNullOrWhiteSpace(text) || !text.StartsWith(THINK_OPEN_TAG, StringComparison.Ordinal))
                 return text;
-        
-            var endIndex = text.IndexOf(CLOSE_TAG, StringComparison.Ordinal);
+
+            var endIndex = text.IndexOf(THINK_CLOSE_TAG, StringComparison.Ordinal);
             if (endIndex == -1)
                 return string.Empty;
-        
-            return text[(endIndex + CLOSE_TAG.Length)..];
+
+            return text[(endIndex + THINK_CLOSE_TAG.Length)..];
         }
 
         /// <summary>

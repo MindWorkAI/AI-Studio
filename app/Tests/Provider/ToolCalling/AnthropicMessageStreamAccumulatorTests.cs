@@ -47,22 +47,45 @@ public sealed class AnthropicMessageStreamAccumulatorTests
     }
     
     [Test]
-    public void ThinkingNeverReachesTheUser()
+    public void ThinkingStaysApartFromTheText()
     {
         //
-        // Neither path has ever shown thinking, and making it visible would be a feature of its
-        // own rather than something that happens by accident while streaming.
+        // Thinking tells that the model thinks, but it must never become part of the
+        // answer itself: whatever is copied, exported, or sent on is the text alone.
         //
         var accumulator = new AnthropicMessageStreamAccumulator();
-        var shown = Lines(
+        var parts = Lines(
                 """{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}""",
-                """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me consider this."}}""")
+                """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me "}}""",
+                """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"consider this."}}""")
             .Select(accumulator.Process)
-            .Any(part => part.HasContent);
-        
-        Assert.That(shown, Is.False, "What the model thinks stays between it and the next round.");
+            .ToList();
+
+        Assert.That(parts.Any(part => part.HasContent), Is.False, "What the model thinks never reaches the text of the answer.");
+        Assert.That(string.Concat(parts.Select(part => part.ThinkingDelta)), Is.EqualTo("Let me consider this."), "Each piece of thinking goes out as it arrives, apart from the text.");
     }
     
+    [Test]
+    public void RedactedThinkingStillTellsThatTheModelThought()
+    {
+        //
+        // A redacted block arrives encrypted, without a word to show. Its start and end still tell that,
+        // and how long, the model thought:
+        //
+        var accumulator = new AnthropicMessageStreamAccumulator();
+        var parts = Lines(
+                """{"type":"content_block_start","index":0,"content_block":{"type":"redacted_thinking","data":"EmwKAhgBEgy3va3pzix/LafPsn4a"}}""",
+                """{"type":"content_block_stop","index":0}""")
+            .Select(accumulator.Process)
+            .ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(parts.All(part => part.IsThinking), Is.True, "Both the start and the end mark the thinking.");
+            Assert.That(parts.Any(part => part.HasContent || part.ThinkingDelta.Length > 0), Is.False, "Nothing of it is shown.");
+        }
+    }
+
     [Test]
     public void AThinkingBlockKeepsItsSignature()
     {

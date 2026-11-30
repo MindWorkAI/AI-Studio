@@ -9,6 +9,11 @@ namespace AIStudio.Provider.OpenAI;
 public readonly record struct ResponsesStreamPart(string TextDelta, IList<ISource> Sources, TokenUsage Usage = default)
 {
     /// <summary>
+    /// Whether this line marks where the model starts or ends to think, see ResponsesReasoningItems.
+    /// </summary>
+    public bool IsThinking { get; init; }
+
+    /// <summary>
     /// The part of a line which says nothing to the user, such as a bookkeeping event.
     /// </summary>
     public static ResponsesStreamPart Nothing => new(string.Empty, []);

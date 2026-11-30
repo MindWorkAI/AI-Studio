@@ -80,16 +80,23 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
         {
             if (toolCallDelta is null)
                 continue;
-            
+
             this.Apply(toolCallDelta);
         }
 
+        //
+        // The reasoning goes out as well, apart from the text, to tell that the model thinks. The copy
+        // above, which the next round sends back, stays exactly as it was:
+        //
+        var reasoningDelta = delta.Reasoning;
         var textDelta = delta.Content;
         if (textDelta.Length is 0)
-            return WithSources(string.Empty, sources, usage);
+            return reasoningDelta.Length is 0
+                ? WithSources(string.Empty, sources, usage)
+                : new ChatCompletionStreamPart(string.Empty, sources, usage) { ReasoningDelta = reasoningDelta };
 
         this.text.Append(textDelta);
-        return new ChatCompletionStreamPart(textDelta, sources, usage);
+        return new ChatCompletionStreamPart(textDelta, sources, usage) { ReasoningDelta = reasoningDelta };
     }
     
     /// <summary>

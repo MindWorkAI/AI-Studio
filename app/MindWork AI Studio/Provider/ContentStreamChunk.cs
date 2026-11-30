@@ -25,6 +25,38 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     public IReadOnlyList<SourcePassage> Passages { get; init; } = [];
 
     /// <summary>
+    /// What the model thought on the way to its answer, as far as the provider streams it.
+    /// </summary>
+    /// <remarks>
+    /// Apart from the content on purpose: the thoughts never become part of the text of the answer, which
+    /// is what gets copied, exported, and sent with the next request. For now, they only tell that and
+    /// when the model thinks, see ContentText.ThinkingSteps; nothing of them is shown or kept. A provider
+    /// which keeps the thoughts to continue a tool call keeps its own copy for that, unchanged.
+    /// </remarks>
+    public string Reasoning { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Whether this part of the stream belongs to the thinking of the model, also without any text of
+    /// it: where a block of thoughts opens or closes, or where the provider keeps the thoughts to
+    /// itself. The answer can then still show that, and how long, the model thought.
+    /// </summary>
+    public bool IsThinking { get; init; }
+
+    /// <summary>
+    /// Whether this chunk says nothing but that the model thinks: no text, no sources, no usage.
+    /// </summary>
+    /// <remarks>
+    /// Of a run of such chunks, only the first one needs to go out: the answer takes from it when the
+    /// thinking began, and its end from whatever comes next, see ContentText.ThinkingSteps. Most servers
+    /// send the thoughts one token at a time, and passing each on would render the chat once per token.
+    /// </remarks>
+    public bool IsOnlyThinking => this.Content.Length is 0
+                                  && this.Sources.Count is 0
+                                  && this.Passages.Count is 0
+                                  && !this.Usage.IsKnown
+                                  && (!string.IsNullOrWhiteSpace(this.Reasoning) || this.IsThinking);
+
+    /// <summary>
     /// Implicit conversion to string.
     /// </summary>
     /// <param name="chunk">The content stream chunk.</param>

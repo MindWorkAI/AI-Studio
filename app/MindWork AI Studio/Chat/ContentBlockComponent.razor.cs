@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 using AIStudio.Components;
 using AIStudio.Dialogs;
@@ -25,6 +26,17 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// How many files of an answer the export menu lists one by one; beyond that, it groups them by kind.
     /// </summary>
     private const int MAX_FILES_WITHOUT_SUBMENUS = 5;
+
+    /// <summary>
+    /// How long a step of thinking takes at least, as its line says: one which arrived in a single piece
+    /// took no time at all, and "Thought for 0 s" would read as if it never happened.
+    /// </summary>
+    private static readonly TimeSpan MIN_THINKING_DURATION = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// How many characters of what a tool call was used for its row shows, see ToolCallPurpose.
+    /// </summary>
+    private const int MAX_TOOL_CALL_PURPOSE_LENGTH = 80;
 
     /// <summary>
     /// The role of the chat content block.
@@ -211,7 +223,6 @@ public partial class ContentBlockComponent : MSGComponentBase
     private string lastMathRenderSignature = string.Empty;
     private bool hasActiveMathContainer;
     private bool isDisposed;
-    private bool showToolTrace;
     private bool isMenuOpen;
     private bool isClamped;
     private bool hasClampState;
@@ -618,6 +629,7 @@ public partial class ContentBlockComponent : MSGComponentBase
             // Let Blazor update the UI, i.e., to see the render tree diff:
             this.StateHasChanged();
             
+
             // Inform the chat that the streaming is done:
             await MessageBus.INSTANCE.SendMessage<bool>(this, Event.CHAT_STREAMING_DONE);
         });
@@ -670,7 +682,10 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.Presentation?.GetDataHashCode() ?? 0);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
-                hash.Add(this.showToolTrace);
+                hash.Add(text.IsThinking);
+                hash.Add(text.ThinkingSteps.Count);
+                hash.Add(text.IsToolRunning);
+                hash.Add(text.ToolCallTextLengths.Count);
                 hash.Add(this.expandedToolInvocations.Count);
                 foreach (var expandedInvocation in this.expandedToolInvocations.Order())
                     hash.Add(expandedInvocation);
@@ -702,14 +717,15 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     #endregion
     
-    private bool HasToolTrace => this.Role is ChatRole.AI && this.GetToolInvocations().Count > 0;
-
-    private static Color GetTraceColor(ToolInvocationTraceStatus status) => status switch
+    /// <summary>
+    /// The class of the status a tool call row shows: only a call which failed or was blocked has one, since
+    /// every other call simply ran.
+    /// </summary>
+    private static string TraceStatusClass(ToolInvocationTraceStatus status) => status switch
     {
-        ToolInvocationTraceStatus.SUCCESS => Color.Success,
-        ToolInvocationTraceStatus.ERROR => Color.Error,
-        ToolInvocationTraceStatus.BLOCKED => Color.Warning,
-        _ => Color.Default,
+        ToolInvocationTraceStatus.ERROR => "mud-error-text",
+        ToolInvocationTraceStatus.BLOCKED => "mud-warning-text",
+        _ => string.Empty,
     };
 
     private string GetTraceStatusText(ToolInvocationTrace trace) => trace.Status switch
@@ -817,7 +833,133 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <returns>The tooltip of the label.</returns>
     private static string ToolsLabelTooltip(string title, IReadOnlyList<string> names) => $"{title}: {string.Join(", ", names)}";
 
-    private void ToggleToolTrace() => this.showToolTrace = !this.showToolTrace;
+    /// <summary>
+    /// The answer as it came about, in the order it happened: each step of thinking, each part of the text,
+    /// and each tool call, where they happened. What the model wrote between its tool calls is part of the
+    /// answer like everything else it wrote. While the answer is written, every part is only ever added at
+    /// the end, so that nothing moves.
+    /// </summary>
+    /// <remarks>
+    /// A part of the text is given by where it starts and ends in the text of the answer. A text which the
+    /// render plan does not show as it is, such as raw HTML wrapped into a code block, cannot be cut; the
+    /// steps then come first, and the whole text after them.
+    /// </remarks>
+    private IReadOnlyList<AnswerStep> Flow
+    {
+        get
+        {
+            if (this.Content is not ContentText text)
+                return [];
+
+            var content = text.Text;
+            var lengths = text.ToolCallTextLengths;
+            var thinkingSteps = text.ThinkingSteps;
+            var toolCalls = this.GetToolInvocations();
+            var canCutText = this.Content.IsStreaming || this.GetMarkdownRenderPlan(content).Source.Length == content.Length;
+            var flow = new List<AnswerStep>(2 * (thinkingSteps.Count + toolCalls.Count) + 1);
+            var start = 0;
+            var nextThinkingStep = 0;
+            for (var toolCall = 0; toolCall < toolCalls.Count; toolCall++)
+            {
+                AddThinkingSteps(toolCall);
+                AddText(toolCall < lengths.Count ? lengths[toolCall] : content.Length);
+                flow.Add(new(null, toolCalls[toolCall], 0, 0));
+            }
+
+            AddThinkingSteps(int.MaxValue);
+            AddText(content.Length);
+            if (!canCutText)
+                flow.Add(new(null, null, 0, int.MaxValue));
+
+            return flow;
+
+            void AddThinkingSteps(int toolCallsBefore)
+            {
+                while (nextThinkingStep < thinkingSteps.Count && thinkingSteps[nextThinkingStep].ToolCallsBefore <= toolCallsBefore)
+                {
+                    var step = thinkingSteps[nextThinkingStep++];
+                    AddText(step.TextLength);
+                    flow.Add(new(step, null, 0, 0));
+                }
+            }
+
+            void AddText(int end)
+            {
+                end = Math.Clamp(end, start, content.Length);
+                if (canCutText && end > start)
+                    flow.Add(new(null, null, start, end));
+
+                start = end;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A part of the text as it streams in: without the think tags at the start of the answer, and without
+    /// the runs of blank lines a model often writes after thinking or between its rounds. Empty for a part
+    /// with nothing but blank space, which then shows nothing.
+    /// </summary>
+    private string StreamedText(int start, int end)
+    {
+        //
+        // One reading of the text: it is written on another thread, and the answer trims it once it is
+        // complete, so a second reading may be shorter than the first.
+        //
+        var content = (this.Content as ContentText)?.Text ?? string.Empty;
+        end = Math.Min(end, content.Length);
+        if (start >= end)
+            return string.Empty;
+
+        var part = content[start..end];
+        if (start is 0)
+            part = part.RemoveThinkTags();
+
+        return ManyLineBreaks().Replace(part.Trim(), "\n\n");
+    }
+
+    /// <summary>
+    /// The pieces of the render plan which show a part of the complete text: its Markdown cut to the part,
+    /// keeping its place in the text for its files, and its formulas which start within it.
+    /// </summary>
+    private static IEnumerable<(MarkdownRenderSegment Segment, string Content, int Start)> RenderedPart(MarkdownRenderPlan renderPlan, int start, int end)
+    {
+        foreach (var segment in renderPlan.Segments)
+        {
+            var segmentEnd = segment.Start + segment.Length;
+            if (segment.Type is MarkdownRenderSegmentType.MARKDOWN)
+            {
+                var partStart = Math.Max(segment.Start, start);
+                var partEnd = Math.Min(segmentEnd, end);
+                if (partEnd > partStart)
+                    yield return (segment, renderPlan.Source[partStart..partEnd], partStart);
+            }
+            else if (segment.Start >= start && segment.Start < end)
+                yield return (segment, segment.GetContent(renderPlan.Source), segment.Start);
+        }
+    }
+
+    /// <summary>
+    /// Three or more line breaks in a row, which read as one blank line.
+    /// </summary>
+    [GeneratedRegex(@"\n{3,}")]
+    private static partial Regex ManyLineBreaks();
+
+    /// <summary>
+    /// Whether the model is thinking in this step right now, which is then the last one.
+    /// </summary>
+    private bool IsRunning(ThinkingStep step) => this.Content is ContentText { IsThinking: true, ThinkingSteps: { Count: > 0 } steps } && ReferenceEquals(steps[^1], step);
+
+    /// <summary>
+    /// How long the model thought, such as 12 s.
+    /// </summary>
+    private static string ThinkingDuration(TimeSpan duration) => ElapsedTime.Format(duration < MIN_THINKING_DURATION ? MIN_THINKING_DURATION : duration);
+
+    /// <summary>
+    /// What a tool call was used for, as its row shows it: the first argument the model gave it, such as
+    /// the search query or the address of the page, shortened to one line. A hidden argument stays out.
+    /// </summary>
+    private static string ToolCallPurpose(ToolInvocationTrace invocation) =>
+        invocation.Arguments.Values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value) && value != ToolExecutor.MASKED_ARGUMENT)?.Shorten(MAX_TOOL_CALL_PURPOSE_LENGTH) ?? string.Empty;
 
     /// <summary>
     /// Who wrote this answer, or null for a prompt and for an answer written before AI Studio stored it.
@@ -861,7 +1003,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     }
 
     /// <summary>
-    /// When the answer was asked for, and how long it took once it is complete, such as "14:31:48, took 0:12".
+    /// When the answer was asked for, and how long it took once it is complete, such as "14:31:48, took 12 s".
     /// An answer written before AI Studio stored its end shows its start only.
     /// </summary>
     private string StartedText => (this.Content as ContentText)?.CompletedAt is { } completedAt

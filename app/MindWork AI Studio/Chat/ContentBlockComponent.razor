@@ -93,152 +93,146 @@
         <div class="@this.ClampClasses" @ref="this.clampElement">
         @if (!this.HideContent)
         {
-            if (this.Content.IsStreaming)
-            {
-                <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mb-6" />
-            }
-            
             switch (this.Type)
             {
                 case ContentType.TEXT:
                     if (this.Content is ContentText textContent)
                     {
                         @*
-                            The tool trace and the running-tool status stand outside the waiting and
-                            streaming branches on purpose. While the model works through its tool
-                            calls, nothing has been streamed yet, so those branches show a skeleton
-                            or nothing at all — and that is exactly when the user wants to watch
-                            what the tools are doing. A quiet line above the text opens the calls.
+                            The answer as it came about, in the order it happened: each step of thinking,
+                            pulsing "Thinking..." while it runs and then how long it took, each part of the
+                            text the model wrote, and each tool call with what it was used for, which opens
+                            its arguments and result; a tool which runs pulses at the end. Every part is only
+                            ever added at the end, and nothing folds away, so that nothing moves while the
+                            answer is written. What the model thought stays out, see ContentText.ThinkingSteps.
+                            While the model works through its tool calls, nothing has been streamed yet, and
+                            that is exactly when the user wants to watch what is going on.
                         *@
-                        @if (this.HasToolTrace)
-                        {
-                            <MudButton Variant="Variant.Text"
-                                       Color="Color.Default"
-                                       Size="Size.Small"
-                                       Class="answer-disclosure mb-2"
-                                       StartIcon="@AppIcons.TOOL"
-                                       EndIcon="@(this.showToolTrace ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)"
-                                       aria-expanded="@(this.showToolTrace ? "true" : "false")"
-                                       OnClick="@this.ToggleToolTrace">
-                                @T("Tool calls")
-                            </MudButton>
-                        }
-                        @if (this.HasToolTrace && this.showToolTrace)
-                        {
-                            <MudPaper Class="pa-3 mb-3 border rounded-lg" Style="border-width:1px;">
-                                <MudText Typo="Typo.subtitle2" Class="mb-2">
-                                    @string.Format(T("Tool Calls ({0})"), textContent.ToolInvocations.Count)
-                                </MudText>
-                                @foreach (var invocation in textContent.ToolInvocations.OrderBy(x => x.Order))
-                                {
-                                    <MudPaper Class="pa-3 mb-3 border rounded-lg" Style="border-width:1px;">
-                                        <MudButton Variant="Variant.Text"
-                                                   Color="Color.Default"
-                                                   FullWidth="@true"
-                                                   Class="px-0 py-0 justify-space-between"
-                                                   Style="min-width:auto; text-transform:none;"
-                                                   OnClick="@(() => this.ToggleToolInvocation(invocation.Order))">
-                                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="w-100">
-                                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                                    <MudIcon Icon="@invocation.ToolIcon" Color="Color.Info" />
-                                                    <MudText Typo="Typo.subtitle1">@($"{invocation.Order}. {invocation.ToolName}")</MudText>
-                                                    <MudChip T="string" Color="@ContentBlockComponent.GetTraceColor(invocation.Status)" Size="Size.Small" Variant="Variant.Outlined">
-                                                        @this.GetTraceStatusText(invocation)
-                                                    </MudChip>
-                                                </MudStack>
-                                                <MudIcon Icon="@(this.IsToolInvocationExpanded(invocation.Order) ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)" Size="Size.Small" />
-                                            </MudStack>
-                                        </MudButton>
-
-                                        @if (this.IsToolInvocationExpanded(invocation.Order))
-                                        {
-                                            @if (!string.IsNullOrWhiteSpace(invocation.StatusMessage))
-                                            {
-                                                <MudText Typo="Typo.body2" Color="Color.Warning" Class="mt-3 mb-3">@invocation.StatusMessage</MudText>
-                                            }
-
-                                            <MudText Typo="Typo.subtitle2">@T("Arguments")</MudText>
-                                            @if (invocation.Arguments.Count == 0)
-                                            {
-                                                <MudText Typo="Typo.body2" Class="mb-3">@T("No arguments")</MudText>
-                                            }
-                                            else
-                                            {
-                                                <MudList T="string" Dense="@true" Class="mb-0">
-                                                    @foreach (var argument in invocation.Arguments)
-                                                    {
-                                                        <MudListItem T="string">
-                                                            <MudText Typo="Typo.body2"><strong>@argument.Key:</strong> @argument.Value</MudText>
-                                                        </MudListItem>
-                                                    }
-                                                </MudList>
-                                            }
-
-                                            <MudText Typo="Typo.subtitle2" Class="mt-3">@T("Result")</MudText>
-                                            <MudPaper Class="pa-3 mt-2 mb-3">
-                                                @if (invocation.JsonResult is not null)
-                                                {
-                                                    <JsonTreeView Value="@invocation.JsonResult" />
-                                                }
-                                                else
-                                                {
-                                                    <MudText Typo="Typo.body2" Style="white-space: pre-wrap; overflow-wrap: anywhere;">@this.GetToolInvocationResult(invocation)</MudText>
-                                                }
-                                            </MudPaper>
-                                        }
-                                    </MudPaper>
-                                }
-                            </MudPaper>
-                        }
-
-                        if (textContent.InitialRemoteWait)
+                        @if (textContent.InitialRemoteWait)
                         {
                             <MudSkeleton Width="30%" Height="42px;"/>
                             <MudSkeleton Width="80%"/>
                             <MudSkeleton Width="100%"/>
                         }
-                        else if (this.Content.IsStreaming)
-                        {
-                            <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
-                                @textContent.Text.RemoveThinkTags()
-                            </MudText>
-                        }
                         else
                         {
-                            <div @ref="this.mathContentContainer" class="chat-math-container">
+                            var isComplete = !this.Content.IsStreaming;
+                            var renderPlan = isComplete ? this.GetMarkdownRenderPlan(textContent.Text) : MarkdownRenderPlan.EMPTY;
+                            RenderFragment<MessageFile> saveButton = file =>
+                                @<MudTooltip Text="@this.SaveAsLabel(file)" Placement="Placement.Top">
+                                    <MudIconButton Icon="@AppIcons.EXPORT" Size="Size.Small" Class="icon-button-compact" OnClick="@(() => this.ExportFile(file))"/>
+                                </MudTooltip>;
+                            <div @ref="this.mathContentContainer" class="chat-math-container answer-flow">
                                 <ContentPresentationView Presentation="@textContent.Presentation">
-                                    @{
-                                        var renderPlan = this.GetMarkdownRenderPlan(textContent.Text);
-                                        RenderFragment<MessageFile> saveButton = file =>
-                                            @<MudTooltip Text="@this.SaveAsLabel(file)" Placement="Placement.Top">
-                                                <MudIconButton Icon="@AppIcons.EXPORT" Size="Size.Small" Class="icon-button-compact" OnClick="@(() => this.ExportFile(file))"/>
-                                            </MudTooltip>;
-                                    }
-                                    @foreach (var segment in renderPlan.Segments)
+                                    @foreach (var step in this.Flow)
                                     {
-                                        var segmentContent = segment.GetContent(renderPlan.Source);
-                                        if (segment.Type is MarkdownRenderSegmentType.MARKDOWN)
+                                        if (step.Thinking is { } thinking)
                                         {
-                                            <ExportableMarkdown @key="@segment.RenderKey" Value="@segmentContent" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE" Files="@this.FilesWithSaveButton" ValueStart="@segment.Start" CodeBlockActions="@saveButton"/>
+                                            var isRunning = this.IsRunning(thinking);
+                                            <div class="answer-step">
+                                                <MudIcon Icon="@AppIcons.REASONING" Class="answer-step-icon"/>
+                                                <span class="@(isRunning ? "answer-step-thinking is-running" : "answer-step-thinking")">
+                                                    @(isRunning ? T("Thinking...") : string.Format(T("Thought for {0}"), ThinkingDuration(thinking.Duration)))
+                                                </span>
+                                            </div>
                                         }
-                                        else
+                                        else if (step.ToolCall is { } invocation)
                                         {
-                                            <MathJaxBlock @key="@segment.RenderKey" Value="@segmentContent" Class="mb-5" File="@ExportableMarkdown.FileAt(this.FilesWithSaveButton, segment.FileStart)" Actions="@saveButton"/>
+                                            var isExpanded = this.IsToolInvocationExpanded(invocation.Order);
+                                            <MudButton Variant="Variant.Text"
+                                                       Color="Color.Default"
+                                                       Size="Size.Small"
+                                                       Class="answer-step"
+                                                       EndIcon="@(isExpanded ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)"
+                                                       aria-expanded="@(isExpanded ? "true" : "false")"
+                                                       OnClick="@(() => this.ToggleToolInvocation(invocation.Order))">
+                                                <MudIcon Icon="@invocation.ToolIcon" Class="answer-step-icon"/>
+                                                <span class="answer-step-name">@invocation.ToolName</span>
+                                                @if (ToolCallPurpose(invocation) is { Length: > 0 } purpose)
+                                                {
+                                                    <span class="answer-step-purpose">@purpose</span>
+                                                }
+                                                @if (TraceStatusClass(invocation.Status) is { Length: > 0 } statusClass)
+                                                {
+                                                    <span class="@statusClass">@this.GetTraceStatusText(invocation)</span>
+                                                }
+                                            </MudButton>
+                                            @if (isExpanded)
+                                            {
+                                                <div class="answer-step-details">
+                                                    @if (!string.IsNullOrWhiteSpace(invocation.StatusMessage))
+                                                    {
+                                                        <div class="answer-step-details-text mud-warning-text">@invocation.StatusMessage</div>
+                                                    }
+
+                                                    <div class="answer-step-details-title">@T("Arguments")</div>
+                                                    @if (invocation.Arguments.Count == 0)
+                                                    {
+                                                        <div class="answer-step-details-text">@T("No arguments")</div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="answer-step-box">
+                                                            @foreach (var argument in invocation.Arguments)
+                                                            {
+                                                                <div class="answer-step-details-text"><strong>@argument.Key:</strong> @argument.Value</div>
+                                                            }
+                                                        </div>
+                                                    }
+
+                                                    <div class="answer-step-details-title">@T("Result")</div>
+                                                    <div class="answer-step-box">
+                                                        @if (invocation.JsonResult is not null)
+                                                        {
+                                                            <JsonTreeView Value="@invocation.JsonResult" />
+                                                        }
+                                                        else
+                                                        {
+                                                            <div class="answer-step-details-text is-result">@this.GetToolInvocationResult(invocation)</div>
+                                                        }
+                                                    </div>
+                                                </div>
+                                            }
                                         }
+                                        else if (isComplete)
+                                        {
+                                            @* A part of the complete text, cut out of the render plan of the whole text, so that
+                                               its code blocks and formulas keep their files: *@
+                                            @foreach (var (segment, segmentContent, segmentStart) in RenderedPart(renderPlan, step.TextStart, step.TextEnd))
+                                            {
+                                                if (segment.Type is MarkdownRenderSegmentType.MARKDOWN)
+                                                {
+                                                    <ExportableMarkdown Value="@segmentContent" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE" Files="@this.FilesWithSaveButton" ValueStart="@segmentStart" CodeBlockActions="@saveButton"/>
+                                                }
+                                                else
+                                                {
+                                                    <MathJaxBlock @key="@segment.RenderKey" Value="@segmentContent" Class="mb-5" File="@ExportableMarkdown.FileAt(this.FilesWithSaveButton, segment.FileStart)" Actions="@saveButton"/>
+                                                }
+                                            }
+                                        }
+                                        else if (this.StreamedText(step.TextStart, step.TextEnd) is { Length: > 0 } streamedText)
+                                        {
+                                            @* While the answer streams, its text shows as it arrives, without blank space
+                                               at its start, and without runs of blank lines: *@
+                                            <MudText Typo="Typo.body1" Class="answer-text" Style="white-space: pre-wrap;">
+                                                @streamedText
+                                            </MudText>
+                                        }
+                                    }
+                                    @if (textContent.IsToolRunning)
+                                    {
+                                        @* The tool which runs right now, until its call takes its place: *@
+                                        <div class="answer-step">
+                                            <MudIcon Icon="@AppIcons.TOOL" Class="answer-step-icon"/>
+                                            <span class="answer-step-name is-running">@string.Join(", ", textContent.ToolRuntimeStatus.ToolNames)</span>
+                                        </div>
                                     }
                                 </ContentPresentationView>
-                                @if (textContent.Sources.Count > 0)
+                                @if (isComplete && textContent.Sources.Count > 0)
                                 {
                                     <SourcesList Sources="@textContent.Sources" Passages="@textContent.SourcePassages"/>
                                 }
                             </div>
-                        }
-
-                        @if (this.Role is ChatRole.AI && !string.IsNullOrWhiteSpace(textContent.ToolRuntimeStatus.Message))
-                        {
-                            <MudAlert Dense="@true" Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-4">
-                                @textContent.ToolRuntimeStatus.Message
-                            </MudAlert>
                         }
                     }
 

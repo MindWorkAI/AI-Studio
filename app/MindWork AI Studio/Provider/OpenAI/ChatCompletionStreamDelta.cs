@@ -8,7 +8,7 @@ namespace AIStudio.Provider.OpenAI;
 /// </summary>
 /// <remarks>
 /// This is the delta of the plain text path plus the two fields that path has no use for: the
-/// reasoning some providers send alongside, and the tool calls the model asks for.
+/// reasoning as it goes back with the next round, and the tool calls the model asks for.
 /// </remarks>
 public sealed record ChatCompletionStreamDelta
 {
@@ -28,6 +28,21 @@ public sealed record ChatCompletionStreamDelta
     /// The reasoning text some providers stream next to the answer.
     /// </summary>
     public string? ReasoningContent { get; set; }
+
+    /// <summary>
+    /// The reasoning under the other name some servers use, read only to show it, see ChatCompletionReasoning.
+    /// </summary>
+    [JsonPropertyName("reasoning")]
+    public JsonElement? RawReasoning { get; set; }
+
+    /// <summary>
+    /// The reasoning to show, whichever way it arrived, see ContentStreamChunk.Reasoning.
+    /// What goes back with the next round is ReasoningContent alone, as it always was.
+    /// </summary>
+    [JsonIgnore]
+    public string Reasoning => string.IsNullOrEmpty(this.ReasoningContent)
+        ? ChatCompletionReasoning.GetText(null, this.RawReasoning, this.RawContent)
+        : this.ReasoningContent;
 
     /// <summary>
     /// The fragments of the tool calls the model is asking for.

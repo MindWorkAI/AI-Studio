@@ -73,6 +73,63 @@ public sealed class ContentText : IContent
     public DateTimeOffset? CompletedAt { get; set; }
 
     /// <summary>
+    /// When the model thought while it wrote this answer, step by step, see ThinkingStep.
+    /// </summary>
+    /// <remarks>
+    /// Only the time of each step and its place among the tool calls, never what the model thought: every
+    /// provider tells that its model thinks, but not every one shares the thoughts, so the answer shows
+    /// the steps alike for all of them, and the stored chat stays small.<br/><br/>
+    ///
+    /// Replaced as a whole, never changed in place: it is written by the thread which reads the stream
+    /// and read by the one which renders. Empty for an answer of a model which does not think, and for
+    /// every answer written before AI Studio stored this.
+    /// </remarks>
+    public List<ThinkingStep> ThinkingSteps { get; set; } = [];
+
+    /// <summary>
+    /// How long the text was at each tool call, in the order of the calls: what stands before is what the
+    /// model wrote before it called the tool, such as "let me check the wiki", which the answer shows among
+    /// its steps rather than as part of its answer.
+    /// </summary>
+    /// <remarks>
+    /// Replaced as a whole, never changed in place, see ThinkingSteps. The text itself stays complete, so
+    /// copying, exporting, and the next request take it as before. Empty for an answer without tool calls,
+    /// and for every answer written before AI Studio stored this.
+    /// </remarks>
+    public List<int> ToolCallTextLengths { get; set; } = [];
+
+    /// <summary>
+    /// Whether the model is thinking right now: the latest part of the stream belonged to its thinking,
+    /// and neither text nor a tool call followed it yet.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsThinking
+    {
+        get
+        {
+            var steps = this.ThinkingSteps;
+            return this.IsStreaming && this.isThinking && steps.Count > 0 && steps[^1].ToolCallsBefore == this.ToolInvocations.Count;
+        }
+    }
+
+    /// <summary>
+    /// Whether the latest part of the stream belonged to the thinking, see IsThinking.
+    /// </summary>
+    private bool isThinking;
+
+    /// <summary>
+    /// Whether the stream marked the thinking apart from the text, which leaves think tags in the text
+    /// alone, see ApplyThinking.
+    /// </summary>
+    private bool hasStreamedThinking;
+
+    /// <summary>
+    /// Whether the think tags at the start of the text closed, so that everything after them is the
+    /// answer, see FollowThinkTags.
+    /// </summary>
+    private bool hasClosedThinkTag;
+
+    /// <summary>
     /// The web addresses the tools returned while this answer came about and which a later message
     /// still shows the model, as request keys, see WebAddresses.CreateRequestKey.
     /// </summary>
@@ -258,8 +315,42 @@ public sealed class ContentText : IContent
     /// </remarks>
     public ReportedTokenUsage? ReportedUsage { get; set; }
 
+    /// <summary>
+    /// Which tools run right now, see ToolCallingLoopContext.ShowToolRuntimeStatusAsync.
+    /// </summary>
+    /// <remarks>
+    /// A tool which starts ends the step of thinking before it, see ThinkingSteps, and marks the text
+    /// written so far as written before its call, see ToolCallTextLengths.
+    /// </remarks>
     [JsonIgnore]
-    public ToolRuntimeStatus ToolRuntimeStatus { get; set; } = new();
+    public ToolRuntimeStatus ToolRuntimeStatus
+    {
+        get => this.toolRuntimeStatus;
+        set
+        {
+            if (value.IsRunning)
+            {
+                this.EndThinking(DateTimeOffset.Now);
+                this.toolCallsWhenToolsStarted = this.ToolInvocations.Count;
+            }
+
+            this.toolRuntimeStatus = value;
+        }
+    }
+
+    private ToolRuntimeStatus toolRuntimeStatus = new();
+
+    /// <summary>
+    /// How many tool calls the answer held when the running tools started, see IsToolRunning.
+    /// </summary>
+    private int toolCallsWhenToolsStarted;
+
+    /// <summary>
+    /// Whether a tool runs right now whose call is not among the tool calls yet. Once its call is there,
+    /// the call itself shows it.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsToolRunning => this.ToolRuntimeStatus.IsRunning && this.ToolInvocations.Count == this.toolCallsWhenToolsStarted;
 
     /// <summary>
     /// What the tool conversation of the running request adds to it, as far as it has got.
@@ -389,11 +480,157 @@ public sealed class ContentText : IContent
         this.InitialRemoteWait = false;
         this.IsStreaming = true;
 
+        this.RecordToolCallTextLengths();
         this.Text += chunk;
+        this.ApplyThinking(chunk, DateTimeOffset.Now);
         if (chunk.Sources.Count > 0 || chunk.Passages.Count > 0)
             this.AddSources(chunk.Sources, chunk.Passages);
 
         this.RecordReportedUsage(chunk.Usage, modelId, blockCount);
+    }
+
+    /// <summary>
+    /// Adds what one chunk of the stream says about the thinking of the model, see ThinkingSteps.
+    /// </summary>
+    /// <remarks>
+    /// Most providers mark the thinking apart from the text, see ContentStreamChunk.Reasoning and
+    /// ContentStreamChunk.IsThinking. Some models write their thoughts into the text instead, between
+    /// think tags at its start, which leave the text once the answer is complete, see RemoveThinkTags.
+    /// Those count as well, as long as the stream marked no thinking of its own. The text itself stays
+    /// as it was in either case.
+    /// </remarks>
+    /// <param name="chunk">The chunk of the stream.</param>
+    /// <param name="now">When the chunk arrived.</param>
+    private void ApplyThinking(ContentStreamChunk chunk, DateTimeOffset now)
+    {
+        //
+        // Only words count as thoughts. A server whose model has its thinking switched off may still send
+        // the blank lines of an empty thought, and those must not show the model as thinking:
+        //
+        if (!string.IsNullOrWhiteSpace(chunk.Reasoning) || chunk.IsThinking)
+        {
+            this.hasStreamedThinking = true;
+            this.ContinueThinking(now, this.Text.Length);
+        }
+        else if (!this.hasStreamedThinking && !this.hasClosedThinkTag && this.Text.StartsWith(StringExtensions.THINK_OPEN_TAG, StringComparison.Ordinal))
+        {
+            this.FollowThinkTags(now);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(chunk.Content))
+            return;
+
+        this.EndThinking(now);
+    }
+
+    /// <summary>
+    /// Ends the step the model thinks in, at the given time, when it thinks at all: once it writes, once a
+    /// tool starts, and once the answer is complete.
+    /// </summary>
+    /// <param name="now">When the thinking ended.</param>
+    public void EndThinking(DateTimeOffset now)
+    {
+        if (!this.isThinking)
+            return;
+
+        var steps = this.ThinkingSteps;
+        if (steps.Count > 0)
+            this.ThinkingSteps = [..steps.Take(steps.Count - 1), steps[^1] with { EndedAt = now }];
+
+        this.isThinking = false;
+    }
+
+    /// <summary>
+    /// Notes how long the text was at each tool call which was added since the last chunk, see
+    /// ToolCallTextLengths. The text does not change while a tool runs, so its length now is its length
+    /// at the call.
+    /// </summary>
+    private void RecordToolCallTextLengths()
+    {
+        var lengths = this.ToolCallTextLengths;
+        var toolCalls = this.ToolInvocations.Count;
+        if (lengths.Count >= toolCalls)
+            return;
+
+        this.ToolCallTextLengths = [..lengths, ..Enumerable.Repeat(this.Text.Length, toolCalls - lengths.Count)];
+    }
+
+    /// <summary>
+    /// Completes the text once the answer is complete: without the think tags at its start and the blank
+    /// space around it, see RemoveThinkTags. The places of the tool calls and of the steps of thinking in
+    /// the text move along with it.
+    /// </summary>
+    public void CompleteText()
+    {
+        this.EndThinking(DateTimeOffset.Now);
+        this.RecordToolCallTextLengths();
+
+        var text = this.Text;
+        var completedText = text.RemoveThinkTags().Trim();
+        var removedAtStart = text.Length - text.RemoveThinkTags().TrimStart().Length;
+        this.ToolCallTextLengths = [..this.ToolCallTextLengths.Select(length => Math.Clamp(length - removedAtStart, 0, completedText.Length))];
+        this.ThinkingSteps = [..this.ThinkingSteps.Select(step => step with { TextLength = Math.Clamp(step.TextLength - removedAtStart, 0, completedText.Length) })];
+        this.Text = completedText;
+    }
+
+    /// <summary>
+    /// Lets the step the model thinks in last until now, or starts a new one once text or a tool call
+    /// came in between.
+    /// </summary>
+    /// <param name="now">When the latest part of the thinking arrived.</param>
+    private void ContinueThinking(DateTimeOffset now, int textLength)
+    {
+        var steps = this.ThinkingSteps;
+        var toolCalls = this.ToolInvocations.Count;
+        if (this.isThinking && steps.Count > 0 && steps[^1].ToolCallsBefore == toolCalls)
+            this.ThinkingSteps = [..steps.Take(steps.Count - 1), steps[^1] with { EndedAt = now }];
+        else
+            this.ThinkingSteps = [..steps, new ThinkingStep { StartedAt = now, EndedAt = now, ToolCallsBefore = toolCalls, TextLength = textLength }];
+
+        this.isThinking = true;
+    }
+
+    /// <summary>
+    /// Follows the think tags at the start of the text: the model thinks once words stand between them,
+    /// and until the closing tag arrives. An empty pair of tags, which a model with its thinking switched
+    /// off may write, is no thinking.
+    /// </summary>
+    /// <param name="now">When the latest chunk arrived.</param>
+    private void FollowThinkTags(DateTimeOffset now)
+    {
+        var text = this.Text;
+        var openTagLength = StringExtensions.THINK_OPEN_TAG.Length;
+        var closeIndex = text.IndexOf(StringExtensions.THINK_CLOSE_TAG, openTagLength, StringComparison.Ordinal);
+        var thought = closeIndex < 0
+            ? WithoutArrivingCloseTag(text[openTagLength..])
+            : text[openTagLength..closeIndex];
+
+        // The thought between the tags stands at the very start of the answer, before all of its text:
+        if (!string.IsNullOrWhiteSpace(thought))
+            this.ContinueThinking(now, 0);
+
+        if (closeIndex < 0)
+            return;
+
+        this.EndThinking(now);
+        this.hasClosedThinkTag = true;
+    }
+
+    /// <summary>
+    /// Leaves out the start of a closing think tag at the end of a thought, which the next chunk completes,
+    /// so that an empty pair of tags never looks like a thought while its closing tag arrives.
+    /// </summary>
+    /// <param name="thought">The thought as far as it has arrived.</param>
+    /// <returns>The thought without the start of a closing tag.</returns>
+    private static string WithoutArrivingCloseTag(string thought)
+    {
+        const string CLOSE_TAG = StringExtensions.THINK_CLOSE_TAG;
+        for (var length = Math.Min(CLOSE_TAG.Length - 1, thought.Length); length > 0; length--)
+            if (thought.EndsWith(CLOSE_TAG[..length], StringComparison.Ordinal))
+                return thought[..^length];
+
+        return thought;
     }
 
     /// <inheritdoc />
@@ -542,7 +779,7 @@ public sealed class ContentText : IContent
             else
                 LOGGER.LogInformation("The model '{ModelId}' from '{ProviderInstanceName}' sent no answer within {RequestSeconds:F1} s.", chatModel.Id, provider.InstanceName, requestDuration.TotalSeconds);
 
-            this.Text = this.Text.RemoveThinkTags().Trim();
+            this.CompleteText();
             this.EndToolRun();
             this.CompletedAt = DateTimeOffset.Now;
 
@@ -655,6 +892,8 @@ public sealed class ContentText : IContent
         Presentation = this.Presentation?.DeepClone(),
         Author = this.Author is null ? null : this.Author with { },
         CompletedAt = this.CompletedAt,
+        ThinkingSteps = [..this.ThinkingSteps.Select(step => step with { })],
+        ToolCallTextLengths = [..this.ToolCallTextLengths],
         ToolInvocations = [..this.ToolInvocations.Select(x => new ToolInvocationTrace
         {
             Order = x.Order,

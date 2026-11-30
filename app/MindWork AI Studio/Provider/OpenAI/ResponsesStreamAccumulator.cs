@@ -34,6 +34,7 @@ public sealed class ResponsesStreamAccumulator
             return ResponsesStreamPart.Nothing;
 
         string eventType;
+        bool marksThinking;
         try
         {
             using var document = JsonDocument.Parse(serverSentEvent.Data);
@@ -44,7 +45,8 @@ public sealed class ResponsesStreamAccumulator
                 return ResponsesStreamPart.Nothing;
 
             eventType = typeProperty.GetString() ?? string.Empty;
-            
+            marksThinking = ResponsesReasoningItems.MarksThinking(root);
+
             //
             // The item is cloned because its document is disposed at the end of this block, and
             // an element which outlives its document reads memory that is no longer there.
@@ -57,6 +59,13 @@ public sealed class ResponsesStreamAccumulator
             // A line we cannot read is a line we skip, exactly as the plain text path does:
             return ResponsesStreamPart.Nothing;
         }
+
+        //
+        // Where the model starts and ends to think, which OpenAI tells without the thoughts. The item
+        // which ends it is kept above all the same, for the next request:
+        //
+        if (marksThinking)
+            return ResponsesStreamPart.Nothing with { IsThinking = true };
 
         switch (eventType)
         {

@@ -19,7 +19,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
     /// <summary>
     /// What the trace keeps of an argument the tool marked as sensitive, see IToolImplementation.SensitiveTraceArgumentNames.
     /// </summary>
-    private const string MASKED_ARGUMENT = "*****";
+    internal const string MASKED_ARGUMENT = "*****";
 
     /// <summary>
     /// How the arguments are read for running a tool: every name only once per object.

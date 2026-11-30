@@ -63,8 +63,8 @@ public sealed class ResponsesToolCallingAdapter(Model chatModel, IList<object> b
         await foreach (var serverSentEvent in streamRequestAsync(request, token))
         {
             var part = accumulator.Process(serverSentEvent);
-            if (part.HasContent || part.Usage.IsKnown)
-                yield return ToolCallingStreamEvent.TextDelta(new ContentStreamChunk(part.TextDelta, part.Sources, Usage: part.Usage));
+            if (part.HasContent || part.IsThinking || part.Usage.IsKnown)
+                yield return ToolCallingStreamEvent.TextDelta(new ContentStreamChunk(part.TextDelta, part.Sources, Usage: part.Usage) { IsThinking = part.IsThinking });
         }
 
         var response = accumulator.Build();
