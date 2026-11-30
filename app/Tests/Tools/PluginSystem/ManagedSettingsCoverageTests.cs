@@ -264,5 +264,9 @@ public sealed class ManagedSettingsCoverageTests
     /// <summary>
     /// Checks whether the plugin of this test manages a setting: by locking it, or by contributing to it.
     /// </summary>
-    private static bool IsManagedByThePlugin(ConfigMetaBase setting) => (setting.IsLocked && setting.LockedByConfigPluginId == PLUGIN_ID) || setting.ContributingConfigPluginIds.Contains(PLUGIN_ID);
+    /// <summary>
+    /// Whether the plugin of this test manages a setting: it locks it, presets it as a default which users can
+    /// change, e.g., the ID of a document template, or contributes to it.
+    /// </summary>
+    private static bool IsManagedByThePlugin(ConfigMetaBase setting) => (setting.IsLocked && setting.LockedByConfigPluginId == PLUGIN_ID) || setting.EditableDefaultByConfigPluginId == PLUGIN_ID || setting.ContributingConfigPluginIds.Contains(PLUGIN_ID);
 }

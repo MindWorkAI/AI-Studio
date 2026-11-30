@@ -560,10 +560,11 @@ public static class SettingsMigrations
     /// </summary>
     /// <remarks>
     /// A template the user chose becomes a format template of their own. A value which a configuration plugin
-    /// set goes back to that plugin, which sets it anew when it starts: a locked template keeps its lock without
-    /// a value, and a default the user left as it was is applied once more. A default the user changed keeps its
-    /// state with the former value, which no ID equals, so that the plugin leaves the choice of the user alone.
-    /// The value the user had before a plugin took the setting over becomes a format template of their own, too.
+    /// set goes back to that plugin, which sets it anew when it starts. Since version V7, a plugin only presets
+    /// the template, so a lock goes away, and the plugin applies its template as a default once more, just like
+    /// a default the user left as it was. A default the user changed keeps its state with the former value,
+    /// which no ID equals, so that the plugin leaves the choice of the user alone. The value the user had
+    /// before a plugin took the setting over becomes a format template of their own, too.
     /// </remarks>
     /// <param name="templatePath">The path of the template as version V6 stored it; empty for none.</param>
     /// <param name="formatTemplates">The format templates, which get the templates of the user.</param>
@@ -577,11 +578,8 @@ public static class SettingsMigrations
         if (managedUserValueSnapshots.Remove(FORMER_SLIDE_TEMPLATE_SETTING_NAME, out var snapshot))
             managedUserValueSnapshots[SLIDE_TEMPLATE_SETTING_NAME] = JsonSerializer.Serialize(OwnFormatTemplateOf(PathOfSnapshot(snapshot), formatTemplates, ref nextFormatTemplateNum), SettingsManager.JSON_OPTIONS);
 
-        if (managedLockedConfigurations.Remove(FORMER_SLIDE_TEMPLATE_SETTING_NAME, out var lockingPluginId))
-        {
-            managedLockedConfigurations[SLIDE_TEMPLATE_SETTING_NAME] = lockingPluginId;
+        if (managedLockedConfigurations.Remove(FORMER_SLIDE_TEMPLATE_SETTING_NAME))
             return string.Empty;
-        }
 
         if (managedEditableDefaults.Remove(FORMER_SLIDE_TEMPLATE_SETTING_NAME, out var editableDefault))
         {

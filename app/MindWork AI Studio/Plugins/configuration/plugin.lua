@@ -718,10 +718,10 @@ CONFIG["SETTINGS"] = {}
 -- outline only.
 --
 -- Users choose the template from the PowerPoint templates among their format templates, see
--- CONFIG["FORMAT_TEMPLATES"] below. To preselect or lock one of the format templates of this
--- plugin, give its Id here. An Id which names no PowerPoint template counts as no template;
--- when it is locked, the assistant tells users that the template of their organization is not
--- available. Requires AI Studio v26.11.2 or newer.
+-- CONFIG["FORMAT_TEMPLATES"] below. To preselect one of the format templates of this plugin,
+-- give its Id here. This is always a default which users can change, in the settings as well as
+-- in the assistant, so this setting cannot be locked and needs no AllowUserOverride. An Id which
+-- names no PowerPoint template counts as no template. Requires AI Studio v26.11.2 or newer.
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFormatTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
 -- AI Studio v26.10.1 and v26.11.1 took the path of the file instead, and ignore the Id above.
@@ -808,9 +808,8 @@ CONFIG["SETTINGS"] = {}
 --     [4] = "EDIT",
 -- }
 --
--- Allow users to choose another template or change the defaults locally.
+-- Allow users to change the defaults locally.
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectOptions.AllowUserOverride"] = true
--- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFormatTemplate.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFooterText.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedMaxBulletPointsPerSlide.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedKeepEmptyPicturePlaceholders.AllowUserOverride"] = true
@@ -870,8 +869,9 @@ CONFIG["SETTINGS"] = {}
 -- empty for no template. Requires AI Studio v26.11.2 or newer; older versions ignore it.
 --
 -- Users choose the template from the Word templates among their format templates, see
--- CONFIG["FORMAT_TEMPLATES"] below. To preselect or lock one of the format templates of this
--- plugin, give its Id here. An Id which names no Word template counts as no template.
+-- CONFIG["FORMAT_TEMPLATES"] below. To preselect one of the format templates of this plugin,
+-- give its Id here. This is always a default which users can change, so this setting cannot be
+-- locked and needs no AllowUserOverride. An Id which names no Word template counts as no template.
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvFileName"] = "batch-results.csv"
@@ -911,7 +911,6 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataBatchProcessing.PreselectedPolicyId.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.OutputMode.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFileFormat.AllowUserOverride"] = true
--- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFormatTemplate.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvFileName.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultColumnHeader.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvSeparator.AllowUserOverride"] = true

@@ -33,9 +33,10 @@ public static class FormerSlideTemplatePath
     /// The format template is the one of the plugin which names the same file. Without one, this method adds a
     /// format template to those of the plugin, named after the file. Its ID follows from the plugin and the path,
     /// so it stays the same each time the plugin starts, and the template goes away with the path, like every
-    /// format template the plugin no longer has. The former setting covers its <c>.AllowUserOverride</c>
-    /// companion as well. When a plugin sets both settings, as it does while the devices of an organization run
-    /// both versions, the current one wins and the former one is left out. A path which cannot be used stays in
+    /// format template the plugin no longer has. The current setting is always a default which users can
+    /// change, so the <c>.AllowUserOverride</c> companion of the former one is left out. When a plugin sets both
+    /// settings, as it does while the devices of an organization run both versions, the current one wins and
+    /// the former one is left out. A path which cannot be used stays in
     /// the former setting, which AI Studio ignores, as it ignored such a path before. Both tables are replaced by
     /// copies rather than changed, because the dry run and the actual run of a plugin read the same Lua state.
     /// </remarks>
@@ -68,7 +69,7 @@ public static class FormerSlideTemplatePath
             return;
         }
 
-        // An empty path chooses no template, which an organization may lock as well:
+        // An empty path chooses no template, which an organization may preset as well:
         var formatTemplateId = string.Empty;
         if (!string.IsNullOrWhiteSpace(resolvedPath))
         {
@@ -161,7 +162,7 @@ public static class FormerSlideTemplatePath
     /// Copies the SETTINGS table of a plugin without the former setting and its companion.
     /// </summary>
     /// <param name="settingsTable">The SETTINGS table of the plugin.</param>
-    /// <param name="formatTemplateId">The ID for the current setting, which also takes over the companion of the former one unless the plugin sets its own; null to leave both out.</param>
+    /// <param name="formatTemplateId">The ID for the current setting; null to leave it out.</param>
     /// <returns>A new table.</returns>
     private static LuaTable CopyWithCurrentSetting(LuaTable settingsTable, string? formatTemplateId)
     {
@@ -185,9 +186,6 @@ public static class FormerSlideTemplatePath
                     break;
 
                 case $"{FORMER_NAME}{USER_OVERRIDE_SUFFIX}":
-                    if (formatTemplateId is not null && !settingsTable.TryGetValue($"{CURRENT_NAME}{USER_OVERRIDE_SUFFIX}", out _))
-                        copiedSettingsTable[$"{CURRENT_NAME}{USER_OVERRIDE_SUFFIX}"] = pair.Value;
-
                     break;
 
                 default:

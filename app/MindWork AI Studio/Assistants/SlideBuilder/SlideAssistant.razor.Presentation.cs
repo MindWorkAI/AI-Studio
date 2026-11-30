@@ -121,26 +121,6 @@ public partial class SlideAssistant
     private PresentationTemplate Catalog => this.template ?? DEFAULT_CATALOG;
 
     /// <summary>
-    /// Whether the organization dictates the template.
-    /// </summary>
-    /// <remarks>
-    /// The template is a preselection, so a lock binds only while preselection is enabled. Without
-    /// preselection, the assistant starts without a template, and the user may choose one.
-    /// </remarks>
-    private bool IsTemplateLocked => this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions && ManagedConfiguration.TryGet(x => x.SlideBuilder, x => x.PreselectedFormatTemplate, out var meta) && meta.IsLocked;
-
-    /// <summary>
-    /// Whether the template of the organization is locked, but cannot be read right now, e.g.,
-    /// because its network drive cannot be reached.
-    /// </summary>
-    /// <remarks>
-    /// The user cannot choose another template then, so it must not block the form. The assistant
-    /// plans an outline instead, as without a template, and the form says why. The same holds for
-    /// an ID which names no template, e.g., of a configuration which is not complete.
-    /// </remarks>
-    private bool IsLockedTemplateUnavailable => this.IsTemplateLocked && !string.IsNullOrWhiteSpace(this.templateId) && this.template is null;
-
-    /// <summary>
     /// Whether the organization locked the layouts for kinds of slides.
     /// </summary>
     /// <remarks>
@@ -341,8 +321,7 @@ public partial class SlideAssistant
 
     private string? ValidateTemplate(string formatTemplateId)
     {
-        // The warning below the field explains this case, since the user cannot change the template:
-        if (string.IsNullOrWhiteSpace(formatTemplateId) || this.IsLockedTemplateUnavailable)
+        if (string.IsNullOrWhiteSpace(formatTemplateId))
             return null;
 
         // An ID which names no PowerPoint template counts as no template, and the selection shows it so:

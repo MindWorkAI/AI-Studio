@@ -261,7 +261,7 @@ public sealed class SettingsMigrationV7Tests
     }
 
     [Test]
-    public void ALockedTemplateWaitsForItsPlugin()
+    public void ALockedTemplateBecomesADefaultOfItsPlugin()
     {
         var userTemplatePath = this.UserTemplatePath;
         var managedState = $$"""
@@ -274,8 +274,9 @@ public sealed class SettingsMigrationV7Tests
         var formatTemplate = settings.FormatTemplates.Single();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.Empty, "The plugin locks its template anew when it starts.");
-            Assert.That(settings.ManagedLockedConfigurations, Is.EquivalentTo(new Dictionary<string, Guid> { ["DataSlideBuilder.PreselectedFormatTemplate"] = CONFIG_PLUGIN_ID }));
+            Assert.That(settings.SlideBuilder.PreselectedFormatTemplate, Is.Empty, "The plugin presets its template anew when it starts.");
+            Assert.That(settings.ManagedLockedConfigurations, Is.Empty, "Since version V7, a plugin cannot lock the template.");
+            Assert.That(settings.ManagedEditableDefaults, Is.Empty, "Without a state, the plugin applies its default once more.");
             Assert.That(formatTemplate.FilePath, Is.EqualTo(userTemplatePath), "The template of the plugin becomes no template of the user, but the one the user had before does.");
             Assert.That(settings.ManagedUserValueSnapshots, Is.EquivalentTo(new Dictionary<string, string> { ["DataSlideBuilder.PreselectedFormatTemplate"] = JsonSerializer.Serialize(formatTemplate.Id, SettingsManager.JSON_OPTIONS) }), "Without the plugin, the user gets back their template.");
         }

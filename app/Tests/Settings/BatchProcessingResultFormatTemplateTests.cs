@@ -75,30 +75,34 @@ public sealed class BatchProcessingResultFormatTemplateTests
     }
 
     [Test]
-    public async Task AFormatTemplateOfThePluginIsLockedByItsId()
+    public async Task AFormatTemplateOfThePluginIsPresetByItsId()
     {
         using var plugin = await this.RunPluginAsync(PLUGIN_TEMPLATE_ID);
 
-        ManagedConfiguration.TryGet(x => x.BatchProcessing, x => x.ResultFormatTemplate, out var configMeta);
         var chosenTemplate = this.settingsManager.ConfigurationData.FormatTemplates.FindServing(FileTypes.MS_WORD_TEMPLATE, this.ResultFormatTemplate);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(this.ResultFormatTemplate, Is.EqualTo(PLUGIN_TEMPLATE_ID));
-            Assert.That(configMeta.IsLocked, Is.True);
             Assert.That(chosenTemplate?.FilePath, Is.EqualTo(Path.Combine(Path.GetFullPath(this.pluginDirectory), "templates", "Report.dotx")), "The ID leads to the file the plugin ships.");
         }
     }
 
-    [Test]
-    public async Task WithAllowUserOverrideTheTemplateIsADefault()
+    /// <summary>
+    /// Users choose among format templates freely, so a plugin only presets the template.
+    /// </summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TheTemplateIsADefaultWhateverAllowUserOverrideSays(bool allowUserOverride)
     {
-        using var plugin = await this.RunPluginAsync(PLUGIN_TEMPLATE_ID, allowUserOverride: true);
+        using var plugin = await this.RunPluginAsync(PLUGIN_TEMPLATE_ID, allowUserOverride);
 
         ManagedConfiguration.TryGet(x => x.BatchProcessing, x => x.ResultFormatTemplate, out var configMeta);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(this.ResultFormatTemplate, Is.EqualTo(PLUGIN_TEMPLATE_ID));
             Assert.That(configMeta.IsLocked, Is.False);
+            Assert.That(configMeta.ManagedMode, Is.EqualTo(ManagedConfigurationMode.EDITABLE_DEFAULT));
+            Assert.That(configMeta.EditableDefaultByConfigPluginId, Is.EqualTo(PLUGIN_ID));
         }
     }
 
@@ -112,7 +116,7 @@ public sealed class BatchProcessingResultFormatTemplateTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(this.ResultFormatTemplate, Is.EqualTo(USER_TEMPLATE_ID));
-            Assert.That(configMeta.IsLocked, Is.False, "A value which is no ID locks nothing.");
+            Assert.That(configMeta.EditableDefaultByConfigPluginId, Is.EqualTo(Guid.Empty), "A value which is no ID presets nothing.");
         }
     }
 
@@ -123,7 +127,7 @@ public sealed class BatchProcessingResultFormatTemplateTests
     /// preselects a template for the result files.
     /// </summary>
     /// <param name="configuredValue">The value the plugin gives the setting.</param>
-    /// <param name="allowUserOverride">Whether users may choose another template.</param>
+    /// <param name="allowUserOverride">What the plugin states in the companion, which has no effect on this setting.</param>
     /// <returns>The started configuration plugin.</returns>
     private async Task<PluginConfiguration> RunPluginAsync(string configuredValue, bool allowUserOverride = false)
     {

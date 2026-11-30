@@ -91,7 +91,7 @@ public sealed class FormerSlideTemplatePathTests
     }
 
     [Test]
-    public async Task APathLocksAFormatTemplateWhichThePluginGetsForIt()
+    public async Task APathPresetsAFormatTemplateWhichThePluginGetsForIt()
     {
         using var plugin = await this.RunPluginAsync($"""CONFIG["SETTINGS"]["{FORMER_NAME}"] = "{TEMPLATE_PATH}" """);
 
@@ -100,8 +100,9 @@ public sealed class FormerSlideTemplatePathTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(this.PreselectedFormatTemplate, Is.EqualTo(IMPLICIT_TEMPLATE_ID));
-            Assert.That(configMeta.IsLocked, Is.True);
-            Assert.That(configMeta.LockedByConfigPluginId, Is.EqualTo(PLUGIN_ID));
+            Assert.That(configMeta.IsLocked, Is.False, "A plugin only presets the template.");
+            Assert.That(configMeta.ManagedMode, Is.EqualTo(ManagedConfigurationMode.EDITABLE_DEFAULT));
+            Assert.That(configMeta.EditableDefaultByConfigPluginId, Is.EqualTo(PLUGIN_ID));
             Assert.That(formatTemplate?.Id, Is.EqualTo(IMPLICIT_TEMPLATE_ID));
             Assert.That(formatTemplate?.Name, Is.EqualTo("Corporate"), "The format template is named after its file.");
             Assert.That(formatTemplate?.FilePath, Is.EqualTo(Path.Combine(Path.GetFullPath(this.pluginDirectory), "templates", "Corporate.potx")));
@@ -113,11 +114,11 @@ public sealed class FormerSlideTemplatePathTests
     }
 
     [Test]
-    public async Task APathWithAllowUserOverrideSetsAnOrganizationDefault()
+    public async Task APathWhoseCompanionForbidsOverridesStillSetsAnOrganizationDefault()
     {
         using var plugin = await this.RunPluginAsync(
             $"""CONFIG["SETTINGS"]["{FORMER_NAME}"] = "{TEMPLATE_PATH}" """,
-            $"""CONFIG["SETTINGS"]["{FORMER_NAME}.AllowUserOverride"] = true""");
+            $"""CONFIG["SETTINGS"]["{FORMER_NAME}.AllowUserOverride"] = false""");
 
         ManagedConfiguration.TryGet(x => x.SlideBuilder, x => x.PreselectedFormatTemplate, out var configMeta);
         using (Assert.EnterMultipleScope())
@@ -160,7 +161,7 @@ public sealed class FormerSlideTemplatePathTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(this.PreselectedFormatTemplate, Is.EqualTo(PLUGIN_TEMPLATE_ID));
-            Assert.That(configMeta.IsLocked, Is.True, "The companion of the former setting is left out with it.");
+            Assert.That(configMeta.ManagedMode, Is.EqualTo(ManagedConfigurationMode.EDITABLE_DEFAULT), "The current setting is always a default.");
             Assert.That(this.FormatTemplates.Select(formatTemplate => formatTemplate.Id), Is.EquivalentTo(new[] { PLUGIN_TEMPLATE_ID }), "The former path adds no format template.");
             Assert.That(plugin.DeclaredSettingsCount, Is.EqualTo(1));
         }
@@ -169,7 +170,7 @@ public sealed class FormerSlideTemplatePathTests
     [TestCase("templates/Missing.potx", Description = "The file does not exist.")]
     [TestCase("../Outside.potx", Description = "The file lies outside of the plugin.")]
     [TestCase("templates/Report.dotx", Description = "The file is no PowerPoint template.")]
-    public async Task APathWhichCannotBeUsedLocksNothing(string path)
+    public async Task APathWhichCannotBeUsedPresetsNothing(string path)
     {
         using var plugin = await this.RunPluginAsync($"""CONFIG["SETTINGS"]["{FORMER_NAME}"] = "{path}" """);
 
@@ -178,12 +179,13 @@ public sealed class FormerSlideTemplatePathTests
         {
             Assert.That(this.PreselectedFormatTemplate, Is.EqualTo(USER_TEMPLATE_ID));
             Assert.That(configMeta.IsLocked, Is.False);
+            Assert.That(configMeta.EditableDefaultByConfigPluginId, Is.EqualTo(Guid.Empty));
             Assert.That(this.FormatTemplates, Is.Empty);
         }
     }
 
     [Test]
-    public async Task AnEmptyPathLocksNoTemplate()
+    public async Task AnEmptyPathPresetsNoTemplate()
     {
         using var plugin = await this.RunPluginAsync($"""CONFIG["SETTINGS"]["{FORMER_NAME}"] = "" """);
 
@@ -191,7 +193,8 @@ public sealed class FormerSlideTemplatePathTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(this.PreselectedFormatTemplate, Is.Empty);
-            Assert.That(configMeta.IsLocked, Is.True);
+            Assert.That(configMeta.IsLocked, Is.False);
+            Assert.That(configMeta.EditableDefaultByConfigPluginId, Is.EqualTo(PLUGIN_ID));
             Assert.That(this.FormatTemplates, Is.Empty);
         }
     }

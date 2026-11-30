@@ -503,7 +503,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
 
         // Config: Slide Assistant template and defaults?
         ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
-        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedFormatTemplate, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessEditableDefaultId(x => x.SlideBuilder, x => x.PreselectedFormatTemplate, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedFooterText, this.Id, settingsTable, dryRun);
 
         var maxBulletPointsIsValid = ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedMaxBulletPointsPerSlide, this.Id, settingsTable, dryRun, validator: DataSlideBuilder.IsValidMaxBulletPointsPerSlide);
@@ -538,7 +538,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         if (!resultFileFormatIsValid && settingsTable.TryGetValue("DataBatchProcessing.ResultFileFormat", out _))
             LOG.LogWarning("The Batch Processing result file format configured by plugin {ConfigPluginId} must be one of {ResultFileFormats}.", this.Id, string.Join(", ", FileExportFormat.AnswerFormats));
 
-        ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.ResultFormatTemplate, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessEditableDefaultId(x => x.BatchProcessing, x => x.ResultFormatTemplate, this.Id, settingsTable, dryRun);
 
         ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.CsvFileName, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.ResultColumnHeader, this.Id, settingsTable, dryRun);
