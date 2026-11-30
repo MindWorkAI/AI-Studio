@@ -1795,6 +1795,36 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.PreselectedProvider.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.MinimumProviderConfidence.AllowUserOverride"] = true
 
+-- Configure the AI task which fills a Word template when users export content into it, e.g.,
+-- the answer of a chat. It fills the places of the template, such as the date or the subject of
+-- a letter, and puts the content where the template expects it.
+--
+-- Configure whether an export fills the places of a Word template. When false, an export only
+-- replaces the sample text of the body of the template with the content.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.IsEnabled"] = true
+--
+-- Configure a dedicated provider which fills the templates.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
+-- provider which wrote the content fills the template, or else the app-wide default. A provider
+-- which must not see the content never fills the template.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of every provider which fills a template, also of those
+-- AI Studio falls back to.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure what an export does with a place of the template which the AI did not fill:
+-- CLEAR empties it, KEEP_SAMPLE keeps the sample text of the template, and HIGHLIGHT_SAMPLE keeps
+-- the sample text, marked in yellow.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields"] = "HIGHLIGHT_SAMPLE"
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.IsEnabled.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.MinimumProviderConfidence.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields.AllowUserOverride"] = true
+
 -- Example chat templates for this configuration:
 CONFIG["CHAT_TEMPLATES"] = {}
 

@@ -32,6 +32,7 @@ public sealed class AssistantCategoryOfComponentsTests
         ComponentKind.AI_TASK_ASSISTANT_PLUGIN_AUDIT,
         ComponentKind.AI_TASK_CHAT_COMPRESSION,
         ComponentKind.AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS,
+        ComponentKind.AI_TASK_DOCUMENT_TEMPLATE_FILLING,
     ];
 
     [Test]

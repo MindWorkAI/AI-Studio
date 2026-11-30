@@ -223,6 +223,11 @@ public sealed class Data
     /// Gets the managed settings of the AI task which analyzes document templates.
     /// </summary>
     public DataDocumentStructureAnalysis DocumentStructureAnalysis { get; set; } = new(x => x.DocumentStructureAnalysis);
+
+    /// <summary>
+    /// Gets the managed settings of the AI task which fills document templates.
+    /// </summary>
+    public DataDocumentTemplateFilling DocumentTemplateFilling { get; set; } = new(x => x.DocumentTemplateFilling);
     
     public DataAgenda Agenda { get; set; } = new();
     

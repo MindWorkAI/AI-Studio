@@ -30,6 +30,11 @@ internal sealed class WordPendingSlot
     public int Lines { get; set; } = 1;
 
     /// <summary>
+    /// Whether the slot takes no more lines than it has, e.g., a frame of a fixed height.
+    /// </summary>
+    public bool HasFixedLines { get; init; }
+
+    /// <summary>
     /// Where the slot lies on the page; null when that is not known.
     /// </summary>
     public WordPageBox? Box { get; set; }

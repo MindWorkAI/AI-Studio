@@ -465,6 +465,12 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         ManagedConfiguration.TryProcessConfiguration(x => x.DocumentStructureAnalysis, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.DocumentStructureAnalysis, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
 
+        // Config: filling document templates
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.IsEnabled, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.UnfilledFields, this.Id, settingsTable, dryRun);
+
         // Config: enterprise-managed approvals for assistant plugins
         this.TryProcessEnterpriseApprovedAssistantPlugins(settingsTable, dryRun);
         

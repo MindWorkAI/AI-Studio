@@ -171,6 +171,14 @@ the task once per template file. `DocumentTemplateAnalysisStore` keeps the resul
 the SHA-256 of the file, until nobody used it for 90 days; "Analyze again" in the list of the document templates
 forgets it.
 
+What goes where for an export, a second AI task decides: `DocumentTemplateFillingOperation` in
+`AIOperations/DocumentTemplateFilling/`. It reads only the slots which hold a value and the regions, never the blocks
+of the body, and names the blocks of the content by their IDs, `C1`, `C2`, and so on, instead of writing them anew.
+`DocumentTemplateFillingChecker` turns its answer into a `WordFillPlan`, the only way from a model to the writer:
+every slot and region of the plan exists, every value fits its slot, and every block of the content goes to one
+place or is left out for a reason. A slot without a format of its own shows a date in full, without the weekday, in
+the language of the template (`WordDates.LongDateOf`).
+
 Rules which are easy to break:
 
 - **The same file gives the same IDs.** The reader walks the body first, then the headers and footers in

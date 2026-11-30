@@ -73,6 +73,13 @@ public static class ConfigurationSelectDataFactory
         yield return new(TB("Send the message without asking"), ContextWindowFullBehavior.SEND_WITHOUT_ASKING);
     }
 
+    public static IEnumerable<ConfigurationSelectData<UnfilledFieldsBehavior>> GetUnfilledFieldsData()
+    {
+        yield return new(TB("Mark the sample text in yellow"), UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE);
+        yield return new(TB("Keep the sample text"), UnfilledFieldsBehavior.KEEP_SAMPLE);
+        yield return new(TB("Leave the field empty"), UnfilledFieldsBehavior.CLEAR);
+    }
+
     public static IEnumerable<ConfigurationSelectData<AddChatProviderBehavior>> GetAddChatProviderBehavior()
     {
         yield return new(TB("Use the latest LLM provider, which was used before; use the default chat provider initially"), AddChatProviderBehavior.ADDED_CHATS_USE_LATEST_PROVIDER);

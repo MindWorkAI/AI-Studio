@@ -1,0 +1,299 @@
+using System.Globalization;
+
+using AIStudio.AIOperations.DocumentStructureAnalysis;
+using AIStudio.AIOperations.DocumentTemplateFilling;
+using AIStudio.Chat;
+using AIStudio.Tools.Word;
+
+namespace AIStudio.Tests.AIOperations;
+
+/// <summary>
+/// Checks how AI Studio reads the answer of a model which fills a Word template, and which answers it refuses.
+/// </summary>
+/// <remarks>
+/// The template is made up in code: a body of three sections, the second and third of two columns each, with slots
+/// of every kind of value, a slot of fixed text, a region in which the content runs, aligned columns which make up
+/// their section, and aligned columns which share their section with other text. The content has four blocks.
+/// </remarks>
+[TestFixture]
+public sealed class DocumentTemplateFillingAnswerTests
+{
+    private const string DATE = "S1";
+    private const string SUBJECT = "S2";
+    private const string PRIORITY = "S3";
+    private const string URGENT = "S4";
+    private const string LETTER = "S5";
+    private const string ADDRESS = "S6";
+    private const string FIXED = "S7";
+    private const string CITY = "S8";
+    private const string AMOUNT = "S9";
+
+    private const string FLOW = "R1";
+    private const string COLUMNS = "R2";
+    private const string SHARED_COLUMNS = "R3";
+
+    private const int SUBJECT_MAX_LENGTH = 20;
+    private const string COMPOSED_CHOICE = "Ärger";
+
+    private static readonly DateOnly TODAY = new(2026, 11, 30);
+
+    /// <summary>
+    /// The choice of the list in lowercase, with its first letter decomposed into "a" and a combining diaeresis.
+    /// </summary>
+    private static readonly string DECOMPOSED_CHOICE = $"a{(char)0x0308}rger";
+
+    private static readonly string[] CONTENT = ["Here is your letter:", "Dear Ms. Example,", "thank you for your request: ä ß € é ø ş ł ж 日本 한.", "- Kickoff: next week"];
+
+    [Test]
+    public void AnAnswerWhichFitsBecomesAPlan()
+    {
+        var result = DocumentTemplateFillingChecker.Check(FittingAnswer(), Request());
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        var plan = result.Plan!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(plan.Slots[DATE].Date, Is.EqualTo(TODAY));
+            Assert.That(plan.Slots[DATE].Text, Is.EqualTo("30. November 2026"), "A date without a format of its own is written in full in the language of the template.");
+            Assert.That(plan.Slots[SUBJECT].Text, Is.EqualTo("Request for a quote"), "A text of one line takes no line break.");
+            Assert.That(plan.Slots[PRIORITY].Text, Is.EqualTo(COMPOSED_CHOICE), "An entry of a list is taken as the list writes it.");
+            Assert.That(plan.Slots[URGENT].IsChecked, Is.True);
+            Assert.That(plan.Slots[LETTER].Blocks, Is.EqualTo(new[] { 1 }));
+            Assert.That(plan.Slots[ADDRESS].Text, Is.EqualTo("Ms. Example\nExample Street 1"));
+            Assert.That(plan.Slots[CITY].Text, Is.EqualTo("Hamburg"), "A combo box takes a text of its own as well.");
+            Assert.That(plan.Slots[AMOUNT].Text, Is.EqualTo("42"));
+            Assert.That(plan.Slots.Keys, Does.Not.Contain(FIXED));
+            Assert.That(plan.Regions[FLOW].Blocks, Is.EqualTo(new[] { 2 }));
+            Assert.That(plan.Regions[COLUMNS].Rows, Is.EqualTo(new[] { new[] { "Kickoff", "next week" } }));
+        }
+    }
+
+    [Test]
+    public void ADateOfATemplateWithoutALanguageFollowsTheUser()
+    {
+        var result = DocumentTemplateFillingChecker.Check(FittingAnswer(), Request(language: null));
+
+        Assert.That(result.Plan?.Slots[DATE].Text, Is.EqualTo("November 30, 2026"), result.Reason);
+    }
+
+    [Test]
+    public void AnEmptyValueLeavesItsSlotUnfilled()
+    {
+        var answer = FittingAnswer();
+        ValueOf(answer, CITY).Value = "  ";
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        Assert.That(result.Plan?.Slots.Keys, Does.Not.Contain(CITY), result.Reason);
+    }
+
+    [TestCaseSource(nameof(UnfitAnswers))]
+    public void AnAnswerWhichDoesNotFitIsNoAnswer(Action<DocumentTemplateFillingAnswer> change, string expectedReason)
+    {
+        var answer = FittingAnswer();
+        change(answer);
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.False);
+            Assert.That(result.Plan, Is.Null);
+            Assert.That(result.Reason, Does.Contain(expectedReason));
+        }
+    }
+
+    [Test]
+    public void AnAnswerWhichPutsNothingIntoTheTemplateIsNoAnswer()
+    {
+        var answer = new DocumentTemplateFillingAnswer
+        {
+            Values = [],
+            Regions = [new() { Region = FLOW, Blocks = [] }, new() { Region = COLUMNS, Rows = [] }],
+            Omitted = Enumerable.Range(1, CONTENT.Length).Select(number => new OmittedBlockAnswer { Block = $"C{number}", Reason = "REMARK_TO_USER" }).ToList(),
+        };
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        Assert.That(result.Reason, Does.Contain("nothing of the content"));
+    }
+
+    [Test]
+    public void TheAnswerMayStandBetweenProseAndAFence()
+    {
+        const string ANSWER = """
+                              Here is the plan:
+                              ```json
+                              {"values": [{"slot": "S1", "value": "2026-11-30"}], "regions": [{"region": "R1", "blocks": ["C1", "C2", "C3"]}, {"region": "R2", "rows": [["Kickoff", "next week"]]}], "omitted": [{"block": "C4", "reason": "in columns"}]}
+                              ```
+                              """;
+
+        var result = DocumentTemplateFillingOperation.ReadAnswer(ANSWER, Request());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.True, result.Reason);
+            Assert.That(result.Plan?.Regions[FLOW].Blocks, Is.EqualTo(new[] { 0, 1, 2 }));
+        }
+    }
+
+    [Test]
+    public void BrokenJsonIsNoAnswer()
+    {
+        var result = DocumentTemplateFillingOperation.ReadAnswer("""{"values": [{"slot": "S1", """, Request());
+
+        Assert.That(result.Reason, Does.Contain("invalid or unexpected JSON"));
+    }
+
+    [Test]
+    public void ThePromptNamesOnlyWhatTheModelMayFill()
+    {
+        var prompt = DocumentTemplateFillingOperation.PromptOf(Request());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(prompt.Slots.Select(slot => slot.Id), Is.EqualTo(new[] { DATE, SUBJECT, PRIORITY, URGENT, LETTER, ADDRESS, CITY, AMOUNT }), "Fixed text is no slot to fill.");
+            Assert.That(prompt.Regions.Select(region => region.Id), Is.EqualTo(new[] { FLOW, COLUMNS }), "Aligned columns which share their section stay as they are.");
+            Assert.That(prompt.Regions[0].Columns, Is.Null);
+            Assert.That(prompt.Regions[1].Columns, Is.EqualTo(new[] { "item", "note" }));
+            Assert.That(prompt.Slots.Single(slot => slot.Id == ADDRESS).HasFixedLines, Is.True);
+            Assert.That(prompt.Slots.Single(slot => slot.Id == SUBJECT).MaxLength, Is.EqualTo(SUBJECT_MAX_LENGTH));
+            Assert.That(prompt.Language, Is.EqualTo("de-DE"));
+        }
+    }
+
+    private static IEnumerable<TestCaseData> UnfitAnswers()
+    {
+        yield return Case("an unknown slot", answer => answer.Values!.Add(new() { Slot = "S99", Value = "x" }), "no slot of the template to fill");
+        yield return Case("a slot of fixed text", answer => answer.Values!.Add(new() { Slot = FIXED, Value = "x" }), "no slot of the template to fill");
+        yield return Case("a slot twice", answer => answer.Values!.Add(new() { Slot = CITY, Value = "Berlin" }), "the slot S8 twice");
+        yield return Case("an entry the list lacks", answer => ValueOf(answer, PRIORITY).Value = "Sometime", "which its list does not offer");
+        yield return Case("a date of another form", answer => ValueOf(answer, DATE).Value = "30.11.2026", "YYYY-MM-DD");
+        yield return Case("a check box neither on nor off", answer => ValueOf(answer, URGENT).Value = "maybe", "instead of true or false");
+        yield return Case("a number without digits", answer => ValueOf(answer, AMOUNT).Value = "many", "holds no digit");
+        yield return Case("a text too long", answer => ValueOf(answer, SUBJECT).Value = new string('x', SUBJECT_MAX_LENGTH + 1), $"takes {SUBJECT_MAX_LENGTH} at most");
+        yield return Case("too many lines for a frame", answer => ValueOf(answer, ADDRESS).Value = "1\n2\n3", "room for 2 only");
+        yield return Case("a text for the content", answer => ValueOf(answer, LETTER).Value = "Dear all", "takes blocks of the content instead");
+        yield return Case("blocks for a value", answer => ValueOf(answer, CITY).Blocks = ["C1"], "takes a value instead");
+        yield return Case("an unknown region", answer => answer.Regions!.Add(new() { Region = "R9", Blocks = [] }), "no region of the template to fill");
+        yield return Case("columns which share their section", answer => answer.Regions!.Add(new() { Region = SHARED_COLUMNS, Rows = [] }), "no region of the template to fill");
+        yield return Case("a region left out", answer => answer.Regions!.RemoveAt(0), "said nothing about the region R1");
+        yield return Case("a row with too few cells", answer => RegionOf(answer, COLUMNS).Rows = [["Kickoff"]], "which has 2 columns");
+        yield return Case("rows for a flow", answer => RegionOf(answer, FLOW).Rows = [["x", "y"]], "takes blocks of the content instead");
+        yield return Case("blocks for columns", answer => RegionOf(answer, COLUMNS).Blocks = ["C4"], "takes rows of 2 columns instead");
+        yield return Case("a block in two places", answer => RegionOf(answer, FLOW).Blocks = ["C2", "C3"], "for the region R1 and for the slot S5");
+        yield return Case("a block twice in one place", answer => RegionOf(answer, FLOW).Blocks = ["C3", "C3"], "twice for the region R1");
+        yield return Case("blocks in another order", answer =>
+        {
+            ValueOf(answer, LETTER).Blocks = ["C3", "C2"];
+            RegionOf(answer, FLOW).Blocks = [];
+        }, "in another order than the content has");
+        yield return Case("a block the content lacks", answer => RegionOf(answer, FLOW).Blocks = ["C3", "C9"], "no block of the content");
+        yield return Case("a block with a leading zero", answer => RegionOf(answer, FLOW).Blocks = ["C03"], "no block of the content");
+        yield return Case("a block neither placed nor left out", answer => answer.Omitted!.RemoveAt(0), "neither placed nor left out the block C1");
+        yield return Case("an unknown reason", answer => answer.Omitted![0].Reason = "BORING", "for the unknown reason");
+        yield return Case("columns which hold nothing", answer => RegionOf(answer, COLUMNS).Rows = [], "but wrote no rows");
+    }
+
+    private static TestCaseData Case(string name, Action<DocumentTemplateFillingAnswer> change, string expectedReason) => new TestCaseData(change, expectedReason).SetArgDisplayNames(name);
+
+    private static FilledSlotAnswer ValueOf(DocumentTemplateFillingAnswer answer, string slot) => answer.Values!.Single(value => value.Slot == slot);
+
+    private static FilledRegionAnswer RegionOf(DocumentTemplateFillingAnswer answer, string region) => answer.Regions!.Single(fill => fill.Region == region);
+
+    private static DocumentTemplateFillingAnswer FittingAnswer() => new()
+    {
+        Values =
+        [
+            new() { Slot = DATE, Value = "2026-11-30" },
+            new() { Slot = SUBJECT, Value = "Request\nfor a quote" },
+            new() { Slot = PRIORITY, Value = DECOMPOSED_CHOICE },
+            new() { Slot = URGENT, Value = "yes" },
+            new() { Slot = LETTER, Blocks = ["C2"] },
+            new() { Slot = ADDRESS, Value = "Ms. Example\r\nExample Street 1" },
+            new() { Slot = CITY, Value = "Hamburg" },
+            new() { Slot = AMOUNT, Value = "42" },
+        ],
+        Regions =
+        [
+            new() { Region = FLOW, Blocks = ["C3"] },
+            new() { Region = COLUMNS, Rows = [["Kickoff", "next week"]] },
+        ],
+        Omitted =
+        [
+            new() { Block = "C1", Reason = "remark to user" },
+            new() { Block = "C4", Reason = "IN_COLUMNS" },
+        ],
+    };
+
+    private static DocumentTemplateFillingRequest Request(string? language = "de-DE") => new(OutlineOf(language), StructureOf(language), CONTENT, TODAY, CultureInfo.GetCultureInfo("en-US"), ChatRestrictions.NONE);
+
+    /// <summary>
+    /// The outline: the first section of one column holds the slots and the flow, the second section of two columns
+    /// holds the aligned columns and the paragraph which ends it, and the third one of two columns starts with text
+    /// before its aligned columns.
+    /// </summary>
+    private static WordTemplateOutline OutlineOf(string? language) => new()
+    {
+        Language = language,
+        Sections =
+        [
+            new() { Number = 1, FirstBlock = "B1", LastBlock = "B3", ColumnWidths = [9000] },
+            new() { Number = 2, FirstBlock = "B4", LastBlock = "B5", ColumnWidths = [6000, 3000] },
+            new() { Number = 3, FirstBlock = "B6", LastBlock = "B8", ColumnWidths = [4500, 4500] },
+        ],
+        Blocks =
+        [
+            Block(1, 1),
+            Block(2, 1),
+            Block(3, 1, endsSection: true),
+            Block(4, 2),
+            Block(5, 2, endsSection: true),
+            Block(6, 3),
+            Block(7, 3),
+            Block(8, 3),
+        ],
+        Slots =
+        [
+            Slot(DATE, WordSlotKind.FORM_FIELD, "date"),
+            Slot(SUBJECT, WordSlotKind.FORM_FIELD, "text") with { MaxLength = SUBJECT_MAX_LENGTH },
+            Slot(PRIORITY, WordSlotKind.CONTENT_CONTROL, "dropdown") with { Choices = ["Normal", COMPOSED_CHOICE] },
+            Slot(URGENT, WordSlotKind.CONTENT_CONTROL, "checkbox"),
+            Slot(LETTER, WordSlotKind.BOOKMARK, "paragraphs") with { Lines = 2 },
+            Slot(ADDRESS, WordSlotKind.FRAME, "text") with { Lines = 2, HasFixedLines = true },
+            Slot(FIXED, WordSlotKind.PARAGRAPH, "text"),
+            Slot(CITY, WordSlotKind.CONTENT_CONTROL, "combo box") with { Choices = ["Berlin"] },
+            Slot(AMOUNT, WordSlotKind.FIELD, "DOCPROPERTY"),
+        ],
+    };
+
+    private static DocumentStructure StructureOf(string? language) => new()
+    {
+        DocumentKind = "letter",
+        Language = language,
+        Slots =
+        [
+            Meaning(DATE, DocumentSlotRole.VALUE, DocumentValueType.DATE),
+            Meaning(SUBJECT, DocumentSlotRole.VALUE, DocumentValueType.TEXT),
+            Meaning(PRIORITY, DocumentSlotRole.VALUE, DocumentValueType.CHOICE),
+            Meaning(URGENT, DocumentSlotRole.VALUE, DocumentValueType.CHECKBOX),
+            Meaning(LETTER, DocumentSlotRole.VALUE, DocumentValueType.CONTENT),
+            Meaning(ADDRESS, DocumentSlotRole.VALUE, DocumentValueType.MULTILINE_TEXT),
+            Meaning(FIXED, DocumentSlotRole.FIXED, DocumentValueType.TEXT),
+            Meaning(CITY, DocumentSlotRole.VALUE, DocumentValueType.CHOICE),
+            Meaning(AMOUNT, DocumentSlotRole.VALUE, DocumentValueType.NUMBER),
+        ],
+        Regions =
+        [
+            new() { Id = FLOW, FirstBlock = "B2", LastBlock = "B3", Kind = DocumentRegionKind.FLOW, Meaning = "text of the letter" },
+            new() { Id = COLUMNS, FirstBlock = "B4", LastBlock = "B4", Kind = DocumentRegionKind.ALIGNED_COLUMNS, Meaning = "agenda", Columns = ["item", "note"] },
+            new() { Id = SHARED_COLUMNS, FirstBlock = "B7", LastBlock = "B8", Kind = DocumentRegionKind.ALIGNED_COLUMNS, Meaning = "notes", Columns = ["item", "note"] },
+        ],
+    };
+
+    private static WordOutlineBlock Block(int number, int section, bool endsSection = false) => new() { Id = $"B{number}", Kind = WordBlockKind.PARAGRAPH, Section = section, EndsSection = endsSection };
+
+    private static WordOutlineSlot Slot(string id, WordSlotKind kind, string type) => new() { Id = id, Kind = kind, Type = type, Location = "body" };
+
+    private static DocumentSlotMeaning Meaning(string id, DocumentSlotRole role, DocumentValueType valueType) => new() { Id = id, Role = role, Meaning = "a made-up meaning", ValueType = valueType };
+}

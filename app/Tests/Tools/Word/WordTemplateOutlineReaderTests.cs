@@ -81,6 +81,7 @@ public sealed class WordTemplateOutlineReaderTests
             Assert.That(field.Labels, Is.EqualTo(new[] { LABEL_ABOVE_FRAME }), "A text box of the header right above the frame labels it.");
             Assert.That(text.Sample, Is.EqualTo(SAMPLE_FRAME_TEXT), "The line without a field of its own is a slot of the frame.");
             Assert.That(text.Labels, Is.EqualTo(new[] { LABEL_ABOVE_FRAME }));
+            Assert.That(text.HasFixedLines, Is.True, "A frame of an exact height cuts off every line beyond its own.");
             Assert.That(SlotNamed(slots, FIRST_LINE_FIELD).Labels, Is.EqualTo(new[] { FIRST_LINE_LABEL }), "A label of two lines left of a frame of two lines labels it line by line.");
             Assert.That(SlotNamed(slots, SECOND_LINE_FIELD).Labels, Is.EqualTo(new[] { SECOND_LINE_LABEL }));
             Assert.That(SlotNamed(slots, FIRST_LINE_FIELD).Location, Does.EndWith("frame"), "The frame of these lines comes from their style.");

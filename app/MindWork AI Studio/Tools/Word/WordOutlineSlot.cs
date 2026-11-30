@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AIStudio.Tools.Word;
 
 /// <summary>
@@ -63,6 +65,12 @@ public sealed record WordOutlineSlot
     /// How many lines the place has, e.g., a frame of several paragraphs; null for one line.
     /// </summary>
     public int? Lines { get; set; }
+
+    /// <summary>
+    /// Whether the place takes no more lines than it has, e.g., a frame of a fixed height, which cuts off what does not fit.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HasFixedLines { get; set; }
 
     /// <summary>
     /// The texts which label the place, nearest first, e.g., a text box right above a frame or the cell left of a cell; null for none.

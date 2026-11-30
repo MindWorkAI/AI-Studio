@@ -533,6 +533,9 @@ public static class AppIcons
     /// <summary>Marks the AI task which finds out what the places and parts of a document template mean, or its settings.</summary>
     public const string DOCUMENT_STRUCTURE_ANALYSIS = LucideIcons.SCAN_TEXT;
 
+    /// <summary>Marks the AI task which fills the places and parts of a document template with the content of an export, or its settings.</summary>
+    public const string DOCUMENT_TEMPLATE_FILLING = LucideIcons.FILE_PEN_LINE;
+
     /// <summary>Shows a dialog or an editor in fullscreen.</summary>
     public const string FULLSCREEN = LucideIcons.MAXIMIZE;
 

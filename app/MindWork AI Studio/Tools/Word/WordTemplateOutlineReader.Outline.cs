@@ -113,6 +113,7 @@ internal sealed partial class WordTemplateOutlineReader
                 Style = this.StyleNameOf(paragraphs[0]),
                 Sample = string.Join('\n', paragraphs.Select(WordOutlineText.OfParagraph)),
                 Lines = paragraphs.Count,
+                HasFixedLines = frame.Frame.HeightType?.Value == W.HeightRuleValues.Exact,
                 Frame = frame,
                 FrameLine = lines[0],
             };
@@ -153,6 +154,7 @@ internal sealed partial class WordTemplateOutlineReader
             Choices = pending.Choices?.Take(MAX_CHOICES).Select(choice => WordOutlineText.Shorten(choice, MAX_LABEL_LENGTH) ?? string.Empty).ToList(),
             MaxLength = pending.MaxLength,
             Lines = pending.Lines > 1 ? pending.Lines : null,
+            HasFixedLines = pending.HasFixedLines,
             Labels = slotLabels.Count > 0 ? slotLabels : null,
             Block = pending.Context.Block is { } block && block < MAX_BLOCKS ? BlockIdOf(block) : null,
             RepeatedBy = repeats > 0 ? repeats : null,

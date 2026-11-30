@@ -219,10 +219,10 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
             if (meanings.ContainsKey(id))
                 return DocumentStructureAnalysisResult.NotAnswered($"The AI named the slot {id} twice.");
 
-            if (!TryReadName<DocumentSlotRole>(slotAnswer.Role, out var role))
+            if (!ModelAnswerNames.TryRead<DocumentSlotRole>(slotAnswer.Role, out var role))
                 return DocumentStructureAnalysisResult.NotAnswered($"The AI gave the slot {id} the unknown role \"{Shorten(slotAnswer.Role)}\".");
 
-            if (!TryReadName<DocumentValueType>(slotAnswer.ValueType, out var valueType))
+            if (!ModelAnswerNames.TryRead<DocumentValueType>(slotAnswer.ValueType, out var valueType))
                 return DocumentStructureAnalysisResult.NotAnswered($"The AI gave the slot {id} the unknown kind of value \"{Shorten(slotAnswer.ValueType)}\".");
 
             meanings[id] = new DocumentSlotMeaning { Id = id, Role = role, Meaning = Shorten(slotAnswer.Meaning), ValueType = ValueTypeOf(slot, valueType) };
@@ -247,7 +247,7 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
             if (first > last)
                 return DocumentStructureAnalysisResult.NotAnswered($"The AI named a region from {firstId} back to {lastId}.");
 
-            if (!TryReadName<DocumentRegionKind>(regionAnswer.Kind, out var kind))
+            if (!ModelAnswerNames.TryRead<DocumentRegionKind>(regionAnswer.Kind, out var kind))
                 return DocumentStructureAnalysisResult.NotAnswered($"The AI gave the region from {firstId} to {lastId} the unknown kind \"{Shorten(regionAnswer.Kind)}\".");
 
             var columns = kind is DocumentRegionKind.ALIGNED_COLUMNS ? (regionAnswer.Columns ?? []).Select(Shorten).ToList() : [];
@@ -317,21 +317,6 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
             return "their section has one column only";
 
         return namedColumns == columns ? null : $"named {namedColumns} columns for a section of {columns}";
-    }
-
-    /// <summary>
-    /// Reads the name of a member of an enumeration, as a model writes it: in any case, with spaces or hyphens for underscores.
-    /// </summary>
-    private static bool TryReadName<T>(string? text, out T value) where T : struct, Enum
-    {
-        value = default;
-        var name = text?.Trim().Replace(' ', '_').Replace('-', '_');
-        var match = Enum.GetNames<T>().FirstOrDefault(candidate => string.Equals(candidate, name, StringComparison.OrdinalIgnoreCase));
-        if (match is null)
-            return false;
-
-        value = Enum.Parse<T>(match);
-        return true;
     }
 
     private static string Shorten(string? text) => text is null ? string.Empty : WordOutlineText.Shorten(text, MAX_MEANING_LENGTH) ?? string.Empty;
