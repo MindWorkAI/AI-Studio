@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Serialization;
 
+using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools.Databases.ProvenanceStore;
@@ -140,6 +141,16 @@ public sealed class ContentText : IContent
     /// safely continues to use the text.
     /// </remarks>
     public ContentPresentation? Presentation { get; set; }
+
+    /// <summary>
+    /// The charts a tool placed into this answer, each referenced by an anchor in the text.
+    /// </summary>
+    /// <remarks>
+    /// The text stays canonical: next to each anchor, it holds a Markdown table of the data, which
+    /// providers, copying, exporting, and sending on use, see ChatChartMarkdown. Only the chat view
+    /// shows the chart instead, and falls back to the table when the anchor names no chart here.
+    /// </remarks>
+    public List<ChatChart> Charts { get; set; } = [];
 
     /// <summary>
     /// The passages the data sources handed to the AI for this answer, as the AI received them.
@@ -684,6 +695,7 @@ public sealed class ContentText : IContent
         FileAttachments = [..this.FileAttachments],
         WebAddressesFromTools = new HashSet<string>(this.WebAddressesFromTools, StringComparer.Ordinal),
         Presentation = this.Presentation?.DeepClone(),
+        Charts = [..this.Charts.Select(chart => chart.DeepClone())],
         ToolInvocations = [..this.ToolInvocations.Select(x => new ToolInvocationTrace
         {
             Order = x.Order,

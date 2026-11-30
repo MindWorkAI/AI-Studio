@@ -457,6 +457,9 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.ToolInvocations.Count);
                 hash.Add(text.Presentation?.Kind);
                 hash.Add(text.Presentation?.GetDataHashCode() ?? 0);
+                hash.Add(text.Charts.Count);
+                foreach (var chart in text.Charts)
+                    hash.Add(chart.Id);
                 hash.Add(text.IsThinking);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);

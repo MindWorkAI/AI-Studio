@@ -1,0 +1,155 @@
+using System.Globalization;
+using System.Text;
+
+namespace AIStudio.Chat.Charts;
+
+/// <summary>
+/// Writes the part of an answer's text which stands for a chart: an anchor with its ID, its title, and a
+/// Markdown table of its data.
+/// </summary>
+/// <remarks>
+/// The text of an answer is canonical. Copying, exporting to a file, sending it on, the ERI, and the model
+/// in a later message all read the text, so they all get the table, and an exported table even becomes a
+/// CSV file of its own. Only the chat view finds the anchor and shows the chart in place of the table:
+/// <code>
+/// &lt;!-- aistudio-chart:c1 --&gt;
+/// **Sales 2025** · per quarter
+///
+/// | Quarter | Product A (million EUR) |
+/// |---|---|
+/// | Q1 | 12 |
+/// </code>
+/// The anchor is an HTML comment, which Markdown renderers and Pandoc leave out of what they show.
+/// </remarks>
+public static class ChatChartMarkdown
+{
+    private const string ANCHOR_START = "<!-- aistudio-chart:";
+    private const string ANCHOR_END = " -->";
+    private const int MAX_ID_LENGTH = 32;
+
+    /// <summary>
+    /// The characters which mean something in Markdown inside a line or a table cell, and which a text of the
+    /// model therefore gets escaped with a backslash.
+    /// </summary>
+    private const string MARKDOWN_CHARACTERS = "\\`*_[]<>|#~$";
+
+    /// <summary>
+    /// Whether the text is a valid ID of a chart: lowercase ASCII letters, digits, and hyphens.
+    /// </summary>
+    /// <remarks>
+    /// The app gives the IDs, never the model. Anything else might end the comment of the anchor.
+    /// </remarks>
+    public static bool IsValidId(string? id) =>
+        id is { Length: > 0 and <= MAX_ID_LENGTH } && id.All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
+
+    /// <summary>
+    /// Returns the anchor which names the chart in the text of the answer.
+    /// </summary>
+    public static string Anchor(string id)
+    {
+        if (!IsValidId(id))
+            throw new ArgumentException($"'{id}' is no valid chart ID.", nameof(id));
+
+        return $"{ANCHOR_START}{id}{ANCHOR_END}";
+    }
+
+    /// <summary>
+    /// Reads the ID of a chart from a line of the text, when the line is an anchor.
+    /// </summary>
+    /// <param name="line">A line of the text, with or without space around it.</param>
+    /// <param name="id">The ID of the chart, when the line is an anchor.</param>
+    public static bool TryReadAnchor(ReadOnlySpan<char> line, out string id)
+    {
+        id = string.Empty;
+        var trimmed = line.Trim();
+        if (!trimmed.StartsWith(ANCHOR_START, StringComparison.Ordinal) || !trimmed.EndsWith(ANCHOR_END, StringComparison.Ordinal))
+            return false;
+
+        var candidate = trimmed[ANCHOR_START.Length..^ANCHOR_END.Length].ToString();
+        if (!IsValidId(candidate))
+            return false;
+
+        id = candidate;
+        return true;
+    }
+
+    /// <summary>
+    /// Writes the anchor, the title, and the table of the chart, with LF line endings and without a line break at
+    /// the end.
+    /// </summary>
+    /// <param name="chart">A chart whose spec passed <see cref="ChatChartValidator"/>.</param>
+    public static string ToMarkdown(ChatChart chart)
+    {
+        var spec = chart.Spec;
+        var builder = new StringBuilder();
+        builder.AppendLineLF(Anchor(chart.Id));
+
+        builder.Append("**").Append(Escape(spec.Title)).Append("**");
+        if (spec.Subtitle is not null)
+            builder.Append(" · ").Append(Escape(spec.Subtitle));
+
+        builder.AppendLineLF();
+        builder.AppendLineLF();
+
+        //
+        // The header: the name of the x axis, then one column per series, with the unit of the values:
+        //
+        builder.Append("| ").Append(Escape(spec.XLabel ?? string.Empty)).Append(" |");
+        foreach (var series in spec.Series)
+        {
+            builder.Append(' ').Append(Escape(series.Name));
+            if (spec.Unit is not null)
+                builder.Append(" (").Append(Escape(spec.Unit)).Append(')');
+
+            builder.Append(" |");
+        }
+
+        builder.AppendLineLF();
+        builder.Append("|---|");
+        foreach (var _ in spec.Series)
+            builder.Append("---:|");
+
+        //
+        // One row per entry of the x axis:
+        //
+        for (var row = 0; row < spec.X.Count; row++)
+        {
+            builder.AppendLineLF();
+            builder.Append("| ").Append(Escape(spec.X[row])).Append(" |");
+            foreach (var series in spec.Series)
+                builder.Append(' ').Append(FormatValue(series.Data[row])).Append(" |");
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// Writes a value with a period, so that the model in a later message, a CSV export, and every reader get the
+    /// same number regardless of the language of the app.
+    /// </summary>
+    /// <remarks>
+    /// Without an exponent where that stays readable; a tiny or huge value, e.g., of a physical constant, keeps
+    /// its exponent instead of turning into 0 or into a long row of digits.
+    /// </remarks>
+    public static string FormatValue(double value)
+    {
+        var magnitude = Math.Abs(value);
+        return magnitude is not 0 and (< 1e-6 or >= 1e15)
+            ? value.ToString("R", CultureInfo.InvariantCulture)
+            : value.ToString("0.############", CultureInfo.InvariantCulture);
+    }
+
+    private static string Escape(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        foreach (var character in text)
+        {
+            if (MARKDOWN_CHARACTERS.Contains(character))
+                builder.Append('\\');
+
+            builder.Append(character);
+        }
+
+        return builder.ToString();
+    }
+}

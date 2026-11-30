@@ -308,6 +308,34 @@
             "text": "Gr\u00F6\u00DFe"
           }
         },
+        "charts": [
+          {
+            "id": "c1",
+            "tool_call_id": "tool_call_id sample 900",
+            "spec": {
+              "type": "STACKED",
+              "title": "title sample 901",
+              "subtitle": "subtitle sample 902",
+              "unit": "unit sample 903",
+              "x_axis": "TIME",
+              "x_label": "x_label sample 904",
+              "x": [
+                "2026-01-01T00:00:00Z",
+                "2026-02-01T00:00:00Z"
+              ],
+              "series": [
+                {
+                  "name": "Gr\u00F6\u00DFe",
+                  "data": [
+                    905,
+                    906.5
+                  ]
+                }
+              ],
+              "highlight": "2026-02-01T00:00:00Z"
+            }
+          }
+        ],
         "source_passages": [
           {
             "source_url": "source_url sample 125",
