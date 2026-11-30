@@ -46,6 +46,32 @@ public sealed class ToolSelectionFactoryDefaultsTests : ToolRegistryTestBase
     }
 
     [Test]
+    public void TheShippedTableShowsTheSelectionWhereToolsMayHelp()
+    {
+        var visible = new[]
+        {
+            ToolComponents.META_ASSISTANT, ToolComponents.SYNONYMS_ASSISTANT, ToolComponents.EMAIL_ASSISTANT,
+            ToolComponents.SWOT_ANALYSIS_ASSISTANT, ToolComponents.MY_TASKS_ASSISTANT, ToolComponents.AGENDA_ASSISTANT,
+            ToolComponents.JOB_POSTING_ASSISTANT, ToolComponents.LEGAL_CHECK_ASSISTANT, ToolComponents.ICON_FINDER_ASSISTANT,
+        };
+
+        var hidden = new[]
+        {
+            ToolComponents.TRANSLATION_ASSISTANT, ToolComponents.TEXT_SUMMARIZER_ASSISTANT, ToolComponents.GRAMMAR_SPELLING_ASSISTANT,
+            ToolComponents.REWRITE_ASSISTANT, ToolComponents.BIAS_DAY_ASSISTANT, ToolComponents.I18N_ASSISTANT,
+        };
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var component in visible)
+                Assert.That(ToolSelectionFactoryDefaults.Get(component), Has.Property(nameof(ToolSelectionFactoryDefault.IsVisible)).True.And.Property(nameof(ToolSelectionFactoryDefault.IsAlwaysVisible)).False, component.ToString());
+
+            foreach (var component in hidden)
+                Assert.That(ToolSelectionFactoryDefaults.Get(component).IsVisible, Is.False, component.ToString());
+        }
+    }
+
+    [Test]
     public void WithoutAnOwnChoiceTheFactoryDefaultDecidesTheVisibility()
     {
         ShipFactoryDefault(isVisible: true);

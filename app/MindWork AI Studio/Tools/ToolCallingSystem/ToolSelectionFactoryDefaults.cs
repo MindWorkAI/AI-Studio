@@ -29,11 +29,30 @@ public static class ToolSelectionFactoryDefaults
 
     private static readonly ToolSelectionFactoryDefault ALWAYS_VISIBLE = new(true, true, FrozenSet<string>.Empty);
 
+    private static readonly ToolSelectionFactoryDefault VISIBLE = new(true, false, FrozenSet<string>.Empty);
+
+    /// <remarks>
+    /// The selection is visible where tools may help with the task, so users learn that they can
+    /// pick some; it stays hidden in assistants which only work on a given text, where tools add
+    /// time and cost without a gain. No tool is preselected: the user decides, here or in the
+    /// settings of each assistant. The batch processing and the document analysis are missing on
+    /// purpose, since they show their tools in fields of their own.
+    /// </remarks>
     private static readonly FrozenDictionary<Components, ToolSelectionFactoryDefault> DEFAULTS = new Dictionary<Components, ToolSelectionFactoryDefault>
     {
         [Components.CHAT] = ALWAYS_VISIBLE,
         [Components.CODING_ASSISTANT] = ALWAYS_VISIBLE,
         [Components.SLIDE_BUILDER_ASSISTANT] = ALWAYS_VISIBLE,
+
+        [Components.META_ASSISTANT] = VISIBLE,
+        [Components.SYNONYMS_ASSISTANT] = VISIBLE,
+        [Components.EMAIL_ASSISTANT] = VISIBLE,
+        [Components.SWOT_ANALYSIS_ASSISTANT] = VISIBLE,
+        [Components.MY_TASKS_ASSISTANT] = VISIBLE,
+        [Components.AGENDA_ASSISTANT] = VISIBLE,
+        [Components.JOB_POSTING_ASSISTANT] = VISIBLE,
+        [Components.LEGAL_CHECK_ASSISTANT] = VISIBLE,
+        [Components.ICON_FINDER_ASSISTANT] = VISIBLE,
     }.ToFrozenDictionary();
 
     /// <summary>
