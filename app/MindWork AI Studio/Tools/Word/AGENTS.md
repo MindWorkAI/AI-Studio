@@ -214,6 +214,17 @@ Rules which are easy to break:
   bookmark around paragraphs line by line; marks which start a range stay before the text, those which end one
   follow it, and the end of a section moves to the last paragraph. A frame keeps lines left over, empty, for its
   height. A text box loses its copy in the older markup of shapes, which would still show the sample.
+- **Fields keep what Word recomputes, the rest becomes text.** A DOCPROPERTY field gets its property written
+  first, `WordDocumentProperties`, a missing one as a custom property, then its result with the switch `\*`
+  (`WordFieldResults`). A DATE field which holds the value of the document, FILLIN, ASK, and MERGEFIELD become
+  text, since Word would update them or ask again. Fields which repeat a filled bookmark show its new text; one
+  whose bookmark is missing becomes text, since Word would show an error.
+- **Unfilled slots follow the setting `UnfilledFields`.** The plan lists the slots of the role VALUE without a value
+  and those of the role SAMPLE. `HIGHLIGHT_SAMPLE` marks their runs in yellow, `CLEAR` empties them, with five
+  spaces of the width of an n in a text form field as Word writes it, and `KEEP_SAMPLE` leaves them. Fields stay,
+  as Word updates them anyway, and so do check boxes, lists, and controls which show their placeholder.
+- **Comments and unused notes go, also from a filled template.** `WordPackageCleanup` removes the marks of
+  comments in the whole document before their parts, and a footnote or endnote only when no text calls it.
 - **Dates take the format of their place.** A form field, a date control, or a DATE field states a picture of
   Word, which `WordDates.Write` turns into a format of .NET: a slash or a colon stays itself there, unlike in .NET.
 

@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using AIStudio.Settings.DataModel;
+
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 
@@ -37,19 +39,31 @@ internal static class WordTemplateFiller
     private const string STORED_DATE = "yyyy-MM-dd";
 
     /// <summary>
+    /// What a text form field shows when it is empty, as Word writes it: five spaces of the width of an n.
+    /// </summary>
+    private static readonly string EMPTY_FORM_TEXT = new((char)0x2002, 5);
+
+    /// <summary>
     /// Fills the slots of a template with the values of a plan.
     /// </summary>
+    /// <remarks>
+    /// After the slots, the fields which repeat a filled bookmark get its new text, e.g., REF fields in the headers;
+    /// a field whose bookmark is missing becomes text, since Word would show an error once it updates the field.
+    /// Last, the slots which stay unfilled are cleared, kept, or marked, as unfilledFields says.
+    /// </remarks>
     /// <param name="document">The template, opened for editing.</param>
     /// <param name="map">Where the slots lie in this document, read from it before any change.</param>
     /// <param name="plan">What goes into the slots.</param>
+    /// <param name="unfilledFields">What becomes of the slots which stay unfilled.</param>
     /// <param name="culture">The culture of the language of the template, for dates of places which state no language of their own.</param>
     /// <returns>The IDs of the slots of the plan which stay as they are, because the template marks them in a way the filler cannot fill.</returns>
-    public static IReadOnlyList<string> FillSlots(WordprocessingDocument document, WordTemplateMap map, WordFillPlan plan, CultureInfo culture)
+    public static IReadOnlyList<string> FillSlots(WordprocessingDocument document, WordTemplateMap map, WordFillPlan plan, UnfilledFieldsBehavior unfilledFields, CultureInfo culture)
     {
         var mainPart = document.MainDocumentPart ?? throw new InvalidOperationException("The Word template has no main document part.");
         var context = new FillContext(document, WordSlotText.PlaceholderStyleIdsOf(mainPart), culture);
         var edits = new List<Action>();
         var unsupported = new List<string>();
+        var repeated = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (id, handle) in map.Slots)
         {
             // A slot which takes blocks of the content is filled together with the regions:
@@ -60,6 +74,7 @@ internal static class WordTemplateFiller
             {
                 WordSlotKind.FORM_FIELD => FormFieldEditOf(handle, fill, context),
                 WordSlotKind.CONTENT_CONTROL => ContentControlEditOf(handle, fill, context),
+                WordSlotKind.FIELD => FieldEditOf(handle, fill, context),
                 WordSlotKind.BOOKMARK => BookmarkEditOf(handle, fill, context),
                 WordSlotKind.FRAME => ParagraphsEditOf(handle.Paragraphs, fill.Text.Split('\n'), context, keepsParagraphs: true),
                 WordSlotKind.TABLE_CELL => ParagraphsEditOf(handle.Paragraphs, fill.Text.Split('\n'), context, keepsParagraphs: false),
@@ -70,16 +85,196 @@ internal static class WordTemplateFiller
             };
 
             if (edit is null)
+            {
                 unsupported.Add(id);
-            else
-                edits.Add(edit);
+                continue;
+            }
+
+            edits.Add(edit);
+            if (RepeatedTextOf(handle, fill, context) is { } text && handle.Slot.Name is { } name)
+                repeated[name] = text;
         }
+
+        var bookmarks = mainPart.Document?.Descendants<W.BookmarkStart>().Select(start => start.Name?.Value).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+        foreach (var (name, text) in repeated)
+            foreach (var reference in map.References.TryGetValue(name, out var fields) ? fields : [])
+                if (ReferenceEditOf(reference, text, bookmarks.Contains(name), context) is { } edit)
+                    edits.Add(edit);
+
+        foreach (var id in plan.Unfilled)
+            if (map.Slots.TryGetValue(id, out var handle) && UnfilledEditOf(handle, unfilledFields, context) is { } edit)
+                edits.Add(edit);
 
         foreach (var edit in edits)
             edit();
 
         return unsupported;
     }
+
+    /// <summary>
+    /// Works out how to fill a field: the property a DOCPROPERTY field shows and its result, the variable of a
+    /// DOCVARIABLE field, or the text which replaces a field that would ask for its value or update it.
+    /// </summary>
+    /// <remarks>
+    /// A DATE field which holds the value of the document, e.g., the date of a letter, becomes text, so that it keeps
+    /// its date; one which Word should update has the role of fixed text and is no slot to fill. FILLIN and ASK fields
+    /// would ask for their value again, and a MERGEFIELD has no source of data in the document, so they become text.
+    /// </remarks>
+    /// <returns>The change; null when a field of the slot cannot take the value.</returns>
+    private static Action? FieldEditOf(WordSlotHandle handle, WordSlotFill fill, FillContext context)
+    {
+        if (handle.Fields.Count is 0 || fill.Text.Length is 0)
+            return null;
+
+        var type = handle.Slot.Type;
+        var variable = type is "DOCVARIABLE" ? VariableOf(context.Document, handle.Fields[0].Argument) : null;
+        var edits = new List<Action>();
+        foreach (var field in handle.Fields)
+        {
+            var edit = type switch
+            {
+                "DOCPROPERTY" => WordFieldResults.ResultEditOf(field, WordFieldResults.Formatted(fill.Text, field.Instruction, context.Culture), context.PlaceholderStyleIds),
+                "DOCVARIABLE" when variable is not null => WordFieldResults.ResultEditOf(field, WordFieldResults.Formatted(fill.Text, field.Instruction, context.Culture), context.PlaceholderStyleIds),
+                "DATE" or "TIME" => WordFieldResults.ResolveEditOf(field, fill.Date is { } date && field.DatePicture is { Length: > 0 } picture ? WordDates.Write(date, picture, context.Culture) : fill.Text, context.PlaceholderStyleIds),
+                "ASK" => WordFieldResults.ResolveEditOf(field, string.Empty, context.PlaceholderStyleIds),
+
+                _ => WordFieldResults.ResolveEditOf(field, WordFieldResults.Formatted(fill.Text, field.Instruction, context.Culture), context.PlaceholderStyleIds),
+            };
+
+            if (edit is null)
+                return null;
+
+            edits.Add(edit);
+        }
+
+        var name = handle.Fields[0].Argument;
+        return () =>
+        {
+            if (type is "DOCPROPERTY" && name.Length > 0)
+                WordDocumentProperties.Write(context.Document, name, fill.Text);
+            else if (variable is not null)
+                variable.Val = fill.Text;
+
+            foreach (var edit in edits)
+                edit();
+        };
+    }
+
+    /// <summary>
+    /// Works out how a field which repeats a filled bookmark shows its new text, e.g., a REF field in a header.
+    /// </summary>
+    /// <param name="reference">The field.</param>
+    /// <param name="text">The new text of the bookmark.</param>
+    /// <param name="hasBookmark">Whether the document holds the bookmark; without it, the field becomes text.</param>
+    /// <param name="context">What the fills share.</param>
+    /// <returns>The change; null when the runs of the field span several parents.</returns>
+    private static Action? ReferenceEditOf(WordField reference, string text, bool hasBookmark, FillContext context)
+    {
+        var shown = WordFieldResults.Formatted(text, reference.Instruction, context.Culture);
+        return hasBookmark ? WordFieldResults.ResultEditOf(reference, shown, context.PlaceholderStyleIds) : WordFieldResults.ResolveEditOf(reference, shown, context.PlaceholderStyleIds);
+    }
+
+    /// <summary>
+    /// Returns the text which fields repeating a slot show: that of a bookmark, of a text form field, or the answer of an ASK field.
+    /// </summary>
+    private static string? RepeatedTextOf(WordSlotHandle handle, WordSlotFill fill, FillContext context) => handle.Slot.Kind switch
+    {
+        WordSlotKind.BOOKMARK => fill.Text,
+        WordSlotKind.FORM_FIELD when handle.Fields is [{ FormData: { } data }] && data.GetFirstChild<W.TextInput>() is { } input => FormTextOf(input, fill, context),
+        WordSlotKind.FIELD when handle.Slot.Type is "ASK" => fill.Text,
+
+        _ => null,
+    };
+
+    /// <summary>
+    /// Returns the text a text form field shows for a value: a date in the format of the field, any other value as it is.
+    /// </summary>
+    private static string FormTextOf(W.TextInput input, WordSlotFill fill, FillContext context)
+    {
+        var isDate = input.GetFirstChild<W.TextBoxFormFieldType>()?.Val?.Value == W.TextBoxFormFieldValues.Date;
+        return isDate && fill.Date is { } date && input.GetFirstChild<W.Format>()?.Val?.Value is { Length: > 0 } picture
+            ? WordDates.Write(date, picture, context.Culture)
+            : fill.Text;
+    }
+
+    /// <summary>
+    /// Works out what becomes of a slot which stays unfilled: its sample goes, or is marked in yellow, or stays.
+    /// </summary>
+    /// <remarks>
+    /// Fields stay as they are when they are cleared, because Word updates them anyway. A check box, a list, and a
+    /// content control which shows its placeholder have no sample to clear.
+    /// </remarks>
+    /// <returns>The change; null when nothing changes.</returns>
+    private static Action? UnfilledEditOf(WordSlotHandle handle, UnfilledFieldsBehavior unfilledFields, FillContext context)
+    {
+        if (unfilledFields is UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE)
+        {
+            var runs = SampleRunsOf(handle).Where(run => run.ChildElements.Any(child => child is W.Text or W.TabChar or W.SymbolChar or W.FieldChar)).ToList();
+            return runs.Count is 0 ? null : () => runs.ForEach(Highlight);
+        }
+
+        if (unfilledFields is not UnfilledFieldsBehavior.CLEAR)
+            return null;
+
+        switch (handle.Slot.Kind)
+        {
+            case WordSlotKind.FORM_FIELD when handle.Fields is [{ FormData: { } data } field] && data.GetFirstChild<W.TextInput>() is { } input:
+                var clearResult = WordFieldResults.ResultEditOf(field, EMPTY_FORM_TEXT, context.PlaceholderStyleIds);
+                return clearResult is null ? null : () =>
+                {
+                    clearResult();
+                    input.RemoveAllChildren<W.DefaultTextBoxFormFieldString>();
+                };
+
+            case WordSlotKind.CONTENT_CONTROL:
+                var controls = handle.Elements
+                    .Where(control => control.GetFirstChild<W.SdtProperties>() is { } properties && properties.GetFirstChild<W.ShowingPlaceholder>() is null && properties.GetFirstChild<W14.SdtContentCheckBox>() is null && properties.GetFirstChild<W.SdtContentDropDownList>() is null)
+                    .Select(ContentOf)
+                    .OfType<OpenXmlElement>()
+                    .ToList();
+
+                return controls.Count is 0 ? null : () => controls.ForEach(content => ReplaceContent(content, string.Empty, WordSlotText.LookOf(content.Descendants<W.Run>(), null, context.PlaceholderStyleIds)));
+
+            case WordSlotKind.BOOKMARK when handle.Paragraphs.Count is 0 && handle.Elements is [W.BookmarkStart start] && handle.BookmarkEnd is { } end && end.Parent == start.Parent:
+                var between = start.ElementsAfter().TakeWhile(element => element != end).Where(element => !WordParagraphText.MarksRange(element)).ToList();
+                return () => between.ForEach(element => element.Remove());
+
+            case WordSlotKind.BOOKMARK or WordSlotKind.TABLE_CELL or WordSlotKind.TEXT_BOX when handle.Paragraphs.Count > 0:
+                return () => WordParagraphText.Replace(handle.Paragraphs, [string.Empty], null, keepsParagraphs: false);
+
+            case WordSlotKind.FRAME or WordSlotKind.PARAGRAPH when handle.Paragraphs.Count > 0:
+                return () => WordParagraphText.Replace(handle.Paragraphs, [string.Empty], null, keepsParagraphs: true);
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// Returns the runs which show the sample of a slot.
+    /// </summary>
+    private static IEnumerable<W.Run> SampleRunsOf(WordSlotHandle handle) => handle.Slot.Kind switch
+    {
+        WordSlotKind.FORM_FIELD or WordSlotKind.FIELD => handle.Fields.SelectMany(WordFieldResults.ShownRunsOf),
+        WordSlotKind.CONTENT_CONTROL => handle.Elements.Select(ContentOf).OfType<OpenXmlElement>().SelectMany(content => content.Descendants<W.Run>()),
+        WordSlotKind.BOOKMARK when handle.Paragraphs.Count is 0 && handle.Elements is [W.BookmarkStart start] && handle.BookmarkEnd is { } end && end.Parent == start.Parent => start.ElementsAfter().TakeWhile(element => element != end).SelectMany(RunsOf),
+
+        _ => handle.Paragraphs.SelectMany(paragraph => paragraph.OwnDescendants<W.Run>()),
+    };
+
+    /// <summary>
+    /// Marks a run in yellow, so that whoever edits the document finds the sample which nobody filled.
+    /// </summary>
+    private static void Highlight(W.Run run)
+    {
+        var properties = run.RunProperties ?? run.PrependChild(new W.RunProperties());
+        properties.RemoveAllChildren<W.Highlight>();
+        properties.InsertBeforeFirst(new W.Highlight { Val = W.HighlightColorValues.Yellow }, element => element is W.Underline or W.TextEffect or W.Border or W.Shading or W.FitText or W.VerticalTextAlignment or W.RightToLeftText or W.ComplexScript or W.Emphasis or W.Languages or W.EastAsianLayout or W.SpecVanish or W.OfficeMath or W.RunPropertiesChange);
+    }
+
+    private static W.DocumentVariable? VariableOf(WordprocessingDocument document, string name) => document.MainDocumentPart?.DocumentSettingsPart?.Settings?.GetFirstChild<W.DocumentVariables>()?
+        .Elements<W.DocumentVariable>()
+        .FirstOrDefault(variable => string.Equals(variable.Name?.Value, name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Works out how to fill a form field of the older kind: text, a check box, or a list.
@@ -100,12 +295,8 @@ internal static class WordTemplateFiller
         }
 
         var input = data.GetFirstChild<W.TextInput>();
-        var isDate = input?.GetFirstChild<W.TextBoxFormFieldType>()?.Val?.Value == W.TextBoxFormFieldValues.Date;
-        var text = isDate && fill.Date is { } date && input?.GetFirstChild<W.Format>()?.Val?.Value is { Length: > 0 } picture
-            ? WordDates.Write(date, picture, context.Culture)
-            : fill.Text;
-
-        var replaceResult = ResultEditOf(field, text, context);
+        var text = input is null ? fill.Text : FormTextOf(input, fill, context);
+        var replaceResult = WordFieldResults.ResultEditOf(field, text, context.PlaceholderStyleIds);
         if (replaceResult is null)
             return null;
 
@@ -285,37 +476,6 @@ internal static class WordTemplateFiller
         {
             foreach (var binding in bindings)
                 binding.Remove();
-        };
-    }
-
-    /// <summary>
-    /// Works out how to replace the result of a field of runs, e.g., the text of a form field.
-    /// </summary>
-    /// <remarks>
-    /// Only a result whose runs share the parent of the end of the field is replaced, so that the change cannot
-    /// break the nesting of the document. Bookmarks, comments, and permissions within the result stay where they are.
-    /// </remarks>
-    /// <returns>The change; null when the field has no runs, or its result spans several parents.</returns>
-    private static Action? ResultEditOf(WordField field, string text, FillContext context)
-    {
-        if (field.Begin is not { } begin || field.End is not { } end || end.Parent is not { } parent)
-            return null;
-
-        if (field.Separate is { } separate && separate.Parent != parent)
-            return null;
-
-        var result = field.Separate?.ElementsAfter().TakeWhile(element => element != end).ToList() ?? [];
-        if (field.Separate is not null && result.Count > 0 && result[^1].NextSibling() != end)
-            return null;
-
-        var look = WordSlotText.LookOf(result.SelectMany(RunsOf).Append(begin), field.Paragraph, context.PlaceholderStyleIds);
-        return () =>
-        {
-            foreach (var element in result.Where(element => element is not (W.BookmarkStart or W.BookmarkEnd or W.CommentRangeStart or W.CommentRangeEnd or W.PermStart or W.PermEnd)))
-                element.Remove();
-
-            var separator = field.Separate ?? end.InsertBeforeSelf(new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Separate }));
-            separator.InsertAfterSelf(WordSlotText.RunOf(text, look));
         };
     }
 

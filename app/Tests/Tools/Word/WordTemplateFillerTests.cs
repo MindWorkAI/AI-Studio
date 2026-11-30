@@ -2,12 +2,14 @@ using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
 
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Word;
 
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 
+using OP = DocumentFormat.OpenXml.CustomProperties;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 using W14 = DocumentFormat.OpenXml.Office2010.Word;
 
@@ -27,6 +29,8 @@ public sealed class WordTemplateFillerTests
 {
     private const string CORE_PROPERTIES = """<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Sample title</dc:title></cp:coreProperties>""";
     private const string DUBLIN_CORE = "http://purl.org/dc/elements/1.1/";
+
+    private const string DATE_TEXT = "30 November 2026";
 
     private static readonly DateOnly DATE = new(2026, 11, 30);
     private static readonly CultureInfo US_ENGLISH = CultureInfo.GetCultureInfo("en-US");
@@ -253,6 +257,100 @@ public sealed class WordTemplateFillerTests
         }
     }
 
+    [Test]
+    public void DocPropertyFieldsShowTheNewPropertyAndKeepIt()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(PropertyFields: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+
+        var unsupported = Fill(document, Named(TITLE_PROPERTY, TextFill("A new title")), Named(CHECKED_BY_PROPERTY, TextFill("Ms. Example")));
+
+        var results = FieldsOf(document.MainDocumentPart!.Document!.Body!).Where(field => field.Keyword is "DOCPROPERTY").Select(field => field.Result);
+        var custom = document.CustomFilePropertiesPart!.Properties!.Elements<OP.CustomDocumentProperty>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupported, Is.Empty);
+            Assert.That(results, Is.EqualTo(new[] { "A new title", "Ms. Example", "A new title" }));
+            Assert.That(CoreTitleOf(document), Is.EqualTo("A new title"), "Word shows the property again when it updates the field.");
+            Assert.That(custom.Name?.Value, Is.EqualTo(CHECKED_BY_PROPERTY), "A property the document lacks becomes a custom property.");
+            Assert.That(custom.PropertyId?.Value, Is.GreaterThanOrEqualTo(2));
+            Assert.That(custom.InnerText, Is.EqualTo("Ms. Example"));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void TheDateOfTheDocumentBecomesText()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(PropertyFields: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+
+        var unsupported = Fill(document, Showing("1 January 2000", DateFill()));
+
+        var paragraph = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Single(candidate => WordFields.Of(candidate).Any(field => field.Keyword is "PAGE"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupported, Is.Empty);
+            Assert.That(WordFields.Of(paragraph).Select(field => field.Keyword), Is.EqualTo(new[] { "DOCPROPERTY", "PAGE" }), "Word would update the field to the day somebody opens the document.");
+            Assert.That(paragraph.Descendants<W.Text>().Select(text => text.Text), Does.Contain(DATE_TEXT));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void FieldsWhichRepeatABookmarkShowItsNewText()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(Bookmarks: true, PropertyFields: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+
+        Fill(document, Named(RECIPIENT_BOOKMARK, TextFill("Ms. Example")));
+
+        var header = document.MainDocumentPart!.HeaderParts.Select(part => part.Header!).Single(candidate => candidate.InnerText.Contains(HEADER_TEXT));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FieldsOf(header).Select(field => field.Result), Is.EqualTo(new[] { "Ms. Example", "Ms. Example" }), "A REF field and the short form of a reference repeat the bookmark.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void UnfilledSamplesAreMarkedInYellow()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(LegacyFormFields: true, PropertiesTable: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+
+        FillWith(document, UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, [slot => slot.Name == DATE_FIELD, slot => slot.Sample == SAMPLE_OWNER]);
+
+        var owner = document.MainDocumentPart!.Document!.Body!.Descendants<W.TableCell>().Single(cell => cell.InnerText == SAMPLE_OWNER);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(WordFieldResults.ShownRunsOf(FormFieldNamed(document, DATE_FIELD)).Select(HighlightOf), Has.All.EqualTo(W.HighlightColorValues.Yellow));
+            Assert.That(owner.Descendants<W.Run>().Select(HighlightOf), Has.All.EqualTo(W.HighlightColorValues.Yellow));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void UnfilledSamplesGoWhenTheSettingSaysSo()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(LegacyFormFields: true, PropertiesTable: true, ContentControls: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+
+        FillWith(document, UnfilledFieldsBehavior.CLEAR, [slot => slot.Name == DATE_FIELD, slot => slot.Sample == SAMPLE_OWNER, slot => slot.Name == INNER_CONTROL, slot => slot.Name == REFERENCE_CONTROL]);
+
+        var date = FormFieldNamed(document, DATE_FIELD);
+        var table = document.MainDocumentPart!.Document!.Body!.Descendants<W.Table>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ResultOf(date), Is.EqualTo(new string((char)0x2002, 5)), "Word shows an empty text form field like this.");
+            Assert.That(date.FormData!.Descendants<W.DefaultTextBoxFormFieldString>(), Is.Empty);
+            Assert.That(table.Elements<W.TableRow>().ElementAt(1).Elements<W.TableCell>().ElementAt(1).InnerText, Is.Empty);
+            Assert.That(TextOf(ControlNamed(document, INNER_CONTROL)), Is.Empty);
+            Assert.That(TextOf(ControlNamed(document, REFERENCE_CONTROL)), Is.EqualTo(REFERENCE_PLACEHOLDER), "A control which shows its placeholder has no sample to clear.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
     [TestCase("dd.MM.yyyy", "en-US", "30.11.2026")]
     [TestCase("M/d/yyyy", "de-DE", "11/30/2026", Description = "A slash stays a slash in every culture.")]
     [TestCase("d. MMMM yyyy", "de-DE", "30. November 2026")]
@@ -263,11 +361,24 @@ public sealed class WordTemplateFillerTests
         Assert.That(WordDates.Write(DATE, picture, CultureInfo.GetCultureInfo(culture)), Is.EqualTo(expected));
     }
 
-    private static IReadOnlyList<string> Fill(WordprocessingDocument document, params SlotValue[] values)
+    private static IReadOnlyList<string> Fill(WordprocessingDocument document, params SlotValue[] values) => FillWith(document, UnfilledFieldsBehavior.KEEP_SAMPLE, [], values);
+
+    private static IReadOnlyList<string> FillWith(WordprocessingDocument document, UnfilledFieldsBehavior unfilledFields, IEnumerable<Func<WordOutlineSlot, bool>> unfilled, params SlotValue[] values)
     {
         var reading = WordTemplateOutlineReader.Read(document);
         var slots = values.ToDictionary(value => reading.Outline.Slots.Single(value.Matches).Id, value => value.Value);
-        return WordTemplateFiller.FillSlots(document, reading.Map, new WordFillPlan(slots, new Dictionary<string, WordRegionFill>()), US_ENGLISH);
+        var unfilledIds = unfilled.Select(matches => reading.Outline.Slots.Single(matches).Id).ToList();
+        return WordTemplateFiller.FillSlots(document, reading.Map, new WordFillPlan(slots, new Dictionary<string, WordRegionFill>(), unfilledIds), unfilledFields, US_ENGLISH);
+    }
+
+    private static IEnumerable<WordField> FieldsOf(OpenXmlElement part) => part.Descendants<W.Paragraph>().SelectMany(WordFields.Of);
+
+    private static W.HighlightColorValues? HighlightOf(W.Run run) => run.RunProperties?.Highlight?.Val?.Value;
+
+    private static string CoreTitleOf(WordprocessingDocument document)
+    {
+        using var coreStream = document.CoreFilePropertiesPart!.GetStream(FileMode.Open, FileAccess.Read);
+        return XDocument.Load(coreStream).Descendants(XName.Get("title", DUBLIN_CORE)).Single().Value;
     }
 
     private static WordSlotFill TextFill(string text) => new(text, null, null, []);

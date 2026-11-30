@@ -84,7 +84,11 @@ public sealed class DocumentTemplateFillingAnswerTests
 
         var result = DocumentTemplateFillingChecker.Check(answer, Request());
 
-        Assert.That(result.Plan?.Slots.Keys, Does.Not.Contain(CITY), result.Reason);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Plan?.Slots.Keys, Does.Not.Contain(CITY), result.Reason);
+            Assert.That(result.Plan?.Unfilled, Is.EqualTo(new[] { CITY }), "Fixed text is no slot to fill, so it never counts as unfilled.");
+        }
     }
 
     [TestCaseSource(nameof(UnfitAnswers))]

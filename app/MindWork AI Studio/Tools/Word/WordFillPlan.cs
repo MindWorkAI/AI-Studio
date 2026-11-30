@@ -11,4 +11,5 @@ namespace AIStudio.Tools.Word;
 /// </remarks>
 /// <param name="Slots">The values of the slots, by their IDs; a slot of the role VALUE without an entry stays unfilled.</param>
 /// <param name="Regions">The content of the regions, by their IDs; a region without an entry keeps its blocks.</param>
-public sealed record WordFillPlan(IReadOnlyDictionary<string, WordSlotFill> Slots, IReadOnlyDictionary<string, WordRegionFill> Regions);
+/// <param name="Unfilled">The IDs of the slots which stay unfilled: those whose value the content does not give, and those which only show how to use the template; the setting UnfilledFields says what becomes of them.</param>
+public sealed record WordFillPlan(IReadOnlyDictionary<string, WordSlotFill> Slots, IReadOnlyDictionary<string, WordRegionFill> Regions, IReadOnlyList<string> Unfilled);

@@ -19,14 +19,25 @@ internal static class WordPackageCleanup
     /// <remarks>
     /// A picture, a chart, an embedded object, or the header of a removed section is a part of its
     /// own, which the body refers to by the ID of a relationship; the same holds for the target of a
-    /// link. Whatever the remaining document no longer refers to goes. Comments are attached to the
-    /// removed text, and footnotes and endnotes are called from it, so they go as well. Only the
-    /// separators remain, which Word draws above the notes. This runs last, once the content is in
-    /// place, so that whatever the document still refers to stays, e.g., the header of a first page of its own.
+    /// link. Whatever the remaining document no longer refers to goes. Comments of a template address
+    /// whoever fills it, so they go, together with their marks in the text which stays. A footnote or
+    /// endnote goes when no text calls it any longer, e.g., one of the sample text; one called from text
+    /// which stays, e.g., in a filled template, stays. The separators always remain, which Word draws above
+    /// the notes. This runs last, once the content is in place, so that whatever the document still refers
+    /// to stays, e.g., the header of a first page of its own.
     /// </remarks>
-    /// <param name="mainPart">The main part of the document, whose body was cleared.</param>
+    /// <param name="mainPart">The main part of the document, whose body was cleared or filled.</param>
     public static void RemoveWhatOnlyTheBodyUsed(MainDocumentPart mainPart)
     {
+        // Marks of comments without their part would make Word offer a repair:
+        foreach (var mark in mainPart.Document!.Descendants().Where(element => element is W.CommentRangeStart or W.CommentRangeEnd or W.CommentReference).ToList())
+        {
+            if (mark is W.CommentReference && mark.Parent is W.Run run && run.ChildElements.All(child => child is W.RunProperties or W.CommentReference))
+                run.Remove();
+            else
+                mark.Remove();
+        }
+
         var referencedIds = mainPart.Document!.Descendants()
             .SelectMany(element => element.GetAttributes())
             .Where(attribute => attribute.NamespaceUri == RELATIONSHIPS_NAMESPACE)
@@ -40,10 +51,12 @@ internal static class WordPackageCleanup
         foreach (var relationship in mainPart.HyperlinkRelationships.Concat<ReferenceRelationship>(mainPart.ExternalRelationships).Where(candidate => !referencedIds.Contains(candidate.Id)).ToList())
             mainPart.DeleteReferenceRelationship(relationship);
 
-        foreach (var footnote in mainPart.FootnotesPart?.Footnotes?.Elements<W.Footnote>().Where(note => IsNote(note.Type)).ToList() ?? [])
+        var calledFootnotes = mainPart.Document.Descendants<W.FootnoteReference>().Select(reference => reference.Id?.Value).OfType<long>().ToHashSet();
+        foreach (var footnote in mainPart.FootnotesPart?.Footnotes?.Elements<W.Footnote>().Where(note => IsNote(note.Type) && !calledFootnotes.Contains(note.Id?.Value ?? -1)).ToList() ?? [])
             footnote.Remove();
 
-        foreach (var endnote in mainPart.EndnotesPart?.Endnotes?.Elements<W.Endnote>().Where(note => IsNote(note.Type)).ToList() ?? [])
+        var calledEndnotes = mainPart.Document.Descendants<W.EndnoteReference>().Select(reference => reference.Id?.Value).OfType<long>().ToHashSet();
+        foreach (var endnote in mainPart.EndnotesPart?.Endnotes?.Elements<W.Endnote>().Where(note => IsNote(note.Type) && !calledEndnotes.Contains(note.Id?.Value ?? -1)).ToList() ?? [])
             endnote.Remove();
     }
 

@@ -150,7 +150,12 @@ internal static class DocumentTemplateFillingChecker
         if (request.ContentBlocks.Count > 0 && slots.Count is 0 && regions.Values.All(fill => fill.Blocks.Count is 0 && fill.Rows.Count is 0))
             return DocumentTemplateFillingResult.NotAnswered("The AI put nothing of the content into the template.");
 
-        return new(true, string.Empty, new WordFillPlan(slots, regions));
+        var unfilled = request.Structure.Slots
+            .Where(meaning => meaning.Role is DocumentSlotRole.SAMPLE || (meaning.Role is DocumentSlotRole.VALUE && !slots.ContainsKey(meaning.Id)))
+            .Select(meaning => meaning.Id)
+            .ToList();
+
+        return new(true, string.Empty, new WordFillPlan(slots, regions, unfilled));
     }
 
     /// <summary>
