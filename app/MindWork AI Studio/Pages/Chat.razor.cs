@@ -37,6 +37,7 @@ public partial class Chat : MSGComponentBase
     /// </summary>
     private readonly ChatSaveState chatSaveState = new();
 
+    private ElementReference pageElement;
     private ElementReference columnsElement;
     private ElementReference sidebarElement;
     private ElementReference sidebarHandle;
@@ -116,7 +117,7 @@ public partial class Chat : MSGComponentBase
             //
             try
             {
-                await this.JsRuntime.InvokeVoidAsync("watchSidebarResize", this.sidebarHandle, this.sidebarElement, this.dotNetReference);
+                await this.JsRuntime.InvokeVoidAsync("watchSidebarResize", this.sidebarHandle, this.sidebarElement, this.pageElement, this.dotNetReference);
             }
             catch (JSDisconnectedException)
             {
@@ -184,6 +185,12 @@ public partial class Chat : MSGComponentBase
     /// Whether the list shows, beside the chat or over it.
     /// </summary>
     private bool IsSidebarShown => this.IsSidebarDocked || this.IsSidebarFloating;
+
+    /// <summary>
+    /// The classes of the start of the bar, above the list. Beside the list, it is as wide as the list and
+    /// the gap after it, so that the title of the chat starts right above the chat.
+    /// </summary>
+    private string BarStartClasses => this.IsSidebarDocked ? "chat-bar-start is-beside-list" : "chat-bar-start";
 
     private string SidebarClasses => !this.IsSidebarFloating
         ? "chat-sidebar"
@@ -320,7 +327,8 @@ public partial class Chat : MSGComponentBase
     }
 
     /// <summary>
-    /// The width the user dragged the sidebar to, which Chat.razor.css keeps within its limits.
+    /// The width the user dragged the sidebar to, which Chat.razor.css keeps within its limits. The bar above
+    /// takes it as well, so that the title of the chat starts above the chat.
     /// </summary>
     private string SidebarWidthStyle => FormattableString.Invariant($"--sidebar-width: {this.SettingsManager.ConfigurationData.Workspace.SidebarWidth}px;");
 

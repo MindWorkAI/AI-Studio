@@ -188,9 +188,6 @@ public static class AppIcons
     /// <summary>Marks something as blocked, such as a provider prohibited by the organization or a plugin below the required security level.</summary>
     public const string BLOCKED = LucideIcons.BAN;
 
-    /// <summary>Separates the parts of a path which leads to a place, such as the workspace and the chat at the top of the open chat.</summary>
-    public const string BREADCRUMB_SEPARATOR = LucideIcons.CHEVRON_RIGHT;
-
     /// <summary>Opens a dialog to choose a file or a folder.</summary>
     public const string BROWSE = LucideIcons.FOLDER_SEARCH;
 
@@ -226,6 +223,9 @@ public static class AppIcons
 
     /// <summary>Marks the settings of all chats, such as their category in the settings window: two bubbles, as WORKSPACE_SETTINGS shows two folders, apart from the bubble with lines of CHAT_TEMPLATE.</summary>
     public const string CHAT_SETTINGS = LucideIcons.MESSAGES_SQUARE;
+
+    /// <summary>Opens the settings of all chats from the chat page: two sliders, apart from the gear of SETTINGS, which leads to the settings of the app.</summary>
+    public const string CHAT_SETTINGS_BUTTON = LucideIcons.SETTINGS_2;
 
     /// <summary>Marks a chat template.</summary>
     public const string CHAT_TEMPLATE = LucideIcons.MESSAGE_SQUARE_TEXT;
@@ -1064,7 +1064,7 @@ public static class AppIcons
     /// <summary>Marks a server or host, such as the hostname of a provider, a mail server, or an allowed host.</summary>
     public const string SERVER = LucideIcons.SERVER;
 
-    /// <summary>Opens or marks settings, such as the settings of an assistant, the chat, or the data sources.</summary>
+    /// <summary>Opens or marks settings, such as the settings of the app, of an assistant, or of the data sources. The chat page opens the settings of the chats with CHAT_SETTINGS_BUTTON instead.</summary>
     public const string SETTINGS = LucideIcons.SETTINGS;
 
     /// <summary>Shares an item with the native share sheet of the operating system, such as a plugin archive.</summary>

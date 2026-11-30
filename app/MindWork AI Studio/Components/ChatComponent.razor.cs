@@ -31,13 +31,25 @@ public partial class ChatComponent : MSGComponentBase
     private const string MARKDOWN_BULLET_LIST = "bullet_list";
 
     /// <summary>
-    /// The place at the top of the chat ends with an ellipsis before it takes more than its share, so
+    /// Where the chat puts its path, which the page shows as the title in the bar above the chat, see
+    /// Chat.razor.
+    /// </summary>
+    internal static readonly object PATH_SECTION = new();
+
+    /// <summary>
+    /// The place in the title of the chat ends with an ellipsis before it takes more than its share, so
     /// that the name of the chat stays readable beside a long name of a workspace.
     /// </summary>
     private const string BREADCRUMB_PLACE_STYLE = "max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;";
 
     /// <summary>
-    /// The name of the open chat at the top of the chat, in one line which ends with an ellipsis.
+    /// The slash between the place and the name of the chat, lighter than both and with a little room on
+    /// either side, as paths in other apps show it.
+    /// </summary>
+    private const string BREADCRUMB_SEPARATOR_STYLE = "margin: 0 2px; color: var(--mud-palette-text-disabled);";
+
+    /// <summary>
+    /// The name of the open chat in its title, in one line which ends with an ellipsis.
     /// </summary>
     private const string BREADCRUMB_CHAT_STYLE = "min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;";
 
@@ -300,7 +312,7 @@ public partial class ChatComponent : MSGComponentBase
     private bool IsNewChat => this.ChatThread is null || this.ChatThread.IsNewChat;
 
     /// <summary>
-    /// Where the open chat is, at the top of the chat: the name of its workspace, or the chats outside of
+    /// Where the open chat is, in its title: the name of its workspace, or the chats outside of
     /// workspaces, as the list calls them. Empty while there is no list, since chats are not stored.
     /// </summary>
     private string BreadcrumbPlace => !string.IsNullOrWhiteSpace(this.currentWorkspaceName)
@@ -308,7 +320,7 @@ public partial class ChatComponent : MSGComponentBase
         : this.SettingsManager.ConfigurationData.Workspace.IsChatListShown ? T("Chats") : string.Empty;
 
     /// <summary>
-    /// The name of the open chat at the top of the chat, as the list shows it: a new chat is named after
+    /// The name of the open chat in its title, as the list shows it: a new chat is named after
     /// the message being written into it.
     /// </summary>
     private string BreadcrumbChatName => this.ChatThread is { Name: var name } && !string.IsNullOrWhiteSpace(name)
@@ -924,7 +936,7 @@ public partial class ChatComponent : MSGComponentBase
     }
 
     /// <summary>
-    /// Shows the name of the workspace of the open chat at the top of the chat, see BreadcrumbPlace.
+    /// Shows the name of the workspace of the open chat in its title, see BreadcrumbPlace.
     /// </summary>
     /// <remarks>
     /// The name may arrive after the render which opened the chat, since it is read from the disk, or

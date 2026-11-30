@@ -16291,14 +16291,14 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::ASSISTANTS::T943132958"] = "Turn texts and doc
 -- Turn texts and documents into slides, also as a PowerPoint file in the design of your template.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::ASSISTANTS::T943132958::INFORMAL"] = "Turn texts and documents into slides, also as a PowerPoint file in the design of your template."
 
+-- Chat settings
+UI_TEXT_CONTENT["AISTUDIO::PAGES::CHAT::T1329448188"] = "Chat settings"
+
 -- Hide your workspaces
 UI_TEXT_CONTENT["AISTUDIO::PAGES::CHAT::T2351468526"] = "Hide your workspaces"
 
 -- Hide your workspaces
 UI_TEXT_CONTENT["AISTUDIO::PAGES::CHAT::T2351468526::INFORMAL"] = "Hide your workspaces"
-
--- Show the chat options
-UI_TEXT_CONTENT["AISTUDIO::PAGES::CHAT::T4132756393"] = "Show the chat options"
 
 -- Show your workspaces
 UI_TEXT_CONTENT["AISTUDIO::PAGES::CHAT::T733672375"] = "Show your workspaces"

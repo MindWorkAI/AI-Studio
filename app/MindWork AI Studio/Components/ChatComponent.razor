@@ -1,69 +1,73 @@
 @using AIStudio.Settings.DataModel
 @using AIStudio.Chat
+@using Microsoft.AspNetCore.Components.Sections
 
 @inherits MSGComponentBase
 
-<InnerScrolling FillEntireHorizontalSpace="@true" @ref="@this.scrollingArea" MinWidth="36em" Style="height: 100%">
-    <HeaderContent>
-        @* Where the open chat is, at the top of the chat: its workspace, or the chats outside of
-           workspaces, and its own name, which follows the message being written into a new chat. Both
-           parts show themselves in the list on a click. *@
-        <MudStack Row="@true" AlignItems="AlignItems.Center" Wrap="Wrap.NoWrap" Spacing="1" Class="px-1" Style="height: 40px; min-width: 0;">
-            @if (!string.IsNullOrWhiteSpace(this.BreadcrumbPlace))
-            {
-                <MudText Typo="Typo.body1" Class="mud-text-secondary flex-shrink-0" Style="@BREADCRUMB_PLACE_STYLE">
-                    @this.RenderBreadcrumbPart(this.BreadcrumbPlace, BreadcrumbPart.PLACE)
-                </MudText>
-                <MudIcon Icon="@AppIcons.BREADCRUMB_SEPARATOR" Size="Size.Small" Class="flex-shrink-0" Style="color: var(--mud-palette-text-disabled);"/>
-            }
-            <MudText Typo="Typo.body1" Style="@BREADCRUMB_CHAT_STYLE">
-                @this.RenderBreadcrumbPart(this.BreadcrumbChatName, BreadcrumbPart.CHAT)
+@* The title of the open chat, a path in one line: where the chat is, its workspace or the chats
+   outside of workspaces, then a slash, and its own name, which follows the message being written into
+   a new chat. Both parts show themselves in the list on a click. The page shows the title in the bar
+   above the chat, see Chat.razor; the chat puts it there, since it knows the chat. *@
+<SectionContent SectionId="@PATH_SECTION">
+    <MudStack Row="@true" AlignItems="AlignItems.Center" Wrap="Wrap.NoWrap" Spacing="1" Class="px-1" Style="min-width: 0;">
+        @if (!string.IsNullOrWhiteSpace(this.BreadcrumbPlace))
+        {
+            <MudText Typo="Typo.body1" Class="mud-text-secondary flex-shrink-0" Style="@BREADCRUMB_PLACE_STYLE">
+                @this.RenderBreadcrumbPart(this.BreadcrumbPlace, BreadcrumbPart.PLACE)
             </MudText>
+            <span class="flex-shrink-0" style="@BREADCRUMB_SEPARATOR_STYLE" aria-hidden="true">/</span>
+        }
+        <MudText Typo="Typo.body1" Style="@BREADCRUMB_CHAT_STYLE">
+            @this.RenderBreadcrumbPart(this.BreadcrumbChatName, BreadcrumbPart.CHAT)
+        </MudText>
 
-            @* The menu of the open chat has an arrow of its own, so a click on the name always shows the
-               chat in the list. What does not apply to this chat stays out of the menu, and what has to
-               wait shows grayed; a new chat with nothing in it yet has no menu at all: *@
-            @if (this.HasChatMenu)
-            {
-                <span class="flex-shrink-0">
-                    <CompactMenu Icon="@AppIcons.DROPDOWN_MENU" Size="Size.Small" AriaLabel="@T("Chat options")">
-                        @if (this.IsRenameOffered)
-                        {
-                            <MudMenuItem Disabled="@this.IsCurrentChatStreaming" Icon="@AppIcons.RENAME" Label="@T("Rename")" OnClick="@this.RenameOpenChatAsync"/>
-                        }
-                        @if (this.IsMoveOffered)
-                        {
-                            <MudMenuItem Disabled="@(!this.CanThreadBeMoved)" Icon="@AppIcons.MOVE_TO_WORKSPACE" Label="@T("Move to workspace")" OnClick="@this.MoveChatToWorkspace"/>
-                        }
-                        @if (this.IsTemplateOffered)
-                        {
-                            <MudMenuItem Disabled="@(!this.CanThreadBecomeTemplate)" Icon="@AppIcons.CREATE_CHAT_TEMPLATE" Label="@T("Save as template")" OnClick="@this.SaveChatAsTemplateAsync"/>
-                        }
-                        @if (this.IsCollapseAllOffered || this.IsExpandAllOffered)
-                        {
-                            @if (this.IsRenameOffered || this.IsMoveOffered || this.IsTemplateOffered)
-                            {
-                                <MudDivider/>
-                            }
-                            @if (this.IsCollapseAllOffered)
-                            {
-                                <MudMenuItem Icon="@AppIcons.COLLAPSE" Label="@T("Collapse all")" OnClick="@this.CollapseAllMessagesAsync"/>
-                            }
-                            @if (this.IsExpandAllOffered)
-                            {
-                                <MudMenuItem Icon="@AppIcons.EXPAND_ALL" Label="@T("Expand all")" OnClick="@this.ExpandAllMessagesAsync"/>
-                            }
-                        }
-                        @if (this.IsDeleteOffered)
+        @* The menu of the open chat has an arrow of its own, so a click on the name always shows the
+           chat in the list. What does not apply to this chat stays out of the menu, and what has to
+           wait shows grayed; a new chat with nothing in it yet has no menu at all: *@
+        @if (this.HasChatMenu)
+        {
+            <span class="flex-shrink-0">
+                <CompactMenu Icon="@AppIcons.DROPDOWN_MENU" Size="Size.Small" AriaLabel="@T("Chat options")">
+                    @if (this.IsRenameOffered)
+                    {
+                        <MudMenuItem Disabled="@this.IsCurrentChatStreaming" Icon="@AppIcons.RENAME" Label="@T("Rename")" OnClick="@this.RenameOpenChatAsync"/>
+                    }
+                    @if (this.IsMoveOffered)
+                    {
+                        <MudMenuItem Disabled="@(!this.CanThreadBeMoved)" Icon="@AppIcons.MOVE_TO_WORKSPACE" Label="@T("Move to workspace")" OnClick="@this.MoveChatToWorkspace"/>
+                    }
+                    @if (this.IsTemplateOffered)
+                    {
+                        <MudMenuItem Disabled="@(!this.CanThreadBecomeTemplate)" Icon="@AppIcons.CREATE_CHAT_TEMPLATE" Label="@T("Save as template")" OnClick="@this.SaveChatAsTemplateAsync"/>
+                    }
+                    @if (this.IsCollapseAllOffered || this.IsExpandAllOffered)
+                    {
+                        @if (this.IsRenameOffered || this.IsMoveOffered || this.IsTemplateOffered)
                         {
                             <MudDivider/>
-                            <MudMenuItem Disabled="@this.IsCurrentChatStreaming" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@this.DeleteOpenChatAsync"/>
                         }
-                    </CompactMenu>
-                </span>
-            }
-        </MudStack>
+                        @if (this.IsCollapseAllOffered)
+                        {
+                            <MudMenuItem Icon="@AppIcons.COLLAPSE" Label="@T("Collapse all")" OnClick="@this.CollapseAllMessagesAsync"/>
+                        }
+                        @if (this.IsExpandAllOffered)
+                        {
+                            <MudMenuItem Icon="@AppIcons.EXPAND_ALL" Label="@T("Expand all")" OnClick="@this.ExpandAllMessagesAsync"/>
+                        }
+                    }
+                    @if (this.IsDeleteOffered)
+                    {
+                        <MudDivider/>
+                        <MudMenuItem Disabled="@this.IsCurrentChatStreaming" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@this.DeleteOpenChatAsync"/>
+                    }
+                </CompactMenu>
+            </span>
+        }
+    </MudStack>
+</SectionContent>
 
+<InnerScrolling FillEntireHorizontalSpace="@true" @ref="@this.scrollingArea" MinWidth="36em" Style="height: 100%">
+    <HeaderContent>
         @* The provider of the chat, which cannot change while an answer is being written: another
            provider would not reach the answer, which keeps the one it started with, but the chat
            would show the other one meanwhile. *@

@@ -1,8 +1,26 @@
 /*
+ * The bar and the columns below it, which share the widths of the list and the chat. The element takes
+ * no room of its own, so both stay items of the area around them, which gives the columns the height
+ * left below the bar.
+ *
+ * The least widths of both: the list's, see .chat-sidebar, and the 36em the chat needs, see
+ * ChatComponent, plus the gap of 1rem between both. A window narrower than both together shows the
+ * list over the chat instead, see watchChatList in app.js, which reads both widths in rem.
+ *
+ * The list keeps the width the user dragged it to, which the page passes as --sidebar-width, but within
+ * limits: never wider than 32rem, and always leaving the chat its least width. Its 100% is the width of
+ * the columns where the list uses it, and the same width of the bar where the bar uses it.
+ */
+.chat-page {
+    display: contents;
+    --chat-list-least-width: 17.5rem;
+    --chat-least-width: 37rem;
+    --chat-list-width: clamp(var(--chat-list-least-width), var(--sidebar-width, 18rem), min(32rem, 100% - var(--chat-least-width)));
+}
+
+/*
  * The bar above the list and the chat. The same room above and below its buttons keeps the outline of
- * the search field off the edge of the window. Its toggle stands right above the icons of the list: a
- * row of the list puts its icon 16 pixels behind the border of 1, while a button puts its icon 12
- * pixels in, which leaves 5 to go.
+ * the search field off the edge of the window.
  */
 .chat-header-bar {
     display: flex;
@@ -10,15 +28,43 @@
     gap: 8px;
     flex-shrink: 0;
     min-height: 48px;
-    padding: 8px 0 8px 5px;
+    padding: 8px 0;
 }
 
 /*
- * The chat starts with a line, which sets it apart from the bar above, as the top bar of an app is.
- * The line belongs to the chat, not to the bar: beside the list, it continues the top of the frame of
- * the list at the same height, without running into its rounded corner; with the list hidden, the chat
- * and so its line span the whole width.
- *
+ * The start of the bar, with the toggle and New chat. Its toggle stands right above the icons of the
+ * list: a row of the list puts its icon 16 pixels behind the border of 1, while a button puts its icon
+ * 12 pixels in, which leaves 5 to go.
+ */
+.chat-bar-start {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding-left: 5px;
+}
+
+/*
+ * Beside the list, the start of the bar is as wide as the list and the gap of 1rem after it, less the
+ * gap of the bar, so that the title starts right above the chat.
+ */
+.chat-bar-start.is-beside-list {
+    box-sizing: border-box;
+    flex-basis: calc(var(--chat-list-width) + 1rem - 8px);
+}
+
+/*
+ * The title takes the room left in the middle of the bar. In a narrow window, it gives way first, and
+ * the name of the chat ends with an ellipsis, before the search field gets narrower.
+ */
+.chat-bar-title {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    min-width: 0;
+}
+
+/*
  * The column may get narrower than what the chat holds: otherwise it would never be narrower than the
  * widest line in the chat, such as a long line of code, and push the list out of the window, while
  * the find row scrolled the columns sideways to reach a match. The chat keeps its own least width,
@@ -29,20 +75,13 @@
     display: flex;
     flex: 1 1 auto;
     min-width: 0;
-    border-top: 1px solid var(--mud-palette-lines-default);
 }
 
 /*
  * The workspace sidebar and the chat side by side. The columns take the height left below the bar
  * of the page.
- *
- * The least widths of both: the sidebar's, see below, and the 36em the chat needs, see ChatComponent,
- * plus the gap of 1rem between both. A window narrower than both together shows the sidebar over the
- * chat instead, see watchChatList in app.js, which reads both widths in rem.
  */
 .chat-columns {
-    --chat-list-least-width: 17.5rem;
-    --chat-least-width: 37rem;
     position: relative;
     display: flex;
     flex-grow: 1;
@@ -51,8 +90,7 @@
 }
 
 /*
- * The sidebar keeps the width the user dragged it to, which the page passes as --sidebar-width, but
- * within limits: never wider than 32rem, and always leaving the chat its least width.
+ * The sidebar takes the width of the list, see .chat-page.
  *
  * The least width fits the titles of the sections in one line. The longest we ship is the German
  * "Selbstlöschende Chats": 185 pixels in Roboto, plus 16 of padding around the text, 16 around the
@@ -63,7 +101,7 @@
 .chat-sidebar {
     position: relative;
     display: flex;
-    flex: 0 0 clamp(var(--chat-list-least-width), var(--sidebar-width, 18rem), min(32rem, 100% - var(--chat-least-width)));
+    flex: 0 0 var(--chat-list-width);
     min-width: 0;
     margin-right: 1rem;
 }
@@ -79,8 +117,9 @@
 /*
  * The sidebar floats over the chat in a window too narrow for both side by side, and while it peeks,
  * see watchChatList in app.js. It keeps the width the user gave it, as far as the window allows, and
- * sets itself apart from the chat by the background of the page and a shadow. It slides in a little
- * when it shows up. The menus and dialogs it opens lie above it.
+ * covers the chat with the color of the page, the surface of the palette as for the list beside the
+ * chat, and sets itself apart by a shadow. It slides in a little when it shows up. The menus and dialogs
+ * it opens lie above it.
  */
 .chat-sidebar.is-floating {
     position: absolute;
@@ -93,7 +132,7 @@
 }
 
 .chat-sidebar.is-floating ::deep .chat-sidebar-frame {
-    background-color: var(--mud-palette-background);
+    background-color: var(--mud-palette-surface);
     box-shadow: var(--mud-elevation-8);
 }
 

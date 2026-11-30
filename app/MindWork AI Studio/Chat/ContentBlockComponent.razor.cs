@@ -862,7 +862,13 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <remarks>
     /// A part of the text is given by where it starts and ends in the text of the answer. A text which the
     /// render plan does not show as it is, such as raw HTML wrapped into a code block, cannot be cut; the
-    /// steps then come first, and the whole text after them.
+    /// steps then come first, and the whole text after them.<br/><br/>
+    ///
+    /// A complete answer which knows for none of its tool calls where its text stood, since it was written
+    /// before AI Studio stored that, see ContentText.ToolCallTextLengths, shows its steps first and its
+    /// text after them, as AI Studio showed tool calls before: a model mostly calls its tools before it
+    /// answers. While an answer is written, a call whose place is not noted yet stands after the text so
+    /// far, which is where the next chunk notes it.
     /// </remarks>
     private IReadOnlyList<AnswerStep> Flow
     {
@@ -882,7 +888,7 @@ public partial class ContentBlockComponent : MSGComponentBase
             for (var toolCall = 0; toolCall < toolCalls.Count; toolCall++)
             {
                 AddThinkingSteps(toolCall);
-                AddText(toolCall < lengths.Count ? lengths[toolCall] : content.Length);
+                AddText(toolCall < lengths.Count ? lengths[toolCall] : this.Content.IsStreaming || lengths.Count > 0 ? content.Length : 0);
                 flow.Add(new(null, toolCalls[toolCall], 0, 0));
             }
 

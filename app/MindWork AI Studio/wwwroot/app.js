@@ -258,11 +258,12 @@ window.watchStuckSections = function (list) {
 
 // Lets the user resize the workspace sidebar of the chat page by dragging the handle on its right
 // border. The sidebar follows the pointer right away, without a round trip to the server for every
-// movement, and its CSS keeps it within its limits, see Chat.razor.css. Once the user lets go, the
+// movement, and its CSS keeps it within its limits, see Chat.razor.css. The page holds the width for
+// the sidebar and for the bar above it, whose title starts above the chat. Once the user lets go, the
 // server learns the width the sidebar took and stores it. Watching a handle a second time changes
 // nothing.
-window.watchSidebarResize = function (handle, sidebar, dotNetReference) {
-    if (!handle || !sidebar || handle.dataset.resizeWatched)
+window.watchSidebarResize = function (handle, sidebar, page, dotNetReference) {
+    if (!handle || !sidebar || !page || handle.dataset.resizeWatched)
         return
 
     handle.dataset.resizeWatched = 'true'
@@ -270,7 +271,7 @@ window.watchSidebarResize = function (handle, sidebar, dotNetReference) {
     let startWidth = 0
 
     const move = function (event) {
-        sidebar.style.setProperty('--sidebar-width', `${startWidth + event.clientX - startX}px`)
+        page.style.setProperty('--sidebar-width', `${startWidth + event.clientX - startX}px`)
     }
 
     const stop = function (event) {
@@ -285,7 +286,7 @@ window.watchSidebarResize = function (handle, sidebar, dotNetReference) {
         // The pointer may have gone beyond the limits, so the width is the one the sidebar took. The
         // next drag then starts from what the user sees:
         const width = Math.round(sidebar.getBoundingClientRect().width)
-        sidebar.style.setProperty('--sidebar-width', `${width}px`)
+        page.style.setProperty('--sidebar-width', `${width}px`)
         dotNetReference.invokeMethodAsync('SidebarResizedAsync', width).catch(() => {})
     }
 

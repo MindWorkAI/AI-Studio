@@ -43,7 +43,8 @@
  * the first title is the first thing in the list and never lies below. A title has a fixed height for
  * that: its padding of 8 pixels and a button of 32. It covers the rows scrolling beneath it with the
  * background of the list: the one of the page, unless whatever holds the list sets
- * --workspace-list-background to its own.
+ * --workspace-list-background to its own. The page lies on the paper of the main layout, whose color is
+ * the surface of the palette: in dark mode, it differs from the background of the palette.
  *
  * A row scrolled into view, such as the open chat, stops below both titles at the top, and above the
  * second one at the bottom, instead of behind them.
@@ -83,7 +84,7 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    background-color: var(--workspace-list-background, var(--mud-palette-background));
+    background-color: var(--workspace-list-background, var(--mud-palette-surface));
 }
 
 .workspace-list ::deep .workspace-section-header.is-sticky.is-second {
@@ -146,7 +147,7 @@
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    background-color: var(--workspace-list-background, var(--mud-palette-background));
+    background-color: var(--workspace-list-background, var(--mud-palette-surface));
 }
 
 .workspace-list ::deep .workspace-chat-badge > * {

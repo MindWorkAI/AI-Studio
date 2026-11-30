@@ -66,9 +66,9 @@
  * The workspaces of the menu stand below New chat and continue it, so their text starts where the text
  * of New chat starts, behind its icon and the gap of 12, see app.css. MudBlazor moves the text of an
  * entry without an icon behind the room of a usual icon of 24 instead; this rule has the same weight
- * and wins by coming later. The folder at the end of an entry takes the color of its text, as the
- * folders of the list do. The menu grows no wider than a wide list, and a longer name ends with an
- * ellipsis, as it does in the list.
+ * and wins by coming later. The folder at the end of an entry takes the gray of the icons of a menu,
+ * as the pen of New chat above does. The menu grows no wider than a wide list, and a longer name ends
+ * with an ellipsis, as it does in the list.
  */
 .new-chat-places {
     max-width: 20rem;
@@ -95,10 +95,10 @@
 /*
  * While the open chat is in a workspace, two small muted headings say why its workspace comes first and
  * that the others follow the list: plain text, which nobody can click, aligned with the text of the
- * entries below.
+ * entries below. An entry of a menu puts its icon 12 pixels in, MudBlazor's padding of a menu item.
  */
 .new-chat-places-heading {
-    padding: 8px 16px 2px calc(16px + var(--icon-size-compact) + 12px);
+    padding: 8px 12px 2px calc(12px + var(--icon-size-compact) + 12px);
     color: var(--mud-palette-text-secondary);
     font-size: var(--mud-typography-body2-size);
     cursor: default;
@@ -116,4 +116,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.new-chat-place ::deep .mud-icon-root {
+    color: var(--mud-palette-action-default);
 }
