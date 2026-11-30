@@ -58,7 +58,7 @@ public partial class DocumentTemplateAddButtons : MSGComponentBase
 
     private async Task ImportDocumentTemplate()
     {
-        var import = await ConfigurationSnippetImportDialog.ShowAsync(this.DialogService, PluginConfigurationObjectType.DOCUMENT_TEMPLATE, T("Import Format Template"));
+        var import = await ConfigurationSnippetImportDialog.ShowAsync(this.DialogService, PluginConfigurationObjectType.DOCUMENT_TEMPLATE, T("Import Document Template"));
         if (import?.ConfigurationObject is not DocumentTemplate documentTemplate)
             return;
 
@@ -67,7 +67,7 @@ public partial class DocumentTemplateAddButtons : MSGComponentBase
 
     private async Task AddDocumentTemplate(DialogParameters<DocumentTemplateDialog> dialogParameters, bool isImport)
     {
-        var dialogReference = await this.DialogService.ShowAsync<DocumentTemplateDialog>(T("Add Format Template"), dialogParameters, DialogOptions.FULLSCREEN);
+        var dialogReference = await this.DialogService.ShowAsync<DocumentTemplateDialog>(T("Add Document Template"), dialogParameters, DialogOptions.FULLSCREEN);
         var dialogResult = await dialogReference.Result;
         if (dialogResult is null || dialogResult.Canceled)
             return;

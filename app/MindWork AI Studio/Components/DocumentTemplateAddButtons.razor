@@ -3,7 +3,7 @@
 
 <MudStack Row="true" Wrap="Wrap.Wrap">
     <MudButton Variant="Variant.Filled" Color="@Color.Primary" StartIcon="@AppIcons.ADD" OnClick="@this.AddDocumentTemplate">
-        @T("Add Format Template")
+        @T("Add Document Template")
     </MudButton>
-    <LockableButton Text="@T("Import Format Template")" IsLocked="@(() => !this.SettingsManager.ConfigurationData.App.CanImportConfigurationSnippet(PluginConfigurationObjectType.DOCUMENT_TEMPLATE))" Icon="@AppIcons.IMPORT" OnClickAsync="@this.ImportDocumentTemplate" ButtonVariant="Variant.Outlined" Class="flex-grow-0" NoMargin="true" />
+    <LockableButton Text="@T("Import Document Template")" IsLocked="@(() => !this.SettingsManager.ConfigurationData.App.CanImportConfigurationSnippet(PluginConfigurationObjectType.DOCUMENT_TEMPLATE))" Icon="@AppIcons.IMPORT" OnClickAsync="@this.ImportDocumentTemplate" ButtonVariant="Variant.Outlined" Class="flex-grow-0" NoMargin="true" />
 </MudStack>

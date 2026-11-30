@@ -13,7 +13,7 @@
     </ColGroup>
     <HeaderContent>
         <MudTh>#</MudTh>
-        <MudTh>@T("Format Template Name")</MudTh>
+        <MudTh>@T("Document Template Name")</MudTh>
         <MudTh>@T("Type")</MudTh>
         <MudTh>@T("File")</MudTh>
         <MudTh>@T("Actions")</MudTh>
@@ -35,7 +35,7 @@
             @if (context.IsEnterpriseConfiguration)
             {
                 <MudStack Row="true" Class="mb-2 mt-2" Wrap="Wrap.Wrap">
-                    <MudTooltip Text="@TA("This format template is managed by your organization.")">
+                    <MudTooltip Text="@TA("This document template is managed by your organization.")">
                         <MudIconButton Color="Color.Info" Icon="@AppIcons.ORGANIZATION" Disabled="true"/>
                     </MudTooltip>
                     <MudTooltip Text="@T("View")">
@@ -62,6 +62,6 @@
 @if(this.SettingsManager.ConfigurationData.DocumentTemplates.Count == 0)
 {
     <MudText Typo="Typo.h6" Class="mt-3">
-        @T("No format templates configured yet.")
+        @T("No document templates configured yet.")
     </MudText>
 }

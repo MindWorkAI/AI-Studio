@@ -155,15 +155,15 @@ public partial class DocumentTemplateDialog : MSGComponentBase
     private string? ValidateName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            return TA("Please enter a name for the format template.");
+            return TA("Please enter a name for the document template.");
 
         if (name.Length > 40)
-            return T("The name of the format template must not exceed 40 characters.");
+            return T("The name of the document template must not exceed 40 characters.");
 
         // The name must be unique:
         var lowerName = name.ToLowerInvariant();
         if (lowerName != this.dataEditingPreviousName && this.UsedNames.Contains(lowerName))
-            return T("The name of the format template must be unique; the chosen name is already in use.");
+            return T("The name of the document template must be unique; the chosen name is already in use.");
 
         return null;
     }
@@ -175,7 +175,7 @@ public partial class DocumentTemplateDialog : MSGComponentBase
 
         // Checked before the file itself, so that a wrong choice on a network share is not looked up:
         if (!FileTypes.IsAllowedPath(filePath, FileTypes.DOCUMENT_TEMPLATE))
-            return string.Format(T("The selected file is not a supported format template. Supported file types are: {0}."), string.Join(", ", FileTypes.DOCUMENT_TEMPLATE.FlattenExtensions().Select(extension => $".{extension}")));
+            return string.Format(T("The selected file is not a supported document template. Supported file types are: {0}."), string.Join(", ", FileTypes.DOCUMENT_TEMPLATE.FlattenExtensions().Select(extension => $".{extension}")));
 
         if (!File.Exists(filePath))
             return T("The template file cannot be found.");

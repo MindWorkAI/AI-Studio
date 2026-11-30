@@ -104,7 +104,7 @@ public static class FileTypes
     // the documents of its own kind, so a new kind, e.g., an OpenDocument template, joins
     // DOCUMENT_TEMPLATE as a child once something uses it:
     public static readonly FileTypeFilter MS_WORD_TEMPLATE = FileTypeFilter.Leaf("Microsoft Word", "docx", "dotx");
-    public static readonly FileTypeFilter DOCUMENT_TEMPLATE  = FileTypeFilter.Parent(TB("Format template"), MS_WORD_TEMPLATE, POWER_POINT_TEMPLATE);
+    public static readonly FileTypeFilter DOCUMENT_TEMPLATE  = FileTypeFilter.Parent(TB("Document template"), MS_WORD_TEMPLATE, POWER_POINT_TEMPLATE);
 
     public static readonly FileTypeFilter OFFICE_FILES = FileTypeFilter.Parent(TB("Office Files"),
         WORD, SPREADSHEET, POWER_POINT, ONENOTE, PDF);

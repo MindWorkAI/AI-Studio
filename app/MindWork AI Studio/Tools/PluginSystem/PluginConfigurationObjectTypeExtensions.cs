@@ -18,7 +18,7 @@ public static class PluginConfigurationObjectTypeExtensions
             PluginConfigurationObjectType.CHAT_TEMPLATE => TB("Chat Template"),
             PluginConfigurationObjectType.DATA_SOURCE => TB("Data Source"),
             PluginConfigurationObjectType.DOCUMENT_ANALYSIS_POLICY => TB("Document Analysis Policy"),
-            PluginConfigurationObjectType.DOCUMENT_TEMPLATE => TB("Format Template"),
+            PluginConfigurationObjectType.DOCUMENT_TEMPLATE => TB("Document Template"),
 
             _ => TB("Unknown configuration"),
         };

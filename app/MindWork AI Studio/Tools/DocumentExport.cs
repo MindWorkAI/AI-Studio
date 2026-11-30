@@ -70,7 +70,7 @@ public static class DocumentExport
         if (documentTemplate is not null && !await Task.Run(() => File.Exists(documentTemplate.FilePath)))
         {
             LOGGER.LogWarning("The file '{FilePath}' of the document template '{DocumentTemplateName}' cannot be found.", documentTemplate.FilePath, documentTemplate.Name);
-            await MessageBus.INSTANCE.SendError(new(AppIcons.FILE_NOT_FOUND, string.Format(TA("The file of the format template '{0}' cannot be found. Please check the template in the settings."), documentTemplate.Name)));
+            await MessageBus.INSTANCE.SendError(new(AppIcons.FILE_NOT_FOUND, string.Format(TA("The file of the document template '{0}' cannot be found. Please check the template in the settings."), documentTemplate.Name)));
             return false;
         }
 
@@ -104,7 +104,7 @@ public static class DocumentExport
         {
             var message = documentTemplate is null
                 ? TB("The export failed.")
-                : string.Format(TA("The export into the format template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."), documentTemplate.Name);
+                : string.Format(TA("The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."), documentTemplate.Name);
 
             await MessageBus.INSTANCE.SendError(new(AppIcons.ERROR, message));
             return false;
@@ -139,7 +139,7 @@ public static class DocumentExport
             return true;
 
         LOGGER.LogWarning("The XML of the document template '{DocumentTemplateName}' at '{FilePath}' takes {XmlSize} bytes, more than the {MaxXmlSize} bytes which fit into the memory of this computer.", documentTemplate.Name, documentTemplate.FilePath, xmlSize, maxXmlSize);
-        await MessageBus.INSTANCE.SendError(new(AppIcons.DOCUMENT_TEMPLATE, string.Format(TA("Without its pictures, the format template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one."), documentTemplate.Name, DocumentMemoryBudget.MegabytesOf(xmlSize), DocumentMemoryBudget.MegabytesOf(maxXmlSize))));
+        await MessageBus.INSTANCE.SendError(new(AppIcons.DOCUMENT_TEMPLATE, string.Format(TA("Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one."), documentTemplate.Name, DocumentMemoryBudget.MegabytesOf(xmlSize), DocumentMemoryBudget.MegabytesOf(maxXmlSize))));
         return false;
     }
 

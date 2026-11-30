@@ -101,7 +101,7 @@ public partial class DocumentTemplateManagement : MSGComponentBase
         if (documentTemplate.IsEnterpriseConfiguration)
             return;
 
-        var dialogReference = await this.DialogService.ShowAsync<DocumentTemplateDialog>(T("Edit Format Template"), DocumentTemplateDialog.ParametersOf(documentTemplate, isEditing: true), DialogOptions.FULLSCREEN);
+        var dialogReference = await this.DialogService.ShowAsync<DocumentTemplateDialog>(T("Edit Document Template"), DocumentTemplateDialog.ParametersOf(documentTemplate, isEditing: true), DialogOptions.FULLSCREEN);
         var dialogResult = await dialogReference.Result;
         if (dialogResult is null || dialogResult.Canceled)
             return;
@@ -115,7 +115,7 @@ public partial class DocumentTemplateManagement : MSGComponentBase
 
     private async Task ViewDocumentTemplate(DocumentTemplate documentTemplate)
     {
-        await this.DialogService.ShowAsync<DocumentTemplateDialog>(T("View Format Template"), DocumentTemplateDialog.ParametersOf(documentTemplate, isEditing: true, isReadOnly: true), DialogOptions.FULLSCREEN);
+        await this.DialogService.ShowAsync<DocumentTemplateDialog>(T("View Document Template"), DocumentTemplateDialog.ParametersOf(documentTemplate, isEditing: true, isReadOnly: true), DialogOptions.FULLSCREEN);
     }
 
     private async Task ExportDocumentTemplate(DocumentTemplate documentTemplate)
@@ -138,10 +138,10 @@ public partial class DocumentTemplateManagement : MSGComponentBase
 
         var dialogParameters = new DialogParameters<ConfirmDialog>
         {
-            { x => x.Message, string.Format(TA("Are you sure you want to delete the format template '{0}'?"), documentTemplate.Name) },
+            { x => x.Message, string.Format(TA("Are you sure you want to delete the document template '{0}'?"), documentTemplate.Name) },
         };
 
-        var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Delete Format Template"), dialogParameters, DialogOptions.FULLSCREEN);
+        var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Delete Document Template"), dialogParameters, DialogOptions.FULLSCREEN);
         var dialogResult = await dialogReference.Result;
         if (dialogResult is null || dialogResult.Canceled)
             return;
