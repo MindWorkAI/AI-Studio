@@ -156,4 +156,14 @@ public class DataSlideBuilder(Expression<Func<Data, DataSlideBuilder>>? configSe
     /// The minimum confidence level required for a provider to be considered.
     /// </summary>
     public ConfidenceLevel MinimumProviderConfidence { get; set; } = ConfidenceLevel.NONE;
+
+    /// <summary>
+    /// The tools or tool collections to preselect in this assistant, as a configuration plugin presets them.
+    /// </summary>
+    /// <remarks>
+    /// Only a configuration plugin sets this, locked or as an editable default. The user's own
+    /// choice lives in DataTools.DefaultToolIdsByComponent, and AI Studio's own default in
+    /// ToolSelectionFactoryDefaults; ToolRegistry.GetDefaultToolIds weighs all of them.
+    /// </remarks>
+    public HashSet<string> PreselectedToolIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedToolIds, []);
 }
