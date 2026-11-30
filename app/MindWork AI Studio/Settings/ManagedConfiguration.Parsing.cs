@@ -727,13 +727,15 @@ public static partial class ManagedConfiguration
     /// <param name="propertyExpression">The expression to select the property within the configuration class.</param>
     /// <param name="dryRun">When true, the method will not apply any changes but only check if the configuration can be read.</param>
     /// <typeparam name="TClass">The type of the configuration class.</typeparam>
+    /// <param name="allowEditableDefault">True when the plugin may offer the set as an editable default with AllowUserOverride. Without it, the set is always locked, as for the switched-off tools, where an override would let users undo what the organization forbade.</param>
     /// <returns>True when the configuration was successfully processed, otherwise false.</returns>
     public static bool TryProcessConfiguration<TClass>(
         Expression<Func<Data, TClass>> configSelection,
         Expression<Func<TClass, ISet<string>>> propertyExpression,
         Guid configPluginId,
         LuaTable settings,
-        bool dryRun)
+        bool dryRun,
+        bool allowEditableDefault = false)
     {
         //
         // Handle configured string sets
@@ -773,7 +775,12 @@ public static partial class ManagedConfiguration
         if(dryRun)
             return successful;
 
-        return HandleParsedValue(configPluginId, dryRun, successful, configMeta, configuredValue);
+        if (!allowEditableDefault)
+            return HandleParsedValue(configPluginId, dryRun, successful, configMeta, configuredValue);
+
+        var settingName = SettingName(propertyExpression);
+        var managedMode = ReadManagedConfigurationMode(propertyExpression, settings);
+        return HandleParsedScalarValue(configPluginId, dryRun, successful, configMeta, configuredValue, managedMode, settingName);
     }
 
     /// <summary>
