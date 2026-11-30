@@ -42,8 +42,9 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
     /// <param name="authorProviderId">The ID of the provider which wrote the content to export; null or empty for none.</param>
     /// <param name="promptInjectionScope">The action of the export, which reports what the filter removed from the template.</param>
     /// <param name="token">The cancellation token.</param>
+    /// <param name="progress">Learns when the AI analyzes the template, which takes a while; null for nobody.</param>
     /// <returns>The outline and the analysis, or why there is none.</returns>
-    public async Task<DocumentTemplateAnalysisResult> AnalyzeAsync(string templatePath, string? authorProviderId, PromptInjectionReportingScope promptInjectionScope, CancellationToken token)
+    public async Task<DocumentTemplateAnalysisResult> AnalyzeAsync(string templatePath, string? authorProviderId, PromptInjectionReportingScope promptInjectionScope, CancellationToken token, IProgress<DocumentTemplateFillingStep>? progress = null)
     {
         string fileHash;
         WordTemplateReading reading;
@@ -69,6 +70,7 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
         if (!choice.HasProvider)
             return DocumentTemplateAnalysisResult.Failed(DocumentTemplateAnalysisIssue.NO_PROVIDER, outline);
 
+        progress?.Report(DocumentTemplateFillingStep.ANALYZING_TEMPLATE);
         var result = await operation.RunAsync(request, new AIOperationContext(choice.Provider), token);
         if (!result.IsAnswered || result.Structure is null)
             return DocumentTemplateAnalysisResult.Failed(DocumentTemplateAnalysisIssue.NO_USABLE_ANSWER, outline);

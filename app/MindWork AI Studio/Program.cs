@@ -279,6 +279,7 @@ internal sealed class Program
         builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
         builder.Services.AddSingleton<DocumentTemplateFillingOperation>();
         builder.Services.AddSingleton<DocumentTemplateStructureService>();
+        builder.Services.AddSingleton<DocumentTemplateFillingService>();
         builder.Services.AddTransient<AssistantPluginAuditService>();
         builder.Services.AddHostedService<UpdateService>();
         builder.Services.AddHostedService<TemporaryChatService>();

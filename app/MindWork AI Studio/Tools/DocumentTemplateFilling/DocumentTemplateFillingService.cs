@@ -1,13 +1,22 @@
 using AIStudio.AIOperations;
+using AIStudio.AIOperations.DocumentTemplateFilling;
 using AIStudio.Chat;
 using AIStudio.Settings;
+using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Security;
+using AIStudio.Tools.Word;
 
 namespace AIStudio.Tools.DocumentTemplateFilling;
 
 /// <summary>
 /// Fills Word templates with the content of an export, through the AI task which decides what goes where.
 /// </summary>
-public sealed class DocumentTemplateFillingService
+/// <remarks>
+/// The service prepares what the writer needs, see WordTemplateFilling: it has the template analyzed, or takes its
+/// stored analysis, see DocumentTemplateStructureService, filters the content for prompt injections, and lets the AI
+/// task place it. It keeps nothing of a call itself, so one instance serves every export at once.
+/// </remarks>
+public sealed class DocumentTemplateFillingService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, DocumentTemplateFillingOperation operation, DocumentTemplateStructureService structureService, PromptInjectionGuardService guardService)
 {
     /// <summary>
     /// The providers which may fill a template, besides the one of the AI task: the one which wrote the content to
@@ -28,5 +37,58 @@ public sealed class DocumentTemplateFillingService
         FallbackProviderIds = [authorProviderId, settingsManager.AppDefaultProviderId],
         OwnMinimumConfidenceAppliesToFallbacks = true,
         CheckProvider = provider => restrictions.IsLLMProviderAllowed(provider) ? AIOperationProviderIssue.NONE : AIOperationProviderIssue.NOT_ALLOWED_FOR_CONTENT,
+    };
+
+    /// <summary>
+    /// Works out what of the content goes where in a Word template.
+    /// </summary>
+    /// <param name="templatePath">The path of the template.</param>
+    /// <param name="content">The content to export.</param>
+    /// <param name="source">Where the content comes from.</param>
+    /// <param name="promptInjectionScope">The action of the export, which reports what the filter removed.</param>
+    /// <param name="progress">Learns how far the preparation got; null for nobody.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>What goes where, or why the export cannot fill the template.</returns>
+    public async Task<DocumentTemplateFillingPreparation> PrepareAsync(string templatePath, WordContent content, DocumentExportSource source, PromptInjectionReportingScope promptInjectionScope, IProgress<DocumentTemplateFillingStep>? progress, CancellationToken token)
+    {
+        progress?.Report(DocumentTemplateFillingStep.READING_TEMPLATE);
+        var analysis = await structureService.AnalyzeAsync(templatePath, source.AuthorProviderId, promptInjectionScope, token, progress);
+        if (!analysis.IsAnalyzed || analysis.Outline is not { } outline || analysis.Analysis is not { } templateAnalysis)
+            return DocumentTemplateFillingPreparation.Failed(IssueOf(analysis.Issue));
+
+        progress?.Report(DocumentTemplateFillingStep.FILLING_TEMPLATE);
+        var contentBlocks = await this.FilterAsync(content.Texts, source, promptInjectionScope);
+        var request = new DocumentTemplateFillingRequest(outline, templateAnalysis.Structure, contentBlocks, DateOnly.FromDateTime(DateTime.Now), I18N.I.Culture, source.Restrictions);
+        var choice = providerResolver.Resolve(operation, request, DocumentTemplateFillingOperation.GetProviderSettings(settingsManager), GetProviderOptions(source.AuthorProviderId, source.Restrictions, settingsManager));
+        if (!choice.HasProvider)
+            return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_PROVIDER);
+
+        var result = await operation.RunAsync(request, new AIOperationContext(choice.Provider), token);
+        if (!result.IsAnswered || result.Plan is not { } plan)
+            return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_USABLE_ANSWER);
+
+        var filling = new WordTemplateFilling(plan, templateAnalysis.Fingerprints, settingsManager.ConfigurationData.DocumentTemplateFilling.UnfilledFields, DocumentTemplateFillingChecker.CultureOf(request));
+        return new(filling, DocumentTemplateFillingIssue.NONE);
+    }
+
+    /// <summary>
+    /// Filters the blocks of the content for prompt injections, in one request, when a model wrote them: the model
+    /// which places them reads them as data, but instructions within them could still steer it.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> FilterAsync(IReadOnlyList<string> texts, DocumentExportSource source, PromptInjectionReportingScope promptInjectionScope)
+    {
+        if (!source.IsWrittenByModel || texts.Count is 0)
+            return texts;
+
+        var sanitizerSource = PromptInjectionSource.ModelAnswer(source.Name);
+        return await guardService.SanitizeAsync(texts.Select(text => new PromptInjectionText(text, sanitizerSource)).ToList(), promptInjectionScope);
+    }
+
+    private static DocumentTemplateFillingIssue IssueOf(DocumentTemplateAnalysisIssue issue) => issue switch
+    {
+        DocumentTemplateAnalysisIssue.TEMPLATE_UNREADABLE => DocumentTemplateFillingIssue.TEMPLATE_UNREADABLE,
+        DocumentTemplateAnalysisIssue.NO_PROVIDER => DocumentTemplateFillingIssue.NO_PROVIDER_FOR_ANALYSIS,
+
+        _ => DocumentTemplateFillingIssue.NO_USABLE_ANALYSIS,
     };
 }

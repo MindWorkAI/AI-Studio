@@ -2669,7 +2669,13 @@ public partial class ChatComponent : MSGComponentBase
     {
         await MessageBus.INSTANCE.SendMessage<bool>(this, Event.WORKSPACE_TOGGLE_OVERLAY);
     }
-    
+
+    /// <summary>
+    /// Tells an export of a message where its content comes from: this chat, with what it demands, and its provider,
+    /// which wrote its answers, unless the user switched providers on the way.
+    /// </summary>
+    private DocumentExportSource ExportSourceOfChat() => new(this.ChatThread?.Name ?? string.Empty, this.ChatThread?.CaptureRestrictions() ?? ChatRestrictions.NONE, this.ChatThread?.SelectedProvider);
+
     /// <summary>
     /// Sends the text of a message of this chat to an assistant, or into a new chat.
     /// </summary>

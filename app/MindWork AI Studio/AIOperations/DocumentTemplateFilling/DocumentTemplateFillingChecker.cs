@@ -309,7 +309,9 @@ internal static class DocumentTemplateFillingChecker
     /// <summary>
     /// Returns the culture of the language of the template, for its dates; that of the user when the template states none.
     /// </summary>
-    private static CultureInfo CultureOf(DocumentTemplateFillingRequest request)
+    /// <param name="request">The request, with the outline and the analysis of the template.</param>
+    /// <returns>The culture.</returns>
+    internal static CultureInfo CultureOf(DocumentTemplateFillingRequest request)
     {
         var tag = request.Structure.Language ?? request.Outline.Language;
         if (string.IsNullOrWhiteSpace(tag))

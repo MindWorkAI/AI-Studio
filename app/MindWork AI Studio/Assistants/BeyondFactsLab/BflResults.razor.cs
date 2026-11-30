@@ -388,7 +388,12 @@ public partial class BflResults : MSGComponentBase
         try
         {
             if (format.UsesPandoc)
-                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, this.DisclosureService, kind.Title, format, new ContentText { Text = this.Shown(kind, confirmed.Text) }, fileName, documentTemplate);
+            {
+                // The material of a project may reach only providers of the minimum confidence of the lab:
+                var restrictions = ChatRestrictions.NONE with { ProviderConfidence = this.SettingsManager.GetMinimumConfidenceLevel(Tools.Components.BEYOND_FACTS_LAB_ASSISTANT) };
+                var filling = DocumentExportFilling.Of(new DocumentExportSource(kind.Title, restrictions, this.Provider.Id), this.DialogService, this.SettingsManager);
+                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, this.DisclosureService, kind.Title, format, new ContentText { Text = this.Shown(kind, confirmed.Text) }, fileName, documentTemplate, filling);
+            }
             else
                 await PlainFileExport.ToFile(this.RustService, kind.Title, format, this.DisclosureService.AddDisclosureToMarkdown(this.Shown(kind, confirmed.Text)), fileName);
         }

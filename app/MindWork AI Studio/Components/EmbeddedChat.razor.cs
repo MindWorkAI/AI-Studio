@@ -502,6 +502,12 @@ public partial class EmbeddedChat : MSGComponentBase
     }
 
     /// <summary>
+    /// Tells an export of a message where its content comes from: the conversation, with what it demands, and the
+    /// provider of this chat.
+    /// </summary>
+    private DocumentExportSource ExportSourceOf(ChatThread thread) => new(thread.Name, thread.CaptureRestrictions(), this.Provider.Id);
+
+    /// <summary>
     /// Sends the message of the user, with its attachments.
     /// </summary>
     private async Task SendAsync()

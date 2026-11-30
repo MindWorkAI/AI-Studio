@@ -1,0 +1,21 @@
+@inherits MSGComponentBase
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudJustifiedText Typo="Typo.body1">
+                @T("The AI fills the places of the document template, e.g., the date, the recipient, and the subject, and decides where the text goes. AI Studio keeps what the AI learns about a template, so later exports into it go faster.")
+            </MudJustifiedText>
+
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary"/>
+            <MudJustifiedText Typo="Typo.body2">
+                @this.ProgressMessage
+            </MudJustifiedText>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@this.Cancel" Variant="Variant.Filled">
+            @T("Cancel")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
