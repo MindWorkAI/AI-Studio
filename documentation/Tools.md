@@ -318,6 +318,14 @@ The tools open no path for content from outside AI Studio. A result holds the ex
 
 AngouriMath is marked as trimmable, so a published build of AI Studio contains only the parts of it which the trimmer saw being used, and `Trimming.props` suppresses the warnings about the others. The trim smoke test of `dotnet run -- verify` therefore lets both tools compute a few expressions in a trimmed build, see `MathematicsChecks` in `app/TrimSmokeTest`. When a tool starts to use another part of AngouriMath, such as a new operation, add a check there.
 
+## Charts
+
+`render_chart` shows data which the model passes as a chart in its answer, behind the preview `PRE_CHAT_CHARTS_2026`. The model passes the kind of chart, its texts, the entries of the x axis, and the series, but no colors: the chat view styles the chart after the chart design system. Nothing leaves AI Studio, so its `OutboundData` is `NONE`, and it asks for no provider confidence.
+
+- `RenderChartArguments` reads the shape of the arguments, `ChatChartValidator` (in `Chat/Charts/`) the rules: one finite value per entry of the x axis, unique names, timestamps with an offset, limits on size, and the rules of the chart design system per type, e.g., a donut with five parts at most. A refused chart lists every issue at once, so that the model corrects all of them in one more call.
+- The checked spec travels to the answer as `ToolExecutionResult.Chart`; the model reads only that the chart is shown. The answer keeps it in `ContentText.Charts` and gets an anchor with a Markdown table of the data in its text at the place of the call, see `ChatChartMarkdown`. The text stays canonical: copying, exporting, sending on, and the model in a later message all read the table.
+- The objects of `series` have only required properties, because OpenAI's strict mode wants every property of a nested object required, and `OpenAIStrictToolSchema` converts only the arguments themselves. `ToolParameterSchemaBuilder.RequiredObjectArray` refuses an object with an optional property for that reason.
+
 ## Checklist
 
 - Add the `IToolImplementation` class, including its `GetDefinition()`.

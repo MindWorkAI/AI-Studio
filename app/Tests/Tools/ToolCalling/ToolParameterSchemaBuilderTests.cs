@@ -60,5 +60,56 @@ public sealed class ToolParameterSchemaBuilderTests
         Assert.That(schema["required"]!.AsArray().Select(name => name!.GetValue<string>()), Is.EqualTo(new[] { "query" }));
     }
 
+    [Test]
+    public void ARequiredListOfNumbersIsRequired()
+    {
+        var schema = Built(ToolParameterSchemaBuilder.Create().RequiredNumberArray("data", "The values."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(schema["properties"]!["data"]!["type"]!.GetValue<string>(), Is.EqualTo("array"));
+            Assert.That(schema["properties"]!["data"]!["items"]!["type"]!.GetValue<string>(), Is.EqualTo("number"));
+            Assert.That(schema["required"]!.AsArray().Select(name => name!.GetValue<string>()), Is.EqualTo(new[] { "data" }));
+        }
+    }
+
+    [Test]
+    public void ARequiredListOfStringsIsRequired()
+    {
+        var schema = Built(ToolParameterSchemaBuilder.Create().RequiredStringArray("x", "The categories."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(schema["properties"]!["x"]!["items"]!["type"]!.GetValue<string>(), Is.EqualTo("string"));
+            Assert.That(schema["required"]!.AsArray().Select(name => name!.GetValue<string>()), Is.EqualTo(new[] { "x" }));
+        }
+    }
+
+    [Test]
+    public void AListOfObjectsDescribesEveryObjectAsClosed()
+    {
+        var items = Built(ToolParameterSchemaBuilder.Create().RequiredObjectArray("series", "The series.", ToolParameterSchemaBuilder.Create()
+            .RequiredString("name", "The name.")
+            .RequiredNumberArray("data", "The values.")))["properties"]!["series"]!["items"]!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items["type"]!.GetValue<string>(), Is.EqualTo("object"));
+            Assert.That(items["required"]!.AsArray().Select(name => name!.GetValue<string>()), Is.EqualTo(new[] { "name", "data" }));
+            Assert.That(items["additionalProperties"]!.GetValue<bool>(), Is.False);
+            Assert.That(items["properties"]!["data"]!["items"]!["type"]!.GetValue<string>(), Is.EqualTo("number"));
+        }
+    }
+
+    [Test]
+    public void AnObjectInAListMayHaveNoOptionalProperty()
+    {
+        var item = ToolParameterSchemaBuilder.Create()
+            .RequiredString("name", "The name.")
+            .OptionalString("note", "A note.");
+
+        Assert.That(() => ToolParameterSchemaBuilder.Create().RequiredObjectArray("series", "The series.", item), Throws.ArgumentException.With.Message.Contains("note"));
+    }
+
     private static JsonNode Built(ToolParameterSchemaBuilder builder) => JsonNode.Parse(builder.Build().GetRawText())!;
 }

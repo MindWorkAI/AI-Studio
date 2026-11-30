@@ -215,6 +215,25 @@ internal static class ToolArgumentReader
     }
 
     /// <summary>
+    /// Reads an argument the model always has to pass as one of the values the tool offers.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="allowedValues">The values the tool offers.</param>
+    /// <returns>The value.</returns>
+    /// <exception cref="ArgumentException">The argument is missing or none of the offered values.</exception>
+    public static string ReadRequiredChoice(JsonElement arguments, string propertyName, IReadOnlyCollection<string> allowedValues)
+    {
+        if (!TryGetArgument(arguments, propertyName, out var value))
+            throw new ArgumentException($"Missing required argument '{propertyName}'. It must be one of {string.Join(", ", allowedValues)}.");
+
+        if (!TryReadChoice(value, allowedValues, out var choice))
+            throw InvalidArgument(propertyName, value, $"one of {string.Join(", ", allowedValues)}", whenLeftOut: null);
+
+        return choice;
+    }
+
+    /// <summary>
     /// Reads an optional argument which has to be a list of values the tool offers.
     /// </summary>
     /// <remarks>
