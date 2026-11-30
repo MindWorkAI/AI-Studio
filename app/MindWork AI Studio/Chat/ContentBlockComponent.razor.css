@@ -96,10 +96,98 @@
 
 /*
  * In a chat, an answer stands on the page without a frame, as its text needs no box to tell it apart
- * from the prompts. Its code blocks keep their own frame.
+ * from the prompts. Its code blocks keep their own frame. Its text starts below the name of its author,
+ * past the logo: 16 pixels of the card, 32 of the logo, and 12 between them.
  */
 .message-block ::deep .frameless-message {
     background-color: transparent;
+}
+
+.message-block ::deep .frameless-message .mud-card-content {
+    padding-left: 60px;
+}
+
+/*
+ * The author line of an answer: the logo of its provider on the page, the provider as the selection
+ * names it as its author, and the label of the tools it used. The label looks like a label, not like
+ * a button: a light fill, no outline, and no change under the pointer, since it opens nothing.
+ */
+.answer-author {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 16px 0;
+}
+
+.answer-author ::deep .answer-author-name {
+    font-weight: 500;
+}
+
+.answer-avatar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+}
+
+.answer-avatar ::deep .provider-icon {
+    width: 28px;
+    height: 28px;
+}
+
+/* An older answer keeps the avatar of the AI it had before, at the size of the logo above any other answer. */
+.answer-author ::deep .answer-legacy-avatar {
+    flex: none;
+    width: 32px;
+    height: 32px;
+}
+
+.answer-tools-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 12px;
+    background-color: rgba(0, 0, 0, 0.06);
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: default;
+}
+
+.answer-tools-label ::deep .answer-tools-label-icon {
+    font-size: 16px;
+    color: var(--mud-palette-action-default);
+}
+
+.message-block.is-dark .answer-tools-label {
+    background-color: rgba(255, 255, 255, 0.07);
+}
+
+/* The quiet line above the text of an answer which opens its tool calls. */
+.message-block ::deep .answer-disclosure {
+    text-transform: none;
+    font-size: var(--mud-typography-body2-size);
+    color: var(--mud-palette-text-secondary);
+}
+
+/*
+ * The details of an answer, in the card beside its menu: the names on the left, in the secondary
+ * color, what they hold on the right.
+ */
+.answer-details {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 16px;
+    row-gap: 2px;
+    min-width: 260px;
+    max-width: 380px;
+    padding: 8px 16px;
+    font-size: var(--mud-typography-body2-size);
+    line-height: 22px;
 }
 
 /*

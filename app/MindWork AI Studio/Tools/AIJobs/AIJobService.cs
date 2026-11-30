@@ -134,6 +134,9 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
         if (this.activeChatJobsByChatId.TryGetValue(request.ChatThread.ChatId, out var existingJobId))
             return this.jobs.TryGetValue(existingJobId, out var existingJob) ? existingJob.Snapshot : null;
 
+        // The answer names who writes it from the start, also while it waits for the provider:
+        request.AIText.Author = AnswerAuthor.Of(request.ProviderSettings);
+
         var jobId = Guid.NewGuid();
         var rootJobId = request.ParentJobId ?? jobId;
         var snapshot = new AIJobSnapshot
@@ -395,6 +398,7 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
         aiText.IsStreaming = false;
         aiText.Text = aiText.Text.RemoveThinkTags().Trim();
         aiText.EndToolRun();
+        aiText.CompletedAt = DateTimeOffset.Now;
 
         RemoveEmptyAIResponse(state);
 

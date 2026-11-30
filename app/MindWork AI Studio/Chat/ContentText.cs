@@ -60,6 +60,19 @@ public sealed class ContentText : IContent
     public List<ToolInvocationTrace> ToolInvocations { get; set; } = [];
 
     /// <summary>
+    /// Who wrote this answer, see AnswerAuthor. Null for a prompt, and for every answer written before
+    /// AI Studio stored it.
+    /// </summary>
+    public AnswerAuthor? Author { get; set; }
+
+    /// <summary>
+    /// When this answer was complete, also when it was stopped or failed. Together with the time of its
+    /// block, when it was asked for, this tells how long it took. Null while it is being written, and
+    /// for every answer written before AI Studio stored it.
+    /// </summary>
+    public DateTimeOffset? CompletedAt { get; set; }
+
+    /// <summary>
     /// The web addresses the tools returned while this answer came about and which a later message
     /// still shows the model, as request keys, see WebAddresses.CreateRequestKey.
     /// </summary>
@@ -405,6 +418,9 @@ public sealed class ContentText : IContent
             return chatThread;
         }
 
+        // The answer names who writes it from now on, also while the data sources are still searched:
+        this.Author = AnswerAuthor.Of(provider, chatModel);
+
         // Call the RAG process. Right now, we only have one RAG process:
         if (lastUserPrompt is not null)
         {
@@ -528,6 +544,7 @@ public sealed class ContentText : IContent
 
             this.Text = this.Text.RemoveThinkTags().Trim();
             this.EndToolRun();
+            this.CompletedAt = DateTimeOffset.Now;
 
             // Before whoever is told next stores the chat, so that it refers to what the AI received instead of holding it:
             await this.StoreReceivedContentAsync(chatThread.ChatId);
@@ -636,6 +653,8 @@ public sealed class ContentText : IContent
         FileAttachments = [..this.FileAttachments],
         WebAddressesFromTools = new HashSet<string>(this.WebAddressesFromTools, StringComparer.Ordinal),
         Presentation = this.Presentation?.DeepClone(),
+        Author = this.Author is null ? null : this.Author with { },
+        CompletedAt = this.CompletedAt,
         ToolInvocations = [..this.ToolInvocations.Select(x => new ToolInvocationTrace
         {
             Order = x.Order,

@@ -1166,6 +1166,15 @@ public static class AppIcons
     /// <summary>Marks a tool that the AI can call, or the tool settings.</summary>
     public const string TOOL = LucideIcons.WRENCH;
 
+    /// <summary>Marks the tools whose data stays on the computer, such as the calculator or reading a mail of a local mailbox.</summary>
+    public const string TOOLS_ON_THIS_COMPUTER = LucideIcons.WRENCH;
+
+    /// <summary>Marks the tools whose data goes to services configured in AI Studio, such as the data sources, the wiki of the organization, or a mail server.</summary>
+    public const string TOOLS_TO_CONFIGURED_SERVICES = LucideIcons.DATABASE;
+
+    /// <summary>Marks the tools whose data goes to the internet, such as a web search or a web page the AI reads.</summary>
+    public const string TOOLS_TO_THE_INTERNET = LucideIcons.GLOBE;
+
     /// <summary>Marks the tool that computes mathematical expressions symbolically.</summary>
     public const string TOOL_SYMBOLIC_MATH = LucideIcons.SQUARE_FUNCTION;
 

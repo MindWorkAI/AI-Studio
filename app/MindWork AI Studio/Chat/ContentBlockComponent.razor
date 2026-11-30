@@ -27,7 +27,44 @@
     </div>
 }
 <MudCard Class="@this.CardClasses" Outlined="@(!this.UsesChatLayout)" Elevation="0">
-    @if (!this.IsPromptBubble)
+    @if (this.Role is ChatRole.AI)
+    {
+        @* The model is the author of an answer, behind the logo of its provider. The label names the
+           tools the answer used and opens nothing; the line above the text opens their calls. *@
+        <div class="answer-author">
+            @if (this.Author is { } author)
+            {
+                <span class="answer-avatar" role="img" aria-label="@this.AuthorProviderName">
+                    <ProviderIcon ProviderSettings="@this.AuthorProviderSettings" ProviderType="@author.ProviderType"/>
+                </span>
+            }
+            else
+            {
+                @* An answer which does not know its provider keeps the avatar of the AI it always had: *@
+                <MudAvatar Color="@this.Role.Color" Class="answer-legacy-avatar">
+                    <MudIcon Icon="@this.Role.Icon" Size="Size.Small"/>
+                </MudAvatar>
+            }
+            <MudText Typo="Typo.body1" HtmlTag="span" Class="answer-author-name">@this.AuthorName</MudText>
+            @foreach (var label in this.ToolsLabels)
+            {
+                var tooltip = ToolsLabelTooltip(label.Title, label.Names);
+                <MudTooltip Text="@tooltip" Placement="Placement.Top">
+                    <span class="answer-tools-label" aria-label="@tooltip">
+                        <MudIcon Icon="@label.Icon" Class="answer-tools-label-icon"/>
+                        @ToolsLabelText(label.Names)
+                    </span>
+                </MudTooltip>
+            }
+            @if (this.Content.FileAttachments.Count > 0)
+            {
+                <div class="ml-auto">
+                    @attachmentsButton
+                </div>
+            }
+        </div>
+    }
+    else if (!this.IsPromptBubble)
     {
         <MudCardHeader>
             <CardHeaderAvatar>
@@ -36,27 +73,9 @@
                 </MudAvatar>
             </CardHeaderAvatar>
             <CardHeaderContent>
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                    <MudText Typo="Typo.body1">
-                        @this.Role.Name
-                    </MudText>
-                    @if (this.HasToolTrace)
-                    {
-                        <MudTooltip Text="@this.GetToolTraceTooltip()" Placement="Placement.Bottom">
-                            <MudButton Variant="Variant.Outlined"
-                                       Color="Color.Default"
-                                       Size="Size.Small"
-                                       Class="px-2 py-1 rounded-pill"
-                                       Style="min-width:auto; border-width:1px; text-transform:none;"
-                                       OnClick="@this.ToggleToolTrace">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                    <MudIcon Icon="@AppIcons.TOOL" Color="Color.Default" Size="Size.Small" />
-                                    <MudIcon Icon="@(this.showToolTrace ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)" Size="Size.Small" />
-                                </MudStack>
-                            </MudButton>
-                        </MudTooltip>
-                    }
-                </MudStack>
+                <MudText Typo="Typo.body1">
+                    @this.Role.Name
+                </MudText>
             </CardHeaderContent>
             <CardHeaderActions>
                 <div class="d-flex align-center">
@@ -86,8 +105,21 @@
                             streaming branches on purpose. While the model works through its tool
                             calls, nothing has been streamed yet, so those branches show a skeleton
                             or nothing at all — and that is exactly when the user wants to watch
-                            what the tools are doing.
+                            what the tools are doing. A quiet line above the text opens the calls.
                         *@
+                        @if (this.HasToolTrace)
+                        {
+                            <MudButton Variant="Variant.Text"
+                                       Color="Color.Default"
+                                       Size="Size.Small"
+                                       Class="answer-disclosure mb-2"
+                                       StartIcon="@AppIcons.TOOL"
+                                       EndIcon="@(this.showToolTrace ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)"
+                                       aria-expanded="@(this.showToolTrace ? "true" : "false")"
+                                       OnClick="@this.ToggleToolTrace">
+                                @T("Tool calls")
+                            </MudButton>
+                        }
                         @if (this.HasToolTrace && this.showToolTrace)
                         {
                             <MudPaper Class="pa-3 mb-3 border rounded-lg" Style="border-width:1px;">
@@ -310,13 +342,47 @@
                         }
                     </MudMenu>
                 }
+                @if (this.IsDetailsOffered)
+                {
+                    @* The details of an answer open as a card beside the menu, also while it is being
+                       written: who wrote it, when, how long it took, and what it used. *@
+                    <MudMenu StartIcon="@AppIcons.INFO" Label="@T("Details")">
+                        <div class="answer-details">
+                            @if (this.Author is { } author)
+                            {
+                                <span class="mud-text-secondary">@T("Provider")</span>
+                                <span>@this.AuthorProviderName</span>
+                                <span class="mud-text-secondary">@T("Model")</span>
+                                <span>@author.ModelId</span>
+                            }
+                            <span class="mud-text-secondary">@T("Started")</span>
+                            @if (this.Content.IsStreaming || this.Content.InitialRemoteWait)
+                            {
+                                <span class="d-flex align-center flex-wrap gap-1">
+                                    @string.Format(T("{0}, still writing"), this.StartedTime)
+                                    <ElapsedTime Start="@this.Time"/>
+                                </span>
+                            }
+                            else
+                            {
+                                <span>@this.StartedText</span>
+                            }
+                            @* The labels of the author line in full, one row for each place the data went: *@
+                            @foreach (var label in this.ToolsLabels)
+                            {
+                                <span class="mud-text-secondary">@label.Title</span>
+                                <span>@string.Join(", ", label.Names)</span>
+                            }
+                        </div>
+                    </MudMenu>
+                }
                 @if (this.IsRollbackOffered)
                 {
                     <MudMenuItem Icon="@AppIcons.ROLLBACK" Label="@T("Roll back to this response")" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.RollbackBlock"/>
                 }
                 @if (this.RemoveBlockFunc is not null)
                 {
-                    @if (this.CanExportAnswer || this.CanSendTo || this.IsRollbackOffered)
+                    @if (this.CanExportAnswer || this.CanSendTo || this.IsDetailsOffered || this.IsRollbackOffered)
                     {
                         <MudDivider/>
                     }

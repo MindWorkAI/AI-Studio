@@ -1,5 +1,8 @@
+using System.Text.Json.Nodes;
+
 using AIStudio.Components;
 using AIStudio.Dialogs;
+using AIStudio.Provider;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
@@ -175,6 +178,9 @@ public partial class ContentBlockComponent : MSGComponentBase
     [Inject]
     private PandocAvailabilityService PandocAvailability { get; init; } = null!;
 
+    [Inject]
+    private ToolRegistry ToolRegistry { get; init; } = null!;
+
     private bool HideContent { get; set; }
     private bool hasRenderHash;
     private int lastRenderHash;
@@ -259,7 +265,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <summary>
     /// Whether the menu below this block has any entry, see ContentBlockComponent.razor.
     /// </summary>
-    private bool HasMessageMenu => this.CanExportAnswer || this.CanSendTo || this.IsRollbackOffered || this.RemoveBlockFunc is not null;
+    private bool HasMessageMenu => this.CanExportAnswer || this.CanSendTo || this.IsDetailsOffered || this.IsRollbackOffered || this.RemoveBlockFunc is not null;
 
     /// <summary>
     /// Whether the time of the message shows at the end of its actions: once it is complete, since an
@@ -535,6 +541,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         hash.Add(this.IsSecondToLastBlock);
         hash.Add(this.AreActionsOnHoverOnly);
         hash.Add(this.UsesChatLayout);
+        hash.Add(this.Author);
         hash.Add(this.isMenuOpen);
         hash.Add(this.TimeSince);
         hash.Add(this.HideContent);
@@ -617,18 +624,149 @@ public partial class ContentBlockComponent : MSGComponentBase
         ? textContent.ToolInvocations.OrderBy(x => x.Order).ToList()
         : [];
 
-    private string GetToolTraceTooltip()
+    /// <summary>
+    /// The labels in the author line, one for each place the data of the tools went: the internet first,
+    /// then the services configured in AI Studio, such as the data sources, then this computer alone.
+    /// Each names its tools once, in the order of their first call, so that it is clear at a glance
+    /// whether anything went to the internet. A search of the data sources names the data sources it
+    /// searched instead, which say more than the name of the tool. The classic process, which searches
+    /// the data sources with every message, calls no tool, so its data sources stay out of the labels.
+    /// </summary>
+    private IReadOnlyList<(string Icon, string Title, IReadOnlyList<string> Names)> ToolsLabels
     {
-        var invocations = this.GetToolInvocations();
-        return invocations.Count switch
+        get
         {
-            0 => this.T("No tool calls"),
-            1 => string.Format(this.T("Show tool call for {0}"), invocations[0].ToolName),
-            _ => string.Format(this.T("Show {0} tool calls"), invocations.Count),
-        };
+            var toTheInternet = new List<string>();
+            var toConfiguredServices = new List<string>();
+            var onThisComputer = new List<string>();
+            foreach (var invocation in this.GetToolInvocations())
+            {
+                var names = this.OutboundDataOf(invocation) switch
+                {
+                    ToolOutboundData.NONE => onThisComputer,
+                    ToolOutboundData.CONFIGURED_SERVICE => toConfiguredServices,
+                    _ => toTheInternet,
+                };
+
+                var searchedDataSources = invocation.ToolId is ToolSelectionRules.SEMANTIC_SEARCH_TOOL_ID ? SearchedDataSourceNames(invocation) : [];
+                foreach (var name in searchedDataSources.Count > 0 ? searchedDataSources : [invocation.ToolName])
+                    if (!string.IsNullOrWhiteSpace(name) && !names.Contains(name, StringComparer.Ordinal))
+                        names.Add(name);
+            }
+
+            var labels = new List<(string Icon, string Title, IReadOnlyList<string> Names)>();
+            if (toTheInternet.Count > 0)
+                labels.Add((AppIcons.TOOLS_TO_THE_INTERNET, this.T("Internet"), toTheInternet));
+
+            if (toConfiguredServices.Count > 0)
+                labels.Add((AppIcons.TOOLS_TO_CONFIGURED_SERVICES, this.T("Configured services"), toConfiguredServices));
+
+            if (onThisComputer.Count > 0)
+                labels.Add((AppIcons.TOOLS_ON_THIS_COMPUTER, this.T("This computer only"), onThisComputer));
+
+            return labels;
+        }
     }
 
+    /// <summary>
+    /// Where the data of a tool call went, as its tool declares it. A tool which no longer exists counts
+    /// as the most open, as every tool does which declares nothing.
+    /// </summary>
+    /// <param name="invocation">The call of the tool.</param>
+    /// <returns>Where the data of the call went.</returns>
+    private ToolOutboundData OutboundDataOf(ToolInvocationTrace invocation) =>
+        this.ToolRegistry.GetDefinition(invocation.ToolId) is { } definition && this.ToolRegistry.GetImplementation(definition.ImplementationKey) is { } implementation
+            ? implementation.OutboundData
+            : ToolOutboundData.MODEL_CHOSEN_ADDRESSES;
+
+    /// <summary>
+    /// The data sources a semantic search searched, as its result names them for the model. A data source
+    /// whose server could not be reached is named without an ID, since it was not searched, and stays out.
+    /// </summary>
+    /// <param name="invocation">The call of the semantic search.</param>
+    /// <returns>The names of the data sources, or none when the result names none.</returns>
+    private static IReadOnlyList<string> SearchedDataSourceNames(ToolInvocationTrace invocation)
+    {
+        if (invocation.JsonResult is not JsonObject { } result || result["data_sources"] is not JsonArray dataSources)
+            return [];
+
+        var names = new List<string>();
+        foreach (var dataSource in dataSources)
+            if (dataSource is JsonObject { } searched && searched["id"] is not null && searched["name"] is JsonValue nameValue && nameValue.TryGetValue<string>(out var name))
+                names.Add(name);
+
+        return names;
+    }
+
+    /// <summary>
+    /// The text of a label in the author line: its names while there are one or two, from three on the
+    /// first and how many more, such as "Web search +2".
+    /// </summary>
+    /// <param name="names">The names of the label.</param>
+    /// <returns>The text of the label.</returns>
+    private static string ToolsLabelText(IReadOnlyList<string> names) => names.Count <= 2
+        ? string.Join(", ", names)
+        : string.Format(I18N.I.Culture, "{0} +{1}", names[0], names.Count - 1);
+
+    /// <summary>
+    /// Where the data of a label went and everything it names, for its tooltip, which shows the label in
+    /// full, such as "Internet: Web search, Read web page".
+    /// </summary>
+    /// <param name="title">Where the data went.</param>
+    /// <param name="names">The names of the label.</param>
+    /// <returns>The tooltip of the label.</returns>
+    private static string ToolsLabelTooltip(string title, IReadOnlyList<string> names) => $"{title}: {string.Join(", ", names)}";
+
     private void ToggleToolTrace() => this.showToolTrace = !this.showToolTrace;
+
+    /// <summary>
+    /// Who wrote this answer, or null for a prompt and for an answer written before AI Studio stored it.
+    /// </summary>
+    private AnswerAuthor? Author => (this.Content as ContentText)?.Author;
+
+    /// <summary>
+    /// The author above an answer: the model, or the role for an answer which does not know its model.
+    /// </summary>
+    private string AuthorName => this.Author?.ToAuthorName() ?? this.Role.Name;
+
+    /// <summary>
+    /// Which kind of provider wrote this answer, such as OpenAI or a self-hosted server, which the logo in
+    /// front of the answer shows; the author line names the provider as it was configured.
+    /// </summary>
+    private string AuthorProviderName => this.Author?.ProviderType.Name ?? this.Role.Name;
+
+    /// <summary>
+    /// The provider which wrote this answer, as long as it still exists, for an icon of its own.
+    /// Otherwise, the logo of its kind stands in.
+    /// </summary>
+    private AIStudio.Settings.Provider? AuthorProviderSettings => this.Author is { } author && this.SettingsManager.GetProviderById(author.ProviderId) is var provider && provider != AIStudio.Settings.Provider.NONE
+        ? provider
+        : null;
+
+    /// <summary>
+    /// Whether the menu of this message offers its details, which every answer has.
+    /// </summary>
+    private bool IsDetailsOffered => this.Role is ChatRole.AI && this.Content is ContentText;
+
+    /// <summary>
+    /// When the answer was asked for: the time of day on the same day, else the date as well.
+    /// </summary>
+    private string StartedTime
+    {
+        get
+        {
+            var started = this.Time.LocalDateTime;
+            return started.ToString(started.Date == DateTime.Today ? "T" : "G", I18N.I.Culture);
+        }
+    }
+
+    /// <summary>
+    /// When the answer was asked for, and how long it took once it is complete, such as "14:31:48, took 0:12".
+    /// An answer written before AI Studio stored its end shows its start only.
+    /// </summary>
+    private string StartedText => (this.Content as ContentText)?.CompletedAt is { } completedAt
+        ? string.Format(this.T("{0}, took {1}"), this.StartedTime, ElapsedTime.Format(completedAt - this.Time))
+        : this.StartedTime;
 
     private bool IsToolInvocationExpanded(int order) => this.expandedToolInvocations.Contains(order);
 
