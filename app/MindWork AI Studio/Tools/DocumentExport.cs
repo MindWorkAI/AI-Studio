@@ -195,7 +195,13 @@ public static class DocumentExport
         await MessageBus.INSTANCE.SendWarning(new(AppIcons.DOCUMENT_TEMPLATE, message));
     }
 
-    private static string IssueMessageOf(DocumentTemplateFillingIssue issue, string templateName) => issue switch
+    /// <summary>
+    /// Tells why an export cannot fill a document template, and what it does instead.
+    /// </summary>
+    /// <param name="issue">Why.</param>
+    /// <param name="templateName">The name of the template.</param>
+    /// <returns>The message for the user.</returns>
+    internal static string IssueMessageOf(DocumentTemplateFillingIssue issue, string templateName) => issue switch
     {
         DocumentTemplateFillingIssue.TEMPLATE_UNREADABLE => string.Format(TB("AI Studio cannot read the places of the document template '{0}', so the content takes the place of its sample text instead."), templateName),
         DocumentTemplateFillingIssue.NO_PROVIDER_FOR_ANALYSIS => string.Format(TA("No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings."), templateName),

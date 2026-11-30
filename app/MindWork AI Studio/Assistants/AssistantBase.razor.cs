@@ -260,7 +260,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// <summary>
     /// Tells an export of the result where its content comes from: this assistant, with what it holds demands, and its provider.
     /// </summary>
-    private DocumentExportSource ExportSourceOfResult() => new(this.Title, this.CurrentRestrictions, this.ProviderSettings.Id);
+    protected DocumentExportSource ExportSourceOfResult() => new(this.Title, this.CurrentRestrictions, this.ProviderSettings.Id);
 
     /// <summary>
     /// Keeps what the current result demands, before the assistant puts that result into its own input.

@@ -119,6 +119,7 @@ public partial class AssistantBatchProcessing
             ResultText = source.ResultText,
             ModelName = source.ModelName,
             ProcessedAt = source.ProcessedAt,
+            Notice = source.Notice,
         };
     }
 }

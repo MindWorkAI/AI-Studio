@@ -3,6 +3,8 @@ using AIStudio.Dialogs.Settings;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -19,6 +21,12 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
 
     [Inject]
     private ModelImageService ModelImageService { get; init; } = null!;
+
+    [Inject]
+    private DocumentTemplateFillingService TemplateFillingService { get; init; } = null!;
+
+    [Inject]
+    private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
     private const string DEFAULT_OUTPUT_DIRECTORY_NAME = "ai-results";
     private const string DEFAULT_RESULTS_FILENAME = "batch-results.csv";

@@ -192,7 +192,10 @@ when the AI task has no model of its own. Every host of `ContentBlockComponent` 
 `DocumentExportFilling.Of` leaves the AI task out when the source is unknown or the settings switch it off. After the
 save dialog, `DocumentTemplateFillingDialog` shows the progress of `DocumentTemplateFillingService.PrepareAsync`, which
 the user may cancel; when the AI task cannot fill the template, `DocumentExport` writes the content in place of the
-sample text and tells the user why.
+sample text and tells the user why. The Batch Processing Assistant has its template analyzed once, before its first
+document (`DocumentTemplateFillingService.AnalyzeAheadAsync`), so that a template which cannot be analyzed costs
+nothing per document, and then fills each result file; a result file which the AI task could not fill says so in its
+row.
 
 Rules which are easy to break:
 

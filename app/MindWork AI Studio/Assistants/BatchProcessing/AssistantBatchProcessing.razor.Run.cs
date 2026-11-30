@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 
 using AIStudio.Settings;
+using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Word;
 
 namespace AIStudio.Assistants.BatchProcessing;
@@ -51,7 +53,46 @@ public partial class AssistantBatchProcessing
         this.PrepareFileResults(resolvedOutputDirectory, files, previousLog, previousResults);
         await this.WarnAboutUnreadableImagesAsync();
         await this.CheckpointAssistantSession();
-        await this.RunBatchAsync(resolvedOutputDirectory);
+
+        // One action for the whole run, so that the user hears once what the prompt injection filter removed:
+        await using var promptInjectionScope = this.PromptInjectionGuard.BeginAction();
+        var templateFilling = templatePath.Length > 0 ? await this.PrepareTemplateFillingAsync(templatePath, promptInjectionScope) : null;
+        await this.RunBatchAsync(resolvedOutputDirectory, templateFilling);
+    }
+
+    /// <summary>
+    /// Has the template of the result files analyzed once, before the first document, when the AI task fills it.
+    /// </summary>
+    /// <remarks>
+    /// Each document then takes the stored analysis. When the template cannot be analyzed, the user hears why once,
+    /// and the result files take the answers in place of the sample text, as without the AI task.
+    /// </remarks>
+    /// <param name="templatePath">The path of the template.</param>
+    /// <param name="promptInjectionScope">The action of the run.</param>
+    /// <returns>What filling each result file needs; null when the run writes the answers in place of the sample text.</returns>
+    private async Task<ResultTemplateFilling?> PrepareTemplateFillingAsync(string templatePath, PromptInjectionReportingScope promptInjectionScope)
+    {
+        if (!this.SettingsManager.ConfigurationData.DocumentTemplateFilling.IsEnabled)
+            return null;
+
+        var token = this.CancellationTokenSource?.Token ?? CancellationToken.None;
+        var source = this.ExportSourceOfResult();
+        DocumentTemplateFillingIssue issue;
+        try
+        {
+            issue = await this.TemplateFillingService.AnalyzeAheadAsync(templatePath, source, promptInjectionScope, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The run stops before its first document:
+            return null;
+        }
+
+        if (issue is DocumentTemplateFillingIssue.NONE)
+            return new ResultTemplateFilling(source, promptInjectionScope);
+
+        await this.MessageBus.SendWarning(new(AppIcons.DOCUMENT_TEMPLATE, DocumentExport.IssueMessageOf(issue, this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath))));
+        return null;
     }
 
     private void PrepareFileResults(string resolvedOutputDirectory, IReadOnlyList<string> files, Dictionary<string, BatchProcessingLogEntry> previousLog, Dictionary<string, string> previousResults)
@@ -120,7 +161,9 @@ public partial class AssistantBatchProcessing
     /// <summary>
     /// Processes all documents which are not restored from a previous run.
     /// </summary>
-    private async Task RunBatchAsync(string resolvedOutputDirectory)
+    /// <param name="resolvedOutputDirectory">The folder of the results.</param>
+    /// <param name="templateFilling">What filling the result files needs; null when they take the answers in place of the sample text of their template.</param>
+    private async Task RunBatchAsync(string resolvedOutputDirectory, ResultTemplateFilling? templateFilling)
     {
         this.isProcessingBatch = true;
         var stopwatch = Stopwatch.StartNew();
@@ -162,7 +205,7 @@ public partial class AssistantBatchProcessing
                 await this.CheckpointAssistantSession();
                 await this.RefreshAssistantUIAsync();
 
-                await this.ProcessOneFileAsync(fileResult, resolvedOutputDirectory, token);
+                await this.ProcessOneFileAsync(fileResult, resolvedOutputDirectory, templateFilling, token);
 
                 this.numProcessedFiles++;
                 await this.WriteAggregatedResultsAsync(resolvedOutputDirectory);
@@ -215,7 +258,7 @@ public partial class AssistantBatchProcessing
     /// All stages catch broadly on purpose: one outlier (a locked file, an
     /// unexpected AI answer, a write error) must never stop the entire batch run.
     /// </remarks>
-    private async Task ProcessOneFileAsync(BatchProcessingFileResult fileResult, string resolvedOutputDirectory, CancellationToken token)
+    private async Task ProcessOneFileAsync(BatchProcessingFileResult fileResult, string resolvedOutputDirectory, ResultTemplateFilling? templateFilling, CancellationToken token)
     {
         var input = await this.LoadInputContentAsync(fileResult, token);
         if (input is null)
@@ -277,12 +320,7 @@ public partial class AssistantBatchProcessing
                 var resultFilePath = Path.Join(resolvedOutputDirectory, this.CreateResultFileName(fileResult.FileName));
                 if (this.ResultFilesTemplatePath is { Length: > 0 } templatePath)
                 {
-                    //
-                    // Only Word templates serve a format so far, so the Word writer takes every template, as in
-                    // DocumentExport. The top heading level of the answer becomes the first heading level of the
-                    // template, read from the answer alone, without the notice that AI generated it:
-                    //
-                    if (!await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, MarkdownWordConverter.HeadingLevelsOf(aiAnswer), this.Logger, token))
+                    if (!await this.WriteIntoTemplateAsync(fileResult, templatePath, resultFilePath, resultText, aiAnswer, templateFilling, token))
                     {
                         this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("The template changed while the result file was written into it, e.g., because Word saved it."));
                         return;
@@ -319,11 +357,51 @@ public partial class AssistantBatchProcessing
             this.FinishFileResult(fileResult, BatchProcessingFileStatus.DONE, string.Empty);
     }
 
+    /// <summary>
+    /// Writes a result file into the template: filled through the AI task when the run prepared that, or else with the
+    /// answer in place of the sample text.
+    /// </summary>
+    /// <remarks>
+    /// Only Word templates serve a format so far, so the Word writer takes every template, as in DocumentExport. The
+    /// top heading level of the answer becomes the first heading level of the template, read from the answer alone,
+    /// without the notice that AI generated it. When the AI task cannot fill the template, the result file takes the
+    /// answer in place of the sample text, and the row of the file notes it.
+    /// </remarks>
+    /// <returns>Whether the file was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
+    private async Task<bool> WriteIntoTemplateAsync(BatchProcessingFileResult fileResult, string templatePath, string resultFilePath, string resultText, string aiAnswer, ResultTemplateFilling? templateFilling, CancellationToken token)
+    {
+        var headingLevels = MarkdownWordConverter.HeadingLevelsOf(aiAnswer);
+        if (templateFilling is not null)
+        {
+            var content = WordContent.Of(resultText);
+            var preparation = await this.TemplateFillingService.PrepareAsync(templatePath, content, templateFilling.Source, templateFilling.PromptInjectionScope, null, token);
+            if (preparation.Filling is { } filling)
+            {
+                var outcome = await WordDocumentFile.CreateAsync(templatePath, resultFilePath, content, filling, headingLevels, this.Logger, token);
+                if (outcome is not WordFillOutcome.FILLED and not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE)
+                    fileResult.Notice = this.NotFilledNotice;
+
+                return outcome is not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
+            }
+
+            this.Logger.LogWarning("The result file of '{FilePath}' does not fill the template: {Issue}", fileResult.FilePath, preparation.Issue);
+            fileResult.Notice = this.NotFilledNotice;
+        }
+
+        return await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, headingLevels, this.Logger, token);
+    }
+
+    private string NotFilledNotice => T("The AI did not fill the template, so the answer takes the place of its sample text. The log of AI Studio tells why.");
+
     private void FinishFileResult(BatchProcessingFileResult fileResult, BatchProcessingFileStatus status, string message, Exception? exception = null)
     {
         fileResult.Status = status;
         fileResult.Message = message;
         fileResult.ProcessedAt = DateTimeOffset.Now;
+
+        // A note on how a result file was written only fits a file which has one:
+        if (status is not BatchProcessingFileStatus.DONE)
+            fileResult.Notice = string.Empty;
 
         if (status is not BatchProcessingFileStatus.FAILED)
             return;
@@ -338,4 +416,11 @@ public partial class AssistantBatchProcessing
     {
         await this.CancelAssistantSessionAsync();
     }
+
+    /// <summary>
+    /// What filling the result files of a run through the AI task needs, once the template is analyzed.
+    /// </summary>
+    /// <param name="Source">Where the answers come from: this assistant, with what it demands, and its provider.</param>
+    /// <param name="PromptInjectionScope">The action of the run, which reports once what the filter removed.</param>
+    private sealed record ResultTemplateFilling(DocumentExportSource Source, PromptInjectionReportingScope PromptInjectionScope);
 }

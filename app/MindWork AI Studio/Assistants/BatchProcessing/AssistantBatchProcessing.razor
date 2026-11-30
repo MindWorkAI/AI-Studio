@@ -286,7 +286,15 @@ else
                         }
                     </td>
                     <td>@fileResult.RelativePath</td>
-                    <td>@fileResult.Message</td>
+                    <td>
+                        @fileResult.Message
+                        @if (!string.IsNullOrWhiteSpace(fileResult.Notice))
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block">
+                                @fileResult.Notice
+                            </MudText>
+                        }
+                    </td>
                 </tr>
             }
         </tbody>

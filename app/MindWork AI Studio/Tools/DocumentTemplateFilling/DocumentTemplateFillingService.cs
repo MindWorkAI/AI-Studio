@@ -40,6 +40,21 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
     };
 
     /// <summary>
+    /// Has a Word template analyzed ahead of several exports into it, e.g., those of a batch run, so that each of them
+    /// takes the stored analysis, and a template which cannot be analyzed costs nothing per export.
+    /// </summary>
+    /// <param name="templatePath">The path of the template.</param>
+    /// <param name="source">Where the content of the exports comes from.</param>
+    /// <param name="promptInjectionScope">The action of the exports, which reports what the filter removed from the template.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>Why the exports cannot fill the template; NONE when they can.</returns>
+    public async Task<DocumentTemplateFillingIssue> AnalyzeAheadAsync(string templatePath, DocumentExportSource source, PromptInjectionReportingScope promptInjectionScope, CancellationToken token)
+    {
+        var analysis = await structureService.AnalyzeAsync(templatePath, source.AuthorProviderId, promptInjectionScope, token);
+        return analysis.IsAnalyzed ? DocumentTemplateFillingIssue.NONE : IssueOf(analysis.Issue);
+    }
+
+    /// <summary>
     /// Works out what of the content goes where in a Word template.
     /// </summary>
     /// <param name="templatePath">The path of the template.</param>
