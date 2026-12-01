@@ -144,6 +144,20 @@ public static partial class WorkspaceBehaviour
     /// </remarks>
     private const string NEW_CHAT_MARKER_FILE = "newChat";
 
+    /// <summary>
+    /// How much of a message before a word of the search its passage shows at most, see SearchText.FindPassage.
+    /// </summary>
+    /// <remarks>
+    /// The tooltip of a chat in the list shows one passage for each word, so each stays short: about a
+    /// line and a half of the tooltip, enough to see the word in its place.
+    /// </remarks>
+    private const int PASSAGE_CHARACTERS_BEFORE = 20;
+
+    /// <summary>
+    /// How long the passage of a message gets at most, apart from its ellipses, see <see cref="PASSAGE_CHARACTERS_BEFORE"/>.
+    /// </summary>
+    private const int PASSAGE_MAXIMUM_LENGTH = 60;
+
     private static WorkspaceTreeChat ToPublicChat(WorkspaceChatCacheEntry chat) => new(chat.WorkspaceId, chat.ChatId, chat.ChatPath, chat.ChatName, chat.LastEditTime, chat.IsTemporary, chat.IsNewChat);
 
     /// <summary>
@@ -289,58 +303,62 @@ public static partial class WorkspaceBehaviour
     /// <remarks>
     /// The message not sent yet counts as one of the messages, the last one, as the chat shows it below
     /// the others: a new chat holds nothing else, and its name is just the beginning of that message.
-    /// The words may be spread over all of these. What shows where they are prefers the text of a
-    /// message, which tells the most, over the name of a file and the title of a source; of each kind
-    /// it comes from the first place, in the order the chat shows its messages.
+    /// The words may be spread over all of these, so every word gets a passage of its own, which shows
+    /// that the chat holds all of them: a passage around one word could show only that one, and other
+    /// words of the search inside words of its own, such as "is" in "this". A passage prefers the text
+    /// of a message, which tells the most, over the name of a file and the title of a source; of each
+    /// kind it comes from the first place, in the order the chat shows its messages.
     /// </remarks>
     /// <param name="thread">The thread to search.</param>
     /// <param name="terms">The words to look for.</param>
-    /// <param name="requireAll">Whether the thread has to hold all words, or one of them is enough.</param>
-    /// <returns>Where the thread holds the first word found, when it holds the words; otherwise null.</returns>
-    private static ChatSearchPassage? FindTermsInThread(ChatThread thread, IReadOnlyList<string> terms, bool requireAll)
+    /// <param name="requiredTerms">The words the thread has to hold, such as those the name of the chat lacks; none for a chat found by its name.</param>
+    /// <returns>Where the thread holds each word it holds, in the order of the words, when it holds the required ones; otherwise null.</returns>
+    private static IReadOnlyList<ChatSearchPassage>? FindTermsInThread(ChatThread thread, IReadOnlyList<string> terms, IReadOnlyCollection<string> requiredTerms)
     {
-        var matchedTerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        ChatSearchPassage? messagePassage = null;
-        ChatSearchPassage? filePassage = null;
-        ChatSearchPassage? sourcePassage = null;
+        var messagePassages = new Dictionary<string, ChatSearchPassage>(StringComparer.OrdinalIgnoreCase);
+        var filePassages = new Dictionary<string, ChatSearchPassage>(StringComparer.OrdinalIgnoreCase);
+        var sourcePassages = new Dictionary<string, ChatSearchPassage>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var block in thread.Blocks.OrderBy(block => block.Time))
         {
             if (block.HideFromUser || block.Content is not { } content)
                 continue;
 
-            if (content is ContentText { Text: { } text } && !string.IsNullOrWhiteSpace(text) && FindTerms(text) is { Count: > 0 } wordsInText)
-                messagePassage ??= new(ChatSearchPassageKind.MESSAGE, SearchText.FindPassage(text, wordsInText));
+            if (content is ContentText { Text: { } text } && !string.IsNullOrWhiteSpace(text))
+                FindTerms(text, messagePassages, term => new(ChatSearchPassageKind.MESSAGE, SearchText.FindPassage(text, [term], PASSAGE_CHARACTERS_BEFORE, PASSAGE_MAXIMUM_LENGTH), term));
 
             foreach (var file in content.FileAttachments ?? [])
-                if (FindTerms(file.FileName).Count > 0)
-                    filePassage ??= new(ChatSearchPassageKind.ATTACHED_FILE, file.FileName);
+                FindTerms(file.FileName, filePassages, term => new(ChatSearchPassageKind.ATTACHED_FILE, file.FileName, term));
 
             foreach (var source in content.Sources ?? [])
             {
                 var titleAndAddress = string.IsNullOrWhiteSpace(source.Title) ? source.URL : $"{source.Title} ({source.URL})";
-                if (FindTerms(titleAndAddress).Count > 0)
-                    sourcePassage ??= new(ChatSearchPassageKind.SOURCE, titleAndAddress);
+                FindTerms(titleAndAddress, sourcePassages, term => new(ChatSearchPassageKind.SOURCE, titleAndAddress, term));
             }
         }
 
         // The message the user has not sent yet, the last one, which shows below the others, in the composer:
         var unsentText = thread.Draft.Text;
-        if (!string.IsNullOrWhiteSpace(unsentText) && FindTerms(unsentText) is { Count: > 0 } wordsInUnsentText)
-            messagePassage ??= new(ChatSearchPassageKind.MESSAGE, SearchText.FindPassage(unsentText, wordsInUnsentText));
+        if (!string.IsNullOrWhiteSpace(unsentText))
+            FindTerms(unsentText, messagePassages, term => new(ChatSearchPassageKind.MESSAGE, SearchText.FindPassage(unsentText, [term], PASSAGE_CHARACTERS_BEFORE, PASSAGE_MAXIMUM_LENGTH), term));
 
         foreach (var file in thread.Draft.FileAttachments)
-            if (FindTerms(file.FileName).Count > 0)
-                filePassage ??= new(ChatSearchPassageKind.ATTACHED_FILE, file.FileName);
+            FindTerms(file.FileName, filePassages, term => new(ChatSearchPassageKind.ATTACHED_FILE, file.FileName, term));
 
-        var isFound = requireAll ? matchedTerms.Count == terms.Count : matchedTerms.Count > 0;
-        return isFound ? messagePassage ?? filePassage ?? sourcePassage : null;
+        var passages = new List<ChatSearchPassage>();
+        foreach (var term in terms)
+            if (messagePassages.TryGetValue(term, out var passage) || filePassages.TryGetValue(term, out passage) || sourcePassages.TryGetValue(term, out passage))
+                passages.Add(passage);
 
-        List<string> FindTerms(string place)
+        var isFound = requiredTerms.All(required => passages.Any(passage => string.Equals(passage.Term, required, StringComparison.OrdinalIgnoreCase)));
+        return isFound ? passages : null;
+
+        // Notes the first place of each kind for every word the given place holds:
+        void FindTerms(string place, Dictionary<string, ChatSearchPassage> passagesOfKind, Func<string, ChatSearchPassage> passageOf)
         {
-            var found = terms.Where(term => place.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
-            matchedTerms.UnionWith(found);
-            return found;
+            foreach (var term in terms)
+                if (!passagesOfKind.ContainsKey(term) && place.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    passagesOfKind[term] = passageOf(term);
         }
     }
 
@@ -352,7 +370,7 @@ public static partial class WorkspaceBehaviour
     }
 
     /// <inheritdoc cref="FindTermsInThread"/>
-    private static async Task<ChatSearchPassage?> FindTermsInThreadAsync(WorkspaceTreeChat chat, IReadOnlyList<string> terms, bool requireAll, CancellationToken token)
+    private static async Task<IReadOnlyList<ChatSearchPassage>?> FindTermsInThreadAsync(WorkspaceTreeChat chat, IReadOnlyList<string> terms, IReadOnlyCollection<string> requiredTerms, CancellationToken token)
     {
         var (acquired, semaphore) = await TryAcquireChatSemaphoreAsync(chat.WorkspaceId, chat.ChatId, nameof(FindTermsInThreadAsync));
         if (!acquired)
@@ -367,7 +385,7 @@ public static partial class WorkspaceBehaviour
             var chatData = await File.ReadAllTextAsync(threadPath, Encoding.UTF8, token);
             token.ThrowIfCancellationRequested();
             var thread = JsonSerializer.Deserialize<ChatThread>(chatData, JSON_OPTIONS);
-            return thread is null ? null : FindTermsInThread(thread, terms, requireAll);
+            return thread is null ? null : FindTermsInThread(thread, terms, requiredTerms);
         }
         catch (OperationCanceledException)
         {
@@ -389,7 +407,7 @@ public static partial class WorkspaceBehaviour
     /// messages, sent or not, the names of their attached files, and their sources.
     /// </summary>
     /// <remarks>
-    /// When the insides are searched, a chat found by its name gets a passage too, as soon as it holds
+    /// When the insides are searched, a chat found by its name gets passages too, as soon as it holds
     /// any of the words inside: the user sees that the words are in it as well.
     /// </remarks>
     /// <param name="chats">The chats to search.</param>
@@ -402,7 +420,7 @@ public static partial class WorkspaceBehaviour
         foreach (var chat in chats)
         {
             token.ThrowIfCancellationRequested();
-            if (await SearchChatAsync(chat, terms, includeThreadContents, (words, requireAll) => FindTermsInThreadAsync(chat, words, requireAll, token)) is { } result)
+            if (await SearchChatAsync(chat, terms, includeThreadContents, requiredTerms => FindTermsInThreadAsync(chat, terms, requiredTerms, token)) is { } result)
                 results.Add(result);
         }
 
@@ -424,7 +442,7 @@ public static partial class WorkspaceBehaviour
         var terms = SearchText.ParseTerms(searchText);
         return terms.Count == 0
             ? Task.FromResult<WorkspaceSearchResult?>(null)
-            : SearchChatAsync(chat, terms, includeThreadContents, (words, requireAll) => Task.FromResult(FindTermsInThread(thread, words, requireAll)));
+            : SearchChatAsync(chat, terms, includeThreadContents, requiredTerms => Task.FromResult(FindTermsInThread(thread, terms, requiredTerms)));
     }
 
     /// <summary>
@@ -434,17 +452,39 @@ public static partial class WorkspaceBehaviour
     /// <param name="chat">The chat, whose name counts.</param>
     /// <param name="terms">The words to find.</param>
     /// <param name="includeThreadContents">Whether to search the content as well.</param>
-    /// <param name="findInContent">Finds the given words in the content of the chat, all of them or any one, from wherever the chat is kept.</param>
-    private static async Task<WorkspaceSearchResult?> SearchChatAsync(WorkspaceTreeChat chat, IReadOnlyList<string> terms, bool includeThreadContents, Func<IReadOnlyList<string>, bool, Task<ChatSearchPassage?>> findInContent)
+    /// <param name="findInContent">Finds the words of the search in the content of the chat, from wherever the chat is kept, as long as the content holds the given required words.</param>
+    private static async Task<WorkspaceSearchResult?> SearchChatAsync(WorkspaceTreeChat chat, IReadOnlyList<string> terms, bool includeThreadContents, Func<IReadOnlyCollection<string>, Task<IReadOnlyList<ChatSearchPassage>?>> findInContent)
     {
         var missingTerms = SearchText.MissingTerms(chat.Name, terms);
         if (missingTerms.Count == 0)
-            return new WorkspaceSearchResult(chat, NameMatched: true, includeThreadContents ? await findInContent(terms, false) : null);
+            return new WorkspaceSearchResult(chat, NameMatched: true, includeThreadContents ? WithNameLines(await findInContent([]) ?? []) : []);
 
         if (!includeThreadContents)
             return null;
 
-        return await findInContent(missingTerms, true) is { } passage ? new WorkspaceSearchResult(chat, NameMatched: false, passage) : null;
+        return await findInContent(missingTerms) is { } passages ? new WorkspaceSearchResult(chat, NameMatched: false, WithNameLines(passages)) : null;
+
+        //
+        // Once the content holds a word, every word gets a passage, in the order of the search: a word
+        // which only the name holds shows the name, as it does for a chat whose name holds all words.
+        //
+        IReadOnlyList<ChatSearchPassage> WithNameLines(IReadOnlyList<ChatSearchPassage> contentPassages)
+        {
+            if (contentPassages.Count == 0)
+                return contentPassages;
+
+            var passages = new List<ChatSearchPassage>();
+            foreach (var term in terms)
+            {
+                var contentPassage = contentPassages.Where(passage => string.Equals(passage.Term, term, StringComparison.OrdinalIgnoreCase)).Cast<ChatSearchPassage?>().FirstOrDefault();
+                if (contentPassage is { } found)
+                    passages.Add(found);
+                else if (chat.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    passages.Add(new(ChatSearchPassageKind.NAME, chat.Name, term));
+            }
+
+            return passages;
+        }
     }
 
     private static async Task UpdateCacheAfterChatStored(Guid workspaceId, Guid chatId, string chatDirectory, string chatName, DateTimeOffset lastEditTime, bool isNewChat)

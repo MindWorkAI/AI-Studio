@@ -1,10 +1,9 @@
 namespace AIStudio.Components;
 
 /// <summary>
-/// The search of the chat page, which its field in the bar above the list and the chat, the list,
-/// the results at the top of the sidebar, and the find row of the open chat share: the text the user
-/// typed, how many results the list marks and which one is the current one, and whether the list still
-/// searches the messages of the chats.
+/// The search of the chat page, which its field in the bar above the list and the chat, the list, and
+/// the find row of the open chat share: the text the user typed, whether the list still searches the
+/// contents of the chats, and whether the list shows the open chat among its hits.
 /// </summary>
 /// <remarks>
 /// The chat page owns the search and hands it to all of them, which talk through it. A text passed
@@ -25,19 +24,10 @@ public sealed class WorkspaceSearch
     public bool IsSearchingContents { get; private set; }
 
     /// <summary>
-    /// How many results the list marks: workspaces found by their names, and chats.
+    /// Whether the list shows the open chat: always without a search, and during one only while the open
+    /// chat is a hit. The title of the chat leads into the list only while it does.
     /// </summary>
-    public int ResultCount { get; private set; }
-
-    /// <summary>
-    /// Which of the results is the current one, counted from 1, or 0 when there is none.
-    /// </summary>
-    public int CurrentResult { get; private set; }
-
-    /// <summary>
-    /// Why the search found the current result.
-    /// </summary>
-    public WorkspaceSearchReason CurrentReason { get; private set; } = WorkspaceSearchReason.NONE;
+    public bool IsOpenChatListed { get; private set; } = true;
 
     /// <summary>
     /// Tells the list that the text changed, which then searches anew.
@@ -50,27 +40,16 @@ public sealed class WorkspaceSearch
     public event Action? IsSearchingContentsChanged;
 
     /// <summary>
-    /// Tells the field how many results there are, which is the current one, and why it was found.
+    /// Tells the open chat that its title leads into the list or no longer does.
     /// </summary>
-    public event Action? ResultsChanged;
+    public event Action? IsOpenChatListedChanged;
 
     /// <summary>
-    /// Asks the list to step to the next result, with 1, or the previous one, with -1.
+    /// Asks the find row of the open chat to step to the next match, with 1, or the previous one, with -1.
     /// </summary>
-    public event Action<int>? StepRequested;
+    public event Action<int>? FindInChatRequested;
 
-    public void Step(int direction) => this.StepRequested?.Invoke(direction);
-
-    public void SetResults(int count, int current, WorkspaceSearchReason reason)
-    {
-        if (count == this.ResultCount && current == this.CurrentResult && reason == this.CurrentReason)
-            return;
-
-        this.ResultCount = count;
-        this.CurrentResult = current;
-        this.CurrentReason = reason;
-        this.ResultsChanged?.Invoke();
-    }
+    public void FindInChat(int direction) => this.FindInChatRequested?.Invoke(direction);
 
     public void SetText(string? text)
     {
@@ -89,5 +68,14 @@ public sealed class WorkspaceSearch
 
         this.IsSearchingContents = isSearching;
         this.IsSearchingContentsChanged?.Invoke();
+    }
+
+    public void SetOpenChatListed(bool isListed)
+    {
+        if (isListed == this.IsOpenChatListed)
+            return;
+
+        this.IsOpenChatListed = isListed;
+        this.IsOpenChatListedChanged?.Invoke();
     }
 }

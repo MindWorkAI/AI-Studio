@@ -116,6 +116,16 @@ public sealed class SearchTextTests
     }
 
     [Test]
+    public void APassageEndsWithAWholeWord()
+    {
+        var message = "The budget is fixed at forty thousand euros for now.";
+
+        var passage = SearchText.FindPassage(message, ["budget"], maximumLength: 25);
+
+        Assert.That(passage, Is.EqualTo("The budget is fixed at …"));
+    }
+
+    [Test]
     public void APassageShowsMarkdownAsTheUserReadsIt()
     {
         var message = "# Plan\n\nWe fixed the **budget**, see [the sheet](https://example.com/sheet).\n- `40k` first";

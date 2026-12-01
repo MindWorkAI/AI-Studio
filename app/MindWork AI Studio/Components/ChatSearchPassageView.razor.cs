@@ -3,13 +3,15 @@ using Microsoft.AspNetCore.Components;
 namespace AIStudio.Components;
 
 /// <summary>
-/// The passage of a chat in which the search found its words, with the words marked: the same in the
-/// tooltip of the chat in the workspace list and in the tooltip of the line below the search field.
+/// Where a chat holds the words of the search, in the tooltip of the chat in the workspace list: one line
+/// for each word, so that the user sees that the chat holds all of them, each with its word marked.
 /// </summary>
 /// <remarks>
-/// Only the passage itself, whether from a message, the name of an attached file, or a source: the
-/// name of the chat and where the words are show elsewhere already. The marks take the strong tint,
-/// since the soft one hardly shows on the dark background of a tooltip.
+/// Only the passages themselves, whether from a message, the name of an attached file, a source, or the
+/// name of the chat, for a word which only the name holds. Two words in the same place share one line,
+/// which marks both. A line marks only its own words, not other words of the search inside words of its own, such
+/// as "is" in "this". The marks take the strong tint, since the soft one hardly shows on the dark
+/// background of a tooltip. The text stays upright: a mark behind slanted letters looks misplaced.
 /// </remarks>
 public partial class ChatSearchPassageView : ComponentBase
 {
@@ -26,14 +28,15 @@ public partial class ChatSearchPassageView : ComponentBase
     public const string TOOLTIP_CONTENT_STYLE = "max-width: 18rem; text-align: start;";
 
     /// <summary>
-    /// Where in the chat the search found the words.
+    /// Where in the chat the search found the words, one passage for each word.
     /// </summary>
     [Parameter, EditorRequired]
-    public ChatSearchPassage Passage { get; set; }
+    public IReadOnlyList<ChatSearchPassage> Passages { get; set; } = [];
 
     /// <summary>
-    /// The words of the search, which the passage marks.
+    /// The lines of the tooltip: each place once, in the order of the words, with the words it shows.
     /// </summary>
-    [Parameter]
-    public IReadOnlyList<string> Terms { get; set; } = [];
+    private IEnumerable<(string Text, IReadOnlyList<string> Terms)> Lines => this.Passages
+        .GroupBy(passage => passage.Text, StringComparer.Ordinal)
+        .Select(group => (group.Key, (IReadOnlyList<string>)group.Select(passage => passage.Term).ToList()));
 }

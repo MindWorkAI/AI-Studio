@@ -14,18 +14,20 @@
 else
 {
     var neverSavedChat = this.GetNeverSavedChat();
-    var temporaryChatsShown = this.ChatsOfPlace(this.temporaryChats, Guid.Empty, neverSavedChat);
+    var workspacesShown = this.WorkspacesShown;
+    var temporaryChatsShown = this.TemporaryChatsShown(neverSavedChat);
     <div class="workspace-list" @ref="@this.listElement">
-        @* A search leaves every workspace and chat in its place and only marks what it found. While
-           workspaces are switched off, the list holds the disappearing chats only: *@
-        @if (this.areWorkspacesShown)
+        @* While the field holds words, the list shows only what the search found, and a section without
+           hits hides with its title. While workspaces are switched off, the list holds the disappearing
+           chats only: *@
+        @if (this.IsWorkspacesSectionShown)
         {
             <div class="workspace-section-start" @ref="@this.workspacesSectionStart"></div>
             @this.RenderSectionHeader(T("Workspaces"), this.IsWorkspacesSectionCollapsed, this.IsWorkspaceOfCurrentChatListed, this.ToggleWorkspacesSectionAsync, () => this.workspacesSectionStart, isSecond: false, isCollapsible: true, titleButtons: this.WorkspacesTitleButtons)
 
             @if (!this.IsWorkspacesSectionCollapsed)
             {
-                @if (this.workspaces.Count == 0)
+                @if (workspacesShown.Count == 0)
                 {
                     <MudButton Variant="Variant.Text" StartIcon="@AppIcons.ADD_WORKSPACE" Class="ml-2 mb-1" OnClick="@this.AddWorkspaceAsync">
                         @T("Add workspace")
@@ -34,7 +36,7 @@ else
                 else
                 {
                     <MudList T="string" Dense="@true" ReadOnly="@true">
-                        @foreach (var workspace in this.workspaces)
+                        @foreach (var workspace in workspacesShown)
                         {
                             @this.RenderWorkspace(workspace, neverSavedChat)
                         }
@@ -43,27 +45,38 @@ else
             }
         }
 
-        <div class="workspace-section-start" @ref="@this.temporaryChatsSectionStart"></div>
-        @* Chats outside of workspaces disappear only while the user chose to store them temporarily, so the section says what they are, not what happens to them: *@
-        @this.RenderSectionHeader(T("Chats"), this.IsTemporaryChatsSectionCollapsed, this.IsCurrentChatAmongTemporaryChats, this.ToggleTemporaryChatsSectionAsync, () => this.temporaryChatsSectionStart, isSecond: this.areWorkspacesShown, isCollapsible: this.areWorkspacesShown, titleButtons: this.NewChatOutsideWorkspacesButton)
-
-        @if (!this.IsTemporaryChatsSectionCollapsed)
+        @if (this.IsTemporaryChatsSectionShown)
         {
-            @if (temporaryChatsShown.Count == 0)
+            <div class="workspace-section-start" @ref="@this.temporaryChatsSectionStart"></div>
+            @* Chats outside of workspaces disappear only while the user chose to store them temporarily, so the section says what they are, not what happens to them: *@
+            @this.RenderSectionHeader(T("Chats"), this.IsTemporaryChatsSectionCollapsed, this.IsCurrentChatAmongTemporaryChats, this.ToggleTemporaryChatsSectionAsync, () => this.temporaryChatsSectionStart, isSecond: this.IsWorkspacesSectionShown, isCollapsible: this.areWorkspacesShown, titleButtons: this.NewChatOutsideWorkspacesButton)
+
+            @if (!this.IsTemporaryChatsSectionCollapsed)
             {
-                <MudText Typo="Typo.body1" Class="px-4 py-1 mud-text-secondary">
-                    @(this.areWorkspacesShown ? T("No chats outside of workspaces") : T("No chats yet"))
-                </MudText>
+                @if (temporaryChatsShown.Count == 0)
+                {
+                    <MudText Typo="Typo.body1" Class="px-4 py-1 mud-text-secondary">
+                        @(this.areWorkspacesShown ? T("No chats outside of workspaces") : T("No chats yet"))
+                    </MudText>
+                }
+                else
+                {
+                    <MudList T="string" Dense="@true" ReadOnly="@true">
+                        @foreach (var temporaryChat in temporaryChatsShown)
+                        {
+                            @this.RenderChat(temporaryChat, isNested: false, isNeverSaved: temporaryChat == neverSavedChat)
+                        }
+                    </MudList>
+                }
             }
-            else
-            {
-                <MudList T="string" Dense="@true" ReadOnly="@true">
-                    @foreach (var temporaryChat in temporaryChatsShown)
-                    {
-                        @this.RenderChat(temporaryChat, isNested: false, isNeverSaved: temporaryChat == neverSavedChat)
-                    }
-                </MudList>
-            }
+        }
+
+        @* A search which found nothing says so in one line, once it looked inside the chats as well: *@
+        @if (this.isShowingSearchResults && this.hasSearchedContents && !this.IsWorkspacesSectionShown && !this.IsTemporaryChatsSectionShown)
+        {
+            <MudText Typo="Typo.body1" Class="px-4 py-2 mud-text-secondary">
+                @T("No chats found")
+            </MudText>
         }
     </div>
 }
@@ -166,7 +179,7 @@ else
             <div class="d-flex align-center gap-2" style="min-width: 0; height: 24px;">
                 <MudIcon Icon="@folderIcon" Color="@(markColor ?? Color.Inherit)" Class="flex-shrink-0"/>
                 <MudText Typo="Typo.body1" Class="workspace-item-name flex-grow-1" Style="@NAME_STYLE">
-                    @this.RenderSearchText(workspace.Name, isResult: this.nameMatchedWorkspaceIds.Contains(workspace.WorkspaceId), isCurrent: this.currentSearchResultId == workspace.WorkspaceId)
+                    @this.RenderSearchText(workspace.Name, isResult: this.nameMatchedWorkspaceIds.Contains(workspace.WorkspaceId))
                 </MudText>
                 @if (this.isShowingSearchResults && !isExpanded && this.CountSearchResultsIn(workspace) is > 0 and var resultCount)
                 {
@@ -198,9 +211,20 @@ else
         {
             @if (workspace.ChatsLoaded)
             {
-                @foreach (var chat in this.ChatsOfPlace(workspace.Chats, workspace.WorkspaceId, neverSavedChat))
+                @foreach (var chat in this.ChatsShownIn(workspace, neverSavedChat))
                 {
                     @this.RenderChat(chat, isNested: true, isNeverSaved: chat == neverSavedChat)
+                }
+
+                @* During a search, a workspace with hits offers its other chats below them, see GetShowAllChatsLabel: *@
+                @if (this.GetShowAllChatsLabel(workspace, neverSavedChat) is { } showAllLabel)
+                {
+                    <button type="button" class="workspace-show-all" @onclick="@(() => this.ToggleShowAllChatsInSearch(workspace))">
+                        <span class="workspace-show-all-icon">
+                            <MudIcon Icon="@(this.searchShowAllWorkspaceIds.Contains(workspace.WorkspaceId) ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)" Size="Size.Small"/>
+                        </span>
+                        <span class="workspace-show-all-text">@showAllLabel</span>
+                    </button>
                 }
             }
             else if (this.loadingWorkspaceChatLists.Contains(workspace.WorkspaceId))
@@ -240,7 +264,7 @@ else
         }
         <MudListItem T="string" Class="@this.GetChatItemClasses(chat, isNested)" OnClick="@(() => this.OpenChatAsync(chat))">
             <div class="d-flex align-center gap-2" style="min-width: 0; height: 24px;">
-                @if (this.chatPassages.TryGetValue(chat.ChatId, out var passage))
+                @if (this.chatPassages.TryGetValue(chat.ChatId, out var passages))
                 {
                     @* A chat whose messages, attached files, or sources hold the words shows where under the pointer: *@
                     <MudTooltip Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT" Delay="@ChatSearchPassageView.TOOLTIP_DELAY" RootClass="d-flex align-center gap-2 flex-grow-1" RootStyle="min-width: 0;">
@@ -249,7 +273,7 @@ else
                         </ChildContent>
                         <TooltipContent>
                             <div style="@ChatSearchPassageView.TOOLTIP_CONTENT_STYLE">
-                                <ChatSearchPassageView Passage="@passage" Terms="@this.searchTerms"/>
+                                <ChatSearchPassageView Passages="@passages"/>
                             </div>
                         </TooltipContent>
                     </MudTooltip>
@@ -328,8 +352,8 @@ else
                 <MudIcon Icon="@(this.IsNewChat(chat) && !indicator.IsStatus ? AppIcons.NEW_CHAT_IN_LIST : indicator.Icon)" Color="@indicator.Color"/>
             }
         </span>
-        <MudText Typo="Typo.body1" Class="workspace-item-name flex-grow-1" Style="@NAME_STYLE">
-            @this.RenderSearchText(name, isResult: this.searchResultChatIds.Contains(chat.ChatId), isCurrent: this.currentSearchResultId == chat.ChatId)
+        <MudText Typo="Typo.body1" Class="@(this.IsShownBesideTheHits(chat) ? "workspace-item-name is-beside-the-hits flex-grow-1" : "workspace-item-name flex-grow-1")" Style="@NAME_STYLE">
+            @this.RenderSearchText(name, isResult: this.searchResultChatIds.Contains(chat.ChatId))
         </MudText>
     </text>;
 
@@ -343,5 +367,5 @@ else
     /// <param name="text">The name.</param>
     /// <param name="isResult">Whether the name belongs to a result of the search.</param>
     /// <param name="isCurrent">Whether it is the current result, whose words take the strong tint.</param>
-    private RenderFragment RenderSearchText(string text, bool isResult, bool isCurrent) => @<SearchHighlightedText Text="@text" Terms="@this.GetTermsToMark(isResult)" IsStrong="@isCurrent"/>;
+    private RenderFragment RenderSearchText(string text, bool isResult) => @<SearchHighlightedText Text="@text" Terms="@this.GetTermsToMark(isResult)"/>;
 }

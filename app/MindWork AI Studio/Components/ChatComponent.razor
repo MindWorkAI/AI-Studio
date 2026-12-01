@@ -75,7 +75,8 @@
             <ProviderSelection ProviderSettings="@this.Provider" ProviderSettingsChanged="@this.SelectProviderAsync" Disabled="@this.IsCurrentChatStreaming"/>
         </CascadingValue>
 
-        @if (this.Search is not null)
+        @* A new chat with nothing in it yet has nothing to find in, so its find row shows only once it holds something: *@
+        @if (this.Search is not null && (!this.IsNewChat || this.HasNewChatContent()))
         {
             <ChatFindBar Search="@this.Search" ChatId="@(this.ChatThread?.ChatId ?? Guid.Empty)" Messages="@(() => this.messagesElement)" UnsentMessageFieldId="@CHAT_INPUT_ID"/>
         }

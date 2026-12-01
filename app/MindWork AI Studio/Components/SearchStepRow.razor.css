@@ -1,11 +1,9 @@
 /*
  * A row in the yellow of the search, see app.css, so that it stands out as long as the search runs:
- * the faint yellow behind it and a bar of the full yellow on its left, as the current result in the
- * list of workspaces carries, with the rounding of the app's controls. What the caller puts below the
- * row may place a line of progress at its bottom edge, which is why it is positioned.
+ * the faint yellow behind it and a bar of the full yellow on its left, with the rounding of the app's
+ * controls.
  */
 .search-step-row {
-    position: relative;
     padding: 2px 4px 2px 10px;
     border-radius: var(--mud-default-borderradius);
     background-color: var(--chat-search-highlight-faint);

@@ -108,8 +108,9 @@ public static partial class SearchText
     /// </summary>
     /// <remarks>
     /// The passage starts a few words before the word, so that the word shows even where the line gets
-    /// cut at its end, as in a narrow sidebar. A word which lies in a part of the message that does not
-    /// show, such as the address of a link, leaves the passage at the beginning of the message.
+    /// cut at its end, as in a narrow sidebar. It starts and ends with whole words, as long as that keeps
+    /// the word in it. A word which lies in a part of the message that does not show, such as the address
+    /// of a link, leaves the passage at the beginning of the message.
     /// </remarks>
     /// <param name="markdown">The text of the message, in Markdown.</param>
     /// <param name="terms">The words to look for.</param>
@@ -118,11 +119,11 @@ public static partial class SearchText
     public static string FindPassage(string markdown, IReadOnlyList<string> terms, int charactersBefore = 30, int maximumLength = 160)
     {
         var text = ToPlainLine(markdown);
-        var firstMatch = terms
-            .Select(term => text.IndexOf(term, StringComparison.OrdinalIgnoreCase))
-            .Where(index => index >= 0)
-            .DefaultIfEmpty(0)
-            .Min();
+        var (firstMatch, firstMatchLength) = terms
+            .Select(term => (Index: text.IndexOf(term, StringComparison.OrdinalIgnoreCase), term.Length))
+            .Where(match => match.Index >= 0)
+            .DefaultIfEmpty((Index: 0, Length: 0))
+            .MinBy(match => match.Index);
 
         //
         // The passage starts with a whole word, unless the text before the match is a single long one:
@@ -136,6 +137,13 @@ public static partial class SearchText
         }
 
         var end = Math.Min(text.Length, start + maximumLength);
+        if (end < text.Length && text[end] != ' ')
+        {
+            var lastSpace = text.LastIndexOf(' ', end - 1, end - start);
+            if (lastSpace >= firstMatch + firstMatchLength)
+                end = lastSpace;
+        }
+
         var leading = start > 0 ? "… " : string.Empty;
         var trailing = end < text.Length ? " …" : string.Empty;
         return $"{leading}{text[start..end]}{trailing}";

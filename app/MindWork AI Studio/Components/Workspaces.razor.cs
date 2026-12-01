@@ -54,7 +54,7 @@ public partial class Workspaces : MSGComponentBase
 
     /// <summary>
     /// The search, whose field sits in the bar above the list and the chat. While it holds a text, the
-    /// list marks what it found, and its results show at the top of the sidebar, see WorkspaceSearchBar.
+    /// list shows only what it found, see <see cref="this.isShowingSearchResults"/>.
     /// </summary>
     [Parameter]
     public WorkspaceSearch? Search { get; set; }
@@ -134,10 +134,12 @@ public partial class Workspaces : MSGComponentBase
     /// Whether the list shows what a search found.
     /// </summary>
     /// <remarks>
-    /// The list keeps showing all workspaces and chats in their usual places, so that nothing jumps while
-    /// the user types. A search only marks what it found: the words in the names, and the icon of a chat
-    /// found in its messages. Differs from <see cref="this.HasSearchQuery"/> while the first step of a
-    /// search still runs: the list then keeps showing what it showed before.
+    /// The list then shows only the hits, as the lists of mail apps do: the chats found by their names or
+    /// contents, and the workspaces which hold them or whose own names hold the words, see
+    /// <see cref="this.WorkspacesShown"/>. Names mark the words, and a chat found inside shows the
+    /// magnifier. A section without hits hides with its title. Differs from
+    /// <see cref="this.HasSearchQuery"/> while the first step of a search still runs: the list then keeps
+    /// showing what it showed before.
     /// </remarks>
     private bool isShowingSearchResults;
 
@@ -161,13 +163,7 @@ public partial class Workspaces : MSGComponentBase
     /// For the chats which hold words of the search in their messages, sent or not, attached files, or sources, where
     /// they hold the first one, which shows when the pointer rests on the chat.
     /// </summary>
-    private readonly Dictionary<Guid, ChatSearchPassage> chatPassages = [];
-
-    /// <summary>
-    /// The chats which the search found by their own names, so that their messages, attached files, or
-    /// sources only hold the words as well, rather than being why the chat was found.
-    /// </summary>
-    private readonly HashSet<Guid> nameMatchedChatIds = [];
+    private readonly Dictionary<Guid, IReadOnlyList<ChatSearchPassage>> chatPassages = [];
 
     /// <summary>
     /// The workspaces the user expanded or collapsed while the list shows the results of a search. This
@@ -176,14 +172,21 @@ public partial class Workspaces : MSGComponentBase
     private readonly Dictionary<Guid, bool> searchExpandedWorkspaces = [];
 
     /// <summary>
-    /// The result of the search which the user stepped to, a workspace or a chat, or null.
+    /// The workspaces which show all of their chats during a search, after the user asked for them below
+    /// their hits, see <see cref="this.GetShowAllChatsLabel"/>. This lasts until the search ends.
     /// </summary>
-    private Guid? currentSearchResultId;
+    private readonly HashSet<Guid> searchShowAllWorkspaceIds = [];
 
     /// <summary>
-    /// Whether the list still has to scroll the current result of the search into view.
+    /// Whether the list still has to scroll to its top, since a search began to narrow it.
     /// </summary>
-    private bool isScrollToSearchResultPending;
+    private bool isScrollToListTopPending;
+
+    /// <summary>
+    /// Whether the search looked inside the chats as well, after their names. Only then may the list say
+    /// that it found nothing: a chat may still hold the words in its messages.
+    /// </summary>
+    private bool hasSearchedContents;
 
     private ElementReference listElement;
 
@@ -240,10 +243,7 @@ public partial class Workspaces : MSGComponentBase
     {
         this.MediaTranscriptionService.StateChanged += this.OnMediaImportStateChanged;
         if (this.Search is not null)
-        {
             this.Search.TextChanged += this.OnSearchTextChanged;
-            this.Search.StepRequested += this.OnSearchStepRequested;
-        }
 
         if (this.SaveState is not null)
             this.SaveState.Changed += this.OnSaveStateChanged;
@@ -263,6 +263,9 @@ public partial class Workspaces : MSGComponentBase
     protected override async Task OnParametersSetAsync()
     {
         await base.OnParametersSetAsync();
+
+        // Another open chat may or may not be among the hits of a search:
+        this.PublishWhetherOpenChatIsListed();
 
         var currentChat = this.CurrentChatThread is { } chat ? (chat.ChatId, chat.WorkspaceId) : default;
         if (currentChat == this.lastCurrentChat)
@@ -324,24 +327,16 @@ public partial class Workspaces : MSGComponentBase
         }
 
         //
-        // The current result of the search scrolls into view when it is out of sight, after the user
-        // stepped to it, or when the search found a new first one:
+        // A search which begins to narrow the list starts at its top, where its first hits are. The first
+        // section which shows scrolls into its usual place, as a click on its title does:
         //
-        if (this.isScrollToSearchResultPending && !this.isInitialLoading)
+        if (this.isScrollToListTopPending && !this.isInitialLoading)
         {
-            this.isScrollToSearchResultPending = false;
-            try
-            {
-                await this.JsRuntime.InvokeVoidAsync("scrollFirstMatchIntoView", this.listElement, ".is-search-current");
-            }
-            catch (JSDisconnectedException)
-            {
-                // Nobody is left to see the list.
-            }
-            catch (JSException ex)
-            {
-                this.Logger.LogWarning(ex, "Failed to scroll the current result of the search into view.");
-            }
+            this.isScrollToListTopPending = false;
+            if (this.IsWorkspacesSectionShown)
+                await this.TryRevealSectionAsync(this.workspacesSectionStart);
+            else if (this.IsTemporaryChatsSectionShown)
+                await this.TryRevealSectionAsync(this.temporaryChatsSectionStart);
         }
 
         //
@@ -453,26 +448,24 @@ public partial class Workspaces : MSGComponentBase
     }
 
     /// <summary>
-    /// Marks what a search found in the list, which keeps showing all workspaces and chats.
+    /// Shows what a search found: the list narrows to the hits, see <see cref="this.isShowingSearchResults"/>.
     /// </summary>
     /// <remarks>
-    /// The result the user stepped to stays the current one, as long as the search still finds it.
-    /// Otherwise, the first result becomes the current one, and the list scrolls to it when it is out
-    /// of sight; it opens no workspace for it, though, so that nothing moves while the user types. Then
-    /// the field learns how many results there are.
+    /// A search which begins scrolls the list to its top. The open chat learns whether the list shows it,
+    /// see WorkspaceSearch.IsOpenChatListed.
     /// </remarks>
     /// <param name="snapshot">What the search found in the stored chats.</param>
     /// <param name="chatsInMemory">What the search found in the chats the list knows from memory, which takes the place of what it found in their stored state, see SearchChatsInMemoryAsync.</param>
     /// <param name="terms">The words of the search.</param>
     private void ShowSearchResults(WorkspaceSearchSnapshot snapshot, IReadOnlyList<(Guid ChatId, WorkspaceSearchResult? Result)> chatsInMemory, IReadOnlyList<string> terms)
     {
+        this.isScrollToListTopPending |= !this.isShowingSearchResults;
         this.isShowingSearchResults = true;
         this.searchTerms = terms;
 
         this.nameMatchedWorkspaceIds.Clear();
         this.searchResultChatIds.Clear();
         this.chatPassages.Clear();
-        this.nameMatchedChatIds.Clear();
         foreach (var workspace in snapshot.Workspaces)
         {
             if (workspace.NameMatched)
@@ -492,14 +485,7 @@ public partial class Workspaces : MSGComponentBase
                 this.AddSearchResult(resultInMemory);
         }
 
-        var results = this.GetSearchResultsInOrder();
-        if (this.currentSearchResultId is not { } current || !results.Contains(current))
-        {
-            this.currentSearchResultId = results.Count > 0 ? results[0] : null;
-            this.isScrollToSearchResultPending = this.currentSearchResultId is not null;
-        }
-
-        this.PublishSearchResults(results);
+        this.PublishWhetherOpenChatIsListed();
     }
 
     /// <summary>
@@ -508,11 +494,8 @@ public partial class Workspaces : MSGComponentBase
     private void AddSearchResult(WorkspaceSearchResult result)
     {
         this.searchResultChatIds.Add(result.Chat.ChatId);
-        if (result.Passage is { } passage)
-            this.chatPassages[result.Chat.ChatId] = passage;
-
-        if (result.NameMatched)
-            this.nameMatchedChatIds.Add(result.Chat.ChatId);
+        if (result.Passages.Count > 0)
+            this.chatPassages[result.Chat.ChatId] = result.Passages;
     }
 
     /// <summary>
@@ -523,7 +506,6 @@ public partial class Workspaces : MSGComponentBase
     {
         this.searchResultChatIds.Remove(chatId);
         this.chatPassages.Remove(chatId);
-        this.nameMatchedChatIds.Remove(chatId);
     }
 
     /// <summary>
@@ -568,42 +550,142 @@ public partial class Workspaces : MSGComponentBase
     }
 
     /// <summary>
-    /// Takes the marks of a search from the list, which shows all workspaces and chats as before.
+    /// Ends the narrowing of a search: the list shows all workspaces and chats again, the workspaces
+    /// expanded and collapsed as before the search, and scrolls to the open chat.
     /// </summary>
     private void ClearSearchResults()
     {
+        this.isScrollToCurrentChatPending |= this.isShowingSearchResults;
         this.isShowingSearchResults = false;
         this.searchTerms = [];
         this.nameMatchedWorkspaceIds.Clear();
         this.searchResultChatIds.Clear();
         this.chatPassages.Clear();
-        this.nameMatchedChatIds.Clear();
         this.searchExpandedWorkspaces.Clear();
-        this.currentSearchResultId = null;
-        this.isScrollToSearchResultPending = false;
-        this.PublishSearchResults([]);
+        this.searchShowAllWorkspaceIds.Clear();
+        this.isScrollToListTopPending = false;
+        this.PublishWhetherOpenChatIsListed();
     }
 
     /// <summary>
-    /// The results of the search in the order the list shows them: each workspace found by its name,
-    /// followed by the chats of the workspace which count as results, and then the disappearing chats.
-    /// The chats of a place come as the list shows them, with those from memory, see ChatsOfPlace.
+    /// Whether the open chat is among the hits of the search.
     /// </summary>
-    private List<Guid> GetSearchResultsInOrder()
+    private bool IsOpenChatHit => this.CurrentChatThread is { } openChat && this.searchResultChatIds.Contains(openChat.ChatId);
+
+    /// <summary>
+    /// Whether the list shows the open chat, or the row which hides it: always without a search, and
+    /// during one only while the open chat is a hit, or lies in a workspace which shows all of its chats,
+    /// see <see cref="this.ShowsAllChatsInSearch"/>. Its workspace takes the mark of the open chat only then.
+    /// </summary>
+    private bool IsOpenChatListed => !this.isShowingSearchResults
+                                     || this.IsOpenChatHit
+                                     || this.workspaces.Any(workspace => workspace.WorkspaceId == this.CurrentChatThread?.WorkspaceId && this.ShowsAllChatsInSearch(workspace));
+
+    /// <summary>
+    /// Tells the open chat whether the list shows it, so that its title leads into the list only then.
+    /// </summary>
+    private void PublishWhetherOpenChatIsListed() => this.Search?.SetOpenChatListed(this.IsOpenChatListed);
+
+    /// <summary>
+    /// The workspaces the list shows: all of them, or during a search those which hold a hit, and those
+    /// whose own names hold the words.
+    /// </summary>
+    private IReadOnlyList<WorkspaceTreeWorkspace> WorkspacesShown => this.isShowingSearchResults
+        ? this.workspaces.Where(workspace => this.nameMatchedWorkspaceIds.Contains(workspace.WorkspaceId) || this.CountSearchResultsIn(workspace) > 0).ToList()
+        : this.workspaces;
+
+    /// <summary>
+    /// Whether the section of the workspaces shows: while workspaces are used, and during a search only
+    /// while it has something to show.
+    /// </summary>
+    private bool IsWorkspacesSectionShown => this.areWorkspacesShown && (!this.isShowingSearchResults || this.WorkspacesShown.Count > 0);
+
+    /// <summary>
+    /// The chats of a workspace which the list shows below it once it is expanded: all of them, or during a
+    /// search only the hits, unless the workspace shows all of its chats, see <see cref="this.ShowsAllChatsInSearch"/>.
+    /// </summary>
+    /// <param name="workspace">The workspace.</param>
+    /// <param name="neverSavedChat">The open chat which was never saved, see <see cref="this.GetNeverSavedChat"/>.</param>
+    private IReadOnlyList<WorkspaceTreeChat> ChatsShownIn(WorkspaceTreeWorkspace workspace, WorkspaceTreeChat? neverSavedChat)
     {
-        var neverSavedChat = this.GetNeverSavedChat();
-        var results = new List<Guid>();
-        foreach (var workspace in this.workspaces)
-        {
-            if (this.nameMatchedWorkspaceIds.Contains(workspace.WorkspaceId))
-                results.Add(workspace.WorkspaceId);
-
-            results.AddRange(this.ChatsOfPlace(workspace.Chats, workspace.WorkspaceId, neverSavedChat).Where(chat => this.searchResultChatIds.Contains(chat.ChatId)).Select(chat => chat.ChatId));
-        }
-
-        results.AddRange(this.ChatsOfPlace(this.temporaryChats, Guid.Empty, neverSavedChat).Where(chat => this.searchResultChatIds.Contains(chat.ChatId)).Select(chat => chat.ChatId));
-        return results;
+        var chats = this.ChatsOfPlace(workspace.Chats, workspace.WorkspaceId, neverSavedChat);
+        return this.isShowingSearchResults && !this.ShowsAllChatsInSearch(workspace) ? this.OnlyHits(chats) : chats;
     }
+
+    /// <summary>
+    /// Whether a workspace shows all of its chats during a search: once the user asked for them below its
+    /// hits, see <see cref="this.GetShowAllChatsLabel"/>, and a workspace found only by its own name, which
+    /// holds no hit and shows all of its chats rather than nothing, since the user may look for a chat in it.
+    /// </summary>
+    private bool ShowsAllChatsInSearch(WorkspaceTreeWorkspace workspace) => this.searchShowAllWorkspaceIds.Contains(workspace.WorkspaceId)
+                                                                           || (this.nameMatchedWorkspaceIds.Contains(workspace.WorkspaceId) && this.CountSearchResultsIn(workspace) == 0);
+
+    /// <summary>
+    /// The line below the hits of an expanded workspace during a search, which shows the other chats of
+    /// the workspace as well, or hides them again: "Show all chats" or "Show only hits". Null when the
+    /// workspace needs none: without a search, without hits, or when every chat of it is a hit. It names no
+    /// number: most chats of a workspace may be hits already, and a large number would promise more than
+    /// the click adds.
+    /// </summary>
+    /// <remarks>
+    /// So a user who searched for a workspace by its name sees all of its chats with one click, without
+    /// losing the search. The hits keep their marks, and the other chats show in the secondary color, see
+    /// <see cref="this.IsShownBesideTheHits"/>.
+    /// </remarks>
+    /// <param name="workspace">The workspace.</param>
+    /// <param name="neverSavedChat">The open chat which was never saved, see <see cref="this.GetNeverSavedChat"/>.</param>
+    private string? GetShowAllChatsLabel(WorkspaceTreeWorkspace workspace, WorkspaceTreeChat? neverSavedChat)
+    {
+        if (!this.isShowingSearchResults)
+            return null;
+
+        var chats = this.ChatsOfPlace(workspace.Chats, workspace.WorkspaceId, neverSavedChat);
+        var hits = this.OnlyHits(chats).Count;
+        if (hits == 0 || hits == chats.Count)
+            return null;
+
+        return this.searchShowAllWorkspaceIds.Contains(workspace.WorkspaceId) ? T("Show only hits") : T("Show all chats");
+    }
+
+    /// <summary>
+    /// Shows all chats of a workspace during a search, or only its hits again.
+    /// </summary>
+    private void ToggleShowAllChatsInSearch(WorkspaceTreeWorkspace workspace)
+    {
+        if (!this.searchShowAllWorkspaceIds.Remove(workspace.WorkspaceId))
+            this.searchShowAllWorkspaceIds.Add(workspace.WorkspaceId);
+
+        // The open chat may be among the chats which show now, or hide again:
+        this.PublishWhetherOpenChatIsListed();
+    }
+
+    /// <summary>
+    /// Whether a chat shows during a search only since its workspace shows all of its chats, see
+    /// <see cref="this.GetShowAllChatsLabel"/>: its name takes the secondary color, so that the hits still
+    /// stand out. The open chat keeps the color of the text, since its row carries its own mark.
+    /// </summary>
+    private bool IsShownBesideTheHits(WorkspaceTreeChat chat) => this.isShowingSearchResults
+                                                                 && this.searchShowAllWorkspaceIds.Contains(chat.WorkspaceId)
+                                                                 && !this.searchResultChatIds.Contains(chat.ChatId)
+                                                                 && !this.IsCurrentChat(chat);
+
+    /// <summary>
+    /// The chats outside of workspaces which the list shows: all of them, or during a search only the hits.
+    /// </summary>
+    /// <param name="neverSavedChat">The open chat which was never saved, see <see cref="this.GetNeverSavedChat"/>.</param>
+    private IReadOnlyList<WorkspaceTreeChat> TemporaryChatsShown(WorkspaceTreeChat? neverSavedChat)
+    {
+        var chats = this.ChatsOfPlace(this.temporaryChats, Guid.Empty, neverSavedChat);
+        return this.isShowingSearchResults ? this.OnlyHits(chats) : chats;
+    }
+
+    /// <summary>
+    /// Whether the section of the chats outside of workspaces shows: always, and during a search only
+    /// while it holds a hit.
+    /// </summary>
+    private bool IsTemporaryChatsSectionShown => !this.isShowingSearchResults || this.TemporaryChatsShown(this.GetNeverSavedChat()).Count > 0;
+
+    private IReadOnlyList<WorkspaceTreeChat> OnlyHits(IReadOnlyList<WorkspaceTreeChat> chats) => chats.Where(chat => this.searchResultChatIds.Contains(chat.ChatId)).ToList();
 
     /// <summary>
     /// The words a text of the list marks: the words of the search, but only for a result.
@@ -616,91 +698,10 @@ public partial class Workspaces : MSGComponentBase
     private int CountSearchResultsIn(WorkspaceTreeWorkspace workspace) => this.ChatsOfPlace(workspace.Chats, workspace.WorkspaceId, this.GetNeverSavedChat()).Count(chat => this.searchResultChatIds.Contains(chat.ChatId));
 
     /// <summary>
-    /// Tells the field how many results the search has, which of them is the current one, and why the
-    /// search found it.
-    /// </summary>
-    private void PublishSearchResults(List<Guid> results)
-    {
-        var position = this.currentSearchResultId is { } current ? results.IndexOf(current) + 1 : 0;
-        this.Search?.SetResults(results.Count, position, this.GetCurrentSearchReason());
-    }
-
-    /// <summary>
-    /// Why the search found the current result, see <see cref="WorkspaceSearchReasonKind"/>.
-    /// </summary>
-    private WorkspaceSearchReason GetCurrentSearchReason()
-    {
-        if (this.currentSearchResultId is not { } current)
-            return WorkspaceSearchReason.NONE;
-
-        if (this.nameMatchedWorkspaceIds.Contains(current))
-            return new(WorkspaceSearchReasonKind.NAME);
-
-        if (this.chatPassages.TryGetValue(current, out var passage))
-            return new(this.nameMatchedChatIds.Contains(current) ? WorkspaceSearchReasonKind.NAME_AND_CONTENT : WorkspaceSearchReasonKind.CONTENT, passage);
-
-        return new(WorkspaceSearchReasonKind.NAME);
-    }
-
-    /// <summary>
-    /// Steps to the next or the previous result of the search, after the last one to the first again.
-    /// </summary>
-    /// <param name="direction">1 for the next result, -1 for the previous one.</param>
-    private async Task StepToSearchResultAsync(int direction)
-    {
-        var results = this.GetSearchResultsInOrder();
-        if (results.Count == 0)
-            return;
-
-        var index = this.currentSearchResultId is { } current ? results.IndexOf(current) : -1;
-        index = index < 0
-            ? direction > 0 ? 0 : results.Count - 1
-            : (index + direction + results.Count) % results.Count;
-
-        this.currentSearchResultId = results[index];
-        this.isScrollToSearchResultPending = true;
-        this.ShowCurrentSearchResultInItsWorkspace();
-        this.PublishSearchResults(results);
-        await this.SafeStateHasChanged();
-    }
-
-    /// <summary>
-    /// Expands the workspace of the current result, when the result is a chat in a collapsed workspace.
-    /// </summary>
-    private void ShowCurrentSearchResultInItsWorkspace()
-    {
-        if (this.currentSearchResultId is not { } current)
-            return;
-
-        foreach (var workspace in this.workspaces)
-            if (workspace.Chats.Any(chat => chat.ChatId == current) && !this.IsWorkspaceExpanded(workspace.WorkspaceId))
-                this.searchExpandedWorkspaces[workspace.WorkspaceId] = true;
-    }
-
-    /// <summary>
-    /// Makes the given chat or workspace the current result of the search, when it is one: the user
-    /// clicked it, so the counter shows its number, and the arrows go on from there. The list does not
-    /// scroll, since the result is where the user just clicked.
-    /// </summary>
-    private void SelectSearchResult(Guid id)
-    {
-        if (!this.isShowingSearchResults || this.currentSearchResultId == id)
-            return;
-
-        var results = this.GetSearchResultsInOrder();
-        if (!results.Contains(id))
-            return;
-
-        this.currentSearchResultId = id;
-        this.PublishSearchResults(results);
-    }
-
-    /// <summary>
-    /// Opens a chat the user clicked in the list, which becomes the current result of a search when it is one.
+    /// Opens a chat the user clicked in the list.
     /// </summary>
     private async Task OpenChatAsync(WorkspaceTreeChat chat)
     {
-        this.SelectSearchResult(chat.ChatId);
         if (this.FindChatInMemory(chat) is { } chatInMemory)
         {
             await this.OpenChatInMemoryAsync(chatInMemory);
@@ -745,8 +746,6 @@ public partial class Workspaces : MSGComponentBase
         var dialogResult = await dialogReference.Result;
         return dialogResult is { Canceled: false };
     }
-
-    private void OnSearchStepRequested(int direction) => this.InvokeAsync(() => this.StepToSearchResultAsync(direction)).Observe($"{nameof(Workspaces)}: stepping to a result of the search");
 
     private bool IsWorkspacesSectionCollapsed => !this.isShowingSearchResults && this.SettingsManager.ConfigurationData.Workspace.IsWorkspacesSectionCollapsed;
 
@@ -928,17 +927,20 @@ public partial class Workspaces : MSGComponentBase
     /// Whether the chats of the given workspace are shown.
     /// </summary>
     /// <remarks>
-    /// A search leaves every workspace as the user left it, so that nothing moves while they type; a
-    /// collapsed one tells how many results it holds. A workspace opens only when the user steps to a
-    /// result inside it. Whatever the user expands or collapses during the search counts from then on,
-    /// until the search ends, and leaves the state of the whole list alone.
+    /// During a search, a workspace which holds hits shows them, while one found only by its own name
+    /// stays collapsed and shows all of its chats once the user opens it; a collapsed one tells how many
+    /// hits it holds. Whatever the user expands or collapses during the search counts from then on, until
+    /// the search ends, and leaves the state of the whole list alone.
     /// </remarks>
     private bool IsWorkspaceExpanded(Guid workspaceId)
     {
-        if (this.isShowingSearchResults && this.searchExpandedWorkspaces.TryGetValue(workspaceId, out var isExpanded))
+        if (!this.isShowingSearchResults)
+            return this.expandedWorkspaceIds.Contains(workspaceId);
+
+        if (this.searchExpandedWorkspaces.TryGetValue(workspaceId, out var isExpanded))
             return isExpanded;
 
-        return this.expandedWorkspaceIds.Contains(workspaceId);
+        return this.workspaces.Any(workspace => workspace.WorkspaceId == workspaceId && this.CountSearchResultsIn(workspace) > 0);
     }
 
     /// <summary>
@@ -949,7 +951,6 @@ public partial class Workspaces : MSGComponentBase
         // The results of a search hold the chats of their workspaces already:
         if (this.isShowingSearchResults)
         {
-            this.SelectSearchResult(workspace.WorkspaceId);
             this.searchExpandedWorkspaces[workspace.WorkspaceId] = !this.IsWorkspaceExpanded(workspace.WorkspaceId);
             return;
         }
@@ -1008,7 +1009,7 @@ public partial class Workspaces : MSGComponentBase
     /// </summary>
     private bool IsCurrentChatMarked()
     {
-        if (this.CurrentChatThread is not { } openChat)
+        if (this.CurrentChatThread is not { } openChat || !this.IsOpenChatListed)
             return false;
 
         if (openChat.WorkspaceId == Guid.Empty)
@@ -1038,14 +1039,11 @@ public partial class Workspaces : MSGComponentBase
     private string GetWorkspaceItemClasses(WorkspaceTreeWorkspace workspace, bool isExpanded)
     {
         var classes = CLICKABLE_ITEM_CLASSES;
-        if (this.IsWorkspaceOfCurrentChat(workspace.WorkspaceId))
+        if (this.IsWorkspaceOfCurrentChat(workspace.WorkspaceId) && this.IsOpenChatListed)
             classes += isExpanded ? $" {WORKSPACE_OF_CURRENT_CHAT_CLASS} mud-primary-text" : $" {WORKSPACE_OF_CURRENT_CHAT_CLASS} {CURRENT_ITEM_CLASSES}";
 
         if (this.itemIdWithOpenMenu == workspace.WorkspaceId)
             classes += " is-menu-open";
-
-        if (this.currentSearchResultId == workspace.WorkspaceId)
-            classes += " is-search-current";
 
         return classes;
     }
@@ -1068,9 +1066,6 @@ public partial class Workspaces : MSGComponentBase
 
         if (this.itemIdWithOpenMenu == chat.ChatId)
             classes += " is-menu-open";
-
-        if (this.currentSearchResultId == chat.ChatId)
-            classes += " is-search-current";
 
         return classes;
     }
@@ -1411,14 +1406,14 @@ public partial class Workspaces : MSGComponentBase
     }
 
     /// <summary>
-    /// Searches the chats for the text of the search, in two steps, and marks what it found.
+    /// Searches the chats for the text of the search, in two steps, and shows what it found.
     /// </summary>
     /// <remarks>
     /// The names come first, right away and with every key the user types, since they are in memory.
     /// The messages of the chats have to be read from the disk, so their search waits until the user
     /// paused typing and runs in the background, while the field shows a progress line; a key typed
-    /// meanwhile cancels it. The list itself stays as it is, see <see cref="this.isShowingSearchResults"/>.
-    /// An empty text takes the marks away again.
+    /// meanwhile cancels it. The list narrows to the hits, see <see cref="this.isShowingSearchResults"/>.
+    /// An empty text brings the whole list back.
     /// </remarks>
     /// <param name="isTyping">Whether the user changed the text, rather than the list changing under
     /// the search. Only typing waits for a pause before the contents are searched.</param>
@@ -1435,6 +1430,7 @@ public partial class Workspaces : MSGComponentBase
 
         var text = search.Text;
         var terms = SearchText.ParseTerms(text);
+        this.hasSearchedContents = false;
         this.searchCancellationTokenSource = new CancellationTokenSource();
         var token = this.searchCancellationTokenSource.Token;
         var revision = ++this.searchRevision;
@@ -1470,6 +1466,7 @@ public partial class Workspaces : MSGComponentBase
                 return;
 
             this.ShowSearchResults(allMatches, await this.SearchChatsInMemoryAsync(text, includeThreadContents: true), terms);
+            this.hasSearchedContents = true;
         }
         catch (OperationCanceledException)
         {
@@ -1479,7 +1476,10 @@ public partial class Workspaces : MSGComponentBase
         {
             this.Logger.LogWarning(ex, "Failed while searching workspace chats.");
             if (!IsOutdated())
+            {
                 this.ShowSearchResults(new([], []), [], terms);
+                this.hasSearchedContents = true;
+            }
         }
         finally
         {
@@ -1982,7 +1982,9 @@ public partial class Workspaces : MSGComponentBase
         if (this.Search is not null)
         {
             this.Search.TextChanged -= this.OnSearchTextChanged;
-            this.Search.StepRequested -= this.OnSearchStepRequested;
+
+            // Without the list, nothing narrows it, so the title of the chat leads into it again:
+            this.Search.SetOpenChatListed(true);
         }
 
         if (this.SaveState is not null)

@@ -4,8 +4,8 @@ namespace AIStudio.Components;
 
 /// <summary>
 /// Finds the words of the chat search in the open chat: it marks every match in the messages, counts
-/// them together with those in the message being written, and steps from one to the next, in the row
-/// the list of workspaces shows its results in as well, see SearchStepRow.
+/// them together with those in the message being written, and steps from one to the next, with its
+/// arrows or with Enter in the field of the search, see SearchStepRow.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -83,7 +83,10 @@ public partial class ChatFindBar : MSGComponentBase
     protected override async Task OnInitializedAsync()
     {
         if (this.Search is not null)
+        {
             this.Search.TextChanged += this.OnSearchTextChanged;
+            this.Search.FindInChatRequested += this.OnFindInChatRequested;
+        }
 
         await base.OnInitializedAsync();
     }
@@ -130,6 +133,19 @@ public partial class ChatFindBar : MSGComponentBase
     private ElementReference? MessagesElement => this.Messages?.Invoke() is { Id: not null } messages ? messages : null;
 
     private void OnSearchTextChanged() => this.InvokeAsync(this.StateHasChanged).Observe($"{nameof(ChatFindBar)}: following the search");
+
+    /// <summary>
+    /// Steps to a match, once the user pressed Enter in the field of the search. A row which does not show,
+    /// such as while there is no search or the chat holds no match, does nothing.
+    /// </summary>
+    /// <param name="direction">1 for the next match, -1 for the previous one.</param>
+    private void OnFindInChatRequested(int direction)
+    {
+        if (!this.IsSearching || this.matchCount == 0)
+            return;
+
+        this.InvokeAsync(() => this.StepAsync(direction)).Observe($"{nameof(ChatFindBar)}: stepping to a match");
+    }
 
     /// <summary>
     /// Marks the words of the search in the messages, or takes the marks away when the search ended.
@@ -232,7 +248,10 @@ public partial class ChatFindBar : MSGComponentBase
     protected override void DisposeResources()
     {
         if (this.Search is not null)
+        {
             this.Search.TextChanged -= this.OnSearchTextChanged;
+            this.Search.FindInChatRequested -= this.OnFindInChatRequested;
+        }
 
         if (this.MessagesElement is { } messages)
             this.ClearAsync(messages).Observe($"{nameof(ChatFindBar)}: taking the marks away");

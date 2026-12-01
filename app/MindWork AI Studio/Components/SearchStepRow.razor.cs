@@ -3,15 +3,10 @@ using Microsoft.AspNetCore.Components;
 namespace AIStudio.Components;
 
 /// <summary>
-/// A row in the yellow of the search, which tells how far the user got through what the search found,
-/// and steps from one to the next with its arrows: in the open chat, see ChatFindBar, and in the list
-/// of workspaces, see WorkspaceSearchBar.
+/// A row in the yellow of the search, which tells how far the user got through what the search found
+/// in the open chat, and steps from one match to the next with its arrows, see ChatFindBar. The list
+/// of workspaces has none: it shows only what the search found.
 /// </summary>
-/// <remarks>
-/// Both look alike on purpose, since both do the same: they count what the search found, and step
-/// through it. What belongs to the count, such as why the list found its current result, goes into
-/// ChildContent, below the row and inside its yellow.
-/// </remarks>
 public partial class SearchStepRow : MSGComponentBase
 {
     /// <summary>
@@ -45,22 +40,10 @@ public partial class SearchStepRow : MSGComponentBase
     public EventCallback<int> StepRequested { get; set; }
 
     /// <summary>
-    /// What shows below the row, inside its yellow.
-    /// </summary>
-    [Parameter]
-    public RenderFragment? ChildContent { get; set; }
-
-    /// <summary>
     /// Classes for the outside of the row, such as its margins.
     /// </summary>
     [Parameter]
     public string? Class { get; set; }
-
-    /// <summary>
-    /// Styles for the outside of the row, such as margins which no class of MudBlazor gives.
-    /// </summary>
-    [Parameter]
-    public string? Style { get; set; }
 
     private string Classes => string.IsNullOrWhiteSpace(this.Class) ? "search-step-row" : $"search-step-row {this.Class}";
 }

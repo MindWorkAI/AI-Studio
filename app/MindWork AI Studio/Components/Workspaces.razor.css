@@ -107,6 +107,55 @@
 }
 
 /*
+ * During a search, a workspace which shows all of its chats shows those which are no hits in the
+ * secondary color, so that the hits still stand out among them.
+ */
+.workspace-list ::deep .workspace-item-name.is-beside-the-hits {
+    color: var(--mud-palette-text-secondary);
+}
+
+/*
+ * The quiet line below the hits of a workspace during a search, which shows its other chats as well or
+ * hides them again: its arrow stands in the slot of the chats' icons, its text where their names start,
+ * one size smaller and in the secondary color. Under the pointer, its words are underlined, as a link's.
+ */
+.workspace-show-all {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 32px;
+    padding: 0 16px 0 40px;
+    border: 0;
+    background: none;
+    color: var(--mud-palette-text-secondary);
+    font: inherit;
+    font-size: var(--mud-typography-body2-size);
+    text-align: start;
+    cursor: pointer;
+}
+
+/* The arrow sits in a slot as wide as the icons of the chats above, as small as the text beside it. */
+.workspace-show-all-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+}
+
+.workspace-show-all-icon ::deep .mud-icon-root {
+    font-size: 1rem;
+    width: 1rem;
+    height: 1rem;
+}
+
+.workspace-show-all:hover .workspace-show-all-text,
+.workspace-show-all:focus-visible .workspace-show-all-text {
+    text-decoration: underline;
+}
+
+/*
  * Whatever shows the state of a chat sits in a slot as large as the icon of a folder, so that the names
  * of chats and workspaces line up. The fixed size keeps a name in its place while the icon in front of
  * it changes. The states of a chat take the variants of one bubble, see AppIcons.CHAT_IN_LIST.
@@ -147,18 +196,6 @@
 }
 
 /*
- * The words of a search look as SearchHighlightedText draws them, in the strong tint for the result
- * the user stepped to. That result also carries a bar on its left and the faint yellow behind its row,
- * as the row which finds in the open chat does, since a chat found inside has no words in its name.
- * When the result is the open chat, the yellow takes the place of the open chat's tint: while the user
- * steps through the results, the result counts. That is why this rule comes after the one above.
- */
-.workspace-list ::deep .mud-list-item.is-search-current {
-    background-color: var(--chat-search-highlight-faint);
-    box-shadow: inset 3px 0 0 var(--chat-search-highlight-strong);
-}
-
-/*
  * How many results a collapsed workspace hides, in the tint of the chat search, see app.css. It makes
  * room for the buttons of its row while they show.
  */
@@ -195,9 +232,8 @@
  * A clicked list item keeps the focus, and MudBlazor gives a focused item the background of a hovered
  * one until the user clicks elsewhere. That background is meant for the keyboard. A click on a
  * workspace would otherwise leave its row looking hovered, so only focus from the keyboard keeps it.
- * The current result of a search keeps its yellow, see above.
  */
-.workspace-list ::deep .mud-list-item-clickable:focus:not(:focus-visible):not(:hover):not(.mud-selected-item):not(.is-search-current) {
+.workspace-list ::deep .mud-list-item-clickable:focus:not(:focus-visible):not(:hover):not(.mud-selected-item) {
     background-color: transparent;
 }
 

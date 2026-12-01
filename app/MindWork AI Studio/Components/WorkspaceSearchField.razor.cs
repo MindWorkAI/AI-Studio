@@ -8,11 +8,12 @@ namespace AIStudio.Components;
 /// </summary>
 /// <remarks>
 /// It hands what the user types to the list and to the open chat through the search. While the list
-/// shows beside the chat, the search covers both: the list counts and marks its results, see
-/// WorkspaceSearchBar, and the open chat its matches, see ChatFindBar. While the list is hidden, or
-/// there is none, the search covers the open chat only. Enter does nothing here on purpose: the
-/// composer of the chat sends a prompt with Enter, and a habit carried over from the field must never
-/// send a half-written one. The clear button of the field and Escape take back the text.
+/// shows beside the chat, the search covers both: the list shows only what it found, see Workspaces,
+/// and the open chat counts and marks its matches, see ChatFindBar. While the list is hidden, or there
+/// is none, the search covers the open chat only. Enter steps to the next match in the open chat, and
+/// Shift+Enter to the previous one, as the find of a browser does; it never sends anything. The clear
+/// button of the field and Escape take back the text. While the list searches inside the chats, a thin
+/// line at the bottom of the field shows it.
 /// </remarks>
 public partial class WorkspaceSearchField : MSGComponentBase
 {
@@ -33,19 +34,49 @@ public partial class WorkspaceSearchField : MSGComponentBase
     private string FieldClasses => string.IsNullOrEmpty(this.Search.Text) ? "search-field" : "search-field has-search";
 
     /// <summary>
-    /// What the search covers, which also tells what the content of a chat is, as the results of the list
-    /// name it: its messages, the one being written included, the names of its attached files, and its sources.
+    /// What the search covers, which also tells what the content of a chat is: its messages, the one being
+    /// written included, the names of its attached files, and its sources.
     /// </summary>
     private string CoverageText => this.IsListSearched
         ? T("Searches the names of chats and workspaces, and the content of the chats")
         : T("Searches the content of the open chat");
 
+    #region Overrides of ComponentBase
+
+    protected override async Task OnInitializedAsync()
+    {
+        this.Search.IsSearchingContentsChanged += this.OnIsSearchingContentsChanged;
+        await base.OnInitializedAsync();
+    }
+
+    #endregion
+
     private void TextChanged(string? text) => this.Search.SetText(text);
 
     private void KeyDown(KeyboardEventArgs args)
     {
-        // Escape takes back what the user typed, as the clear button of the field does:
-        if (args.Key is "Escape")
-            this.Search.SetText(string.Empty);
+        switch (args.Key)
+        {
+            // Escape takes back what the user typed, as the clear button of the field does:
+            case "Escape":
+                this.Search.SetText(string.Empty);
+                break;
+
+            case "Enter":
+                this.Search.FindInChat(args.ShiftKey ? -1 : 1);
+                break;
+        }
     }
+
+    private void OnIsSearchingContentsChanged() => this.InvokeAsync(this.StateHasChanged).Observe($"{nameof(WorkspaceSearchField)}: showing the progress of the search");
+
+    #region Overrides of MSGComponentBase
+
+    protected override void DisposeResources()
+    {
+        this.Search.IsSearchingContentsChanged -= this.OnIsSearchingContentsChanged;
+        base.DisposeResources();
+    }
+
+    #endregion
 }

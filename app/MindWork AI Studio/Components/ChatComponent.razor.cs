@@ -329,9 +329,12 @@ public partial class ChatComponent : MSGComponentBase
 
     /// <summary>
     /// Whether the parts of the path above the chat are links, which show themselves in the list. While
-    /// chats are not stored, there is no list to show them in.
+    /// chats are not stored, there is no list to show them in, and while a search narrows the list to
+    /// chats which leave the open one out, the list does not show them, see WorkspaceSearch.IsOpenChatListed.
     /// </summary>
-    private bool IsBreadcrumbLinked => this.ShowInListRequested.HasDelegate && this.SettingsManager.ConfigurationData.Workspace.IsChatListShown;
+    private bool IsBreadcrumbLinked => this.ShowInListRequested.HasDelegate
+                                       && this.SettingsManager.ConfigurationData.Workspace.IsChatListShown
+                                       && (this.Search?.IsOpenChatListed ?? true);
 
     /// <summary>
     /// Takes the provider the user chose above the chat, and tells the page, which keeps it for the
@@ -495,6 +498,8 @@ public partial class ChatComponent : MSGComponentBase
     protected override async Task OnInitializedAsync()
     {
         this.MediaTranscriptionService.StateChanged += this.OnMediaImportStateChanged;
+        if (this.Search is not null)
+            this.Search.IsOpenChatListedChanged += this.OnIsOpenChatListedChanged;
 
         // Created before anything is awaited, because the first render may happen there already:
         this.blockActions = new(chatId => this.AIJobService.IsChatGenerationActive(chatId));
@@ -680,6 +685,11 @@ public partial class ChatComponent : MSGComponentBase
         await this.ConsumeMediaOutcomeAsync();
         await base.OnInitializedAsync();
     }
+
+    /// <summary>
+    /// Shows the path above the chat as links or as plain text, once the list shows the open chat or no longer does.
+    /// </summary>
+    private void OnIsOpenChatListedChanged() => this.InvokeAsync(this.StateHasChanged).Observe($"{nameof(ChatComponent)}: following whether the list shows the open chat");
 
     /// <summary>Refreshes send and attachment controls when the media import lane changes.</summary>
     private void OnMediaImportStateChanged(MediaImportOwner owner)
@@ -3886,6 +3896,8 @@ public partial class ChatComponent : MSGComponentBase
     protected override async ValueTask DisposeResourcesAsync()
     {
         this.MediaTranscriptionService.StateChanged -= this.OnMediaImportStateChanged;
+        if (this.Search is not null)
+            this.Search.IsOpenChatListedChanged -= this.OnIsOpenChatListedChanged;
 
         if (this.tokenTracker is not null)
             await this.tokenTracker.DisposeAsync();

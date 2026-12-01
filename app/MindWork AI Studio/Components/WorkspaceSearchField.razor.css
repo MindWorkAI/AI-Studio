@@ -5,6 +5,7 @@
  * field only after it, see Chat.razor.css.
  */
 .search-field {
+    position: relative;
     flex: 0 1 auto;
     width: 240px;
     min-width: 0;
@@ -14,6 +15,14 @@
 .search-field:focus-within,
 .search-field.has-search {
     width: 380px;
+}
+
+/* The progress of the search inside the chats runs along the bottom edge of the field, within its rounding. */
+.search-field-progress {
+    position: absolute;
+    right: 6px;
+    bottom: 0;
+    left: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {

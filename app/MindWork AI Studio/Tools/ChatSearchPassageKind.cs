@@ -19,4 +19,10 @@ public enum ChatSearchPassageKind
     /// In the title or the address of one of its sources.
     /// </summary>
     SOURCE,
+
+    /// <summary>
+    /// In its own name only, for a chat which holds other words of the search inside, so that every word
+    /// shows where the chat holds it, see WorkspaceSearchResult.Passages.
+    /// </summary>
+    NAME,
 }

@@ -10378,6 +10378,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T1133040906"] = "Move chat"
 -- Copy Chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T1192756314"] = "Copy Chat"
 
+-- Show only hits
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T1235802152"] = "Show only hits"
+
 -- Delete
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T1469573738"] = "Delete"
 
@@ -10393,6 +10396,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T1586005241"] = "Add workspac
 -- Start a new chat in workspace '{0}'
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T1840064668"] = "Start a new chat in workspace '{0}'"
 
+-- No chats found
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T1886517101"] = "No chats found"
+
 -- Reload your workspaces
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T194629703"] = "Reload your workspaces"
 
@@ -10407,6 +10413,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T201482774::INFORMAL"] = "Ple
 
 -- Start a new chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T2017149536"] = "Start a new chat"
+
+-- Show all chats
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T2092584352"] = "Show all chats"
 
 -- Are you sure you want to load another chat? All unsaved changes will be lost.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T2133593288"] = "Are you sure you want to load another chat? All unsaved changes will be lost."
@@ -10509,36 +10518,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T485456566"] = "This chat has
 
 -- Delete Workspace
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T701874671"] = "Delete Workspace"
-
--- Next result in the list
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHBAR::T1018901165"] = "Next result in the list"
-
--- No chat or workspace holds all of these words
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHBAR::T1746933036"] = "No chat or workspace holds all of these words"
-
--- Result {0} of {1}
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHBAR::T1776008712"] = "Result {0} of {1}"
-
--- Found in its content
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHBAR::T1896064873"] = "Found in its content"
-
--- No chat or workspace holds this word
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHBAR::T2296834106"] = "No chat or workspace holds this word"
-
--- Searching inside the chats …
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHBAR::T2601633055"] = "Searching inside the chats …"
-
--- No results
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHBAR::T3712452028"] = "No results"
-
--- Found in its name and content
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHBAR::T3821713019"] = "Found in its name and content"
-
--- Found in its name
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHBAR::T535434327"] = "Found in its name"
-
--- Previous result in the list
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHBAR::T604854253"] = "Previous result in the list"
 
 -- Search this chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHFIELD::T1129852775"] = "Search this chat"

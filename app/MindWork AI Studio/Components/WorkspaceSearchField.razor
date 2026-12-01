@@ -28,4 +28,12 @@
             </div>
         </TooltipContent>
     </MudTooltip>
+
+    @* While the list searches inside the chats, a thin line at the bottom of the field shows it: *@
+    @if (this.Search.IsSearchingContents)
+    {
+        <div class="search-field-progress">
+            <MudProgressLinear Indeterminate="@true" Color="Color.Primary" Size="Size.Small"/>
+        </div>
+    }
 </div>

@@ -100,7 +100,7 @@ public sealed class WorkspaceSearchTests
 
         var result = await FindAsync("budget", chatId);
 
-        Assert.That(result?.Passage, Is.EqualTo(new ChatSearchPassage(ChatSearchPassageKind.ATTACHED_FILE, "budget-2026.xlsx")));
+        Assert.That(result?.Passages, Is.EqualTo(new[] { new ChatSearchPassage(ChatSearchPassageKind.ATTACHED_FILE, "budget-2026.xlsx", "budget") }));
     }
 
     [Test]
@@ -111,7 +111,7 @@ public sealed class WorkspaceSearchTests
 
         var result = await FindAsync("budget", chatId);
 
-        Assert.That(result?.Passage, Is.EqualTo(new ChatSearchPassage(ChatSearchPassageKind.SOURCE, "Annual report (https://example.com/search?q=budget)")));
+        Assert.That(result?.Passages, Is.EqualTo(new[] { new ChatSearchPassage(ChatSearchPassageKind.SOURCE, "Annual report (https://example.com/search?q=budget)", "budget") }));
     }
 
     [Test]
@@ -124,7 +124,7 @@ public sealed class WorkspaceSearchTests
 
         var result = await FindAsync("budget", chatId);
 
-        Assert.That(result?.Passage?.Kind, Is.EqualTo(ChatSearchPassageKind.MESSAGE));
+        Assert.That(result?.Passages.Select(passage => passage.Kind), Is.EqualTo(new[] { ChatSearchPassageKind.MESSAGE }));
     }
 
     [Test]
@@ -138,7 +138,24 @@ public sealed class WorkspaceSearchTests
         {
             Assert.That(result, Is.Not.Null, "The name holds one word and the messages the other.");
             Assert.That(result?.NameMatched, Is.False);
-            Assert.That(result?.Passage?.Kind, Is.EqualTo(ChatSearchPassageKind.MESSAGE));
+            Assert.That(result?.Passages.Select(passage => (passage.Kind, passage.Term)), Is.EqualTo(new[] { (ChatSearchPassageKind.NAME, "kickoff"), (ChatSearchPassageKind.MESSAGE, "budget") }), "Every word gets a passage, in the order of the search: the one only the name holds shows the name.");
+        }
+    }
+
+    [Test]
+    public async Task EveryWordGetsAPassageOfItsOwn()
+    {
+        var chatId = await this.StoreChatAsync("Projects", "Planning",
+            Message(ChatRole.USER, "What do we serve the models with? This is the question."),
+            Message(ChatRole.AI, "We serve them with vLLM."));
+
+        var result = await FindAsync("what vllm", chatId);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result?.Passages.Select(passage => passage.Term), Is.EqualTo(new[] { "what", "vllm" }), "One passage for each word, in the order of the search.");
+            Assert.That(result?.Passages[0].Text, Does.Contain("What do we serve"));
+            Assert.That(result?.Passages[1].Text, Does.Contain("with vLLM"), "Each passage shows its own word, even where the words lie in different messages.");
         }
     }
 
@@ -179,7 +196,21 @@ public sealed class WorkspaceSearchTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result?.NameMatched, Is.True);
-            Assert.That(result?.Passage?.Kind, Is.EqualTo(ChatSearchPassageKind.MESSAGE));
+            Assert.That(result?.Passages.Select(passage => passage.Kind), Is.EqualTo(new[] { ChatSearchPassageKind.MESSAGE }));
+        }
+    }
+
+    [Test]
+    public async Task AChatFoundByItsNameAloneHasNoPassages()
+    {
+        var chatId = await this.StoreChatAsync("Projects", "Budget plan", Message(ChatRole.AI, "Welcome."));
+
+        var result = await FindAsync("budget", chatId);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result?.NameMatched, Is.True);
+            Assert.That(result?.Passages, Is.Empty, "The list marks the words in the name; nothing inside needs showing.");
         }
     }
 
@@ -207,8 +238,8 @@ public sealed class WorkspaceSearchTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result?.NameMatched, Is.False);
-            Assert.That(result?.Passage?.Kind, Is.EqualTo(ChatSearchPassageKind.MESSAGE), "The unsent message counts as one of the messages.");
-            Assert.That(result?.Passage?.Text, Does.Contain("budget of last year"));
+            Assert.That(result?.Passages.Select(passage => passage.Kind), Is.EqualTo(new[] { ChatSearchPassageKind.MESSAGE }), "The unsent message counts as one of the messages.");
+            Assert.That(result?.Passages.Single().Text, Does.Contain("budget of last year"));
         }
     }
 
@@ -219,7 +250,7 @@ public sealed class WorkspaceSearchTests
 
         var result = await FindAsync("budget", chatId);
 
-        Assert.That(result?.Passage?.Text, Does.Contain("looks fine"), "The passage comes from the first message which holds the word, as the chat shows its messages.");
+        Assert.That(result?.Passages.Single().Text, Does.Contain("looks fine"), "The passage comes from the first message which holds the word, as the chat shows its messages.");
     }
 
     [Test]
@@ -230,7 +261,7 @@ public sealed class WorkspaceSearchTests
 
         var result = await FindAsync("budget", chatId);
 
-        Assert.That(result?.Passage, Is.EqualTo(new ChatSearchPassage(ChatSearchPassageKind.ATTACHED_FILE, "budget-2026.xlsx")));
+        Assert.That(result?.Passages, Is.EqualTo(new[] { new ChatSearchPassage(ChatSearchPassageKind.ATTACHED_FILE, "budget-2026.xlsx", "budget") }));
     }
 
     /// <summary>
@@ -250,7 +281,7 @@ public sealed class WorkspaceSearchTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result?.NameMatched, Is.False);
-            Assert.That(result?.Passage?.Text, Does.Contain("budget of last year"));
+            Assert.That(result?.Passages.Single().Text, Does.Contain("budget of last year"));
         }
     }
 
@@ -264,7 +295,7 @@ public sealed class WorkspaceSearchTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result?.NameMatched, Is.True);
-            Assert.That(result?.Passage, Is.Null, "The content is searched only in the second step, as for the stored chats.");
+            Assert.That(result?.Passages, Is.Empty, "The content is searched only in the second step, as for the stored chats.");
         }
     }
 
@@ -280,7 +311,7 @@ public sealed class WorkspaceSearchTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(storedResult, Is.Null, "The stored state does not hold the new message yet.");
-            Assert.That(resultNow?.Passage?.Kind, Is.EqualTo(ChatSearchPassageKind.MESSAGE));
+            Assert.That(resultNow?.Passages.Select(passage => passage.Kind), Is.EqualTo(new[] { ChatSearchPassageKind.MESSAGE }));
         }
     }
 }
