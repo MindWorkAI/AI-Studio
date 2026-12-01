@@ -12,15 +12,15 @@ namespace AIStudio.Tests.AIOperations;
 /// Checks which model analyzes a Word template before an export fills it.
 /// </summary>
 /// <remarks>
-/// A model picked for the analysis analyzes when it may; otherwise the model which wrote the content to export,
-/// then the app-wide default. The minimum confidence of the analysis applies to all of them, since templates of
+/// A model picked for the analysis analyzes when it may; otherwise the model selected in the chat or assistant of the
+/// content to export, then the app-wide default. The minimum confidence of the analysis applies to all of them, since templates of
 /// organizations may be confidential themselves. Every test configures at least two providers, since a single one
 /// is the app-wide default whatever the settings name.
 /// </remarks>
 [TestFixture]
 public sealed class DocumentStructureAnalysisProviderTests
 {
-    private const string AUTHOR_PROVIDER_ID = "11111111-1111-1111-1111-111111111111";
+    private const string SOURCE_PROVIDER_ID = "11111111-1111-1111-1111-111111111111";
     private const string OWN_PROVIDER_ID = "22222222-2222-2222-2222-222222222222";
     private const string DEFAULT_PROVIDER_ID = "33333333-3333-3333-3333-333333333333";
 
@@ -30,20 +30,20 @@ public sealed class DocumentStructureAnalysisProviderTests
     public void CreateSettings()
     {
         this.settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
-        this.AddProvider(AUTHOR_PROVIDER_ID, LLMProviders.OPEN_AI);
+        this.AddProvider(SOURCE_PROVIDER_ID, LLMProviders.OPEN_AI);
         this.AddProvider(OWN_PROVIDER_ID, LLMProviders.MISTRAL);
         this.AddProvider(DEFAULT_PROVIDER_ID, LLMProviders.SELF_HOSTED);
         this.settingsManager.ConfigurationData.App.PreselectedProvider = DEFAULT_PROVIDER_ID;
     }
 
     [Test]
-    public void WithoutAModelOfItsOwnTheModelWhichWroteTheContentAnalyzes()
+    public void WithoutAModelOfItsOwnTheModelOfTheChatAnalyzes()
     {
-        var choice = this.Choose(AUTHOR_PROVIDER_ID);
+        var choice = this.Choose(SOURCE_PROVIDER_ID);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(choice.Provider.Id, Is.EqualTo(AUTHOR_PROVIDER_ID));
+            Assert.That(choice.Provider.Id, Is.EqualTo(SOURCE_PROVIDER_ID));
             Assert.That(choice.PreferredIssue, Is.EqualTo(AIOperationProviderIssue.NOT_SET));
         }
     }
@@ -53,7 +53,7 @@ public sealed class DocumentStructureAnalysisProviderTests
     {
         this.settingsManager.ConfigurationData.DocumentStructureAnalysis.PreselectedProvider = OWN_PROVIDER_ID;
 
-        var choice = this.Choose(AUTHOR_PROVIDER_ID);
+        var choice = this.Choose(SOURCE_PROVIDER_ID);
 
         using (Assert.EnterMultipleScope())
         {
@@ -63,7 +63,7 @@ public sealed class DocumentStructureAnalysisProviderTests
     }
 
     [Test]
-    public void WithoutAModelWhichWroteTheContentTheAppDefaultAnalyzes()
+    public void WithoutAModelOfTheChatTheAppDefaultAnalyzes()
     {
         Assert.That(this.Choose(null).Provider.Id, Is.EqualTo(DEFAULT_PROVIDER_ID));
     }
@@ -80,13 +80,13 @@ public sealed class DocumentStructureAnalysisProviderTests
     {
         this.settingsManager.ConfigurationData.DocumentStructureAnalysis.MinimumProviderConfidence = ConfidenceLevel.HIGH;
 
-        Assert.That(this.Choose(AUTHOR_PROVIDER_ID).Provider.Id, Is.EqualTo(DEFAULT_PROVIDER_ID), "The model which wrote the content stays below the minimum, so the self-hosted default analyzes.");
+        Assert.That(this.Choose(SOURCE_PROVIDER_ID).Provider.Id, Is.EqualTo(DEFAULT_PROVIDER_ID), "The model of the chat stays below the minimum, so the self-hosted default analyzes.");
     }
 
-    private AIOperationProviderChoice Choose(string? authorProviderId)
+    private AIOperationProviderChoice Choose(string? sourceProviderId)
     {
         var resolver = new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance);
-        return resolver.Preview(DocumentStructureAnalysisOperation.GetProviderSettings(this.settingsManager), ConfidenceLevel.NONE, DocumentTemplateStructureService.GetProviderOptions(authorProviderId, this.settingsManager));
+        return resolver.Preview(DocumentStructureAnalysisOperation.GetProviderSettings(this.settingsManager), ConfidenceLevel.NONE, DocumentTemplateStructureService.GetProviderOptions(sourceProviderId, this.settingsManager));
     }
 
     private void AddProvider(string id, LLMProviders llmProvider)

@@ -2671,10 +2671,10 @@ public partial class ChatComponent : MSGComponentBase
     }
 
     /// <summary>
-    /// Tells an export of a message where its content comes from: this chat, with what it demands, and its provider,
-    /// which wrote its answers, unless the user switched providers on the way.
+    /// Tells an export of a message where its content comes from: this chat, with what it demands, and the provider
+    /// selected in it right now.
     /// </summary>
-    private DocumentExportSource ExportSourceOfChat() => new(this.ChatThread?.Name ?? string.Empty, this.ChatThread?.CaptureRestrictions() ?? ChatRestrictions.NONE, this.ChatThread?.SelectedProvider);
+    private DocumentExportSource ExportSourceOfChat() => DocumentExportSource.OfChat(this.ChatThread, this.Provider);
 
     /// <summary>
     /// Sends the text of a message of this chat to an assistant, or into a new chat.

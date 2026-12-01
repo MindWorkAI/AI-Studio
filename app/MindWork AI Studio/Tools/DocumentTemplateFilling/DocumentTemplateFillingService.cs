@@ -19,22 +19,22 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 public sealed class DocumentTemplateFillingService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, DocumentTemplateFillingOperation operation, DocumentTemplateStructureService structureService, PromptInjectionGuardService guardService)
 {
     /// <summary>
-    /// The providers which may fill a template, besides the one of the AI task: the one which wrote the content to
-    /// export, then the app-wide default.
+    /// The providers which may fill a template, besides the one of the AI task: the one which the chat or assistant
+    /// of the content to export uses, then the app-wide default.
     /// </summary>
     /// <remarks>
     /// The minimum confidence of the AI task applies to all of them, and every one has to be allowed to see the
     /// content, as far as its restrictions say, e.g., those of the chat which wrote it. So without a provider of
-    /// its own, the task runs with the provider which already saw the content; the app-wide default steps in only
-    /// when that one is gone or does not pass these checks.
+    /// its own, the task runs with the provider the user works with there, also when the user selected it only for
+    /// the export; the app-wide default steps in only when that one is gone or does not pass these checks.
     /// </remarks>
-    /// <param name="authorProviderId">The ID of the provider which wrote the content to export; null or empty for none.</param>
+    /// <param name="sourceProviderId">The ID of the provider which the chat or assistant of the content to export uses, see DocumentExportSource.ProviderId; null or empty for none.</param>
     /// <param name="restrictions">What the content demands of every provider which sees it.</param>
     /// <param name="settingsManager">The settings.</param>
     /// <returns>The options.</returns>
-    public static AIOperationProviderOptions GetProviderOptions(string? authorProviderId, ChatRestrictions restrictions, SettingsManager settingsManager) => new()
+    public static AIOperationProviderOptions GetProviderOptions(string? sourceProviderId, ChatRestrictions restrictions, SettingsManager settingsManager) => new()
     {
-        FallbackProviderIds = [authorProviderId, settingsManager.AppDefaultProviderId],
+        FallbackProviderIds = [sourceProviderId, settingsManager.AppDefaultProviderId],
         OwnMinimumConfidenceAppliesToFallbacks = true,
         CheckProvider = provider => restrictions.IsLLMProviderAllowed(provider) ? AIOperationProviderIssue.NONE : AIOperationProviderIssue.NOT_ALLOWED_FOR_CONTENT,
     };
@@ -50,7 +50,7 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
     /// <returns>Why the exports cannot fill the template; NONE when they can.</returns>
     public async Task<DocumentTemplateFillingIssue> AnalyzeAheadAsync(string templatePath, DocumentExportSource source, PromptInjectionReportingScope promptInjectionScope, CancellationToken token)
     {
-        var analysis = await structureService.AnalyzeAsync(templatePath, source.AuthorProviderId, promptInjectionScope, token);
+        var analysis = await structureService.AnalyzeAsync(templatePath, source.ProviderId, promptInjectionScope, token);
         return analysis.IsAnalyzed ? DocumentTemplateFillingIssue.NONE : IssueOf(analysis.Issue);
     }
 
@@ -67,14 +67,14 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
     public async Task<DocumentTemplateFillingPreparation> PrepareAsync(string templatePath, WordContent content, DocumentExportSource source, PromptInjectionReportingScope promptInjectionScope, IProgress<DocumentTemplateFillingStep>? progress, CancellationToken token)
     {
         progress?.Report(DocumentTemplateFillingStep.READING_TEMPLATE);
-        var analysis = await structureService.AnalyzeAsync(templatePath, source.AuthorProviderId, promptInjectionScope, token, progress);
+        var analysis = await structureService.AnalyzeAsync(templatePath, source.ProviderId, promptInjectionScope, token, progress);
         if (!analysis.IsAnalyzed || analysis.Outline is not { } outline || analysis.Analysis is not { } templateAnalysis)
             return DocumentTemplateFillingPreparation.Failed(IssueOf(analysis.Issue));
 
         progress?.Report(DocumentTemplateFillingStep.FILLING_TEMPLATE);
         var contentBlocks = await this.FilterAsync(content.Texts, source, promptInjectionScope);
         var request = new DocumentTemplateFillingRequest(outline, templateAnalysis.Structure, contentBlocks, DateOnly.FromDateTime(DateTime.Now), I18N.I.Culture, source.Restrictions);
-        var choice = providerResolver.Resolve(operation, request, DocumentTemplateFillingOperation.GetProviderSettings(settingsManager), GetProviderOptions(source.AuthorProviderId, source.Restrictions, settingsManager));
+        var choice = providerResolver.Resolve(operation, request, DocumentTemplateFillingOperation.GetProviderSettings(settingsManager), GetProviderOptions(source.ProviderId, source.Restrictions, settingsManager));
         if (!choice.HasProvider)
             return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_PROVIDER);
 

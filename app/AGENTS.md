@@ -203,8 +203,8 @@ template, never the path of its file, and finds the template with `FindServing`.
 `FileTypes.DOCUMENT_TEMPLATE` once something uses it.
 
 An AI task fills a Word template during an export, and it sends the content to a model. So an export tells where its
-content comes from, as a `DocumentExportSource` with the restrictions of its chat or assistant and the provider which
-wrote it, e.g., through `ExportSourceFunc` of `ContentBlockComponent`. A host which cannot tell passes none; the export
+content comes from, as a `DocumentExportSource` with the restrictions of its chat or assistant and the provider selected
+there right now, e.g., through `ExportSourceFunc` of `ContentBlockComponent`. A host which cannot tell passes none; the export
 then sends the content nowhere and writes it in place of the sample text of the template.
 
 **Area guide:** `app/MindWork AI Studio/Tools/Word/AGENTS.md`, with how a document comes about and the

@@ -187,8 +187,10 @@ of the analysis, or the content would go where the filler cannot write, the cont
 new skeleton, and the outcome (`WordFillOutcome`) tells why, so that the user hears about it.
 
 An export fills a template only when it knows where its content comes from (`DocumentExportSource`): the restrictions
-of its chat or assistant decide which models may see the content, and the model which wrote it may fill the template
-when the AI task has no model of its own. Every host of `ContentBlockComponent` passes `ExportSourceFunc`, and
+of its chat or assistant decide which models may see the content, and the model which the chat or assistant uses at
+the moment of the export may fill the template when the AI task has no model of its own. That is the model selected
+right now, never one the chat stored: a user who selects another model just to export expects that one to fill the
+template, see `DocumentExportSource.OfChat`. Every host of `ContentBlockComponent` passes `ExportSourceFunc`, and
 `DocumentExportFilling.Of` leaves the AI task out when the source is unknown or the settings switch it off. After the
 save dialog, `DocumentTemplateFillingDialog` shows the progress of `DocumentTemplateFillingService.PrepareAsync`, which
 the user may cancel; when the AI task cannot fill the template, `DocumentExport` writes the content in place of the

@@ -19,19 +19,19 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 public sealed class DocumentTemplateStructureService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, DocumentStructureAnalysisOperation operation, PromptInjectionGuardService guardService, ILogger<DocumentTemplateStructureService> logger)
 {
     /// <summary>
-    /// The providers which may analyze a template, besides the one of the AI task: the one which wrote the content
-    /// to export, then the app-wide default.
+    /// The providers which may analyze a template, besides the one of the AI task: the one which the chat or
+    /// assistant of the content to export uses, then the app-wide default.
     /// </summary>
     /// <remarks>
     /// The minimum confidence of the AI task applies to all of them, since templates of organizations may be
     /// confidential themselves. The analysis sends nothing of the content, so the content restricts no provider.
     /// </remarks>
-    /// <param name="authorProviderId">The ID of the provider which wrote the content to export; null or empty for none.</param>
+    /// <param name="sourceProviderId">The ID of the provider which the chat or assistant of the content to export uses, see DocumentExportSource.ProviderId; null or empty for none.</param>
     /// <param name="settingsManager">The settings.</param>
     /// <returns>The options.</returns>
-    public static AIOperationProviderOptions GetProviderOptions(string? authorProviderId, SettingsManager settingsManager) => new()
+    public static AIOperationProviderOptions GetProviderOptions(string? sourceProviderId, SettingsManager settingsManager) => new()
     {
-        FallbackProviderIds = [authorProviderId, settingsManager.AppDefaultProviderId],
+        FallbackProviderIds = [sourceProviderId, settingsManager.AppDefaultProviderId],
         OwnMinimumConfidenceAppliesToFallbacks = true,
     };
 
@@ -39,12 +39,12 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
     /// Reads and analyzes a Word template, or takes the stored analysis of its file.
     /// </summary>
     /// <param name="templatePath">The path of the template.</param>
-    /// <param name="authorProviderId">The ID of the provider which wrote the content to export; null or empty for none.</param>
+    /// <param name="sourceProviderId">The ID of the provider which the chat or assistant of the content to export uses, see DocumentExportSource.ProviderId; null or empty for none.</param>
     /// <param name="promptInjectionScope">The action of the export, which reports what the filter removed from the template.</param>
     /// <param name="token">The cancellation token.</param>
     /// <param name="progress">Learns when the AI analyzes the template, which takes a while; null for nobody.</param>
     /// <returns>The outline and the analysis, or why there is none.</returns>
-    public async Task<DocumentTemplateAnalysisResult> AnalyzeAsync(string templatePath, string? authorProviderId, PromptInjectionReportingScope promptInjectionScope, CancellationToken token, IProgress<DocumentTemplateFillingStep>? progress = null)
+    public async Task<DocumentTemplateAnalysisResult> AnalyzeAsync(string templatePath, string? sourceProviderId, PromptInjectionReportingScope promptInjectionScope, CancellationToken token, IProgress<DocumentTemplateFillingStep>? progress = null)
     {
         string fileHash;
         WordTemplateReading reading;
@@ -66,7 +66,7 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
             return new(outline, stored, DocumentTemplateAnalysisIssue.NONE);
 
         var request = new DocumentStructureAnalysisRequest(outline, ConfidenceLevel.NONE);
-        var choice = providerResolver.Resolve(operation, request, DocumentStructureAnalysisOperation.GetProviderSettings(settingsManager), GetProviderOptions(authorProviderId, settingsManager));
+        var choice = providerResolver.Resolve(operation, request, DocumentStructureAnalysisOperation.GetProviderSettings(settingsManager), GetProviderOptions(sourceProviderId, settingsManager));
         if (!choice.HasProvider)
             return DocumentTemplateAnalysisResult.Failed(DocumentTemplateAnalysisIssue.NO_PROVIDER, outline);
 

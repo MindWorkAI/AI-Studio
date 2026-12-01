@@ -1783,7 +1783,8 @@ CONFIG["SETTINGS"] = {}
 --
 -- Configure a dedicated provider which analyzes the templates.
 -- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
--- provider which wrote the content to export analyzes the template, or else the app-wide default.
+-- provider selected in the chat or assistant of the content to export analyzes the template, or
+-- else the app-wide default.
 -- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
 --
 -- Configure the minimum confidence of every provider which analyzes a template, also of those
@@ -1805,7 +1806,8 @@ CONFIG["SETTINGS"] = {}
 --
 -- Configure a dedicated provider which fills the templates.
 -- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
--- provider which wrote the content fills the template, or else the app-wide default. A provider
+-- provider selected in the chat or assistant of the content fills the template, or else the
+-- app-wide default. A provider
 -- which must not see the content never fills the template.
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
 --

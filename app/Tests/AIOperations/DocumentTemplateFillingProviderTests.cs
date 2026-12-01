@@ -15,16 +15,16 @@ namespace AIStudio.Tests.AIOperations;
 /// Checks which model fills a Word template with the content of an export.
 /// </summary>
 /// <remarks>
-/// A model picked for filling fills when it may; otherwise the model which wrote the content, then the app-wide
-/// default. The minimum confidence of filling applies to all of them, and so does what the content demands, e.g., the
-/// data security of a data source of the chat which wrote it. Whether a model may see the content is decided through
+/// A model picked for filling fills when it may; otherwise the model selected in the chat or assistant of the content,
+/// then the app-wide default. The minimum confidence of filling applies to all of them, and so does what the content
+/// demands, e.g., the data security of a data source of the chat which wrote it. Whether a model may see the content is decided through
 /// Program.SERVICE_PROVIDER, as in the app, see ChatRestrictionsExtensions.IsLLMProviderAllowed. Every test
 /// configures at least two providers, since a single one is the app-wide default whatever the settings name.
 /// </remarks>
 [TestFixture]
 public sealed class DocumentTemplateFillingProviderTests
 {
-    private const string AUTHOR_PROVIDER_ID = "11111111-1111-1111-1111-111111111111";
+    private const string SOURCE_PROVIDER_ID = "11111111-1111-1111-1111-111111111111";
     private const string OWN_PROVIDER_ID = "22222222-2222-2222-2222-222222222222";
     private const string DEFAULT_PROVIDER_ID = "33333333-3333-3333-3333-333333333333";
 
@@ -49,15 +49,15 @@ public sealed class DocumentTemplateFillingProviderTests
     }
 
     [Test]
-    public void WithoutAModelOfItsOwnTheModelWhichWroteTheContentFills()
+    public void WithoutAModelOfItsOwnTheModelOfTheChatFills()
     {
         this.AddProviders(LLMProviders.OPEN_AI, LLMProviders.MISTRAL, LLMProviders.SELF_HOSTED);
 
-        var choice = this.Choose(AUTHOR_PROVIDER_ID, ChatRestrictions.NONE);
+        var choice = this.Choose(SOURCE_PROVIDER_ID, ChatRestrictions.NONE);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(choice.Provider.Id, Is.EqualTo(AUTHOR_PROVIDER_ID));
+            Assert.That(choice.Provider.Id, Is.EqualTo(SOURCE_PROVIDER_ID));
             Assert.That(choice.PreferredIssue, Is.EqualTo(AIOperationProviderIssue.NOT_SET));
         }
     }
@@ -68,7 +68,7 @@ public sealed class DocumentTemplateFillingProviderTests
         this.AddProviders(LLMProviders.OPEN_AI, LLMProviders.MISTRAL, LLMProviders.SELF_HOSTED);
         this.settingsManager.ConfigurationData.DocumentTemplateFilling.PreselectedProvider = OWN_PROVIDER_ID;
 
-        var choice = this.Choose(AUTHOR_PROVIDER_ID, ChatRestrictions.NONE);
+        var choice = this.Choose(SOURCE_PROVIDER_ID, ChatRestrictions.NONE);
 
         using (Assert.EnterMultipleScope())
         {
@@ -78,7 +78,7 @@ public sealed class DocumentTemplateFillingProviderTests
     }
 
     [Test]
-    public void WithoutAModelWhichWroteTheContentTheAppDefaultFills()
+    public void WithoutAModelOfTheChatTheAppDefaultFills()
     {
         this.AddProviders(LLMProviders.OPEN_AI, LLMProviders.MISTRAL, LLMProviders.SELF_HOSTED);
 
@@ -98,7 +98,7 @@ public sealed class DocumentTemplateFillingProviderTests
         this.AddProviders(LLMProviders.OPEN_AI, LLMProviders.MISTRAL, LLMProviders.SELF_HOSTED);
         this.settingsManager.ConfigurationData.DocumentTemplateFilling.MinimumProviderConfidence = ConfidenceLevel.HIGH;
 
-        Assert.That(this.Choose(AUTHOR_PROVIDER_ID, ChatRestrictions.NONE).Provider.Id, Is.EqualTo(DEFAULT_PROVIDER_ID), "The model which wrote the content stays below the minimum, so the self-hosted default fills.");
+        Assert.That(this.Choose(SOURCE_PROVIDER_ID, ChatRestrictions.NONE).Provider.Id, Is.EqualTo(DEFAULT_PROVIDER_ID), "The model of the chat stays below the minimum, so the self-hosted default fills.");
     }
 
     [Test]
@@ -107,11 +107,11 @@ public sealed class DocumentTemplateFillingProviderTests
         this.AddProviders(LLMProviders.SELF_HOSTED, LLMProviders.OPEN_AI, LLMProviders.MISTRAL);
         this.settingsManager.ConfigurationData.DocumentTemplateFilling.PreselectedProvider = OWN_PROVIDER_ID;
 
-        var choice = this.Choose(AUTHOR_PROVIDER_ID, ForSelfHostedModels());
+        var choice = this.Choose(SOURCE_PROVIDER_ID, ForSelfHostedModels());
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(choice.Provider.Id, Is.EqualTo(AUTHOR_PROVIDER_ID), "The self-hosted model which wrote the content fills instead.");
+            Assert.That(choice.Provider.Id, Is.EqualTo(SOURCE_PROVIDER_ID), "The self-hosted model of the chat fills instead.");
             Assert.That(choice.PreferredIssue, Is.EqualTo(AIOperationProviderIssue.NOT_ALLOWED_FOR_CONTENT));
         }
     }
@@ -132,22 +132,22 @@ public sealed class DocumentTemplateFillingProviderTests
 
     private static ChatRestrictions ForSelfHostedModels() => ChatRestrictions.NONE with { DataSecurity = DataSourceSecurity.SELF_HOSTED };
 
-    private AIOperationProviderChoice Choose(string? authorProviderId, ChatRestrictions restrictions)
+    private AIOperationProviderChoice Choose(string? sourceProviderId, ChatRestrictions restrictions)
     {
         var resolver = new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance);
-        return resolver.Preview(DocumentTemplateFillingOperation.GetProviderSettings(this.settingsManager), restrictions.ProviderConfidence, DocumentTemplateFillingService.GetProviderOptions(authorProviderId, restrictions, this.settingsManager));
+        return resolver.Preview(DocumentTemplateFillingOperation.GetProviderSettings(this.settingsManager), restrictions.ProviderConfidence, DocumentTemplateFillingService.GetProviderOptions(sourceProviderId, restrictions, this.settingsManager));
     }
 
     /// <summary>
-    /// Adds the model which wrote the content, the one which may be picked for filling, and the app-wide default.
+    /// Adds the model selected in the chat of the content, the one which may be picked for filling, and the app-wide default.
     /// </summary>
     /// <remarks>
     /// A self-hosted provider is marked as such, as the provider dialog does, since only that mark lets it see the
     /// data of a data source which allows self-hosted models only.
     /// </remarks>
-    private void AddProviders(LLMProviders author, LLMProviders own, LLMProviders appDefault)
+    private void AddProviders(LLMProviders source, LLMProviders own, LLMProviders appDefault)
     {
-        this.AddProvider(AUTHOR_PROVIDER_ID, author);
+        this.AddProvider(SOURCE_PROVIDER_ID, source);
         this.AddProvider(OWN_PROVIDER_ID, own);
         this.AddProvider(DEFAULT_PROVIDER_ID, appDefault);
         this.settingsManager.ConfigurationData.App.PreselectedProvider = DEFAULT_PROVIDER_ID;
