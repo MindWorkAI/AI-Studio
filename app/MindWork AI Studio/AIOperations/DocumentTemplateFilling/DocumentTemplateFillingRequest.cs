@@ -15,4 +15,5 @@ namespace AIStudio.AIOperations.DocumentTemplateFilling;
 /// <param name="Today">The date of the export.</param>
 /// <param name="Culture">The culture of the language of the user, for the dates of a template which states no language of its own.</param>
 /// <param name="Restrictions">What the content demands of every provider which sees it, e.g., from the chat which wrote it.</param>
-public sealed record DocumentTemplateFillingRequest(WordTemplateOutline Outline, DocumentStructure Structure, IReadOnlyList<string> ContentBlocks, DateOnly Today, CultureInfo Culture, ChatRestrictions Restrictions);
+/// <param name="MayRewrite">Whether the model may write blocks anew so that the content fits the template; otherwise it takes every block over as it is.</param>
+public sealed record DocumentTemplateFillingRequest(WordTemplateOutline Outline, DocumentStructure Structure, IReadOnlyList<string> ContentBlocks, DateOnly Today, CultureInfo Culture, ChatRestrictions Restrictions, bool MayRewrite);

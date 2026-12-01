@@ -10,7 +10,8 @@ namespace AIStudio.Tools.Word;
 /// </summary>
 /// <remarks>
 /// A model reads the blocks as C1, C2, and so on, and places them into the regions and slots of a template by
-/// their numbers, see WordFillPlan; the writer converts the very blocks the model read. The footnotes of the
+/// their numbers, see WordFillPlan; the writer converts the very blocks the model read, and reads those the model
+/// wrote anew with ParseWritten. The footnotes of the
 /// content and the targets of reference links are no blocks of their own: the links carry their targets, and the
 /// footnotes follow the text of the last region. Neither are lines across the page, which the writer leaves out
 /// anyway, see MarkdownWordConverter, so that the model need not place them.

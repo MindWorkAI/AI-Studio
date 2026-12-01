@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
@@ -12,9 +13,10 @@ namespace AIStudio.AIOperations.DocumentTemplateFilling;
 /// <remarks>
 /// This is the only way from the answer of a model to the writer. An answer counts only when it fits the template
 /// and the content exactly: every slot and region it names is one to fill, every value fits its slot, and every
-/// block of the content goes to exactly one place or is left out for a reason. Anything else is no usable answer,
-/// rather than a plan which would let an export lose content or overwrite the wrong part of a template. The
-/// writer then trusts the plan and checks only what the opened document itself tells, before its first change.
+/// block of the content goes to exactly one place, is replaced by blocks the model wrote anew, or is left out for a
+/// reason. Each block written anew goes to exactly one place. Anything else is no usable answer, rather than a plan
+/// which would let an export lose content or overwrite the wrong part of a template. The writer then trusts the plan
+/// and checks only what the opened document itself tells, before its first change.
 /// </remarks>
 internal static class DocumentTemplateFillingChecker
 {
@@ -46,6 +48,11 @@ internal static class DocumentTemplateFillingChecker
     public static string ContentBlockIdOf(int index) => $"C{WordNumbers.Write(index + 1)}";
 
     /// <summary>
+    /// The letter which starts the ID of a block which the model writes anew, e.g., "N1".
+    /// </summary>
+    internal const char REWRITTEN_BLOCK_PREFIX = 'N';
+
+    /// <summary>
     /// Returns the slots a model may fill: those which hold a value that differs from document to document.
     /// </summary>
     /// <param name="structure">What the places of the template mean.</param>
@@ -75,6 +82,22 @@ internal static class DocumentTemplateFillingChecker
         var meanings = FillableSlotsOf(request.Structure).ToDictionary(slot => slot.Id, StringComparer.Ordinal);
         var placements = new ContentPlacements(request.ContentBlocks.Count);
         var culture = CultureOf(request);
+
+        //
+        // The blocks written anew, which the slots and regions name like those of the content:
+        //
+        if (reply.Rewritten is { Count: > 0 } && !request.MayRewrite)
+            return DocumentTemplateFillingResult.NotAnswered("The AI wrote blocks anew, although it was to take every block of the content over as it is.");
+
+        var rewritten = new List<string>();
+        foreach (var block in reply.Rewritten ?? [])
+        {
+            var markdown = (block.Markdown ?? string.Empty).ReplaceLineEndings("\n").Trim();
+            if (!placements.TryAddRewritten(block.Id?.Trim() ?? string.Empty, block.Replaces ?? [], markdown, out var issue))
+                return DocumentTemplateFillingResult.NotAnswered(issue);
+
+            rewritten.Add(markdown);
+        }
 
         //
         // The slots:
@@ -140,12 +163,15 @@ internal static class DocumentTemplateFillingChecker
             if (reason is ContentOmission.IN_COLUMNS && !hasRows)
                 return DocumentTemplateFillingResult.NotAnswered($"The AI left out {Quote(id)} because aligned columns hold it, but wrote no rows.");
 
-            if (placements.TryPlace([id], PLACE_OF_OMITTED_BLOCKS, out var issue) is null)
+            if (placements.TryPlace([id], PLACE_OF_OMITTED_BLOCKS, false, out var issue) is null)
                 return DocumentTemplateFillingResult.NotAnswered(issue ?? $"The AI left out \"{Quote(id)}\", which is no block of the content.");
         }
 
         if (placements.FirstUnplaced is { } unplaced)
             return DocumentTemplateFillingResult.NotAnswered($"The AI neither placed nor left out the block {ContentBlockIdOf(unplaced)}.");
+
+        if (placements.FirstUnplacedRewritten is { } unplacedRewritten)
+            return DocumentTemplateFillingResult.NotAnswered($"The AI wrote the block {unplacedRewritten} anew but placed it nowhere.");
 
         if (request.ContentBlocks.Count > 0 && slots.Count is 0 && regions.Values.All(fill => fill.Blocks.Count is 0 && fill.Rows is not { Count: > 0 }))
             return DocumentTemplateFillingResult.NotAnswered("The AI put nothing of the content into the template.");
@@ -155,7 +181,7 @@ internal static class DocumentTemplateFillingChecker
             .Select(meaning => meaning.Id)
             .ToList();
 
-        return new(true, string.Empty, new WordFillPlan(slots, regions, unfilled));
+        return new(true, string.Empty, new WordFillPlan(slots, regions, unfilled, rewritten));
     }
 
     /// <summary>
@@ -179,8 +205,8 @@ internal static class DocumentTemplateFillingChecker
             if (blocks.Count is 0)
                 return null;
 
-            var indexes = placements.TryPlace(blocks, $"the slot {id}", out issue);
-            return indexes is null ? null : new WordSlotFill(string.Empty, null, null, indexes);
+            var placed = placements.TryPlace(blocks, $"the slot {id}", true, out issue);
+            return placed is null ? null : new WordSlotFill(string.Empty, null, null, placed);
         }
 
         if (blocks.Count > 0)
@@ -280,8 +306,8 @@ internal static class DocumentTemplateFillingChecker
                 return null;
             }
 
-            var indexes = placements.TryPlace(answer.Blocks ?? [], $"the region {region.Id}", out issue);
-            return indexes is null ? null : new WordRegionFill(first, last, indexes, null);
+            var placed = placements.TryPlace(answer.Blocks ?? [], $"the region {region.Id}", true, out issue);
+            return placed is null ? null : new WordRegionFill(first, last, placed, null);
         }
 
         if (answer.Blocks is { Count: > 0 })
@@ -354,12 +380,30 @@ internal static class DocumentTemplateFillingChecker
     private static string Quote(string? text) => text is null ? string.Empty : WordOutlineText.Shorten(text, MAX_QUOTE_LENGTH) ?? string.Empty;
 
     /// <summary>
-    /// Where the blocks of the content go, while an answer is checked.
+    /// Where the blocks of the content and those written anew go, while an answer is checked.
     /// </summary>
     /// <param name="count">How many blocks the content has.</param>
     private sealed class ContentPlacements(int count)
     {
+        /// <summary>
+        /// Where each block of the content goes, e.g., "the region R1"; null while it goes nowhere.
+        /// </summary>
         private readonly string?[] places = new string?[count];
+
+        /// <summary>
+        /// The IDs of the blocks written anew, in the order of the answer.
+        /// </summary>
+        private readonly List<string> rewrittenIds = [];
+
+        /// <summary>
+        /// For each block written anew, the index of the first block of the content it replaces, where it stands in the content.
+        /// </summary>
+        private readonly List<int> rewrittenPositions = [];
+
+        /// <summary>
+        /// Where each block written anew goes; null while it goes nowhere.
+        /// </summary>
+        private readonly List<string?> rewrittenPlaces = [];
 
         /// <summary>
         /// The index of the first block which goes nowhere yet; null when every block has its place.
@@ -367,51 +411,144 @@ internal static class DocumentTemplateFillingChecker
         public int? FirstUnplaced => Array.IndexOf(this.places, null) is var index and >= 0 ? index : null;
 
         /// <summary>
-        /// Gives blocks a place, in the order of the content.
+        /// The ID of the first block written anew which goes nowhere yet; null when every one has its place.
         /// </summary>
-        /// <param name="ids">The IDs of the blocks, as the model wrote them.</param>
-        /// <param name="place">The place, e.g., "the region R1".</param>
-        /// <param name="issue">Why the blocks cannot go there; null when they can.</param>
-        /// <returns>The indexes of the blocks; null when they cannot go there.</returns>
-        public List<int>? TryPlace(IEnumerable<string?> ids, string place, out string? issue)
+        public string? FirstUnplacedRewritten => this.rewrittenPlaces.IndexOf(null) is var index and >= 0 ? this.rewrittenIds[index] : null;
+
+        /// <summary>
+        /// Takes a block which the model wrote anew, and gives the blocks of the content it replaces their place.
+        /// </summary>
+        /// <remarks>
+        /// Several blocks written anew may replace the same block of the content, e.g., the parts of a table which go
+        /// to two regions; any other place for a replaced block is an issue, see TryPlace.
+        /// </remarks>
+        /// <param name="id">The ID of the block, as the model wrote it.</param>
+        /// <param name="replaces">The IDs of the blocks of the content it replaces, as the model wrote them.</param>
+        /// <param name="markdown">The Markdown of the block.</param>
+        /// <param name="issue">Why the block does not fit; null when it fits.</param>
+        /// <returns>True when the block fits.</returns>
+        public bool TryAddRewritten(string id, IReadOnlyList<string?> replaces, string markdown, [NotNullWhen(false)] out string? issue)
         {
             issue = null;
-            var indexes = new List<int>();
-            foreach (var text in ids)
-            {
-                var id = text?.Trim() ?? string.Empty;
-                if (!this.TryReadId(id, out var index))
-                {
-                    issue = $"The AI named \"{Quote(id)}\" for {place}, which is no block of the content.";
-                    return null;
-                }
+            if (!IsRewrittenId(id))
+                issue = $"The AI wrote a block anew under \"{Quote(id)}\", which is no ID of the form N1, N2, and so on.";
+            else if (this.rewrittenIds.Contains(id, StringComparer.Ordinal))
+                issue = $"The AI wrote the block {id} twice.";
+            else if (markdown.Length is 0)
+                issue = $"The AI wrote the block {id} anew without any text.";
+            else if (replaces.Count is 0)
+                issue = $"The AI wrote the block {id} anew without naming the blocks of the content it replaces.";
 
-                if (this.places[index] is { } earlier)
+            if (issue is not null)
+                return false;
+
+            var indexes = new List<int>();
+            foreach (var text in replaces)
+            {
+                var replaced = text?.Trim() ?? string.Empty;
+                if (!this.TryReadId(replaced, out var index))
                 {
-                    issue = $"The AI named the block {id} for {place} and for {earlier}.";
-                    return null;
+                    issue = $"The AI named \"{Quote(replaced)}\" for the block {id} which it wrote anew, which is no block of the content.";
+                    return false;
                 }
 
                 if (indexes.Contains(index))
                 {
-                    issue = $"The AI named the block {id} twice for {place}.";
-                    return null;
-                }
-
-                if (indexes.Count > 0 && index < indexes[^1])
-                {
-                    issue = $"The AI named the blocks for {place} in another order than the content has.";
-                    return null;
+                    issue = $"The AI named the block {replaced} twice for the block {id} which it wrote anew.";
+                    return false;
                 }
 
                 indexes.Add(index);
             }
 
             foreach (var index in indexes)
-                this.places[index] = place;
+                this.places[index] ??= $"the block {id} which it wrote anew";
 
-            return indexes;
+            this.rewrittenIds.Add(id);
+            this.rewrittenPositions.Add(indexes.Min());
+            this.rewrittenPlaces.Add(null);
+            return true;
         }
+
+        /// <summary>
+        /// Gives blocks a place, in the order of the content.
+        /// </summary>
+        /// <param name="ids">The IDs of the blocks, as the model wrote them.</param>
+        /// <param name="place">The place, e.g., "the region R1".</param>
+        /// <param name="takesRewritten">Whether the place takes blocks written anew, unlike the list of blocks left out.</param>
+        /// <param name="issue">Why the blocks cannot go there; null when they can.</param>
+        /// <returns>The blocks; null when they cannot go there.</returns>
+        public List<WordBlockReference>? TryPlace(IEnumerable<string?> ids, string place, bool takesRewritten, out string? issue)
+        {
+            issue = null;
+            var blocks = new List<WordBlockReference>();
+            var positions = new List<int>();
+            foreach (var text in ids)
+            {
+                var id = text?.Trim() ?? string.Empty;
+                WordBlockReference block;
+                int position;
+                string? earlier;
+                if (this.rewrittenIds.IndexOf(id) is var rewrittenIndex and >= 0)
+                {
+                    if (!takesRewritten)
+                    {
+                        issue = $"The AI named the block {id} for {place}, although it wrote that block anew itself.";
+                        return null;
+                    }
+
+                    block = WordBlockReference.OfRewritten(rewrittenIndex);
+                    position = this.rewrittenPositions[rewrittenIndex];
+                    earlier = this.rewrittenPlaces[rewrittenIndex];
+                }
+                else if (this.TryReadId(id, out var index))
+                {
+                    block = WordBlockReference.OfContent(index);
+                    position = index;
+                    earlier = this.places[index];
+                }
+                else
+                {
+                    issue = $"The AI named \"{Quote(id)}\" for {place}, which is no block of the content.";
+                    return null;
+                }
+
+                if (earlier is not null)
+                {
+                    issue = $"The AI named the block {id} for {place} and for {earlier}.";
+                    return null;
+                }
+
+                if (blocks.Contains(block))
+                {
+                    issue = $"The AI named the block {id} twice for {place}.";
+                    return null;
+                }
+
+                if (positions.Count > 0 && position < positions[^1])
+                {
+                    issue = $"The AI named the blocks for {place} in another order than the content has.";
+                    return null;
+                }
+
+                blocks.Add(block);
+                positions.Add(position);
+            }
+
+            foreach (var block in blocks)
+                if (block.IsRewritten)
+                    this.rewrittenPlaces[block.Index] = place;
+                else
+                    this.places[block.Index] = place;
+
+            return blocks;
+        }
+
+        private static bool IsRewrittenId(string id) => id.Length >= 2
+                                                        && id[0] == REWRITTEN_BLOCK_PREFIX
+                                                        && int.TryParse(id.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                                                        && number >= 1
+                                                        && $"{REWRITTEN_BLOCK_PREFIX}{WordNumbers.Write(number)}" == id;
 
         private bool TryReadId(string id, out int index)
         {

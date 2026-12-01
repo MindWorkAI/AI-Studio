@@ -35,6 +35,11 @@ public sealed class DocumentTemplateFillingAnswerTests
     private const int SUBJECT_MAX_LENGTH = 20;
     private const string COMPOSED_CHOICE = "Ärger";
 
+    /// <summary>
+    /// The last block of the content, written anew as a heading and a paragraph, see WithKickoffWrittenAnew.
+    /// </summary>
+    private const string KICKOFF_WRITTEN_ANEW = "## Kickoff\n\nNext week.";
+
     private static readonly DateOnly TODAY = new(2026, 11, 30);
 
     /// <summary>
@@ -58,12 +63,13 @@ public sealed class DocumentTemplateFillingAnswerTests
             Assert.That(plan.Slots[SUBJECT].Text, Is.EqualTo("Request for a quote"), "A text of one line takes no line break.");
             Assert.That(plan.Slots[PRIORITY].Text, Is.EqualTo(COMPOSED_CHOICE), "An entry of a list is taken as the list writes it.");
             Assert.That(plan.Slots[URGENT].IsChecked, Is.True);
-            Assert.That(plan.Slots[LETTER].Blocks, Is.EqualTo(new[] { 1 }));
+            Assert.That(plan.Slots[LETTER].Blocks, Is.EqualTo(new[] { WordBlockReference.OfContent(1) }));
             Assert.That(plan.Slots[ADDRESS].Text, Is.EqualTo("Ms. Example\nExample Street 1"));
             Assert.That(plan.Slots[CITY].Text, Is.EqualTo("Hamburg"), "A combo box takes a text of its own as well.");
             Assert.That(plan.Slots[AMOUNT].Text, Is.EqualTo("42"));
             Assert.That(plan.Slots.Keys, Does.Not.Contain(FIXED));
-            Assert.That(plan.Regions[FLOW].Blocks, Is.EqualTo(new[] { 2 }));
+            Assert.That(plan.Regions[FLOW].Blocks, Is.EqualTo(new[] { WordBlockReference.OfContent(2) }));
+            Assert.That(plan.Rewritten, Is.Empty);
             Assert.That(plan.Regions[FLOW].Rows, Is.Null);
             Assert.That(new[] { plan.Regions[FLOW].FirstBlock, plan.Regions[FLOW].LastBlock }, Is.EqualTo(new[] { 1, 2 }), "The region runs over the blocks B2 and B3 of the template.");
             Assert.That(plan.Regions[COLUMNS].Rows, Is.EqualTo(new[] { new[] { "Kickoff", "next week" } }));
@@ -139,7 +145,66 @@ public sealed class DocumentTemplateFillingAnswerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.IsAnswered, Is.True, result.Reason);
-            Assert.That(result.Plan?.Regions[FLOW].Blocks, Is.EqualTo(new[] { 0, 1, 2 }));
+            Assert.That(result.Plan?.Regions[FLOW].Blocks, Is.EqualTo(new[] { 0, 1, 2 }.Select(WordBlockReference.OfContent)));
+        }
+    }
+
+    [Test]
+    public void ABlockWrittenAnewTakesThePlaceOfTheBlockItReplaces()
+    {
+        var answer = WithKickoffWrittenAnew(FittingAnswer());
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Plan!.Regions[FLOW].Blocks, Is.EqualTo(new[] { WordBlockReference.OfContent(2), WordBlockReference.OfRewritten(0) }));
+            Assert.That(result.Plan.Rewritten, Is.EqualTo(new[] { KICKOFF_WRITTEN_ANEW }), "The Markdown loses only its line endings of Windows and its spaces around it.");
+        }
+    }
+
+    [Test]
+    public void SeveralBlocksWrittenAnewMaySplitABlock()
+    {
+        var answer = WithKickoffWrittenAnew(FittingAnswer());
+        answer.Rewritten!.Add(new() { Id = "N2", Replaces = ["C4"], Markdown = "Next week." });
+        ValueOf(answer, LETTER).Blocks = ["C2", "N2"];
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        Assert.That(result.Plan!.Slots[LETTER].Blocks, Is.EqualTo(new[] { WordBlockReference.OfContent(1), WordBlockReference.OfRewritten(1) }), "Each part stands where the block it splits stood.");
+    }
+
+    [Test]
+    public void ABlockWrittenAnewMayJoinBlocks()
+    {
+        var answer = WithKickoffWrittenAnew(FittingAnswer());
+        answer.Rewritten![0].Replaces = ["C3", "C4"];
+        RegionOf(answer, FLOW).Blocks = ["N1"];
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        Assert.That(result.Plan!.Regions[FLOW].Blocks, Is.EqualTo(new[] { WordBlockReference.OfRewritten(0) }));
+    }
+
+    [Test]
+    public void ABlockWrittenAnewIsNoAnswerWhenEveryBlockIsToStayAsItIs()
+    {
+        var result = DocumentTemplateFillingChecker.Check(WithKickoffWrittenAnew(FittingAnswer()), Request(mayRewrite: false));
+
+        Assert.That(result.Reason, Does.Contain("to take every block of the content over as it is"));
+    }
+
+    [Test]
+    public void ThePromptTellsWhetherTheModelMayWriteBlocksAnew()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(DocumentTemplateFillingOperation.JobDescriptionOf(true), Does.Contain("\"rewritten\": blocks which you write anew").And.Contain("\"replaces\""));
+            Assert.That(DocumentTemplateFillingOperation.JobDescriptionOf(false), Does.Contain("\"rewritten\": always empty").And.Not.Contain("blocks which you write anew"));
         }
     }
 
@@ -199,6 +264,34 @@ public sealed class DocumentTemplateFillingAnswerTests
         yield return Case("a block neither placed nor left out", answer => answer.Omitted!.RemoveAt(0), "neither placed nor left out the block C1");
         yield return Case("an unknown reason", answer => answer.Omitted![0].Reason = "BORING", "for the unknown reason");
         yield return Case("columns which hold nothing", answer => RegionOf(answer, COLUMNS).Rows = [], "but wrote no rows");
+        yield return Case("a block written anew in two places", answer => ValueOf(WithKickoffWrittenAnew(answer), LETTER).Blocks = ["C2", "N1"], "the block N1 for the region R1 and for the slot S5");
+        yield return Case("a block written anew placed nowhere", answer => RegionOf(WithKickoffWrittenAnew(answer), FLOW).Blocks = ["C3"], "wrote the block N1 anew but placed it nowhere");
+        yield return Case("a block placed and written anew", answer => WithKickoffWrittenAnew(answer).Rewritten![0].Replaces = ["C3"], "the block C3 for the region R1 and for the block N1 which it wrote anew");
+        yield return Case("a block written anew and left out", answer => WithKickoffWrittenAnew(answer).Omitted!.Add(new() { Block = "C4", Reason = "REPEATS_CONTENT" }), "and for the block N1 which it wrote anew");
+        yield return Case("a block written anew left out", answer => WithKickoffWrittenAnew(answer).Omitted!.Add(new() { Block = "N1", Reason = "REPEATS_CONTENT" }), "although it wrote that block anew itself");
+        yield return Case("a block written anew for a block the content lacks", answer => WithKickoffWrittenAnew(answer).Rewritten![0].Replaces = ["C9"], "for the block N1 which it wrote anew, which is no block of the content");
+        yield return Case("a block written anew without text", answer => WithKickoffWrittenAnew(answer).Rewritten![0].Markdown = " \n ", "without any text");
+        yield return Case("a block written anew which replaces nothing", answer => WithKickoffWrittenAnew(answer).Rewritten![0].Replaces = [], "without naming the blocks");
+        yield return Case("a block written anew under another ID", answer => WithKickoffWrittenAnew(answer).Rewritten![0].Id = "C5", "no ID of the form N1");
+        yield return Case("a block written anew twice", answer => WithKickoffWrittenAnew(answer).Rewritten!.Add(new() { Id = "N1", Replaces = ["C4"], Markdown = "Again." }), "wrote the block N1 twice");
+        yield return Case("a block written anew in another order", answer =>
+        {
+            WithKickoffWrittenAnew(answer);
+            RegionOf(answer, FLOW).Blocks = ["C3"];
+            ValueOf(answer, LETTER).Blocks = ["N1", "C2"];
+        }, "in another order than the content has");
+    }
+
+    /// <summary>
+    /// Has the answer write the last block of the content, a list, anew as a heading and a paragraph, which follow the
+    /// block in the region R1, instead of leaving the block out.
+    /// </summary>
+    private static DocumentTemplateFillingAnswer WithKickoffWrittenAnew(DocumentTemplateFillingAnswer answer)
+    {
+        answer.Rewritten = [new() { Id = "N1", Replaces = ["C4"], Markdown = "  ## Kickoff\r\n\r\nNext week.  " }];
+        answer.Omitted!.RemoveAll(omitted => omitted.Block == "C4");
+        RegionOf(answer, FLOW).Blocks = ["C3", "N1"];
+        return answer;
     }
 
     private static TestCaseData Case(string name, Action<DocumentTemplateFillingAnswer> change, string expectedReason) => new TestCaseData(change, expectedReason).SetArgDisplayNames(name);
@@ -232,7 +325,7 @@ public sealed class DocumentTemplateFillingAnswerTests
         ],
     };
 
-    private static DocumentTemplateFillingRequest Request(string? language = "de-DE") => new(OutlineOf(language), StructureOf(language), CONTENT, TODAY, CultureInfo.GetCultureInfo("en-US"), ChatRestrictions.NONE);
+    private static DocumentTemplateFillingRequest Request(string? language = "de-DE", bool mayRewrite = true) => new(OutlineOf(language), StructureOf(language), CONTENT, TODAY, CultureInfo.GetCultureInfo("en-US"), ChatRestrictions.NONE, mayRewrite);
 
     /// <summary>
     /// The outline: the first section of one column holds the slots and the flow, the second section of two columns

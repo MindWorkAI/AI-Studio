@@ -368,7 +368,7 @@ public sealed class WordTemplateFillerTests
         var reading = WordTemplateOutlineReader.Read(document);
         var slots = values.ToDictionary(value => reading.Outline.Slots.Single(value.Matches).Id, value => value.Value);
         var unfilledIds = unfilled.Select(matches => reading.Outline.Slots.Single(matches).Id).ToList();
-        return WordTemplateFiller.FillSlots(document, reading.Map, new WordFillPlan(slots, new Dictionary<string, WordRegionFill>(), unfilledIds), unfilledFields, US_ENGLISH);
+        return WordTemplateFiller.FillSlots(document, reading.Map, new WordFillPlan(slots, new Dictionary<string, WordRegionFill>(), unfilledIds, []), unfilledFields, US_ENGLISH);
     }
 
     private static IEnumerable<WordField> FieldsOf(OpenXmlElement part) => part.Descendants<W.Paragraph>().SelectMany(WordFields.Of);

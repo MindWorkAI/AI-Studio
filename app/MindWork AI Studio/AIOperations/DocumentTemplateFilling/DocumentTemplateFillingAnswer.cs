@@ -23,4 +23,9 @@ public sealed record DocumentTemplateFillingAnswer
     /// The blocks of the content which go nowhere, each with its reason.
     /// </summary>
     public List<OmittedBlockAnswer>? Omitted { get; set; }
+
+    /// <summary>
+    /// The blocks which the model wrote anew so that the content fits the template, each taking the place of blocks of the content.
+    /// </summary>
+    public List<RewrittenBlockAnswer>? Rewritten { get; set; }
 }

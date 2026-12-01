@@ -190,10 +190,13 @@ forgets it.
 
 What goes where for an export, a second AI task decides: `DocumentTemplateFillingOperation` in
 `AIOperations/DocumentTemplateFilling/`. It reads only the slots which hold a value and the regions, never the blocks
-of the body, and names the blocks of the content by their IDs, `C1`, `C2`, and so on, instead of writing them anew.
+of the body, and names the blocks of the content by their IDs, `C1`, `C2`, and so on, so that they are taken over
+word for word. Only a block which does not fit the template as it is, e.g., a table whose statements belong into
+separate slots, may it write anew, as `N1`, `N2`, and so on, each replacing blocks of the content
+(`WordFillPlan.Rewritten`, `WordBlockReference`); the request says whether it may (`MayRewrite`).
 `DocumentTemplateFillingChecker` turns its answer into a `WordFillPlan`, the only way from a model to the writer:
-every slot and region of the plan exists, every value fits its slot, and every block of the content goes to one
-place or is left out for a reason. A slot without a format of its own shows a date in full, without the weekday, in
+every slot and region of the plan exists, every value fits its slot, every block of the content goes to one
+place, is replaced, or is left out for a reason, and every block written anew goes to one place. A slot without a format of its own shows a date in full, without the weekday, in
 the language of the template (`WordDates.LongDateOf`).
 
 `WordTemplateFiller.Fill` fills a template as a whole: the blocks of the content (`WordContent`) go into the regions
@@ -286,8 +289,8 @@ Rules which are easy to break:
   and its cells lie exactly where the columns did, each as wide as its column and the space after it, which its
   margin on the right keeps free. Their paragraphs take the style which the sample uses in their column. The checker
   lets a model fill aligned columns only when they make up their section, so that no other text changes its columns.
-- **Markdown which a model writes refers to the content.** A cell of aligned columns is Markdown of the model, which
-  may refer to a footnote or to the target of a reference link of the content. `WordContent.ParseWritten` reads it
+- **Markdown which a model writes refers to the content.** A cell of aligned columns and a block written anew are
+  Markdown of the model, which may refer to a footnote or to the target of a reference link of the content. `WordContent.ParseWritten` reads it
   together with those definitions, so that a footnote shows the number it has in the content. The footnotes follow
   the last region which takes blocks, or else the last slot which does, or else the last aligned columns.
 

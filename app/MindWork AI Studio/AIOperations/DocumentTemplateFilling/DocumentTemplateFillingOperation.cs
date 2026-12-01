@@ -15,9 +15,10 @@ namespace AIStudio.AIOperations.DocumentTemplateFilling;
 /// </summary>
 /// <remarks>
 /// The model reads what the analysis of the template found out, never its XML, and names the blocks of the content
-/// by their IDs instead of writing them anew, so that AI Studio takes them over word for word and nothing gets
-/// shortened. Its answer counts only when DocumentTemplateFillingChecker finds that it fits the template and the
-/// content exactly.
+/// by their IDs, so that AI Studio takes them over word for word and nothing gets shortened. Only a block which does
+/// not fit the template as it is, e.g., a table whose statements belong into separate slots, may the model write
+/// anew, when the request allows it; such a block takes the place of the blocks it replaces. Its answer counts only
+/// when DocumentTemplateFillingChecker finds that it fits the template and the content exactly.
 /// </remarks>
 public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFillingOperation> logger, SettingsManager settingsManager) : AIOperationBase<DocumentTemplateFillingRequest, DocumentTemplateFillingResult>(logger, settingsManager)
 {
@@ -37,7 +38,11 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
         TypeInfoResolver = DocumentTemplateFillingPromptJsonContext.Default,
     }.AsReadOnly();
 
-    private const string JOB_DESCRIPTION =
+    /// <summary>
+    /// The first part of the system prompt: the task, the template, and how the values, the regions, and the blocks
+    /// left out work.
+    /// </summary>
+    private const string JOB_DESCRIPTION_START =
         """
         You receive a Word template and the content to export into it, e.g., the answer of a chat. AI Studio has
         already found out what the places and parts of the template mean. Your task is to decide what of the content
@@ -70,13 +75,44 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
           the value of a slot says what it says, e.g., the subject or the date of a letter; IN_COLUMNS when the rows of
           aligned columns say it; REMARK_TO_USER when it speaks to the user rather than belonging to the document,
           e.g., "Here is your letter:"; REPEATS_CONTENT when another block says the same.
+        """;
 
-        Name every block of the content exactly once: in a slot, in a region, or among the omitted blocks.
+    /// <summary>
+    /// The rule for blocks written anew, when the request allows them.
+    /// </summary>
+    private const string REWRITING_ALLOWED =
+        """
+        - "rewritten": blocks which you write anew because a block of the content does not fit the template as it is,
+          e.g., a table whose statements belong into separate slots or regions, a bold line which heads the text after
+          it and becomes a heading, or the parts of a table which go to different regions. Each has a new "id", N1, N2,
+          and so on, the IDs of the blocks of the content it takes the place of ("replaces"), and its "markdown". Name
+          its ID in a slot or a region like the ID of a block of the content; it stands where the first block it
+          replaces stands in the content. A block of the content which a rewritten block replaces counts as placed,
+          and several rewritten blocks may replace the same one, e.g., to split it. Change only the form, never what
+          the content says: keep every statement, name, number, and date, in the language of the content, and never
+          shorten, translate, or add anything. Take every other block over as it is.
+        """;
+
+    /// <summary>
+    /// The rule for blocks written anew, when the request does not allow them.
+    /// </summary>
+    private const string REWRITING_NOT_ALLOWED =
+        """
+        - "rewritten": always empty, since AI Studio takes every block of the content over as it is.
+        """;
+
+    /// <summary>
+    /// The last part of the system prompt: what the answer has to cover, its format, and its schema.
+    /// </summary>
+    private const string JOB_DESCRIPTION_END =
+        """
+        Name every block of the content exactly once: in a slot, in a region, among the blocks a rewritten block
+        replaces, or among the omitted blocks.
 
         Your response is only one JSON object in the following format:
 
         ```
-        {"values": [{"slot": "S1", "value": "2026-11-30"}, {"slot": "S2", "value": "Request for a quote"}], "regions": [{"region": "R1", "blocks": ["C2", "C3"], "rows": []}], "omitted": [{"block": "C1", "reason": "IN_SLOT"}]}
+        {"values": [{"slot": "S1", "value": "2026-11-30"}, {"slot": "S2", "value": "Request for a quote"}], "regions": [{"region": "R1", "blocks": ["C2", "C3"], "rows": []}], "omitted": [{"block": "C1", "reason": "IN_SLOT"}], "rewritten": []}
         ```
 
         The JSON schema is:
@@ -120,6 +156,18 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
                 },
                 "required": ["block", "reason"]
               }
+            },
+            "rewritten": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string" },
+                  "replaces": { "type": "array", "items": { "type": "string" } },
+                  "markdown": { "type": "string" }
+                },
+                "required": ["id", "replaces", "markdown"]
+              }
             }
           },
           "required": ["values", "regions", "omitted"]
@@ -162,7 +210,7 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
             return DocumentTemplateFillingResult.NotAnswered("The template has no slot and no region to fill.");
 
         this.Logger.LogInformation("Filling a document template with {SlotCount} slots and {RegionCount} regions from {BlockCount} blocks of content.", prompt.Slots.Count, prompt.Regions.Count, request.ContentBlocks.Count);
-        var answer = await this.AskAsync(request, context, JOB_DESCRIPTION, UserPromptOf(prompt, request), token, request.Restrictions);
+        var answer = await this.AskAsync(request, context, JobDescriptionOf(request.MayRewrite), UserPromptOf(prompt, request), token, request.Restrictions);
         if (answer is null)
         {
             this.Logger.LogWarning("The AI did not return a response to filling a document template.");
@@ -200,6 +248,12 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
             ? DocumentTemplateFillingResult.NotAnswered("The AI answered with an empty JSON object.")
             : DocumentTemplateFillingChecker.Check(reply, request);
     }
+
+    /// <summary>
+    /// Returns the system prompt, with the rule for blocks written anew which the request asks for.
+    /// </summary>
+    /// <param name="mayRewrite">Whether the model may write blocks anew so that the content fits the template.</param>
+    internal static string JobDescriptionOf(bool mayRewrite) => $"{JOB_DESCRIPTION_START}\n{(mayRewrite ? REWRITING_ALLOWED : REWRITING_NOT_ALLOWED)}\n\n{JOB_DESCRIPTION_END}";
 
     /// <summary>
     /// Returns what the model learns about the template: the slots it may fill and the regions which take the content.

@@ -91,6 +91,27 @@ public sealed class WordTemplateFillerRegionsTests
     }
 
     [Test]
+    public void ABlockWrittenAnewTakesThePlaceOfTheBlockItReplaces()
+    {
+        const string MARKDOWN = "Mars is red.[^1]\n\n| Moon | Size |\n|---|---|\n| Phobos | small |\n\n[^1]: Its dust holds iron oxide.";
+        using var stream = Create();
+
+        var outcome = Fill(stream, MARKDOWN, map => RewrittenRegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), ["# Moons\n\nPhobos is small.[^1]"], WordBlockReference.OfContent(0), WordBlockReference.OfRewritten(0)));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var heading = body.Elements<W.Paragraph>().Single(paragraph => paragraph.InnerText == "Moons");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(body.Elements<W.Table>(), Is.Empty, "The block written anew takes the place of the table.");
+            Assert.That(heading.ParagraphProperties?.ParagraphStyleId?.Val?.Value, Is.EqualTo(HEADING_1_STYLE_ID));
+            Assert.That(body.Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText), Does.Contain("Mars is red.1").And.Contain("Phobos is small.1").And.Contain("1 Its dust holds iron oxide."), "Both refer to the footnote of the content.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void TheMarksOfARegionWrapItsNewContent()
     {
         using var stream = Create(new TestWordFormTemplateOptions(Bookmarks: true, PropertyFields: true));
@@ -210,9 +231,9 @@ public sealed class WordTemplateFillerRegionsTests
             var first = IndexOf(map, SAMPLE_CHAPTER);
             return new WordFillPlan(new Dictionary<string, WordSlotFill>(), new Dictionary<string, WordRegionFill>
             {
-                ["R1"] = new(first, first + 2, [0], null),
-                ["R2"] = new(first + 1, first + 3, [1], null),
-            }, []);
+                ["R1"] = new(first, first + 2, [WordBlockReference.OfContent(0)], null),
+                ["R2"] = new(first + 1, first + 3, [WordBlockReference.OfContent(1)], null),
+            }, [], []);
         });
 
         using (Assert.EnterMultipleScope())
@@ -493,19 +514,27 @@ public sealed class WordTemplateFillerRegionsTests
         return outcome;
     }
 
-    private static WordFillPlan RegionPlan(int firstBlock, int lastBlock, params int[] contentBlocks) => new(
+    private static WordFillPlan RegionPlan(int firstBlock, int lastBlock, params int[] contentBlocks) => RewrittenRegionPlan(firstBlock, lastBlock, [], [..contentBlocks.Select(WordBlockReference.OfContent)]);
+
+    /// <summary>
+    /// Plans a region which takes blocks of the content and blocks the AI task wrote anew.
+    /// </summary>
+    private static WordFillPlan RewrittenRegionPlan(int firstBlock, int lastBlock, IReadOnlyList<string> rewritten, params WordBlockReference[] blocks) => new(
         new Dictionary<string, WordSlotFill>(),
-        new Dictionary<string, WordRegionFill> { ["R1"] = new(firstBlock, lastBlock, contentBlocks, null) },
-        []);
+        new Dictionary<string, WordRegionFill> { ["R1"] = new(firstBlock, lastBlock, blocks, null) },
+        [],
+        rewritten);
 
     private static WordFillPlan ColumnsPlan(int firstBlock, int lastBlock, params string[][] rows) => new(
         new Dictionary<string, WordSlotFill>(),
         new Dictionary<string, WordRegionFill> { ["R1"] = new(firstBlock, lastBlock, [], rows) },
+        [],
         []);
 
     private static WordFillPlan SlotPlan(params SlotContent[] slots) => new(
-        slots.ToDictionary(slot => slot.Id, slot => new WordSlotFill(string.Empty, null, null, slot.ContentBlocks)),
+        slots.ToDictionary(slot => slot.Id, slot => new WordSlotFill(string.Empty, null, null, [..slot.ContentBlocks.Select(WordBlockReference.OfContent)])),
         new Dictionary<string, WordRegionFill>(),
+        [],
         []);
 
     private static int IndexOf(WordTemplateMap map, string text) => map.Blocks.ToList().FindIndex(block => block.InnerText == text);

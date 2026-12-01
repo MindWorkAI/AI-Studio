@@ -37,7 +37,8 @@ internal static partial class WordTemplateFiller
         if (!FitsTheAnalysis(map, filling))
             return WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS;
 
-        if (PlacesOf(map, filling.Plan, body) is not { } places || places.Any(place => place.ContentBlocks.Any(index => index < 0 || index >= content.Blocks.Count)))
+        var rewritten = filling.Plan.Rewritten;
+        if (PlacesOf(map, filling.Plan, body) is not { } places || places.Any(place => place.ContentBlocks.Any(block => block.Index < 0 || block.Index >= (block.IsRewritten ? rewritten.Count : content.Blocks.Count))))
             return WordFillOutcome.TEMPLATE_NOT_SUPPORTED;
 
         // A template (.dotx) becomes a document; everything else about it stays:
@@ -52,7 +53,7 @@ internal static partial class WordTemplateFiller
         var footnotesPlace = places.LastOrDefault(place => place.IsRegion && place.Rows is null) ?? places.LastOrDefault(place => place.Rows is null) ?? places.LastOrDefault();
         var converted = places.Select(place => place.Rows is { } rows
             ? AlignedColumnsOf(place, rows, content, place == footnotesPlace, converter, headingLevels.TopLevel)
-            : converter.Convert(BlocksOf(place, content, place == footnotesPlace), headingLevels.TopLevel, TextWidthOf(place.Blocks[0], body))).ToList();
+            : converter.Convert(BlocksOf(place, content, rewritten, place == footnotesPlace), headingLevels.TopLevel, TextWidthOf(place.Blocks[0], body))).ToList();
 
         var replaced = places.SelectMany(place => WordRegions.ElementsOf(place.Blocks)).ToHashSet();
         var unsupported = FillSlots(document, map, WithoutSlotsWithin(filling.Plan, map, replaced), filling.UnfilledFields, filling.Culture);
@@ -137,7 +138,7 @@ internal static partial class WordTemplateFiller
     /// empty bookmark, the content of a content control around paragraphs, of a cell, or of a text box.
     /// </summary>
     /// <returns>The place; null when the slot cannot take the content.</returns>
-    private static ContentPlace? ContentPlaceOf(WordSlotHandle handle, IReadOnlyList<int> contentBlocks)
+    private static ContentPlace? ContentPlaceOf(WordSlotHandle handle, IReadOnlyList<WordBlockReference> contentBlocks)
     {
         switch (handle.Slot.Kind)
         {
@@ -291,9 +292,13 @@ internal static partial class WordTemplateFiller
 
     private static List<OpenXmlElement> BlocksWithin(OpenXmlElement container) => container.ChildElements.Where(child => child is W.Paragraph or W.Table or W.SdtBlock).ToList();
 
-    private static List<Markdig.Syntax.Block> BlocksOf(ContentPlace place, WordContent content, bool takesFootnotes)
+    /// <summary>
+    /// Returns the Markdown blocks which go into a place: those of the content as they are, and those the AI task wrote
+    /// anew, read so that they refer to the footnotes and links of the content.
+    /// </summary>
+    private static List<Markdig.Syntax.Block> BlocksOf(ContentPlace place, WordContent content, IReadOnlyList<string> rewritten, bool takesFootnotes)
     {
-        var blocks = place.ContentBlocks.Select(index => content.Blocks[index]).ToList();
+        var blocks = place.ContentBlocks.SelectMany(block => block.IsRewritten ? content.ParseWritten(rewritten[block.Index]) : [content.Blocks[block.Index]]).ToList();
         if (takesFootnotes && content.Footnotes is { } footnotes)
             blocks.Add(footnotes);
 
@@ -304,10 +309,10 @@ internal static partial class WordTemplateFiller
     /// A place of a template which takes blocks of the content: a region, or a slot which takes the content itself.
     /// </summary>
     /// <param name="Blocks">The blocks of the template which the content replaces.</param>
-    /// <param name="ContentBlocks">The indexes of the blocks of the content which go there.</param>
+    /// <param name="ContentBlocks">The blocks of the content or those written anew which go there.</param>
     /// <param name="IsRegion">Whether the place is a region of the body.</param>
     /// <param name="Also">What else changes once the content is there, e.g., a content control stops showing its placeholder; null for nothing.</param>
     /// <param name="Rows">The rows of a region of aligned columns, with a cell of Markdown for each column; null for a place which takes blocks.</param>
     /// <param name="Section">The section which a region of aligned columns makes up; null for any other place.</param>
-    private sealed record ContentPlace(IReadOnlyList<OpenXmlElement> Blocks, IReadOnlyList<int> ContentBlocks, bool IsRegion, Action? Also, IReadOnlyList<IReadOnlyList<string>>? Rows = null, W.SectionProperties? Section = null);
+    private sealed record ContentPlace(IReadOnlyList<OpenXmlElement> Blocks, IReadOnlyList<WordBlockReference> ContentBlocks, bool IsRegion, Action? Also, IReadOnlyList<IReadOnlyList<string>>? Rows = null, W.SectionProperties? Section = null);
 }
