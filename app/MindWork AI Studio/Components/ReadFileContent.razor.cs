@@ -307,6 +307,7 @@ public partial class ReadFileContent : MSGComponentBase
                  - {Markdown.EscapeInlineText(Path.GetFileName(filePath))}
                  """
             },
+            { x => x.IsDestructive, false },
         };
         var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(
             this.T("Transcribe media file"),

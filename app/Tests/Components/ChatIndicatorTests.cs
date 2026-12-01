@@ -111,6 +111,28 @@ public sealed class ChatIndicatorTests
         Assert.That(indicator, Is.EqualTo(ChatIndicator.TRANSCRIPT_STATES[MediaImportStatus.FAILED]));
     }
 
+    [TestCase(MediaImportStatus.SUCCEEDED)]
+    [TestCase(MediaImportStatus.WARNING)]
+    public void ATranscriptMadeInTheBackgroundShowsAsUnread(MediaImportStatus transcriptState)
+    {
+        var indicator = ChatIndicator.Of(transcriptState, answerState: null);
+        Assert.That(indicator, Is.EqualTo(ChatIndicator.ANSWER_UNREAD), "A transcript shows what an answer shows, also one with warnings.");
+    }
+
+    [Test]
+    public void ATranscriptFailedInTheBackgroundShowsTheFailure()
+    {
+        var indicator = ChatIndicator.Of(MediaImportStatus.FAILED, answerState: null);
+        Assert.That(indicator, Is.EqualTo(ChatIndicator.ANSWER_FAILED));
+    }
+
+    [Test]
+    public void ATranscriptCanceledByTheUserShowsThePlainIcon()
+    {
+        var indicator = ChatIndicator.Of(MediaImportStatus.CANCELLED, answerState: null);
+        Assert.That(indicator, Is.EqualTo(ChatIndicator.PLAIN));
+    }
+
     [Test]
     public void AnUnreadAnswerIsBlue()
     {

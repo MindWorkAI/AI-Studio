@@ -438,6 +438,7 @@ public partial class AttachDocuments : MSGComponentBase
                  {names}
                  """
             },
+            { x => x.IsDestructive, false },
         };
 
         var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(

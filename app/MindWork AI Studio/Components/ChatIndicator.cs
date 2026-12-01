@@ -47,7 +47,8 @@ internal readonly record struct ChatIndicator(string Icon, bool IsSpinning, Colo
     private static readonly ChatIndicator WORK_GOING_ON = new(string.Empty, IsSpinning: true, Color.Inherit, IsStatus: true);
 
     /// <summary>
-    /// An answer which was written while the chat was not open, and which the user has not read yet.
+    /// An answer which was written while the chat was not open, and which the user has not read yet, or
+    /// a transcript which was made meanwhile, also one with warnings.
     /// </summary>
     /// <remarks>
     /// In the blue of the info color, which marks nothing else in the list, see the remarks of this type.
@@ -55,26 +56,29 @@ internal readonly record struct ChatIndicator(string Icon, bool IsSpinning, Colo
     public static readonly ChatIndicator ANSWER_UNREAD = new(AppIcons.CHAT_WITH_UNREAD_ANSWER, IsSpinning: false, Color.Info, IsStatus: true);
 
     /// <summary>
-    /// An answer which failed while the chat was not open, before the user saw it.
+    /// An answer or a transcript which failed while the chat was not open, before the user saw it.
     /// </summary>
     public static readonly ChatIndicator ANSWER_FAILED = new(AppIcons.CHAT_WITH_FAILED_ANSWER, IsSpinning: false, Color.Error, IsStatus: true);
 
     /// <summary>
-    /// What each state of a transcript shows.
+    /// What each state of a transcript shows: what an answer shows, see UNSEEN_ANSWER_STATES.
     /// </summary>
     /// <remarks>
     /// A transcript shows the spinner in all of its steps, so that one run shows one icon instead
-    /// of flickering. How it ended gets an icon of its own, because that stays after the run.
+    /// of flickering. How it ended shows until the user opens the chat: a new answer's bubble, also
+    /// with warnings, which the chat then shows, or a failed answer's. A transcript the user canceled
+    /// needs no mark. The service keeps how a transcript ended only until the chat shows it, see
+    /// MediaTranscriptionService.TryConsumeOutcome, so the mark leaves the list as the chat opens.
     /// </remarks>
     internal static readonly IReadOnlyDictionary<MediaImportStatus, ChatIndicator> TRANSCRIPT_STATES = new Dictionary<MediaImportStatus, ChatIndicator>
     {
         [MediaImportStatus.QUEUED] = WORK_GOING_ON,
         [MediaImportStatus.RUNNING] = WORK_GOING_ON,
         [MediaImportStatus.CANCELING] = WORK_GOING_ON,
-        [MediaImportStatus.SUCCEEDED] = new(AppIcons.SUCCESS, IsSpinning: false, Color.Success, IsStatus: true),
-        [MediaImportStatus.WARNING] = new(AppIcons.WARNING, IsSpinning: false, Color.Warning, IsStatus: true),
-        [MediaImportStatus.FAILED] = new(AppIcons.ERROR, IsSpinning: false, Color.Error, IsStatus: true),
-        [MediaImportStatus.CANCELLED] = new(AppIcons.CANCELED, IsSpinning: false, Color.Warning, IsStatus: true),
+        [MediaImportStatus.SUCCEEDED] = ANSWER_UNREAD,
+        [MediaImportStatus.WARNING] = ANSWER_UNREAD,
+        [MediaImportStatus.FAILED] = ANSWER_FAILED,
+        [MediaImportStatus.CANCELLED] = PLAIN,
     };
 
     /// <summary>

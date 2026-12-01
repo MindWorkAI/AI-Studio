@@ -230,10 +230,10 @@ public static class AppIcons
     /// <summary>Marks a chat template.</summary>
     public const string CHAT_TEMPLATE = LucideIcons.MESSAGE_SQUARE_TEXT;
 
-    /// <summary>Marks a chat in the list of the sidebar whose last answer failed.</summary>
+    /// <summary>Marks a chat in the list of the sidebar whose last answer or transcript failed, until the user opens the chat.</summary>
     public const string CHAT_WITH_FAILED_ANSWER = LucideIcons.MESSAGE_SQUARE_WARNING;
 
-    /// <summary>Marks a chat in the list of the sidebar with an answer the user has not seen yet.</summary>
+    /// <summary>Marks a chat in the list of the sidebar with an answer or a transcript the user has not seen yet.</summary>
     public const string CHAT_WITH_UNREAD_ANSWER = LucideIcons.MESSAGE_SQUARE_DOT;
 
     /// <summary>Marks an item in a list of advantages or goals.</summary>
@@ -1268,7 +1268,7 @@ public static class AppIcons
     /// <summary>Marks a collapsed workspace in the list of the sidebar.</summary>
     public const string WORKSPACE_COLLAPSED = LucideIcons.FOLDER;
 
-    /// <summary>Marks a collapsed workspace in the list of the sidebar which hides a chat with an answer not seen yet, in the color of that chat's icon, as CHAT_WITH_UNREAD_ANSWER and CHAT_WITH_FAILED_ANSWER mark the chat itself.</summary>
+    /// <summary>Marks a collapsed workspace in the list of the sidebar which hides a chat with an answer or a transcript not seen yet, in the color of that chat's icon, as CHAT_WITH_UNREAD_ANSWER and CHAT_WITH_FAILED_ANSWER mark the chat itself.</summary>
     public const string WORKSPACE_COLLAPSED_WITH_UNSEEN_ANSWER = LucideIcons.FOLDER_DOT;
 
     /// <summary>Marks an expanded workspace in the list of the sidebar, which shows its chats.</summary>

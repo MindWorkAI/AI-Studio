@@ -256,6 +256,7 @@ public partial class VisualBriefingAssistant : MSGComponentBase
         var parameters = new DialogParameters<ConfirmDialog>
         {
             { dialog => dialog.Message, string.Format(T("This briefing is larger than 50 MB. Continue with the {0}?"), operation) },
+            { dialog => dialog.IsDestructive, false },
         };
 
         var reference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Large visual briefing"), parameters, DialogOptions.FULLSCREEN);

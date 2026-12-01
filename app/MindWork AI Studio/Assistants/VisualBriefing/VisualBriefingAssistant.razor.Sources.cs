@@ -117,6 +117,7 @@ public partial class VisualBriefingAssistant
         var parameters = new DialogParameters<ConfirmDialog>
         {
             { dialog => dialog.Message, T("The media file changed. Transcribe it again with the configured transcription provider?") },
+            { dialog => dialog.IsDestructive, false },
         };
 
         var reference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Transcribe media again"), parameters, DialogOptions.BLOCKING_FULLSCREEN);

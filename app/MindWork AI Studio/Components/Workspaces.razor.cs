@@ -1319,10 +1319,11 @@ public partial class Workspaces : MSGComponentBase
     /// </summary>
     /// <remarks>
     /// A collapsed workspace hides the icons of its chats, so its folder shows a dot when one of them
-    /// holds an answer the user has not seen yet, and takes the color of that chat's icon, as a chat's
-    /// bubble does. The color takes the place of the primary color which marks the workspace of the
-    /// open chat; its row keeps that mark. A failed answer comes before an unread one, since it
-    /// needs the user more. An expanded workspace shows the chats' icons themselves and needs no dot.
+    /// holds an answer or a transcript the user has not seen yet, and takes the color of that chat's
+    /// icon, as a chat's bubble does. The color takes the place of the primary color which marks the
+    /// workspace of the open chat; its row keeps that mark. A failure comes before an unread result,
+    /// since it needs the user more. An expanded workspace shows the chats' icons themselves and needs
+    /// no dot.
     /// </remarks>
     private Color? GetWorkspaceMarkColor(WorkspaceTreeWorkspace workspace, bool isExpanded)
     {
