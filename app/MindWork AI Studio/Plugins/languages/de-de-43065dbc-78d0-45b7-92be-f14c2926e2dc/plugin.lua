@@ -10854,8 +10854,20 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMP
 -- Fill the places of Word templates?
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1467159534"] = "Platzhalter in Word-Vorlagen ausfüllen?"
 
+-- The model takes the content over word for word
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1835107590"] = "Das Modell übernimmt den Inhalt wörtlich"
+
+-- The model may, e.g., split a table into the places of the template or turn a bold line into a heading. It changes only the form and keeps every statement, name, number, and date.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1849557816"] = "Das Modell darf z. B. eine Tabelle auf die Platzhalter der Vorlage verteilen oder eine fette Zeile in eine Überschrift umwandeln. Es ändert nur die Form und behält jede Aussage, jeden Namen, jede Zahl und jedes Datum bei."
+
 -- AI Task: Filling Document Templates
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1902153481"] = "KI-Aufgabe: Dokumentvorlagen ausfüllen"
+
+-- Adapt the content to the template?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1931391290"] = "Inhalt an die Vorlage anpassen?"
+
+-- The model may rewrite parts of the content to fit the template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T215842980"] = "Das Modell darf Teile des Inhalts umformen, damit sie zur Vorlage passen"
 
 -- When content is exported into a Word template, a model fills the places of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T2249935013"] = "Wird ein Inhalt in eine Word-Vorlage exportiert, füllt ein Modell die Platzhalter der Vorlage aus, z. B. Datum und Betreff eines Briefs, und setzt den Inhalt dort ein, wo die Vorlage ihn erwartet. Ohne brauchbare Antwort des Modells ersetzt der Inhalt den Beispieltext der Vorlage."
