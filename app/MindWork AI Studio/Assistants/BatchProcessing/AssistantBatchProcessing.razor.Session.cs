@@ -118,6 +118,7 @@ public partial class AssistantBatchProcessing
             Message = source.Message,
             ResultText = source.ResultText,
             ModelName = source.ModelName,
+            UsedTools = source.UsedTools,
             ProcessedAt = source.ProcessedAt,
             Notice = source.Notice,
         };

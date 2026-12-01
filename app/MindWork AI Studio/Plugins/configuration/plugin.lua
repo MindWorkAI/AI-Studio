@@ -2104,12 +2104,14 @@ CONFIG["PROFILES"] = {}
 -- the Slide Assistant. Users see these templates in the settings, but cannot change or delete them.
 --
 -- When users export an answer into a Word template, AI Studio keeps the styles, the page layout,
--- the headers and footers, and the logos of the template, and the answer replaces the text of its
--- body, e.g., a cover page or sample text. The answer takes the styles Word knows by their built-in
--- names, such as "heading 1", "List Paragraph", "Quote", or "Hyperlink", and tables take the style
--- the template sets for new tables. A style the template lacks gets a plain definition.
+-- the headers and footers, and the logos of the template. The AI tasks DataDocumentStructureAnalysis
+-- and DataDocumentTemplateFilling, see above, fill its places and put the answer where the template
+-- expects it; without them, the answer replaces the sample text of the template. The answer takes
+-- the styles Word knows by their built-in names, such as "heading 1", "List Paragraph", "Quote", or
+-- "Hyperlink", and tables take the style the template sets for new tables. A style the template
+-- lacks gets a plain definition.
 --
--- To preselect or lock one of these PowerPoint templates in the Slide Assistant, set
+-- To preselect one of these PowerPoint templates in the Slide Assistant, set
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedDocumentTemplate"] to its Id, see above. To do so
 -- with one of these Word templates for the result files of the Batch Processing Assistant, set
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultDocumentTemplate"] to its Id, see above as well.

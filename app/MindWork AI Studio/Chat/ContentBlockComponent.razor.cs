@@ -660,9 +660,6 @@ public partial class ContentBlockComponent : MSGComponentBase
     }
     
     /// <summary>
-    /// The document templates the given format can be exported into, in the order the settings list them.
-    /// </summary>
-    /// <summary>
     /// Exports the entire message, ending with the notice that AI generated it when that is switched on.
     /// </summary>
     /// <param name="format">The format to write.</param>
