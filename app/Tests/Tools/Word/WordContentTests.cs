@@ -1,5 +1,11 @@
 using AIStudio.Tools.Word;
 
+using Markdig.Extensions.Footnotes;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
+
+using Block = Markdig.Syntax.Block;
+
 namespace AIStudio.Tests.Tools.Word;
 
 /// <summary>
@@ -36,5 +42,57 @@ public sealed class WordContentTests
             Assert.That(content.Texts, Is.EqualTo(new[] { "Mars is red.[^1] See [NASA][nasa]." }));
             Assert.That(content.Footnotes, Is.Not.Null);
         }
+    }
+
+    [Test]
+    public void WrittenMarkdownRefersToTheFootnotesOfTheContent()
+    {
+        var content = WordContent.Of("Mars is red.[^1] Venus is hot.[^hot]\n\n[^1]: Its dust holds iron oxide.\n\n[^hot]: Its air holds carbon dioxide.");
+
+        var blocks = content.ParseWritten("Venus: hot.[^hot]");
+        var link = InlinesOf<FootnoteLink>(blocks).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blocks, Has.Count.EqualTo(1), "The definitions of the content stay out.");
+            Assert.That(blocks[0], Is.TypeOf<ParagraphBlock>());
+            Assert.That(link.Footnote, Is.SameAs(content.Footnotes!.OfType<Footnote>().Last()), "The footnote follows the text of the content.");
+            Assert.That(link.Footnote.Order, Is.EqualTo(2), "It shows the number it has there, although the written Markdown refers to it first.");
+        }
+    }
+
+    [Test]
+    public void WrittenMarkdownRefersToTheTargetsOfTheLinksOfTheContent()
+    {
+        var content = WordContent.Of("See [NASA][nasa].\n\n[nasa]: https://example.org/nasa");
+
+        var link = InlinesOf<LinkInline>(content.ParseWritten("Ask [the agency][nasa].")).Single();
+        Assert.That(link.Url, Is.EqualTo("https://example.org/nasa"));
+    }
+
+    [Test]
+    public void AFootnoteWhichTheContentLacksStaysText()
+    {
+        var content = WordContent.Of("Mars is red.[^1]\n\n[^1]: Its dust holds iron oxide.");
+
+        var blocks = content.ParseWritten("Venus is hot.[^9]");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(InlinesOf<FootnoteLink>(blocks), Is.Empty);
+            Assert.That(string.Concat(InlinesOf<LiteralInline>(blocks).Select(literal => literal.Content.ToString())), Does.Contain("[^9]"));
+        }
+    }
+
+    /// <summary>
+    /// Returns the inline elements of a kind within blocks, which Markdig finds only below a container of blocks or of inlines.
+    /// </summary>
+    private static List<T> InlinesOf<T>(IEnumerable<Block> blocks) where T : Inline => blocks
+        .SelectMany(block => block is LeafBlock { Inline: { } inline } ? inline.Descendants<T>() : block.Descendants<T>())
+        .ToList();
+
+    [Test]
+    public void WrittenMarkdownWithoutDefinitionsStaysAsItIs()
+    {
+        var blocks = WordContent.Of("Mars is red.").ParseWritten("## Venus\n\nHot.\n\n---\n\nCloudy.");
+        Assert.That(blocks.Select(block => block.GetType()), Is.EqualTo(new[] { typeof(HeadingBlock), typeof(ParagraphBlock), typeof(ParagraphBlock) }), "A line across the page stays out here as well.");
     }
 }

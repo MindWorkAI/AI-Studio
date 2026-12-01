@@ -286,6 +286,10 @@ Rules which are easy to break:
   and its cells lie exactly where the columns did, each as wide as its column and the space after it, which its
   margin on the right keeps free. Their paragraphs take the style which the sample uses in their column. The checker
   lets a model fill aligned columns only when they make up their section, so that no other text changes its columns.
+- **Markdown which a model writes refers to the content.** A cell of aligned columns is Markdown of the model, which
+  may refer to a footnote or to the target of a reference link of the content. `WordContent.ParseWritten` reads it
+  together with those definitions, so that a footnote shows the number it has in the content. The footnotes follow
+  the last region which takes blocks, or else the last slot which does, or else the last aligned columns.
 
 ## Tests
 

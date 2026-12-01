@@ -268,6 +268,28 @@ public sealed class WordTemplateFillerRegionsTests
     }
 
     [Test]
+    public void ACellOfAlignedColumnsShowsTheNumberOfAFootnoteOfTheContent()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(NoteColumns: true));
+
+        var outcome = Fill(stream, "Mars is red.[^1] Venus is hot.[^2]\n\n[^1]: Its dust holds iron oxide.\n\n[^2]: Its air holds carbon dioxide.", map => ColumnsPlan(IndexOf(map, SAMPLE_ENTRY), map.Blocks.Count - 1, ["Venus[^2]", "[Hot](https://example.org/venus)"]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var table = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single();
+        var cells = table.Descendants<W.TableCell>().ToList();
+        var raised = cells[0].Descendants<W.Run>().Where(run => run.RunProperties?.VerticalTextAlignment?.Val?.Value == W.VerticalPositionValues.Superscript).Select(run => run.InnerText);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(cells.Select(cell => cell.InnerText), Is.EqualTo(new[] { "Venus2", "Hot" }), "The cell shows the number the footnote has in the content, not its mark.");
+            Assert.That(raised, Is.EqualTo(new[] { "2" }));
+            Assert.That(cells[1].Descendants<W.Hyperlink>(), Is.Not.Empty);
+            Assert.That(table.ElementsAfter().OfType<W.Paragraph>().Take(3).Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { string.Empty, "1 Its dust holds iron oxide.", "2 Its air holds carbon dioxide." }), "Without another place, the footnotes follow the table.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void ASingleColumnBecomesATableAsWideAsTheText()
     {
         using var stream = Create();

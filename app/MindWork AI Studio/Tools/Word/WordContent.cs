@@ -17,12 +17,32 @@ namespace AIStudio.Tools.Word;
 /// </remarks>
 public sealed class WordContent
 {
-    private WordContent(string markdown, IReadOnlyList<Block> blocks, FootnoteGroup? footnotes)
+    /// <summary>
+    /// The footnotes of the content, by their labels as Markdig reads them.
+    /// </summary>
+    private readonly Dictionary<string, Footnote> footnotesByLabel;
+
+    /// <summary>
+    /// The Markdown of the footnotes and of the targets of reference links, which Markdown a model writes for the
+    /// template refers to; empty when the content has neither.
+    /// </summary>
+    private readonly string definitions;
+
+    private WordContent(string markdown, MarkdownDocument document)
     {
         this.Markdown = markdown;
-        this.Blocks = blocks;
-        this.Footnotes = footnotes;
-        this.Texts = blocks.Select(block => block.Span.IsEmpty ? string.Empty : markdown.Substring(block.Span.Start, block.Span.Length)).ToList();
+        this.Blocks = document.Where(block => block is not (FootnoteGroup or LinkReferenceDefinitionGroup or ThematicBreakBlock)).ToList();
+        this.Footnotes = document.OfType<FootnoteGroup>().FirstOrDefault();
+        this.Texts = this.Blocks.Select(block => TextOf(markdown, block)).ToList();
+
+        var footnotes = this.Footnotes?.OfType<Footnote>().ToList() ?? [];
+        this.footnotesByLabel = footnotes.Where(footnote => footnote.Label is not null).GroupBy(footnote => footnote.Label!, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+
+        // Markdig keeps each footnote as the target of a link as well. A footnote needs only its label here, since
+        // the written Markdown refers to the footnote of the content, whose text follows the content anyway:
+        var targets = document.Descendants<LinkReferenceDefinition>().Where(definition => definition is not FootnoteLinkReferenceDefinition).Select(definition => TextOf(markdown, definition));
+        var footnoteLabels = this.footnotesByLabel.Keys.Select(label => $"[{(label.StartsWith('^') ? label : $"^{label}")}]: .");
+        this.definitions = string.Join("\n\n", targets.Concat(footnoteLabels).Where(text => text.Length > 0));
     }
 
     /// <summary>
@@ -50,10 +70,29 @@ public sealed class WordContent
     /// </summary>
     /// <param name="markdown">The Markdown text.</param>
     /// <returns>The content.</returns>
-    public static WordContent Of(string markdown)
+    public static WordContent Of(string markdown) => new(markdown, MarkdownWordConverter.Parse(markdown));
+
+    /// <summary>
+    /// Reads Markdown which a model wrote for the template, e.g., a cell of aligned columns, so that its footnotes and
+    /// reference links refer to those of the content.
+    /// </summary>
+    /// <remarks>
+    /// Markdown knows a footnote or the target of a reference link only within the same text, so the definitions of
+    /// the content follow the Markdown while it is read. A footnote then shows the number it has in the content, since
+    /// the footnotes of the content follow its text, see WordTemplateFiller. A footnote which the content lacks stays
+    /// as text, e.g., [^9].
+    /// </remarks>
+    /// <param name="markdown">The Markdown the model wrote.</param>
+    /// <returns>The blocks at the top level, without footnotes, targets of links, and lines across the page.</returns>
+    internal IReadOnlyList<Block> ParseWritten(string markdown)
     {
-        var document = MarkdownWordConverter.Parse(markdown);
-        var blocks = document.Where(block => block is not (FootnoteGroup or LinkReferenceDefinitionGroup or ThematicBreakBlock)).ToList();
-        return new WordContent(markdown, blocks, document.OfType<FootnoteGroup>().FirstOrDefault());
+        var document = MarkdownWordConverter.Parse(this.definitions.Length is 0 ? markdown : $"{markdown}\n\n{this.definitions}");
+        foreach (var link in document.Descendants<FootnoteLink>())
+            if (!link.IsBackLink && link.Footnote.Label is { } label && this.footnotesByLabel.TryGetValue(label, out var footnote))
+                link.Footnote = footnote;
+
+        return document.Where(block => block is not (FootnoteGroup or LinkReferenceDefinitionGroup or ThematicBreakBlock)).ToList();
     }
+
+    private static string TextOf(string markdown, Block block) => block.Span.IsEmpty ? string.Empty : markdown.Substring(block.Span.Start, block.Span.Length);
 }

@@ -47,10 +47,11 @@ internal static partial class WordTemplateFiller
         var numbering = new WordNumbering(mainPart);
         var converter = new MarkdownWordConverter(mainPart, WordStyles.Of(mainPart), numbering, headingLevels.HeadingsCarryNumbers);
 
-        // The footnotes follow the text of the last region which takes blocks, or else of the last slot which does:
-        var footnotesPlace = places.LastOrDefault(place => place.IsRegion && place.Rows is null) ?? places.LastOrDefault(place => place.Rows is null);
+        // The footnotes follow the text of the last region which takes blocks, or else of the last slot which does, or
+        // else the last aligned columns, whose cells may refer to them as well:
+        var footnotesPlace = places.LastOrDefault(place => place.IsRegion && place.Rows is null) ?? places.LastOrDefault(place => place.Rows is null) ?? places.LastOrDefault();
         var converted = places.Select(place => place.Rows is { } rows
-            ? AlignedColumnsOf(place, rows, converter, headingLevels.TopLevel)
+            ? AlignedColumnsOf(place, rows, content, place == footnotesPlace, converter, headingLevels.TopLevel)
             : converter.Convert(BlocksOf(place, content, place == footnotesPlace), headingLevels.TopLevel, TextWidthOf(place.Blocks[0], body))).ToList();
 
         var replaced = places.SelectMany(place => WordRegions.ElementsOf(place.Blocks)).ToHashSet();
@@ -234,22 +235,29 @@ internal static partial class WordTemplateFiller
     }
 
     /// <summary>
-    /// Converts the rows of a region of aligned columns into a table, see WordAlignedColumns, followed by a paragraph
-    /// where the table would otherwise end a section or the body, or meet another table.
+    /// Converts the rows of a region of aligned columns into a table, see WordAlignedColumns, followed by the footnotes
+    /// of the content when they go there, and by a paragraph where the table would otherwise end a section or the body,
+    /// or meet another table. The Markdown of a cell refers to the footnotes and the targets of links of the content,
+    /// see WordContent.ParseWritten.
     /// </summary>
-    private static List<OpenXmlElement> AlignedColumnsOf(ContentPlace place, IReadOnlyList<IReadOnlyList<string>> rows, MarkdownWordConverter converter, int topHeadingLevel)
+    private static List<OpenXmlElement> AlignedColumnsOf(ContentPlace place, IReadOnlyList<IReadOnlyList<string>> rows, WordContent content, bool takesFootnotes, MarkdownWordConverter converter, int topHeadingLevel)
     {
         var columns = WordTextArea.ColumnsOf(place.Section!);
         var styles = WordAlignedColumns.StylesOf(place.Blocks, columns.Count);
-        var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(MarkdownWordConverter.Parse(cell).ToList(), topHeadingLevel, columns[index].Width), styles[index])).ToList()).ToList();
+        var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(content.ParseWritten(cell), topHeadingLevel, columns[index].Width), styles[index])).ToList()).ToList();
 
-        List<OpenXmlElement> content = cells.Count > 0 ? [WordAlignedColumns.TableOf(cells, columns)] : [];
+        List<OpenXmlElement> elements = cells.Count > 0 ? [WordAlignedColumns.TableOf(cells, columns)] : [];
+
+        // The section runs in a single column once the columns became a table:
+        if (takesFootnotes && content.Footnotes is { } footnotes)
+            elements.AddRange(converter.Convert([footnotes], topHeadingLevel, columns.Sum(column => column.Width)));
+
         var last = place.Blocks[^1];
         var next = last.ElementsAfter().FirstOrDefault(element => !WordParagraphText.MarksRange(element));
-        if (content.Count is 0 || last is W.Paragraph { ParagraphProperties.SectionProperties: not null } || next is not W.Paragraph)
-            content.Add(new W.Paragraph());
+        if (elements.LastOrDefault() is not W.Paragraph && (elements.Count is 0 || last is W.Paragraph { ParagraphProperties.SectionProperties: not null } || next is not W.Paragraph))
+            elements.Add(new W.Paragraph());
 
-        return content;
+        return elements;
     }
 
     /// <summary>
