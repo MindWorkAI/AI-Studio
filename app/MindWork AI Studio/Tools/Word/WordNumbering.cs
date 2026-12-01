@@ -89,6 +89,22 @@ internal sealed class WordNumbering(MainDocumentPart mainPart)
     }
 
     /// <summary>
+    /// Determines whether a level of a numbering instance shows a number, e.g., "1.2", rather than a bullet or nothing.
+    /// </summary>
+    /// <param name="instanceId">The ID of the numbering instance.</param>
+    /// <param name="level">The level, starting with 0.</param>
+    /// <returns>True when the level counts and its text holds its number; false when the document does not define it.</returns>
+    public bool ShowsNumber(int instanceId, int level)
+    {
+        if (this.LevelOf(instanceId, level) is not { } definition)
+            return false;
+
+        // Word counts in decimal numbers when a level states no format:
+        var format = definition.NumberingFormat?.Val?.InnerText ?? "decimal";
+        return format is not ("none" or "bullet") && definition.LevelText?.Val?.Value?.Contains('%') is true;
+    }
+
+    /// <summary>
     /// Returns where the text of a list item at the given level starts, as its numbering states it.
     /// </summary>
     /// <remarks>

@@ -480,6 +480,89 @@ public sealed class WordDocumentWriterTests
     }
 
     [Test]
+    public void AHeadingWhichTheTemplateNumbersLeavesTheNumberOfTheAnswerOut()
+    {
+        const string MARKDOWN = "## 1. Mars\n\nClose to Earth.\n\n### 1.1 Orbit\n\nRound.\n\n## 2. Venus\n\nHot.";
+        using var file = Write(MARKDOWN, new TestWordTemplateOptions(ListNumbering: true), template => NumberTheFirstHeading(template, TestWordTemplate.NUMBER_INSTANCE_ID), MarkdownWordConverter.HeadingLevelsOf(MARKDOWN));
+        using var document = WordprocessingDocument.Open(file, false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(ParagraphsOf(document).Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "Mars", "Close to Earth.", "Orbit", "Round.", "Venus", "Hot." }), "The template numbers its chapters, and the level it lacks below them, itself.");
+        }
+    }
+
+    [Test]
+    public void ABoldNumberOfAHeadingGoesWithItsRun()
+    {
+        const string MARKDOWN = "## **1.** Mars\n\n## **2.** Venus";
+        using var file = Write(MARKDOWN, new TestWordTemplateOptions(ListNumbering: true), template => NumberTheFirstHeading(template, TestWordTemplate.NUMBER_INSTANCE_ID), MarkdownWordConverter.HeadingLevelsOf(MARKDOWN));
+        using var document = WordprocessingDocument.Open(file, false);
+
+        var headings = ParagraphsOf(document);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(headings.Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "Mars", "Venus" }));
+            Assert.That(headings.SelectMany(paragraph => paragraph.Elements<W.Run>()).Select(run => run.InnerText), Has.None.Empty, "No empty run stays behind.");
+            Assert.That(headings.SelectMany(paragraph => paragraph.Descendants<W.Bold>()), Is.Empty, "Only the number was bold.");
+        }
+    }
+
+    [TestCase(false, "Mars", Description = "The heading takes the numbering of the style it is based on.")]
+    [TestCase(true, "1. Mars", Description = "The heading switches that numbering off.")]
+    public void AHeadingShowsTheNumberingOfTheStyleItIsBasedOn(bool switchesNumberingOff, string expectedText)
+    {
+        const string MARKDOWN = "## 1. Mars\n\n## 2. Venus";
+        using var file = Write(MARKDOWN, new TestWordTemplateOptions(ListNumbering: true), template =>
+        {
+            var styles = template.MainDocumentPart!.StyleDefinitionsPart!.Styles!;
+            styles.Append(new W.Style
+            {
+                Type = W.StyleValues.Paragraph,
+                StyleId = "Chapter",
+                StyleName = new W.StyleName { Val = "Chapter" },
+                StyleParagraphProperties = new W.StyleParagraphProperties
+                {
+                    NumberingProperties = new W.NumberingProperties { NumberingId = new W.NumberingId { Val = TestWordTemplate.NUMBER_INSTANCE_ID } },
+                },
+            });
+
+            var heading = styles.Elements<W.Style>().Single(style => style.StyleId?.Value == TestWordTemplate.HEADING_1_STYLE_ID);
+            heading.BasedOn = new W.BasedOn { Val = "Chapter" };
+            if (switchesNumberingOff)
+                heading.StyleParagraphProperties!.NumberingProperties = new W.NumberingProperties { NumberingId = new W.NumberingId { Val = 0 } };
+        }, MarkdownWordConverter.HeadingLevelsOf(MARKDOWN));
+
+        using var document = WordprocessingDocument.Open(file, false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(ParagraphsOf(document)[0].InnerText, Is.EqualTo(expectedText));
+        }
+    }
+
+    [TestCase("## 1. Mars\n\n## 2. Venus", 0, "1. Mars", Description = "A template which does not number its headings shows the numbers of the answer.")]
+    [TestCase("## 1. Mars\n\n## 2. Venus", TestWordTemplate.BULLET_INSTANCE_ID, "1. Mars", Description = "A heading with bullets shows no number of its own.")]
+    [TestCase("## 10. June\n\nThe kickoff.", TestWordTemplate.NUMBER_INSTANCE_ID, "10. June", Description = "A heading which starts with a date keeps it.")]
+    public void AHeadingKeepsTheNumberOfTheAnswer(string markdown, int numberingOfTheFirstHeading, string expectedText)
+    {
+        using var file = Write(markdown, new TestWordTemplateOptions(ListNumbering: true), template =>
+        {
+            if (numberingOfTheFirstHeading > 0)
+                NumberTheFirstHeading(template, numberingOfTheFirstHeading);
+        }, MarkdownWordConverter.HeadingLevelsOf(markdown));
+
+        using var document = WordprocessingDocument.Open(file, false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(ParagraphsOf(document)[0].InnerText, Is.EqualTo(expectedText));
+        }
+    }
+
+    [Test]
     public void TheTopHeadingOfTheAnswerTakesTheFirstHeadingOfTheTemplate()
     {
         // Models start with the second level; the sources AI Studio adds below the answer start with the first:
@@ -996,6 +1079,19 @@ public sealed class WordDocumentWriterTests
             .Elements<W.Level>()
             .Single(candidate => candidate.LevelIndex?.Value == level)
             .NumberingFormat?.Val?.InnerText;
+    }
+
+    /// <summary>
+    /// Makes the first heading of the test template show the given numbering, e.g., the numbers of its chapters.
+    /// </summary>
+    private static void NumberTheFirstHeading(WordprocessingDocument template, int instanceId)
+    {
+        var heading = template.MainDocumentPart!.StyleDefinitionsPart!.Styles!.Elements<W.Style>().Single(style => style.StyleId?.Value == TestWordTemplate.HEADING_1_STYLE_ID);
+        heading.StyleParagraphProperties!.NumberingProperties = new W.NumberingProperties
+        {
+            NumberingLevelReference = new W.NumberingLevelReference { Val = 0 },
+            NumberingId = new W.NumberingId { Val = instanceId },
+        };
     }
 
     private static MemoryStream Write(string markdown, TestWordTemplateOptions? options = null, WordHeadingLevels? headingLevels = null) => Write(markdown, options, _ => { }, headingLevels);

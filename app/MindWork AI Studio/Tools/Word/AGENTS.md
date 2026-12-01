@@ -45,6 +45,12 @@ numbers raised, rather than going to the foot of the page.
   `##`, and templates often style or number their chapters from the first level on. The levels are
   read from the answer alone (`MarkdownWordConverter.HeadingLevelsOf`), because the sources AI Studio
   adds below it always start with `#`.
+- **A heading shows one number.** Models like to number their headings, e.g., `## 1. Introduction`, and many
+  templates number their chapters through the heading styles. When the style of a heading shows a number, also
+  through the styles it is based on (`WordStyles.ShownNumberingOf`, `WordNumbering.ShowsNumber`), the heading
+  leaves the number of the answer out (`WordHeadingNumbers`). That holds only when the answer numbers its headings
+  as a whole (`WordHeadingLevels.HeadingsCarryNumbers`), so that a heading which starts with a date, e.g.,
+  "10. June", keeps it.
 - **A title box of the template takes the heading the answer starts with.** A text box on the first
   page with a paragraph in the style "Title", found by its name, is the title box (`WordShapes.TitleBoxOf`).
   Its first title paragraph takes the text of that heading, with the look of its first run, e.g.,

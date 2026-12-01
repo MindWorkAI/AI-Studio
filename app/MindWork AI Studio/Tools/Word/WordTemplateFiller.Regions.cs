@@ -45,7 +45,7 @@ internal static partial class WordTemplateFiller
             document.ChangeDocumentType(WordprocessingDocumentType.Document);
 
         var numbering = new WordNumbering(mainPart);
-        var converter = new MarkdownWordConverter(mainPart, WordStyles.Of(mainPart), numbering);
+        var converter = new MarkdownWordConverter(mainPart, WordStyles.Of(mainPart), numbering, headingLevels.HeadingsCarryNumbers);
 
         // The footnotes follow the text of the last region which takes blocks, or else of the last slot which does:
         var footnotesPlace = places.LastOrDefault(place => place.IsRegion && place.Rows is null) ?? places.LastOrDefault(place => place.Rows is null);

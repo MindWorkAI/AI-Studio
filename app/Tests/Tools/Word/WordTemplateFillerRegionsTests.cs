@@ -72,6 +72,25 @@ public sealed class WordTemplateFillerRegionsTests
     }
 
     [Test]
+    public void HeadingsWhichTheTemplateNumbersLeaveTheirOwnNumbersOut()
+    {
+        const string MARKDOWN = "## 1. Orbit\n\nClose to Earth.\n\n## 2. Moons\n\nTwo of them.";
+        using var stream = Create();
+        NumberTheChapters(stream);
+
+        var outcome = Fill(stream, MARKDOWN, map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 1, 2, 3));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var headings = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Where(paragraph => paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value == HEADING_1_STYLE_ID);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(headings.Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "Orbit", "Moons" }), "The template numbers its chapters itself.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void TheMarksOfARegionWrapItsNewContent()
     {
         using var stream = Create(new TestWordFormTemplateOptions(Bookmarks: true, PropertyFields: true));
@@ -488,6 +507,25 @@ public sealed class WordTemplateFillerRegionsTests
             var body = mainPart.Document!.Body!;
             body.Elements<W.Paragraph>().First().Append(new W.Run(new W.FootnoteReference { Id = 1 }));
             body.Elements<W.Paragraph>().First(paragraph => paragraph.InnerText == SAMPLE_TEXT).Append(new W.Run(new W.FootnoteReference { Id = 2 }));
+        }
+
+        stream.Position = 0;
+    }
+
+    /// <summary>
+    /// Makes the first heading of the template number its chapters, e.g., 1., 2., and so on.
+    /// </summary>
+    private static void NumberTheChapters(MemoryStream stream)
+    {
+        using (var document = WordprocessingDocument.Open(stream, true))
+        {
+            var mainPart = document.MainDocumentPart!;
+            mainPart.AddNewPart<NumberingDefinitionsPart>().Numbering = new W.Numbering(
+                new W.AbstractNum(new W.Level(new W.NumberingFormat { Val = W.NumberFormatValues.Decimal }, new W.LevelText { Val = "%1." }) { LevelIndex = 0 }) { AbstractNumberId = 1 },
+                new W.NumberingInstance(new W.AbstractNumId { Val = 1 }) { NumberID = 1 });
+
+            var heading = mainPart.StyleDefinitionsPart!.Styles!.Elements<W.Style>().Single(style => style.StyleId?.Value == HEADING_1_STYLE_ID);
+            heading.StyleParagraphProperties!.NumberingProperties = new W.NumberingProperties { NumberingId = new W.NumberingId { Val = 1 } };
         }
 
         stream.Position = 0;

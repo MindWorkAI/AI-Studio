@@ -58,7 +58,7 @@ internal static class WordDocumentWriter
 
         // A title box of the template takes the heading the answer starts with:
         var answer = MarkdownWordConverter.Parse(markdown);
-        var converter = new MarkdownWordConverter(mainPart, styles, numbering);
+        var converter = new MarkdownWordConverter(mainPart, styles, numbering, headingLevels.HeadingsCarryNumbers);
         var titleBox = WordShapes.TitleBoxOf(pages.FirstPageShapes, styles);
         var title = titleBox is null ? null : converter.TitleOf(answer);
         if (titleBox is not null && title is not null)

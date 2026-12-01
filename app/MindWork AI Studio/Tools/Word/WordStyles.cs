@@ -235,6 +235,25 @@ internal sealed class WordStyles
     public int? NumberingOf(string styleId) => this.ParagraphStyleOf(styleId)?.StyleParagraphProperties?.NumberingProperties?.NumberingId?.Val?.Value is > 0 and var id ? id : null;
 
     /// <summary>
+    /// Returns the numbering a paragraph of a style shows, which the style carries itself or takes from the
+    /// styles it is based on, e.g., the numbers of the chapters of a template.
+    /// </summary>
+    /// <remarks>
+    /// A style which names the numbering 0 switches off what the styles it is based on carry.
+    /// </remarks>
+    /// <param name="styleId">The ID of the paragraph style.</param>
+    /// <returns>The numbering; null when the paragraphs of the style carry none.</returns>
+    public W.NumberingProperties? ShownNumberingOf(string styleId)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var style = this.ParagraphStyleOf(styleId); style?.StyleId?.Value is { } id && seen.Add(id); style = style.BasedOn?.Val?.Value is { } basedOn ? this.ParagraphStyleOf(basedOn) : null)
+            if (style.StyleParagraphProperties?.NumberingProperties?.NumberingId?.Val?.Value is { } instance)
+                return instance > 0 ? style.StyleParagraphProperties.NumberingProperties : null;
+
+        return null;
+    }
+
+    /// <summary>
     /// Returns the indentation a paragraph style states itself, e.g., one with which "List Paragraph"
     /// of a template pulls its bullets out to the margin.
     /// </summary>

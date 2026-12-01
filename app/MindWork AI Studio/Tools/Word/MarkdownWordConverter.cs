@@ -34,7 +34,9 @@ namespace AIStudio.Tools.Word;
 /// <param name="mainPart">The main part of the document, which keeps the targets of the links.</param>
 /// <param name="styles">The styles of the template.</param>
 /// <param name="numbering">The numbering of the lists.</param>
-internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyles styles, WordNumbering numbering)
+/// <param name="headingsCarryNumbers">Whether the answer numbers its headings itself, see WordHeadingLevels; a heading
+/// whose style the template numbers leaves its own number out then.</param>
+internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyles styles, WordNumbering numbering, bool headingsCarryNumbers)
 {
     /// <summary>
     /// The thickness of the line above the footnotes, in eighths of a point: three quarters of a point, as Word draws it.
@@ -73,7 +75,8 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     /// Returns the levels of the headings in a Markdown text which become the first heading level of a template.
     /// </summary>
     /// <param name="markdown">The Markdown text, e.g., the answer without the sources AI Studio adds below it.</param>
-    /// <returns>The top level of all headings, and the one of those after the heading the text starts with.</returns>
+    /// <returns>The top level of all headings, the one of those after the heading the text starts with, and whether
+    /// the text numbers its headings itself.</returns>
     public static WordHeadingLevels HeadingLevelsOf(string markdown)
     {
         var document = Parse(markdown);
@@ -83,7 +86,7 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
 
         var topLevel = headings.Min(heading => heading.Level);
         var headingsBelowTitle = document.FirstOrDefault() is HeadingBlock title ? headings.Where(heading => heading != title).ToList() : headings;
-        return new(topLevel, headingsBelowTitle.Count is 0 ? topLevel : headingsBelowTitle.Min(heading => heading.Level));
+        return new(topLevel, headingsBelowTitle.Count is 0 ? topLevel : headingsBelowTitle.Min(heading => heading.Level), WordHeadingNumbers.AreNumbered(headings));
     }
 
     /// <summary>
@@ -162,7 +165,12 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
         switch (block)
         {
             case HeadingBlock heading:
-                elements.Add(this.ParagraphOf(heading.Inline, styles.HeadingOf(Math.Max(1, heading.Level - this.headingShift))));
+                var headingStyleId = styles.HeadingOf(Math.Max(1, heading.Level - this.headingShift));
+                var headingParagraph = this.ParagraphOf(heading.Inline, headingStyleId);
+                if (headingsCarryNumbers && this.ShowsNumbers(headingStyleId))
+                    WordHeadingNumbers.RemoveLeadingNumber(headingParagraph);
+
+                elements.Add(headingParagraph);
                 break;
 
             // A template divides its text by its headings and sections, not by lines:
@@ -229,6 +237,11 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     /// <param name="styleId">The ID of the paragraph style; null for the default style.</param>
     /// <returns>The paragraph.</returns>
     public W.Paragraph ParagraphOf(ContainerInline? content, string? styleId) => this.inlines.ParagraphOf(content, styleId);
+
+    /// <summary>
+    /// Determines whether the template numbers the paragraphs of a style, e.g., of its chapters.
+    /// </summary>
+    private bool ShowsNumbers(string styleId) => styles.ShownNumberingOf(styleId) is { } shown && shown.NumberingId?.Val?.Value is { } instance && numbering.ShowsNumber(instance, shown.NumberingLevelReference?.Val?.Value ?? 0);
 
     /// <summary>
     /// Adds an empty paragraph when the content ends with something else, i.e., with a table, or
