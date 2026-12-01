@@ -526,16 +526,16 @@ html[data-resizing-sidebar] * {
    out from the soft marks around it. Text on it is always dark, in light and dark mode, since light text
    would not show on it. These yellows serve as backgrounds only: as an icon or a thin line, they would
    hardly show on white. The sign of the search, see SearchFoundIcon, takes a fourth one instead: amber,
-   a warmer yellow, toned almost halfway towards the color of the text. That darkens it on a light
-   surface and lightens it on a dark one, so the sign shows on both, and its warmth keeps it golden
-   rather than olive next to the marks. */
+   the warm color which also marks a default with its star, so that found and default share one color
+   and differ by their shape. Chosen for its look: on white it reaches 2.0:1, below the 3:1 an icon
+   should reach. Dark mode takes a lighter amber, see MainLayout.razor. */
 :root {
     --chat-search-yellow: #ffeb3b;
     --chat-search-highlight: color-mix(in srgb, var(--chat-search-yellow) 45%, var(--mud-palette-surface));
     --chat-search-highlight-strong: #ffd700;
     --chat-search-highlight-faint: color-mix(in srgb, var(--chat-search-yellow) 14%, var(--mud-palette-surface));
     --chat-search-on-strong: #212121;
-    --chat-search-sign: color-mix(in srgb, #ffc107 55%, var(--mud-palette-text-primary));
+    --chat-search-sign: #f9a825;
 }
 
 /* The same colors for the matches in the open chat, which the script paints without changing the

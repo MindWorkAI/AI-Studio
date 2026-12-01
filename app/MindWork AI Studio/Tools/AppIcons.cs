@@ -524,9 +524,6 @@ public static class AppIcons
     /// <summary>Marks what the search found, such as a chat whose messages hold the words searched for.</summary>
     public const string FOUND_BY_SEARCH = LucideIcons.SEARCH;
 
-    /// <summary>Marks a chat which the search found and whose answer or transcript failed, as CHAT_WITH_FAILED_ANSWER does without a search.</summary>
-    public const string FOUND_BY_SEARCH_WITH_FAILED_WORK = LucideIcons.SEARCH_EXCLAMATION_POINT;
-
     /// <summary>Shows a dialog or an editor in fullscreen.</summary>
     public const string FULLSCREEN = LucideIcons.MAXIMIZE;
 

@@ -107,6 +107,15 @@
 }
 
 /*
+ * The frame of the list takes the line of the composer's frame at rest, so that every framed area of the
+ * page shows the same line. Without a color of its own, the browser would draw it in the color of the
+ * text: the darkest line of the page, around its least important column.
+ */
+.chat-sidebar ::deep .chat-sidebar-frame {
+    border-color: var(--mud-palette-lines-inputs);
+}
+
+/*
  * As soon as the script measured a window too narrow for the sidebar beside the chat, the sidebar goes,
  * before the page renders without it.
  */

@@ -112,50 +112,22 @@ public sealed class ChatIndicatorTests
     }
 
     [Test]
-    public void AChatFoundInsideShowsTheSearchIcon()
+    public void AnUnreadAnswerIsBlue()
     {
-        var indicator = ChatIndicator.FoundInChat(ChatIndicator.PLAIN);
-        Assert.That(indicator, Is.EqualTo(ChatIndicator.FOUND_IN_CHAT));
+        Assert.That(ChatIndicator.ANSWER_UNREAD.Color, Is.EqualTo(Color.Info), "Blue means new in the list; purple is the open chat's.");
     }
 
     [Test]
-    public void AnUnreadAnswerGivesTheSearchIconNoBadge()
+    public void WorkGoingOnSpinsInTheGrayOfItsRow([Values] bool isTranscript)
     {
-        var indicator = ChatIndicator.FoundInChat(ChatIndicator.ANSWER_UNREAD);
-        Assert.That(indicator.Badge, Is.EqualTo(ChatIndicatorBadge.NONE));
-    }
-
-    [Test]
-    public void WorkGoingOnStaysVisibleAsTheBadgeOfTheSearchIcon([Values] bool isTranscript)
-    {
-        var state = isTranscript
+        var indicator = isTranscript
             ? ChatIndicator.Of(MediaImportStatus.RUNNING, answerState: null)
             : ChatIndicator.Of(transcriptState: null, AIJobStatus.RUNNING);
 
-        var indicator = ChatIndicator.FoundInChat(state);
-
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(indicator.Icon, Is.EqualTo(ChatIndicator.FOUND_IN_CHAT.Icon));
-            Assert.That(indicator.IsSpinning, Is.False);
-            Assert.That(indicator.Badge, Is.EqualTo(ChatIndicatorBadge.WORK_GOING_ON));
-        }
-    }
-
-    [Test]
-    public void AFailureStaysVisibleInTheSearchIcon([Values] bool isTranscript)
-    {
-        var state = isTranscript
-            ? ChatIndicator.Of(MediaImportStatus.FAILED, answerState: null)
-            : ChatIndicator.Of(transcriptState: null, AIJobStatus.FAILED, isAnswerOutcomeSeen: false);
-
-        var indicator = ChatIndicator.FoundInChat(state);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(indicator, Is.EqualTo(ChatIndicator.FOUND_IN_CHAT_WITH_FAILED_WORK));
-            Assert.That(indicator.Color, Is.EqualTo(Color.Error));
-            Assert.That(indicator.Badge, Is.EqualTo(ChatIndicatorBadge.NONE));
+            Assert.That(indicator.IsSpinning, Is.True);
+            Assert.That(indicator.Color, Is.EqualTo(Color.Inherit), "A spinner takes no color of its own, so blue keeps meaning new.");
         }
     }
 

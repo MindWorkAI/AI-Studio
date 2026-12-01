@@ -98,6 +98,15 @@
 }
 
 /*
+ * The names of chats and workspaces are always in the color of the text, also those of the open chat and
+ * its workspace, and whatever the icon of a chat tells: a name in purple, red, or green reads badly on
+ * white. The icon carries the color instead, see ChatIndicator.
+ */
+.workspace-list ::deep .workspace-item-name {
+    color: var(--mud-palette-text-primary);
+}
+
+/*
  * Whatever shows the state of a chat sits in a slot as large as the icon of a folder, so that the names
  * of chats and workspaces line up. The fixed size keeps a name in its place while the icon in front of
  * it changes. The states of a chat take the variants of one bubble, see AppIcons.CHAT_IN_LIST.
@@ -111,7 +120,6 @@
  * in it with it. The fix for SVG icons in app.css is not needed here.
  */
 .workspace-list ::deep .workspace-chat-icon {
-    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -125,39 +133,14 @@
     height: 100%;
 }
 
-.workspace-list ::deep .workspace-chat-icon > :not(.mud-icon-root, .search-found-icon, .workspace-chat-badge) {
+.workspace-list ::deep .workspace-chat-icon > :not(.mud-icon-root, .search-found-icon) {
     width: calc(100% * 20 / 24);
     height: calc(100% * 20 / 24);
 }
 
 /*
- * The badge of an icon, the spinner of a chat which a search found while work on it goes on, tells the
- * state of the chat in its bottom-left corner, which the magnifier of the search leaves free: its lens
- * fills the top left, its handle the bottom right. The badge sits three of the slot's 24 units out of
- * that corner, so it touches neither of them. A ring in the color of the list sets it apart from the
- * icon. Work which failed needs no badge: the magnifier then shows an exclamation point in its lens.
- */
-.workspace-list ::deep .workspace-chat-badge {
-    position: absolute;
-    left: -12.5%;
-    bottom: -12.5%;
-    width: 50%;
-    height: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background-color: var(--workspace-list-background, var(--mud-palette-surface));
-}
-
-.workspace-list ::deep .workspace-chat-badge > * {
-    width: 100%;
-    height: 100%;
-}
-
-/*
  * The row of the open chat, or of the collapsed workspace or section which hides it, takes a faint tint
- * of the primary color, besides the primary color of its name and icon.
+ * of the primary color, besides the primary color of its icon.
  */
 .workspace-list ::deep .mud-list-item.is-current {
     background-color: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
@@ -167,8 +150,8 @@
  * The words of a search look as SearchHighlightedText draws them, in the strong tint for the result
  * the user stepped to. That result also carries a bar on its left and the faint yellow behind its row,
  * as the row which finds in the open chat does, since a chat found inside has no words in its name.
- * When the result is the open chat, the yellow takes the place of the open chat's tint: its name and
- * icon show the primary color anyway. That is why this rule comes after the one above.
+ * When the result is the open chat, the yellow takes the place of the open chat's tint: while the user
+ * steps through the results, the result counts. That is why this rule comes after the one above.
  */
 .workspace-list ::deep .mud-list-item.is-search-current {
     background-color: var(--chat-search-highlight-faint);

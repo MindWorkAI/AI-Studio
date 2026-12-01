@@ -165,7 +165,7 @@ else
         <MudListItem T="string" Class="@this.GetWorkspaceItemClasses(workspace, isExpanded)" OnClick="@(() => this.ToggleWorkspaceAsync(workspace))">
             <div class="d-flex align-center gap-2" style="min-width: 0; height: 24px;">
                 <MudIcon Icon="@folderIcon" Color="@(markColor ?? Color.Inherit)" Class="flex-shrink-0"/>
-                <MudText Typo="Typo.body1" Class="flex-grow-1" Style="@NAME_STYLE">
+                <MudText Typo="Typo.body1" Class="workspace-item-name flex-grow-1" Style="@NAME_STYLE">
                     @this.RenderSearchText(workspace.Name, isResult: this.nameMatchedWorkspaceIds.Contains(workspace.WorkspaceId), isCurrent: this.currentSearchResultId == workspace.WorkspaceId)
                 </MudText>
                 @if (this.isShowingSearchResults && !isExpanded && this.CountSearchResultsIn(workspace) is > 0 and var resultCount)
@@ -245,7 +245,7 @@ else
                     @* A chat whose messages, attached files, or sources hold the words shows where under the pointer: *@
                     <MudTooltip Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT" Delay="@ChatSearchPassageView.TOOLTIP_DELAY" RootClass="d-flex align-center gap-2 flex-grow-1" RootStyle="min-width: 0;">
                         <ChildContent>
-                            @this.RenderChatIconAndName(chat, state, indicator, name)
+                            @this.RenderChatIconAndName(chat, indicator, name)
                         </ChildContent>
                         <TooltipContent>
                             <div style="@ChatSearchPassageView.TOOLTIP_CONTENT_STYLE">
@@ -256,7 +256,7 @@ else
                 }
                 else
                 {
-                    @this.RenderChatIconAndName(chat, state, indicator, name)
+                    @this.RenderChatIconAndName(chat, indicator, name)
                 }
                 @if (hasUnsavedChanges)
                 {
@@ -309,10 +309,9 @@ else
     /// The icon and the name of a chat, which a chat found in its messages wraps in its tooltip.
     /// </summary>
     /// <param name="chat">The chat.</param>
-    /// <param name="state">What the icon would show without a search, whose color the name repeats.</param>
     /// <param name="indicator">What the icon shows.</param>
     /// <param name="name">The name of the chat.</param>
-    private RenderFragment RenderChatIconAndName(WorkspaceTreeChat chat, ChatIndicator state, ChatIndicator indicator, string name) => @<text>
+    private RenderFragment RenderChatIconAndName(WorkspaceTreeChat chat, ChatIndicator indicator, string name) => @<text>
         @* The slot gives whatever shows the chat's state its size, see Workspaces.razor.css: *@
         <span class="workspace-chat-icon flex-shrink-0" style="@this.GetChatIconStyle(chat, indicator)">
             @if (indicator.IsSpinning)
@@ -328,14 +327,8 @@ else
                 @* The new chat of a place shows a bubble still being typed in, as long as its icon tells no status: *@
                 <MudIcon Icon="@(this.IsNewChat(chat) && !indicator.IsStatus ? AppIcons.NEW_CHAT_IN_LIST : indicator.Icon)" Color="@indicator.Color"/>
             }
-            @if (indicator.Badge is ChatIndicatorBadge.WORK_GOING_ON)
-            {
-                <span class="workspace-chat-badge">
-                    <MudProgressCircular Indeterminate="@true" Size="Size.Small" Color="Color.Default" StrokeWidth="6"/>
-                </span>
-            }
         </span>
-        <MudText Typo="Typo.body1" Class="flex-grow-1" Style="@($"{NAME_STYLE} {GetChatNameColorStyle(state)}")">
+        <MudText Typo="Typo.body1" Class="workspace-item-name flex-grow-1" Style="@NAME_STYLE">
             @this.RenderSearchText(name, isResult: this.searchResultChatIds.Contains(chat.ChatId), isCurrent: this.currentSearchResultId == chat.ChatId)
         </MudText>
     </text>;

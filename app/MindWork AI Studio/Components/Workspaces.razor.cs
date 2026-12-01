@@ -98,7 +98,8 @@ public partial class Workspaces : MSGComponentBase
     /// <summary>
     /// The mark of the open chat: MudBlazor's own look of a selected item in the primary color, plus the
     /// class the list scrolls to. That class also gives the row its tint, see Workspaces.razor.css, since
-    /// MudBlazor's tint is too faint to see and would hide the one of the current search result.
+    /// MudBlazor's tint is too faint to see and would hide the one of the current search result. The
+    /// primary color reaches the icon of the row, while its name keeps the color of the text.
     /// </summary>
     private const string CURRENT_ITEM_CLASSES = "is-current mud-selected-item mud-primary-text";
 
@@ -1078,7 +1079,7 @@ public partial class Workspaces : MSGComponentBase
     /// What the icon of a chat shows: its state, or that its messages, attached files, or sources hold
     /// words of the search.
     /// </summary>
-    private ChatIndicator GetChatIcon(WorkspaceTreeChat chat, ChatIndicator state) => this.chatPassages.ContainsKey(chat.ChatId) ? ChatIndicator.FoundInChat(state) : state;
+    private ChatIndicator GetChatIcon(WorkspaceTreeChat chat, ChatIndicator state) => this.chatPassages.ContainsKey(chat.ChatId) ? ChatIndicator.FOUND_IN_CHAT : state;
 
     #endregion
 
@@ -1301,23 +1302,6 @@ public partial class Workspaces : MSGComponentBase
     private bool IsChatBusy(Guid chatId) => this.AIJobService.IsChatGenerationActive(chatId) || this.MediaTranscriptionService.IsBusy(MediaImportOwner.ForChat(chatId));
 
     /// <summary>
-    /// The color of a chat's name, which repeats the color of its icon, such as the one of a transcript's status.
-    /// </summary>
-    /// <remarks>
-    /// The name follows the icon instead of the states, so that a new state needs nothing but its
-    /// entry in <see cref="ChatIndicator"/>. Only an unread answer leaves the name alone: it is news,
-    /// not a problem, and its icon tells it well enough.
-    /// </remarks>
-    private static string GetChatNameColorStyle(ChatIndicator indicator) => indicator.Color switch
-    {
-        Color.Info => "color: var(--mud-palette-info);",
-        Color.Success => "color: var(--mud-palette-success);",
-        Color.Warning => "color: var(--mud-palette-warning);",
-        Color.Error => "color: var(--mud-palette-error);",
-        _ => string.Empty,
-    };
-
-    /// <summary>
     /// The icon of a chat, which also tells what is going on in it: a transcript, an answer being
     /// written, or an answer which the user has not seen yet.
     /// </summary>
@@ -1337,7 +1321,7 @@ public partial class Workspaces : MSGComponentBase
     /// A collapsed workspace hides the icons of its chats, so its folder shows a dot when one of them
     /// holds an answer the user has not seen yet, and takes the color of that chat's icon, as a chat's
     /// bubble does. The color takes the place of the primary color which marks the workspace of the
-    /// open chat; its name and row keep that mark. A failed answer comes before an unread one, since it
+    /// open chat; its row keeps that mark. A failed answer comes before an unread one, since it
     /// needs the user more. An expanded workspace shows the chats' icons themselves and needs no dot.
     /// </remarks>
     private Color? GetWorkspaceMarkColor(WorkspaceTreeWorkspace workspace, bool isExpanded)
