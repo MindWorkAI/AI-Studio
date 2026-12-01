@@ -106,6 +106,70 @@
     color: var(--chart-secondary);
 }
 
+.chat-chart-heatmap-scroll {
+    padding: 0 20px;
+    overflow-x: auto;
+}
+
+.chat-chart-heatmap {
+    display: grid;
+    gap: 2px;
+    font-size: 11px;
+    line-height: 14px;
+}
+
+.chat-chart-heatmap-corner,
+.chat-chart-heatmap-column,
+.chat-chart-heatmap-row {
+    display: flex;
+    align-items: center;
+    color: var(--chart-muted);
+    white-space: nowrap;
+}
+
+.chat-chart-heatmap-column {
+    justify-content: center;
+    padding: 4px 2px;
+    border-radius: 4px;
+}
+
+.chat-chart-heatmap-row {
+    justify-content: flex-end;
+    padding-right: 8px;
+}
+
+.chat-chart-heatmap-highlight {
+    background: color-mix(in srgb, var(--chart-sun) 28%, transparent);
+    color: var(--chart-ink);
+    font-weight: 500;
+}
+
+.chat-chart-heatmap-cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    border-radius: 2px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.chat-chart-heatmap-legend {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 20px 0 20px;
+    font-size: 11px;
+    color: var(--chart-muted);
+}
+
+.chat-chart-heatmap-scale {
+    width: 160px;
+    height: 10px;
+    border-radius: 4px;
+}
+
 .chat-chart-footer {
     margin-top: 12px;
     padding: 8px 20px;

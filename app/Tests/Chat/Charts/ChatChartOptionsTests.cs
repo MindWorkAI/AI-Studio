@@ -49,7 +49,7 @@ public sealed class ChatChartOptionsTests
     [Test]
     public void TheOptionHoldsNoFunctions()
     {
-        foreach (var type in Enum.GetValues<ChatChartType>().Where(type => type is not ChatChartType.KPI and not ChatChartType.SCATTER and not ChatChartType.DONUT))
+        foreach (var type in Enum.GetValues<ChatChartType>().Where(type => type is not ChatChartType.KPI and not ChatChartType.HEATMAP and not ChatChartType.SCATTER and not ChatChartType.DONUT))
             Assert.That(Build(Spec(type)).ToJsonString(), Does.Not.Contain("function"), $"The option of {type} travels to the browser as JSON.");
     }
 
@@ -134,17 +134,40 @@ public sealed class ChatChartOptionsTests
         }
     }
 
-    [Test]
-    public void AHeatmapColorsItsCellsFromTheSequentialScale()
+    [TestCase(7, 0)]
+    [TestCase(15, 8)]
+    [TestCase(11, 4)]
+    [TestCase(8, 1)]
+    public void AHeatmapCellTakesTheStepOfItsValue(double value, int expectedStep)
     {
-        var option = Build(Spec(ChatChartType.HEATMAP));
+        Assert.That(ChatChartHeatmap.StepOf(value, 7, 15, 9), Is.EqualTo(expectedStep));
+    }
+
+    [Test]
+    public void AHeatmapOfEqualValuesTakesTheMiddleStep()
+    {
+        Assert.That(ChatChartHeatmap.StepOf(5, 5, 5, 9), Is.EqualTo(4));
+    }
+
+    [Test]
+    public void TheTextOfAHeatmapCellStaysReadable()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ChatChartHeatmap.CellColors(7, 7, 15, ChatChartTheme.LIGHT), Is.EqualTo(("#ecf9ee", "#172a24")), "Dark text on mist.");
+            Assert.That(ChatChartHeatmap.CellColors(15, 7, 15, ChatChartTheme.LIGHT), Is.EqualTo(("#0b3c2b", "#fffefa")), "Light text on forest.");
+        }
+    }
+
+    [Test]
+    public void AHeatmapIsNotDrawnWithECharts()
+    {
+        var heatmap = Spec(ChatChartType.HEATMAP);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(option["visualMap"]!["inRange"]!["color"]!.AsArray().Select(color => color!.GetValue<string>()), Is.EqualTo(ChatChartTheme.LIGHT.Sequential));
-            Assert.That(option["visualMap"]!["min"]!.GetValue<double>(), Is.EqualTo(7));
-            Assert.That(option["visualMap"]!["max"]!.GetValue<double>(), Is.EqualTo(15));
-            Assert.That(option["series"]![0]!["data"]!.AsArray(), Has.Count.EqualTo(6));
+            Assert.That(ChatChartOptions.UsesECharts(heatmap), Is.False, "The common build of ECharts which comes with the app has no heatmaps.");
+            Assert.That(() => Build(heatmap), Throws.ArgumentException);
         }
     }
 

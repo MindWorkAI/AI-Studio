@@ -7,8 +7,8 @@ namespace AIStudio.Chat.Charts;
 /// </summary>
 /// <remarks>
 /// The option is plain JSON, without functions, so that it can travel to the browser as it is: labels use
-/// the templates of ECharts, such as {b}. A KPI chart needs no ECharts and gets no option, see
-/// <see cref="UsesECharts"/>. The rules of the design system shape the option: hairline grid, no left axis
+/// the templates of ECharts, such as {b}. Only what the common build of ECharts knows may appear here, the
+/// build which comes with the app: a KPI chart and a heatmap get no option, see <see cref="UsesECharts"/>. The rules of the design system shape the option: hairline grid, no left axis
 /// line, at most five ticks, bars rounded only at their data end, lines of 2 px with markers only on hover,
 /// a legend above the plot from two series on, and the highlight as a band of sun behind its entry.
 /// </remarks>
@@ -25,12 +25,13 @@ public static class ChatChartOptions
     private const double SUN_OPACITY = 0.28;
     private const double AREA_OPACITY = 0.16;
     private const int MAX_END_LABELS = 4;
-    private const int MAX_HEATMAP_CELL_LABELS = 60;
 
     /// <summary>
-    /// Whether the chart is drawn with ECharts; a KPI chart shows its figures as tiles instead.
+    /// Whether the chart is drawn with ECharts. A KPI chart shows its figures as tiles instead, and a heatmap
+    /// its cells as a grid, see ChatChartHeatmap: the common build of ECharts which comes with the app has no
+    /// heatmaps.
     /// </summary>
-    public static bool UsesECharts(ChatChartSpec spec) => spec.Type is not ChatChartType.KPI;
+    public static bool UsesECharts(ChatChartSpec spec) => spec.Type is not ChatChartType.KPI and not ChatChartType.HEATMAP;
 
     /// <summary>
     /// The height of the plot in pixels, which grows with the number of rows where a chart has them.
@@ -38,7 +39,6 @@ public static class ChatChartOptions
     public static int PlotHeight(ChatChartSpec spec) => spec.Type switch
     {
         ChatChartType.HBAR => Math.Clamp(80 + 32 * spec.X.Count, 240, 720),
-        ChatChartType.HEATMAP => Math.Clamp(110 + 28 * spec.Series.Count, 240, 720),
         ChatChartType.DONUT => 300,
         _ => 320,
     };
@@ -68,17 +68,16 @@ public static class ChatChartOptions
             ["tooltip"] = Tooltip(spec, theme),
         };
 
-        if (spec.Series.Count > 1 && spec.Type is not ChatChartType.HEATMAP and not ChatChartType.DONUT)
+        if (spec.Series.Count > 1 && spec.Type is not ChatChartType.DONUT)
             option["legend"] = Legend(spec.Series.Select(series => series.Name), theme);
 
         switch (spec.Type)
         {
+            case ChatChartType.KPI or ChatChartType.HEATMAP:
+                throw new ArgumentException($"A chart of the type {spec.Type} is not drawn with ECharts, see UsesECharts.", nameof(spec));
+
             case ChatChartType.DONUT:
                 BuildDonut(spec, theme, option);
-                break;
-
-            case ChatChartType.HEATMAP:
-                BuildHeatmap(spec, theme, option);
                 break;
 
             case ChatChartType.SCATTER:
@@ -413,66 +412,6 @@ public static class ChatChartOptions
 
         option["series"] = series;
     }
-
-    private static void BuildHeatmap(ChatChartSpec spec, ChatChartTheme theme, JsonObject option)
-    {
-        var values = spec.Series.SelectMany(series => series.Data).ToList();
-        var data = new JsonArray();
-        for (var row = 0; row < spec.Series.Count; row++)
-            for (var column = 0; column < spec.X.Count; column++)
-                data.Add(new JsonArray(column, row, spec.Series[row].Data[column]));
-
-        var cellCount = spec.X.Count * spec.Series.Count;
-        option["grid"] = new JsonObject { ["left"] = 4, ["right"] = 16, ["top"] = 8, ["bottom"] = 56, ["containLabel"] = true };
-        option["xAxis"] = HeatmapAxis(spec.X, theme, spec.XLabel, isRows: false);
-        option["yAxis"] = HeatmapAxis(spec.Series.Select(series => series.Name), theme, name: null, isRows: true);
-        option["visualMap"] = new JsonObject
-        {
-            ["min"] = values.Min(),
-            ["max"] = values.Max(),
-            ["calculable"] = false,
-            ["orient"] = "horizontal",
-            ["left"] = "center",
-            ["bottom"] = 0,
-            ["itemHeight"] = 160,
-            ["itemWidth"] = 10,
-            ["text"] = new JsonArray(ChatChartMarkdown.FormatValue(values.Max()), ChatChartMarkdown.FormatValue(values.Min())),
-            ["textStyle"] = new JsonObject { ["color"] = theme.Muted, ["fontSize"] = AXIS_FONT_SIZE },
-            ["inRange"] = new JsonObject { ["color"] = Strings(theme.Sequential) },
-        };
-
-        option["series"] = new JsonArray(new JsonObject
-        {
-            ["name"] = spec.Title,
-            ["type"] = "heatmap",
-            ["data"] = data,
-            ["itemStyle"] = new JsonObject { ["borderColor"] = theme.Plot, ["borderWidth"] = MARK_GAP, ["borderRadius"] = 2 },
-            ["label"] = new JsonObject
-            {
-                ["show"] = cellCount <= MAX_HEATMAP_CELL_LABELS,
-                ["fontSize"] = AXIS_FONT_SIZE,
-                ["color"] = theme.Ink,
-                ["textBorderColor"] = theme.Plot,
-                ["textBorderWidth"] = 2,
-            },
-            ["emphasis"] = new JsonObject { ["itemStyle"] = new JsonObject { ["borderColor"] = theme.Ink, ["borderWidth"] = 1 } },
-        });
-    }
-
-    private static JsonObject HeatmapAxis(IEnumerable<string> entries, ChatChartTheme theme, string? name, bool isRows) => new()
-    {
-        ["type"] = "category",
-        ["data"] = Strings(entries),
-        ["inverse"] = isRows,
-        ["splitArea"] = new JsonObject { ["show"] = false },
-        ["axisTick"] = new JsonObject { ["show"] = false },
-        ["axisLine"] = new JsonObject { ["show"] = false },
-        ["axisLabel"] = AxisLabel(theme),
-        ["name"] = name,
-        ["nameLocation"] = "middle",
-        ["nameGap"] = 28,
-        ["nameTextStyle"] = AxisName(theme),
-    };
 
     private static JsonArray Strings(IEnumerable<string> values) => new([..values.Select(value => (JsonNode?)JsonValue.Create(value))]);
 }
