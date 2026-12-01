@@ -12,24 +12,16 @@
  */
 
 /*
- * A dense list item puts four pixels of margin above and below its text, on top of its own padding.
- * Without them, a row is 32 pixels tall instead of 40: the 24 of its icon and its name, and the
- * padding.
- */
-.workspace-list ::deep .mud-list-item-text {
-    margin-top: 0;
-    margin-bottom: 0;
-}
-
-/*
+ * A row is 40 pixels tall, MudBlazor's own height of a dense list item, as the entries of a menu are:
+ * the 24 of its icon and its name, four pixels of margin above and below its text, and the padding.
+ *
  * The buttons act on a row or a section, so their icons take the compact size, as the entries of the
  * row's menu do, see app.css. The icon which names a row, its folder or its chat bubble, keeps the
- * usual 24 pixels. MudBlazor's usual padding of 12 pixels would make a button taller than its row; the
- * padding here makes a button 32 pixels tall, whatever the size of its icon, so it fills its row from
- * top to bottom.
+ * usual 24 pixels. A button takes the height of a row's buttons, see --button-height-row in app.css,
+ * whatever the size of its icon.
  */
 .workspace-list ::deep .mud-icon-button {
-    padding: calc((2rem - var(--icon-size-compact)) / 2);
+    padding: calc((var(--button-height-row) - var(--icon-size-compact)) / 2);
 }
 
 .workspace-list ::deep .mud-icon-button .mud-icon-root {

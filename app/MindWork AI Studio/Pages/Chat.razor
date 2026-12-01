@@ -19,7 +19,7 @@
                 @if (this.IsSidebarToggleShown)
                 {
                     <MudTooltip Text="@this.WorkspaceSidebarToggleTooltip" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                        <MudIconButton Icon="@this.WorkspaceSidebarToggleIcon" Class="chat-list-toggle" aria-label="@this.WorkspaceSidebarToggleTooltip" OnClick="@this.ToggleWorkspaceSidebar"/>
+                        <MudIconButton Icon="@this.WorkspaceSidebarToggleIcon" Class="chat-list-toggle chat-bar-icon" aria-label="@this.WorkspaceSidebarToggleTooltip" OnClick="@this.ToggleWorkspaceSidebar"/>
                     </MudTooltip>
                 }
                 @* The one New chat of the page, right after the toggle, whether the list is shown, hidden,
@@ -37,7 +37,7 @@
                to the field. *@
             <WorkspaceSearchField Search="@this.workspaceSearch" IsListSearched="@this.IsSidebarKept"/>
             <MudTooltip Text="@T("Chat settings")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                <MudIconButton Icon="@AppIcons.CHAT_SETTINGS_BUTTON" aria-label="@T("Chat settings")" OnClick="@this.OpenChatSettingsDialog"/>
+                <MudIconButton Icon="@AppIcons.CHAT_SETTINGS_BUTTON" Class="chat-bar-icon" aria-label="@T("Chat settings")" OnClick="@this.OpenChatSettingsDialog"/>
             </MudTooltip>
         </div>
 

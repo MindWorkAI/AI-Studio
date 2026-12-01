@@ -164,6 +164,36 @@
 }
 
 /*
+   The heights of the buttons of the chat view, one step for each role, so that controls of one kind
+   look alike wherever they are: 40 pixels for the free icons of the bar above the chat, 32 for those
+   of a row, such as the actions below a message or the buttons of a row of the list, and 24 for a
+   small button inside another control, such as the buttons of a code block or the arrow of a menu
+   beside a name. A button gets its height from the padding around its icon:
+   calc((height - icon size) / 2). MudBlazor's own buttons are 36 and 26 to 28 pixels tall.
+*/
+:root {
+    --button-height-bar: 2.5rem;
+    --button-height-row: 2rem;
+    --button-height-inside: 1.5rem;
+}
+
+/*
+   An icon in a pill, such as the pen and the arrow of New chat or the icon of the tools label of an
+   answer, is a step smaller than the free icons around it. Lucide is a font here, whose strokes get
+   thinner with its size: 2 of its 24 units, so 1.67 pixels at 20 and 1.33 at 16. A thin line around
+   the glyph makes the icons of a pill a little bolder, about halfway to the 2 pixels of a free icon,
+   so that they stay a step lighter than the free icons beside them. A pill marks itself with the class
+   pill-icons.
+*/
+:root {
+    --icon-stroke-pill: 0.2px;
+}
+
+.pill-icons .lucide {
+    -webkit-text-stroke: var(--icon-stroke-pill) currentColor;
+}
+
+/*
    The menus of CompactMenu keep the spacing of a dense menu, but their text gets the size it has in
    every other menu of the app. A dense MudMenu sets the text of its items to body2 and leaves their
    icons at 24 pixels, so the text would look too small next to them. The icons act on the item the
@@ -343,6 +373,18 @@ html[data-resizing-sidebar] * {
     display: flex;
     align-items: center;
     margin-left: auto;
+}
+
+/*
+   In a chat, the buttons of a code block are small buttons inside a control, see --button-height-inside.
+   The assistants keep MudBlazor's sizes.
+*/
+.message-block.is-chat .markdown-code-block-buttons .mud-icon-button {
+    padding: calc((var(--button-height-inside) - var(--icon-size-compact)) / 2);
+}
+
+.message-block.is-chat .markdown-code-block-buttons .mud-icon-button .mud-icon-root {
+    font-size: var(--icon-size-compact);
 }
 
 .justified-markdown .mud-markdown-body p,

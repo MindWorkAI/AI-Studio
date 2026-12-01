@@ -65,6 +65,23 @@
 }
 
 /*
+ * The free icons of the bar, the toggle of the list, the pen of New chat without workspaces, and the
+ * settings, take the height of the bar's buttons, see --button-height-bar in app.css. The arrow of the
+ * chat's menu beside its name is a small button inside the title, see --button-height-inside.
+ */
+.chat-header-bar ::deep .chat-bar-icon {
+    padding: calc((var(--button-height-bar) - 1.5rem) / 2);
+}
+
+.chat-bar-title ::deep .mud-icon-button {
+    padding: calc((var(--button-height-inside) - var(--icon-size-compact)) / 2);
+}
+
+.chat-bar-title ::deep .mud-icon-button .mud-icon-root {
+    font-size: var(--icon-size-compact);
+}
+
+/*
  * The column may get narrower than what the chat holds: otherwise it would never be narrower than the
  * widest line in the chat, such as a long line of code, and push the list out of the window, while
  * the find row scrolled the columns sideways to reach a match. The chat keeps its own least width,

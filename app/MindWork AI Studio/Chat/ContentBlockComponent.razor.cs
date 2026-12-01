@@ -425,6 +425,11 @@ public partial class ContentBlockComponent : MSGComponentBase
         get
         {
             var classes = "message-block";
+
+            // The sizes of the chat view apply to a chat only, see --button-height-row in app.css:
+            if (this.UsesChatLayout)
+                classes += " is-chat";
+
             if (this.IsPromptBubble)
                 classes += " is-prompt";
 

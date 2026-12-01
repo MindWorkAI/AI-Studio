@@ -16,6 +16,11 @@
     gap: 8px;
 }
 
+/* Its arrows are small buttons inside the row, see --button-height-inside in app.css. */
+.search-step-row-main ::deep .mud-icon-button {
+    padding: calc((var(--button-height-inside) - var(--icon-size-compact)) / 2);
+}
+
 .search-step-row-main ::deep .search-step-row-text {
     flex-grow: 1;
     min-width: 0;

@@ -18,9 +18,21 @@
 }
 
 /*
- * The time since the message ends the row, as the small text of the app, see Typo.body2, after a gap
- * which sets it apart from the buttons. MudText renders it, so its element carries no scope of this
- * component.
+ * In a chat, the buttons of the row are the free icons of a row, see --button-height-row in app.css: 32
+ * pixels tall, around an icon of the compact size. The assistants keep MudBlazor's sizes.
+ */
+.message-block.is-chat .message-actions ::deep .mud-icon-button {
+    padding: calc((var(--button-height-row) - var(--icon-size-compact)) / 2);
+}
+
+.message-block.is-chat .message-actions ::deep .mud-icon-button .mud-icon-root {
+    font-size: var(--icon-size-compact);
+}
+
+/*
+ * The time since the message ends the row, after a gap which sets it apart from the buttons: in a chat
+ * in the smallest text of the app, see Typo.caption, elsewhere in the small one. MudText renders it, so
+ * its element carries no scope of this component.
  */
 .message-actions ::deep .message-time {
     margin-left: 6px;
@@ -142,6 +154,14 @@
 .message-block.is-dark ::deep .prompt-bubble blockquote {
     border-left-color: #7f8ca6;
     background-color: #4a5266;
+}
+
+/*
+ * In a chat, the code of a code block takes the size of the small text, 14 pixels, rather than the
+ * browser's 13 for a font of fixed width, so that the chat shows no size between 12 and 14.
+ */
+.message-block.is-chat ::deep .markdown-code-block pre code {
+    font-size: var(--mud-typography-body2-size);
 }
 
 /*
@@ -408,14 +428,23 @@
  * A message whose actions show only under the pointer keeps the room of their row, so nothing moves
  * when they show up. They show while the pointer is over the message or its row, while the keyboard
  * is in them, and while their menu is open, which the pointer reaches only by leaving the message.
- * Transparent rather than hidden, so the keyboard still reaches them.
+ * Transparent rather than hidden, so the keyboard still reaches them. Only focus from the keyboard
+ * counts: a button the user clicked keeps the focus, and would otherwise keep the actions in sight
+ * until the next click elsewhere.
+ *
+ * Show less of an opened long message belongs to its actions and shows alike. Show more of a clamped
+ * message stays in sight, since it tells that the message goes on.
  */
-.message-block.has-hover-actions .message-actions {
+.message-block.has-hover-actions .message-actions,
+.message-block.has-hover-actions .message-clamp:not(.is-clamped) + .message-show-more {
     opacity: 0;
 }
 
 .message-block.has-hover-actions:hover .message-actions,
-.message-block.has-hover-actions:focus-within .message-actions,
-.message-block.has-hover-actions.is-menu-open .message-actions {
+.message-block.has-hover-actions:has(:focus-visible) .message-actions,
+.message-block.has-hover-actions.is-menu-open .message-actions,
+.message-block.has-hover-actions:hover .message-clamp:not(.is-clamped) + .message-show-more,
+.message-block.has-hover-actions:has(:focus-visible) .message-clamp:not(.is-clamped) + .message-show-more,
+.message-block.has-hover-actions.is-menu-open .message-clamp:not(.is-clamped) + .message-show-more {
     opacity: 1;
 }

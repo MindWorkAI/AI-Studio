@@ -5,7 +5,7 @@
 @if (this.CanChooseWorkspace)
 {
     @* A gray pill in the bar above the chat: the pen starts a chat, and the arrow keeps a part of its own: *@
-    <div class="new-chat-button">
+    <div class="new-chat-button pill-icons">
         <MudTooltip Text="@T("Start a new chat")" Placement="@TOOLTIP_PLACEMENT" RootClass="d-flex" RootStyle="height: 100%;">
             <button type="button" class="new-chat-button-main" aria-label="@T("Start a new chat")" @onclick="@(() => this.StartNewChatAsync(Guid.Empty))">
                 <MudIcon Icon="@AppIcons.NEW_CHAT" Size="Size.Small"/>
@@ -54,7 +54,7 @@ else
 {
     @* Without the arrow, while chats may go into no workspace, the pen is a plain button of the bar, as the toggle beside it is: *@
     <MudTooltip Text="@T("Start a new chat")" Placement="@TOOLTIP_PLACEMENT">
-        <MudIconButton Icon="@AppIcons.NEW_CHAT" aria-label="@T("Start a new chat")" OnClick="@(() => this.StartNewChatAsync(Guid.Empty))"/>
+        <MudIconButton Icon="@AppIcons.NEW_CHAT" Class="chat-bar-icon" aria-label="@T("Start a new chat")" OnClick="@(() => this.StartNewChatAsync(Guid.Empty))"/>
     </MudTooltip>
 }
 

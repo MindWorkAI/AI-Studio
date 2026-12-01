@@ -13,7 +13,7 @@
         </MudTooltip>;
     RenderFragment timeSince =
         @<MudTooltip Text="@this.ExactTime" Placement="Placement.Top">
-            <MudText Typo="Typo.body2" HtmlTag="span" Class="message-time mud-text-secondary">@this.TimeSince</MudText>
+            <MudText Typo="@(this.UsesChatLayout ? Typo.caption : Typo.body2)" HtmlTag="span" Class="message-time mud-text-secondary">@this.TimeSince</MudText>
         </MudTooltip>;
 }
 @* A message, and the row of its actions below its card: they act on the whole message, not on a part
@@ -50,7 +50,7 @@
             {
                 var tooltip = ToolsLabelTooltip(label.Title, label.Names);
                 <MudTooltip Text="@tooltip" Placement="Placement.Top">
-                    <span class="answer-tools-label" aria-label="@tooltip">
+                    <span class="answer-tools-label pill-icons" aria-label="@tooltip">
                         <MudIcon Icon="@label.Icon" Class="answer-tools-label-icon"/>
                         @ToolsLabelText(label.Names)
                     </span>
