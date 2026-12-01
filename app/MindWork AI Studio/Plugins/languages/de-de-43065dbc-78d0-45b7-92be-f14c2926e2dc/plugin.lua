@@ -8085,6 +8085,18 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTE
 -- The model response used an unsupported contract version. Please try again or select another model.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTENSIONS::T921285247::INFORMAL"] = "Die Modellantwort verwendet eine nicht unterstützte Vertragsversion. Bitte versuche es erneut oder wähle ein anderes Modell aus."
 
+-- Show as chart
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CHARTS::CHATCHARTBLOCK::T1917482948"] = "Als Diagramm anzeigen"
+
+-- Show as table
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CHARTS::CHATCHARTBLOCK::T2766536080"] = "Als Tabelle anzeigen"
+
+-- Created by the AI. Check the values before passing them on.
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CHARTS::CHATCHARTBLOCK::T3935025901"] = "Von der KI erstellt. Prüfen Sie die Werte, bevor Sie sie weitergeben."
+
+-- Created by the AI. Check the values before passing them on.
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CHARTS::CHATCHARTBLOCK::T3935025901::INFORMAL"] = "Von der KI erstellt. Prüfe die Werte, bevor du sie weitergibst."
+
 -- System
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CHATROLEEXTENSIONS::T2402387132"] = "System"
 
@@ -20796,6 +20808,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2708
 -- Unknown preview feature
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2722827307"] = "Unbekannte Vorschaufunktion"
 
+-- Charts: Let the AI show data as charts right in its answer
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299"] = "Diagramme: Lassen Sie die KI Daten direkt in ihrer Antwort als Diagramme darstellen"
+
+-- Charts: Let the AI show data as charts right in its answer
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299::INFORMAL"] = "Diagramme: Lass die KI Daten direkt in ihrer Antwort als Diagramme darstellen"
+
 -- Transcription: Convert recordings and audio files into text
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T4247148645"] = "Transkription: Aufnahmen und Audiodateien in Text umwandeln"
 
@@ -24917,6 +24935,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTE
 
 -- Tool calling support is not enabled by default for this model, but you can enable this capability in the expert settings of the provider if you are sure the model supports it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTENSIONS::T3805542503::INFORMAL"] = "Die Unterstützung für Werkzeug-Aufrufe ist für dieses Modell standardmäßig nicht aktiviert, aber du kannst diese Funktion in den Experten-Einstellungen des Anbieters aktivieren, wenn du sicher bist, dass das Modell dies unterstützt."
+
+-- Charts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T4150662984"] = "Diagramme"
+
+-- Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136"] = "Ermöglicht der KI, Daten direkt in ihrer Antwort als Diagramm zusammen mit einer Datentabelle anzuzeigen. Das Diagramm wird auf Ihrem Computer erstellt."
+
+-- Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136::INFORMAL"] = "Ermöglicht der KI, Daten direkt in ihrer Antwort als Diagramm zusammen mit einer Datentabelle anzuzeigen. Das Diagramm wird auf deinem Computer erstellt."
 
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1391527409"] = "Die Einstellung „{0}“ muss kleiner oder gleich {1} sein."
