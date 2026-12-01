@@ -277,8 +277,14 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                             Spec = outcome.Chart,
                         };
 
+                        //
+                        // The anchor has to stand on a line of its own, or the chat does not find it: after the
+                        // text of this run, and also after the text of an answer which is continued, which this
+                        // run did not write.
+                        //
                         var markdown = ChatChartMarkdown.ToMarkdown(chart);
-                        yield return new ContentStreamChunk(hasStreamedTextBefore ? $"{ROUND_TEXT_SEPARATOR}{markdown}" : markdown, []) { Charts = [chart] };
+                        var followsText = hasStreamedTextBefore || !string.IsNullOrEmpty(context.CurrentAssistantContent?.Text);
+                        yield return new ContentStreamChunk(followsText ? $"{ROUND_TEXT_SEPARATOR}{markdown}" : markdown, []) { Charts = [chart] };
                         hasStreamedTextBefore = true;
                         hasShownChart = true;
                     }

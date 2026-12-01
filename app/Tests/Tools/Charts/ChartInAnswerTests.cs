@@ -102,7 +102,24 @@ public sealed class ChartInAnswerTests : ToolRegistryTestBase
             [Completed(string.Empty, [Call("call-1")])],
             [Completed(string.Empty)]), _ => Chart(), answer);
 
-        Assert.That(answer.Charts.Select(chart => chart.Id), Is.EqualTo(new[] { "c1", "c2" }));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Charts.Select(chart => chart.Id), Is.EqualTo(new[] { "c1", "c2" }));
+            Assert.That(answer.Text, Is.EqualTo($"{ChatChartMarkdown.ToMarkdown(earlier)}\n\n{MarkdownOf("c2")}"), "The anchor of the new chart stands on a line of its own, after the text the answer already had.");
+        }
+    }
+
+    [Test]
+    public async Task AChartAfterTheTextOfAContinuedAnswerIsFound()
+    {
+        var answer = new ContentText { Text = "The earlier part of the answer." };
+
+        await this.Run(new ScriptedAdapter(
+            [Completed(string.Empty, [Call("call-1")])],
+            [Completed(string.Empty)]), _ => Chart(), answer);
+
+        var plan = MarkdownRenderPlanner.Build(answer.Text);
+        Assert.That(plan.Segments.Select(segment => segment.ChartId), Does.Contain("c1"), "The chat finds the anchor only on a line of its own.");
     }
 
     [Test]
