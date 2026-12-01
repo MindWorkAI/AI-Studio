@@ -172,11 +172,11 @@ public sealed class Data
 
     public DataWorkspace Workspace { get; set; } = new();
 
-    public DataIconFinder IconFinder { get; set; } = new();
+    public DataIconFinder IconFinder { get; set; } = new(x => x.IconFinder);
 
-    public DataTranslation Translation { get; set; } = new();
+    public DataTranslation Translation { get; set; } = new(x => x.Translation);
 
-    public DataCoding Coding { get; set; } = new();
+    public DataCoding Coding { get; set; } = new(x => x.Coding);
     
     public DataERI ERI { get; set; } = new();
     
@@ -189,9 +189,9 @@ public sealed class Data
 
     public DataMandatoryInformation MandatoryInformation { get; set; } = new();
 
-    public DataTextSummarizer TextSummarizer { get; set; } = new();
+    public DataTextSummarizer TextSummarizer { get; set; } = new(x => x.TextSummarizer);
 
-    public DataSWOTAnalysis SWOTAnalysis { get; set; } = new();
+    public DataSWOTAnalysis SWOTAnalysis { get; set; } = new(x => x.SWOTAnalysis);
 
     public DataTextContentCleaner TextContentCleaner { get; set; } = new(x => x.TextContentCleaner);
     
@@ -206,15 +206,15 @@ public sealed class Data
     /// </summary>
     public DataChatCompression ChatCompression { get; set; } = new(x => x.ChatCompression);
     
-    public DataAgenda Agenda { get; set; } = new();
+    public DataAgenda Agenda { get; set; } = new(x => x.Agenda);
     
-    public DataGrammarSpelling GrammarSpelling { get; set; } = new();
+    public DataGrammarSpelling GrammarSpelling { get; set; } = new(x => x.GrammarSpelling);
     
-    public DataRewriteImprove RewriteImprove { get; set; } = new();
+    public DataRewriteImprove RewriteImprove { get; set; } = new(x => x.RewriteImprove);
     
     public DataPromptOptimizer PromptOptimizer { get; set; } = new(x => x.PromptOptimizer);
 
-    public DataEMail EMail { get; set; } = new();
+    public DataEMail EMail { get; set; } = new(x => x.EMail);
     
     public DataSlideBuilder SlideBuilder { get; set; } = new(x => x.SlideBuilder);
 
@@ -238,17 +238,17 @@ public sealed class Data
     /// </summary>
     public DataModelComparison ModelComparison { get; set; } = new(x => x.ModelComparison);
 
-    public DataLegalCheck LegalCheck { get; set; } = new();
+    public DataLegalCheck LegalCheck { get; set; } = new(x => x.LegalCheck);
     
-    public DataSynonyms Synonyms { get; set; } = new();
+    public DataSynonyms Synonyms { get; set; } = new(x => x.Synonyms);
 
-    public DataMyTasks MyTasks { get; set; } = new();
+    public DataMyTasks MyTasks { get; set; } = new(x => x.MyTasks);
     
-    public DataJobPostings JobPostings { get; set; } = new();
+    public DataJobPostings JobPostings { get; set; } = new(x => x.JobPostings);
     
-    public DataBiasOfTheDay BiasOfTheDay { get; set; } = new();
+    public DataBiasOfTheDay BiasOfTheDay { get; set; } = new(x => x.BiasOfTheDay);
     
-    public DataI18N I18N { get; set; } = new();
+    public DataI18N I18N { get; set; } = new(x => x.I18N);
 
     public DataTools Tools { get; set; } = new(x => x.Tools);
 }

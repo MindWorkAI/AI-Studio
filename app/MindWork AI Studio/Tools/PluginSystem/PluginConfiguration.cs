@@ -595,6 +595,214 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         ManagedConfiguration.TryProcessConfiguration(x => x.PromptOptimizer, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.PromptOptimizer, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
 
+        // Config: Translation assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.DebounceIntervalMilliseconds, this.Id, settingsTable, dryRun, validator: DataTranslation.IsValidDebounceIntervalMilliseconds);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.StartMode, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.PreselectLiveTranslation, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.HideWebContentReader, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.PreselectWebContentReader, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.PreselectContentCleaner, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.PreselectOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+
+        // Config: Text Summarizer assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.HideWebContentReader, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.PreselectWebContentReader, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.PreselectContentCleaner, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.PreselectedOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.PreselectedComplexity, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.PreselectedExpertInField, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.PreselectedImportantAspects, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+
+        // Config: Grammar & Spelling assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.GrammarSpelling, x => x.StartMode, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.GrammarSpelling, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.GrammarSpelling, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.GrammarSpelling, x => x.PreselectedOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.GrammarSpelling, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.GrammarSpelling, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+
+        // Config: Rewrite & Improve assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.RewriteImprove, x => x.StartMode, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.RewriteImprove, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.RewriteImprove, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.RewriteImprove, x => x.PreselectedOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.RewriteImprove, x => x.PreselectedWritingStyle, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.RewriteImprove, x => x.PreselectedSentenceStructure, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.RewriteImprove, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.RewriteImprove, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+
+        // Config: Synonyms assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.Synonyms, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Synonyms, x => x.PreselectedLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Synonyms, x => x.PreselectedOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Synonyms, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Synonyms, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+
+        // Config: Agenda assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectName, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectTopic, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectObjective, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectModerator, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectDuration, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectStartTime, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectIntroduceParticipants, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectNumberParticipants, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectActiveParticipation, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectIsMeetingVirtual, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectLocation, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectJointDinner, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectSocialActivity, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectArriveAndDepart, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectLunchTime, this.Id, settingsTable, dryRun, validator: DataAgenda.IsValidLunchTime);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectBreakTime, this.Id, settingsTable, dryRun, validator: DataAgenda.IsValidBreakTime);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectedOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
+
+        // Config: E-Mail assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectedWritingStyle, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.Greeting, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.SenderName, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
+
+        // Config: Legal Check assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.HideWebContentReader, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.PreselectWebContentReader, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.PreselectContentCleaner, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
+
+        // Config: Job Posting assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedMandatoryInformation, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedJobDescription, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedQualifications, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedResponsibilities, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedCompanyName, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedWorkLocation, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedCountryLegalFramework, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+
+        // Config: SWOT Analysis assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.SWOTAnalysis, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SWOTAnalysis, x => x.HideWebContentReader, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SWOTAnalysis, x => x.PreselectWebContentReader, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SWOTAnalysis, x => x.PreselectContentCleaner, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SWOTAnalysis, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SWOTAnalysis, x => x.PreselectedOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SWOTAnalysis, x => x.PreselectedImportantAspects, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SWOTAnalysis, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SWOTAnalysis, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+
+        // Config: My Tasks assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.MyTasks, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.MyTasks, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.MyTasks, x => x.PreselectOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.MyTasks, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.MyTasks, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.MyTasks, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
+
+        // Config: Icon Finder assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.IconFinder, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.IconFinder, x => x.PreselectedSource, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.IconFinder, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.IconFinder, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+
+        // Config: Coding assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.Coding, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Coding, x => x.PreselectCompilerMessages, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Coding, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Coding, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Coding, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
+
+        // Config: Bias of the Day assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.BiasOfTheDay, x => x.RestrictOneBiasPerDay, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.BiasOfTheDay, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.BiasOfTheDay, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.BiasOfTheDay, x => x.PreselectedOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.BiasOfTheDay, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.BiasOfTheDay, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.BiasOfTheDay, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+
+        // Config: Localization assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.I18N, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.I18N, x => x.PreselectedLanguagePluginId, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.I18N, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.I18N, x => x.PreselectOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.I18N, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+
+        // Config: Slide assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedTargetLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedOtherLanguage, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedAudienceProfile, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedAudienceAgeGroup, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedAudienceOrganizationalLevel, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedAudienceExpertise, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedOccasion, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedOtherOccasion, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedImportantAspects, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+
+        // Config: the tool selection of each assistant, and its preselected tools?
+        // Chat, Coding, Slide Builder, and Batch Processing always show their tools, so they have no visibility:
+        ManagedConfiguration.TryProcessConfiguration(x => x.Chat, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Coding, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.AssistantBuilder, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.AssistantBuilder, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Agenda, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.BiasOfTheDay, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.BiasOfTheDay, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.EMail, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.GrammarSpelling, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.GrammarSpelling, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.I18N, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.I18N, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.IconFinder, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.IconFinder, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.JobPostings, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.LegalCheck, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.MyTasks, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.MyTasks, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.RewriteImprove, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.RewriteImprove, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SWOTAnalysis, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.SWOTAnalysis, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Synonyms, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Synonyms, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.TextSummarizer, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
+
         // Config: transcription provider?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.UseTranscriptionProvider, Guid.Empty, this.Id, settingsTable, dryRun);
 

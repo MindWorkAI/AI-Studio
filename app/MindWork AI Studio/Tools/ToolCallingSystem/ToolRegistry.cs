@@ -538,11 +538,40 @@ public sealed class ToolRegistry
     }
 
     /// <summary>
-    /// The collections preselected in a component, as the user chose them in the settings.
+    /// The collections preselected in a component, as the organization, the user, or AI Studio decided.
     /// </summary>
-    public HashSet<string> GetDefaultToolIds(Components component) => this.settingsManager.ConfigurationData.Tools.DefaultToolIdsByComponent.TryGetValue(component.ToString(), out var toolIds)
-        ? this.NormalizeSelection(toolIds)
-        : [];
+    /// <remarks>
+    /// The sources count in this order: a locked preset of the organization, the user's own choice
+    /// in the settings, an editable preset of the organization, and the factory default, see
+    /// ToolSelectionPresets and ToolSelectionFactoryDefaults. A user who chose, even to select
+    /// nothing, keeps that choice, whatever a later version ships. The factory default leaves out
+    /// what could not run anyway. A preset of the organization is taken as it is, like the user's
+    /// own choice: whatever cannot run is left out when a message is sent.
+    /// </remarks>
+    public HashSet<string> GetDefaultToolIds(Components component)
+    {
+        var preset = ToolSelectionPresets.GetToolIds(component);
+        if (preset.IsLocked)
+            return this.NormalizeSelection(preset.Value);
+
+        if (this.settingsManager.ConfigurationData.Tools.DefaultToolIdsByComponent.TryGetValue(component.ToString(), out var toolIds))
+            return this.NormalizeSelection(toolIds);
+
+        if (preset.IsEditableDefault)
+            return this.NormalizeSelection(preset.Value);
+
+        var factoryToolIds = this.NormalizeSelection(ToolSelectionFactoryDefaults.Get(component).ToolIds);
+        factoryToolIds.RemoveWhere(collectionId => !this.IsToolActive(collectionId) || !this.IsAvailableHere(collectionId));
+        return factoryToolIds;
+    }
+
+    /// <summary>
+    /// Whether at least one tool of a collection exists right now, e.g., while its preview is on.
+    /// </summary>
+    private bool IsAvailableHere(string collectionId) => this.GetToolIdsOfCollection(collectionId)
+        .Select(this.GetDefinition)
+        .OfType<ToolDefinition>()
+        .Any(definition => this.implementationsByKey.TryGetValue(definition.ImplementationKey, out var implementation) && implementation.IsAvailable);
 
     /// <summary>
     /// Narrows a selection to the tools the given provider may actually use in this chat.

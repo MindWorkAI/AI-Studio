@@ -18,7 +18,19 @@ public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection
     /// </summary>
     public Dictionary<string, HashSet<string>> DefaultToolIdsByComponent { get; set; } = [];
 
+    /// <summary>
+    /// The components in which the user chose to see the tool selection.
+    /// </summary>
+    /// <remarks>
+    /// Together with HiddenToolSelectionComponents, this tells the user's own choice apart from
+    /// none: a component named in neither shows its selection as ToolSelectionFactoryDefaults says.
+    /// </remarks>
     public HashSet<string> VisibleToolSelectionComponents { get; set; } = [];
+
+    /// <summary>
+    /// The components in which the user chose to hide the tool selection.
+    /// </summary>
+    public HashSet<string> HiddenToolSelectionComponents { get; set; } = [];
 
     public bool EnableTools { get; set; } = ManagedConfiguration.Register(
         configSelection,
