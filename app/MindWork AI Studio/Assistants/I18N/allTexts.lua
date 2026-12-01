@@ -841,6 +841,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Was not able to read the results table of the previous run. Its completed documents cannot be restored and will be processed again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T544244392"] = "Was not able to read the results table of the previous run. Its completed documents cannot be restored and will be processed again."
 
+-- The AI did not fill the template, so the answer takes the place of its sample text. The log of AI Studio tells why.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T604651737"] = "The AI did not fill the template, so the answer takes the place of its sample text. The log of AI Studio tells why."
+
 -- Yes, process files in subfolders as well
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T618448696"] = "Yes, process files in subfolders as well"
 
@@ -6700,12 +6703,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T144139589"
 -- The template has no layouts with room for content.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1443064107"] = "The template has no layouts with room for content."
 
--- The PowerPoint template of your organization is not available right now, e.g., because its network drive cannot be reached. Until it is, the assistant plans an outline only.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1473992941"] = "The PowerPoint template of your organization is not available right now, e.g., because its network drive cannot be reached. Until it is, the assistant plans an outline only."
-
--- The PowerPoint template of your organization is not available right now, e.g., because its network drive cannot be reached. Until it is, the assistant plans an outline only.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1473992941::INFORMAL"] = "The PowerPoint template of your organization is not available right now, e.g., because its network drive cannot be reached. Until it is, the assistant plans an outline only."
-
 -- Occasion of the presentation
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1500915876"] = "Occasion of the presentation"
 
@@ -9304,6 +9301,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T4093107108"] = "Your API ke
 -- Your API keys, tokens, and passwords are not in these folders. AI Studio keeps them in the secure storage of your OS. After you restored your data on another computer, enter them there once more.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T4093107108::INFORMAL"] = "Your API keys, tokens, and passwords are not in these folders. AI Studio keeps them in the secure storage of your OS. After you restored your data on another computer, enter them there once more."
 
+-- Results which AI Studio keeps to save work, such as what a model found out about the places of a document template. Without them, AI Studio does the work again when needed.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T4126995895"] = "Results which AI Studio keeps to save work, such as what a model found out about the places of a document template. Without them, AI Studio does the work again when needed."
+
 -- Your chats in workspaces, along with their transcripts.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T509585668"] = "Your chats in workspaces, along with their transcripts."
 
@@ -9877,6 +9877,81 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTFORMATMENUITEMS::T3058934130"] = 
 -- Manage your templates
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTFORMATMENUITEMS::T3058934130::INFORMAL"] = "Manage your templates"
 
+-- Import Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEADDBUTTONS::T1030289141"] = "Import Document Template"
+
+-- Add Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEADDBUTTONS::T1147436565"] = "Add Document Template"
+
+-- Delete
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1469573738"] = "Delete"
+
+-- View
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1582017048"] = "View"
+
+-- The template file cannot be found.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1941431282"] = "The template file cannot be found."
+
+-- AI Studio analyzes the template '{0}' again at the next export into it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2127960611"] = "AI Studio analyzes the template '{0}' again at the next export into it."
+
+-- Delete Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2234428159"] = "Delete Document Template"
+
+-- AI Studio has not analyzed the template '{0}' yet. It does so at the first export into it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2262196704"] = "AI Studio has not analyzed the template '{0}' yet. It does so at the first export into it."
+
+-- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2410363932"] = "Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates."
+
+-- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2410363932::INFORMAL"] = "Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates."
+
+-- Edit Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2775745796"] = "Edit Document Template"
+
+-- View Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2970456417"] = "View Document Template"
+
+-- Edit
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3267849393"] = "Edit"
+
+-- Type
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3512062061"] = "Type"
+
+-- Actions
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3865031940"] = "Actions"
+
+-- This document template is managed by your organization.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T4151867878"] = "This document template is managed by your organization."
+
+-- This document template is managed by your organization.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T4151867878::INFORMAL"] = "This document template is managed by your organization."
+
+-- Analyze again
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T4269873947"] = "Analyze again"
+
+-- Document Template Name
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T440622073"] = "Document Template Name"
+
+-- Are you sure you want to delete the document template '{0}'?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T709706475"] = "Are you sure you want to delete the document template '{0}'?"
+
+-- Are you sure you want to delete the document template '{0}'?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T709706475::INFORMAL"] = "Are you sure you want to delete the document template '{0}'?"
+
+-- File
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T723007075"] = "File"
+
+-- No document templates configured yet.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T812166016"] = "No document templates configured yet."
+
+-- Manage your templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130"] = "Manage your templates"
+
+-- Manage your templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130::INFORMAL"] = "Manage your templates"
+
 -- Sections left unchanged because the AI model gave no usable answer for them: {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T1474806928"] = "Sections left unchanged because the AI model gave no usable answer for them: {0}"
 
@@ -10074,72 +10149,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNHELP::T967949655"] = "Include 
 
 -- Pattern help and examples
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNSELECTION::T1369669520"] = "Pattern help and examples"
-
--- Add Format Template
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEADDBUTTONS::T1076773091"] = "Add Format Template"
-
--- Import Format Template
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEADDBUTTONS::T2773597251"] = "Import Format Template"
-
--- Delete
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T1469573738"] = "Delete"
-
--- View
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T1582017048"] = "View"
-
--- The template file cannot be found.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T1941431282"] = "The template file cannot be found."
-
--- No format templates configured yet.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T1955378082"] = "No format templates configured yet."
-
--- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T2410363932"] = "Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates."
-
--- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T2410363932::INFORMAL"] = "Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates."
-
--- Edit Format Template
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T2823861742"] = "Edit Format Template"
-
--- Format Template Name
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T3093558555"] = "Format Template Name"
-
--- Edit
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T3267849393"] = "Edit"
-
--- Type
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T3512062061"] = "Type"
-
--- Are you sure you want to delete the format template '{0}'?
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T3671173081"] = "Are you sure you want to delete the format template '{0}'?"
-
--- Are you sure you want to delete the format template '{0}'?
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T3671173081::INFORMAL"] = "Are you sure you want to delete the format template '{0}'?"
-
--- This format template is managed by your organization.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T3691770332"] = "This format template is managed by your organization."
-
--- This format template is managed by your organization.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T3691770332::INFORMAL"] = "This format template is managed by your organization."
-
--- Actions
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T3865031940"] = "Actions"
-
--- Delete Format Template
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T4087833621"] = "Delete Format Template"
-
--- View Format Template
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T4157017975"] = "View Format Template"
-
--- File
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATEMANAGEMENT::T723007075"] = "File"
-
--- Manage your templates
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATESELECTION::T3058934130"] = "Manage your templates"
-
--- Manage your templates
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FORMATTEMPLATESELECTION::T3058934130::INFORMAL"] = "Manage your templates"
 
 -- LLMs can make mistakes. Check important information.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::HALLUZINATIONREMINDER::T3528806904"] = "LLMs can make mistakes. Check important information."
@@ -10816,6 +10825,54 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDATASOURCESE
 -- Preselect data source selection options?
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDATASOURCESELECTION::T991598424"] = "Preselect data source selection options?"
 
+-- Before an export fills a Word template for the first time, a model finds out what its places and parts mean, e.g., which field takes the date of a letter and where its text goes. AI Studio keeps the result until the template file changes.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T3442301134"] = "Before an export fills a Word template for the first time, a model finds out what its places and parts mean, e.g., which field takes the date of a letter and where its text goes. AI Studio keeps the result until the template file changes."
+
+-- AI Task: Document Structure Analysis
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T4084319324"] = "AI Task: Document Structure Analysis"
+
+-- Optionally choose a model for analyzing templates. When left empty, the model which wrote the content you export analyzes the template, or else the app-wide default provider.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T4115068437"] = "Optionally choose a model for analyzing templates. When left empty, the model which wrote the content you export analyzes the template, or else the app-wide default provider."
+
+-- Optionally choose a model for analyzing templates. When left empty, the model which wrote the content you export analyzes the template, or else the app-wide default provider.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T4115068437::INFORMAL"] = "Optionally choose a model for analyzing templates. When left empty, the model which wrote the content you export analyzes the template, or else the app-wide default provider."
+
+-- Use the model which wrote the content, otherwise the app default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T433475551"] = "Use the model which wrote the content, otherwise the app default"
+
+-- The content does not answer every place of a template, e.g., the reference number of a letter. Marked in yellow, you find such places quickly in Word.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1409467881"] = "The content does not answer every place of a template, e.g., the reference number of a letter. Marked in yellow, you find such places quickly in Word."
+
+-- The content does not answer every place of a template, e.g., the reference number of a letter. Marked in yellow, you find such places quickly in Word.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1409467881::INFORMAL"] = "The content does not answer every place of a template, e.g., the reference number of a letter. Marked in yellow, you find such places quickly in Word."
+
+-- Fill the places of Word templates?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1467159534"] = "Fill the places of Word templates?"
+
+-- AI Task: Filling Document Templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1902153481"] = "AI Task: Filling Document Templates"
+
+-- When content is exported into a Word template, a model fills the places of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T2249935013"] = "When content is exported into a Word template, a model fills the places of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template."
+
+-- The content only replaces the sample text of the template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3026662832"] = "The content only replaces the sample text of the template"
+
+-- Optionally choose a model for filling templates. When left empty, the model which wrote the content you export fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T362284341"] = "Optionally choose a model for filling templates. When left empty, the model which wrote the content you export fills the template, or else the app-wide default provider. A model which must not see the content never fills the template."
+
+-- Optionally choose a model for filling templates. When left empty, the model which wrote the content you export fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T362284341::INFORMAL"] = "Optionally choose a model for filling templates. When left empty, the model which wrote the content you export fills the template, or else the app-wide default provider. A model which must not see the content never fills the template."
+
+-- A model fills the places of the template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3712110636"] = "A model fills the places of the template"
+
+-- Use the model which wrote the content, otherwise the app default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T433475551"] = "Use the model which wrote the content, otherwise the app default"
+
+-- Places the model did not fill
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T787621548"] = "Places the model did not fill"
+
 -- Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKRETRIEVALCONTEXTVALIDATION::T1490986595"] = "Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations."
 
@@ -11320,6 +11377,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELCONFIDENCE::T90023
 -- Configure Data Sources
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELDATASOURCES::T476193103"] = "Configure Data Sources"
 
+-- Configure Document Templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELDOCUMENTTEMPLATES::T1943847043"] = "Configure Document Templates"
+
 -- Embedding Result
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELEMBEDDINGS::T1387042335"] = "Embedding Result"
 
@@ -11436,9 +11496,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELEMBEDDINGS::T80509
 
 -- Example text to embed
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELEMBEDDINGS::T816748904"] = "Example text to embed"
-
--- Configure Format Templates
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELFORMATTEMPLATES::T3602749709"] = "Configure Format Templates"
 
 -- Cannot export the encrypted API key: No enterprise encryption secret is configured.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELPROVIDERBASE::T1832230847"] = "Cannot export the encrypted API key: No enterprise encryption secret is configured."
@@ -12973,11 +13030,11 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T121235760"
 -- {0} profiles
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T1238255445"] = "{0} profiles"
 
+-- {0} document templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T1558243005"] = "{0} document templates"
+
 -- No
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T1642511898"] = "No"
-
--- {0} format templates
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T1678803903"] = "{0} format templates"
 
 -- {0} introductions on the welcome page
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T2107991661"] = "{0} introductions on the welcome page"
@@ -13009,6 +13066,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T264970454"
 -- {0} transcription provider
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T2681055470"] = "{0} transcription provider"
 
+-- {0} document template
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T3047286812"] = "{0} document template"
+
 -- {0} chat templates
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T3235448458"] = "{0} chat templates"
 
@@ -13020,9 +13080,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T330559934"
 
 -- {0} LLM provider
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T3410030691"] = "{0} LLM provider"
-
--- {0} format template
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T3429007574"] = "{0} format template"
 
 -- Do you really want to delete the configuration plugin '{0}'? This permanently deletes its local plugin files.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T3616855807"] = "Do you really want to delete the configuration plugin '{0}'? This permanently deletes its local plugin files."
@@ -14584,6 +14641,75 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T652739927"] = "This is
 -- This is the content we loaded from your file — including headings, lists, and formatting. Use this to verify your file loads as expected.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T652739927::INFORMAL"] = "This is the content we loaded from your file — including headings, lists, and formatting. Use this to verify your file loads as expected."
 
+-- Please select a template file.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T11274556"] = "Please select a template file."
+
+-- Please select a template file.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T11274556::INFORMAL"] = "Please select a template file."
+
+-- Select a document template
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1401531591"] = "Select a document template"
+
+-- The name of the document template is mandatory, and each document template must have a unique name.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1713124420"] = "The name of the document template is mandatory, and each document template must have a unique name."
+
+-- Please enter a name for the document template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1836649566"] = "Please enter a name for the document template."
+
+-- Please enter a name for the document template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1836649566::INFORMAL"] = "Please enter a name for the document template."
+
+-- Update
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1847791252"] = "Update"
+
+-- The template file cannot be found.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1941431282"] = "The template file cannot be found."
+
+-- The selected file is not a supported document template. Supported file types are: {0}.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2126713993"] = "The selected file is not a supported document template. Supported file types are: {0}."
+
+-- Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2373578504"] = "Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once."
+
+-- Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2373578504::INFORMAL"] = "Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once."
+
+-- Add
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2646845972"] = "Add"
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T3448155331"] = "Close"
+
+-- Template file
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T3609077655"] = "Template file"
+
+-- The name of the document template must not exceed 40 characters.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T3860954064"] = "The name of the document template must not exceed 40 characters."
+
+-- Document Template Name
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T440622073"] = "Document Template Name"
+
+-- The name of the document template must be unique; the chosen name is already in use.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T87757024"] = "The name of the document template must be unique; the chosen name is already in use."
+
+-- Cancel
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T900713019"] = "Cancel"
+
+-- The AI fills the places of the document template, e.g., the date, the recipient, and the subject, and decides where the text goes. AI Studio keeps what the AI learns about a template, so later exports into it go faster.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEFILLINGDIALOG::T2654246231"] = "The AI fills the places of the document template, e.g., the date, the recipient, and the subject, and decides where the text goes. AI Studio keeps what the AI learns about a template, so later exports into it go faster."
+
+-- The AI is analyzing the document template. This happens once per template...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEFILLINGDIALOG::T3312481094"] = "The AI is analyzing the document template. This happens once per template..."
+
+-- The AI is deciding what goes where in the document template...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEFILLINGDIALOG::T3818253471"] = "The AI is deciding what goes where in the document template..."
+
+-- AI Studio is reading the document template...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEFILLINGDIALOG::T74610319"] = "AI Studio is reading the document template..."
+
+-- Cancel
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEFILLINGDIALOG::T900713019"] = "Cancel"
+
 -- Embedding Name
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGMETHODDIALOG::T1427271797"] = "Embedding Name"
 
@@ -14844,60 +14970,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGRESULTDIALOG::T1173984541"] = "Embe
 
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGRESULTDIALOG::T3448155331"] = "Close"
-
--- The name of the format template is mandatory, and each format template must have a unique name.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T1062147464"] = "The name of the format template is mandatory, and each format template must have a unique name."
-
--- Please select a template file.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T11274556"] = "Please select a template file."
-
--- Please select a template file.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T11274556::INFORMAL"] = "Please select a template file."
-
--- The selected file is not a supported format template. Supported file types are: {0}.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T1231150347"] = "The selected file is not a supported format template. Supported file types are: {0}."
-
--- Update
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T1847791252"] = "Update"
-
--- The template file cannot be found.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T1941431282"] = "The template file cannot be found."
-
--- Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T2373578504"] = "Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once."
-
--- Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T2373578504::INFORMAL"] = "Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once."
-
--- Add
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T2646845972"] = "Add"
-
--- The name of the format template must not exceed 40 characters.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T2793461942"] = "The name of the format template must not exceed 40 characters."
-
--- Format Template Name
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T3093558555"] = "Format Template Name"
-
--- Close
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T3448155331"] = "Close"
-
--- Template file
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T3609077655"] = "Template file"
-
--- The name of the format template must be unique; the chosen name is already in use.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T4239698038"] = "The name of the format template must be unique; the chosen name is already in use."
-
--- Select a format template
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T4261636653"] = "Select a format template"
-
--- Please enter a name for the format template.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T454079616"] = "Please enter a name for the format template."
-
--- Please enter a name for the format template.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T454079616::INFORMAL"] = "Please enter a name for the format template."
-
--- Cancel
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::FORMATTEMPLATEDIALOG::T900713019"] = "Cancel"
 
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::INFORMATIONDIALOG::T3448155331"] = "Close"
@@ -15283,14 +15355,14 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1238255445"] = "{0} pro
 -- Install plugin
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1525735539"] = "Install plugin"
 
+-- {0} document templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1558243005"] = "{0} document templates"
+
 -- Version
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1573770551"] = "Version"
 
 -- Source
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1642243064"] = "Source"
-
--- {0} format templates
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1678803903"] = "{0} format templates"
 
 -- You are about to install a language plugin from a file.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1974491324"] = "You are about to install a language plugin from a file."
@@ -15352,6 +15424,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T266367750"] = "Name"
 -- {0} setting it takes control of
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T2868009192"] = "{0} setting it takes control of"
 
+-- {0} document template
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T3047286812"] = "{0} document template"
+
 -- {0} settings it takes control of
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T3190775003"] = "{0} settings it takes control of"
 
@@ -15366,9 +15441,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T3415610475"] = "This re
 
 -- Unknown
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T3424652889"] = "Unknown"
-
--- {0} format template
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T3429007574"] = "{0} format template"
 
 -- Type
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T3512062061"] = "Type"
@@ -16486,6 +16558,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T22
 -- Hidden files and folders are included
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2288334048"] = "Hidden files and folders are included"
 
+-- New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your document templates, which you add in the app settings. Choose no template to let Pandoc write the result files.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2300958273"] = "New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your document templates, which you add in the app settings. Choose no template to let Pandoc write the result files."
+
+-- New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your document templates, which you add in the app settings. Choose no template to let Pandoc write the result files.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2300958273::INFORMAL"] = "New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your document templates, which you add in the app settings. Choose no template to let Pandoc write the result files."
+
 -- Separate multiple file patterns with a semicolon, e.g., *.pdf;*.docx. The standard patterns include all supported audio and video formats as well as images in JPG, PNG, WebP, GIF, BMP, and TIFF format.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T232588799"] = "Separate multiple file patterns with a semicolon, e.g., *.pdf;*.docx. The standard patterns include all supported audio and video formats as well as images in JPG, PNG, WebP, GIF, BMP, and TIFF format."
 
@@ -16536,12 +16614,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T30
 
 -- Include subfolders by default?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3106330739"] = "Include subfolders by default?"
-
--- New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your format templates, which you add in the app settings. Choose no template to let Pandoc write the result files.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3111234311"] = "New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your format templates, which you add in the app settings. Choose no template to let Pandoc write the result files."
-
--- New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your format templates, which you add in the app settings. Choose no template to let Pandoc write the result files.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3111234311::INFORMAL"] = "New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your format templates, which you add in the app settings. Choose no template to let Pandoc write the result files."
 
 -- Missing policy ({0})
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3137266534"] = "Missing policy ({0})"
@@ -16951,6 +17023,15 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDATASOURCES::T344815
 -- Configured Data Sources
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDATASOURCES::T543942217"] = "Configured Data Sources"
 
+-- Your Document Templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDOCUMENTTEMPLATES::T1167516740"] = "Your Document Templates"
+
+-- Your Document Templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDOCUMENTTEMPLATES::T1167516740::INFORMAL"] = "Your Document Templates"
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDOCUMENTTEMPLATES::T3448155331"] = "Close"
+
 -- When enabled, you can preselect some ERI server options.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGERISERVER::T1280666275"] = "When enabled, you can preselect some ERI server options."
 
@@ -16983,15 +17064,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGERISERVER::T36293728
 
 -- ERI server options are preselected
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGERISERVER::T488190224"] = "ERI server options are preselected"
-
--- Your Format Templates
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGFORMATTEMPLATES::T1870172530"] = "Your Format Templates"
-
--- Your Format Templates
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGFORMATTEMPLATES::T1870172530::INFORMAL"] = "Your Format Templates"
-
--- Close
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGFORMATTEMPLATES::T3448155331"] = "Close"
 
 -- When enabled, you can preselect the grammar & spell checker options. This might be useful when you prefer a specific language or LLM model.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGGRAMMARSPELLING::T1391848886"] = "When enabled, you can preselect the grammar & spell checker options. This might be useful when you prefer a specific language or LLM model."
@@ -17497,12 +17569,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T11500
 -- Slides of the template
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T1178900119"] = "Slides of the template"
 
--- The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your format templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T1297596126"] = "The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your format templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only."
-
--- The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your format templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T1297596126::INFORMAL"] = "The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your format templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only."
-
 -- Preselect the occasion
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T1451545352"] = "Preselect the occasion"
 
@@ -17604,6 +17670,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T33446
 
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3448155331"] = "Close"
+
+-- The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your document templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3454918828"] = "The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your document templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only."
+
+-- The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your document templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3454918828::INFORMAL"] = "The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your document templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only."
 
 -- PowerPoint template
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3472250354"] = "PowerPoint template"
@@ -20719,6 +20791,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3061414822
 -- Check every hour
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3137986690"] = "Check every hour"
 
+-- Keep the sample text
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T314851818"] = "Keep the sample text"
+
+-- Leave the field empty
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3329363834"] = "Leave the field empty"
+
 -- Compress automatically and replace the earlier messages
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T340081694"] = "Compress automatically and replace the earlier messages"
 
@@ -20763,6 +20841,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T453866521"
 
 -- Chat
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T578410699"] = "Chat"
+
+-- Mark the sample text in yellow
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T616768063"] = "Mark the sample text in yellow"
 
 -- Reset the assistant, so that it starts anew next time
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T715634053"] = "Reset the assistant, so that it starts anew next time"
@@ -21541,11 +21622,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREPAIR::T857336889"] = "The index of
 -- The index of the data source '{0}' cannot be read anymore. Repairing it means building the index from scratch: everything indexed so far is thrown away, and every document of this data source is sent to your embedding provider once more. With a cloud provider, this costs money, and with a large data source it takes a while. Do you want to repair this data source now?
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREPAIR::T857336889::INFORMAL"] = "The index of the data source '{0}' cannot be read anymore. Repairing it means building the index from scratch: everything indexed so far is thrown away, and every document of this data source is sent to your embedding provider once more. With a cloud provider, this costs money, and with a large data source it takes a while. Do you want to repair this data source now?"
 
--- The export into the format template '{0}' failed. Please check that the template can be read and that the target file is not open in another program.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1214642787"] = "The export into the format template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."
+-- AI Studio cannot read the places of the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1356496134"] = "AI Studio cannot read the places of the document template '{0}', so the content takes the place of its sample text instead."
 
--- The export into the format template '{0}' failed. Please check that the template can be read and that the target file is not open in another program.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1214642787::INFORMAL"] = "The export into the format template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."
+-- No model may see this content and fill the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1578278007"] = "No model may see this content and fill the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings."
+
+-- No model may see this content and fill the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1578278007::INFORMAL"] = "No model may see this content and fill the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings."
 
 -- The export succeeded.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1713926719"] = "The export succeeded."
@@ -21553,20 +21637,47 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1713926719"] = "The export su
 -- The export failed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1895034475"] = "The export failed."
 
--- Without its pictures, the format template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2804763937"] = "Without its pictures, the format template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one."
+-- No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1926432378"] = "No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings."
 
--- Without its pictures, the format template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2804763937::INFORMAL"] = "Without its pictures, the format template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one."
+-- No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1926432378::INFORMAL"] = "No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings."
 
--- The file of the format template '{0}' cannot be found. Please check the template in the settings.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2859252913"] = "The file of the format template '{0}' cannot be found. Please check the template in the settings."
+-- Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1929227007"] = "Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one."
 
--- The file of the format template '{0}' cannot be found. Please check the template in the settings.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2859252913::INFORMAL"] = "The file of the format template '{0}' cannot be found. Please check the template in the settings."
+-- Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1929227007::INFORMAL"] = "Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one."
+
+-- The AI gave no usable analysis of the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2315577359"] = "The AI gave no usable analysis of the document template '{0}', so the content takes the place of its sample text instead."
+
+-- The document template '{0}' changed while AI Studio filled it, so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3560819861"] = "The document template '{0}' changed while AI Studio filled it, so the content takes the place of its sample text instead."
 
 -- Only text messages can be exported.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3576815370"] = "Only text messages can be exported."
+
+-- The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3584392165"] = "The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."
+
+-- The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3584392165::INFORMAL"] = "The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."
+
+-- The file of the document template '{0}' cannot be found. Please check the template in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619"] = "The file of the document template '{0}' cannot be found. Please check the template in the settings."
+
+-- The file of the document template '{0}' cannot be found. Please check the template in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619::INFORMAL"] = "The file of the document template '{0}' cannot be found. Please check the template in the settings."
+
+-- Filling the Document Template '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3761016728"] = "Filling the Document Template '{0}'"
+
+-- AI Studio cannot write the content where the AI placed it in the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T49602686"] = "AI Studio cannot write the content where the AI placed it in the document template '{0}', so the content takes the place of its sample text instead."
+
+-- The AI gave no usable answer about what goes where in the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T751232571"] = "The AI gave no usable answer about what goes where in the document template '{0}', so the content takes the place of its sample text instead."
 
 -- Document
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::DOCUMENTSEGMENTFORMATS::T4165204724"] = "Document"
@@ -21591,6 +21702,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T39
 
 -- Charts, SmartArt, comments, the alternative texts of pictures, and the properties of the document, such as its title, stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check text boxes and table cells of a fixed size.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T3987467163::INFORMAL"] = "Charts, SmartArt, comments, the alternative texts of pictures, and the properties of the document, such as its title, stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check text boxes and table cells of a fixed size."
+
+-- Unknown template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTTEMPLATEEXTENSIONS::T2426101481"] = "Unknown template"
+
+-- PowerPoint template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTTEMPLATEEXTENSIONS::T3472250354"] = "PowerPoint template"
+
+-- Word template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTTEMPLATEEXTENSIONS::T3743897861"] = "Word template"
 
 -- Please drop a file, not a folder.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DROPPEDFILE::T1472251601"] = "Please drop a file, not a folder."
@@ -22029,15 +22149,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILENAMEPATTERNS::T495100949"] = "Please use o
 
 -- Please use only single asterisks as wildcards, e.g., *.txt or report-*.md.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILENAMEPATTERNS::T495100949::INFORMAL"] = "Please use only single asterisks as wildcards, e.g., *.txt or report-*.md."
-
--- Unknown template
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FORMATTEMPLATEEXTENSIONS::T2426101481"] = "Unknown template"
-
--- PowerPoint template
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FORMATTEMPLATEEXTENSIONS::T3472250354"] = "PowerPoint template"
-
--- Word template
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FORMATTEMPLATEEXTENSIONS::T3743897861"] = "Word template"
 
 -- The chosen encoding cannot carry your username or your password to this server: it lacks one of their characters, or the server accepts no other encoding than UTF-8. AI Studio did not try to sign in, so that your account is not locked. Choose another encoding in the server details of the mailbox, or ask your IT department which one the server expects.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILBOXCONNECTIONFAILUREEXTENSIONS::T1203063005"] = "The chosen encoding cannot carry your username or your password to this server: it lacks one of their characters, or the server accepts no other encoding than UTF-8. AI Studio did not try to sign in, so that your account is not locked. Choose another encoding in the server details of the mailbox, or ask your IT department which one the server expects."
@@ -22834,6 +22945,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATION::T3331620576
 -- Document Analysis Policy
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T16338172"] = "Document Analysis Policy"
 
+-- Document Template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T2404156870"] = "Document Template"
+
 -- Chat Template
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T2515475479"] = "Chat Template"
 
@@ -22848,9 +22962,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXT
 
 -- Transcription Provider
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T4094182084"] = "Transcription Provider"
-
--- Format Template
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T675897640"] = "Format Template"
 
 -- Data Source
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T858938618"] = "Data Source"
@@ -24091,14 +24202,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T3507473059"] = "Media"
 -- Certificate bundle
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T3543954504"] = "Certificate bundle"
 
+-- Document template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T3742750438"] = "Document template"
+
 -- Source like prefix
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T378481461"] = "Source like prefix"
 
 -- Document
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T4165204724"] = "Document"
-
--- Format template
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T779618568"] = "Format template"
 
 -- Image for AI models
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T791951937"] = "Image for AI models"
