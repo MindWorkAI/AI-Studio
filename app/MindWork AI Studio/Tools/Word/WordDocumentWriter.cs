@@ -64,7 +64,9 @@ internal static class WordDocumentWriter
         if (titleBox is not null && title is not null)
             WordShapes.FillTitleBox(titleBox, title, styles);
 
-        var content = converter.Convert(answer, title is null ? headingLevels.TopLevel : headingLevels.TopLevelBelowTitle, title is not null);
+        // The text runs in the columns of the last section and, when it has its own, of the first page:
+        var columnWidths = new[] { sectionProperties, firstPageSection }.OfType<W.SectionProperties>().Select(WordTextArea.NarrowestColumnWidthOf).ToList();
+        var content = converter.Convert(answer, title is null ? headingLevels.TopLevel : headingLevels.TopLevelBelowTitle, title is not null, columnWidths.Count > 0 ? columnWidths.Min() : null);
         content.InsertRange(0, pages.LeadingEmptyParagraphs);
         if (firstPageSpace > 0)
             content.Insert(0, SpaceOf(firstPageSpace));

@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 using static AIStudio.Tests.Tools.Word.TestWordFormTemplate;
+using static AIStudio.Tests.Tools.Word.TestWordLists;
 
 namespace AIStudio.Tests.Tools.Word;
 
@@ -267,6 +268,95 @@ public sealed class WordTemplateFillerRegionsTests
             Assert.That(table.GetFirstChild<W.TableGrid>()!.Elements<W.GridColumn>().Select(column => column.Width?.Value), Is.EqualTo(new[] { WordNumbers.Write(textWidth) }));
             Assert.That(table.Descendants<W.TableCellMargin>(), Is.Empty);
             Assert.That(sectionEnd.ParagraphProperties?.SectionProperties?.Elements<W.HeaderReference>().Count(), Is.EqualTo(2), "The paragraph after the table ends the section.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ListsMoveInByAThirdOfTheirColumnAtMost()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(NoteColumns: true));
+
+        var outcome = Fill(stream, CONTENT, map => ColumnsPlan(IndexOf(map, SAMPLE_ENTRY), map.Blocks.Count - 1, [NESTED_LIST, NESTED_LIST]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var mainPart = document.MainDocumentPart!;
+        var numbering = mainPart.NumberingDefinitionsPart!.Numbering!;
+        var cells = mainPart.Document!.Body!.Elements<W.Table>().Single().Elements<W.TableRow>().Single().Elements<W.TableCell>().ToList();
+        var notes = cells[1].Elements<W.Paragraph>().ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(cells[0].Elements<W.Paragraph>().Select(paragraph => TextStartOf(paragraph, numbering)), Is.EqualTo(TextStartsOfNestedList(ENTRY_COLUMN_WIDTH / 3)), "The wide column holds two levels as the numbering says.");
+            Assert.That(notes.Select(paragraph => TextStartOf(paragraph, numbering)), Is.EqualTo(TextStartsOfNestedList(NOTE_COLUMN_WIDTH / 3)), "Two thirds of the narrow column stay for the text.");
+            Assert.That(TextStartsOfNestedList(NOTE_COLUMN_WIDTH / 3).Distinct().Count(), Is.EqualTo(2), "The test shows the limit only when the narrow column needs it.");
+            Assert.That(notes.Select(paragraph => paragraph.ParagraphProperties?.NumberingProperties?.NumberingLevelReference?.Val?.Value), Is.EqualTo(new int?[] { 0, 1, 2, null }), "The levels keep their bullets.");
+            Assert.That(WordNumbers.Read(notes[1].ParagraphProperties?.Indentation?.Hanging?.Value), Is.GreaterThan(0).And.LessThan(NOTE_COLUMN_WIDTH / 3), "The bullet stands left of the text, within the column.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ListsOfARegionInColumnsMoveInByAThirdOfTheNarrowestColumnAtMost()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(NoteColumns: true));
+
+        var outcome = Fill(stream, NESTED_LIST, map => RegionPlan(IndexOf(map, SAMPLE_ENTRY), map.Blocks.Count - 1, 0));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var mainPart = document.MainDocumentPart!;
+        var body = mainPart.Document!.Body!;
+        var items = body.Elements<W.Paragraph>().SkipWhile(paragraph => paragraph.InnerText != "One").Take(4).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(items.Select(paragraph => TextStartOf(paragraph, mainPart.NumberingDefinitionsPart!.Numbering!)), Is.EqualTo(TextStartsOfNestedList(NOTE_COLUMN_WIDTH / 3)), "The text may flow into the narrow column.");
+            Assert.That(body.Elements<W.SectionProperties>().Single().GetFirstChild<W.Columns>(), Is.Not.Null, "The section keeps its columns.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ListsInATextBoxMoveInByAThirdOfItAtMost()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(TextBox: true));
+
+        var outcome = Fill(stream, NESTED_LIST, (_, outline) => SlotPlan(new SlotContent(outline.Slots.Single(slot => slot.Sample == SAMPLE_NUMBER).Id, [0])));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var mainPart = document.MainDocumentPart!;
+        var box = mainPart.Document!.Body!.Descendants<W.TextBoxContent>().Single(content => content.InnerText.StartsWith("One", StringComparison.Ordinal));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(box.Elements<W.Paragraph>().Select(paragraph => TextStartOf(paragraph, mainPart.NumberingDefinitionsPart!.Numbering!)), Is.EqualTo(TextStartsOfNestedList(NUMBER_BOX_WIDTH / 3)));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ListsInACellMoveInByAThirdOfItsWidthAtMost()
+    {
+        const int CELL_WIDTH = 2400;
+        using var stream = Create(new TestWordFormTemplateOptions(PropertiesTable: true));
+        ChangeTemplate(stream, body =>
+        {
+            foreach (var width in body.Descendants<W.TableCellWidth>())
+            {
+                width.Width = WordNumbers.Write(CELL_WIDTH);
+                width.Type = W.TableWidthUnitValues.Dxa;
+            }
+        });
+
+        var outcome = Fill(stream, NESTED_LIST, (_, outline) => SlotPlan(new SlotContent(outline.Slots.First(slot => slot.Kind is WordSlotKind.TABLE_CELL).Id, [0])));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var mainPart = document.MainDocumentPart!;
+        var cell = mainPart.Document!.Body!.Descendants<W.TableCell>().Single(candidate => candidate.InnerText.StartsWith("One", StringComparison.Ordinal));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(cell.Elements<W.Paragraph>().Select(paragraph => TextStartOf(paragraph, mainPart.NumberingDefinitionsPart!.Numbering!)), Is.EqualTo(TextStartsOfNestedList(CELL_WIDTH / 3)));
             Assert.That(ValidationErrorsOf(document), Is.Empty);
         }
     }

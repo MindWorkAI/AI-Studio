@@ -762,6 +762,34 @@ public sealed class WordDocumentWriterTests
     }
 
     [Test]
+    public void ListsInNarrowColumnsMoveInByAThirdOfAColumnAtMost()
+    {
+        const int COLUMN_SPACE = 400;
+        using var file = Write(TestWordLists.NESTED_LIST, null, template =>
+        {
+            foreach (var section in template.MainDocumentPart!.Document!.Body!.Descendants<W.SectionProperties>())
+                section.Append(new W.Columns { ColumnCount = 3, Space = WordNumbers.Write(COLUMN_SPACE) });
+        });
+        using var document = WordprocessingDocument.Open(file, false);
+
+        var sections = document.MainDocumentPart!.Document!.Body!.Descendants<W.SectionProperties>().ToList();
+        var columnWidth = sections.Min(section =>
+        {
+            var margins = section.GetFirstChild<W.PageMargin>()!;
+            return ((int)section.GetFirstChild<W.PageSize>()!.Width!.Value - (int)margins.Left!.Value - (int)margins.Right!.Value - 2 * COLUMN_SPACE) / 3;
+        });
+
+        var numbering = document.MainDocumentPart.NumberingDefinitionsPart!.Numbering!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(sections.Select(section => section.GetFirstChild<W.Columns>()?.ColumnCount?.Value), Has.All.EqualTo((short)3), "The text runs in the columns of the template.");
+            Assert.That(ParagraphsOf(document).SkipWhile(paragraph => paragraph.InnerText != "One").Take(4).Select(paragraph => TestWordLists.TextStartOf(paragraph, numbering)), Is.EqualTo(TestWordLists.TextStartsOfNestedList(columnWidth / 3)), "Two thirds of a column stay for the text.");
+            Assert.That(columnWidth / 3, Is.LessThan(WordNumbering.IndentationOf(1)), "The test shows the limit only when the columns need it.");
+        }
+    }
+
+    [Test]
     public void FurtherParagraphsOfAnItemCarryNoBullet()
     {
         using var file = Write("- Earth\n\n  Close to the sun.\n\n  - Phobos\n\n    A small moon.\n- Mars", new TestWordTemplateOptions(ListNumbering: true));

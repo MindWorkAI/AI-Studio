@@ -1,6 +1,7 @@
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 
+using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AIStudio.Tools.Word;
@@ -50,7 +51,7 @@ internal static partial class WordTemplateFiller
         var footnotesPlace = places.LastOrDefault(place => place.IsRegion && place.Rows is null) ?? places.LastOrDefault(place => place.Rows is null);
         var converted = places.Select(place => place.Rows is { } rows
             ? AlignedColumnsOf(place, rows, converter, headingLevels.TopLevel)
-            : converter.Convert(BlocksOf(place, content, place == footnotesPlace), headingLevels.TopLevel)).ToList();
+            : converter.Convert(BlocksOf(place, content, place == footnotesPlace), headingLevels.TopLevel, TextWidthOf(place.Blocks[0], body))).ToList();
 
         var replaced = places.SelectMany(place => WordRegions.ElementsOf(place.Blocks)).ToHashSet();
         var unsupported = FillSlots(document, map, WithoutSlotsWithin(filling.Plan, map, replaced), filling.UnfilledFields, filling.Culture);
@@ -240,7 +241,7 @@ internal static partial class WordTemplateFiller
     {
         var columns = WordTextArea.ColumnsOf(place.Section!);
         var styles = WordAlignedColumns.StylesOf(place.Blocks, columns.Count);
-        var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(MarkdownWordConverter.Parse(cell).ToList(), topHeadingLevel), styles[index])).ToList()).ToList();
+        var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(MarkdownWordConverter.Parse(cell).ToList(), topHeadingLevel, columns[index].Width), styles[index])).ToList()).ToList();
 
         List<OpenXmlElement> content = cells.Count > 0 ? [WordAlignedColumns.TableOf(cells, columns)] : [];
         var last = place.Blocks[^1];
@@ -249,6 +250,35 @@ internal static partial class WordTemplateFiller
             content.Add(new W.Paragraph());
 
         return content;
+    }
+
+    /// <summary>
+    /// Returns the width in which the text of a place runs: that of its text box, or else that of its cell or of the
+    /// narrowest column of its section, whichever is narrower.
+    /// </summary>
+    /// <remarks>
+    /// A cell counts when it states its width, as Word does for the tables it writes. The margins within a text box
+    /// or a cell are left out, since the width only limits how far a list moves in.
+    /// </remarks>
+    /// <param name="block">The first block of the place.</param>
+    /// <param name="body">The body of the document.</param>
+    /// <returns>The width, in twentieths of a point; null when nothing states it, e.g., for a cell of a header.</returns>
+    private static int? TextWidthOf(OpenXmlElement block, W.Body body)
+    {
+        if (block.Ancestors<W.TextBoxContent>().Any())
+        {
+            var shape = block.Ancestors().FirstOrDefault(ancestor => ancestor is DW.Anchor or DW.Inline);
+            return shape?.GetFirstChild<DW.Extent>()?.Cx?.Value is { } shapeWidth ? (int)(shapeWidth / WordTextArea.EMU_PER_TWIP) : null;
+        }
+
+        var widths = new List<int>();
+        if (block.Ancestors<W.TableCell>().FirstOrDefault()?.TableCellProperties?.TableCellWidth is { } cellWidth && cellWidth.Type?.Value == W.TableWidthUnitValues.Dxa && WordNumbers.Read(cellWidth.Width?.Value) is { } width and > 0)
+            widths.Add(width);
+
+        if (SectionOf(block, body) is { } section)
+            widths.Add(WordTextArea.NarrowestColumnWidthOf(section));
+
+        return widths.Count > 0 ? widths.Min() : null;
     }
 
     private static List<OpenXmlElement> BlocksWithin(OpenXmlElement container) => container.ChildElements.Where(child => child is W.Paragraph or W.Table or W.SdtBlock).ToList();

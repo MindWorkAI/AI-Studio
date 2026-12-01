@@ -79,6 +79,11 @@ internal static class TestWordFormTemplate
 
     public const string SAMPLE_NUMBER = "Sample report number";
 
+    /// <summary>
+    /// The width of the text box with the report number, in twentieths of a point.
+    /// </summary>
+    public const int NUMBER_BOX_WIDTH = 4000;
+
     public const string SAMPLE_CHAPTER = "Sample chapter";
     public const string SAMPLE_TEXT = "Sample text of the chapter.";
     public const int SAMPLE_PARAGRAPHS = 4;
@@ -202,7 +207,7 @@ internal static class TestWordFormTemplate
                 body.Append(ContentControls());
 
             if (options.TextBox)
-                body.Append(new W.Paragraph(new W.Run(TextBoxOf(30, "Number", LEFT_MARGIN, 6000, 4000, 400, true, Paragraph(null, Run(SAMPLE_NUMBER))))));
+                body.Append(new W.Paragraph(new W.Run(TextBoxOf(30, "Number", LEFT_MARGIN, 6000, NUMBER_BOX_WIDTH, 400, true, Paragraph(null, Run(SAMPLE_NUMBER))))));
 
             body.Append(new W.Paragraph(new W.Run(new W.Break { Type = W.BreakValues.Page })));
             body.Append(Paragraph(HEADING_1_STYLE_ID, Run(SAMPLE_CHAPTER)));

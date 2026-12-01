@@ -18,6 +18,12 @@ namespace AIStudio.Tools.Word;
 internal sealed class MarkdownWordLists(WordStyles styles, WordNumbering numbering)
 {
     /// <summary>
+    /// A list moves in by this part of the width of its place at most, i.e., a third, so that most of a narrow
+    /// column stays for the text.
+    /// </summary>
+    private const int INDENTATION_LIMIT_DIVISOR = 3;
+
+    /// <summary>
     /// Adds a list, and the lists its items hold one level further in.
     /// </summary>
     /// <remarks>
@@ -30,6 +36,12 @@ internal sealed class MarkdownWordLists(WordStyles styles, WordNumbering numberi
     /// do. So the items of the first level take the indentation of their style directly, and look
     /// like the lists of the template. Deeper levels move in as the numbering says, as they do when
     /// somebody indents an item in the template.
+    ///
+    /// Numberings move each level in by a fixed distance, which suits the width of a page. In a
+    /// narrow place, e.g., a column for notes next to the text, the third level alone would leave
+    /// room for a letter per line. So when the converter knows the width of its place, the levels
+    /// move in by a third of it at most, see MarkdownWordConverter.TextWidth; deeper levels then
+    /// stand where the last one which fits does, and only their bullets or numbers tell them apart.
     /// </remarks>
     /// <param name="list">The list.</param>
     /// <param name="elements">The paragraphs and tables of the document so far.</param>
@@ -42,6 +54,14 @@ internal sealed class MarkdownWordLists(WordStyles styles, WordNumbering numberi
         var instance = numbering.InstanceFor(list.IsOrdered, WordNumbers.Read(list.OrderedStart) ?? 1, level, look.TemplateInstance);
         var styleIndentation = look.TemplateInstance is not null && level is 0 ? styles.IndentationOf(look.StyleId) : null;
         var textIndentation = styleIndentation is null ? numbering.TextIndentationOf(instance, level) : WordNumbering.LeftOf(styleIndentation) ?? 0;
+        var itemIndentation = styleIndentation;
+        if (blocks.TextWidth is { } textWidth && textIndentation > textWidth / INDENTATION_LIMIT_DIVISOR)
+        {
+            var hanging = styleIndentation is null ? numbering.HangingIndentationOf(instance, level) : WordNumbering.HangingOf(styleIndentation) ?? 0;
+            textIndentation = textWidth / INDENTATION_LIMIT_DIVISOR;
+            itemIndentation = new W.Indentation { Left = WordNumbers.Write(textIndentation), Hanging = WordNumbers.Write(Math.Min(hanging, textIndentation)) };
+        }
+
         foreach (var item in list.OfType<ListItemBlock>())
         {
             var isFirstBlock = true;
@@ -64,8 +84,8 @@ internal sealed class MarkdownWordLists(WordStyles styles, WordNumbering numberi
                                 NumberingId = new W.NumberingId { Val = instance },
                             };
 
-                            if (styleIndentation is not null)
-                                properties.Indentation = (W.Indentation)styleIndentation.CloneNode(true);
+                            if (itemIndentation is not null)
+                                properties.Indentation = (W.Indentation)itemIndentation.CloneNode(true);
                         }
                         else
                         {

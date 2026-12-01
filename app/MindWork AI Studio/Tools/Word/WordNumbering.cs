@@ -101,11 +101,26 @@ internal sealed class WordNumbering(MainDocumentPart mainPart)
     public int TextIndentationOf(int instanceId, int level) => LeftOf(this.LevelOf(instanceId, level)?.PreviousParagraphProperties?.Indentation) ?? IndentationOf(level);
 
     /// <summary>
+    /// Returns how far the bullet or number of a list item at the given level stands left of its text, as its numbering states it.
+    /// </summary>
+    /// <param name="instanceId">The ID of the numbering instance of the list.</param>
+    /// <param name="level">The level of the list, starting with 0.</param>
+    /// <returns>The hanging indentation, in twentieths of a point; 0 when the level states none.</returns>
+    public int HangingIndentationOf(int instanceId, int level) => HangingOf(this.LevelOf(instanceId, level)?.PreviousParagraphProperties?.Indentation) ?? 0;
+
+    /// <summary>
     /// Returns where the text of a paragraph with the given indentation starts, apart from its first line.
     /// </summary>
     /// <param name="indentation">The indentation, e.g., of a level of a numbering.</param>
     /// <returns>The indentation from the left margin, in twentieths of a point; null when it states none.</returns>
     public static int? LeftOf(W.Indentation? indentation) => WordNumbers.Read(indentation?.Left?.Value ?? indentation?.Start?.Value);
+
+    /// <summary>
+    /// Returns how far the first line of a paragraph with the given indentation starts left of the other lines.
+    /// </summary>
+    /// <param name="indentation">The indentation, e.g., of a level of a numbering.</param>
+    /// <returns>The hanging indentation, in twentieths of a point; null when it states none.</returns>
+    public static int? HangingOf(W.Indentation? indentation) => WordNumbers.Read(indentation?.Hanging?.Value);
 
     /// <summary>
     /// The numbering of the document as it is, without adding a part for it.

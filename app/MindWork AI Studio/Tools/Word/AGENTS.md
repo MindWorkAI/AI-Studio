@@ -64,6 +64,12 @@ numbers raised, rather than going to the foot of the page.
   itself, as every item of the answer does. So the items of the first level state the indentation
   of their style directly; otherwise they move in as far as the numbering says, which often differs.
   This only restores the look of the template, unlike formatting of their own.
+- **Lists keep most of a narrow place for their text.** A numbering moves each level in by a fixed distance,
+  which suits the width of a page. In a narrow column, e.g., one for notes next to the text, three levels alone
+  would leave room for a letter per line. So the converter learns the width in which its text runs
+  (`MarkdownWordConverter.TextWidth`): the narrowest column of the sections the text runs in, a column of aligned
+  columns, a cell which states its width, or a text box. No level moves in by more than a third of it; deeper ones
+  stand where the last one which fits does, and only their bullets or numbers tell them apart.
 - **Every numbered list counts on its own.** Word goes on counting across all lists which share a
   numbering instance, so `WordNumbering` gives each numbered list an instance of its own, which restarts
   the count, also when it takes the numbering definition of the template.

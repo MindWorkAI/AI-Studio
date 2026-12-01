@@ -53,6 +53,12 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     private int headingShift;
 
     /// <summary>
+    /// The width in which the converted blocks run, e.g., a narrow column of a template, in twentieths of a point;
+    /// null when it is unknown. Lists move in by a part of it at most, see MarkdownWordLists.
+    /// </summary>
+    public int? TextWidth { get; private set; }
+
+    /// <summary>
     /// Reads a Markdown text with the pipeline AI Studio uses everywhere else.
     /// </summary>
     /// <param name="markdown">The Markdown text.</param>
@@ -100,13 +106,15 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     /// <param name="topHeadingLevel">The heading level which becomes the first heading level of the template,
     /// see WordHeadingLevels. A heading above it becomes one of the first level as well.</param>
     /// <param name="skipsTitle">Whether the heading the text starts with stays out, since it became the title, see TitleOf.</param>
+    /// <param name="textWidth">The width in which the text runs, e.g., the narrowest column of its sections, in
+    /// twentieths of a point; null when it is unknown.</param>
     /// <returns>The paragraphs and tables, in the order the document lists them. The last one is a paragraph.</returns>
     /// <remarks>
     /// When the default style of the template leaves no space after a paragraph, an empty paragraph
     /// separates the blocks, the way such a template separates its own text. Lists, quotations, and
     /// tables count as one block each, and a heading brings its own space along.
     /// </remarks>
-    public List<OpenXmlElement> Convert(MarkdownDocument document, int topHeadingLevel, bool skipsTitle) => this.Convert(skipsTitle ? document.Skip(1).ToList() : document.ToList(), topHeadingLevel);
+    public List<OpenXmlElement> Convert(MarkdownDocument document, int topHeadingLevel, bool skipsTitle, int? textWidth) => this.Convert(skipsTitle ? document.Skip(1).ToList() : document.ToList(), topHeadingLevel, textWidth);
 
     /// <summary>
     /// Converts blocks of a Markdown text into paragraphs and tables, e.g., those which fill a region of a template.
@@ -114,10 +122,13 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     /// <param name="blocks">The blocks at the top level of the text, in their order.</param>
     /// <param name="topHeadingLevel">The heading level which becomes the first heading level of the template,
     /// see WordHeadingLevels. A heading above it becomes one of the first level as well.</param>
+    /// <param name="textWidth">The width in which the text runs, e.g., a column, a cell, or a text box, in
+    /// twentieths of a point; null when it is unknown.</param>
     /// <returns>The paragraphs and tables, in the order the document lists them. The last one is a paragraph.</returns>
-    public List<OpenXmlElement> Convert(IReadOnlyList<Markdig.Syntax.Block> blocks, int topHeadingLevel)
+    public List<OpenXmlElement> Convert(IReadOnlyList<Markdig.Syntax.Block> blocks, int topHeadingLevel, int? textWidth)
     {
         this.headingShift = Math.Max(0, topHeadingLevel - 1);
+        this.TextWidth = textWidth;
         var elements = new List<OpenXmlElement>();
         W.Paragraph? lastSeparator = null;
         foreach (var block in blocks)

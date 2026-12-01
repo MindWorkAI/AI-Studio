@@ -108,6 +108,16 @@ internal readonly record struct WordTextArea(int PageWidth, int PageHeight, int 
     }
 
     /// <summary>
+    /// Returns the width of the narrowest column of the text of a section.
+    /// </summary>
+    /// <remarks>
+    /// Text may flow into every column of its section, so this is the width it can count on.
+    /// </remarks>
+    /// <param name="section">The properties of the section.</param>
+    /// <returns>The width, in twentieths of a point.</returns>
+    public static int NarrowestColumnWidthOf(W.SectionProperties section) => ColumnsOf(section).Min(column => column.Width);
+
+    /// <summary>
     /// The width of a column of the text.
     /// </summary>
     public int ColumnWidth => Math.Max(1, (this.PageWidth - this.Left - this.Right - this.Gutter - this.ColumnSpace * (this.Columns - 1)) / this.Columns);
