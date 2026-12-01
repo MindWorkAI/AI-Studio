@@ -140,15 +140,43 @@ public static class ChatChartMarkdown
     /// same number regardless of the language of the app.
     /// </summary>
     /// <remarks>
-    /// Without an exponent where that stays readable; a tiny or huge value, e.g., of a physical constant, keeps
-    /// its exponent instead of turning into 0 or into a long row of digits.
+    /// The table is the canonical data of the chart: copies, exports, CSV files, and the model in a later
+    /// message read it. The value is therefore written so that it reads back as the same double, with the
+    /// fewest digits which do that, and never rounded for display. Without an exponent where that stays
+    /// readable; a tiny or huge value, e.g., of a physical constant, keeps its exponent instead of turning into
+    /// a long row of zeros.
     /// </remarks>
     public static string FormatValue(double value)
     {
+        var roundTrip = value.ToString("R", CultureInfo.InvariantCulture);
         var magnitude = Math.Abs(value);
-        return magnitude is not 0 and (< 1e-6 or >= 1e15)
-            ? value.ToString("R", CultureInfo.InvariantCulture)
-            : value.ToString("0.############", CultureInfo.InvariantCulture);
+        return magnitude is 0 or < 1e-6 or >= 1e15 || !roundTrip.Contains('E')
+            ? roundTrip
+            : WithoutExponent(roundTrip);
+    }
+
+    /// <summary>
+    /// Writes a number of the form 1.25E-05 without its exponent, as 0.0000125, keeping every digit.
+    /// </summary>
+    private static string WithoutExponent(string number)
+    {
+        var exponentIndex = number.IndexOf('E');
+        var exponent = int.Parse(number[(exponentIndex + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+        var mantissa = number[..exponentIndex];
+        var sign = mantissa.StartsWith('-') ? "-" : string.Empty;
+        mantissa = mantissa.TrimStart('-');
+
+        var pointIndex = mantissa.IndexOf('.');
+        var digits = mantissa.Replace(".", string.Empty, StringComparison.Ordinal);
+        var newPointIndex = (pointIndex < 0 ? mantissa.Length : pointIndex) + exponent;
+
+        if (newPointIndex <= 0)
+            return $"{sign}0.{new string('0', -newPointIndex)}{digits}";
+
+        if (newPointIndex >= digits.Length)
+            return $"{sign}{digits}{new string('0', newPointIndex - digits.Length)}";
+
+        return $"{sign}{digits[..newPointIndex]}.{digits[newPointIndex..]}";
     }
 
     private static string Escape(string text)

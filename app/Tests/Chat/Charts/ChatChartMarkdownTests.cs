@@ -139,6 +139,11 @@ public sealed class ChatChartMarkdownTests
     [TestCase(-0.125, "-0.125")]
     [TestCase(1.602176634e-19, "1.602176634E-19")]
     [TestCase(6.02214076e23, "6.02214076E+23")]
+    [TestCase(0.000001234567890123, "0.000001234567890123")]
+    [TestCase(0.00001, "0.00001")]
+    [TestCase(-0.0000125, "-0.0000125")]
+    [TestCase(0.1 + 0.2, "0.30000000000000004")]
+    [TestCase(123456789012345.6, "123456789012345.6")]
     public void AValueIsWrittenTheSameInEveryLanguage(double value, string expected)
     {
         var culture = Thread.CurrentThread.CurrentCulture;
@@ -151,6 +156,19 @@ public sealed class ChatChartMarkdownTests
         {
             Thread.CurrentThread.CurrentCulture = culture;
         }
+    }
+
+    [TestCase(0.000001234567890123)]
+    [TestCase(0.1 + 0.2)]
+    [TestCase(1.602176634e-19)]
+    [TestCase(-987654.321)]
+    [TestCase(double.Epsilon)]
+    [TestCase(double.MaxValue)]
+    public void AValueReadsBackAsTheSameNumber(double value)
+    {
+        var written = ChatChartMarkdown.FormatValue(value);
+
+        Assert.That(double.Parse(written, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture), Is.EqualTo(value), $"The table is the canonical data of the chart, but {written} reads back as another number.");
     }
 
     [Test]
