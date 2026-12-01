@@ -40,4 +40,10 @@ public sealed class DataDocumentTemplateFilling(Expression<Func<Data, DataDocume
     /// What an export does with a place which the AI did not fill.
     /// </summary>
     public UnfilledFieldsBehavior UnfilledFields { get; set; } = ManagedConfiguration.Register(configSelection, n => n.UnfilledFields, UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE);
+
+    /// <summary>
+    /// Whether the AI may write blocks of the content anew so that they fit the template, e.g., split a table into the
+    /// places of the template; otherwise, it takes every block over word for word.
+    /// </summary>
+    public bool AdaptContent { get; set; } = ManagedConfiguration.Register(configSelection, n => n.AdaptContent, true);
 }

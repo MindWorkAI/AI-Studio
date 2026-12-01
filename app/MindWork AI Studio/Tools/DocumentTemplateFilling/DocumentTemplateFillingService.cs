@@ -73,7 +73,8 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
 
         progress?.Report(DocumentTemplateFillingStep.FILLING_TEMPLATE);
         var contentBlocks = await this.FilterAsync(content.Texts, source, promptInjectionScope);
-        var request = new DocumentTemplateFillingRequest(outline, templateAnalysis.Structure, contentBlocks, DateOnly.FromDateTime(DateTime.Now), I18N.I.Culture, source.Restrictions, true);
+        var settings = settingsManager.ConfigurationData.DocumentTemplateFilling;
+        var request = new DocumentTemplateFillingRequest(outline, templateAnalysis.Structure, contentBlocks, DateOnly.FromDateTime(DateTime.Now), I18N.I.Culture, source.Restrictions, settings.AdaptContent);
         var choice = providerResolver.Resolve(operation, request, DocumentTemplateFillingOperation.GetProviderSettings(settingsManager), GetProviderOptions(source.ProviderId, source.Restrictions, settingsManager));
         if (!choice.HasProvider)
             return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_PROVIDER);
@@ -82,7 +83,7 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
         if (!result.IsAnswered || result.Plan is not { } plan)
             return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_USABLE_ANSWER);
 
-        var filling = new WordTemplateFilling(plan, templateAnalysis.Fingerprints, settingsManager.ConfigurationData.DocumentTemplateFilling.UnfilledFields, DocumentTemplateFillingChecker.CultureOf(request));
+        var filling = new WordTemplateFilling(plan, templateAnalysis.Fingerprints, settings.UnfilledFields, DocumentTemplateFillingChecker.CultureOf(request));
         return new(filling, DocumentTemplateFillingIssue.NONE);
     }
 

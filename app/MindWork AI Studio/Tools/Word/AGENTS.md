@@ -193,7 +193,7 @@ What goes where for an export, a second AI task decides: `DocumentTemplateFillin
 of the body, and names the blocks of the content by their IDs, `C1`, `C2`, and so on, so that they are taken over
 word for word. Only a block which does not fit the template as it is, e.g., a table whose statements belong into
 separate slots, may it write anew, as `N1`, `N2`, and so on, each replacing blocks of the content
-(`WordFillPlan.Rewritten`, `WordBlockReference`); the request says whether it may (`MayRewrite`).
+(`WordFillPlan.Rewritten`, `WordBlockReference`); the setting `AdaptContent` decides whether it may (`MayRewrite`).
 `DocumentTemplateFillingChecker` turns its answer into a `WordFillPlan`, the only way from a model to the writer:
 every slot and region of the plan exists, every value fits its slot, every block of the content goes to one
 place, is replaced, or is left out for a reason, and every block written anew goes to one place. A slot without a format of its own shows a date in full, without the weekday, in

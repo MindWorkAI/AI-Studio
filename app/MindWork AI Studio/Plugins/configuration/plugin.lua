@@ -1821,11 +1821,18 @@ CONFIG["SETTINGS"] = {}
 -- the sample text, marked in yellow.
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields"] = "HIGHLIGHT_SAMPLE"
 --
+-- Configure whether the AI may write parts of the content anew so that they fit the template,
+-- e.g., split a table into the places of the template or turn a bold line into a heading. It
+-- changes only the form and keeps every statement. When false, the AI takes the content over
+-- word for word.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent"] = true
+--
 -- Configure whether users can change these settings locally.
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.IsEnabled.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.PreselectedProvider.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.MinimumProviderConfidence.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent.AllowUserOverride"] = true
 
 -- Example chat templates for this configuration:
 CONFIG["CHAT_TEMPLATES"] = {}
