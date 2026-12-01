@@ -1,4 +1,5 @@
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Lua;
@@ -91,6 +92,63 @@ public sealed class ToolSelectionPresetsTests : ToolRegistryTestBase
         ManagedConfiguration.CleanupLeftOverManagedConfigurations([], new HashSet<Guid>());
 
         Assert.That(registry.GetDefaultToolIds(ASSISTANT), Is.EquivalentTo(new[] { OTHER_TOOL_ID }), "The user's own choice was never touched.");
+    }
+
+    /// <summary>
+    /// Checks that every tool setting of an assistant reaches its component, and that every component
+    /// with a tool selection by default has such settings.
+    /// </summary>
+    /// <remarks>
+    /// ManagedSettingsCoverageTests makes sure that a configuration plugin can set ShowToolSelection
+    /// and PreselectedToolIds of each data class, but not that ToolSelectionPresets maps them to a
+    /// component. Without that mapping, the plugin's value is stored and locked, plugin.lua documents
+    /// its key, and still nothing shows or preselects the tools. The test locks each of these settings
+    /// on its own and looks for the components which report it.
+    /// </remarks>
+    [Test]
+    public void EveryToolSettingOfAnAssistantReachesExactlyOneComponent()
+    {
+        const string VISIBILITY_SUFFIX = $".{nameof(DataLegalCheck.ShowToolSelection)}";
+        const string TOOL_IDS_SUFFIX = $".{nameof(DataLegalCheck.PreselectedToolIds)}";
+
+        var toolSettings = ManagedConfiguration.RegisteredSettings
+            .Where(setting => setting.SettingName.EndsWith(VISIBILITY_SUFFIX, StringComparison.Ordinal) || setting.SettingName.EndsWith(TOOL_IDS_SUFFIX, StringComparison.Ordinal))
+            .OrderBy(setting => setting.SettingName, StringComparer.Ordinal)
+            .ToList();
+
+        var components = Enum.GetValues<ToolComponents>();
+        var componentsWithVisibility = new HashSet<ToolComponents>();
+        var componentsWithToolIds = new HashSet<ToolComponents>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(toolSettings.Select(setting => setting.SettingName), Does.Contain("DataLegalCheck.ShowToolSelection").And.Contain("DataLegalCheck.PreselectedToolIds"), "No tool setting of an assistant is registered, so this test would check nothing.");
+
+            foreach (var setting in toolSettings)
+            {
+                var isVisibility = setting.SettingName.EndsWith(VISIBILITY_SUFFIX, StringComparison.Ordinal);
+                setting.LockConfiguration(PLUGIN_ID);
+
+                var reachedComponents = components
+                    .Where(component => isVisibility ? ToolSelectionPresets.GetVisibility(component).IsLocked : ToolSelectionPresets.GetToolIds(component).IsLocked)
+                    .ToList();
+
+                setting.ResetLockedConfiguration();
+                (isVisibility ? componentsWithVisibility : componentsWithToolIds).UnionWith(reachedComponents);
+
+                Assert.That(reachedComponents, Has.Count.EqualTo(1), $"The setting '{setting.SettingName}' reaches the components [{string.Join(", ", reachedComponents)}]. Map it to its component in ToolSelectionPresets, once.");
+            }
+
+            foreach (var component in components)
+            {
+                var factoryDefault = ToolSelectionFactoryDefaults.Get(component);
+                if (factoryDefault is { IsVisible: true, IsAlwaysVisible: false })
+                    Assert.That(componentsWithVisibility, Does.Contain(component), $"{component} shows its tool selection by default, but no configuration plugin can show or hide it. Give its data class the managed slot ShowToolSelection and map it in ToolSelectionPresets.GetVisibility.");
+
+                if (factoryDefault.IsVisible)
+                    Assert.That(componentsWithToolIds, Does.Contain(component), $"{component} shows its tool selection by default, but no configuration plugin can preselect its tools. Give its data class the managed slot PreselectedToolIds and map it in ToolSelectionPresets.GetToolIds.");
+            }
+        }
     }
 
     [Test]

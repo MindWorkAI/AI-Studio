@@ -20,21 +20,34 @@ public sealed class DataBiasOfTheDay(Expression<Func<Data, DataBiasOfTheDay>>? c
     /// <summary>
     /// A list of bias IDs that have been used.
     /// </summary>
+    /// <remarks>
+    /// Not managed: this records which biases the user already met, it preselects nothing. A value
+    /// preset by an organization would hand every user the same history.
+    /// </remarks>
     public List<int> UsedBias { get; set; } = new();
 
     /// <summary>
     /// When was the last bias drawn?
     /// </summary>
+    /// <remarks>
+    /// Not managed: this records when the user drew a bias, it preselects nothing.
+    /// </remarks>
     public DateOnly DateLastBiasDrawn { get; set; } = DateOnly.MinValue;
 
     /// <summary>
     /// Which bias is the bias of the day? This isn't the bias id, but rather the chat id in the bias workspace.
     /// </summary>
+    /// <remarks>
+    /// Not managed: this points to a chat of the user, which exists only on their computer.
+    /// </remarks>
     public Guid BiasOfTheDayChatId { get; set; } = Guid.Empty;
 
     /// <summary>
     /// Which bias is the bias of the day?
     /// </summary>
+    /// <remarks>
+    /// Not managed: this records the bias the user drew today, it preselects nothing.
+    /// </remarks>
     public Guid BiasOfTheDayId { get; set; } = Guid.Empty;
 
     /// <summary>

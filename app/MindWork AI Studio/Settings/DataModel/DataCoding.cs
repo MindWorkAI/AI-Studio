@@ -31,11 +31,20 @@ public sealed class DataCoding(Expression<Func<Data, DataCoding>>? configSelecti
     /// <summary>
     /// Preselect the coding language for new contexts?
     /// </summary>
+    /// <remarks>
+    /// Unused and therefore not managed: neither the settings dialog shows it nor the Coding
+    /// assistant reads it, and only SettingsMigrations still fills it from settings of version 3 or
+    /// older. It stays so that the stored settings keep their form; a configuration plugin which
+    /// could preset it would change nothing.
+    /// </remarks>
     public CommonCodingLanguages PreselectedProgrammingLanguage { get; set; }
 
     /// <summary>
     /// Do you want to preselect any other language?
     /// </summary>
+    /// <remarks>
+    /// Unused and therefore not managed, see PreselectedProgrammingLanguage.
+    /// </remarks>
     public string PreselectedOtherProgrammingLanguage { get; set; } = string.Empty;
 
     /// <summary>
