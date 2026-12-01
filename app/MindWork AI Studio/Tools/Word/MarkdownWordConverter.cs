@@ -26,6 +26,10 @@ namespace AIStudio.Tools.Word;
 /// Some things Markdown knows have no counterpart which a template could style: math stays in the
 /// notation of TeX, and the footnotes follow the text as a list, with their numbers raised, rather
 /// than going to the foot of the page.
+///
+/// A line across the page, which models like to put between the parts of an answer, stays out: a
+/// template divides its text by its headings and sections, and a line of its own would only stand in
+/// the way of its design.
 /// </remarks>
 /// <param name="mainPart">The main part of the document, which keeps the targets of the links.</param>
 /// <param name="styles">The styles of the template.</param>
@@ -33,7 +37,7 @@ namespace AIStudio.Tools.Word;
 internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyles styles, WordNumbering numbering)
 {
     /// <summary>
-    /// The thickness of the line Markdown draws across the page, in eighths of a point: three quarters of a point, as Word draws it.
+    /// The thickness of the line above the footnotes, in eighths of a point: three quarters of a point, as Word draws it.
     /// </summary>
     private const uint THEMATIC_BREAK_SIZE = 6;
 
@@ -161,8 +165,8 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
                 elements.Add(this.ParagraphOf(heading.Inline, styles.HeadingOf(Math.Max(1, heading.Level - this.headingShift))));
                 break;
 
+            // A template divides its text by its headings and sections, not by lines:
             case ThematicBreakBlock:
-                elements.Add(ThematicBreak());
                 break;
 
             // The targets of reference links, which the links carry already:
@@ -296,7 +300,7 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     }
 
     /// <summary>
-    /// A line across the page, the way Word draws one: as the lower border of an empty paragraph.
+    /// A line across the page above the footnotes, the way Word draws one: as the lower border of an empty paragraph.
     /// </summary>
     private static W.Paragraph ThematicBreak() => new(new W.ParagraphProperties
     {

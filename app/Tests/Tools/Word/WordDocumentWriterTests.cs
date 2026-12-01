@@ -925,6 +925,51 @@ public sealed class WordDocumentWriterTests
     }
 
     [Test]
+    public void LinesAcrossThePageStayOut()
+    {
+        using var file = Write("Mars is red.[^1]\n\n---\n\nEarth is blue.\n\n***\n\n[^1]: Its dust holds iron oxide.");
+        using var document = WordprocessingDocument.Open(file, false);
+
+        var paragraphs = ParagraphsOf(document);
+        var lines = paragraphs.Where(paragraph => paragraph.ParagraphProperties?.ParagraphBorders?.BottomBorder is not null).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(paragraphs.Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "Mars is red.1", "Earth is blue.", string.Empty, "1 Its dust holds iron oxide." }), "A template divides its text by its headings and sections.");
+            Assert.That(lines, Has.Count.EqualTo(1), "Only the footnotes keep a line above them.");
+            Assert.That(lines.FirstOrDefault(), Is.SameAs(paragraphs[2]));
+        }
+    }
+
+    [Test]
+    public void ALineLeavesNoEmptyParagraphWhenTheTemplateLeavesNoSpace()
+    {
+        using var file = Write("Mars is red.\n\n---\n\nEarth is blue.", new TestWordTemplateOptions(NormalSpacingAfter: 0));
+        using var document = WordprocessingDocument.Open(file, false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(ParagraphsOf(document).Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "Mars is red.", string.Empty, "Earth is blue." }), "One empty paragraph separates the blocks, as without the line.");
+        }
+    }
+
+    [Test]
+    public void AHeadingUnderlinedWithDashesStaysAHeading()
+    {
+        using var file = Write("Mars\n----\n\nClose to Earth.");
+        using var document = WordprocessingDocument.Open(file, false);
+
+        var paragraphs = ParagraphsOf(document);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(paragraphs.Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "Mars", "Close to Earth." }));
+            Assert.That(StylesOf(document).Single(style => style.StyleId?.Value == paragraphs[0].ParagraphProperties?.ParagraphStyleId?.Val?.Value).StyleName?.Val?.Value, Is.EqualTo("heading 2"), "Markdown reads dashes below a line as a heading of the second level.");
+        }
+    }
+
+    [Test]
     public void TheSourcesAndTheNoticeOfAnAnswerComeAlong()
     {
         // The way TryGetExportMarkdown and the notice that AI generated the text end an answer:

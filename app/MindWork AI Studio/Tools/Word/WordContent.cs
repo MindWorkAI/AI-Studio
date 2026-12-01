@@ -12,7 +12,8 @@ namespace AIStudio.Tools.Word;
 /// A model reads the blocks as C1, C2, and so on, and places them into the regions and slots of a template by
 /// their numbers, see WordFillPlan; the writer converts the very blocks the model read. The footnotes of the
 /// content and the targets of reference links are no blocks of their own: the links carry their targets, and the
-/// footnotes follow the text of the last region.
+/// footnotes follow the text of the last region. Neither are lines across the page, which the writer leaves out
+/// anyway, see MarkdownWordConverter, so that the model need not place them.
 /// </remarks>
 public sealed class WordContent
 {
@@ -52,7 +53,7 @@ public sealed class WordContent
     public static WordContent Of(string markdown)
     {
         var document = MarkdownWordConverter.Parse(markdown);
-        var blocks = document.Where(block => block is not (FootnoteGroup or LinkReferenceDefinitionGroup)).ToList();
+        var blocks = document.Where(block => block is not (FootnoteGroup or LinkReferenceDefinitionGroup or ThematicBreakBlock)).ToList();
         return new WordContent(markdown, blocks, document.OfType<FootnoteGroup>().FirstOrDefault());
     }
 }

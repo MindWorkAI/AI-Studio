@@ -55,6 +55,10 @@ numbers raised, rather than going to the foot of the page.
   the styles of the template; a table takes the style the template names for new tables. Only what
   Markdown itself marks, such as bold text or the alignment of a column, is formatted directly. The table of
   aligned columns in a filled template is the one exception, see "Filling a template".
+- **No lines across the page.** Models like to put `---` between the parts of an answer. A template divides its
+  text by its headings and sections, so `MarkdownWordConverter` leaves such lines out, and `WordContent` does not
+  offer them to the model which fills a template. Only the footnotes keep a line above them. The export without a
+  template, through Pandoc, keeps the lines.
 - **Lists take the numbering of the template.** "List Bullet", "List Number", or "List Paragraph" of a
   template often bring the bullets or numbers of the organization along. `MarkdownWordLists.LookOf`
   picks the first one whose numbering is of the kind of the list; only without one does a list get a
