@@ -10827,20 +10827,23 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDATASOURCESE
 -- Preselect data source selection options?
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDATASOURCESELECTION::T991598424"] = "Datenquellen-Auswahloptionen vorauswählen?"
 
+-- Use the model of the chat or assistant, otherwise the app default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T1098995098"] = "Modell des Chats oder Assistenten verwenden, sonst den App-Standard"
+
+-- Optionally choose a model for analyzing templates. When left empty, the model selected in the chat or assistant you export from analyzes the template, or else the app-wide default provider.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T121360489"] = "Optional können Sie ein Modell für die Analyse von Vorlagen auswählen. Bleibt das Feld leer, analysiert das Modell, das im Chat oder Assistenten ausgewählt ist, aus dem Sie exportieren, die Vorlage, sonst der appweite Standardanbieter."
+
+-- Optionally choose a model for analyzing templates. When left empty, the model selected in the chat or assistant you export from analyzes the template, or else the app-wide default provider.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T121360489::INFORMAL"] = "Optional kannst du ein Modell für die Analyse von Vorlagen auswählen. Bleibt das Feld leer, analysiert das Modell, das im Chat oder Assistenten ausgewählt ist, aus dem du exportierst, die Vorlage, sonst der appweite Standardanbieter."
+
 -- Before an export fills a Word template for the first time, a model finds out what its places and parts mean, e.g., which field takes the date of a letter and where its text goes. AI Studio keeps the result until the template file changes.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T3442301134"] = "Bevor ein Export zum ersten Mal eine Word-Vorlage ausfüllt, ermittelt ein Modell, wofür ihre Platzhalter und Teile stehen, z. B. welches Feld das Datum eines Briefs aufnimmt und wohin sein Text gehört. AI Studio behält das Ergebnis, bis sich die Vorlagendatei ändert."
 
 -- AI Task: Document Structure Analysis
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T4084319324"] = "KI-Aufgabe: Analyse der Dokumentstruktur"
 
--- Optionally choose a model for analyzing templates. When left empty, the model which wrote the content you export analyzes the template, or else the app-wide default provider.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T4115068437"] = "Optional können Sie ein Modell für die Analyse von Vorlagen auswählen. Bleibt das Feld leer, analysiert das Modell, das den exportierten Inhalt geschrieben hat, die Vorlage, sonst der appweite Standardanbieter."
-
--- Optionally choose a model for analyzing templates. When left empty, the model which wrote the content you export analyzes the template, or else the app-wide default provider.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T4115068437::INFORMAL"] = "Optional kannst du ein Modell für die Analyse von Vorlagen auswählen. Bleibt das Feld leer, analysiert das Modell, das den exportierten Inhalt geschrieben hat, die Vorlage, sonst der appweite Standardanbieter."
-
--- Use the model which wrote the content, otherwise the app default
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T433475551"] = "Modell verwenden, das den Inhalt geschrieben hat, sonst den App-Standard"
+-- Use the model of the chat or assistant, otherwise the app default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1098995098"] = "Modell des Chats oder Assistenten verwenden, sonst den App-Standard"
 
 -- The content does not answer every place of a template, e.g., the reference number of a letter. Marked in yellow, you find such places quickly in Word.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1409467881"] = "Der Inhalt liefert nicht für jeden Platzhalter einer Vorlage einen Wert, z. B. für das Aktenzeichen eines Briefs. Gelb markiert finden Sie solche Platzhalter in Word schnell."
@@ -10860,17 +10863,14 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMP
 -- The content only replaces the sample text of the template
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3026662832"] = "Der Inhalt ersetzt nur den Beispieltext der Vorlage"
 
--- Optionally choose a model for filling templates. When left empty, the model which wrote the content you export fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T362284341"] = "Optional können Sie ein Modell für das Ausfüllen von Vorlagen auswählen. Bleibt das Feld leer, füllt das Modell, das den exportierten Inhalt geschrieben hat, die Vorlage aus, sonst der appweite Standardanbieter. Ein Modell, das den Inhalt nicht sehen darf, füllt die Vorlage nie aus."
-
--- Optionally choose a model for filling templates. When left empty, the model which wrote the content you export fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T362284341::INFORMAL"] = "Optional kannst du ein Modell für das Ausfüllen von Vorlagen auswählen. Bleibt das Feld leer, füllt das Modell, das den exportierten Inhalt geschrieben hat, die Vorlage aus, sonst der appweite Standardanbieter. Ein Modell, das den Inhalt nicht sehen darf, füllt die Vorlage nie aus."
-
 -- A model fills the places of the template
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3712110636"] = "Ein Modell füllt die Platzhalter der Vorlage aus"
 
--- Use the model which wrote the content, otherwise the app default
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T433475551"] = "Modell verwenden, das den Inhalt geschrieben hat, sonst den App-Standard"
+-- Optionally choose a model for filling templates. When left empty, the model selected in the chat or assistant you export from fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3718189153"] = "Optional können Sie ein Modell für das Ausfüllen von Vorlagen auswählen. Bleibt das Feld leer, füllt das Modell, das im Chat oder Assistenten ausgewählt ist, aus dem Sie exportieren, die Vorlage aus, sonst der appweite Standardanbieter. Ein Modell, das den Inhalt nicht sehen darf, füllt die Vorlage nie aus."
+
+-- Optionally choose a model for filling templates. When left empty, the model selected in the chat or assistant you export from fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3718189153::INFORMAL"] = "Optional kannst du ein Modell für das Ausfüllen von Vorlagen auswählen. Bleibt das Feld leer, füllt das Modell, das im Chat oder Assistenten ausgewählt ist, aus dem du exportierst, die Vorlage aus, sonst der appweite Standardanbieter. Ein Modell, das den Inhalt nicht sehen darf, füllt die Vorlage nie aus."
 
 -- Places the model did not fill
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T787621548"] = "Platzhalter, die das Modell nicht ausgefüllt hat"
