@@ -4,6 +4,8 @@ using AIStudio.Chat;
 using AIStudio.Components;
 using AIStudio.Dialogs;
 using AIStudio.Settings;
+using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -40,6 +42,12 @@ public partial class BflResults : MSGComponentBase
 
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
+
+    [Inject]
+    private DocumentTemplateFillingService DocumentTemplateFilling { get; init; } = null!;
+
+    [Inject]
+    private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
     [Inject]
     private ILogger<BflResults> Logger { get; init; } = null!;
@@ -391,7 +399,7 @@ public partial class BflResults : MSGComponentBase
             {
                 // The material of a project may reach only providers of the minimum confidence of the lab:
                 var restrictions = ChatRestrictions.NONE with { ProviderConfidence = this.SettingsManager.GetMinimumConfidenceLevel(Tools.Components.BEYOND_FACTS_LAB_ASSISTANT) };
-                var filling = DocumentExportFilling.Of(new DocumentExportSource(kind.Title, restrictions, this.Provider.Id), this.DialogService, this.SettingsManager);
+                var filling = DocumentExportFilling.Of(new DocumentExportSource(kind.Title, restrictions, this.Provider.Id), this.DocumentTemplateFilling, this.PromptInjectionGuard, this.SettingsManager);
                 await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, this.DisclosureService, kind.Title, format, new ContentText { Text = this.Shown(kind, confirmed.Text) }, fileName, documentTemplate, filling);
             }
             else

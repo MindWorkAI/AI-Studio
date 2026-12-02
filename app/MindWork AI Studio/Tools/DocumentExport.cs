@@ -1,5 +1,4 @@
 using AIStudio.Chat;
-using AIStudio.Dialogs;
 using AIStudio.Settings;
 using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.DocumentTemplateFilling;
@@ -7,8 +6,6 @@ using AIStudio.Tools.OpenXml;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Word;
-
-using DialogOptions = AIStudio.Dialogs.DialogOptions;
 
 namespace AIStudio.Tools;
 
@@ -21,6 +18,8 @@ namespace AIStudio.Tools;
 /// task first works out what goes where in the template, see DocumentTemplateFillingService. Without a
 /// template, Pandoc converts the content. Everything around the conversion is the same for both: the
 /// text, the notice that AI generated it, the save dialog, and what the user hears about the export.
+/// After the save dialog, the export runs apart from the window, so that the user may go on elsewhere
+/// meanwhile; its notification shows the steps of the AI task and lets the user cancel it.
 /// </remarks>
 public static class DocumentExport
 {
@@ -97,33 +96,30 @@ public static class DocumentExport
         if (documentTemplate is null && !(await pandocAvailability.EnsureAvailabilityAsync(showSuccessMessage: false, showDialog: true)).IsAvailable)
             return false;
 
-        // The AI task works out what goes where in the template, while the user watches its progress:
-        WordContent? content = null;
-        WordTemplateFilling? templateFilling = null;
-        if (documentTemplate is not null && filling is not null)
-        {
-            content = await Task.Run(() => WordContent.Of(markdownText));
-            if (await PrepareFillingAsync(documentTemplate, content, filling) is not { } preparation)
-            {
-                LOGGER.LogInformation("The user cancelled filling the document template '{DocumentTemplateName}'.", documentTemplate.Name);
-                return false;
-            }
-
-            if (preparation.Filling is null)
-                await TellWhyNotFilledAsync(documentTemplate, IssueMessageOf(preparation.Issue, documentTemplate.Name));
-
-            templateFilling = preparation.Filling;
-        }
-
         //
-        // The export runs from here on. Before, the user may still be looking at the dialog which
-        // offers to install Pandoc, and a notification that we save would be wrong there:
+        // The export runs from here on, apart from the window: the user may go on in another chat or assistant
+        // meanwhile, and the export goes on when the user leaves the place where it started. Before, the user may
+        // still be looking at the dialog which offers to install Pandoc, and a notification that we save would be
+        // wrong there. While the AI task works out what goes where in a template, the notification shows its steps,
+        // and the user may cancel the export from there:
         //
+        using var progress = new FileExportProgress(canCancel: documentTemplate is not null && filling is not null);
         await using var feedback = new FileExportFeedback();
-        feedback.ShowRunning(response.SaveFilePath);
-        var isWritten = documentTemplate is null
-            ? await PandocExport.ConvertAsync(rustService, markdownText, response.SaveFilePath, format)
-            : await WriteIntoTemplateAsync(documentTemplate, markdownContent, markdownText, response.SaveFilePath, content, templateFilling);
+        feedback.ShowRunning(response.SaveFilePath, progress);
+        var token = progress.Token;
+        bool isWritten;
+        try
+        {
+            isWritten = await Task.Run(() => documentTemplate is null
+                ? PandocExport.ConvertAsync(rustService, markdownText, response.SaveFilePath, format)
+                : FillAndWriteIntoTemplateAsync(documentTemplate, markdownContent, markdownText, response.SaveFilePath, filling, progress, token), token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The user knows, and the target holds nothing of the export:
+            LOGGER.LogInformation("The user cancelled the export into the document template '{DocumentTemplateName}'.", documentTemplate?.Name);
+            return false;
+        }
 
         if (!isWritten)
         {
@@ -169,21 +165,74 @@ public static class DocumentExport
     }
 
     /// <summary>
-    /// Shows the progress while the AI task works out what goes where in the template.
+    /// Tells what the AI task which fills a document template does in a step, for the notification of the export.
     /// </summary>
-    /// <returns>What the AI task worked out, also when the export cannot fill the template; null when the user cancelled.</returns>
-    private static async Task<DocumentTemplateFillingPreparation?> PrepareFillingAsync(DocumentTemplate documentTemplate, WordContent content, DocumentExportFilling filling)
+    /// <param name="step">The step.</param>
+    /// <returns>The text for the user.</returns>
+    internal static string StepTextOf(DocumentTemplateFillingStep step) => step switch
     {
-        var parameters = new DialogParameters<DocumentTemplateFillingDialog>
-        {
-            { x => x.TemplatePath, documentTemplate.FilePath },
-            { x => x.Content, content },
-            { x => x.Source, filling.Source },
-        };
+        DocumentTemplateFillingStep.ANALYZING_TEMPLATE => TB("The AI is analyzing the document template. This happens once per template..."),
+        DocumentTemplateFillingStep.FILLING_TEMPLATE => TB("The AI is deciding what goes where in the document template..."),
 
-        var dialogReference = await filling.DialogService.ShowAsync<DocumentTemplateFillingDialog>(string.Format(TB("Filling the Document Template '{0}'"), documentTemplate.Name), parameters, DialogOptions.BLOCKING_FULLSCREEN);
-        var dialogResult = await dialogReference.Result;
-        return dialogResult is null || dialogResult.Canceled ? null : dialogResult.Data as DocumentTemplateFillingPreparation;
+        _ => TB("AI Studio is reading the document template..."),
+    };
+
+    /// <summary>
+    /// Fills a template as the AI task plans it, or writes the content in place of its sample text, and writes the
+    /// document into the target, apart from the window, see ToDocument.
+    /// </summary>
+    /// <param name="documentTemplate">The template.</param>
+    /// <param name="content">The content to export, as it came.</param>
+    /// <param name="markdownText">The text to export, with the sources and the notice that AI generated it.</param>
+    /// <param name="targetPath">The file the user chose.</param>
+    /// <param name="filling">What the export needs to fill the template through the AI task; null to write the text in place of the sample text.</param>
+    /// <param name="progress">The progress of the export, which its notification shows.</param>
+    /// <param name="token">Tells that the user canceled the export.</param>
+    /// <returns>Whether the document was written.</returns>
+    /// <exception cref="OperationCanceledException">The user canceled the export.</exception>
+    private static async Task<bool> FillAndWriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath, DocumentExportFilling? filling, FileExportProgress progress, CancellationToken token)
+    {
+        WordContent? wordContent = null;
+        WordTemplateFilling? templateFilling = null;
+        if (filling is not null)
+        {
+            wordContent = WordContent.Of(markdownText);
+            var preparation = await PrepareFillingAsync(documentTemplate, wordContent, filling, progress, token);
+            token.ThrowIfCancellationRequested();
+            if (preparation.Filling is null)
+                await TellWhyNotFilledAsync(documentTemplate, IssueMessageOf(preparation.Issue, documentTemplate.Name));
+
+            templateFilling = preparation.Filling;
+
+            // While the document is written, the notification names no step:
+            progress.Report(string.Empty);
+        }
+
+        return await WriteIntoTemplateAsync(documentTemplate, content, markdownText, targetPath, wordContent, templateFilling, token);
+    }
+
+    /// <summary>
+    /// Has the AI task work out what goes where in the template, and shows its steps in the notification of the export.
+    /// </summary>
+    /// <remarks>
+    /// An error counts as no usable answer: the export writes the content in place of the sample text then, and tells
+    /// the user why.
+    /// </remarks>
+    /// <returns>What the AI task worked out, also when the export cannot fill the template.</returns>
+    /// <exception cref="OperationCanceledException">The user canceled the export.</exception>
+    private static async Task<DocumentTemplateFillingPreparation> PrepareFillingAsync(DocumentTemplate documentTemplate, WordContent content, DocumentExportFilling filling, FileExportProgress progress, CancellationToken token)
+    {
+        try
+        {
+            // The user hears once, when the AI task is done, what the prompt injection filter removed:
+            await using var promptInjectionScope = filling.GuardService.BeginAction();
+            return await filling.FillingService.PrepareAsync(documentTemplate.FilePath, content, filling.Source, promptInjectionScope, new DocumentExportStepProgress(progress), token);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
+        {
+            LOGGER.LogError(exception, "Preparing to fill the document template '{DocumentTemplateName}' failed.", documentTemplate.Name);
+            return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_USABLE_ANSWER);
+        }
     }
 
     /// <summary>
@@ -238,7 +287,9 @@ public static class DocumentExport
     /// <param name="targetPath">The file the user chose.</param>
     /// <param name="wordContent">The text to export, split into its blocks, as the AI task read it; null without a plan.</param>
     /// <param name="filling">What goes where, see DocumentTemplateFillingService; null to write the text in place of the sample text.</param>
-    private static async Task<bool> WriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath, WordContent? wordContent, WordTemplateFilling? filling)
+    /// <param name="token">Tells that the user canceled the export.</param>
+    /// <exception cref="OperationCanceledException">The user canceled the export; the target then holds nothing of it.</exception>
+    private static async Task<bool> WriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath, WordContent? wordContent, WordTemplateFilling? filling, CancellationToken token)
     {
         try
         {
@@ -247,11 +298,11 @@ public static class DocumentExport
             bool isWritten;
             if (wordContent is not null && filling is not null)
             {
-                outcome = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, wordContent, filling, headingLevels, LOGGER, CancellationToken.None);
+                outcome = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, wordContent, filling, headingLevels, LOGGER, token);
                 isWritten = outcome is not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
             }
             else
-                isWritten = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, markdownText, headingLevels, LOGGER, CancellationToken.None);
+                isWritten = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, markdownText, headingLevels, LOGGER, token);
 
             if (!isWritten)
             {
@@ -264,6 +315,10 @@ public static class DocumentExport
 
             LOGGER.LogInformation("Exporting into the document template '{DocumentTemplateName}' succeeded.", documentTemplate.Name);
             return true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception e)
         {

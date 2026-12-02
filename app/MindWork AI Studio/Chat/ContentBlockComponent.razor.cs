@@ -1,6 +1,8 @@
 using AIStudio.Components;
 using AIStudio.Dialogs;
 using AIStudio.Settings;
+using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using Microsoft.AspNetCore.Components;
@@ -169,6 +171,12 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Inject]
     private PandocAvailabilityService PandocAvailability { get; init; } = null!;
+
+    [Inject]
+    private DocumentTemplateFillingService DocumentTemplateFilling { get; init; } = null!;
+
+    [Inject]
+    private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
     private bool HideContent { get; set; }
     private bool hasRenderHash;
@@ -677,7 +685,7 @@ public partial class ContentBlockComponent : MSGComponentBase
             {
                 // Only what a model wrote passes the prompt injection filter:
                 var source = this.ExportSourceFunc?.Invoke() is { } host ? host with { IsWrittenByModel = this.Role is ChatRole.AI } : null;
-                var filling = DocumentExportFilling.Of(source, this.DialogService, this.SettingsManager);
+                var filling = DocumentExportFilling.Of(source, this.DocumentTemplateFilling, this.PromptInjectionGuard, this.SettingsManager);
                 await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName, documentTemplate, filling);
             }
             else if (this.Content.TryGetExportMarkdown(out var markdown))
