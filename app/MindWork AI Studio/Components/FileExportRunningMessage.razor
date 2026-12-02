@@ -2,7 +2,21 @@
 
 <MudStack Row="@true" AlignItems="@AlignItems.Center" Spacing="3">
     <MudProgressCircular Size="Size.Small" Indeterminate="@true" Color="Color.Primary"/>
-    <div>
-        @string.Format(T("Saving '{0}'..."), this.FileName)
-    </div>
+    <MudStack Spacing="1">
+        <div>
+            @string.Format(T("Saving '{0}'..."), this.FileName)
+        </div>
+        @if (this.Progress is { Step.Length: > 0 } progress)
+        {
+            <MudJustifiedText Typo="Typo.caption">
+                @progress.Step
+            </MudJustifiedText>
+        }
+    </MudStack>
+    @if (this.Progress is { CanCancel: true })
+    {
+        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Inherit" OnClick="@this.Cancel">
+            @T("Cancel")
+        </MudButton>
+    }
 </MudStack>
