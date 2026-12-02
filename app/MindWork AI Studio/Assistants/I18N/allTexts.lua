@@ -15826,6 +15826,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T263621180::IN
 -- Changed files are read again for the next message
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T264953820"] = "Changed files are read again for the next message"
 
+-- When returning to the chat page
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2677214794"] = "When returning to the chat page"
+
 -- Provider selection when loading a chat and sending assistant results to chat
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2868379953"] = "Provider selection when loading a chat and sending assistant results to chat"
 
@@ -15873,6 +15876,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4033153439::I
 
 -- When enabled, AI Studio reads an attached file again when it changed since it was sent, and the AI receives the new content with the next message. Viewing the attachment then shows the content that was sent last. When disabled, the AI keeps receiving the content a file had when it was first sent, also when the file changed or is gone.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4060508809"] = "When enabled, AI Studio reads an attached file again when it changed since it was sent, and the AI receives the new content with the next message. Viewing the attachment then shows the content that was sent last. When disabled, the AI keeps receiving the content a file had when it was first sent, also when the file changed or is gone."
+
+-- Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved is kept until AI Studio closes. Starting a new chat, a chat template launcher, or opening a chat from your workspaces always takes precedence.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4233837773"] = "Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved is kept until AI Studio closes. Starting a new chat, a chat template launcher, or opening a chat from your workspaces always takes precedence."
+
+-- Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved is kept until AI Studio closes. Starting a new chat, a chat template launcher, or opening a chat from your workspaces always takes precedence.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4233837773::INFORMAL"] = "Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved is kept until AI Studio closes. Starting a new chat, a chat template launcher, or opening a chat from your workspaces always takes precedence."
 
 -- You can set default data sources and options for new chats. You can change these settings later for each individual chat.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T492357592"] = "You can set default data sources and options for new chats. You can change these settings later for each individual chat."
@@ -19788,6 +19797,15 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ADDRESSFORMEXTENSIONS::T28881410
 
 -- Formal address
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ADDRESSFORMEXTENSIONS::T3439873254"] = "Formal address"
+
+-- Unknown behavior
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T1394162669"] = "Unknown behavior"
+
+-- Restore the last open chat
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T1835837360"] = "Restore the last open chat"
+
+-- Start a new chat
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T2017149536"] = "Start a new chat"
 
 -- This data source can be used with any LLM provider. Your data may be sent to a cloud-based provider.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::DATASOURCESECURITYEXTENSIONS::T1531417967"] = "This data source can be used with any LLM provider. Your data may be sent to a cloud-based provider."

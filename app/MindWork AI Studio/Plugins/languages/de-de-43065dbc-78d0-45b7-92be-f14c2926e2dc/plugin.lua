@@ -15828,6 +15828,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T263621180::IN
 -- Changed files are read again for the next message
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T264953820"] = "Geänderte Dateien werden für die nächste Nachricht erneut eingelesen"
 
+-- When returning to the chat page
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2677214794"] = "Beim Zurückkehren zur Chat-Seite"
+
 -- Provider selection when loading a chat and sending assistant results to chat
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2868379953"] = "Anbieterauswahl beim Laden eines Chats und beim Senden von Assistentenergebnissen in den Chat"
 
@@ -15875,6 +15878,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4033153439::I
 
 -- When enabled, AI Studio reads an attached file again when it changed since it was sent, and the AI receives the new content with the next message. Viewing the attachment then shows the content that was sent last. When disabled, the AI keeps receiving the content a file had when it was first sent, also when the file changed or is gone.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4060508809"] = "Wenn diese Option aktiviert ist, liest AI Studio eine angehängte Datei erneut ein, wenn sie seit dem Senden geändert wurde. Mit der nächsten Nachricht erhält die KI den neuen Inhalt. Die Ansicht des Anhangs zeigt dann den zuletzt gesendeten Inhalt. Ist die Option deaktiviert, erhält die KI weiterhin den Inhalt, den die Datei beim ersten Senden hatte – auch wenn sie sich inzwischen geändert hat oder nicht mehr vorhanden ist."
+
+-- Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved is kept until AI Studio closes. Starting a new chat, a chat template launcher, or opening a chat from your workspaces always takes precedence.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4233837773"] = "Wählen Sie, was die Chat-Seite anzeigt, wenn Sie zu ihr zurückkehren, z. B. von einem Assistenten oder den Einstellungen. Ein nicht gespeicherter Chat bleibt erhalten, bis AI Studio geschlossen wird. Das Starten eines neuen Chats, eines Chat-Vorlagen-Launchers oder das Öffnen eines Chats aus Ihren Arbeitsbereichen hat stets Vorrang."
+
+-- Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved is kept until AI Studio closes. Starting a new chat, a chat template launcher, or opening a chat from your workspaces always takes precedence.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4233837773::INFORMAL"] = "Wähle, was die Chat-Seite anzeigt, wenn du zu ihr zurückkehrst, z. B. von einem Assistenten oder den Einstellungen. Ein nicht gespeicherter Chat bleibt erhalten, bis AI Studio geschlossen wird. Das Starten eines neuen Chats, eines Chat-Vorlagen-Launchers oder das Öffnen eines Chats aus deinen Arbeitsbereichen hat stets Vorrang."
 
 -- You can set default data sources and options for new chats. You can change these settings later for each individual chat.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T492357592"] = "Sie können Standarddatenquellen und -optionen für neue Chats festlegen. Diese Einstellungen lassen sich später für jeden einzelnen Chat anpassen."
@@ -19790,6 +19799,15 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ADDRESSFORMEXTENSIONS::T28881410
 
 -- Formal address
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ADDRESSFORMEXTENSIONS::T3439873254"] = "Formelle Anrede (Sie)"
+
+-- Unknown behavior
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T1394162669"] = "Unbekanntes Verhalten"
+
+-- Restore the last open chat
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T1835837360"] = "Letzten geöffneten Chat wiederherstellen"
+
+-- Start a new chat
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T2017149536"] = "Neuen Chat starten"
 
 -- This data source can be used with any LLM provider. Your data may be sent to a cloud-based provider.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::DATASOURCESECURITYEXTENSIONS::T1531417967"] = "Diese Datenquelle kann mit jedem LLM-Anbieter verwendet werden. Ihre Daten können an einen cloudbasierten Anbieter gesendet werden."
