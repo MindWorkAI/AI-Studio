@@ -45,7 +45,10 @@ public partial class BiasOfTheDayAssistant : AssistantBaseCore<SettingsDialogAss
     protected override bool ShowCopyResult => false;
     
     protected override bool ShowReset => false;
-    
+
+    // The prompt describes the bias of the run, which TellBias draws only when the run starts:
+    protected override bool ShowsSystemPrompt => false;
+
     protected override void ResetForm()
     {
         if (!this.MightPreselectValues())

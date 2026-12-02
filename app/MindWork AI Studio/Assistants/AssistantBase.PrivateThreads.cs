@@ -1,6 +1,5 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
-using AIStudio.Settings;
 
 using Microsoft.AspNetCore.Components;
 
@@ -22,22 +21,7 @@ public abstract partial class AssistantBase<TSettings> where TSettings : ICompon
     /// <returns>The answer without the thoughts of the model; empty when the provider delivered nothing.</returns>
     protected async Task<string> AskInPrivateThreadAsync(string systemPrompt, string request, CancellationToken token)
     {
-        var thread = new ChatThread
-        {
-            IncludeDateTime = false,
-            SelectedProvider = this.ProviderSettings.Id,
-            SelectedProfile = Profile.NO_PROFILE.Id,
-            SelectedToolIds = [],
-            SystemPrompt = systemPrompt,
-            WorkspaceId = Guid.Empty,
-            ChatId = Guid.NewGuid(),
-            Name = this.Title,
-            Blocks = [],
-            RuntimeSelectedToolIds = [],
-            RuntimeToolsAreAssistantManaged = true,
-        };
-
-        this.AssignRuntimeIdentity(thread);
+        var thread = this.NewPrivateThread(systemPrompt);
         var userPrompt = new ContentText { Text = request };
         thread.Blocks.Add(new ContentBlock
         {
@@ -61,5 +45,17 @@ public abstract partial class AssistantBase<TSettings> where TSettings : ICompon
         await answer.CreateFromProviderAsync(this.ProviderSettings.CreateProvider(), this.ProviderSettings.Model, userPrompt, thread, token);
         token.ThrowIfCancellationRequested();
         return answer.Text;
+    }
+
+    /// <summary>
+    /// A new thread for one request which the user never sees, see AskInPrivateThreadAsync.
+    /// </summary>
+    /// <param name="systemPrompt">The system prompt of the request.</param>
+    /// <returns>The new thread, run by this assistant.</returns>
+    private protected ChatThread NewPrivateThread(string systemPrompt)
+    {
+        var thread = AssistantThreads.ForPrivateRequest(systemPrompt, this.ProviderSettings.Id, this.Title);
+        this.AssignRuntimeIdentity(thread);
+        return thread;
     }
 }

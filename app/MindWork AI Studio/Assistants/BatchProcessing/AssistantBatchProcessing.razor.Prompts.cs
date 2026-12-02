@@ -1,6 +1,5 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
-using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -105,32 +104,7 @@ public partial class AssistantBatchProcessing
     /// <returns>The answer of the model, and which tools it used to get there.</returns>
     private async Task<(string Answer, string UsedTools)> CallAIAsync(string fileName, BatchInput input, CancellationToken token)
     {
-        //
-        // Every file of the batch gets the tools the user picked for the job. The batch builds its
-        // own throwaway thread per file instead of going through the assistant's own thread, so it
-        // has to hand the tools over itself.
-        //
-        var chatThread = new ChatThread
-        {
-            IncludeDateTime = false,
-            SelectedProvider = this.ProviderSettings.Id,
-            SelectedProfile = Profile.NO_PROFILE.Id,
-            SelectedToolIds = [..this.SelectedToolIds],
-            SystemPrompt = this.SystemPrompt,
-            WorkspaceId = Guid.Empty,
-            ChatId = Guid.NewGuid(),
-            Name = this.Title,
-            Blocks = [],
-
-            // A thread of its own, which has read no mailbox yet:
-            RuntimeSelectedToolIds = this.GetRunnableToolIds(OutboundDataRestriction.UNRESTRICTED),
-
-            // Always true here, unlike in the assistant base: a batch run takes its tools from the
-            // selected policy or from its own field, never from the tool selection in the footer.
-            RuntimeToolsAreAssistantManaged = true,
-        };
-
-        this.AssignRuntimeIdentity(chatThread);
+        var chatThread = this.NewFileThread();
         var userPrompt = input.Image is null
             ? new ContentText { Text = BuildUserPrompt(fileName, input.Text) }
             : new ContentText { Text = BuildImageUserPrompt(fileName), FileAttachments = [input.Image] };
@@ -154,6 +128,27 @@ public partial class AssistantBatchProcessing
 
         await aiText.CreateFromProviderAsync(this.ProviderSettings.CreateProvider(), this.ProviderSettings.Model, userPrompt, chatThread, token);
         return (aiText.Text.RemoveThinkTags().Trim(), this.SummarizeToolUsage(aiText));
+    }
+
+    // Every file of the batch goes to the model in a thread of its own, see CallAIAsync:
+    private protected override ChatThread CreateThreadOfNextRequest() => this.NewFileThread();
+
+    private protected override string SystemPromptNote => T("AI Studio sends this prompt with every file of the folder, each in a request of its own.");
+
+    /// <summary>
+    /// A new thread for one file of the batch, as the inputs and settings stand now.
+    /// </summary>
+    /// <remarks>
+    /// Every file of the batch gets the tools the user picked for the job, see AssistantThreads.ForBatchFile.
+    /// </remarks>
+    /// <returns>The new thread, run by this assistant.</returns>
+    private ChatThread NewFileThread()
+    {
+        // A thread of its own, which has read no mailbox yet:
+        var runnableToolIds = this.GetRunnableToolIds(OutboundDataRestriction.UNRESTRICTED);
+        var chatThread = AssistantThreads.ForBatchFile(this.SystemPrompt, this.ProviderSettings.Id, this.Title, this.SelectedToolIds, runnableToolIds);
+        this.AssignRuntimeIdentity(chatThread);
+        return chatThread;
     }
 
     /// <summary>

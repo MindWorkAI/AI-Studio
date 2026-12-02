@@ -2893,10 +2893,9 @@ public partial class ChatComponent : MSGComponentBase
     /// a dialog which promises the prompt as the AI receives it has to show the instructions as the
     /// request words them, see GetOfferedToolDefinitionsAsync.
     ///
-    /// What the prompt is made of comes from ChatThread.BuildSystemPrompt, which decides it; only
-    /// the names of the tools are looked up here, because the thread does not know the registry.
-    /// How the next message searches the data sources comes along, since the retrieved data in the
-    /// prompt belongs to the last message, and the dialog has to say what happens with the next.
+    /// What the prompt is made of comes from ChatThread.BuildSystemPrompt, which decides it. How the
+    /// next message searches the data sources comes along, since the retrieved data in the prompt
+    /// belongs to the last message, and the dialog has to say what happens with the next.
     /// </remarks>
     private async Task ShowSystemPrompt()
     {
@@ -2904,20 +2903,7 @@ public partial class ChatComponent : MSGComponentBase
         var toolDefinitions = await this.GetOfferedToolDefinitionsAsync(thread);
         var retrievalMode = await this.GetRetrievalModeOfNextRequestAsync();
         var prepared = thread.BuildSystemPrompt(this.SettingsManager, toolDefinitions);
-        var toolNames = prepared.Parts
-            .SelectMany(part => part.Tools)
-            .Select(definition => this.ToolRegistry.GetImplementation(definition.ImplementationKey)?.GetDisplayName() ?? definition.Function.Name)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
-        var dialogParameters = new DialogParameters<SystemPromptDialog>
-        {
-            { x => x.Prompt, prepared },
-            { x => x.ToolNames, toolNames },
-            { x => x.RetrievalMode, retrievalMode },
-        };
-
-        await this.DialogService.ShowAsync<SystemPromptDialog>(T("Complete system prompt of this chat"), dialogParameters, DialogOptions.FULLSCREEN);
+        await SystemPromptDialog.ShowAsync(this.DialogService, this.ToolRegistry, T("Complete system prompt of this chat"), prepared, retrievalMode);
     }
 
     /// <summary>
@@ -2978,20 +2964,7 @@ public partial class ChatComponent : MSGComponentBase
     /// </remarks>
     /// <param name="thread">The thread the next request continues.</param>
     /// <returns>The definitions of the tools as the next request offers them.</returns>
-    private async Task<IReadOnlyList<ToolDefinition>> GetOfferedToolDefinitionsAsync(ChatThread thread)
-    {
-        var context = new ToolResolutionContext
-        {
-            Provider = this.Provider,
-            Component = Tools.Components.CHAT,
-            ProviderConfidence = this.Provider.UsedLLMProvider.GetConfidence(this.SettingsManager).Level,
-            ChatThread = thread,
-        };
-
-        var mayRunTools = this.SettingsManager.IsToolSelectionVisible(Tools.Components.CHAT);
-        var offeredTools = await this.ToolRegistry.GetRunnableToolsAsync(context, this.GetSelectedToolIdsForRequest(thread), mayRunTools);
-        return offeredTools.Select(tool => tool.Definition).ToList();
-    }
+    private Task<IReadOnlyList<ToolDefinition>> GetOfferedToolDefinitionsAsync(ChatThread thread) => this.ToolRegistry.GetOfferedToolDefinitionsAsync(this.Provider, Tools.Components.CHAT, thread, this.GetSelectedToolIdsForRequest(thread), this.SettingsManager.IsToolSelectionVisible(Tools.Components.CHAT));
 
     /// <summary>
     /// The tools the user selected, as far as the next request may offer them.

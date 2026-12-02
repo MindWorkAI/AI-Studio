@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
@@ -707,6 +708,35 @@ public sealed class ToolRegistry
             SwitchOffReason = this.GetSwitchOffReason(collectionId),
             MinimumProviderConfidence = this.GetMinimumProviderConfidence(collectionId),
         };
+    }
+
+    /// <summary>
+    /// The definitions of the tools a request offers the model, each as that request words it.
+    /// </summary>
+    /// <remarks>
+    /// For the dialogs which show the system prompt of the next request: they ask the way the
+    /// providers ask right before sending, see GetRunnableToolsAsync, so that the tools state the
+    /// instructions which actually apply. This may ask the servers of ERI data sources, which is
+    /// fine when somebody opens a dialog, but not while somebody types.
+    /// </remarks>
+    /// <param name="provider">The provider of the request, whose trust decides which tools it may receive.</param>
+    /// <param name="component">The component which sends the request.</param>
+    /// <param name="thread">The thread of the request, as the request finds it.</param>
+    /// <param name="selectedToolIds">The tools or collections selected for the request.</param>
+    /// <param name="mayRunTools">Whether the request may run tools at all, as its caller decides.</param>
+    /// <returns>The definitions of the tools as the request offers them.</returns>
+    public async Task<IReadOnlyList<ToolDefinition>> GetOfferedToolDefinitionsAsync(AIStudio.Settings.Provider provider, Components component, ChatThread thread, IEnumerable<string> selectedToolIds, bool mayRunTools)
+    {
+        var context = new ToolResolutionContext
+        {
+            Provider = provider,
+            Component = component,
+            ProviderConfidence = provider.UsedLLMProvider.GetConfidence(this.settingsManager).Level,
+            ChatThread = thread,
+        };
+
+        var offeredTools = await this.GetRunnableToolsAsync(context, selectedToolIds, mayRunTools);
+        return offeredTools.Select(tool => tool.Definition).ToList();
     }
 
     /// <summary>

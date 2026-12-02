@@ -49,6 +49,9 @@ public partial class AssistantI18N : AssistantBaseCore<SettingsDialogI18N>
     
     protected override bool AllowProfiles => false;
 
+    // Every text goes to the model in a thread of its own, whose prompt names the form of address of that text, see Phase1TranslateAddedContent:
+    private protected override string SystemPromptNote => T("AI Studio sends this prompt with every text, each in a request of its own. For the informal variant of a text, the section about the form of address asks for the informal address instead and holds the formal translation of that text.");
+
     protected override bool ShowResult => false;
     
     protected override bool ShowCopyResult => false;
