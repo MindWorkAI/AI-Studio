@@ -59,16 +59,17 @@ internal static class DocumentTemplateFillingChecker
     public static List<DocumentSlotMeaning> FillableSlotsOf(DocumentStructure structure) => structure.Slots.Where(slot => slot.Role is DocumentSlotRole.VALUE).ToList();
 
     /// <summary>
-    /// Returns the regions a model may fill: every region in which the content runs as it comes, and aligned
-    /// columns which make up their section as a whole.
+    /// Returns the regions a model may fill: every region in which the content runs as it comes, aligned columns
+    /// which make up their section as a whole, and tables which take the content row by row.
     /// </summary>
     /// <remarks>
     /// AI Studio writes aligned columns as a table over the whole width of the text, in place of the columns of
-    /// their section. Columns which share their section with other text stay as they are.
+    /// their section. Columns which share their section with other text stay as they are. A table takes the rows
+    /// itself, one copy of its pattern row for each, see WordTableRows.
     /// </remarks>
     /// <param name="outline">The outline of the template.</param>
     /// <param name="structure">What the parts of the template mean.</param>
-    public static List<DocumentRegion> FillableRegionsOf(WordTemplateOutline outline, DocumentStructure structure) => structure.Regions.Where(region => region.Kind is DocumentRegionKind.FLOW || MakesUpItsSection(outline, region)).ToList();
+    public static List<DocumentRegion> FillableRegionsOf(WordTemplateOutline outline, DocumentStructure structure) => structure.Regions.Where(region => region.Kind is DocumentRegionKind.FLOW || IsTable(outline, region) || MakesUpItsSection(outline, region)).ToList();
 
     /// <summary>
     /// Checks an answer against the template and the content, and turns it into a plan.
@@ -329,7 +330,7 @@ internal static class DocumentTemplateFillingChecker
             rows.Add(cells.Select(cell => (cell ?? string.Empty).ReplaceLineEndings("\n").Trim()).ToList());
         }
 
-        return new WordRegionFill(first, last, [], rows);
+        return new WordRegionFill(first, last, [], rows, region.HeaderRows);
     }
 
     /// <summary>
@@ -353,6 +354,11 @@ internal static class DocumentTemplateFillingChecker
             return request.Culture;
         }
     }
+
+    /// <summary>
+    /// Whether a region of aligned columns is a single table, which takes the content row by row.
+    /// </summary>
+    private static bool IsTable(WordTemplateOutline outline, DocumentRegion region) => region.Kind is DocumentRegionKind.ALIGNED_COLUMNS && region.FirstBlock == region.LastBlock && outline.Blocks.FirstOrDefault(block => block.Id == region.FirstBlock)?.Table is not null;
 
     /// <summary>
     /// Whether a region of aligned columns makes up its section as a whole, from its first block up to its last

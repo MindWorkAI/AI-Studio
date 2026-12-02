@@ -116,6 +116,40 @@ public sealed class DocumentTemplateFillingAnswerTests
     }
 
     [Test]
+    public void ATableTakesRowsAlthoughItSharesItsSection()
+    {
+        var answer = FittingAnswer();
+        answer.Regions!.Add(new() { Region = SHARED_COLUMNS, Rows = [["Kickoff", "next week"], ["Review", "in May"]] });
+
+        var result = DocumentTemplateFillingChecker.Check(answer, RequestWithTable());
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        var table = result.Plan!.Regions[SHARED_COLUMNS];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(new[] { table.FirstBlock, table.LastBlock }, Is.EqualTo(new[] { 6, 6 }));
+            Assert.That(table.Rows, Is.EqualTo(new[] { new[] { "Kickoff", "next week" }, new[] { "Review", "in May" } }));
+            Assert.That(table.KeptRows, Is.EqualTo(1), "The row which names the columns stays.");
+            Assert.That(result.Plan.Regions[COLUMNS].KeptRows, Is.Zero, "The columns of a section keep no rows.");
+        }
+    }
+
+    [Test]
+    public void ARowWhichDoesNotFitTheTableIsNoAnswer()
+    {
+        var answer = FittingAnswer();
+        answer.Regions!.Add(new() { Region = SHARED_COLUMNS, Rows = [["Kickoff", "next week", "Ms. Example"]] });
+
+        var result = DocumentTemplateFillingChecker.Check(answer, RequestWithTable());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.False);
+            Assert.That(result.Reason, Does.Contain("which has 2 columns"));
+        }
+    }
+
+    [Test]
     public void AnAnswerWhichPutsNothingIntoTheTemplateIsNoAnswer()
     {
         var answer = new DocumentTemplateFillingAnswer
@@ -326,6 +360,30 @@ public sealed class DocumentTemplateFillingAnswerTests
     };
 
     private static DocumentTemplateFillingRequest Request(string? language = "de-DE", bool mayRewrite = true) => new(OutlineOf(language), StructureOf(language), CONTENT, TODAY, CultureInfo.GetCultureInfo("en-US"), ChatRestrictions.NONE, mayRewrite);
+
+    /// <summary>
+    /// The request, but the block B7 of the third section is a table whose rows take entries below a row which names
+    /// its columns, and the region R3 is that table alone.
+    /// </summary>
+    private static DocumentTemplateFillingRequest RequestWithTable()
+    {
+        var request = Request();
+        var block = request.Outline.Blocks.Single(candidate => candidate.Id == "B7");
+        block.Kind = WordBlockKind.TABLE;
+        block.Table = new WordOutlineTable
+        {
+            ColumnWidths = [3000, 1500],
+            Rows = [["Item", "Note"], ["Sample item", "Sample note"], ["…", "…"]],
+            RowCount = 3,
+            HeaderRows = 1,
+            UniformRows = [true, true, true],
+        };
+
+        var region = request.Structure.Regions.Single(candidate => candidate.Id == SHARED_COLUMNS);
+        region.LastBlock = "B7";
+        region.HeaderRows = 1;
+        return request;
+    }
 
     /// <summary>
     /// The outline: the first section of one column holds the slots and the flow, the second section of two columns

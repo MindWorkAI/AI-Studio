@@ -290,17 +290,17 @@ internal sealed partial class WordTemplateOutlineReader
     /// <param name="area">The text area of that section.</param>
     private WordOutlineTable TableOf(W.Table table, int section, WordTextArea area)
     {
-        var widths = table.GetFirstChild<W.TableGrid>()?.Elements<W.GridColumn>().Select(column => WordNumbers.Read(column.Width?.Value) ?? 0).ToList() ?? [];
+        var widths = WordTableRows.ColumnWidthsOf(table);
         var rows = table.Elements<W.TableRow>().ToList();
         var columns = ColumnsOfTable(table, area, widths);
         return new WordOutlineTable
         {
             ColumnWidths = widths,
             ColumnLabels = columns.Count > 1 ? this.ColumnLabelsOf(section, area, columns) : null,
-            Rows = rows.Take(MAX_TABLE_ROWS).Select(row => CellsOf(row).Select(cell => WordOutlineText.Shorten(WordOutlineText.Of(cell), MAX_TABLE_CELL_LENGTH) ?? string.Empty).ToList()).ToList(),
+            Rows = rows.Take(MAX_TABLE_ROWS).Select(row => WordTableRows.CellsOf(row).Select(cell => WordOutlineText.Shorten(WordOutlineText.Of(cell), MAX_TABLE_CELL_LENGTH) ?? string.Empty).ToList()).ToList(),
             RowCount = rows.Count,
             HeaderRows = rows.TakeWhile(IsHeaderRow).Count(),
-            UniformRows = rows.Select(row => IsUniform(row, widths.Count)).ToList(),
+            UniformRows = rows.Select(row => WordTableRows.IsUniform(row, widths.Count)).ToList(),
         };
     }
 
@@ -334,28 +334,9 @@ internal sealed partial class WordTemplateOutlineReader
     }
 
     /// <summary>
-    /// Returns the cells of a row, those in content controls included.
-    /// </summary>
-    private static IEnumerable<OpenXmlElement> CellsOf(W.TableRow row) => row.ChildElements.Where(element => element is W.TableCell or W.SdtCell);
-
-    /// <summary>
     /// Determines whether Word repeats a row as the header of its table on every page.
     /// </summary>
     private static bool IsHeaderRow(W.TableRow row) => row.TableRowProperties?.GetFirstChild<W.TableHeader>() is { } header && header.Val?.Value != W.OnOffOnlyValues.Off;
-
-    /// <summary>
-    /// Determines whether a row has one cell for each column of the grid, none of them merged with another, so that a
-    /// copy of it can take the cells of a row of the content.
-    /// </summary>
-    private static bool IsUniform(W.TableRow row, int columns)
-    {
-        var properties = row.TableRowProperties;
-        if (properties?.GetFirstChild<W.GridBefore>()?.Val?.Value is > 0 || properties?.GetFirstChild<W.GridAfter>()?.Val?.Value is > 0)
-            return false;
-
-        var cells = CellsOf(row).ToList();
-        return cells.Count == columns && cells.All(element => element is W.TableCell { TableCellProperties: var cellProperties } && cellProperties?.GridSpan?.Val?.Value is null or 1 && cellProperties?.VerticalMerge is null && cellProperties?.HorizontalMerge is null);
-    }
 
     /// <summary>
     /// Returns the labels of the columns of a section or a table, from the headers the pages of the section show: for

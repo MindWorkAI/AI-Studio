@@ -18,7 +18,7 @@ internal static partial class WordTemplateFiller
     /// does it change the document. Everything outside the regions stays as the template has it, unlike in
     /// WordDocumentWriter: the sections, the cover page, and the shapes keep their places. A slot within a region
     /// goes with it, so the filler leaves it out of the plan. The rows of aligned columns become a table, see
-    /// WordAlignedColumns.
+    /// WordAlignedColumns, or go into the table which the region is, see WordTableRows.
     /// </remarks>
     /// <param name="documentFile">The skeleton of the template, a .docx or a .dotx, positioned at its start; readable, writable, and seekable.</param>
     /// <param name="content">The content to export.</param>
@@ -110,6 +110,19 @@ internal static partial class WordTemplateFiller
             if (region.Rows is null)
             {
                 places.Add(new ContentPlace(blocks, region.Blocks, true, null));
+                continue;
+            }
+
+            // A table takes the rows itself. Its section runs in a single column when the table is wider than any of
+            // its columns, as the columns of a section would cut it off:
+            if (blocks is [W.Table table])
+            {
+                if (SectionOf(table, body) is not { } tableSection || WordTableRows.PatternOf(table, region.KeptRows) is null || region.Rows.Any(row => row.Count != WordTableRows.ColumnWidthsOf(table).Count))
+                    return null;
+
+                var sectionColumns = WordTextArea.ColumnsOf(tableSection);
+                var isTooWide = sectionColumns.Count > 1 && WordTableRows.ColumnWidthsOf(table).Sum() > sectionColumns.Max(column => column.Width);
+                places.Add(new ContentPlace(blocks, [], true, isTooWide ? () => WordSections.SwitchToOneColumn(tableSection) : null, region.Rows, tableSection, region.KeptRows));
                 continue;
             }
 
@@ -236,22 +249,40 @@ internal static partial class WordTemplateFiller
     }
 
     /// <summary>
-    /// Converts the rows of a region of aligned columns into a table, see WordAlignedColumns, followed by the footnotes
-    /// of the content when they go there, and by a paragraph where the table would otherwise end a section or the body,
-    /// or meet another table. The Markdown of a cell refers to the footnotes and the targets of links of the content,
-    /// see WordContent.ParseWritten.
+    /// Converts the rows of a region of aligned columns into a table, followed by the footnotes of the content when
+    /// they go there, and by a paragraph where the table would otherwise end a section or the body, or meet another
+    /// table. The rows of a region which is a table go into a copy of it, see WordTableRows; those of the columns of a
+    /// section into a table of their own, see WordAlignedColumns. The Markdown of a cell refers to the footnotes and the
+    /// targets of links of the content, see WordContent.ParseWritten.
     /// </summary>
     private static List<OpenXmlElement> AlignedColumnsOf(ContentPlace place, IReadOnlyList<IReadOnlyList<string>> rows, WordContent content, bool takesFootnotes, MarkdownWordConverter converter, int topHeadingLevel)
     {
-        var columns = WordTextArea.ColumnsOf(place.Section!);
-        var styles = WordAlignedColumns.StylesOf(place.Blocks, columns.Count);
-        var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(content.ParseWritten(cell), topHeadingLevel, columns[index].Width), styles[index])).ToList()).ToList();
+        List<OpenXmlElement> elements;
+        int textWidth;
+        if (place.Blocks is [W.Table template])
+        {
+            var pattern = WordTableRows.PatternOf(template, place.KeptRows)!;
+            var widths = WordTableRows.CellWidthsOf(template, pattern);
+            var cellStyles = WordTableRows.StylesOf(pattern);
+            var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(content.ParseWritten(cell), topHeadingLevel, widths[index]), cellStyles[index])).ToList()).ToList();
+            elements = WordTableRows.TableOf(template, place.KeptRows, cells) is { } table ? [table] : [];
 
-        List<OpenXmlElement> elements = cells.Count > 0 ? [WordAlignedColumns.TableOf(cells, columns)] : [];
+            // The text after the table runs at least as wide as the table:
+            textWidth = WordTableRows.ColumnWidthsOf(template).Sum();
+        }
+        else
+        {
+            var columns = WordTextArea.ColumnsOf(place.Section!);
+            var styles = WordAlignedColumns.StylesOf(place.Blocks, columns.Count);
+            var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(content.ParseWritten(cell), topHeadingLevel, columns[index].Width), styles[index])).ToList()).ToList();
+            elements = cells.Count > 0 ? [WordAlignedColumns.TableOf(cells, columns)] : [];
 
-        // The section runs in a single column once the columns became a table:
+            // The section runs in a single column once the columns became a table:
+            textWidth = columns.Sum(column => column.Width);
+        }
+
         if (takesFootnotes && content.Footnotes is { } footnotes)
-            elements.AddRange(converter.Convert([footnotes], topHeadingLevel, columns.Sum(column => column.Width)));
+            elements.AddRange(converter.Convert([footnotes], topHeadingLevel, textWidth));
 
         var last = place.Blocks[^1];
         var next = last.ElementsAfter().FirstOrDefault(element => !WordParagraphText.MarksRange(element));
@@ -313,6 +344,7 @@ internal static partial class WordTemplateFiller
     /// <param name="IsRegion">Whether the place is a region of the body.</param>
     /// <param name="Also">What else changes once the content is there, e.g., a content control stops showing its placeholder; null for nothing.</param>
     /// <param name="Rows">The rows of a region of aligned columns, with a cell of Markdown for each column; null for a place which takes blocks.</param>
-    /// <param name="Section">The section which a region of aligned columns makes up; null for any other place.</param>
-    private sealed record ContentPlace(IReadOnlyList<OpenXmlElement> Blocks, IReadOnlyList<WordBlockReference> ContentBlocks, bool IsRegion, Action? Also, IReadOnlyList<IReadOnlyList<string>>? Rows = null, W.SectionProperties? Section = null);
+    /// <param name="Section">The section which holds a region of aligned columns; null for any other place.</param>
+    /// <param name="KeptRows">How many rows at the top of the table of a region stay as they are; 0 for any other place.</param>
+    private sealed record ContentPlace(IReadOnlyList<OpenXmlElement> Blocks, IReadOnlyList<WordBlockReference> ContentBlocks, bool IsRegion, Action? Also, IReadOnlyList<IReadOnlyList<string>>? Rows = null, W.SectionProperties? Section = null, int KeptRows = 0);
 }

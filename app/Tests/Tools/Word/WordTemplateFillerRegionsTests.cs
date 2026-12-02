@@ -439,6 +439,177 @@ public sealed class WordTemplateFillerRegionsTests
     }
 
     [Test]
+    public void ATableTakesTheRowsBelowTheRowsWhichStay()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true, RowsTableHeader: true));
+
+        var outcome = Fill(stream, CONTENT, map => TablePlan(TableIndexOf(map), 1, ["Venus", "Hot"], ["Mars", "Red"], ["Jupiter", "Big"]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var table = body.Elements<W.Table>().Single();
+        var rows = table.Elements<W.TableRow>().ToList();
+        var newRows = rows.Skip(1).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(rows.Select(row => string.Join('|', row.Elements<W.TableCell>().Select(cell => cell.InnerText))), Is.EqualTo(new[] { $"{ENTRY_COLUMN_LABEL}|{NOTE_COLUMN_LABEL}", "Venus|Hot", "Mars|Red", "Jupiter|Big" }), "The row which names the columns stays, the samples and the row of more go.");
+            Assert.That(rows[0].TableRowProperties?.GetFirstChild<W.TableHeader>(), Is.Not.Null, "Word still repeats the row which stays on every page.");
+            Assert.That(table.GetFirstChild<W.TableProperties>()!.TableBorders, Is.Not.Null, "The table keeps its own formatting.");
+            Assert.That(newRows.SelectMany(row => row.Elements<W.TableCell>()).Select(cell => cell.TableCellProperties?.TableCellWidth?.Width?.Value), Is.EqualTo(Enumerable.Repeat(new[] { WordNumbers.Write(ENTRY_CELL_WIDTH), WordNumbers.Write(NOTE_CELL_WIDTH) }, 3).SelectMany(widths => widths)), "Each cell keeps the properties of its pattern.");
+            Assert.That(newRows.SelectMany(row => row.Descendants<W.Paragraph>()).Select(paragraph => paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value), Has.All.EqualTo(ROW_STYLE_ID), "The text takes the style of the sample in its cell.");
+            Assert.That(newRows.Select(row => row.TableRowProperties?.GetFirstChild<W.TableRowHeight>()?.HeightType?.Value), Has.All.EqualTo(W.HeightRuleValues.AtLeast), "A row of an exact height grows with its text.");
+            Assert.That(newRows.Select(row => row.TableRowProperties?.GetFirstChild<W.TableRowHeight>()?.Val?.Value), Has.All.EqualTo((uint)ROW_HEIGHT));
+            Assert.That(body.InnerText, Does.Not.Contain(SAMPLE_ENTRY).And.Not.Contain(MORE_ROWS));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ATableWithoutRowsWhichStayKeepsOnlyTheRowsOfTheContent()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true));
+
+        var outcome = Fill(stream, CONTENT, map => TablePlan(TableIndexOf(map), 0, ["Venus", NESTED_LIST]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var mainPart = document.MainDocumentPart!;
+        var body = mainPart.Document!.Body!;
+        var cells = body.Elements<W.Table>().Single().Elements<W.TableRow>().Single().Elements<W.TableCell>().ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(cells[0].InnerText, Is.EqualTo("Venus"));
+            Assert.That(cells[1].Elements<W.Paragraph>().Select(paragraph => TextStartOf(paragraph, mainPart.NumberingDefinitionsPart!.Numbering!)), Is.EqualTo(TextStartsOfNestedList(NOTE_CELL_WIDTH / 3)), "A list moves in by a third of its cell at most.");
+            Assert.That(body.Elements<W.SectionProperties>().Single().GetFirstChild<W.Columns>(), Is.Null, "The section had a single column and keeps it.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ATableWithoutRowsGoes()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true));
+
+        var outcome = Fill(stream, CONTENT, map => TablePlan(TableIndexOf(map), 0));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(body.Elements<W.Table>(), Is.Empty);
+            Assert.That(body.InnerText, Does.Not.Contain(SAMPLE_ENTRY));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ATableWiderThanTheColumnsOfItsSectionSwitchesItToASingleColumn()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(NoteColumns: true, RowsTable: true));
+
+        var outcome = Fill(stream, CONTENT, map => TablePlan(TableIndexOf(map), 0, ["Venus", "Hot"]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(body.Elements<W.SectionProperties>().Single().GetFirstChild<W.Columns>(), Is.Null);
+            Assert.That(body.Elements<W.Table>().Single().InnerText, Is.EqualTo("VenusHot"));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ATableWhichFitsIntoAColumnKeepsTheColumnsOfItsSection()
+    {
+        const int NARROW_WIDTH = 2000;
+        using var stream = Create(new TestWordFormTemplateOptions(NoteColumns: true, RowsTable: true));
+        ChangeTemplate(stream, body =>
+        {
+            foreach (var column in body.Descendants<W.GridColumn>())
+                column.Width = WordNumbers.Write(NARROW_WIDTH);
+        });
+
+        var outcome = Fill(stream, CONTENT, map => TablePlan(TableIndexOf(map), 0, ["Venus", "Hot"]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(document.MainDocumentPart!.Document!.Body!.Elements<W.SectionProperties>().Single().GetFirstChild<W.Columns>(), Is.Not.Null);
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void TheFootnotesFollowATableAndABookmarkOfARemovedRowWrapsIt()
+    {
+        const string BOOKMARK = "SampleRows";
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true));
+        ChangeTemplate(stream, body =>
+        {
+            var paragraph = body.Descendants<W.Paragraph>().First(candidate => candidate.InnerText == $"{SAMPLE_ENTRY} 2");
+            paragraph.PrependChild(new W.BookmarkStart { Id = "7", Name = BOOKMARK });
+            paragraph.Append(new W.BookmarkEnd { Id = "7" });
+        });
+
+        var outcome = Fill(stream, "Mars is red.[^1]\n\n[^1]: Its dust holds iron oxide.", map => TablePlan(TableIndexOf(map), 0, ["Mars[^1]", "Red"]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var table = body.Elements<W.Table>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(table.ElementsAfter().OfType<W.Paragraph>().Take(3).Select(paragraph => paragraph.InnerText), Does.Contain("1 Its dust holds iron oxide."), "Without another place, the footnotes follow the table.");
+            Assert.That(TextWithin(document, BOOKMARK), Does.StartWith("Mars1Red"), "The bookmark of a removed row wraps the new table.");
+            Assert.That(table.Descendants<W.BookmarkStart>(), Is.Empty, "The copy of the table carries no copy of the bookmark.");
+            Assert.That(BookmarkIssuesOf(document), Is.Empty);
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void RowsWhichDoNotFitTheTableChangeNothing()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true));
+        var before = BodyOf(stream).OuterXml;
+
+        var outcome = Fill(stream, CONTENT, map => TablePlan(TableIndexOf(map), 0, ["Entry", "Note", "Third"]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.TEMPLATE_NOT_SUPPORTED));
+            Assert.That(BodyOf(stream).OuterXml, Is.EqualTo(before));
+        }
+    }
+
+    [Test]
+    public void ATableWhosePatternRowMergesCellsChangesNothing()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true));
+        ChangeTemplate(stream, body =>
+        {
+            var cells = body.Descendants<W.TableRow>().First().Elements<W.TableCell>().ToList();
+            cells[0].TableCellProperties!.GridSpan = new W.GridSpan { Val = 2 };
+            cells[1].Remove();
+        });
+
+        var before = BodyOf(stream).OuterXml;
+
+        var outcome = Fill(stream, CONTENT, map => TablePlan(TableIndexOf(map), 0, ["Entry", "Note"]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.TEMPLATE_NOT_SUPPORTED));
+            Assert.That(BodyOf(stream).OuterXml, Is.EqualTo(before));
+        }
+    }
+
+    [Test]
     public async Task TheExportFillsTheTemplate()
     {
         var template = this.TemplateWithFilling(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 1, 2));
@@ -531,6 +702,15 @@ public sealed class WordTemplateFillerRegionsTests
         [],
         []);
 
+    /// <summary>
+    /// Plans a region which is a table and takes the rows below those which stay.
+    /// </summary>
+    private static WordFillPlan TablePlan(int block, int keptRows, params string[][] rows) => new(
+        new Dictionary<string, WordSlotFill>(),
+        new Dictionary<string, WordRegionFill> { ["R1"] = new(block, block, [], rows, keptRows) },
+        [],
+        []);
+
     private static WordFillPlan SlotPlan(params SlotContent[] slots) => new(
         slots.ToDictionary(slot => slot.Id, slot => new WordSlotFill(string.Empty, null, null, [..slot.ContentBlocks.Select(WordBlockReference.OfContent)])),
         new Dictionary<string, WordRegionFill>(),
@@ -540,6 +720,8 @@ public sealed class WordTemplateFillerRegionsTests
     private static int IndexOf(WordTemplateMap map, string text) => map.Blocks.ToList().FindIndex(block => block.InnerText == text);
 
     private static int LastIndexOf(WordTemplateMap map, string text) => map.Blocks.ToList().FindLastIndex(block => block.InnerText == text);
+
+    private static int TableIndexOf(WordTemplateMap map) => map.Blocks.ToList().FindIndex(block => block is W.Table);
 
     /// <summary>
     /// Adds two footnotes to the template: one to the subject line, which stays, and one to the sample chapter.
