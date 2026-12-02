@@ -1,6 +1,5 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
-using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -140,33 +139,14 @@ public partial class AssistantBatchProcessing
     /// A new thread for one file of the batch, as the inputs and settings stand now.
     /// </summary>
     /// <remarks>
-    /// Every file of the batch gets the tools the user picked for the job. The batch builds its
-    /// own throwaway thread per file instead of going through the assistant's own thread, so it
-    /// has to hand the tools over itself.
+    /// Every file of the batch gets the tools the user picked for the job, see AssistantThreads.ForBatchFile.
     /// </remarks>
     /// <returns>The new thread, run by this assistant.</returns>
     private ChatThread NewFileThread()
     {
-        var chatThread = new ChatThread
-        {
-            IncludeDateTime = false,
-            SelectedProvider = this.ProviderSettings.Id,
-            SelectedProfile = Profile.NO_PROFILE.Id,
-            SelectedToolIds = [..this.SelectedToolIds],
-            SystemPrompt = this.SystemPrompt,
-            WorkspaceId = Guid.Empty,
-            ChatId = Guid.NewGuid(),
-            Name = this.Title,
-            Blocks = [],
-
-            // A thread of its own, which has read no mailbox yet:
-            RuntimeSelectedToolIds = this.GetRunnableToolIds(OutboundDataRestriction.UNRESTRICTED),
-
-            // Always true here, unlike in the assistant base: a batch run takes its tools from the
-            // selected policy or from its own field, never from the tool selection in the footer.
-            RuntimeToolsAreAssistantManaged = true,
-        };
-
+        // A thread of its own, which has read no mailbox yet:
+        var runnableToolIds = this.GetRunnableToolIds(OutboundDataRestriction.UNRESTRICTED);
+        var chatThread = AssistantThreads.ForBatchFile(this.SystemPrompt, this.ProviderSettings.Id, this.Title, this.SelectedToolIds, runnableToolIds);
         this.AssignRuntimeIdentity(chatThread);
         return chatThread;
     }

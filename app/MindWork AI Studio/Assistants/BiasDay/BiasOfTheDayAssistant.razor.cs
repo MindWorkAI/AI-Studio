@@ -46,13 +46,8 @@ public partial class BiasOfTheDayAssistant : AssistantBaseCore<SettingsDialogAss
     
     protected override bool ShowReset => false;
 
-    // The chat job which answers runs without tools, see StartChatGenerationJobAsync:
-    private protected override ChatThread CreateThreadOfNextRequest()
-    {
-        var thread = base.CreateThreadOfNextRequest();
-        thread.RuntimeSelectedToolIds = [];
-        return thread;
-    }
+    // The prompt describes the bias of the run, which TellBias draws only when the run starts:
+    protected override bool ShowsSystemPrompt => false;
 
     protected override void ResetForm()
     {

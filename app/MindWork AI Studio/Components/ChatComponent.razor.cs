@@ -2964,20 +2964,7 @@ public partial class ChatComponent : MSGComponentBase
     /// </remarks>
     /// <param name="thread">The thread the next request continues.</param>
     /// <returns>The definitions of the tools as the next request offers them.</returns>
-    private async Task<IReadOnlyList<ToolDefinition>> GetOfferedToolDefinitionsAsync(ChatThread thread)
-    {
-        var context = new ToolResolutionContext
-        {
-            Provider = this.Provider,
-            Component = Tools.Components.CHAT,
-            ProviderConfidence = this.Provider.UsedLLMProvider.GetConfidence(this.SettingsManager).Level,
-            ChatThread = thread,
-        };
-
-        var mayRunTools = this.SettingsManager.IsToolSelectionVisible(Tools.Components.CHAT);
-        var offeredTools = await this.ToolRegistry.GetRunnableToolsAsync(context, this.GetSelectedToolIdsForRequest(thread), mayRunTools);
-        return offeredTools.Select(tool => tool.Definition).ToList();
-    }
+    private Task<IReadOnlyList<ToolDefinition>> GetOfferedToolDefinitionsAsync(ChatThread thread) => this.ToolRegistry.GetOfferedToolDefinitionsAsync(this.Provider, Tools.Components.CHAT, thread, this.GetSelectedToolIdsForRequest(thread), this.SettingsManager.IsToolSelectionVisible(Tools.Components.CHAT));
 
     /// <summary>
     /// The tools the user selected, as far as the next request may offer them.

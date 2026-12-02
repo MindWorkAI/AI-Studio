@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 
 using AIStudio.Assistants;
+using AIStudio.Assistants.BiasDay;
 using AIStudio.Assistants.Dynamic;
 using AIStudio.Assistants.ModelComparison;
 using AIStudio.Assistants.SWOTAnalysis;
@@ -13,10 +14,11 @@ namespace AIStudio.Tests.Assistants;
 /// Holds which assistants let the user look at the system prompt of their next request.
 /// </summary>
 /// <remarks>
-/// Every assistant shows it, unless its run sends several requests with system prompts of their own:
-/// one of them alone would hide what the others send. A new assistant which hides it has to be added to
-/// this list, so that the decision shows up as a change of this table. The assistants are created
-/// without running their constructors, because only their decision is read.
+/// Every assistant shows it, unless its run sends several requests with system prompts of their own,
+/// since one of them alone would hide what the others send, or unless its prompt holds something which
+/// the run decides only when it starts, such as the drawn bias. A new assistant which hides it has to
+/// be added to this list, so that the decision shows up as a change of this table. The assistants are
+/// created without running their constructors, because only their decision is read.
 /// </remarks>
 [TestFixture]
 public sealed class SystemPromptButtonOfAssistantsTests
@@ -27,6 +29,7 @@ public sealed class SystemPromptButtonOfAssistantsTests
     [
         typeof(AssistantModelComparison),
         typeof(AssistantSWOTAnalysis),
+        typeof(BiasOfTheDayAssistant),
     ];
 
     private static IEnumerable<Type> Assistants() => APP.GetTypes()

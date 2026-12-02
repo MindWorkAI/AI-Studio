@@ -59,4 +59,35 @@ internal static class AssistantThreads
         RuntimeSelectedToolIds = [],
         RuntimeToolsAreAssistantManaged = true,
     };
+
+    /// <summary>
+    /// A thread which the user never sees, for one file of a batch.
+    /// </summary>
+    /// <remarks>
+    /// Like a private request, it gets no profile and no date. Unlike one, it gets the tools the user
+    /// picked for the job: the batch builds its own throwaway thread per file instead of going through
+    /// the thread of the assistant, so it has to hand the tools over itself. They always count as
+    /// managed by the assistant, since a batch run takes its tools from the selected policy or from its
+    /// own field, never from the tool selection in the footer.
+    /// </remarks>
+    /// <param name="systemPrompt">The system prompt of the batch.</param>
+    /// <param name="providerId">The ID of the selected provider.</param>
+    /// <param name="name">The name of the thread.</param>
+    /// <param name="selectedToolIds">The tools the user picked for the job.</param>
+    /// <param name="runnableToolIds">The tools among them which the request may run, see AssistantBase.GetRunnableToolIds.</param>
+    /// <returns>A new thread without content.</returns>
+    public static ChatThread ForBatchFile(string systemPrompt, string providerId, string name, IEnumerable<string> selectedToolIds, IEnumerable<string> runnableToolIds) => new()
+    {
+        IncludeDateTime = false,
+        SelectedProvider = providerId,
+        SelectedProfile = Profile.NO_PROFILE.Id,
+        SelectedToolIds = [..selectedToolIds],
+        SystemPrompt = systemPrompt,
+        WorkspaceId = Guid.Empty,
+        ChatId = Guid.NewGuid(),
+        Name = name,
+        Blocks = [],
+        RuntimeSelectedToolIds = [..runnableToolIds],
+        RuntimeToolsAreAssistantManaged = true,
+    };
 }

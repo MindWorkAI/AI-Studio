@@ -734,7 +734,9 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// </summary>
     /// <remarks>
     /// False for an assistant whose run sends several requests with system prompts of their own, e.g.,
-    /// the stages of an analysis: the prompt of one of them would hide what the others send. The button
+    /// the stages of an analysis: the prompt of one of them would hide what the others send. False as
+    /// well for an assistant whose prompt holds something which the run decides only when it starts,
+    /// e.g., a randomly drawn topic: before that, the dialog could show nothing but a stand-in. The button
     /// shows only together with the submit button, since there is no next request without it.
     /// </remarks>
     protected virtual bool ShowsSystemPrompt => true;
@@ -791,16 +793,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         if (this.ProviderSettings == Settings.Provider.NONE)
             return [];
 
-        var context = new ToolResolutionContext
-        {
-            Provider = this.ProviderSettings,
-            Component = thread.RuntimeComponent,
-            ProviderConfidence = this.ProviderSettings.UsedLLMProvider.GetConfidence(this.SettingsManager).Level,
-            ChatThread = thread,
-        };
-
-        var offeredTools = await this.ToolRegistry.GetRunnableToolsAsync(context, thread.RuntimeSelectedToolIds, thread.MayRunTools(this.SettingsManager));
-        return offeredTools.Select(tool => tool.Definition).ToList();
+        return await this.ToolRegistry.GetOfferedToolDefinitionsAsync(this.ProviderSettings, thread.RuntimeComponent, thread, thread.RuntimeSelectedToolIds, thread.MayRunTools(this.SettingsManager));
     }
     
     protected DateTimeOffset AddUserRequest(string request, bool hideContentFromUser = false, params List<FileAttachment> attachments)

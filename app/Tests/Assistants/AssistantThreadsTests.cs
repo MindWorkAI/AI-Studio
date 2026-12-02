@@ -105,6 +105,45 @@ public sealed class AssistantThreadsTests
         }
     }
 
+    [Test]
+    public void AFileOfABatchSendsItsPromptAloneAndRunsTheToolsOfTheJob()
+    {
+        using var rustService = new RustService("1", "unused");
+        var settings = Settings(rustService);
+        string[] selectedToolIds = ["web_search", "read_web_page"];
+        string[] runnableToolIds = ["read_web_page"];
+        var thread = AssistantThreads.ForBatchFile(ASSISTANT_PROMPT, PROVIDER_ID, "Batch Processing", selectedToolIds, runnableToolIds);
+
+        var prepared = thread.BuildSystemPrompt(settings);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(prepared.Text, Is.EqualTo(ASSISTANT_PROMPT));
+            Assert.That(prepared.Parts.Select(part => part.Kind), Is.EqualTo(new[] { SystemPromptPartKind.BASE_PROMPT }));
+            Assert.That(thread.SelectedProfile, Is.EqualTo(Profile.NO_PROFILE.Id));
+            Assert.That(thread.SelectedToolIds, Is.EquivalentTo(selectedToolIds));
+            Assert.That(thread.RuntimeSelectedToolIds, Is.EquivalentTo(runnableToolIds));
+            Assert.That(thread.RuntimeToolsAreAssistantManaged, Is.True, "A batch takes its tools from its policy or its own field, never from the tool selection in the footer.");
+        }
+    }
+
+    [Test]
+    public void EveryFileOfABatchGetsAThreadOfItsOwn()
+    {
+        string[] selectedToolIds = ["web_search"];
+        var first = AssistantThreads.ForBatchFile(ASSISTANT_PROMPT, PROVIDER_ID, "Batch Processing", selectedToolIds, selectedToolIds);
+        var second = AssistantThreads.ForBatchFile(ASSISTANT_PROMPT, PROVIDER_ID, "Batch Processing", selectedToolIds, selectedToolIds);
+
+        first.RuntimeSelectedToolIds.Clear();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.ChatId, Is.Not.EqualTo(second.ChatId));
+            Assert.That(second.RuntimeSelectedToolIds, Is.EquivalentTo(selectedToolIds), "The threads must not share their tool sets.");
+            Assert.That(first.SelectedToolIds, Is.Not.SameAs(second.SelectedToolIds));
+        }
+    }
+
     private static SettingsManager Settings(RustService rustService)
     {
         var settings = new SettingsManager(NullLogger<SettingsManager>.Instance, rustService);
