@@ -72,7 +72,7 @@ public sealed class DocumentTemplateFillingAnswerTests
             Assert.That(plan.Rewritten, Is.Empty);
             Assert.That(plan.Regions[FLOW].Rows, Is.Null);
             Assert.That(new[] { plan.Regions[FLOW].FirstBlock, plan.Regions[FLOW].LastBlock }, Is.EqualTo(new[] { 1, 2 }), "The region runs over the blocks B2 and B3 of the template.");
-            Assert.That(plan.Regions[COLUMNS].Rows, Is.EqualTo(new[] { new[] { "Kickoff", "next week" } }));
+            Assert.That(plan.Regions[COLUMNS].Rows!.Select(row => row.Select(cell => cell.Markdown)), Is.EqualTo(new[] { new[] { "Kickoff", "next week" } }));
         }
     }
 
@@ -119,7 +119,7 @@ public sealed class DocumentTemplateFillingAnswerTests
     public void ATableTakesRowsAlthoughItSharesItsSection()
     {
         var answer = FittingAnswer();
-        answer.Regions!.Add(new() { Region = SHARED_COLUMNS, Rows = [["Kickoff", "next week"], ["Review", "in May"]] });
+        answer.Regions!.Add(new() { Region = SHARED_COLUMNS, Rows = [[Text("Kickoff"), Text("next week")], [Text("Review"), Text("in May")]] });
 
         var result = DocumentTemplateFillingChecker.Check(answer, RequestWithTable());
 
@@ -128,17 +128,67 @@ public sealed class DocumentTemplateFillingAnswerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(new[] { table.FirstBlock, table.LastBlock }, Is.EqualTo(new[] { 6, 6 }));
-            Assert.That(table.Rows, Is.EqualTo(new[] { new[] { "Kickoff", "next week" }, new[] { "Review", "in May" } }));
+            Assert.That(table.Rows!.Select(row => row.Select(cell => cell.Markdown)), Is.EqualTo(new[] { new[] { "Kickoff", "next week" }, new[] { "Review", "in May" } }));
             Assert.That(table.KeptRows, Is.EqualTo(1), "The row which names the columns stays.");
             Assert.That(result.Plan.Regions[COLUMNS].KeptRows, Is.Zero, "The columns of a section keep no rows.");
         }
     }
 
     [Test]
+    public void CellsTakeBlocksOfTheContentRowByRow()
+    {
+        var answer = FittingAnswer();
+        RegionOf(answer, FLOW).Blocks = [];
+        RegionOf(answer, COLUMNS).Rows =
+        [
+            [new(), Text("  ")],
+            [Cell("C3"), Text("Ms. Example answers.")],
+            [new() { Blocks = ["C4"], Markdown = "See the plan." }, null],
+        ];
+        answer.Omitted!.RemoveAll(omitted => omitted.Block == "C4");
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        var rows = result.Plan!.Regions[COLUMNS].Rows!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rows, Has.Count.EqualTo(2), "A row with nothing in it goes.");
+            Assert.That(rows[0][0].Blocks, Is.EqualTo(new[] { WordBlockReference.OfContent(2) }));
+            Assert.That(rows[1][0].Blocks, Is.EqualTo(new[] { WordBlockReference.OfContent(3) }));
+            Assert.That(rows.Select(row => row[1].Blocks), Has.All.Empty);
+            Assert.That(rows.Select(row => row.Select(cell => cell.Markdown)), Is.EqualTo(new[] { new[] { string.Empty, "Ms. Example answers." }, new[] { "See the plan.", string.Empty } }), "A cell may take blocks and a note of the model alike.");
+        }
+    }
+
+    [Test]
+    public void ACellTakesABlockWrittenAnew()
+    {
+        var answer = WithKickoffWrittenAnew(FittingAnswer());
+        RegionOf(answer, FLOW).Blocks = ["C3"];
+        RegionOf(answer, COLUMNS).Rows = [[Cell("N1"), Text("next week")]];
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        Assert.That(result.Plan!.Regions[COLUMNS].Rows![0][0].Blocks, Is.EqualTo(new[] { WordBlockReference.OfRewritten(0) }));
+    }
+
+    [Test]
+    public void ACellAsTextRatherThanAnObjectIsNoAnswer()
+    {
+        const string ANSWER = """
+                              {"values": [], "regions": [{"region": "R1", "blocks": ["C2", "C3"]}, {"region": "R2", "rows": [["Kickoff", "next week"]]}], "omitted": [{"block": "C1", "reason": "REMARK_TO_USER"}, {"block": "C4", "reason": "IN_COLUMNS"}]}
+                              """;
+
+        Assert.That(DocumentTemplateFillingOperation.ReadAnswer(ANSWER, Request()).Reason, Does.Contain("invalid or unexpected JSON"));
+    }
+
+    [Test]
     public void ARowWhichDoesNotFitTheTableIsNoAnswer()
     {
         var answer = FittingAnswer();
-        answer.Regions!.Add(new() { Region = SHARED_COLUMNS, Rows = [["Kickoff", "next week", "Ms. Example"]] });
+        answer.Regions!.Add(new() { Region = SHARED_COLUMNS, Rows = [[Text("Kickoff"), Text("next week"), Text("Ms. Example")]] });
 
         var result = DocumentTemplateFillingChecker.Check(answer, RequestWithTable());
 
@@ -170,7 +220,7 @@ public sealed class DocumentTemplateFillingAnswerTests
         const string ANSWER = """
                               Here is the plan:
                               ```json
-                              {"values": [{"slot": "S1", "value": "2026-11-30"}], "regions": [{"region": "R1", "blocks": ["C1", "C2", "C3"]}, {"region": "R2", "rows": [["Kickoff", "next week"]]}], "omitted": [{"block": "C4", "reason": "in columns"}]}
+                              {"values": [{"slot": "S1", "value": "2026-11-30"}], "regions": [{"region": "R1", "blocks": ["C1", "C2", "C3"]}, {"region": "R2", "rows": [[{"markdown": "Kickoff"}, {"markdown": "next week"}]]}], "omitted": [{"block": "C4", "reason": "in columns"}]}
                               ```
                               """;
 
@@ -283,8 +333,8 @@ public sealed class DocumentTemplateFillingAnswerTests
         yield return Case("an unknown region", answer => answer.Regions!.Add(new() { Region = "R9", Blocks = [] }), "no region of the template to fill");
         yield return Case("columns which share their section", answer => answer.Regions!.Add(new() { Region = SHARED_COLUMNS, Rows = [] }), "no region of the template to fill");
         yield return Case("a region left out", answer => answer.Regions!.RemoveAt(0), "said nothing about the region R1");
-        yield return Case("a row with too few cells", answer => RegionOf(answer, COLUMNS).Rows = [["Kickoff"]], "which has 2 columns");
-        yield return Case("rows for a flow", answer => RegionOf(answer, FLOW).Rows = [["x", "y"]], "takes blocks of the content instead");
+        yield return Case("a row with too few cells", answer => RegionOf(answer, COLUMNS).Rows = [[Text("Kickoff")]], "which has 2 columns");
+        yield return Case("rows for a flow", answer => RegionOf(answer, FLOW).Rows = [[Text("x"), Text("y")]], "takes blocks of the content instead");
         yield return Case("blocks for columns", answer => RegionOf(answer, COLUMNS).Blocks = ["C4"], "takes rows of 2 columns instead");
         yield return Case("a block in two places", answer => RegionOf(answer, FLOW).Blocks = ["C2", "C3"], "for the region R1 and for the slot S5");
         yield return Case("a block twice in one place", answer => RegionOf(answer, FLOW).Blocks = ["C3", "C3"], "twice for the region R1");
@@ -297,7 +347,14 @@ public sealed class DocumentTemplateFillingAnswerTests
         yield return Case("a block with a leading zero", answer => RegionOf(answer, FLOW).Blocks = ["C03"], "no block of the content");
         yield return Case("a block neither placed nor left out", answer => answer.Omitted!.RemoveAt(0), "neither placed nor left out the block C1");
         yield return Case("an unknown reason", answer => answer.Omitted![0].Reason = "BORING", "for the unknown reason");
-        yield return Case("columns which hold nothing", answer => RegionOf(answer, COLUMNS).Rows = [], "but wrote no rows");
+        yield return Case("columns which hold nothing", answer => RegionOf(answer, COLUMNS).Rows = [], "but wrote no text into a cell");
+        yield return Case("columns which hold only empty rows", answer => RegionOf(answer, COLUMNS).Rows = [[new(), new()]], "but wrote no text into a cell");
+        yield return Case("a block in a cell and in a region", answer => RegionOf(answer, COLUMNS).Rows = [[Cell("C3"), Text("next week")]], "the block C3 for the region R2 and for the region R1");
+        yield return Case("blocks in cells in another order", answer =>
+        {
+            RegionOf(answer, FLOW).Blocks = [];
+            RegionOf(answer, COLUMNS).Rows = [[Cell("C4"), Text("now")], [Cell("C3"), Text("later")]];
+        }, "in another order than the content has");
         yield return Case("a block written anew in two places", answer => ValueOf(WithKickoffWrittenAnew(answer), LETTER).Blocks = ["C2", "N1"], "the block N1 for the region R1 and for the slot S5");
         yield return Case("a block written anew placed nowhere", answer => RegionOf(WithKickoffWrittenAnew(answer), FLOW).Blocks = ["C3"], "wrote the block N1 anew but placed it nowhere");
         yield return Case("a block placed and written anew", answer => WithKickoffWrittenAnew(answer).Rewritten![0].Replaces = ["C3"], "the block C3 for the region R1 and for the block N1 which it wrote anew");
@@ -334,6 +391,16 @@ public sealed class DocumentTemplateFillingAnswerTests
 
     private static FilledRegionAnswer RegionOf(DocumentTemplateFillingAnswer answer, string region) => answer.Regions!.Single(fill => fill.Region == region);
 
+    /// <summary>
+    /// A cell of aligned columns with Markdown which the model wrote.
+    /// </summary>
+    private static FilledCellAnswer Text(string markdown) => new() { Markdown = markdown };
+
+    /// <summary>
+    /// A cell of aligned columns which takes blocks of the content or blocks written anew.
+    /// </summary>
+    private static FilledCellAnswer Cell(params string[] blocks) => new() { Blocks = [..blocks] };
+
     private static DocumentTemplateFillingAnswer FittingAnswer() => new()
     {
         Values =
@@ -350,7 +417,7 @@ public sealed class DocumentTemplateFillingAnswerTests
         Regions =
         [
             new() { Region = FLOW, Blocks = ["C3"] },
-            new() { Region = COLUMNS, Rows = [["Kickoff", "next week"]] },
+            new() { Region = COLUMNS, Rows = [[Text("Kickoff"), Text("next week")]] },
         ],
         Omitted =
         [

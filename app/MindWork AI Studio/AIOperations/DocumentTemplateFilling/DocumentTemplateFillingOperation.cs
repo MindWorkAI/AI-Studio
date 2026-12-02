@@ -15,7 +15,8 @@ namespace AIStudio.AIOperations.DocumentTemplateFilling;
 /// </summary>
 /// <remarks>
 /// The model reads what the analysis of the template found out, never its XML, and names the blocks of the content
-/// by their IDs, so that AI Studio takes them over word for word and nothing gets shortened. Only a block which does
+/// by their IDs, so that AI Studio takes them over word for word and nothing gets shortened, also in the cells of
+/// aligned columns, beside which it may write a note of its own. Only a block which does
 /// not fit the template as it is, e.g., a table whose statements belong into separate slots, may the model write
 /// anew, when the request allows it; such a block takes the place of the blocks it replaces. Its answer counts only
 /// when DocumentTemplateFillingChecker finds that it fits the template and the content exactly.
@@ -69,12 +70,14 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
           it: never make up a name, an address, a number, or a date. Write the values in the language of the content.
         - "regions": every region, with what goes into it. A region of the kind FLOW takes "blocks" of the content,
           in their order, which AI Studio takes over word for word; an empty list empties the region. A region of the
-          kind ALIGNED_COLUMNS takes "rows": each row has one short text in Markdown per column, in the order of its
-          columns, so that what belongs together stands side by side.
-        - "omitted": every block of the content which goes into no slot and no region, with its reason: IN_SLOT when
-          the value of a slot says what it says, e.g., the subject or the date of a letter; IN_COLUMNS when the rows of
-          aligned columns say it; REMARK_TO_USER when it speaks to the user rather than belonging to the document,
-          e.g., "Here is your letter:"; REPEATS_CONTENT when another block says the same.
+          kind ALIGNED_COLUMNS takes "rows", one for each entry, e.g., an item of minutes, in the order of the content.
+          Each row has one cell per column, in the order of the columns, so that what belongs together stands side by
+          side. A cell takes "blocks" of the content, which AI Studio takes over word for word, "markdown" which you
+          write yourself, e.g., a note beside an entry, or both, the blocks first; a cell without either stays empty.
+        - "omitted": every block of the content which goes into no slot, no region, and no cell, with its reason:
+          IN_SLOT when the value of a slot says what it says, e.g., the subject or the date of a letter; IN_COLUMNS
+          when the markdown of a cell says it; REMARK_TO_USER when it speaks to the user rather than belonging to the
+          document, e.g., "Here is your letter:"; REPEATS_CONTENT when another block says the same.
         """;
 
     /// <summary>
@@ -86,8 +89,8 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
           e.g., a table whose statements belong into separate slots or regions, a bold line which heads the text after
           it and becomes a heading, or the parts of a table which go to different regions. Each has a new "id", N1, N2,
           and so on, the IDs of the blocks of the content it takes the place of ("replaces"), and its "markdown". Name
-          its ID in a slot or a region like the ID of a block of the content; it stands where the first block it
-          replaces stands in the content. A block of the content which a rewritten block replaces counts as placed,
+          its ID in a slot, a region, or a cell like the ID of a block of the content; it stands where the first block
+          it replaces stands in the content. A block of the content which a rewritten block replaces counts as placed,
           and several rewritten blocks may replace the same one, e.g., to split it. Change only the form, never what
           the content says: keep every statement, name, number, and date, in the language of the content, and never
           shorten, translate, or add anything. Take every other block over as it is.
@@ -106,13 +109,13 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
     /// </summary>
     private const string JOB_DESCRIPTION_END =
         """
-        Name every block of the content exactly once: in a slot, in a region, among the blocks a rewritten block
-        replaces, or among the omitted blocks.
+        Name every block of the content exactly once: in a slot, in a region, in a cell, among the blocks a rewritten
+        block replaces, or among the omitted blocks.
 
         Your response is only one JSON object in the following format:
 
         ```
-        {"values": [{"slot": "S1", "value": "2026-11-30"}, {"slot": "S2", "value": "Request for a quote"}], "regions": [{"region": "R1", "blocks": ["C2", "C3"], "rows": []}], "omitted": [{"block": "C1", "reason": "IN_SLOT"}], "rewritten": []}
+        {"values": [{"slot": "S1", "value": "2026-11-30"}, {"slot": "S2", "value": "Request for a quote"}], "regions": [{"region": "R1", "blocks": ["C2", "C3"], "rows": []}, {"region": "R2", "blocks": [], "rows": [[{"blocks": ["C4", "C5"]}, {"markdown": "The team sends the offer by Friday."}]]}], "omitted": [{"block": "C1", "reason": "IN_SLOT"}], "rewritten": []}
         ```
 
         The JSON schema is:
@@ -141,7 +144,19 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
                 "properties": {
                   "region": { "type": "string" },
                   "blocks": { "type": "array", "items": { "type": "string" } },
-                  "rows": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } }
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "blocks": { "type": "array", "items": { "type": "string" } },
+                          "markdown": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
                 },
                 "required": ["region"]
               }

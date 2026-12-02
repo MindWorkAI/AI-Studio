@@ -16,7 +16,7 @@ public sealed record FilledRegionAnswer
     public List<string>? Blocks { get; set; }
 
     /// <summary>
-    /// The rows of a region of aligned columns, each with one short Markdown text per column; a model may write null for a row or a cell.
+    /// The rows of a region of aligned columns, each with one cell per column; a model may write null for a row or a cell.
     /// </summary>
-    public List<List<string?>?>? Rows { get; set; }
+    public List<List<FilledCellAnswer?>?>? Rows { get; set; }
 }

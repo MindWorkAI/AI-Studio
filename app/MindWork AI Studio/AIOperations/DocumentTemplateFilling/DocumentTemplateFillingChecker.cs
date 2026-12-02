@@ -14,7 +14,9 @@ namespace AIStudio.AIOperations.DocumentTemplateFilling;
 /// This is the only way from the answer of a model to the writer. An answer counts only when it fits the template
 /// and the content exactly: every slot and region it names is one to fill, every value fits its slot, and every
 /// block of the content goes to exactly one place, is replaced by blocks the model wrote anew, or is left out for a
-/// reason. Each block written anew goes to exactly one place. Anything else is no usable answer, rather than a plan
+/// reason. Each block written anew goes to exactly one place. The cells of aligned columns take blocks as well, which
+/// follow the order of the content row by row, besides the Markdown the model writes for them, e.g., a note beside an
+/// entry; a row with nothing in it goes. Anything else is no usable answer, rather than a plan
 /// which would let an export lose content or overwrite the wrong part of a template. The writer then trusts the plan
 /// and checks only what the opened document itself tells, before its first change.
 /// </remarks>
@@ -151,7 +153,7 @@ internal static class DocumentTemplateFillingChecker
         // The blocks left out:
         //
         var hasValues = slots.Values.Any(fill => fill.Blocks.Count is 0);
-        var hasRows = regions.Values.Any(fill => fill.Rows is { Count: > 0 });
+        var hasWrittenCells = regions.Values.Any(fill => fill.Rows?.Any(row => row.Any(cell => cell.Markdown.Length > 0)) is true);
         foreach (var omitted in reply.Omitted ?? [])
         {
             var id = omitted.Block?.Trim() ?? string.Empty;
@@ -161,8 +163,8 @@ internal static class DocumentTemplateFillingChecker
             if (reason is ContentOmission.IN_SLOT && !hasValues)
                 return DocumentTemplateFillingResult.NotAnswered($"The AI left out {Quote(id)} because a slot holds it, but filled no slot with a value.");
 
-            if (reason is ContentOmission.IN_COLUMNS && !hasRows)
-                return DocumentTemplateFillingResult.NotAnswered($"The AI left out {Quote(id)} because aligned columns hold it, but wrote no rows.");
+            if (reason is ContentOmission.IN_COLUMNS && !hasWrittenCells)
+                return DocumentTemplateFillingResult.NotAnswered($"The AI left out {Quote(id)} because aligned columns hold it, but wrote no text into a cell.");
 
             if (placements.TryPlace([id], PLACE_OF_OMITTED_BLOCKS, false, out var issue) is null)
                 return DocumentTemplateFillingResult.NotAnswered(issue ?? $"The AI left out \"{Quote(id)}\", which is no block of the content.");
@@ -313,11 +315,13 @@ internal static class DocumentTemplateFillingChecker
 
         if (answer.Blocks is { Count: > 0 })
         {
-            issue = $"The AI put blocks of the content into the region {region.Id}, which takes rows of {region.Columns.Count} columns instead.";
+            issue = $"The AI put blocks of the content into the region {region.Id}, which takes rows of {region.Columns.Count} columns instead, with the blocks in their cells.";
             return null;
         }
 
-        var rows = new List<IReadOnlyList<string>>();
+        // The blocks of all cells, row by row and from left to right, follow the order of the content, as in any other place:
+        var filledRows = new List<List<FilledCellAnswer?>>();
+        var ids = new List<string>();
         foreach (var row in answer.Rows ?? [])
         {
             var cells = row ?? [];
@@ -327,7 +331,32 @@ internal static class DocumentTemplateFillingChecker
                 return null;
             }
 
-            rows.Add(cells.Select(cell => (cell ?? string.Empty).ReplaceLineEndings("\n").Trim()).ToList());
+            // A row without anything in it says nothing, e.g., one a model wrote for the labels of the columns:
+            if (cells.All(cell => cell?.Blocks is not { Count: > 0 } && string.IsNullOrWhiteSpace(cell?.Markdown)))
+                continue;
+
+            filledRows.Add(cells);
+            foreach (var cell in cells)
+                ids.AddRange(cell?.Blocks ?? []);
+        }
+
+        var cellBlocks = placements.TryPlace(ids, $"the region {region.Id}", true, out issue);
+        if (cellBlocks is null)
+            return null;
+
+        var rows = new List<IReadOnlyList<WordCellFill>>();
+        var next = 0;
+        foreach (var cells in filledRows)
+        {
+            var row = new List<WordCellFill>();
+            foreach (var cell in cells)
+            {
+                var count = cell?.Blocks?.Count ?? 0;
+                row.Add(new WordCellFill(cellBlocks.GetRange(next, count), (cell?.Markdown ?? string.Empty).ReplaceLineEndings("\n").Trim()));
+                next += count;
+            }
+
+            rows.Add(row);
         }
 
         return new WordRegionFill(first, last, [], rows, region.HeaderRows);

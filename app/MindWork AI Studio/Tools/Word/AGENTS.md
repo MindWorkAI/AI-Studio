@@ -192,7 +192,9 @@ forgets it.
 What goes where for an export, a second AI task decides: `DocumentTemplateFillingOperation` in
 `AIOperations/DocumentTemplateFilling/`. It reads only the slots which hold a value and the regions, never the blocks
 of the body, and names the blocks of the content by their IDs, `C1`, `C2`, and so on, so that they are taken over
-word for word. Only a block which does not fit the template as it is, e.g., a table whose statements belong into
+word for word, also in the cells of aligned columns, beside which it may write Markdown of its own, e.g., a note on an
+entry (`WordCellFill`). Minutes often carry nearly all of their text in one column, which the model would otherwise
+have to write out once more, at the risk of shortening it. Only a block which does not fit the template as it is, e.g., a table whose statements belong into
 separate slots, may it write anew, as `N1`, `N2`, and so on, each replacing blocks of the content
 (`WordFillPlan.Rewritten`, `WordBlockReference`); the setting `AdaptContent` decides whether it may (`MayRewrite`).
 `DocumentTemplateFillingChecker` turns its answer into a `WordFillPlan`, the only way from a model to the writer:
@@ -304,8 +306,8 @@ Rules which are easy to break:
   section, this one keeps all of its own formatting. The cells of such a table are no slots of their own. When the
   table is wider than the widest column of its section, the section switches to a single column, as the columns
   would cut the table off.
-- **Markdown which a model writes refers to the content.** A cell of aligned columns and a block written anew are
-  Markdown of the model, which may refer to a footnote or to the target of a reference link of the content. `WordContent.ParseWritten` reads it
+- **Markdown which a model writes refers to the content.** The Markdown of a cell of aligned columns and a block
+  written anew come from the model, which may refer to a footnote or to the target of a reference link of the content. `WordContent.ParseWritten` reads it
   together with those definitions, so that a footnote shows the number it has in the content. The footnotes follow
   the last region which takes blocks, or else the last slot which does, or else the last aligned columns.
 

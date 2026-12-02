@@ -11,7 +11,7 @@ public enum ContentOmission
     IN_SLOT,
 
     /// <summary>
-    /// What the block says stands in the rows of aligned columns already.
+    /// What the block says stands in the text which the model wrote into the cells of aligned columns already.
     /// </summary>
     IN_COLUMNS,
 

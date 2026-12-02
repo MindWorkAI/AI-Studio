@@ -466,6 +466,44 @@ public sealed class WordTemplateFillerRegionsTests
     }
 
     [Test]
+    public void ACellOfATableTakesBlocksOfTheContentBesideANote()
+    {
+        const string MARKDOWN = "## Orbit\n\nMars is red.[^1]\n\n## Moons\n\nTwo of them.\n\n[^1]: Its dust holds iron oxide.";
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true));
+
+        var outcome = Fill(stream, MARKDOWN, map => CellsPlan(TableIndexOf(map), TableIndexOf(map), 0, [BlocksCell(0, 1), new([], "Ms. Example checks it.")], [BlocksCell(2, 3), new([], string.Empty)]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var table = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single();
+        var rows = table.Elements<W.TableRow>().ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(rows.Select(row => row.Elements<W.TableCell>().Select(TextOfCell)), Is.EqualTo(new[] { new[] { "Orbit|Mars is red.1", "Ms. Example checks it." }, new[] { "Moons|Two of them.", string.Empty } }), "The blocks of the content stand word for word in their cells.");
+            Assert.That(rows[0].Elements<W.TableCell>().First().Elements<W.Paragraph>().First().ParagraphProperties?.ParagraphStyleId?.Val?.Value, Is.EqualTo(HEADING_1_STYLE_ID), "A heading of the content stays a heading in its cell.");
+            Assert.That(table.ElementsAfter().OfType<W.Paragraph>().Select(paragraph => paragraph.InnerText), Does.Contain("1 Its dust holds iron oxide."), "The footnote of a block in a cell follows the table.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ACellOfTheColumnsOfASectionTakesBlocksOfTheContent()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(NoteColumns: true));
+
+        var outcome = Fill(stream, CONTENT, map => CellsPlan(IndexOf(map, SAMPLE_ENTRY), map.Blocks.Count - 1, 0, [BlocksCell(1, 2), new([], "Checked.")]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var table = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(table.Elements<W.TableRow>().Single().Elements<W.TableCell>().Select(TextOfCell), Is.EqualTo(new[] { "Close to Earth: ä ß € é ø ş ł ж 日本 한.|Phobos|Deimos", "Checked." }));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void ATableWithoutRowsWhichStayKeepsOnlyTheRowsOfTheContent()
     {
         using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true));
@@ -696,20 +734,30 @@ public sealed class WordTemplateFillerRegionsTests
         [],
         rewritten);
 
-    private static WordFillPlan ColumnsPlan(int firstBlock, int lastBlock, params string[][] rows) => new(
-        new Dictionary<string, WordSlotFill>(),
-        new Dictionary<string, WordRegionFill> { ["R1"] = new(firstBlock, lastBlock, [], rows) },
-        [],
-        []);
+    private static WordFillPlan ColumnsPlan(int firstBlock, int lastBlock, params string[][] rows) => CellsPlan(firstBlock, lastBlock, 0, WrittenRows(rows));
 
     /// <summary>
     /// Plans a region which is a table and takes the rows below those which stay.
     /// </summary>
-    private static WordFillPlan TablePlan(int block, int keptRows, params string[][] rows) => new(
+    private static WordFillPlan TablePlan(int block, int keptRows, params string[][] rows) => CellsPlan(block, block, keptRows, WrittenRows(rows));
+
+    /// <summary>
+    /// Plans a region of aligned columns whose cells take blocks of the content as well as Markdown of the AI task.
+    /// </summary>
+    private static WordFillPlan CellsPlan(int firstBlock, int lastBlock, int keptRows, params WordCellFill[][] rows) => new(
         new Dictionary<string, WordSlotFill>(),
-        new Dictionary<string, WordRegionFill> { ["R1"] = new(block, block, [], rows, keptRows) },
+        new Dictionary<string, WordRegionFill> { ["R1"] = new(firstBlock, lastBlock, [], rows, keptRows) },
         [],
         []);
+
+    private static WordCellFill[][] WrittenRows(string[][] rows) => rows.Select(row => row.Select(cell => new WordCellFill([], cell)).ToArray()).ToArray();
+
+    private static WordCellFill BlocksCell(params int[] contentBlocks) => new([..contentBlocks.Select(WordBlockReference.OfContent)], string.Empty);
+
+    /// <summary>
+    /// Returns the texts of the paragraphs of a cell which hold any, separated by "|".
+    /// </summary>
+    private static string TextOfCell(W.TableCell cell) => string.Join('|', cell.Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText).Where(text => text.Length > 0));
 
     private static WordFillPlan SlotPlan(params SlotContent[] slots) => new(
         slots.ToDictionary(slot => slot.Id, slot => new WordSlotFill(string.Empty, null, null, [..slot.ContentBlocks.Select(WordBlockReference.OfContent)])),

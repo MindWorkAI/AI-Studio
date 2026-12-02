@@ -38,7 +38,7 @@ internal static partial class WordTemplateFiller
             return WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS;
 
         var rewritten = filling.Plan.Rewritten;
-        if (PlacesOf(map, filling.Plan, body) is not { } places || places.Any(place => place.ContentBlocks.Any(block => block.Index < 0 || block.Index >= (block.IsRewritten ? rewritten.Count : content.Blocks.Count))))
+        if (PlacesOf(map, filling.Plan, body) is not { } places || places.SelectMany(BlockReferencesOf).Any(block => block.Index < 0 || block.Index >= (block.IsRewritten ? rewritten.Count : content.Blocks.Count)))
             return WordFillOutcome.TEMPLATE_NOT_SUPPORTED;
 
         // A template (.dotx) becomes a document; everything else about it stays:
@@ -52,7 +52,7 @@ internal static partial class WordTemplateFiller
         // else the last aligned columns, whose cells may refer to them as well:
         var footnotesPlace = places.LastOrDefault(place => place.IsRegion && place.Rows is null) ?? places.LastOrDefault(place => place.Rows is null) ?? places.LastOrDefault();
         var converted = places.Select(place => place.Rows is { } rows
-            ? AlignedColumnsOf(place, rows, content, place == footnotesPlace, converter, headingLevels.TopLevel)
+            ? AlignedColumnsOf(place, rows, content, rewritten, place == footnotesPlace, converter, headingLevels.TopLevel)
             : converter.Convert(BlocksOf(place, content, rewritten, place == footnotesPlace), headingLevels.TopLevel, TextWidthOf(place.Blocks[0], body))).ToList();
 
         var replaced = places.SelectMany(place => WordRegions.ElementsOf(place.Blocks)).ToHashSet();
@@ -252,10 +252,10 @@ internal static partial class WordTemplateFiller
     /// Converts the rows of a region of aligned columns into a table, followed by the footnotes of the content when
     /// they go there, and by a paragraph where the table would otherwise end a section or the body, or meet another
     /// table. The rows of a region which is a table go into a copy of it, see WordTableRows; those of the columns of a
-    /// section into a table of their own, see WordAlignedColumns. The Markdown of a cell refers to the footnotes and the
-    /// targets of links of the content, see WordContent.ParseWritten.
+    /// section into a table of their own, see WordAlignedColumns. A cell takes its blocks, then its Markdown, which
+    /// refers to the footnotes and the targets of links of the content, see WordContent.ParseWritten.
     /// </summary>
-    private static List<OpenXmlElement> AlignedColumnsOf(ContentPlace place, IReadOnlyList<IReadOnlyList<string>> rows, WordContent content, bool takesFootnotes, MarkdownWordConverter converter, int topHeadingLevel)
+    private static List<OpenXmlElement> AlignedColumnsOf(ContentPlace place, IReadOnlyList<IReadOnlyList<WordCellFill>> rows, WordContent content, IReadOnlyList<string> rewritten, bool takesFootnotes, MarkdownWordConverter converter, int topHeadingLevel)
     {
         List<OpenXmlElement> elements;
         int textWidth;
@@ -264,7 +264,7 @@ internal static partial class WordTemplateFiller
             var pattern = WordTableRows.PatternOf(template, place.KeptRows)!;
             var widths = WordTableRows.CellWidthsOf(template, pattern);
             var cellStyles = WordTableRows.StylesOf(pattern);
-            var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(content.ParseWritten(cell), topHeadingLevel, widths[index]), cellStyles[index])).ToList()).ToList();
+            var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(BlocksOf(cell, content, rewritten), topHeadingLevel, widths[index]), cellStyles[index])).ToList()).ToList();
             elements = WordTableRows.TableOf(template, place.KeptRows, cells) is { } table ? [table] : [];
 
             // The text after the table runs at least as wide as the table:
@@ -274,7 +274,7 @@ internal static partial class WordTemplateFiller
         {
             var columns = WordTextArea.ColumnsOf(place.Section!);
             var styles = WordAlignedColumns.StylesOf(place.Blocks, columns.Count);
-            var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(content.ParseWritten(cell), topHeadingLevel, columns[index].Width), styles[index])).ToList()).ToList();
+            var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(BlocksOf(cell, content, rewritten), topHeadingLevel, columns[index].Width), styles[index])).ToList()).ToList();
             elements = cells.Count > 0 ? [WordAlignedColumns.TableOf(cells, columns)] : [];
 
             // The section runs in a single column once the columns became a table:
@@ -329,12 +329,31 @@ internal static partial class WordTemplateFiller
     /// </summary>
     private static List<Markdig.Syntax.Block> BlocksOf(ContentPlace place, WordContent content, IReadOnlyList<string> rewritten, bool takesFootnotes)
     {
-        var blocks = place.ContentBlocks.SelectMany(block => block.IsRewritten ? content.ParseWritten(rewritten[block.Index]) : [content.Blocks[block.Index]]).ToList();
+        var blocks = BlocksOf(place.ContentBlocks, content, rewritten);
         if (takesFootnotes && content.Footnotes is { } footnotes)
             blocks.Add(footnotes);
 
         return blocks;
     }
+
+    /// <summary>
+    /// Returns the Markdown blocks which go into a cell of aligned columns: its blocks, then the Markdown the AI task wrote for it.
+    /// </summary>
+    private static List<Markdig.Syntax.Block> BlocksOf(WordCellFill cell, WordContent content, IReadOnlyList<string> rewritten)
+    {
+        var blocks = BlocksOf(cell.Blocks, content, rewritten);
+        if (cell.Markdown.Length > 0)
+            blocks.AddRange(content.ParseWritten(cell.Markdown));
+
+        return blocks;
+    }
+
+    private static List<Markdig.Syntax.Block> BlocksOf(IReadOnlyList<WordBlockReference> references, WordContent content, IReadOnlyList<string> rewritten) => references.SelectMany(block => block.IsRewritten ? content.ParseWritten(rewritten[block.Index]) : [content.Blocks[block.Index]]).ToList();
+
+    /// <summary>
+    /// Returns the blocks of the content and those written anew which go into a place, also into the cells of its rows.
+    /// </summary>
+    private static IEnumerable<WordBlockReference> BlockReferencesOf(ContentPlace place) => place.ContentBlocks.Concat(place.Rows?.SelectMany(row => row.SelectMany(cell => cell.Blocks)) ?? []);
 
     /// <summary>
     /// A place of a template which takes blocks of the content: a region, or a slot which takes the content itself.
@@ -343,8 +362,8 @@ internal static partial class WordTemplateFiller
     /// <param name="ContentBlocks">The blocks of the content or those written anew which go there.</param>
     /// <param name="IsRegion">Whether the place is a region of the body.</param>
     /// <param name="Also">What else changes once the content is there, e.g., a content control stops showing its placeholder; null for nothing.</param>
-    /// <param name="Rows">The rows of a region of aligned columns, with a cell of Markdown for each column; null for a place which takes blocks.</param>
+    /// <param name="Rows">The rows of a region of aligned columns, with a cell for each column; null for a place which takes blocks.</param>
     /// <param name="Section">The section which holds a region of aligned columns; null for any other place.</param>
     /// <param name="KeptRows">How many rows at the top of the table of a region stay as they are; 0 for any other place.</param>
-    private sealed record ContentPlace(IReadOnlyList<OpenXmlElement> Blocks, IReadOnlyList<WordBlockReference> ContentBlocks, bool IsRegion, Action? Also, IReadOnlyList<IReadOnlyList<string>>? Rows = null, W.SectionProperties? Section = null, int KeptRows = 0);
+    private sealed record ContentPlace(IReadOnlyList<OpenXmlElement> Blocks, IReadOnlyList<WordBlockReference> ContentBlocks, bool IsRegion, Action? Also, IReadOnlyList<IReadOnlyList<WordCellFill>>? Rows = null, W.SectionProperties? Section = null, int KeptRows = 0);
 }
