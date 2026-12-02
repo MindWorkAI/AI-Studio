@@ -231,6 +231,9 @@ Rules which are easy to break:
   value, e.g., as a text box in the header right above a frame in the body. `WordOutlineGeometry` finds the
   label above or left of a slot on the same pages, line by line for frames of several lines. A slot whose
   position follows a paragraph has no known position. Within a line, the text since the value before a slot labels it.
+  The labels of columns come from a line of labels in a header which gives each column one label at most: headers
+  of minutes, for example, also hold a line of labels of the fields of the meeting, several above one column, which
+  often ends nearer to the text than the labels of the columns.
 - **Hidden text stays out of the outline,** because instructions to a model hide there, and so does every
   field instruction but the kind of the field and its name. The texts of the outline still come from the
   template, so they pass the prompt injection filter before a model reads them.

@@ -25,7 +25,10 @@ namespace AIStudio.Tests.Tools.Word;
 /// text boxes in the header of the following pages above its columns. With NoteColumns, the table is wider than the
 /// first column of its section.</param>
 /// <param name="RowsTableHeader">Whether that table starts with a row which names its columns and which Word repeats on every page.</param>
-internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false, bool RowsTable = false, bool RowsTableHeader = false)
+/// <param name="FieldLabelRow">Whether the header of the following pages holds further labels besides those of the columns,
+/// as headers of minutes do: a line of small labels, several above the first column and one above the second, which ends
+/// nearer to the text than the labels of the columns, and a lone label below them above the second column.</param>
+internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false, bool RowsTable = false, bool RowsTableHeader = false, bool FieldLabelRow = false)
 {
     /// <summary>
     /// A template which holds everything at once, but sample entries as paragraphs rather than in a table.

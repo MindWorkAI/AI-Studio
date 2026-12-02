@@ -60,9 +60,10 @@ internal sealed partial class WordTemplateOutlineReader
     private const int MAX_TABLE_ROWS = 6;
 
     /// <summary>
-    /// How much of the text of a cell the outline shows at most.
+    /// How much of the text of a cell the outline shows at most: enough for a sample of a sentence or two, from which
+    /// a model tells what a column takes.
     /// </summary>
-    private const int MAX_TABLE_CELL_LENGTH = 40;
+    private const int MAX_TABLE_CELL_LENGTH = 120;
 
     /// <summary>
     /// How many paragraphs a bookmark around whole paragraphs may cover.
@@ -310,4 +311,12 @@ internal sealed partial class WordTemplateOutlineReader
     /// The headers or the footers which the sections show so far, by the pages which show them.
     /// </summary>
     private sealed record PartsOfKind(string Kind, Dictionary<string, OpenXmlPart> Parts);
+
+    /// <summary>
+    /// The labels of a line in a header or footer, by the columns of a section or a table they stand above.
+    /// </summary>
+    /// <param name="Labels">The label above each column; null for a column without one.</param>
+    /// <param name="LabeledColumns">How many columns have a label.</param>
+    /// <param name="Bottom">Where the lowest label of the line ends, from the top edge of the page.</param>
+    private sealed record ColumnLabelLine(IReadOnlyList<WordOutlineLabel?> Labels, int LabeledColumns, int Bottom);
 }

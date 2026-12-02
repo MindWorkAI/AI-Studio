@@ -92,6 +92,24 @@ internal static class TestWordFormTemplate
     public const string ENTRY_COLUMN_LABEL = "Entry";
     public const string NOTE_COLUMN_LABEL = "Notes";
 
+    public const string MEETING_LABEL = "Meeting";
+    public const string UNIT_LABEL = "Unit";
+    public const string PAGE_LABEL = "Page";
+    public const string ATTACHMENT_LABEL = "Attachments";
+
+    /// <summary>
+    /// Where the line of further labels in the header of the following pages lies, in twentieths of a point: below
+    /// the labels of the columns, and ending nearer to the top of the text than they do.
+    /// </summary>
+    public const int FIELD_LABEL_TOP = 1250;
+    public const int FIELD_LABEL_WIDTH = 880;
+    public const int FIELD_LABEL_HEIGHT = 200;
+
+    /// <summary>
+    /// Where the lone label above the second column lies, below the other labels, within the upper half of the page.
+    /// </summary>
+    public const int LONE_LABEL_TOP = 2500;
+
     public const string ROW_STYLE_ID = "Zeilentext";
     public const string ROW_STYLE = "Row text";
     public const string MORE_ROWS = "…";
@@ -304,6 +322,13 @@ internal static class TestWordFormTemplate
             yield return new W.Paragraph(
                 new W.Run(TextBoxOf(12, "Entry label", LEFT_MARGIN, 900, ENTRY_COLUMN_WIDTH, 300, false, Paragraph(null, Run(ENTRY_COLUMN_LABEL)))),
                 new W.Run(TextBoxOf(13, "Note label", LEFT_MARGIN + ENTRY_COLUMN_WIDTH + COLUMN_SPACE, 900, NOTE_COLUMN_WIDTH, 300, false, Paragraph(null, Run(NOTE_COLUMN_LABEL)))));
+
+        if (options.FieldLabelRow)
+            yield return new W.Paragraph(
+                new W.Run(TextBoxOf(14, "Meeting label", LEFT_MARGIN, FIELD_LABEL_TOP, FIELD_LABEL_WIDTH, FIELD_LABEL_HEIGHT, false, Paragraph(null, Run(MEETING_LABEL)))),
+                new W.Run(TextBoxOf(15, "Unit label", LEFT_MARGIN + 2 * FIELD_LABEL_WIDTH, FIELD_LABEL_TOP, FIELD_LABEL_WIDTH, FIELD_LABEL_HEIGHT, false, Paragraph(null, Run(UNIT_LABEL)))),
+                new W.Run(TextBoxOf(16, "Page label", LEFT_MARGIN + ENTRY_COLUMN_WIDTH + COLUMN_SPACE, FIELD_LABEL_TOP, FIELD_LABEL_WIDTH, FIELD_LABEL_HEIGHT, false, Paragraph(null, Run(PAGE_LABEL)))),
+                new W.Run(TextBoxOf(17, "Attachment label", LEFT_MARGIN + ENTRY_COLUMN_WIDTH + COLUMN_SPACE, LONE_LABEL_TOP, FIELD_LABEL_WIDTH, FIELD_LABEL_HEIGHT, false, Paragraph(null, Run(ATTACHMENT_LABEL)))));
     }
 
     private static IEnumerable<OpenXmlElement> LegacyFormFields()

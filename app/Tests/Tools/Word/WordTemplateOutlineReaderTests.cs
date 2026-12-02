@@ -204,6 +204,32 @@ public sealed class WordTemplateOutlineReaderTests
     }
 
     [Test]
+    public void FurtherLabelsInTheHeaderLeaveTheLabelsOfTheColumns()
+    {
+        var outline = Read(new TestWordFormTemplateOptions(NoteColumns: true, RowsTable: true, FieldLabelRow: true)).Outline;
+        var table = outline.Blocks.Single(candidate => candidate.Kind is WordBlockKind.TABLE).Table!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table.ColumnLabels, Is.EqualTo(new[] { ENTRY_COLUMN_LABEL, NOTE_COLUMN_LABEL }), "A line with several labels above one column labels no column, although it ends nearer to the text.");
+            Assert.That(outline.Sections[1].ColumnLabels, Is.EqualTo(new[] { ENTRY_COLUMN_LABEL, NOTE_COLUMN_LABEL }), "A lone label lower down labels fewer columns than the line of the labels of the columns.");
+        }
+    }
+
+    [Test]
+    public void ATableShowsSamplesOfSeveralSentences()
+    {
+        const string SAMPLE = "Topic of the meeting: the team reviewed the plan and agreed on the next steps for the rollout.";
+        var outline = ReadChanged(new TestWordFormTemplateOptions(RowsTable: true), document =>
+        {
+            var cell = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single().Elements<W.TableRow>().First().Elements<W.TableCell>().First();
+            cell.Descendants<W.Text>().First().Text = SAMPLE;
+        }).Outline;
+
+        var table = outline.Blocks.Single(candidate => candidate.Kind is WordBlockKind.TABLE).Table!;
+        Assert.That(table.Rows[0][0], Is.EqualTo(SAMPLE), "A model tells what a column takes from whole samples, not from their first words.");
+    }
+
+    [Test]
     public void ATableListsItsFirstRowsAndTellsWhichOnesAreUniform()
     {
         var outline = ReadChanged(new TestWordFormTemplateOptions(RowsTable: true), document =>

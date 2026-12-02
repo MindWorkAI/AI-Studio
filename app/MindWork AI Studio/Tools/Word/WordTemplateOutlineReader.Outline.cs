@@ -339,9 +339,15 @@ internal sealed partial class WordTemplateOutlineReader
     private static bool IsHeaderRow(W.TableRow row) => row.TableRowProperties?.GetFirstChild<W.TableHeader>() is { } header && header.Val?.Value != W.OnOffOnlyValues.Off;
 
     /// <summary>
-    /// Returns the labels of the columns of a section or a table, from the headers the pages of the section show: for
-    /// each column, the label above the text and within the column which ends nearest to the text.
+    /// Returns the labels of the columns of a section or a table, from the headers the pages of the section show.
     /// </summary>
+    /// <remarks>
+    /// Labels of columns stand side by side in a line above them, one above each column. The headers of minutes, for
+    /// example, also label the fields of the meeting there, in a line of small labels which often ends nearer to the
+    /// text, with several of them above one column. So only a line which gives no column more than one label counts,
+    /// within the upper half of the page: the one which labels the most columns, and of those the lowest, which lies
+    /// nearest to the columns.
+    /// </remarks>
     /// <returns>The label of each column, empty for a column without one; null when no column has a label.</returns>
     private List<string>? ColumnLabelsOf(int section, WordTextArea area, IReadOnlyList<WordColumn> columns)
     {
@@ -349,16 +355,75 @@ internal sealed partial class WordTemplateOutlineReader
             return null;
 
         var shownParts = parts.Select(part => part.Uri.ToString()).ToHashSet(StringComparer.Ordinal);
-        var candidates = this.labels.Where(label => shownParts.Contains(label.Part) && label.Box.Top < area.Top + area.ColumnHeight / 2).ToList();
-        var columnLabels = columns
-            .Select(column => candidates
-                .Where(label => label.Box.Left + label.Box.Width / 2 >= column.Left && label.Box.Left + label.Box.Width / 2 <= column.Left + column.Width)
-                .OrderBy(label => Math.Abs(area.Top - label.Box.Bottom))
-                .Select(label => WordOutlineText.Shorten(label.Text, MAX_LABEL_LENGTH))
-                .FirstOrDefault() ?? string.Empty)
-            .ToList();
+        ColumnLabelLine? best = null;
+        foreach (var partLabels in this.labels.Where(label => shownParts.Contains(label.Part) && label.Box.Top < area.Top + area.ColumnHeight / 2).GroupBy(label => label.Part, StringComparer.Ordinal))
+        {
+            foreach (var line in LinesOf(partLabels))
+            {
+                if (ColumnLabelLineOf(line, columns) is not { } candidate)
+                    continue;
 
-        return columnLabels.Any(label => label.Length > 0) ? columnLabels : null;
+                if (best is null || candidate.LabeledColumns > best.LabeledColumns || candidate.LabeledColumns == best.LabeledColumns && candidate.Bottom > best.Bottom)
+                    best = candidate;
+            }
+        }
+
+        return best?.Labels.Select(label => label is null ? string.Empty : WordOutlineText.Shorten(label.Text, MAX_LABEL_LENGTH) ?? string.Empty).ToList();
+    }
+
+    /// <summary>
+    /// Groups labels into the lines they form: a label belongs to the line of the topmost label not yet grouped when its
+    /// middle lies between the top and the bottom of that one.
+    /// </summary>
+    private static List<List<WordOutlineLabel>> LinesOf(IEnumerable<WordOutlineLabel> labels)
+    {
+        var lines = new List<List<WordOutlineLabel>>();
+        var rest = labels.OrderBy(label => label.Box.Top).ToList();
+        while (rest.Count > 0)
+        {
+            var first = rest[0];
+            var line = rest.Where(label => label.Box.Top + label.Box.Height / 2 >= first.Box.Top && label.Box.Top + label.Box.Height / 2 <= first.Box.Bottom).ToList();
+            line.Remove(first);
+            line.Insert(0, first);
+            lines.Add(line);
+            rest.RemoveAll(line.Contains);
+        }
+
+        return lines;
+    }
+
+    /// <summary>
+    /// Returns which label of a line stands above each column; null when the line gives a column several labels, or none at all.
+    /// </summary>
+    /// <remarks>
+    /// A label stands above the column which holds its middle; a label above none of them, e.g., in the margin, does not count.
+    /// </remarks>
+    private static ColumnLabelLine? ColumnLabelLineOf(IReadOnlyList<WordOutlineLabel> line, IReadOnlyList<WordColumn> columns)
+    {
+        var labels = new WordOutlineLabel?[columns.Count];
+        var labeledColumns = 0;
+        foreach (var label in line)
+        {
+            var middle = label.Box.Left + label.Box.Width / 2;
+            var index = -1;
+            for (var candidate = 0; candidate < columns.Count; candidate++)
+                if (middle >= columns[candidate].Left && middle <= columns[candidate].Left + columns[candidate].Width)
+                {
+                    index = candidate;
+                    break;
+                }
+
+            if (index < 0)
+                continue;
+
+            if (labels[index] is not null)
+                return null;
+
+            labels[index] = label;
+            labeledColumns++;
+        }
+
+        return labeledColumns is 0 ? null : new ColumnLabelLine(labels, labeledColumns, line.Max(label => label.Box.Bottom));
     }
 
     private string? TableStyleNameOf(W.Table table)
