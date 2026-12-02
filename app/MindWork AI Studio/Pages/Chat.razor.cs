@@ -41,7 +41,7 @@ public partial class Chat : MSGComponentBase
     private double splitterPosition = 30;
     private bool skipRenderAfterSplitterChange;
     private readonly ChatComposerState composerState = new();
-
+    
     /// <summary>
     /// Whether the chat component may show the chat which was open when the user left this page.
     /// </summary>

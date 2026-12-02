@@ -215,11 +215,12 @@ public partial class ChatComponent : MSGComponentBase
     private IDisposable? locationChangingRegistration;
 
     /// <summary>
-    /// The new chat which was stored with the message the user started in it, when the user left the chat page.
+    /// The new chat which was stored last with the message the user started in it, see PreserveNewChatDraftAsync.
     /// </summary>
     /// <remarks>
-    /// The chat never became the open one of this component, see OnLocationChangingAsync, but it is
-    /// what the user left. So it is the one returning to the page may show again.
+    /// Leaving the chat page stores such a chat without making it the open one of this component, see
+    /// OnLocationChangingAsync, which clears this field first. The chat is what the user left, so it is
+    /// the one returning to the page may show again.
     /// </remarks>
     private ChatThread? chatPreservedOnLeaving;
 
@@ -1475,21 +1476,20 @@ public partial class ChatComponent : MSGComponentBase
     /// Leaving twice in a row, e.g., with two quick clicks, therefore stores it only once.
     /// </remarks>
     /// <param name="hadNoThread">Whether the chat being left had no thread, so its message is in the composer only.</param>
-    /// <returns>The chat which was stored, or <c>null</c> when nothing needed to be stored.</returns>
-    private async Task<ChatThread?> PreserveNewChatDraftAsync(bool hadNoThread)
+    private async Task PreserveNewChatDraftAsync(bool hadNoThread)
     {
         // Whatever happens below, the new chat is left now:
         var unstoredChatBeingLeft = this.unstoredChat;
         this.unstoredChat = null;
 
         if (this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is not WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
-            return null;
+            return;
 
         ChatThread chat;
         if (hadNoThread)
         {
             if (!this.ComposerState.HasVisibleUserDraft)
-                return null;
+                return;
 
             //
             // The message moves out of the composer before anything below waits, so that leaving a
@@ -1506,22 +1506,21 @@ public partial class ChatComponent : MSGComponentBase
         {
             // Deleting the workspace took the chat along. Storing it would bring the workspace back, as an unnamed one:
             if (!WorkspaceBehaviour.IsWorkspaceExisting(unstoredChatBeingLeft.WorkspaceId))
-                return null;
+                return;
 
             chat = unstoredChatBeingLeft;
         }
         else
-            return null;
+            return;
 
         try
         {
             await this.StoreAndListChatAsync(chat);
-            return chat;
+            this.chatPreservedOnLeaving = chat;
         }
         catch (Exception e)
         {
             this.Logger.LogError(e, $"The new chat '{chat.ChatId}' could not be stored with the message the user started in it.");
-            return null;
         }
     }
 
@@ -1558,9 +1557,9 @@ public partial class ChatComponent : MSGComponentBase
         if (string.Equals(this.NavigationManager.ToAbsoluteUri(context.TargetLocation).AbsolutePath, Routes.CHAT, StringComparison.OrdinalIgnoreCase))
             return;
 
-        // Returning to the chat page may show this chat again, see RememberLastOpenChat:
-        if (await this.PreserveNewChatDraftAsync(this.ChatThread is null) is { } preservedChat)
-            this.chatPreservedOnLeaving = preservedChat;
+        // Only the chat stored now is the one being left, see RememberLastOpenChat:
+        this.chatPreservedOnLeaving = null;
+        await this.PreserveNewChatDraftAsync(this.ChatThread is null);
     }
 
     /// <summary>Creates and stores a stable draft immediately after media import confirmation.</summary>
