@@ -54,6 +54,17 @@ internal sealed partial class WordTemplateOutlineReader
     private const int MAX_FORM_TABLE_COLUMNS = 4;
 
     /// <summary>
+    /// How many rows of a table the outline shows at most: enough to tell a header from samples and a row which
+    /// hints at further ones.
+    /// </summary>
+    private const int MAX_TABLE_ROWS = 6;
+
+    /// <summary>
+    /// How much of the text of a cell the outline shows at most.
+    /// </summary>
+    private const int MAX_TABLE_CELL_LENGTH = 40;
+
+    /// <summary>
     /// How many paragraphs a bookmark around whole paragraphs may cover.
     /// </summary>
     private const int MAX_BOOKMARK_PARAGRAPHS = 20;

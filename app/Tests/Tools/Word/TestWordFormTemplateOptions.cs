@@ -20,10 +20,15 @@ namespace AIStudio.Tests.Tools.Word;
 /// <param name="HiddenText">Whether the subject line and a label in the header hide an instruction from the reader.</param>
 /// <param name="NoteColumns">Whether the last section runs in two columns of different widths, the second one after a column
 /// break, and text boxes in the header of the following pages label both columns.</param>
-internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false)
+/// <param name="RowsTable">Whether a table without borders holds the sample entries of the last section instead of
+/// paragraphs: two rows of an entry with a note beside it, of a fixed height, and a row which hints at further ones, with
+/// text boxes in the header of the following pages above its columns. With NoteColumns, the table is wider than the
+/// first column of its section.</param>
+/// <param name="RowsTableHeader">Whether that table starts with a row which names its columns and which Word repeats on every page.</param>
+internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false, bool RowsTable = false, bool RowsTableHeader = false)
 {
     /// <summary>
-    /// A template which holds everything at once.
+    /// A template which holds everything at once, but sample entries as paragraphs rather than in a table.
     /// </summary>
     public static readonly TestWordFormTemplateOptions ALL = new(true, true, true, true, true, true, true, true, true, true);
 }

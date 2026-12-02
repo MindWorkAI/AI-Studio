@@ -13,10 +13,11 @@ namespace AIStudio.Tests.Tools.Word;
 [TestFixture]
 public sealed class WordTemplateOutlineReaderTests
 {
-    [Test]
-    public void TheTestTemplateIsValid()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TheTestTemplateIsValid(bool withRowsTable)
     {
-        using var stream = Create(TestWordFormTemplateOptions.ALL);
+        using var stream = Create(TestWordFormTemplateOptions.ALL with { RowsTable = withRowsTable, RowsTableHeader = withRowsTable });
         using var document = WordprocessingDocument.Open(stream, false);
         var errors = new OpenXmlValidator(FileFormatVersions.Office2019).Validate(document).Select(error => $"{error.Part?.Uri} {error.Path?.XPath}: {error.Description}");
         Assert.That(errors, Is.Empty);
@@ -144,7 +145,92 @@ public sealed class WordTemplateOutlineReaderTests
             Assert.That(cells[0].Sample, Is.Null, "An empty cell waits for its value.");
             Assert.That(cells[1].Labels, Is.EqualTo(new[] { OWNER_LABEL }));
             Assert.That(cells[1].Sample, Is.EqualTo(SAMPLE_OWNER));
-            Assert.That(cells[0].Location, Is.EqualTo("body, first page, table"));
+            Assert.That(cells[0].Location, Is.EqualTo("body, first page, table, row 1"));
+            Assert.That(cells[1].Location, Is.EqualTo("body, first page, table, row 2"), "A cell names its row, so that a model sees which row of the table holds it.");
+        }
+    }
+
+    [Test]
+    public void ATableShowsItsRowsColumnsAndLabels()
+    {
+        var outline = Read(new TestWordFormTemplateOptions(RowsTable: true, RowsTableHeader: true)).Outline;
+        var block = outline.Blocks.Single(candidate => candidate.Kind is WordBlockKind.TABLE);
+        var table = block.Table!;
+        string[][] rows =
+        [
+            [ENTRY_COLUMN_LABEL, NOTE_COLUMN_LABEL],
+            [$"{SAMPLE_ENTRY} 1", $"{SAMPLE_NOTE} 1"],
+            [$"{SAMPLE_ENTRY} 2", $"{SAMPLE_NOTE} 2"],
+            [MORE_ROWS, MORE_ROWS],
+        ];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(block.Preview, Is.Null, "The rows show the text of a table.");
+            Assert.That(table.ColumnWidths, Is.EqualTo(new[] { ENTRY_CELL_WIDTH, NOTE_CELL_WIDTH }));
+            Assert.That(table.ColumnLabels, Is.EqualTo(new[] { ENTRY_COLUMN_LABEL, NOTE_COLUMN_LABEL }), "Text boxes of the header above each column label it, also in a section of one column.");
+            Assert.That(table.Rows, Is.EqualTo(rows));
+            Assert.That(table.RowCount, Is.EqualTo(SAMPLE_ROWS + 2));
+            Assert.That(table.HeaderRows, Is.EqualTo(1));
+            Assert.That(table.UniformRows, Has.Count.EqualTo(SAMPLE_ROWS + 2).And.All.True);
+            Assert.That(outline.Sections[1].ColumnLabels, Is.Null, "The section runs in one column.");
+            Assert.That(outline.Blocks.Where(candidate => candidate.Kind is not WordBlockKind.TABLE).Select(candidate => candidate.Table), Has.All.Null);
+        }
+    }
+
+    [Test]
+    public void TheOutlineOfATableLeavesOutWhatOnlyAIStudioNeeds()
+    {
+        var json = WordTemplateOutlineJson.Write(Read(new TestWordFormTemplateOptions(RowsTable: true)).Outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json, Does.Contain("\"rows\":[[").And.Contain("\"row_count\":3"));
+            Assert.That(json, Does.Not.Contain("uniform"));
+            Assert.That(json, Does.Not.Contain("header_rows"), "A table without a header row of Word leaves the count out.");
+        }
+    }
+
+    [Test]
+    public void ATableInColumnsKeepsTheLabelsOfBoth()
+    {
+        var outline = Read(new TestWordFormTemplateOptions(NoteColumns: true, RowsTable: true)).Outline;
+        var table = outline.Blocks.Single(candidate => candidate.Kind is WordBlockKind.TABLE).Table!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table.ColumnLabels, Is.EqualTo(new[] { ENTRY_COLUMN_LABEL, NOTE_COLUMN_LABEL }));
+            Assert.That(outline.Sections[1].ColumnLabels, Is.EqualTo(new[] { ENTRY_COLUMN_LABEL, NOTE_COLUMN_LABEL }));
+            Assert.That(table.ColumnWidths.Sum(), Is.GreaterThan(outline.Sections[1].ColumnWidths.Max()));
+        }
+    }
+
+    [Test]
+    public void ATableListsItsFirstRowsAndTellsWhichOnesAreUniform()
+    {
+        var outline = ReadChanged(new TestWordFormTemplateOptions(RowsTable: true), document =>
+        {
+            var changedTable = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single();
+            var sample = changedTable.Elements<W.TableRow>().First();
+            for (var number = 0; number < 5; number++)
+                changedTable.Append(sample.CloneNode(true));
+
+            var merged = (W.TableRow)sample.CloneNode(true);
+            merged.Elements<W.TableCell>().Last().Remove();
+            merged.Elements<W.TableCell>().Single().TableCellProperties!.Append(new W.GridSpan { Val = 2 });
+            changedTable.Append(merged);
+
+            var shifted = (W.TableRow)sample.CloneNode(true);
+            shifted.TableRowProperties!.InsertAt(new W.GridBefore { Val = 1 }, 0);
+            changedTable.Append(shifted);
+        }).Outline;
+
+        var table = outline.Blocks.Single(candidate => candidate.Kind is WordBlockKind.TABLE).Table!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table.Rows, Has.Count.EqualTo(6), "The outline shows the first rows only.");
+            Assert.That(table.RowCount, Is.EqualTo(SAMPLE_ROWS + 1 + 5 + 2));
+            Assert.That(table.UniformRows.Take(SAMPLE_ROWS + 1 + 5), Has.All.True);
+            Assert.That(table.UniformRows[^2], Is.False, "A cell across two columns makes a row no pattern.");
+            Assert.That(table.UniformRows[^1], Is.False, "A row which leaves out a column of the grid is no pattern either.");
         }
     }
 
@@ -264,6 +350,20 @@ public sealed class WordTemplateOutlineReaderTests
         using var stream = Create(options);
         using var document = WordprocessingDocument.Open(stream, false);
         return WordTemplateOutlineReader.Read(document);
+    }
+
+    /// <summary>
+    /// Reads the outline of a test template which a test changed first.
+    /// </summary>
+    private static WordTemplateReading ReadChanged(TestWordFormTemplateOptions options, Action<WordprocessingDocument> change)
+    {
+        using var stream = Create(options);
+        using (var document = WordprocessingDocument.Open(stream, true))
+            change(document);
+
+        stream.Position = 0;
+        using var changed = WordprocessingDocument.Open(stream, false);
+        return WordTemplateOutlineReader.Read(changed);
     }
 
     private static WordOutlineSlot SlotNamed(IEnumerable<WordOutlineSlot> slots, string name) => slots.Single(slot => slot.Name == name);

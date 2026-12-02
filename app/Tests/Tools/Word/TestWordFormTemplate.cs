@@ -92,6 +92,27 @@ internal static class TestWordFormTemplate
     public const string ENTRY_COLUMN_LABEL = "Entry";
     public const string NOTE_COLUMN_LABEL = "Notes";
 
+    public const string ROW_STYLE_ID = "Zeilentext";
+    public const string ROW_STYLE = "Row text";
+    public const string MORE_ROWS = "…";
+
+    /// <summary>
+    /// The number of rows of samples in the table of rows, besides the one which hints at further ones.
+    /// </summary>
+    public const int SAMPLE_ROWS = 2;
+
+    /// <summary>
+    /// The height of the rows of samples, in twentieths of a point, which Word keeps exactly.
+    /// </summary>
+    public const int ROW_HEIGHT = 400;
+
+    /// <summary>
+    /// The widths of the columns of the table of rows, in twentieths of a point: together as wide as the text, and
+    /// so wider than the first column when the section runs in columns.
+    /// </summary>
+    public const int ENTRY_CELL_WIDTH = ENTRY_COLUMN_WIDTH + COLUMN_SPACE;
+    public const int NOTE_CELL_WIDTH = NOTE_COLUMN_WIDTH;
+
     public const string FIRST_HEADER_TEXT = "Header of the first page";
     public const string HEADER_TEXT = "Header of the following pages";
 
@@ -175,6 +196,14 @@ internal static class TestWordFormTemplate
                     StyleName = new W.StyleName { Val = "Value frame" },
                     BasedOn = new W.BasedOn { Val = NORMAL_STYLE_ID },
                     StyleParagraphProperties = new W.StyleParagraphProperties { FrameProperties = FrameOf(VALUE_FRAME_LEFT, VALUE_FRAME_TOP, VALUE_FRAME_WIDTH, FRAME_HEIGHT) },
+                },
+                new W.Style
+                {
+                    Type = W.StyleValues.Paragraph,
+                    StyleId = ROW_STYLE_ID,
+                    CustomStyle = true,
+                    StyleName = new W.StyleName { Val = ROW_STYLE },
+                    BasedOn = new W.BasedOn { Val = NORMAL_STYLE_ID },
                 });
 
             var firstHeaderPart = mainPart.AddNewPart<HeaderPart>();
@@ -223,11 +252,17 @@ internal static class TestWordFormTemplate
                     new W.TitlePage())),
                 Run(SAMPLE_TEXT)));
 
-            body.Append(Paragraph(null, Run(SAMPLE_ENTRY)));
-            if (options.NoteColumns)
-                body.Append(new W.Paragraph(new W.Run(new W.Break { Type = W.BreakValues.Column })));
+            if (options.RowsTable)
+                body.Append(RowsTable(options.RowsTableHeader), new W.Paragraph());
+            else
+            {
+                body.Append(Paragraph(null, Run(SAMPLE_ENTRY)));
+                if (options.NoteColumns)
+                    body.Append(new W.Paragraph(new W.Run(new W.Break { Type = W.BreakValues.Column })));
 
-            body.Append(Paragraph(null, Run(SAMPLE_NOTE)));
+                body.Append(Paragraph(null, Run(SAMPLE_NOTE)));
+            }
+
             var lastSection = new W.SectionProperties(TestWordTemplate.PageSize(), PageMargin());
             if (options.NoteColumns)
                 lastSection.Append(new W.Columns(
@@ -265,7 +300,7 @@ internal static class TestWordFormTemplate
         else
             yield return Paragraph(null, Run(HEADER_TEXT));
 
-        if (options.NoteColumns)
+        if (options.NoteColumns || options.RowsTable)
             yield return new W.Paragraph(
                 new W.Run(TextBoxOf(12, "Entry label", LEFT_MARGIN, 900, ENTRY_COLUMN_WIDTH, 300, false, Paragraph(null, Run(ENTRY_COLUMN_LABEL)))),
                 new W.Run(TextBoxOf(13, "Note label", LEFT_MARGIN + ENTRY_COLUMN_WIDTH + COLUMN_SPACE, 900, NOTE_COLUMN_WIDTH, 300, false, Paragraph(null, Run(NOTE_COLUMN_LABEL)))));
@@ -306,6 +341,44 @@ internal static class TestWordFormTemplate
         new W.TableGrid(new W.GridColumn { Width = "2500" }, new W.GridColumn { Width = "6855" }),
         new W.TableRow(Cell(PROJECT_LABEL), Cell(null)),
         new W.TableRow(Cell(OWNER_LABEL), Cell(SAMPLE_OWNER)));
+
+    /// <summary>
+    /// A table without borders whose rows show samples of entries with notes beside them, and a row which hints at
+    /// further ones, optionally below a row which names its columns.
+    /// </summary>
+    private static W.Table RowsTable(bool withHeader)
+    {
+        var table = new W.Table(
+            new W.TableProperties(
+                new W.TableWidth { Width = WordNumbers.Write(ENTRY_CELL_WIDTH + NOTE_CELL_WIDTH), Type = W.TableWidthUnitValues.Dxa },
+                new W.TableBorders(
+                    new W.TopBorder { Val = W.BorderValues.None },
+                    new W.LeftBorder { Val = W.BorderValues.None },
+                    new W.BottomBorder { Val = W.BorderValues.None },
+                    new W.RightBorder { Val = W.BorderValues.None },
+                    new W.InsideHorizontalBorder { Val = W.BorderValues.None },
+                    new W.InsideVerticalBorder { Val = W.BorderValues.None }),
+                new W.TableLayout { Type = W.TableLayoutValues.Fixed }),
+            new W.TableGrid(new W.GridColumn { Width = WordNumbers.Write(ENTRY_CELL_WIDTH) }, new W.GridColumn { Width = WordNumbers.Write(NOTE_CELL_WIDTH) }));
+
+        if (withHeader)
+            table.Append(new W.TableRow(new W.TableRowProperties(new W.TableHeader()), RowCell(ENTRY_COLUMN_LABEL, ENTRY_CELL_WIDTH), RowCell(NOTE_COLUMN_LABEL, NOTE_CELL_WIDTH)));
+
+        for (var number = 1; number <= SAMPLE_ROWS; number++)
+            table.Append(SampleRow($"{SAMPLE_ENTRY} {number}", $"{SAMPLE_NOTE} {number}"));
+
+        table.Append(SampleRow(MORE_ROWS, MORE_ROWS));
+        return table;
+    }
+
+    private static W.TableRow SampleRow(string entry, string note) => new(
+        new W.TableRowProperties(new W.TableRowHeight { Val = ROW_HEIGHT, HeightType = W.HeightRuleValues.Exact }),
+        RowCell(entry, ENTRY_CELL_WIDTH),
+        RowCell(note, NOTE_CELL_WIDTH));
+
+    private static W.TableCell RowCell(string text, int width) => new(
+        new W.TableCellProperties(new W.TableCellWidth { Width = WordNumbers.Write(width), Type = W.TableWidthUnitValues.Dxa }),
+        Paragraph(ROW_STYLE_ID, Run(text)));
 
     private static IEnumerable<OpenXmlElement> ContentControls()
     {

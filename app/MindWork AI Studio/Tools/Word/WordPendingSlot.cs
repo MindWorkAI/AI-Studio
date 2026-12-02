@@ -45,6 +45,11 @@ internal sealed class WordPendingSlot
     public string? InlineLabel { get; init; }
 
     /// <summary>
+    /// The number of the row of a cell, starting with 1; null for a slot which is no cell.
+    /// </summary>
+    public int? TableRow { get; init; }
+
+    /// <summary>
     /// Ties occurrences of the same value together, e.g., fields of the same document property; null for a slot of its own.
     /// </summary>
     public string? GroupKey { get; init; }

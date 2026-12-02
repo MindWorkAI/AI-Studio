@@ -14,7 +14,7 @@ public sealed record WordTemplateOutline
     /// <summary>
     /// The version of the way AI Studio reads the outline. A stored analysis of an outline read another way is no longer valid.
     /// </summary>
-    public const int VERSION = 1;
+    public const int VERSION = 2;
 
     /// <summary>
     /// The language the template states for its text, e.g., "de-DE"; null when it states none.

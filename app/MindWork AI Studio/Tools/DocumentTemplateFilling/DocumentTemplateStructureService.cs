@@ -122,6 +122,21 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
     /// <returns>The outline, changed in place.</returns>
     private async Task<WordTemplateOutline> FilterAsync(WordTemplateOutline outline, string templatePath, PromptInjectionReportingScope promptInjectionScope)
     {
+        var texts = TextsOf(outline);
+        var source = PromptInjectionSource.FileContent(templatePath);
+        var filtered = await guardService.SanitizeAsync(texts.Select(text => new PromptInjectionText(text.Text, source)).ToList(), promptInjectionScope);
+        for (var index = 0; index < texts.Count && index < filtered.Count; index++)
+            texts[index].Write(filtered[index]);
+
+        return outline;
+    }
+
+    /// <summary>
+    /// Returns every text of an outline which comes from the template, and how to put its filtered form back.
+    /// </summary>
+    /// <param name="outline">The outline.</param>
+    internal static List<OutlineText> TextsOf(WordTemplateOutline outline)
+    {
         var texts = new List<OutlineText>();
         Add(outline.Language, text => outline.Language = text);
         foreach (var slot in outline.Slots)
@@ -138,17 +153,18 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
         {
             Add(block.Style, text => block.Style = text);
             Add(block.Preview, text => block.Preview = text);
+            if (block.Table is not { } table)
+                continue;
+
+            AddAll(table.ColumnLabels);
+            foreach (var row in table.Rows)
+                AddAll(row);
         }
 
         foreach (var section in outline.Sections)
             AddAll(section.ColumnLabels);
 
-        var source = PromptInjectionSource.FileContent(templatePath);
-        var filtered = await guardService.SanitizeAsync(texts.Select(text => new PromptInjectionText(text.Text, source)).ToList(), promptInjectionScope);
-        for (var index = 0; index < texts.Count && index < filtered.Count; index++)
-            texts[index].Write(filtered[index]);
-
-        return outline;
+        return texts;
 
         void Add(string? text, Action<string> write)
         {
@@ -169,5 +185,5 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
     /// <summary>
     /// A text of an outline, and how to put its filtered form back.
     /// </summary>
-    private sealed record OutlineText(string Text, Action<string> Write);
+    internal sealed record OutlineText(string Text, Action<string> Write);
 }

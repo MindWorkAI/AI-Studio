@@ -152,8 +152,10 @@ internal sealed partial class WordTemplateOutlineReader
         var inTable = context with { IsInTable = true };
         var columns = table.GetFirstChild<W.TableGrid>()?.Elements<W.GridColumn>().Count() ?? 0;
         var takesCells = columns is > 1 and <= MAX_FORM_TABLE_COLUMNS && (!context.IsBody || context.IsBeforeFirstHeading);
+        var rowNumber = 0;
         foreach (var row in table.Elements<W.TableRow>())
         {
+            rowNumber++;
             string? label = null;
             foreach (var child in row.ChildElements)
             {
@@ -175,7 +177,7 @@ internal sealed partial class WordTemplateOutlineReader
                 var text = WordOutlineText.Of(cell).Trim();
                 if (takesCells && label is not null && !hasSlots && !IsMergedIntoCellAbove(cell) && text.Length <= MAX_PARAGRAPH_SLOT_LENGTH && cell.Elements<W.Table>().FirstOrDefault() is null)
                 {
-                    var slot = this.Add(new WordPendingSlot { Kind = WordSlotKind.TABLE_CELL, Type = "text", Context = inTable, Style = this.StyleNameOf(cell.GetFirstChild<W.Paragraph>()), Sample = text, InlineLabel = label });
+                    var slot = this.Add(new WordPendingSlot { Kind = WordSlotKind.TABLE_CELL, Type = "text", Context = inTable, Style = this.StyleNameOf(cell.GetFirstChild<W.Paragraph>()), Sample = text, InlineLabel = label, TableRow = rowNumber });
                     slot.Elements.Add(cell);
                     slot.Paragraphs.AddRange(cell.Elements<W.Paragraph>());
                     label = null;

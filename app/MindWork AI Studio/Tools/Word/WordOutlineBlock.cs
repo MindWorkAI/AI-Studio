@@ -28,9 +28,15 @@ public sealed record WordOutlineBlock
     public string? Style { get; set; }
 
     /// <summary>
-    /// The beginning of the text of the block; null when it shows none, or when it continues a run of blocks of the same style.
+    /// The beginning of the text of the block; null when it shows none, when it continues a run of blocks of the same
+    /// style, or for a table, whose rows show its text.
     /// </summary>
     public string? Preview { get; set; }
+
+    /// <summary>
+    /// The rows and columns of a table; null for any other block.
+    /// </summary>
+    public WordOutlineTable? Table { get; set; }
 
     /// <summary>
     /// The number of the section which holds the block, starting with 1.

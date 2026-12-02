@@ -48,7 +48,7 @@ internal sealed partial class WordTemplateOutlineReader
         WordOutlineBlock? previous = null;
         for (var index = 0; index < listed; index++)
         {
-            var block = this.BlockOf(blocks[index], index, sectionOfBlock[index], isOnFirstPage[index]);
+            var block = this.BlockOf(blocks[index], index, sectionOfBlock[index], areas[sectionOfBlock[index]], isOnFirstPage[index]);
             var continuesRun = block is { Kind: WordBlockKind.PARAGRAPH, HeadingLevel: null } && previous is { Kind: WordBlockKind.PARAGRAPH, HeadingLevel: null } && previous.Style == block.Style && previous.Section == block.Section;
             runOfStyle = continuesRun ? runOfStyle + 1 : 0;
             previous = block;
@@ -132,6 +132,9 @@ internal sealed partial class WordTemplateOutlineReader
 
         if (pending.Context.IsInTable)
             location.Append(", table");
+
+        if (pending.TableRow is { } row)
+            location.Append(", row ").Append(WordNumbers.Write(row));
 
         if (pending.Frame is not null)
             location.Append(", frame");
@@ -237,22 +240,24 @@ internal sealed partial class WordTemplateOutlineReader
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..FINGERPRINT_LENGTH];
     }
 
-    private WordOutlineBlock BlockOf(OpenXmlElement element, int index, int section, bool isOnFirstPage)
+    private WordOutlineBlock BlockOf(OpenXmlElement element, int index, int section, WordTextArea area, bool isOnFirstPage)
     {
         var (kind, style) = element switch
         {
-            W.Table table => new BlockKindAndStyle(WordBlockKind.TABLE, this.TableStyleNameOf(table)),
+            W.Table tableElement => new BlockKindAndStyle(WordBlockKind.TABLE, this.TableStyleNameOf(tableElement)),
             W.SdtBlock control => new BlockKindAndStyle(WordBlockKind.CONTENT_CONTROL, control.SdtProperties?.GetFirstChild<W.SdtAlias>()?.Val?.Value ?? control.SdtProperties?.GetFirstChild<W.Tag>()?.Val?.Value),
 
             _ => new BlockKindAndStyle(WordBlockKind.PARAGRAPH, this.StyleNameOf(element as W.Paragraph)),
         };
 
+        var table = element is W.Table candidate ? this.TableOf(candidate, section, area) : null;
         return new WordOutlineBlock
         {
             Id = BlockIdOf(index),
             Kind = kind,
             Style = style is null ? null : WordOutlineText.Shorten(style, MAX_LABEL_LENGTH),
-            Preview = WordOutlineText.Shorten(WordOutlineText.Of(element), MAX_PREVIEW_LENGTH),
+            Preview = table is null ? WordOutlineText.Shorten(WordOutlineText.Of(element), MAX_PREVIEW_LENGTH) : null,
+            Table = table,
             Section = section + 1,
             HeadingLevel = this.HeadingLevelOf(element),
             EndsSection = EndsSection(element),
@@ -278,8 +283,83 @@ internal sealed partial class WordTemplateOutlineReader
     }
 
     /// <summary>
-    /// Returns the labels of the columns of a section, from the headers its pages show: for each column, the label
-    /// above the text and within the column which ends nearest to the text.
+    /// Reads the rows and columns of a table of the body, and the labels above its columns.
+    /// </summary>
+    /// <param name="table">The table.</param>
+    /// <param name="section">The index of the section which holds it.</param>
+    /// <param name="area">The text area of that section.</param>
+    private WordOutlineTable TableOf(W.Table table, int section, WordTextArea area)
+    {
+        var widths = table.GetFirstChild<W.TableGrid>()?.Elements<W.GridColumn>().Select(column => WordNumbers.Read(column.Width?.Value) ?? 0).ToList() ?? [];
+        var rows = table.Elements<W.TableRow>().ToList();
+        var columns = ColumnsOfTable(table, area, widths);
+        return new WordOutlineTable
+        {
+            ColumnWidths = widths,
+            ColumnLabels = columns.Count > 1 ? this.ColumnLabelsOf(section, area, columns) : null,
+            Rows = rows.Take(MAX_TABLE_ROWS).Select(row => CellsOf(row).Select(cell => WordOutlineText.Shorten(WordOutlineText.Of(cell), MAX_TABLE_CELL_LENGTH) ?? string.Empty).ToList()).ToList(),
+            RowCount = rows.Count,
+            HeaderRows = rows.TakeWhile(IsHeaderRow).Count(),
+            UniformRows = rows.Select(row => IsUniform(row, widths.Count)).ToList(),
+        };
+    }
+
+    /// <summary>
+    /// Returns where the columns of a table lie on the page: from the left edge of the text, moved by the indentation
+    /// of the table, or as its alignment places it.
+    /// </summary>
+    /// <remarks>
+    /// In a section of several columns, a table starts in the first one, as far as anybody can tell without laying out the pages.
+    /// </remarks>
+    private static List<WordColumn> ColumnsOfTable(W.Table table, WordTextArea area, IReadOnlyList<int> widths)
+    {
+        var properties = table.GetFirstChild<W.TableProperties>();
+        var textLeft = area.Left + area.Gutter;
+        var textWidth = area.PageWidth - area.Left - area.Right - area.Gutter;
+        var tableWidth = widths.Sum();
+        var justification = properties?.TableJustification?.Val?.Value;
+        var indentation = properties?.TableIndentation;
+        var left = justification == W.TableRowAlignmentValues.Center ? textLeft + (textWidth - tableWidth) / 2
+            : justification == W.TableRowAlignmentValues.Right ? textLeft + textWidth - tableWidth
+            : textLeft + (indentation?.Type is null || indentation.Type.Value == W.TableWidthUnitValues.Dxa ? indentation?.Width?.Value ?? 0 : 0);
+
+        var columns = new List<WordColumn>();
+        foreach (var width in widths)
+        {
+            columns.Add(new WordColumn(left, width, 0));
+            left += width;
+        }
+
+        return columns;
+    }
+
+    /// <summary>
+    /// Returns the cells of a row, those in content controls included.
+    /// </summary>
+    private static IEnumerable<OpenXmlElement> CellsOf(W.TableRow row) => row.ChildElements.Where(element => element is W.TableCell or W.SdtCell);
+
+    /// <summary>
+    /// Determines whether Word repeats a row as the header of its table on every page.
+    /// </summary>
+    private static bool IsHeaderRow(W.TableRow row) => row.TableRowProperties?.GetFirstChild<W.TableHeader>() is { } header && header.Val?.Value != W.OnOffOnlyValues.Off;
+
+    /// <summary>
+    /// Determines whether a row has one cell for each column of the grid, none of them merged with another, so that a
+    /// copy of it can take the cells of a row of the content.
+    /// </summary>
+    private static bool IsUniform(W.TableRow row, int columns)
+    {
+        var properties = row.TableRowProperties;
+        if (properties?.GetFirstChild<W.GridBefore>()?.Val?.Value is > 0 || properties?.GetFirstChild<W.GridAfter>()?.Val?.Value is > 0)
+            return false;
+
+        var cells = CellsOf(row).ToList();
+        return cells.Count == columns && cells.All(element => element is W.TableCell { TableCellProperties: var cellProperties } && cellProperties?.GridSpan?.Val?.Value is null or 1 && cellProperties?.VerticalMerge is null && cellProperties?.HorizontalMerge is null);
+    }
+
+    /// <summary>
+    /// Returns the labels of the columns of a section or a table, from the headers the pages of the section show: for
+    /// each column, the label above the text and within the column which ends nearest to the text.
     /// </summary>
     /// <returns>The label of each column, empty for a column without one; null when no column has a label.</returns>
     private List<string>? ColumnLabelsOf(int section, WordTextArea area, IReadOnlyList<WordColumn> columns)
