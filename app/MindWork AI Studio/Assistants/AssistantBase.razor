@@ -205,6 +205,13 @@
                     <ToolSelection Component="@this.Component" LLMProvider="@this.ProviderSettings" RequiredOutboundDataRestriction="@this.CurrentRestrictions.OutboundData" SelectedToolIds="@this.SelectedToolIds" SelectedToolIdsChanged="@this.SelectedToolIdsChanged" Disabled="@this.IsProcessing" />
                 }
 
+                @if (this.ShowsSystemPrompt && this.ShowSubmit)
+                {
+                    <MudTooltip Text="@TB("Show the complete system prompt the AI receives")">
+                        <MudIconButton Icon="@AppIcons.PREVIEW" OnClick="@(async () => await this.ShowSystemPromptAsync())"/>
+                    </MudTooltip>
+                }
+
                 <MudSpacer />
                 <HalluzinationReminder ContainerClass="my-0 ml-2"/>
             </MudStack>

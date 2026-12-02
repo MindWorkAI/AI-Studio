@@ -28,6 +28,9 @@ public partial class AssistantSWOTAnalysis : AssistantBaseCore<SettingsDialogSWO
 
     protected override bool AllowProfiles => false;
 
+    // The four category analyses and the shared research send system prompts of their own:
+    protected override bool ShowsSystemPrompt => false;
+
     protected override bool ShowResult => !this.IsProcessing && this.analysisResult is not null;
 
     protected override string SubmitText => T("Create SWOT analysis");

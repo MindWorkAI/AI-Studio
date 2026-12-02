@@ -716,6 +716,92 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         this.SelectedToolIds = this.ToolRegistry.NormalizeSelection(updatedToolIds);
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Puts the tools of the next request on the given thread, as the providers read them before sending.
+    /// </summary>
+    /// <param name="thread">The thread of the next request.</param>
+    /// <param name="useSelectedTools">Whether the model may use the selected tools, see AddAIResponseAsync.</param>
+    private void HandToolsTo(ChatThread thread, bool useSelectedTools)
+    {
+        thread.SelectedToolIds = [..this.SelectedToolIds];
+        thread.RuntimeSelectedToolIds = useSelectedTools ? this.GetRunnableToolIds(thread.RequiredOutboundDataRestriction.Restriction) : [];
+        thread.RuntimeToolsAreAssistantManaged = this.AssistantManagedToolIds is not null;
+    }
+
+    /// <summary>
+    /// Whether the user may look at the system prompt of the next request, see ShowSystemPromptAsync.
+    /// </summary>
+    /// <remarks>
+    /// False for an assistant whose run sends several requests with system prompts of their own, e.g.,
+    /// the stages of an analysis: the prompt of one of them would hide what the others send. The button
+    /// shows only together with the submit button, since there is no next request without it.
+    /// </remarks>
+    protected virtual bool ShowsSystemPrompt => true;
+
+    /// <summary>
+    /// What the user should know about the system prompt of the next request as a whole, or empty when
+    /// there is nothing to say.
+    /// </summary>
+    private protected virtual string SystemPromptNote => string.Empty;
+
+    /// <summary>
+    /// The thread the next request of this assistant starts with, as the inputs and settings stand now.
+    /// </summary>
+    /// <remarks>
+    /// The thread which CreateChatThread and AddAIResponseAsync prepare for a run, with the tools the
+    /// run hands to the model. It changes nothing about the assistant. An assistant which sends its
+    /// requests in threads of another kind overrides it, so that the dialog shows what it sends.
+    /// </remarks>
+    /// <returns>The thread of the next request, without content.</returns>
+    private protected virtual ChatThread CreateThreadOfNextRequest()
+    {
+        var thread = this.NewRunThread(Guid.Empty, this.RunThreadName);
+        this.HandToolsTo(thread, useSelectedTools: true);
+        return thread;
+    }
+
+    /// <summary>
+    /// Shows the system prompt the next request of this assistant sends, and what it is assembled from.
+    /// </summary>
+    /// <remarks>
+    /// The tools are asked for the way the providers ask right before sending, see
+    /// BaseProvider.StreamOpenAICompatibleChatCompletion, so that the dialog shows their instructions as the
+    /// request words them. Assistants search no data sources, so no retrieval is named.
+    /// </remarks>
+    private async Task ShowSystemPromptAsync()
+    {
+        var thread = this.CreateThreadOfNextRequest();
+        var toolDefinitions = await this.GetOfferedToolDefinitionsAsync(thread);
+        var prepared = thread.BuildSystemPrompt(this.SettingsManager, toolDefinitions);
+        await SystemPromptDialog.ShowAsync(this.DialogService, this.ToolRegistry, string.Format(this.TB("Complete system prompt of the assistant '{0}'"), this.Title), prepared, retrievalMode: null, this.Title, this.SystemPromptNote);
+    }
+
+    /// <summary>
+    /// The tools the next request offers the model, each as that request words it.
+    /// </summary>
+    /// <remarks>
+    /// Without a provider, the request is never sent, so no tool is offered either. Asking the tools
+    /// may ask the servers of ERI data sources, which is fine when somebody opens a dialog.
+    /// </remarks>
+    /// <param name="thread">The thread of the next request, see CreateThreadOfNextRequest.</param>
+    /// <returns>The definitions of the tools as the next request offers them.</returns>
+    private async Task<IReadOnlyList<ToolDefinition>> GetOfferedToolDefinitionsAsync(ChatThread thread)
+    {
+        if (this.ProviderSettings == Settings.Provider.NONE)
+            return [];
+
+        var context = new ToolResolutionContext
+        {
+            Provider = this.ProviderSettings,
+            Component = thread.RuntimeComponent,
+            ProviderConfidence = this.ProviderSettings.UsedLLMProvider.GetConfidence(this.SettingsManager).Level,
+            ChatThread = thread,
+        };
+
+        var offeredTools = await this.ToolRegistry.GetRunnableToolsAsync(context, thread.RuntimeSelectedToolIds, thread.MayRunTools(this.SettingsManager));
+        return offeredTools.Select(tool => tool.Definition).ToList();
+    }
     
     protected DateTimeOffset AddUserRequest(string request, bool hideContentFromUser = false, params List<FileAttachment> attachments)
     {
@@ -826,9 +912,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             this.ChatThread.Blocks.Add(this.ResultingContentBlock);
             this.ChatThread.SelectedProvider = this.ProviderSettings.Id;
             this.AssignRuntimeIdentity(this.ChatThread);
-            this.ChatThread.SelectedToolIds = [..this.SelectedToolIds];
-            this.ChatThread.RuntimeSelectedToolIds = useSelectedTools ? this.GetRunnableToolIds(this.ChatThread.RequiredOutboundDataRestriction.Restriction) : [];
-            this.ChatThread.RuntimeToolsAreAssistantManaged = this.AssistantManagedToolIds is not null;
+            this.HandToolsTo(this.ChatThread, useSelectedTools);
         }
 
         this.IsProcessing = true;

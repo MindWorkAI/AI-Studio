@@ -33,6 +33,9 @@ public partial class AssistantModelComparison : AssistantBaseCore<SettingsDialog
 
     protected override bool AllowProfiles => false;
 
+    // Its two chats send their system prompts themselves, each with its own model:
+    protected override bool ShowsSystemPrompt => false;
+
     protected override bool ShowResult => false;
 
     /// <remarks>
