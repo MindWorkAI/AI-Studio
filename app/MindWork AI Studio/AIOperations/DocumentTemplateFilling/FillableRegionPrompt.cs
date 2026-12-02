@@ -26,4 +26,20 @@ public sealed record FillableRegionPrompt
     /// What each column holds, from left to right, for aligned columns; null for any other region.
     /// </summary>
     public List<string>? Columns { get; set; }
+
+    /// <summary>
+    /// The labels above the columns, from left to right, as the template shows them, empty for a column without one;
+    /// null when the template labels none, or for a region which is no aligned columns.
+    /// </summary>
+    public List<string>? Labels { get; set; }
+
+    /// <summary>
+    /// The rows of a table of aligned columns below those which stay, as the template shows them, e.g., samples of
+    /// entries with notes beside them; null for any other region.
+    /// </summary>
+    /// <remarks>
+    /// The samples show what each column takes more plainly than any description, e.g., that one column holds the text
+    /// of an entry and the other only a short task which follows from it.
+    /// </remarks>
+    public List<List<string>>? SampleRows { get; set; }
 }

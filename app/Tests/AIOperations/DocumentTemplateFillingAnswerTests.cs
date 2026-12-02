@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 
 using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.DocumentTemplateFilling;
@@ -315,6 +316,37 @@ public sealed class DocumentTemplateFillingAnswerTests
             Assert.That(prompt.Slots.Single(slot => slot.Id == SUBJECT).MaxLength, Is.EqualTo(SUBJECT_MAX_LENGTH));
             Assert.That(prompt.Language, Is.EqualTo("de-DE"));
         }
+    }
+
+    [Test]
+    public void ThePromptShowsTheLabelsAndSamplesOfAlignedColumns()
+    {
+        var request = RequestWithTable();
+        request.Outline.Sections[1].ColumnLabels = ["Item", "Notes"];
+
+        var prompt = DocumentTemplateFillingOperation.PromptOf(request);
+        var regions = prompt.Regions.ToDictionary(region => region.Id);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(regions[FLOW].Labels, Is.Null);
+            Assert.That(regions[FLOW].SampleRows, Is.Null);
+            Assert.That(regions[COLUMNS].Labels, Is.EqualTo(new[] { "Item", "Notes" }), "The columns of a section show the labels above them.");
+            Assert.That(regions[COLUMNS].SampleRows, Is.Null, "The outline shows no rows of the columns of a section.");
+            Assert.That(regions[SHARED_COLUMNS].Labels, Is.EqualTo(new[] { "Item", "Note" }), "Without labels above it, the row of a table which stays names its columns.");
+            Assert.That(regions[SHARED_COLUMNS].SampleRows, Is.EqualTo(new[] { new[] { "Sample item", "Sample note" }, new[] { "…", "…" } }), "The samples follow the row which stays.");
+            Assert.That(JsonSerializer.Serialize(prompt, DocumentTemplateFillingOperation.PROMPT_OPTIONS), Does.Contain("\"labels\":[\"Item\",\"Note\"]").And.Contain("\"sample_rows\":[[\"Sample item\""));
+        }
+    }
+
+    [Test]
+    public void TheLabelsAboveATableComeBeforeItsRowWhichStays()
+    {
+        var request = RequestWithTable();
+        request.Outline.Blocks.Single(block => block.Id == "B7").Table!.ColumnLabels = ["Result", "Tasks"];
+
+        var table = DocumentTemplateFillingOperation.PromptOf(request).Regions.Single(region => region.Id == SHARED_COLUMNS);
+
+        Assert.That(table.Labels, Is.EqualTo(new[] { "Result", "Tasks" }));
     }
 
     private static IEnumerable<TestCaseData> UnfitAnswers()

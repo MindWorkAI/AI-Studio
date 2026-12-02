@@ -4,8 +4,10 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.Word;
 
 namespace AIStudio.AIOperations.DocumentTemplateFilling;
 
@@ -56,7 +58,8 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
           "hint", the entries of its list ("choices"), how many characters it takes at most ("max_length"), and how
           many lines it has ("lines"). When "has_fixed_lines" is true, it takes no more lines than that.
         - "regions": the parts of the body which take the content. Each has an "id", its "kind", what it holds
-          ("meaning"), and for aligned columns what each column holds ("columns").
+          ("meaning"), and for aligned columns what each column holds ("columns"), the labels above the columns
+          ("labels"), and the rows with which the template shows how to fill them ("sample_rows").
 
         The content follows as numbered blocks of Markdown, C1, C2, and so on: its paragraphs, headings, lists,
         tables, and so on, in their order.
@@ -74,6 +77,10 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
           Each row has one cell per column, in the order of the columns, so that what belongs together stands side by
           side. A cell takes "blocks" of the content, which AI Studio takes over word for word, "markdown" which you
           write yourself, e.g., a note beside an entry, or both, the blocks first; a cell without either stays empty.
+          Each cell holds everything of its entry which its column takes, as "columns", "labels", and "sample_rows"
+          show. Often one column takes nearly all of the content, e.g., what a meeting discussed, while another takes
+          only short additions to it, such as notes or tasks. Such a column gets nothing else, and its cell stays
+          empty when its entry has no addition.
         - "omitted": every block of the content which goes into no slot, no region, and no cell, with its reason:
           IN_SLOT when the value of a slot says what it says, e.g., the subject or the date of a letter; IN_COLUMNS
           when the markdown of a cell says it; REMARK_TO_USER when it speaks to the user rather than belonging to the
@@ -299,13 +306,7 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
             .ToList();
 
         var regions = DocumentTemplateFillingChecker.FillableRegionsOf(request.Outline, request.Structure)
-            .Select(region => new FillableRegionPrompt
-            {
-                Id = region.Id,
-                Kind = region.Kind,
-                Meaning = region.Meaning,
-                Columns = region.Columns.Count > 0 ? region.Columns : null,
-            })
+            .Select(region => RegionPromptOf(region, request.Outline))
             .ToList();
 
         return new DocumentTemplateFillingPrompt
@@ -315,6 +316,42 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
             Slots = slots,
             Regions = regions,
         };
+    }
+
+    /// <summary>
+    /// Returns what the model learns about a region: for aligned columns also the labels above them and, for a table,
+    /// the rows below those which stay, from the outline.
+    /// </summary>
+    /// <remarks>
+    /// The outline of the request passed the prompt injection filter already, its labels and the texts of the cells of
+    /// its tables included, see DocumentTemplateStructureService.
+    /// </remarks>
+    private static FillableRegionPrompt RegionPromptOf(DocumentRegion region, WordTemplateOutline outline)
+    {
+        var prompt = new FillableRegionPrompt
+        {
+            Id = region.Id,
+            Kind = region.Kind,
+            Meaning = region.Meaning,
+            Columns = region.Columns.Count > 0 ? region.Columns : null,
+        };
+
+        if (region.Kind is not DocumentRegionKind.ALIGNED_COLUMNS)
+            return prompt;
+
+        var first = outline.Blocks.FirstOrDefault(block => block.Id == region.FirstBlock);
+        if (region.FirstBlock == region.LastBlock && first?.Table is { } table)
+        {
+            // Without labels above the table, its last row which stays names the columns, if any:
+            var keptRows = Math.Min(region.HeaderRows, table.Rows.Count);
+            prompt.Labels = table.ColumnLabels ?? (keptRows > 0 ? table.Rows[keptRows - 1] : null);
+            prompt.SampleRows = table.Rows.Count > keptRows ? [..table.Rows.Skip(keptRows)] : null;
+            return prompt;
+        }
+
+        var last = outline.Blocks.FirstOrDefault(block => block.Id == region.LastBlock);
+        prompt.Labels = outline.Sections.FirstOrDefault(section => section.Number == last?.Section)?.ColumnLabels;
+        return prompt;
     }
 
     /// <summary>

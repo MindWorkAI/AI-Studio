@@ -75,6 +75,10 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
         names the columns. The cells of such a table belong to its region and are no slots of their own. A table of
         labels with a place beside each, e.g., the properties of a document, stays a table of slots and takes no region.
 
+        For aligned columns of either kind, "columns" also says whether a column takes the text of an entry or only
+        short additions to it, as the labels above the columns and the samples show, e.g., "text of the item" and
+        "only tasks which follow from the item".
+
         Finally, give the kind of document, e.g., "letter", "report", or "minutes", and its language as a tag such
         as "de-DE".
 
