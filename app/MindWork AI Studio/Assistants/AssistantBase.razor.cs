@@ -594,40 +594,37 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
 
     protected void CreateChatThread()
     {
-        this.ChatThread = new()
-        {
-            IncludeDateTime = this.IncludeDateTime,
-            SelectedProvider = this.ProviderSettings.Id,
-            SelectedProfile = this.AllowProfiles ? this.CurrentProfile.Id : Profile.NO_PROFILE.Id,
-            SystemPrompt = this.SystemPrompt,
-            WorkspaceId = Guid.Empty,
-            ChatId = Guid.NewGuid(),
-            Name = string.Format(this.TB("Assistant - {0}"), this.Title),
-            Blocks = [],
-        };
-
-        this.AssignRuntimeIdentity(this.ChatThread);
+        this.ChatThread = this.NewRunThread(Guid.Empty, this.RunThreadName);
         this.RememberCustomChatSystemPrompt();
     }
 
     protected Guid CreateChatThread(Guid workspaceId, string name)
     {
-        var chatId = Guid.NewGuid();
-        this.ChatThread = new()
-        {
-            IncludeDateTime = this.IncludeDateTime,
-            SelectedProvider = this.ProviderSettings.Id,
-            SelectedProfile = this.AllowProfiles ? this.CurrentProfile.Id : Profile.NO_PROFILE.Id,
-            SystemPrompt = this.SystemPrompt,
-            WorkspaceId = workspaceId,
-            ChatId = chatId,
-            Name = name,
-            Blocks = [],
-        };
-        
-        this.AssignRuntimeIdentity(this.ChatThread);
+        this.ChatThread = this.NewRunThread(workspaceId, name);
         this.RememberCustomChatSystemPrompt();
-        return chatId;
+        return this.ChatThread.ChatId;
+    }
+
+    /// <summary>
+    /// The name of the thread of a run which belongs to no workspace.
+    /// </summary>
+    private string RunThreadName => string.Format(this.TB("Assistant - {0}"), this.Title);
+
+    /// <summary>
+    /// A new thread for a run of this assistant, as its inputs and settings stand now.
+    /// </summary>
+    /// <remarks>
+    /// Changes nothing about the assistant, so that the system prompt dialog can ask for the same
+    /// thread which the next run starts with.
+    /// </remarks>
+    /// <param name="workspaceId">The workspace of the thread, or Guid.Empty for none.</param>
+    /// <param name="name">The name of the thread.</param>
+    /// <returns>The new thread, run by this assistant.</returns>
+    private ChatThread NewRunThread(Guid workspaceId, string name)
+    {
+        var thread = AssistantThreads.ForRun(this.SystemPrompt, this.IncludeDateTime, this.ProviderSettings.Id, this.AllowProfiles ? this.CurrentProfile.Id : Profile.NO_PROFILE.Id, workspaceId, name);
+        this.AssignRuntimeIdentity(thread);
+        return thread;
     }
 
     /// <summary>
