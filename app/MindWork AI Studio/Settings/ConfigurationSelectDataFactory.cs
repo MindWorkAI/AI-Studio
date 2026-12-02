@@ -129,6 +129,12 @@ public static class ConfigurationSelectDataFactory
             yield return new(behavior.Description, behavior);
     }
     
+    public static IEnumerable<ConfigurationSelectData<ChatPageReturnBehavior>> GetChatPageReturnBehaviorData()
+    {
+        foreach (var behavior in Enum.GetValues<ChatPageReturnBehavior>())
+            yield return new(behavior.Description, behavior);
+    }
+
     public static IEnumerable<ConfigurationSelectData<NavBehavior>> GetNavBehaviorData()
     {
         yield return new(TB("Navigation expands on mouse hover"), NavBehavior.EXPAND_ON_HOVER);

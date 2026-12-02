@@ -41,7 +41,16 @@ public partial class Chat : MSGComponentBase
     private double splitterPosition = 30;
     private bool skipRenderAfterSplitterChange;
     private readonly ChatComposerState composerState = new();
-    
+
+    /// <summary>
+    /// Whether the chat component may show the chat which was open when the user left this page.
+    /// </summary>
+    /// <remarks>
+    /// Only the component of the first render may. Showing or hiding the workspace sidebar creates
+    /// the chat component anew, and that one goes on with the chat of this page instead.
+    /// </remarks>
+    private bool mayRestoreLastOpenChat = true;
+
     private readonly Timer splitterSaveTimer = new(TimeSpan.FromSeconds(1.6));
 
     #region Overrides of ComponentBase
@@ -69,6 +78,15 @@ public partial class Chat : MSGComponentBase
         };
         
         await base.OnInitializedAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The chat component of the first render has read the flag already; it needs no render of its own:
+        if (firstRender)
+            this.mayRestoreLastOpenChat = false;
+
+        await base.OnAfterRenderAsync(firstRender);
     }
 
     /// <summary>

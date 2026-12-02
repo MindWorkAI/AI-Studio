@@ -617,6 +617,13 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
     
     private async ValueTask OnLocationChanging(LocationChangingContext context)
     {
+        //
+        // When the chat page shows the last open chat again, leaving it loses nothing: an unsaved chat
+        // is kept in memory, see LastOpenChatService. Starting another chat still asks the user.
+        //
+        if (this.SettingsManager.ConfigurationData.Chat.ReturnBehavior is ChatPageReturnBehavior.RESTORE_LAST_CHAT)
+            return;
+
         if (await MessageBus.INSTANCE.SendMessageUseFirstResult<bool, bool>(this, Event.HAS_CHAT_UNSAVED_CHANGES))
         {
             var dialogParameters = new DialogParameters<ConfirmDialog>

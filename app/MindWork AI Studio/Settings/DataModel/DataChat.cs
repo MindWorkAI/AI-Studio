@@ -106,6 +106,15 @@ public sealed class DataChat(Expression<Func<Data, DataChat>>? configSelection =
     public bool ShowLatestMessageAfterLoading { get; set; } = true;
 
     /// <summary>
+    /// What the chat page shows when the user returns to it without asking for a particular chat.
+    /// </summary>
+    /// <remarks>
+    /// Sending something to the chat, a chat template launcher, and loading a chat, e.g., from the
+    /// bias of the day, always take precedence. See LastOpenChatService.
+    /// </remarks>
+    public ChatPageReturnBehavior ReturnBehavior { get; set; } = ManagedConfiguration.Register(configSelection, n => n.ReturnBehavior, ChatPageReturnBehavior.START_NEW_CHAT);
+
+    /// <summary>
     /// Whether a chat reads an attached file again when the file changed since it was sent.
     /// </summary>
     /// <remarks>
