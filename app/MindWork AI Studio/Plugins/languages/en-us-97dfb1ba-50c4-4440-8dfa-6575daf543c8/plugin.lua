@@ -10119,6 +10119,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEEXCLUSIONEDITOR::T913168756"] = "Rest
 -- Saving '{0}'...
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEEXPORTRUNNINGMESSAGE::T1063135893"] = "Saving '{0}'..."
 
+-- Cancel
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEEXPORTRUNNINGMESSAGE::T900713019"] = "Cancel"
+
 -- Exclude folders ending in build, such as build or app-build
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNHELP::T1241240542"] = "Exclude folders ending in build, such as build or app-build"
 
@@ -14708,21 +14711,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T87757024"] = "The n
 
 -- Cancel
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T900713019"] = "Cancel"
-
--- The AI fills the places of the document template, e.g., the date, the recipient, and the subject, and decides where the text goes. AI Studio keeps what the AI learns about a template, so later exports into it go faster.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEFILLINGDIALOG::T2654246231"] = "The AI fills the places of the document template, e.g., the date, the recipient, and the subject, and decides where the text goes. AI Studio keeps what the AI learns about a template, so later exports into it go faster."
-
--- The AI is analyzing the document template. This happens once per template...
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEFILLINGDIALOG::T3312481094"] = "The AI is analyzing the document template. This happens once per template..."
-
--- The AI is deciding what goes where in the document template...
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEFILLINGDIALOG::T3818253471"] = "The AI is deciding what goes where in the document template..."
-
--- AI Studio is reading the document template...
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEFILLINGDIALOG::T74610319"] = "AI Studio is reading the document template..."
-
--- Cancel
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEFILLINGDIALOG::T900713019"] = "Cancel"
 
 -- Embedding Name
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGMETHODDIALOG::T1427271797"] = "Embedding Name"
@@ -21666,6 +21654,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1929227007::INFORMAL"] = "Wit
 -- The AI gave no usable analysis of the document template '{0}', so the content takes the place of its sample text instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2315577359"] = "The AI gave no usable analysis of the document template '{0}', so the content takes the place of its sample text instead."
 
+-- The AI is analyzing the document template. This happens once per template...
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3312481094"] = "The AI is analyzing the document template. This happens once per template..."
+
 -- The document template '{0}' changed while AI Studio filled it, so the content takes the place of its sample text instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3560819861"] = "The document template '{0}' changed while AI Studio filled it, so the content takes the place of its sample text instead."
 
@@ -21684,11 +21675,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619"] = "The file of th
 -- The file of the document template '{0}' cannot be found. Please check the template in the settings.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619::INFORMAL"] = "The file of the document template '{0}' cannot be found. Please check the template in the settings."
 
--- Filling the Document Template '{0}'
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3761016728"] = "Filling the Document Template '{0}'"
+-- The AI is deciding what goes where in the document template...
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3818253471"] = "The AI is deciding what goes where in the document template..."
 
 -- AI Studio cannot write the content where the AI placed it in the document template '{0}', so the content takes the place of its sample text instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T49602686"] = "AI Studio cannot write the content where the AI placed it in the document template '{0}', so the content takes the place of its sample text instead."
+
+-- AI Studio is reading the document template...
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T74610319"] = "AI Studio is reading the document template..."
 
 -- The AI gave no usable answer about what goes where in the document template '{0}', so the content takes the place of its sample text instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T751232571"] = "The AI gave no usable answer about what goes where in the document template '{0}', so the content takes the place of its sample text instead."
