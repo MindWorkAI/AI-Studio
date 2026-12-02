@@ -45,7 +45,15 @@ public partial class BiasOfTheDayAssistant : AssistantBaseCore<SettingsDialogAss
     protected override bool ShowCopyResult => false;
     
     protected override bool ShowReset => false;
-    
+
+    // The chat job which answers runs without tools, see StartChatGenerationJobAsync:
+    private protected override ChatThread CreateThreadOfNextRequest()
+    {
+        var thread = base.CreateThreadOfNextRequest();
+        thread.RuntimeSelectedToolIds = [];
+        return thread;
+    }
+
     protected override void ResetForm()
     {
         if (!this.MightPreselectValues())

@@ -131,6 +131,11 @@ public partial class AssistantBatchProcessing
         return (aiText.Text.RemoveThinkTags().Trim(), this.SummarizeToolUsage(aiText));
     }
 
+    // Every file of the batch goes to the model in a thread of its own, see CallAIAsync:
+    private protected override ChatThread CreateThreadOfNextRequest() => this.NewFileThread();
+
+    private protected override string SystemPromptNote => T("AI Studio sends this prompt with every file of the folder, each in a request of its own.");
+
     /// <summary>
     /// A new thread for one file of the batch, as the inputs and settings stand now.
     /// </summary>

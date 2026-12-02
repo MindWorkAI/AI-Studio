@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 
+using AIStudio.Chat;
 using AIStudio.Components;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.AssistantLaunch;
@@ -144,6 +145,15 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
     protected override IReadOnlySet<string>? AssistantManagedToolIds => this.Mode is AssistantContentMode.DOCUMENT ? FrozenSet<string>.Empty : null;
 
     protected override bool SubmitDisabled => this.isSavingDocument;
+
+    // A document goes to the model section by section, each in a private thread with the prompt for documents, see EditDocumentAsync:
+    private protected override ChatThread CreateThreadOfNextRequest() => this.Mode is AssistantContentMode.DOCUMENT
+        ? this.NewPrivateThread(this.CreateDocumentRequest().SystemPrompt)
+        : base.CreateThreadOfNextRequest();
+
+    private protected override string SystemPromptNote => this.Mode is AssistantContentMode.DOCUMENT
+        ? this.TA("AI Studio sends this prompt with every section of your document, each in a request of its own, together with what to do with the section. Your profile and your tools are not part of these requests.")
+        : string.Empty;
 
     protected sealed override IReadOnlyList<IButtonData> FooterButtons => this.Mode is AssistantContentMode.TEXT ? this.TextFooterButtons : [];
 
