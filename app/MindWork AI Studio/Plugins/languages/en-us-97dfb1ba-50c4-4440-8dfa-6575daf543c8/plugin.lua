@@ -432,8 +432,14 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T268581738"] = "This provi
 -- This provider may not see the text sent to this assistant, because of where the text came from. Please select another provider.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T268581738::INFORMAL"] = "This provider may not see the text sent to this assistant, because of where the text came from. Please select another provider."
 
+-- Show the complete system prompt the AI receives
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T2931983492"] = "Show the complete system prompt the AI receives"
+
 -- Assistant - {0}
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T3043922"] = "Assistant - {0}"
+
+-- Complete system prompt of the assistant '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T3201727301"] = "Complete system prompt of the assistant '{0}'"
 
 -- Send to ...
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T4242312602"] = "Send to ..."
@@ -515,6 +521,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- No matching files were found in the selected folder.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1528532808"] = "No matching files were found in the selected folder."
+
+-- AI Studio sends this prompt with every file of the folder, each in a request of its own.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1547171128"] = "AI Studio sends this prompt with every file of the folder, each in a request of its own."
 
 -- Custom column separator
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1547654319"] = "Custom column separator"
@@ -3825,6 +3834,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T2729293509"] = "T
 -- In {0} sections, the AI model did not keep all of the formatting, such as a link or bold type. The new words of these sections are complete all the same.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T3163203828"] = "In {0} sections, the AI model did not keep all of the formatting, such as a link or bold type. The new words of these sections are complete all the same."
 
+-- AI Studio sends this prompt with every section of your document, each in a request of its own, together with what to do with the section. Your profile and your tools are not part of these requests.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T3194772481"] = "AI Studio sends this prompt with every section of your document, each in a request of its own, together with what to do with the section. Your profile and your tools are not part of these requests."
+
+-- AI Studio sends this prompt with every section of your document, each in a request of its own, together with what to do with the section. Your profile and your tools are not part of these requests.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T3194772481::INFORMAL"] = "AI Studio sends this prompt with every section of your document, each in a request of its own, together with what to do with the section. Your profile and your tools are not part of these requests."
+
 -- The new document could not be saved. Please check that the original document can be read and that the target file is not open in another program.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T3523533471"] = "The new document could not be saved. Please check that the original document can be read and that the target file is not open in another program."
 
@@ -4772,6 +4787,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::I18N::ASSISTANTI18N::T3875738742"] = "Cop
 
 -- The data is being loaded, please wait...
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::I18N::ASSISTANTI18N::T453060723"] = "The data is being loaded, please wait..."
+
+-- AI Studio sends this prompt with every text, each in a request of its own. For the informal variant of a text, the section about the form of address asks for the informal address instead and holds the formal translation of that text.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::I18N::ASSISTANTI18N::T467081341"] = "AI Studio sends this prompt with every text, each in a request of its own. For the informal variant of a text, the section about the form of address asks for the informal address instead and holds the formal translation of that text."
 
 -- Could not find 'UI_TEXT_CONTENT = {}' marker in plugin file.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::I18N::ASSISTANTI18N::T628596031"] = "Could not find 'UI_TEXT_CONTENT = {}' marker in plugin file."
@@ -18116,6 +18134,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SOURCEPASSAGESDIALOG::T4291613392"] = "Passa
 
 -- When the AI reaches the limit of tool calls for one answer, AI Studio adds one more instruction at the end: to answer with what the tools have returned so far.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SYSTEMPROMPTDIALOG::T1014606529"] = "When the AI reaches the limit of tool calls for one answer, AI Studio adds one more instruction at the end: to answer with what the tools have returned so far."
+
+-- These are the instructions the AI receives ahead of your request, the system prompt of this assistant. AI Studio assembles it from the parts below, as your inputs and settings stand now, in the order in which the AI reads them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SYSTEMPROMPTDIALOG::T1025774428"] = "These are the instructions the AI receives ahead of your request, the system prompt of this assistant. AI Studio assembles it from the parts below, as your inputs and settings stand now, in the order in which the AI reads them."
+
+-- These are the instructions the AI receives ahead of your request, the system prompt of this assistant. AI Studio assembles it from the parts below, as your inputs and settings stand now, in the order in which the AI reads them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SYSTEMPROMPTDIALOG::T1025774428::INFORMAL"] = "These are the instructions the AI receives ahead of your request, the system prompt of this assistant. AI Studio assembles it from the parts below, as your inputs and settings stand now, in the order in which the AI reads them."
 
 -- Chat prompt of the assistant '{0}'
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SYSTEMPROMPTDIALOG::T1433996929"] = "Chat prompt of the assistant '{0}'"
