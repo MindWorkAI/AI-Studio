@@ -34,4 +34,13 @@ public sealed record DocumentRegion
     /// What each column holds, from left to right, for a region of aligned columns; empty for any other.
     /// </summary>
     public List<string> Columns { get; set; } = [];
+
+    /// <summary>
+    /// How many rows at the top of the table stay as they are, e.g., a row which names the columns, for a region of
+    /// aligned columns which is a single table; 0 for any other.
+    /// </summary>
+    /// <remarks>
+    /// The row below them is the pattern of the rows which take the content. They replace it and every row after it.
+    /// </remarks>
+    public int HeaderRows { get; set; }
 }

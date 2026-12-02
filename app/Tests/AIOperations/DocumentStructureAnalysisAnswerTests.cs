@@ -34,6 +34,103 @@ public sealed class DocumentStructureAnalysisAnswerTests
         ],
     };
 
+    /// <summary>
+    /// A made-up outline with a table of entries between two paragraphs: a row which Word repeats on every page, two
+    /// sample rows with a place in each cell, a row which merges its cells, and a row of "…". A list in a cell of the
+    /// last row is a place of its own.
+    /// </summary>
+    private static readonly WordTemplateOutline TABLE_OUTLINE = new()
+    {
+        Language = "en-US",
+        Slots =
+        [
+            new() { Id = "S1", Kind = WordSlotKind.PARAGRAPH, Type = "text", Block = "B1", Sample = "Sample title" },
+            new() { Id = "S2", Kind = WordSlotKind.TABLE_CELL, Type = "text", Block = "B2", Sample = "Sample note 1", Labels = ["Sample entry 1"] },
+            new() { Id = "S3", Kind = WordSlotKind.TABLE_CELL, Type = "text", Block = "B2", Sample = "Sample note 2", Labels = ["Sample entry 2"] },
+            new() { Id = "S4", Kind = WordSlotKind.CONTENT_CONTROL, Type = "dropdown", Block = "B2", Choices = ["Open", "Done"] },
+        ],
+        Blocks =
+        [
+            new() { Id = "B1", Section = 1 },
+            new()
+            {
+                Id = "B2",
+                Kind = WordBlockKind.TABLE,
+                Section = 1,
+                Table = new()
+                {
+                    ColumnWidths = [6000, 3000],
+                    Rows = [["Entry", "Note"], ["Sample entry 1", "Sample note 1"], ["Sample entry 2", "Sample note 2"], ["Merged"], ["…", "…"]],
+                    RowCount = 5,
+                    HeaderRows = 1,
+                    UniformRows = [true, true, true, false, true],
+                },
+            },
+            new() { Id = "B3", Section = 1 },
+        ],
+        Sections = [new() { Number = 1, FirstBlock = "B1", LastBlock = "B3", ColumnWidths = [9000] }],
+    };
+
+    [Test]
+    public void ATableTakesTheEntriesRowByRow()
+    {
+        const string ANSWER = """
+                              {"document_kind": "minutes", "slots": [
+                                {"id": "S1", "role": "VALUE", "meaning": "title", "value_type": "TEXT"},
+                                {"id": "S2", "role": "VALUE", "meaning": "note", "value_type": "TEXT"},
+                                {"id": "S3", "role": "SAMPLE", "meaning": "note", "value_type": "TEXT"}],
+                               "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "items", "columns": ["item", "note"], "header_rows": 2}]}
+                              """;
+
+        var result = DocumentStructureAnalysisOperation.ReadAnswer(ANSWER, TABLE_OUTLINE);
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+
+        var structure = result.Structure!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(structure.Regions, Has.Count.EqualTo(1));
+            Assert.That(structure.Regions[0].Kind, Is.EqualTo(DocumentRegionKind.ALIGNED_COLUMNS));
+            Assert.That(structure.Regions[0].Columns, Is.EqualTo(new[] { "item", "note" }));
+            Assert.That(structure.Regions[0].HeaderRows, Is.EqualTo(2), "The model may keep more rows than Word repeats.");
+            Assert.That(structure.Slots.Select(slot => slot.Role), Is.EqualTo(new[] { DocumentSlotRole.VALUE, DocumentSlotRole.FIXED, DocumentSlotRole.FIXED, DocumentSlotRole.FIXED }), "The cells belong to the region, whatever the model said about them.");
+        }
+    }
+
+    [Test]
+    public void WithoutHeaderRowsATableKeepsTheRowsWordRepeats()
+    {
+        var result = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "items", "columns": ["item", "note"]}]}""", TABLE_OUTLINE);
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        Assert.That(result.Structure!.Regions[0].HeaderRows, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void OnlyATableAsAlignedColumnsKeepsRows()
+    {
+        var result = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [], "regions": [{"first_block": "B6", "last_block": "B8", "kind": "ALIGNED_COLUMNS", "meaning": "items", "columns": ["item", "note"], "header_rows": 1}, {"first_block": "B3", "last_block": "B3", "kind": "FLOW", "meaning": "text", "header_rows": 1}]}""", OUTLINE);
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        Assert.That(result.Structure!.Regions.Select(region => region.HeaderRows), Is.EqualTo(new[] { 0, 0 }), "The columns of a section and the flow of the content have no rows to keep.");
+    }
+
+    [TestCase("""{"slots": [], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a"]}]}""", TestName = "A table with another number of columns")]
+    [TestCase("""{"slots": [], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"], "header_rows": 0}]}""", TestName = "A table which keeps fewer rows than Word repeats")]
+    [TestCase("""{"slots": [], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"], "header_rows": -1}]}""", TestName = "A table which keeps a negative number of rows")]
+    [TestCase("""{"slots": [], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"], "header_rows": 5}]}""", TestName = "A table which keeps all of its rows")]
+    [TestCase("""{"slots": [], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"], "header_rows": 3}]}""", TestName = "A table whose pattern row merges cells")]
+    [TestCase("""{"slots": [{"id": "S4", "role": "VALUE", "meaning": "status", "value_type": "CHOICE"}], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"]}]}""", TestName = "A table which holds another place with a value")]
+    [TestCase("""{"slots": [{"id": "S2", "role": "VALUE", "meaning": "note", "value_type": "TEXT"}], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "FLOW", "meaning": "x"}]}""", TestName = "A table as flow over a cell with a value")]
+    [TestCase("""{"slots": [], "regions": [{"first_block": "B1", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"]}]}""", TestName = "A table with a paragraph as aligned columns")]
+    public void ATableWhichCannotTakeTheEntriesRowByRowIsNoAnswer(string answer)
+    {
+        var result = DocumentStructureAnalysisOperation.ReadAnswer(answer, TABLE_OUTLINE);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.False);
+            Assert.That(result.Structure, Is.Null);
+            Assert.That(result.Reason, Is.Not.Empty);
+        }
+    }
+
     [Test]
     public void AnAnswerWhichFitsTheOutlineIsRead()
     {
