@@ -20809,10 +20809,10 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2708
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2722827307"] = "Unbekannte Vorschaufunktion"
 
 -- Charts: Let the AI show data as charts right in its answer
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299"] = "Diagramme: Lassen Sie die KI Daten direkt in ihrer Antwort als Diagramme darstellen"
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299"] = "Diagramme: Die KI Daten direkt in ihrer Antwort als Diagramme darstellen lassen"
 
 -- Charts: Let the AI show data as charts right in its answer
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299::INFORMAL"] = "Diagramme: Lass die KI Daten direkt in ihrer Antwort als Diagramme darstellen"
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299::INFORMAL"] = "Diagramme: Die KI Daten direkt in ihrer Antwort als Diagramme darstellen lassen"
 
 -- Transcription: Convert recordings and audio files into text
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T4247148645"] = "Transkription: Aufnahmen und Audiodateien in Text umwandeln"
@@ -24940,10 +24940,10 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTE
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T4150662984"] = "Diagramme"
 
 -- Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136"] = "Ermöglicht der KI, Daten direkt in ihrer Antwort als Diagramm zusammen mit einer Datentabelle anzuzeigen. Das Diagramm wird auf Ihrem Computer erstellt."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136"] = "Ermöglicht der KI, Daten direkt in ihrer Antwort als Diagramm zusammen mit einer Datentabelle anzuzeigen. Das Diagramm wird auf Ihrem Rechner erstellt."
 
 -- Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136::INFORMAL"] = "Ermöglicht der KI, Daten direkt in ihrer Antwort als Diagramm zusammen mit einer Datentabelle anzuzeigen. Das Diagramm wird auf deinem Computer erstellt."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136::INFORMAL"] = "Ermöglicht der KI, Daten direkt in ihrer Antwort als Diagramm zusammen mit einer Datentabelle anzuzeigen. Das Diagramm wird auf deinem Rechner erstellt."
 
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1391527409"] = "Die Einstellung „{0}“ muss kleiner oder gleich {1} sein."

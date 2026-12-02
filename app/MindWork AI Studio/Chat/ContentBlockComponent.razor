@@ -244,9 +244,19 @@
                         }
                         else if (this.Content.IsStreaming)
                         {
-                            <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
-                                @(textContent.Charts.Count > 0 ? ChatChartMarkdown.WithoutAnchors(textContent.Text.RemoveThinkTags()) : textContent.Text.RemoveThinkTags())
-                            </MudText>
+                            @foreach (var part in this.GetStreamingParts(textContent))
+                            {
+                                if (part.Chart is not null)
+                                {
+                                    <ChatChartBlock @key="@part.Chart.Id" Chart="@part.Chart" Table="@part.Table"/>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
+                                        @part.Text
+                                    </MudText>
+                                }
+                            }
                         }
                         else
                         {
