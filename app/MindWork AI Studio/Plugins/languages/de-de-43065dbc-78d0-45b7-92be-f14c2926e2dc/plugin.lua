@@ -15880,10 +15880,10 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4033153439::I
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4060508809"] = "Wenn diese Option aktiviert ist, liest AI Studio eine angehängte Datei erneut ein, wenn sie seit dem Senden geändert wurde. Mit der nächsten Nachricht erhält die KI den neuen Inhalt. Die Ansicht des Anhangs zeigt dann den zuletzt gesendeten Inhalt. Ist die Option deaktiviert, erhält die KI weiterhin den Inhalt, den die Datei beim ersten Senden hatte – auch wenn sie sich inzwischen geändert hat oder nicht mehr vorhanden ist."
 
 -- Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved is kept until AI Studio closes. Starting a new chat, a chat template launcher, or opening a chat from your workspaces always takes precedence.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4233837773"] = "Wählen Sie, was die Chat-Seite anzeigt, wenn Sie zu ihr zurückkehren, z. B. von einem Assistenten oder den Einstellungen. Ein nicht gespeicherter Chat bleibt erhalten, bis AI Studio geschlossen wird. Das Starten eines neuen Chats, eines Chat-Vorlagen-Launchers oder das Öffnen eines Chats aus Ihren Arbeitsbereichen hat stets Vorrang."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4233837773"] = "Wählen Sie, was die Chat-Seite anzeigt, wenn Sie zu ihr zurückkehren, z. B. aus einem Assistenten oder den Einstellungen. Ein nicht gespeicherter Chat bleibt erhalten, bis AI Studio geschlossen wird. Ein neu gestarteter Chat, eine Kachel, die direkt einen Chat öffnet, oder ein Chat, den Sie aus Ihren Arbeitsbereichen öffnen, hat stets Vorrang."
 
 -- Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved is kept until AI Studio closes. Starting a new chat, a chat template launcher, or opening a chat from your workspaces always takes precedence.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4233837773::INFORMAL"] = "Wähle, was die Chat-Seite anzeigt, wenn du zu ihr zurückkehrst, z. B. von einem Assistenten oder den Einstellungen. Ein nicht gespeicherter Chat bleibt erhalten, bis AI Studio geschlossen wird. Das Starten eines neuen Chats, eines Chat-Vorlagen-Launchers oder das Öffnen eines Chats aus deinen Arbeitsbereichen hat stets Vorrang."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T4233837773::INFORMAL"] = "Wähle, was die Chat-Seite anzeigt, wenn du zu ihr zurückkehrst, z. B. aus einem Assistenten oder den Einstellungen. Ein nicht gespeicherter Chat bleibt erhalten, bis AI Studio geschlossen wird. Ein neu gestarteter Chat, eine Kachel, die direkt einen Chat öffnet, oder ein Chat, den du aus deinen Arbeitsbereichen öffnest, hat stets Vorrang."
 
 -- You can set default data sources and options for new chats. You can change these settings later for each individual chat.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T492357592"] = "Sie können Standarddatenquellen und -optionen für neue Chats festlegen. Diese Einstellungen lassen sich später für jeden einzelnen Chat anpassen."
@@ -19804,7 +19804,7 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ADDRESSFORMEXTENSIONS::T34398732
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T1394162669"] = "Unbekanntes Verhalten"
 
 -- Restore the last open chat
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T1835837360"] = "Letzten geöffneten Chat wiederherstellen"
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T1835837360"] = "Zuletzt geöffneten Chat wiederherstellen"
 
 -- Start a new chat
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T2017149536"] = "Neuen Chat starten"
