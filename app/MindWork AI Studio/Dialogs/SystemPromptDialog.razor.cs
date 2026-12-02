@@ -4,6 +4,7 @@ using AIStudio.Components;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.AspNetCore.Components;
 
@@ -54,6 +55,36 @@ public partial class SystemPromptDialog : MSGComponentBase
     public DataSourceRetrievalMode? RetrievalMode { get; set; }
 
     private IReadOnlyList<Section> sections = [];
+
+    /// <summary>
+    /// Shows a system prompt, part by part, with the names of the tools whose instructions it holds.
+    /// </summary>
+    /// <remarks>
+    /// The names are looked up here, because the prompt knows only the definitions of its tools, not
+    /// the registry which names them.
+    /// </remarks>
+    /// <param name="dialogService">The dialog service of the caller.</param>
+    /// <param name="toolRegistry">The registry which names the tools.</param>
+    /// <param name="title">The title of the dialog.</param>
+    /// <param name="prompt">The system prompt, together with the parts it was assembled from, see ChatThread.BuildSystemPrompt.</param>
+    /// <param name="retrievalMode">How the next message searches the data sources, or null when it searches none.</param>
+    public static async Task ShowAsync(IDialogService dialogService, ToolRegistry toolRegistry, string title, PreparedSystemPrompt prompt, DataSourceRetrievalMode? retrievalMode)
+    {
+        var toolNames = prompt.Parts
+            .SelectMany(part => part.Tools)
+            .Select(definition => toolRegistry.GetImplementation(definition.ImplementationKey)?.GetDisplayName() ?? definition.Function.Name)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var dialogParameters = new DialogParameters<SystemPromptDialog>
+        {
+            { x => x.Prompt, prompt },
+            { x => x.ToolNames, toolNames },
+            { x => x.RetrievalMode, retrievalMode },
+        };
+
+        await dialogService.ShowAsync<SystemPromptDialog>(title, dialogParameters, DialogOptions.FULLSCREEN);
+    }
 
     #region Overrides of ComponentBase
 

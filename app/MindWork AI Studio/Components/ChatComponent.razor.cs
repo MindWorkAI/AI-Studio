@@ -2893,10 +2893,9 @@ public partial class ChatComponent : MSGComponentBase
     /// a dialog which promises the prompt as the AI receives it has to show the instructions as the
     /// request words them, see GetOfferedToolDefinitionsAsync.
     ///
-    /// What the prompt is made of comes from ChatThread.BuildSystemPrompt, which decides it; only
-    /// the names of the tools are looked up here, because the thread does not know the registry.
-    /// How the next message searches the data sources comes along, since the retrieved data in the
-    /// prompt belongs to the last message, and the dialog has to say what happens with the next.
+    /// What the prompt is made of comes from ChatThread.BuildSystemPrompt, which decides it. How the
+    /// next message searches the data sources comes along, since the retrieved data in the prompt
+    /// belongs to the last message, and the dialog has to say what happens with the next.
     /// </remarks>
     private async Task ShowSystemPrompt()
     {
@@ -2904,20 +2903,7 @@ public partial class ChatComponent : MSGComponentBase
         var toolDefinitions = await this.GetOfferedToolDefinitionsAsync(thread);
         var retrievalMode = await this.GetRetrievalModeOfNextRequestAsync();
         var prepared = thread.BuildSystemPrompt(this.SettingsManager, toolDefinitions);
-        var toolNames = prepared.Parts
-            .SelectMany(part => part.Tools)
-            .Select(definition => this.ToolRegistry.GetImplementation(definition.ImplementationKey)?.GetDisplayName() ?? definition.Function.Name)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-
-        var dialogParameters = new DialogParameters<SystemPromptDialog>
-        {
-            { x => x.Prompt, prepared },
-            { x => x.ToolNames, toolNames },
-            { x => x.RetrievalMode, retrievalMode },
-        };
-
-        await this.DialogService.ShowAsync<SystemPromptDialog>(T("Complete system prompt of this chat"), dialogParameters, DialogOptions.FULLSCREEN);
+        await SystemPromptDialog.ShowAsync(this.DialogService, this.ToolRegistry, T("Complete system prompt of this chat"), prepared, retrievalMode);
     }
 
     /// <summary>
