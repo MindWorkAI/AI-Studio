@@ -26,7 +26,11 @@ namespace AIStudio.Dialogs;
 /// the last message, and the next one gets what the search finds then. Before the first search,
 /// e.g., in a new chat or one just loaded, there is nothing to show, but the chat may still search.
 /// Two more things stand where they would be: a selected profile which the chat template does not
-/// allow, and the instruction the tool calling loop adds once the limit of tool calls is reached.
+/// allow, and the instruction the tool calling loop adds once the limit of tool calls is reached.<br/><br/>
+///
+/// An assistant shows the prompt of its next request here as well. It names itself through
+/// AssistantName, which changes the introduction and the heading of its own prompt, and may add a
+/// Note about the prompt as a whole, e.g., that it is sent with every section of a document.
 /// </remarks>
 public partial class SystemPromptDialog : MSGComponentBase
 {
@@ -54,6 +58,18 @@ public partial class SystemPromptDialog : MSGComponentBase
     [Parameter]
     public DataSourceRetrievalMode? RetrievalMode { get; set; }
 
+    /// <summary>
+    /// The name of the assistant whose next request sends the prompt, or empty for a chat.
+    /// </summary>
+    [Parameter]
+    public string AssistantName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// What the user should know about the prompt as a whole, or empty when there is nothing to say.
+    /// </summary>
+    [Parameter]
+    public string Note { get; set; } = string.Empty;
+
     private IReadOnlyList<Section> sections = [];
 
     /// <summary>
@@ -68,7 +84,9 @@ public partial class SystemPromptDialog : MSGComponentBase
     /// <param name="title">The title of the dialog.</param>
     /// <param name="prompt">The system prompt, together with the parts it was assembled from, see ChatThread.BuildSystemPrompt.</param>
     /// <param name="retrievalMode">How the next message searches the data sources, or null when it searches none.</param>
-    public static async Task ShowAsync(IDialogService dialogService, ToolRegistry toolRegistry, string title, PreparedSystemPrompt prompt, DataSourceRetrievalMode? retrievalMode)
+    /// <param name="assistantName">The name of the assistant whose next request sends the prompt, or empty for a chat.</param>
+    /// <param name="note">What the user should know about the prompt as a whole, or empty when there is nothing to say.</param>
+    public static async Task ShowAsync(IDialogService dialogService, ToolRegistry toolRegistry, string title, PreparedSystemPrompt prompt, DataSourceRetrievalMode? retrievalMode, string assistantName = "", string note = "")
     {
         var toolNames = prompt.Parts
             .SelectMany(part => part.Tools)
@@ -81,6 +99,8 @@ public partial class SystemPromptDialog : MSGComponentBase
             { x => x.Prompt, prompt },
             { x => x.ToolNames, toolNames },
             { x => x.RetrievalMode, retrievalMode },
+            { x => x.AssistantName, assistantName },
+            { x => x.Note, note },
         };
 
         await dialogService.ShowAsync<SystemPromptDialog>(title, dialogParameters, DialogOptions.FULLSCREEN);
@@ -137,6 +157,7 @@ public partial class SystemPromptDialog : MSGComponentBase
         // A prompt which an assistant wrote for the chat is not the one it created its result with, which the heading must not hide:
         SystemPromptPartKind.BASE_PROMPT when part.Origin is { Source: ChatSystemPromptSource.CUSTOM } origin => new(string.Format(T("Chat prompt of the assistant '{0}'"), origin.AssistantName), part.Text, string.Format(TA("The assistant '{0}' wrote these instructions for your follow-up questions in this chat. They differ from the instructions with which the assistant created its result."), origin.AssistantName)),
         SystemPromptPartKind.BASE_PROMPT when part.Origin is { } origin => new(string.Format(T("System prompt of the assistant '{0}'"), origin.AssistantName), part.Text, string.Empty),
+        SystemPromptPartKind.BASE_PROMPT when this.AssistantName is { Length: > 0 } assistantName => new(string.Format(T("System prompt of the assistant '{0}'"), assistantName), part.Text, string.Empty),
         SystemPromptPartKind.BASE_PROMPT when part.Text == SystemPrompts.DEFAULT => new(T("Default prompt of AI Studio"), part.Text, string.Empty),
         SystemPromptPartKind.BASE_PROMPT => new(T("System prompt of this chat"), part.Text, string.Empty),
         SystemPromptPartKind.CHAT_TEMPLATE => new(string.Format(T("Chat template '{0}'"), part.SourceName), part.Text, string.Empty),

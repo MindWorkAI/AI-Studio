@@ -3,8 +3,20 @@
 <MudDialog>
     <DialogContent>
         <MudJustifiedText Typo="Typo.body1" Class="mb-3">
-            @TA("These are the instructions the AI receives ahead of your conversation, the system prompt of this chat. AI Studio assembles it from the parts below, in the order in which the AI reads them.")
+            @if (string.IsNullOrWhiteSpace(this.AssistantName))
+            {
+                @TA("These are the instructions the AI receives ahead of your conversation, the system prompt of this chat. AI Studio assembles it from the parts below, in the order in which the AI reads them.")
+            }
+            else
+            {
+                @TA("These are the instructions the AI receives ahead of your request, the system prompt of this assistant. AI Studio assembles it from the parts below, as your inputs and settings stand now, in the order in which the AI reads them.")
+            }
         </MudJustifiedText>
+
+        @if (!string.IsNullOrWhiteSpace(this.Note))
+        {
+            <MudAlert Severity="Severity.Info" Dense="@true" Class="mb-3">@this.Note</MudAlert>
+        }
 
         @foreach (var section in this.sections)
         {
