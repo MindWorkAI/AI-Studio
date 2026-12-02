@@ -25,6 +25,7 @@ public static class PreviewFeaturesExtensions
             PreviewFeatures.PRE_MAILBOXES_2026 => TA("Mailboxes: Let the AI search and read your e-mails, kept in a local index on your computer"),
             PreviewFeatures.PRE_MATHEMATICS_2026 => TA("Mathematics: Let the AI calculate exactly and work with formulas, right on your computer"),
             PreviewFeatures.PRE_BEYOND_FACTS_LAB_2026 => TA("BeyondFacts Lab: Prepare for challenging conversations about your research, step by step"),
+            PreviewFeatures.PRE_CHAT_CHARTS_2026 => TA("Charts: Let the AI show data as charts right in its answer"),
 
             _ => TB("Unknown preview feature")
         };

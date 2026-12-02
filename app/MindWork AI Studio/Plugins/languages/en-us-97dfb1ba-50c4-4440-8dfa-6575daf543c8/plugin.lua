@@ -8085,6 +8085,18 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTE
 -- The model response used an unsupported contract version. Please try again or select another model.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTENSIONS::T921285247::INFORMAL"] = "The model response used an unsupported contract version. Please try again or select another model."
 
+-- Show as chart
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CHARTS::CHATCHARTBLOCK::T1917482948"] = "Show as chart"
+
+-- Show as table
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CHARTS::CHATCHARTBLOCK::T2766536080"] = "Show as table"
+
+-- Created by the AI. Check the values before passing them on.
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CHARTS::CHATCHARTBLOCK::T3935025901"] = "Created by the AI. Check the values before passing them on."
+
+-- Created by the AI. Check the values before passing them on.
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CHARTS::CHATCHARTBLOCK::T3935025901::INFORMAL"] = "Created by the AI. Check the values before passing them on."
+
 -- System
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CHATROLEEXTENSIONS::T2402387132"] = "System"
 
@@ -20796,6 +20808,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2708
 -- Unknown preview feature
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2722827307"] = "Unknown preview feature"
 
+-- Charts: Let the AI show data as charts right in its answer
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299"] = "Charts: Let the AI show data as charts right in its answer"
+
+-- Charts: Let the AI show data as charts right in its answer
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299::INFORMAL"] = "Charts: Let the AI show data as charts right in its answer"
+
 -- Transcription: Convert recordings and audio files into text
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T4247148645"] = "Transcription: Convert recordings and audio files into text"
 
@@ -24917,6 +24935,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTE
 
 -- Tool calling support is not enabled by default for this model, but you can enable this capability in the expert settings of the provider if you are sure the model supports it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTENSIONS::T3805542503::INFORMAL"] = "Tool calling support is not enabled by default for this model, but you can enable this capability in the expert settings of the provider if you are sure the model supports it."
+
+-- Charts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T4150662984"] = "Charts"
+
+-- Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136"] = "Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer."
+
+-- Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136::INFORMAL"] = "Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer."
 
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1391527409"] = "The setting '{0}' must be less than or equal to {1}."

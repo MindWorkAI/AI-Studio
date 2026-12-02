@@ -1,0 +1,97 @@
+@namespace AIStudio.Chat.Charts
+@using AIStudio.Components
+@using MudBlazor
+@inherits AIStudio.Components.MSGComponentBase
+
+<div class="chat-chart-card mb-5" style="@this.CardStyle">
+    <div class="chat-chart-header">
+        <div class="chat-chart-icon">
+            <MudIcon Icon="@AppIcons.CHAT_CHART" Size="Size.Small"/>
+        </div>
+        <div class="chat-chart-heading">
+            <div class="chat-chart-title">@this.Chart.Spec.Title</div>
+            @if (this.Subtitle is { Length: > 0 } subtitle)
+            {
+                <div class="chat-chart-subtitle">@subtitle</div>
+            }
+        </div>
+        <div class="chat-chart-actions">
+            <MudTooltip Text="@T("Show as chart")" Placement="Placement.Top">
+                <MudIconButton Icon="@AppIcons.CHAT_CHART" Size="Size.Small" Color="Color.Primary" Variant="@(this.showTable ? Variant.Text : Variant.Filled)" OnClick="@(() => this.ShowTableAsync(false))"/>
+            </MudTooltip>
+            <MudTooltip Text="@T("Show as table")" Placement="Placement.Top">
+                <MudIconButton Icon="@AppIcons.CHAT_CHART_TABLE" Size="Size.Small" Color="Color.Primary" Variant="@(this.showTable ? Variant.Filled : Variant.Text)" OnClick="@(() => this.ShowTableAsync(true))"/>
+            </MudTooltip>
+            @if (this.TableFile is not null && this.SaveButton is not null)
+            {
+                @this.SaveButton(this.TableFile)
+            }
+        </div>
+    </div>
+
+    @if (this.showTable)
+    {
+        <div class="chat-chart-table">
+            <ExportableMarkdown Value="@this.Table" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE"/>
+        </div>
+    }
+    else if (this.Chart.Spec.Type is ChatChartType.HEATMAP)
+    {
+        var spec = this.Chart.Spec;
+        var values = spec.Series.SelectMany(series => series.Data).ToList();
+        var min = values.Min();
+        var max = values.Max();
+        <div class="chat-chart-heatmap-scroll">
+            <div class="chat-chart-heatmap" style="@($"grid-template-columns: auto repeat({spec.X.Count}, minmax(40px, 1fr));")" role="table" aria-label="@spec.Title">
+                <div role="columnheader" class="chat-chart-heatmap-corner">@spec.XLabel</div>
+                @foreach (var column in spec.X)
+                {
+                    <div role="columnheader" class="@(string.Equals(column, spec.Highlight, StringComparison.Ordinal) ? "chat-chart-heatmap-column chat-chart-heatmap-highlight" : "chat-chart-heatmap-column")">@column</div>
+                }
+                @foreach (var row in spec.Series)
+                {
+                    <div role="rowheader" class="chat-chart-heatmap-row">@row.Name</div>
+                    @for (var i = 0; i < row.Data.Count; i++)
+                    {
+                        var (background, text) = ChatChartHeatmap.CellColors(row.Data[i], min, max, this.Theme);
+                        <div role="cell" class="chat-chart-heatmap-cell" style="@($"background: {background}; color: {text};")" title="@($"{row.Name} · {spec.X[i]}: {ChatChartMarkdown.FormatValue(row.Data[i])}")">
+                            @ChatChartMarkdown.FormatValue(row.Data[i])
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+        <div class="chat-chart-heatmap-legend">
+            <span>@ChatChartMarkdown.FormatValue(min)</span>
+            <span class="chat-chart-heatmap-scale" style="@($"background: {ChatChartHeatmap.LegendGradient(this.Theme)};")"></span>
+            <span>@ChatChartMarkdown.FormatValue(max)</span>
+        </div>
+    }
+    else if (!ChatChartOptions.UsesECharts(this.Chart.Spec))
+    {
+        <div class="chat-chart-kpis">
+            @for (var i = 0; i < this.Chart.Spec.X.Count; i++)
+            {
+                var isHighlight = string.Equals(this.Chart.Spec.X[i], this.Chart.Spec.Highlight, StringComparison.Ordinal);
+                <div class="@(isHighlight ? "chat-chart-kpi chat-chart-kpi-highlight" : "chat-chart-kpi")">
+                    <div class="chat-chart-kpi-value">
+                        @ChatChartMarkdown.FormatValue(this.Chart.Spec.Series[0].Data[i])
+                        @if (this.Chart.Spec.Unit is { } unit)
+                        {
+                            <span class="chat-chart-kpi-unit">@unit</span>
+                        }
+                    </div>
+                    <div class="chat-chart-kpi-label">@this.Chart.Spec.X[i]</div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div @ref="this.plot" class="chat-chart-plot" style="@($"height: {ChatChartOptions.PlotHeight(this.Chart.Spec)}px;")" role="img" aria-label="@this.Chart.Spec.Title"></div>
+    }
+
+    <div class="chat-chart-footer">
+        @TA("Created by the AI. Check the values before passing them on.")
+    </div>
+</div>

@@ -193,6 +193,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
                 RequiredOutboundDataRestriction = result.RequiredOutboundDataRestriction,
                 Sources = result.Sources,
                 Passages = result.Passages,
+                Chart = result.Chart,
                 ReturnedWebAddresses = FindReturnedWebAddresses(result, document.RootElement),
             };
         }

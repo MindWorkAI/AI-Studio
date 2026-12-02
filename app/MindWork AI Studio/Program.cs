@@ -8,6 +8,7 @@ using AIStudio.Assistants;
 using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Assistants.ModelComparison;
 using AIStudio.Assistants.VisualBriefing;
+using AIStudio.Chat.Charts;
 using AIStudio.Chat.Compression;
 using AIStudio.Chat.Embedded;
 using AIStudio.Settings;
@@ -25,6 +26,7 @@ using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
@@ -222,6 +224,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, CalculateTool>();
         builder.Services.AddSingleton<IToolImplementation, ComputeSymbolicallyTool>();
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
+        builder.Services.AddSingleton<IToolImplementation, RenderChartTool>();
         builder.Services.AddSingleton<IToolDefinitionSource, CodeToolDefinitionSource>();
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();
@@ -423,6 +426,9 @@ internal sealed class Program
 
         // Serves committed briefing revisions to the assistant's live preview iframe:
         app.MapVisualBriefingPreview();
+
+        // Serves ECharts to the window, which draws the charts of chat answers with it:
+        app.MapChatChartScript();
 
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode();

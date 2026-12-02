@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 
+using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Tools.RAG;
 
@@ -39,6 +40,13 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         var toolPassages = new List<SourcePassage>();
         var hasStreamedTextBefore = false;
         var isFirstRound = true;
+
+        //
+        // A chart the user already sees counts as an answer, should the model say nothing more. The IDs of the
+        // charts are unique within their answer, also of one which is continued and keeps its earlier charts:
+        //
+        var hasShownChart = false;
+        var chartIds = new HashSet<string>(context.CurrentAssistantContent?.Charts.Select(chart => chart.Id) ?? [], StringComparer.Ordinal);
 
         while (true)
         {
@@ -128,7 +136,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 yield break;
             }
             
-            var roundAnswered = roundStreamedText || !string.IsNullOrWhiteSpace(round.TextOutput);
+            var roundAnswered = roundStreamedText || !string.IsNullOrWhiteSpace(round.TextOutput) || hasShownChart;
             toolSources.MergeSources(round.Sources);
 
             //
@@ -253,6 +261,33 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // one does: in both cases it did not get the data it asked for.
                     adapter.RecordToolResult(call.CallId, outcome.Content, outcome.Trace.Status is not ToolInvocationTraceStatus.SUCCESS);
                     await context.PublishPendingToolConversationAsync(adapter);
+
+                    //
+                    // The chart goes into the answer right where the model called for it: after the text it wrote
+                    // so far, before the text of its next round. Its anchor and its table travel in the same chunk
+                    // as the chart itself, so the text never names a chart the answer lacks. The model's own turn
+                    // was recorded before, without them: it wrote neither.
+                    //
+                    if (outcome.Chart is not null)
+                    {
+                        var chart = new ChatChart
+                        {
+                            Id = NextChartId(chartIds),
+                            ToolCallId = call.CallId,
+                            Spec = outcome.Chart,
+                        };
+
+                        //
+                        // The anchor has to stand on a line of its own, or the chat does not find it: after the
+                        // text of this run, and also after the text of an answer which is continued, which this
+                        // run did not write.
+                        //
+                        var markdown = ChatChartMarkdown.ToMarkdown(chart);
+                        var followsText = hasStreamedTextBefore || !string.IsNullOrEmpty(context.CurrentAssistantContent?.Text);
+                        yield return new ContentStreamChunk(followsText ? $"{ROUND_TEXT_SEPARATOR}{markdown}" : markdown, []) { Charts = [chart] };
+                        hasStreamedTextBefore = true;
+                        hasShownChart = true;
+                    }
                 }
             }
             finally
@@ -273,6 +308,20 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         // the two apart without reading the text:
         //
         ContentStreamChunk WithoutAnswer(string notice) => WithWhatTheToolsContributed(notice) with { EndsWithoutAnswer = true };
+    }
+
+    /// <summary>
+    /// Gives the next free ID of a chart in the answer, c1, c2, and so on, and notes it as taken.
+    /// </summary>
+    private static string NextChartId(HashSet<string> takenIds)
+    {
+        var number = takenIds.Count + 1;
+        while (takenIds.Contains($"c{number}"))
+            number++;
+
+        var id = $"c{number}";
+        takenIds.Add(id);
+        return id;
     }
 
     private static string GetDisplayName(ToolCallingLoopContext context, string toolName) => context.RunnableTools

@@ -45,6 +45,14 @@ public sealed partial class VisualBriefingArtifactService
     private static readonly Lazy<string?> ECHARTS_SCRIPT = new(LoadECharts);
 
     /// <summary>
+    /// The script of ECharts which comes with the app, or null when it is missing.
+    /// </summary>
+    /// <remarks>
+    /// The chat shows charts with the same copy, see ChatChartScriptEndpoint.
+    /// </remarks>
+    internal static string? EChartsScript => ECHARTS_SCRIPT.Value;
+
+    /// <summary>
     /// Defines <c>AIStudioVersion</c> for the visual briefing feature.
     /// </summary>
     private string AIStudioVersion { get; } = Assembly.GetExecutingAssembly().GetCustomAttribute<MetaDataAttribute>()?.Version ?? "unknown";

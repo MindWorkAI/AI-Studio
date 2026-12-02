@@ -1,3 +1,5 @@
+using AIStudio.Chat.Charts;
+
 namespace AIStudio.Chat;
 
 /// <summary>
@@ -101,6 +103,17 @@ internal static class MarkdownRenderPlanner
                 continue;
             }
 
+            if (activeMathBlockFenceType is MathBlockFenceType.NONE
+                && ChatChartMarkdown.TryReadAnchor(trimmedLine, out var chartId)
+                && TryFindChartTable(normalizedSpan, nextLineStart, out var tableStart, out var tableEnd, out var afterTable))
+            {
+                AddMarkdownSegment(markdownSegmentStart, lineStart);
+                segments.Add(new(MarkdownRenderSegmentType.CHART, tableStart, tableEnd - tableStart, lineStart, chartId));
+                markdownSegmentStart = afterTable;
+                lineStart = afterTable;
+                continue;
+            }
+
             if (activeMathBlockFenceType is MathBlockFenceType.NONE)
             {
                 if (trimmedLine.SequenceEqual(MATH_BLOCK_MARKER_DOLLAR.AsSpan()))
@@ -185,6 +198,12 @@ internal static class MarkdownRenderPlanner
             start++;
 
         content = content[start..];
+
+        // An answer which starts with a chart starts with its anchor, which is an HTML comment, but no HTML:
+        var firstLineEnd = content.IndexOfAny('\r', '\n');
+        if (ChatChartMarkdown.TryReadAnchor(firstLineEnd < 0 ? content : content[..firstLineEnd], out _))
+            return false;
+
         if (!content.StartsWith(HTML_START_TAG.AsSpan(), StringComparison.Ordinal))
             return false;
 
@@ -241,6 +260,57 @@ internal static class MarkdownRenderPlanner
             end++;
 
         return info[..end];
+    }
+
+    /// <summary>
+    /// Finds the table of a chart below its anchor, see ChatChartMarkdown.ToMarkdown: a few lines with the
+    /// title, then the rows of the table, each starting with a pipe.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="searchStart">Where the line after the anchor starts.</param>
+    /// <param name="tableStart">Where the first row of the table starts.</param>
+    /// <param name="tableEnd">Where the last row of the table ends, before its line break.</param>
+    /// <param name="afterTable">Where the line after the table starts.</param>
+    /// <returns>Whether a table of at least a header and its separator follows the anchor.</returns>
+    private static bool TryFindChartTable(ReadOnlySpan<char> text, int searchStart, out int tableStart, out int tableEnd, out int afterTable)
+    {
+        const int MAX_LINES_BEFORE_TABLE = 3;
+
+        tableStart = -1;
+        tableEnd = -1;
+        afterTable = -1;
+        var linesBeforeTable = 0;
+        var tableRows = 0;
+        for (var lineStart = searchStart; lineStart < text.Length;)
+        {
+            var lineEnd = lineStart;
+            while (lineEnd < text.Length && text[lineEnd] is not '\r' and not '\n')
+                lineEnd++;
+
+            var nextLineStart = lineEnd;
+            if (nextLineStart < text.Length && text[nextLineStart] == '\r')
+                nextLineStart++;
+
+            if (nextLineStart < text.Length && text[nextLineStart] == '\n')
+                nextLineStart++;
+
+            var isTableRow = TrimWhitespace(text[lineStart..lineEnd]).StartsWith('|');
+            if (isTableRow)
+            {
+                if (tableRows == 0)
+                    tableStart = lineStart;
+
+                tableRows++;
+                tableEnd = lineEnd;
+                afterTable = nextLineStart;
+            }
+            else if (tableRows > 0 || ++linesBeforeTable > MAX_LINES_BEFORE_TABLE)
+                break;
+
+            lineStart = nextLineStart;
+        }
+
+        return tableRows >= 2;
     }
 
     /// <summary>

@@ -64,6 +64,40 @@ public sealed class ToolParameterSchemaBuilder
     }
 
     /// <summary>
+    /// An argument the model always passes as a list of strings.
+    /// </summary>
+    /// <remarks>
+    /// How many entries the list holds is for the tool to check, like everything else a model passes.
+    /// </remarks>
+    public ToolParameterSchemaBuilder RequiredStringArray(string name, string description) => this.AddArray(name, description, new JsonObject { ["type"] = "string" });
+
+    /// <summary>
+    /// An argument the model always passes as a list of numbers.
+    /// </summary>
+    public ToolParameterSchemaBuilder RequiredNumberArray(string name, string description) => this.AddArray(name, description, new JsonObject { ["type"] = "number" });
+
+    /// <summary>
+    /// An argument the model always passes as a list of objects, each described by its own builder.
+    /// </summary>
+    /// <remarks>
+    /// Every property of such an object has to be required. Strict mode, as OpenAI enforces it, wants
+    /// every property of a nested object required, and OpenAIStrictToolSchema converts only the
+    /// arguments themselves. An object with an optional property would therefore be refused by OpenAI.
+    /// </remarks>
+    /// <param name="name">The argument.</param>
+    /// <param name="description">What the list holds, for the model.</param>
+    /// <param name="item">The properties of one object of the list, all of them required.</param>
+    /// <exception cref="ArgumentException">The object has an optional property.</exception>
+    public ToolParameterSchemaBuilder RequiredObjectArray(string name, string description, ToolParameterSchemaBuilder item)
+    {
+        var optionalNames = item.properties.Select(property => property.Key).Where(propertyName => !item.requiredNames.Contains(propertyName)).ToList();
+        if (optionalNames.Count > 0)
+            throw new ArgumentException($"Every property of an object in a list has to be required, but {string.Join(", ", optionalNames)} is optional.", nameof(item));
+
+        return this.AddArray(name, description, item.BuildNode());
+    }
+
+    /// <summary>
     /// Produces the finished schema.
     /// </summary>
     /// <remarks>
@@ -72,16 +106,29 @@ public sealed class ToolParameterSchemaBuilder
     /// </remarks>
     public JsonElement Build()
     {
-        var schema = new JsonObject
+        using var document = JsonDocument.Parse(this.BuildNode().ToJsonString());
+        return document.RootElement.Clone();
+    }
+
+    private JsonObject BuildNode() => new()
+    {
+        ["type"] = "object",
+        ["properties"] = this.properties.DeepClone(),
+        ["required"] = new JsonArray([..this.requiredNames.Select(name => JsonValue.Create(name))]),
+        ["additionalProperties"] = false,
+    };
+
+    private ToolParameterSchemaBuilder AddArray(string name, string description, JsonObject items)
+    {
+        this.properties[name] = new JsonObject
         {
-            ["type"] = "object",
-            ["properties"] = this.properties.DeepClone(),
-            ["required"] = new JsonArray([..this.requiredNames.Select(name => JsonValue.Create(name))]),
-            ["additionalProperties"] = false,
+            ["type"] = "array",
+            ["description"] = description,
+            ["items"] = items,
         };
 
-        using var document = JsonDocument.Parse(schema.ToJsonString());
-        return document.RootElement.Clone();
+        this.requiredNames.Add(name);
+        return this;
     }
 
     private ToolParameterSchemaBuilder Add(string name, string jsonType, string description, bool isRequired, IReadOnlyList<string>? allowedValues = null)

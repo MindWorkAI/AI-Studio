@@ -1,6 +1,7 @@
 @using AIStudio.Tools
 @using MudBlazor
 @using AIStudio.Components
+@using AIStudio.Chat.Charts
 @inherits AIStudio.Components.MSGComponentBase
 
 <MudCard Class="@this.CardClasses" Outlined="@true">
@@ -243,9 +244,19 @@
                         }
                         else if (this.Content.IsStreaming)
                         {
-                            <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
-                                @textContent.Text.RemoveThinkTags()
-                            </MudText>
+                            @foreach (var part in this.GetStreamingParts(textContent))
+                            {
+                                if (part.Chart is not null)
+                                {
+                                    <ChatChartBlock @key="@part.Chart.Id" Chart="@part.Chart" Table="@part.Table"/>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
+                                        @part.Text
+                                    </MudText>
+                                }
+                            }
                         }
                         else
                         {
@@ -264,6 +275,19 @@
                                         if (segment.Type is MarkdownRenderSegmentType.MARKDOWN)
                                         {
                                             <ExportableMarkdown @key="@segment.RenderKey" Value="@segmentContent" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE" Files="@this.FilesWithSaveButton" ValueStart="@segment.Start" CodeBlockActions="@saveButton"/>
+                                        }
+                                        else if (segment.Type is MarkdownRenderSegmentType.CHART)
+                                        {
+                                            // An anchor whose chart the answer lacks, e.g., in a chat edited by hand, shows its title and table:
+                                            var chart = textContent.Charts.FirstOrDefault(candidate => string.Equals(candidate.Id, segment.ChartId, StringComparison.Ordinal));
+                                            if (chart is null)
+                                            {
+                                                <ExportableMarkdown @key="@segment.RenderKey" Value="@segment.GetBlock(renderPlan.Source)" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE" Files="@this.FilesWithSaveButton" ValueStart="@segment.FileStart" CodeBlockActions="@saveButton"/>
+                                            }
+                                            else
+                                            {
+                                                <ChatChartBlock @key="@segment.RenderKey" Chart="@chart" Table="@segmentContent" TableFile="@ExportableMarkdown.FileAt(this.FilesWithSaveButton, segment.Start)" SaveButton="@saveButton"/>
+                                            }
                                         }
                                         else
                                         {

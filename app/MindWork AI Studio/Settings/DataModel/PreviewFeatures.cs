@@ -20,4 +20,5 @@ public enum PreviewFeatures
     PRE_MAILBOXES_2026,
     PRE_MATHEMATICS_2026,
     PRE_BEYOND_FACTS_LAB_2026,
+    PRE_CHAT_CHARTS_2026,
 }
