@@ -33,4 +33,6 @@ its own area, see `Tools/Word/AGENTS.md` and `Tools/PowerPoint/AGENTS.md`.
   code: {{payment.routingCode}}", and the description names the codes of several countries, so that the model takes the
   right value. A placeholder of a single country is the exception, e.g., the IBAN, which many countries share.
 - **A new placeholder needs** its entry in the catalog, its row in `PlaceholderHelp`, its row on the page of
-  the wiki which lists the catalog, and the tests in `app/Tests/Tools/TemplatePlaceholders/`.
+  the wiki which lists the catalog, and the tests in `app/Tests/Tools/TemplatePlaceholders/`. One of the kind
+  GENERATED, which AI Studio makes itself, also needs its form in Word, `WordGeneratedPlaceholders`: paragraphs of its
+  own, as a table of contents, or a field within a sentence, as a running head. PowerPoint refuses such placeholders.

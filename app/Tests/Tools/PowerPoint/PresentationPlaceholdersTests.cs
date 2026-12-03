@@ -93,7 +93,7 @@ public sealed class PresentationPlaceholdersTests
             [
                 new TestSlide(0, (TestPlaceholder.Title(), "{{title}}"), (TestPlaceholder.Text(1, FULL_TEXT), "ä ß € é ø ş ł ж 日本 한 {{subject}}"))
                 {
-                    Elements = [TestElement.TextBox(TOP_RIGHT, "{{toc}} {{agendaItem.title}} {{meeting.dat}}")],
+                    Elements = [TestElement.TextBox(TOP_RIGHT, "{{toc}} {{chapter.title}} {{agendaItem.title}} {{meeting.dat}}")],
                 },
             ]),
             new TestLayout("Content", TestPlaceholder.Title(), TestPlaceholder.Text(1, FULL_TEXT)));
@@ -106,6 +106,7 @@ public sealed class PresentationPlaceholdersTests
             Assert.That(template.PlaceholderIssues, Is.EqualTo(new[]
             {
                 new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, "toc", PlaceholderPlace.SLIDE, 1),
+                new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, "chapter.title", PlaceholderPlace.SLIDE, 1),
                 new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, "agendaItem.title", PlaceholderPlace.SLIDE, 1),
                 new PlaceholderIssue(PlaceholderIssueKind.UNKNOWN_NAME, "meeting.dat", PlaceholderPlace.SLIDE, 1),
             }));

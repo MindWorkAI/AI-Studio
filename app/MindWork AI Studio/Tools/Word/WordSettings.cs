@@ -12,9 +12,9 @@ internal static class WordSettings
 {
     /// <summary>
     /// The fields whose results no longer fit once the text of a document changed: tables of contents, page
-    /// references, sequence numbers, and references to notes.
+    /// references, sequence numbers, references to notes, and the headings which a running head in the text shows.
     /// </summary>
-    private static readonly HashSet<string> OUTDATED_FIELDS = new(StringComparer.OrdinalIgnoreCase) { "TOC", "PAGEREF", "SEQ", "NOTEREF" };
+    private static readonly HashSet<string> OUTDATED_FIELDS = new(StringComparer.OrdinalIgnoreCase) { "TOC", "PAGEREF", "SEQ", "NOTEREF", "STYLEREF" };
 
     /// <summary>
     /// The settings the schema wants after the switch which updates the fields.

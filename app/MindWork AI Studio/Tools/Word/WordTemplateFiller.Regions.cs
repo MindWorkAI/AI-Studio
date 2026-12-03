@@ -50,7 +50,8 @@ internal static partial class WordTemplateFiller
             document.ChangeDocumentType(WordprocessingDocumentType.Document);
 
         var numbering = new WordNumbering(mainPart);
-        var converter = new MarkdownWordConverter(mainPart, WordStyles.Of(mainPart), numbering, headingLevels.HeadingsCarryNumbers);
+        var styles = WordStyles.Of(mainPart);
+        var converter = new MarkdownWordConverter(mainPart, styles, numbering, headingLevels.HeadingsCarryNumbers);
 
         // The footnotes follow the text of the last region which takes blocks, or else of the last slot which does, or
         // else the last aligned columns, whose cells may refer to them as well:
@@ -60,7 +61,8 @@ internal static partial class WordTemplateFiller
             : converter.Convert(BlocksOf(place, content, rewritten, place == footnotesPlace), headingLevels.TopLevel, TextWidthOf(place.Blocks[0], body))).ToList();
 
         var replaced = places.SelectMany(place => WordRegions.ElementsOf(place.Blocks)).ToHashSet();
-        var unsupported = FillSlots(document, map, WithoutSlotsWithin(filling.Plan, map, replaced), filling.UnfilledFields, filling.Culture);
+        var runningHeads = WordRunningHeads.Of(converted.SelectMany(elements => elements), styles, headingLevels, headingLevels.TopLevel);
+        var unsupported = FillSlots(document, map, WithoutSlotsWithin(filling.Plan, map, replaced), filling.UnfilledFields, filling.Culture, runningHeads);
         if (unsupported.Count > 0)
             logger.LogWarning("The export left {Count} slots of the Word template as they are, because the template marks them in a way AI Studio cannot fill: {Slots}", unsupported.Count, string.Join(", ", unsupported));
 

@@ -1,5 +1,3 @@
-using DocumentFormat.OpenXml;
-
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AIStudio.Tools.Word;
@@ -30,20 +28,6 @@ internal static class WordTableOfContents
         foreach (var child in paragraph.ChildElements.Where(child => child is not W.ParagraphProperties && !WordParagraphText.MarksRange(child)).ToList())
             child.Remove();
 
-        paragraph.Append(
-            RunOf(new W.FieldChar { FieldCharType = W.FieldCharValues.Begin }, look),
-            RunOf(new W.FieldCode(INSTRUCTION) { Space = SpaceProcessingModeValues.Preserve }, look),
-            RunOf(new W.FieldChar { FieldCharType = W.FieldCharValues.Separate }, look),
-            RunOf(new W.FieldChar { FieldCharType = W.FieldCharValues.End }, look));
-    }
-
-    private static W.Run RunOf(OpenXmlElement content, W.RunProperties? look)
-    {
-        var run = new W.Run();
-        if (look is not null)
-            run.Append(look.CloneNode(true));
-
-        run.Append(content);
-        return run;
+        paragraph.Append(WordComplexField.RunsOf(INSTRUCTION, null, look));
     }
 }

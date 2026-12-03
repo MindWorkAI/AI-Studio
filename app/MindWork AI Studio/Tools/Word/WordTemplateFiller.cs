@@ -57,11 +57,12 @@ internal static partial class WordTemplateFiller
     /// <param name="plan">What goes into the slots.</param>
     /// <param name="unfilledFields">What becomes of the slots which stay unfilled.</param>
     /// <param name="culture">The culture of the language of the template, for dates of places which state no language of their own.</param>
+    /// <param name="runningHeads">The headings of the content which the running heads of the template show; null for none.</param>
     /// <returns>The IDs of the slots of the plan which stay as they are, because the template marks them in a way the filler cannot fill.</returns>
-    public static IReadOnlyList<string> FillSlots(WordprocessingDocument document, WordTemplateMap map, WordFillPlan plan, UnfilledFieldsBehavior unfilledFields, CultureInfo culture)
+    public static IReadOnlyList<string> FillSlots(WordprocessingDocument document, WordTemplateMap map, WordFillPlan plan, UnfilledFieldsBehavior unfilledFields, CultureInfo culture, WordRunningHeads? runningHeads = null)
     {
         var mainPart = document.MainDocumentPart ?? throw new InvalidOperationException("The Word template has no main document part.");
-        var context = new FillContext(document, WordSlotText.PlaceholderStyleIdsOf(mainPart), culture);
+        var context = new FillContext(document, WordSlotText.PlaceholderStyleIdsOf(mainPart), culture, runningHeads ?? WordRunningHeads.NONE);
         var edits = new List<Action>();
         var unsupported = new List<string>();
         var repeated = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -621,7 +622,7 @@ internal static partial class WordTemplateFiller
     /// <summary>
     /// What fills the slots of a template need in common.
     /// </summary>
-    private sealed record FillContext(WordprocessingDocument Document, IReadOnlySet<string> PlaceholderStyleIds, CultureInfo Culture);
+    private sealed record FillContext(WordprocessingDocument Document, IReadOnlySet<string> PlaceholderStyleIds, CultureInfo Culture, WordRunningHeads RunningHeads);
 
     /// <summary>
     /// What a content control shows and stores for a value, and what else changes in its properties.

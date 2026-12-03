@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using AIStudio.Tools.TemplatePlaceholders;
 
 using W = DocumentFormat.OpenXml.Wordprocessing;
@@ -15,12 +17,17 @@ namespace AIStudio.Tools.Word;
 /// </remarks>
 internal static class WordGeneratedPlaceholders
 {
+    private const string CHAPTER_TITLE = "chapter.title";
+    private const string SECTION_TITLE = "section.title";
+
     /// <summary>
     /// The form of each placeholder of the kind GENERATED, by its name in the catalog.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, WordGeneratedForm> FORMS = new Dictionary<string, WordGeneratedForm>(StringComparer.Ordinal)
     {
         ["toc"] = WordGeneratedForm.PARAGRAPH,
+        [CHAPTER_TITLE] = WordGeneratedForm.FIELD,
+        [SECTION_TITLE] = WordGeneratedForm.FIELD,
     };
 
     /// <summary>
@@ -38,9 +45,23 @@ internal static class WordGeneratedPlaceholders
     /// </summary>
     /// <param name="placeholder">The placeholder, one whose form is FIELD.</param>
     /// <param name="look">The look of the run where the placeholder starts.</param>
-    /// <returns>The runs; none for a placeholder which is no field.</returns>
-    public static List<W.Run> FieldRunsOf(TemplatePlaceholder placeholder, W.RunProperties? look) => placeholder.Name switch
+    /// <param name="runningHeads">The headings of the content which the running heads show.</param>
+    /// <returns>The runs; none for a placeholder which is no field, or when the content lacks what the field shows.</returns>
+    public static List<W.Run> FieldRunsOf(TemplatePlaceholder placeholder, W.RunProperties? look, WordRunningHeads runningHeads) => placeholder.Name switch
     {
+        CHAPTER_TITLE => StyleReferenceOf(runningHeads.ChapterLevel, runningHeads.Chapter, look),
+        SECTION_TITLE => StyleReferenceOf(runningHeads.ChapterLevel + 1, runningHeads.Section, look),
+
         _ => [],
     };
+
+    /// <summary>
+    /// Returns a field which shows the nearest heading of a level, see WordRunningHeads.
+    /// </summary>
+    /// <remarks>
+    /// The field names the heading by its level, as Word itself does for the numbers of chapters in captions, rather
+    /// than by the name of its style, which the user interface of Word shows in its own language. Without a heading of
+    /// the level, the field would show an error, so the place stays empty.
+    /// </remarks>
+    private static List<W.Run> StyleReferenceOf(int level, string? heading, W.RunProperties? look) => heading is null ? [] : WordComplexField.RunsOf(string.Create(CultureInfo.InvariantCulture, $" STYLEREF {level} "), heading, look);
 }

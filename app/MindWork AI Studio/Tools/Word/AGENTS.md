@@ -237,6 +237,12 @@ Rules which are easy to break:
   into several runs. A text box whose placeholders change loses its copy in the older markup of shapes, which would
   still show them. Where a placeholder can stand, `WordPlaceholderLayout` tells, for the AI task and for the export
   without it alike.
+- **A running head is a field which Word fills.** `{{chapter.title}}` and `{{section.title}}` become a field STYLEREF
+  within their sentence (`WordGeneratedPlaceholders`), wherever a value may stand but in a row which repeats, e.g., in
+  a header of a novel. The field names the heading by its level, never by the name of its style, which Word shows in
+  its own language. The chapters are the headings below the title of the content, as for a title box, and the
+  sections stand one level below them (`WordRunningHeads`). Until Word updates the field, it shows the first heading of
+  its level in the content; without one, the place stays empty, since Word would show an error.
 - **A prepared template keeps its structure without the AI task, too.** Whenever an export writes without a plan, e.g.,
   because the AI task is switched off, no model may see the content, or the model gave no usable answer,
   `WordDocumentFile` puts the whole content into `{{content}}`, or else into the first placeholder of the body which takes

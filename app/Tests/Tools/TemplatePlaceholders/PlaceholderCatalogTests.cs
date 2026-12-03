@@ -97,6 +97,8 @@ public sealed class PlaceholderCatalogTests
     /// The places which templates of minutes, letters, and invoices need, as the first list of placeholders named them.
     /// </summary>
     [TestCase("toc", TemplatePlaceholderKind.GENERATED)]
+    [TestCase("chapter.title", TemplatePlaceholderKind.GENERATED)]
+    [TestCase("section.title", TemplatePlaceholderKind.GENERATED)]
     [TestCase("notes", TemplatePlaceholderKind.CONTENT)]
     [TestCase("meeting.participants", TemplatePlaceholderKind.LIST)]
     [TestCase("meeting.start", TemplatePlaceholderKind.TIME)]

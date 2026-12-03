@@ -148,6 +148,37 @@ public sealed class PlaceholderStructureTests
     }
 
     [Test]
+    public void ARunningHeadStandsWhereverAValueMay()
+    {
+        var result = PlaceholderStructure.Of(Read(
+            changeBody: body => body.InsertAt(Paragraph("Chapter: {{chapter.title}}, {{section.title}}"), 0).InsertAfterSelf(TextBoxParagraph("{{chapter.title}}")),
+            changeHeader: header => header.Append(Paragraph("{{chapter.title}}"))));
+
+        var chapter = result.Structure!.Placeholders.Single(placeholder => placeholder.Name == "chapter.title");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chapter.IsGenerated, Is.True);
+            Assert.That(chapter.SlotIds, Has.Count.EqualTo(3), "Within a sentence, in a text box, and in a header.");
+            Assert.That(result.Structure.Placeholders.Select(placeholder => placeholder.Name), Does.Contain("section.title"));
+            Assert.That(result.Issues.Select(issue => issue.Name), Does.Not.Contain("chapter.title").And.Not.Contain("section.title"));
+        }
+    }
+
+    [Test]
+    public void ARunningHeadInARowWhichRepeatsIsReported()
+    {
+        var result = PlaceholderStructure.Of(Read(changeBody: body => AgendaRowOf(body).Elements<W.TableCell>().Last().Append(Paragraph("{{chapter.title}}"))));
+        Assert.That(result.Issues, Does.Contain(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, "chapter.title", PlaceholderPlace.TABLE_ROW, 2)));
+    }
+
+    [Test]
+    public void ARunningHeadTellsNothingAboutTheKindOfTheDocument()
+    {
+        var result = PlaceholderStructure.Of(Read(new TestWordFormTemplateOptions(), body => body.InsertAt(Paragraph("{{content}}"), 0).InsertAfterSelf(Paragraph("{{section.title}}"))));
+        Assert.That(result.Structure!.DocumentKind, Is.EqualTo("document"), "Its prefix, section, would tell a report otherwise.");
+    }
+
+    [Test]
     public async Task APreparedTemplateNeedsNoModelToBeAnalyzed()
     {
         var templatePath = Path.Join(this.testFolder, "Minutes ä ß € é ø ş ł ж 日本 한.docx");

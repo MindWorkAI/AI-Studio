@@ -128,7 +128,7 @@ internal static partial class WordTemplateFiller
     {
         var look = WordSlotText.LookOf([run], paragraph, context.PlaceholderStyleIds);
         if (change.Field is { } field)
-            return WordGeneratedPlaceholders.FieldRunsOf(field, look);
+            return WordGeneratedPlaceholders.FieldRunsOf(field, look, context.RunningHeads);
 
         if (change.Text is { } value)
             return [WordSlotText.RunOf(value, look)];

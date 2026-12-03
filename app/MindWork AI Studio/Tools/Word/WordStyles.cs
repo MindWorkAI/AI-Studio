@@ -262,6 +262,13 @@ internal sealed class WordStyles
     public W.Indentation? IndentationOf(string styleId) => this.ParagraphStyleOf(styleId)?.StyleParagraphProperties?.Indentation;
 
     /// <summary>
+    /// Finds the paragraph style of a heading level, without adding one the document lacks.
+    /// </summary>
+    /// <param name="level">The level of the heading, from 1 on.</param>
+    /// <returns>The ID of the style; null when the document has no such style.</returns>
+    public string? FindHeading(int level) => this.FindId("paragraph", $"heading {level}");
+
+    /// <summary>
     /// Determines whether a paragraph style is one of the headings Word brings along, e.g., "heading 1".
     /// </summary>
     /// <param name="styleId">The ID of the paragraph style; null for the default style.</param>

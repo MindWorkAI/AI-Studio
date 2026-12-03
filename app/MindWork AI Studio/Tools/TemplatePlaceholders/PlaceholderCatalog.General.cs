@@ -17,6 +17,8 @@ public static partial class PlaceholderCatalog
         Of("keywords", LIST, "the keywords of the document"),
         Of("notes", CONTENT, "notes and remarks"),
         Of("toc", GENERATED, "the table of contents"),
+        Of("chapter.title", GENERATED, "the heading of the chapter in which a page or a place lies, e.g., in a header"),
+        Of("section.title", GENERATED, "the heading of the section in which a page or a place lies, one level below the chapter, e.g., in a header"),
         Of("authors", LIST, "the authors of the document"),
         Of("creator", TEXT, "the person who prepared the document and answers for it, besides further authors"),
         Of("reviewers", LIST, "the reviewers of the document, e.g., scientific reviewers or experts who assess it"),

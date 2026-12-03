@@ -13,6 +13,7 @@ public static partial class PlaceholderHelp
         Row(TB("Keywords"), "keywords"),
         Row(TB("Notes and remarks"), "notes"),
         Row(TB("Table of contents, which AI Studio inserts as a field of Word"), "toc"),
+        Row(TB("Headings of the current chapter and section, e.g., in a header: Word shows them on every page"), "chapter.title", "section.title"),
         Row(TB("Authors, reviewers, and the people who approve the document"), "authors", "reviewers", "approvers"),
         Row(TB("Person who prepared the document and answers for it, besides the other authors"), "creator"),
         Row(TB("Further recipients and attachments"), "distributionList", "attachments"),
