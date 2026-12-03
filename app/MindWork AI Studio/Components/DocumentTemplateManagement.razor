@@ -1,8 +1,20 @@
 @inherits MSGComponentBase
 
-<MudJustifiedText Typo="Typo.body1" Class="mb-3">
-    @TA("Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.")
-</MudJustifiedText>
+<div class="pattern-row mb-3">
+    <div class="pattern-row-main">
+        <MudJustifiedText Typo="Typo.body1">
+            @TA("Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.")
+        </MudJustifiedText>
+    </div>
+    <MudTooltip Text="@T("Placeholders for document templates")" RootStyle="display: inline-flex;">
+        <MudIconButton Icon="@AppIcons.HELP" Color="@(this.showPlaceholderHelp ? Color.Info : Color.Default)" OnClick="@this.TogglePlaceholderHelp" aria-label="@T("Placeholders for document templates")" aria-expanded="@(this.showPlaceholderHelp ? "true" : "false")"/>
+    </MudTooltip>
+</div>
+<MudCollapse Expanded="@this.showPlaceholderHelp">
+    <div class="mb-3">
+        <TemplatePlaceholderHelp/>
+    </div>
+</MudCollapse>
 <MudTable Items="@this.SettingsManager.ConfigurationData.DocumentTemplates" Hover="@true" Class="border-dashed border rounded-lg">
     <ColGroup>
         <col style="width: 3em;"/>

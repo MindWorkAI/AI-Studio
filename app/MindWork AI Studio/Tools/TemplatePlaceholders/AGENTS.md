@@ -26,10 +26,11 @@ its own area, see `Tools/Word/AGENTS.md` and `Tools/PowerPoint/AGENTS.md`.
   "agendaItem", names the fields of a table row which repeats for each entry; the plural, e.g., "actionItems", stands for
   the whole list as one block.
 - **The descriptions are for the model.** They stay in English, are never translated, and say in a few words what the
-  placeholder holds, with an example where a model could mistake it. The help which shows the catalog to users has
-  descriptions of its own, which the language plugins translate.
+  placeholder holds, with an example where a model could mistake it. The help which shows the catalog to users,
+  `PlaceholderHelp`, has descriptions of its own, which the language plugins translate; it describes related
+  placeholders of one kind in one row, and its parts follow those of the catalog.
 - **Fields of a country go into a general placeholder.** The template labels a field in its own language, e.g., "Sort
   code: {{payment.routingCode}}", and the description names the codes of several countries, so that the model takes the
   right value. A placeholder of a single country is the exception, e.g., the IBAN, which many countries share.
-- **A new placeholder needs** its entry in the catalog, its row in the help of the user interface, its row on the page of
+- **A new placeholder needs** its entry in the catalog, its row in `PlaceholderHelp`, its row on the page of
   the wiki which lists the catalog, and the tests in `app/Tests/Tools/TemplatePlaceholders/`.

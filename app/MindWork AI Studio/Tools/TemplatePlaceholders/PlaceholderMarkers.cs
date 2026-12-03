@@ -50,6 +50,11 @@ public static class PlaceholderMarkers
     /// </summary>
     public static bool HasAny(string text) => text.Contains("{{", StringComparison.Ordinal) && Find(text).Count > 0;
 
+    /// <summary>
+    /// Writes the marker of a name, e.g., <c>{{meeting.date}}</c> for "meeting.date".
+    /// </summary>
+    public static string MarkerOf(string name) => $"{{{{{name}}}}}";
+
     private static bool TryRead(string text, int start, out PlaceholderMarker marker)
     {
         marker = default;

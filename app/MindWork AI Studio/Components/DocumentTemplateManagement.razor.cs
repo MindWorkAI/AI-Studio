@@ -42,6 +42,11 @@ public partial class DocumentTemplateManagement : MSGComponentBase
     /// </summary>
     private CancellationTokenSource? lookupCancellation;
 
+    /// <summary>
+    /// Whether the help shows the placeholders which document templates take.
+    /// </summary>
+    private bool showPlaceholderHelp;
+
     #region Overrides of ComponentBase
 
     protected override async Task OnInitializedAsync()
@@ -100,6 +105,8 @@ public partial class DocumentTemplateManagement : MSGComponentBase
         if (!token.IsCancellationRequested)
             this.templateIdsWithMissingFile = missingFileIds;
     }
+
+    private void TogglePlaceholderHelp() => this.showPlaceholderHelp = !this.showPlaceholderHelp;
 
     private async Task EditDocumentTemplate(DocumentTemplate documentTemplate)
     {

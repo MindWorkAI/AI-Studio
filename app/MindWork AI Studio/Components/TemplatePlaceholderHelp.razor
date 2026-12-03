@@ -1,0 +1,75 @@
+@using AIStudio.Tools.TemplatePlaceholders
+@inherits MSGComponentBase
+
+<MudPaper Outlined="@true" Class="pa-3" Elevation="0">
+    <MudText Typo="Typo.subtitle2" Class="mb-1">@T("Placeholders of AI Studio")</MudText>
+    <MudJustifiedText Typo="Typo.body2" Class="mb-2">
+        @TA("Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. AI Studio then needs no analysis of the template. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.")
+    </MudJustifiedText>
+    <MudJustifiedText Typo="Typo.body2" Class="mb-2">
+        @T("A placeholder of the kind Content stands alone in its paragraph, its table cell, or its text box, since the parts of the content take its place. The fields of a table row, such as {{agendaItem.title}}, stand together in one row of a table in a Word template: AI Studio repeats this row for each entry, with its formatting and its fixed text, while all other rows of the table stay, e.g., a header row or a row of totals.")
+    </MudJustifiedText>
+    <MudJustifiedText Typo="Typo.body2" Class="mb-2">
+        @TA("In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows and the table of contents work only in Word. A slide shows no placeholder for which the content gives no value.")
+    </MudJustifiedText>
+    <MudJustifiedText Typo="Typo.body2">
+        @TA("AI Studio leaves a name which it does not know as it is, so that you notice a typing error.")
+    </MudJustifiedText>
+
+    <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">@T("Kinds of values")</MudText>
+    <MudSimpleTable Dense="@true" Elevation="0" aria-label="@T("Kinds of values")">
+        <tbody>
+            @foreach (var kind in KINDS)
+            {
+                <tr><td>@kind.Name</td><td>@kind.Description</td></tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+
+    <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">@T("Examples")</MudText>
+    @foreach (var example in PlaceholderHelp.Examples())
+    {
+        <MudPaper Outlined="@true" Elevation="0" Class="pa-2 mb-2">
+            <pre class="ma-0" style="overflow-x: auto;"><code>@example.Code</code></pre>
+            <MudJustifiedText Typo="Typo.body2" Class="mt-2">@example.Explanation</MudJustifiedText>
+        </MudPaper>
+    }
+
+    <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">@T("All placeholders")</MudText>
+    <MudTextField T="string" @bind-Value="@this.searchText" Immediate="@true" Placeholder="@T("Search by name or description")" Adornment="Adornment.Start" AdornmentIcon="@AppIcons.SEARCH" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2"/>
+    @{ var areas = this.ShownAreas; }
+    @if (areas.Count is 0)
+    {
+        <MudJustifiedText Typo="Typo.body2">@T("No placeholder matches the search.")</MudJustifiedText>
+    }
+    @foreach (var area in areas)
+    {
+        <MudText Typo="Typo.subtitle2" Class="mt-3">@area.Title</MudText>
+        <MudSimpleTable Dense="@true" Elevation="0" aria-label="@area.Title">
+            <thead>
+                <tr><th>@T("Placeholder")</th><th>@T("Kind")</th><th>@T("Meaning")</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var row in area.Rows)
+                {
+                    <tr>
+                        <td>
+                            @foreach (var placeholder in row.Placeholders)
+                            {
+                                <div><code>@PlaceholderMarkers.MarkerOf(placeholder.Name)</code></div>
+                            }
+                        </td>
+                        <td>
+                            @row.Kind.Name
+                            @if (row.IsRowField)
+                            {
+                                <div class="mud-text-secondary">@T("Table row")</div>
+                            }
+                        </td>
+                        <td>@row.Description</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+</MudPaper>
