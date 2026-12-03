@@ -9,10 +9,11 @@ namespace AIStudio.Tools.Word;
 /// <para>
 /// A placeholder which takes blocks of the content or makes a table of contents stands alone in a paragraph of the
 /// body, so that it can become paragraphs, and only once for blocks. One which takes blocks may also stand in a text
-/// box of the body, which then holds the content; a table of contents may not. The fields of a row which repeats for
-/// each entry stand in one row of a table of the body, and a row holds the fields of one collection only. Every
-/// placeholder which breaks a rule goes into the issues, so that a check of the template can report it, and stays as
-/// it is.
+/// box of the body, which then holds the content; a table of contents may not. A placeholder which AI Studio makes as
+/// a field within a sentence may stand wherever a value may, see WordGeneratedPlaceholders, but neither it nor one
+/// which takes blocks in a row which repeats. The fields of a row which repeats for each entry stand in one row of a
+/// table of the body, and a row holds the fields of one collection only. Every placeholder which breaks a rule goes
+/// into the issues, so that a check of the template can report it, and stays as it is.
 /// </para>
 /// <para>
 /// Both the AI task which fills a template and the export without it follow this layout, see PlaceholderStructure and
@@ -39,7 +40,7 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
         var issues = new List<PlaceholderIssue>();
         var placeholders = new List<WordPlaceholderGroup>();
         var rows = new List<WordPlaceholderRow>();
-        var blocksInRows = new List<PlacedSlot>();
+        var notInRepeatedRows = new List<PlacedSlot>();
         var slotsInTextBoxes = new HashSet<string>(StringComparer.Ordinal);
         foreach (var slot in outline.Slots.Where(slot => slot.Kind is WordSlotKind.PLACEHOLDER))
         {
@@ -57,7 +58,8 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
                 continue;
             }
 
-            var takesBlocks = placeholder.Kind is TemplatePlaceholderKind.CONTENT or TemplatePlaceholderKind.GENERATED;
+            var isField = WordGeneratedPlaceholders.IsField(placeholder);
+            var takesBlocks = placeholder.Kind is TemplatePlaceholderKind.CONTENT || WordGeneratedPlaceholders.TakesParagraphs(placeholder);
             if (takesBlocks && !slot.IsAlone)
             {
                 issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_ALONE, placeholder.Name, place, slot.TableRow));
@@ -115,7 +117,7 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
                 continue;
             }
 
-            if (placeholder.Kind is TemplatePlaceholderKind.GENERATED && slot.IsInTextBox)
+            if (WordGeneratedPlaceholders.TakesParagraphs(placeholder) && slot.IsInTextBox)
             {
                 issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, placeholder.Name, place, slot.TableRow));
                 continue;
@@ -137,12 +139,12 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
             if (slot.IsInTextBox)
                 slotsInTextBoxes.Add(slot.Id);
 
-            if (takesBlocks && slot is { TableRow: { } blockRow, Block: { } tableBlock })
-                blocksInRows.Add(new PlacedSlot(slot.Id, found, tableBlock, blockRow));
+            if ((takesBlocks || isField) && slot is { TableRow: { } blockRow, Block: { } tableBlock })
+                notInRepeatedRows.Add(new PlacedSlot(slot.Id, found, tableBlock, blockRow));
         }
 
-        // A row which repeats would repeat the blocks or the table of contents of a placeholder of no collection, too:
-        foreach (var placed in blocksInRows.Where(placed => rows.Any(row => row.Block == placed.Block && row.Row == placed.Row)))
+        // A row which repeats would repeat the blocks, the table of contents, or the field of a placeholder of no collection, too:
+        foreach (var placed in notInRepeatedRows.Where(placed => rows.Any(row => row.Block == placed.Block && row.Row == placed.Row)))
         {
             placed.Group.SlotIds.Remove(placed.SlotId);
             issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, placed.Group.Placeholder.Name, PlaceholderPlace.TABLE_ROW, placed.Row));
@@ -164,7 +166,7 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
     }
 
     /// <summary>
-    /// A slot of a placeholder which takes blocks, in a row of a table of the body.
+    /// A slot of a placeholder which a row which repeats must not hold, in a row of a table of the body.
     /// </summary>
     private sealed record PlacedSlot(string SlotId, WordPlaceholderGroup Group, string Block, int Row);
 }

@@ -17,6 +17,7 @@ public static class PlaceholderStructure
 {
     /// <summary>
     /// The kinds of documents, each with the prefixes of placeholders which tell it, the first which fits winning.
+    /// Placeholders which AI Studio makes itself tell no kind, e.g., the heading of the current section.
     /// </summary>
     private static readonly DocumentKindRule[] DOCUMENT_KINDS =
     [
@@ -53,7 +54,7 @@ public static class PlaceholderStructure
         var collections = layout.Rows.Select(row => new DocumentCollection { Id = row.Collection, Block = row.Block, Row = row.Row, Fields = row.Fields.Select(PlaceholderOf).ToList() }).ToList();
         var structure = new DocumentStructure
         {
-            DocumentKind = DocumentKindOf(placeholders.Select(placeholder => placeholder.Name).Concat(collections.Select(collection => collection.Id))),
+            DocumentKind = DocumentKindOf(placeholders.Where(placeholder => !placeholder.IsGenerated).Select(placeholder => placeholder.Name).Concat(collections.Select(collection => collection.Id))),
             Language = outline.Language,
             Slots = outline.Slots.Select(slot => new DocumentSlotMeaning { Id = slot.Id, Role = DocumentSlotRole.FIXED, ValueType = DocumentValueType.TEXT }).ToList(),
             Placeholders = placeholders,
