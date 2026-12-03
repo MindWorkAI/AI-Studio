@@ -42,6 +42,7 @@ Therefore, before you plan, read, or change anything in one of these areas, read
 | anything under `app/MindWork AI Studio/Tools/Databases/` | `app/MindWork AI Studio/Tools/Databases/AGENTS.md` |
 | anything under `app/MindWork AI Studio/Tools/PowerPoint/` or `app/Tests/Tools/PowerPoint/`, or the PowerPoint part of the Slide Assistant | `app/MindWork AI Studio/Tools/PowerPoint/AGENTS.md` |
 | anything under `app/MindWork AI Studio/Tools/Word/` or `app/Tests/Tools/Word/`, or the export into a Word template | `app/MindWork AI Studio/Tools/Word/AGENTS.md` |
+| anything under `app/MindWork AI Studio/Tools/TemplatePlaceholders/` or `app/Tests/Tools/TemplatePlaceholders/`, or a placeholder which authors write into their document templates | `app/MindWork AI Studio/Tools/TemplatePlaceholders/AGENTS.md` |
 | anything under `app/MindWork AI Studio/Tools/DocumentSegments/` or `app/Tests/Tools/DocumentSegments/`, or an assistant which works on whole documents | `app/MindWork AI Studio/Tools/DocumentSegments/AGENTS.md` |
 
 This file keeps only what applies to the whole repository. `app/AGENTS.md` keeps what applies to all of the
