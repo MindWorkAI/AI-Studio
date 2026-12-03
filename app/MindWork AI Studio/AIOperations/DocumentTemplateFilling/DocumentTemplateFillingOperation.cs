@@ -265,10 +265,11 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
     public override async Task<DocumentTemplateFillingResult> RunAsync(DocumentTemplateFillingRequest request, AIOperationContext context, CancellationToken token = default)
     {
         var prompt = PromptOf(request);
-        if (prompt.Slots.Count is 0 && prompt.Regions.Count is 0)
-            return DocumentTemplateFillingResult.NotAnswered("The template has no slot and no region to fill.");
+        var collectionCount = prompt.Collections?.Count ?? 0;
+        if (prompt.Slots.Count is 0 && prompt.Regions.Count is 0 && collectionCount is 0)
+            return DocumentTemplateFillingResult.NotAnswered("The template has no slot, no region, and no collection to fill.");
 
-        this.Logger.LogInformation("Filling a document template with {SlotCount} slots and {RegionCount} regions from {BlockCount} blocks of content.", prompt.Slots.Count, prompt.Regions.Count, request.ContentBlocks.Count);
+        this.Logger.LogInformation("Filling a document template with {SlotCount} slots, {RegionCount} regions, and {CollectionCount} collections from {BlockCount} blocks of content.", prompt.Slots.Count, prompt.Regions.Count, collectionCount, request.ContentBlocks.Count);
         var answer = await this.AskAsync(request, context, JobDescriptionOf(request.MayRewrite), UserPromptOf(prompt, request), token, request.Restrictions);
         if (answer is null)
         {

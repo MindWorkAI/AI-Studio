@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
 
+using AIStudio.AIOperations;
 using AIStudio.AIOperations.DocumentTemplateFilling;
 using AIStudio.Chat;
+using AIStudio.Settings;
 using AIStudio.Tests.Tools.DocumentTemplateFilling;
 using AIStudio.Tests.Tools.Word;
 using AIStudio.Tools.DocumentTemplateFilling;
@@ -11,7 +13,11 @@ using AIStudio.Tools.Word;
 
 using DocumentFormat.OpenXml.Packaging;
 
+using Microsoft.Extensions.Logging.Abstractions;
+
 using static AIStudio.Tests.Tools.Word.TestWordFormTemplate;
+
+using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AIStudio.Tests.AIOperations;
 
@@ -64,6 +70,25 @@ public sealed class DocumentTemplateFillingPlaceholderAnswerTests
             Assert.That(collection.Entries[0]["agendaItem.actions"].Text, Is.EqualTo("Ms. Example sends the plan"));
             Assert.That(collection.Entries[1].ContainsKey("agendaItem.actions"), Is.False, "A field the entry leaves out stays empty.");
             Assert.That(collection.Entries[1]["agendaItem.content"].Blocks, Is.EqualTo(new[] { WordBlockReference.OfContent(1) }));
+        }
+    }
+
+    [Test]
+    public async Task ATemplateWhoseOnlyPlaceholdersAreTheFieldsOfARowReachesTheModel()
+    {
+        var request = RowsOnlyRequest();
+        var prompt = DocumentTemplateFillingOperation.PromptOf(request);
+        var operation = new DocumentTemplateFillingOperation(NullLogger<DocumentTemplateFillingOperation>.Instance, new SettingsManager(NullLogger<SettingsManager>.Instance, null!));
+
+        var result = await operation.RunAsync(request, new AIOperationContext(AIStudio.Settings.Provider.NONE));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(prompt.Slots, Is.Empty);
+            Assert.That(prompt.Regions, Is.Empty);
+            Assert.That(prompt.Collections!.Single().Id, Is.EqualTo("agendaItem"));
+            Assert.That(result.IsAnswered, Is.False, "No provider answers in a test.");
+            Assert.That(result.Reason, Is.EqualTo("The AI did not return a response."), "AI Studio asks the model for the entries of the rows, as it asks for the values of slots.");
         }
     }
 
@@ -276,4 +301,24 @@ public sealed class DocumentTemplateFillingPlaceholderAnswerTests
         var outline = WordTemplateOutlineReader.Read(document).Outline;
         return new DocumentTemplateFillingRequest(outline, PlaceholderStructure.Of(outline).Structure!, CONTENT, TODAY, US_ENGLISH, ChatRestrictions.NONE, true);
     }
+
+    /// <summary>
+    /// Returns the request for a template whose only placeholders are the fields of a row which repeats for each agenda
+    /// item, e.g., a list of topics without any further value.
+    /// </summary>
+    private static DocumentTemplateFillingRequest RowsOnlyRequest()
+    {
+        using var stream = Create();
+        using (var template = WordprocessingDocument.Open(stream, true))
+            template.MainDocumentPart!.Document!.Body!.InsertAt(new W.Table(
+                new W.TableGrid(new W.GridColumn { Width = "6000" }, new W.GridColumn { Width = "3355" }),
+                new W.TableRow(CellOf("{{agendaItem.title}}"), CellOf("{{agendaItem.actions}}"))), 0);
+
+        stream.Position = 0;
+        using var document = WordprocessingDocument.Open(stream, false);
+        var outline = WordTemplateOutlineReader.Read(document).Outline;
+        return new DocumentTemplateFillingRequest(outline, PlaceholderStructure.Of(outline).Structure!, CONTENT, TODAY, US_ENGLISH, ChatRestrictions.NONE, true);
+    }
+
+    private static W.TableCell CellOf(string text) => new(new W.Paragraph(new W.Run(new W.Text(text))));
 }
