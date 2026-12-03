@@ -6,6 +6,7 @@ using System.Text.Json;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.RAG;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -1141,6 +1142,46 @@ public sealed class SettingsManager
             this.ConfigurationData.Tools.HiddenToolSelectionComponents.Add(key);
             this.ConfigurationData.Tools.VisibleToolSelectionComponents.Remove(key);
         }
+    }
+
+    /// <summary>
+    /// Whether an assistant shows its data source selection.
+    /// </summary>
+    /// <remarks>
+    /// Only while the preview of the data sources is switched on, and only for an assistant which offers data sources
+    /// and whose selection no configuration plugin hides, see AssistantDataSourceDefaults.IsSelectionVisible.
+    /// </remarks>
+    public bool IsDataSourceSelectionVisible(AIStudio.Tools.Components component) =>
+        PreviewFeatures.PRE_RAG_2024.IsEnabled(this) && AssistantDataSourceDefaults.IsSelectionVisible(component, AssistantDataSourcePresets.Get(component));
+
+    /// <summary>
+    /// The data source options an assistant starts with.
+    /// </summary>
+    /// <remarks>
+    /// A locked preset of the organization comes first, then the user's own choice, then an editable preset, and
+    /// then the factory default, see AssistantDataSourceDefaults.Resolve. Every call returns new options, which the
+    /// assistant may change for its run without touching the settings.
+    /// </remarks>
+    public DataSourceOptions GetAssistantDataSourceOptions(AIStudio.Tools.Components component)
+    {
+        this.ConfigurationData.AssistantDataSources.OptionsByComponent.TryGetValue(component.ToString(), out var ownChoice);
+        return AssistantDataSourceDefaults.Resolve(component, AssistantDataSourcePresets.Get(component), ownChoice, this.ConfigurationData.Chat.PreselectedDataSourceOptions);
+    }
+
+    /// <summary>
+    /// Stores the user's own choice of the data source options an assistant starts with.
+    /// </summary>
+    /// <remarks>
+    /// The whole options are stored, also those the organization locked: a locked option keeps the preset either way,
+    /// and once the organization lets it go, the choice the user made meanwhile counts. An assistant without data
+    /// sources stores nothing.
+    /// </remarks>
+    public void SetAssistantDataSourceOptions(AIStudio.Tools.Components component, DataSourceOptions options)
+    {
+        if (!AssistantDataSourceFactoryDefaults.IsSupported(component))
+            return;
+
+        this.ConfigurationData.AssistantDataSources.OptionsByComponent[component.ToString()] = options.CreateCopy();
     }
 
     /// <summary>

@@ -255,5 +255,10 @@ public sealed class Data
     /// </summary>
     public DataAssistantPlugins AssistantPlugins { get; set; } = new(x => x.AssistantPlugins);
 
+    /// <summary>
+    /// Gets the user's own data source choices for the assistants.
+    /// </summary>
+    public DataAssistantDataSources AssistantDataSources { get; set; } = new();
+
     public DataTools Tools { get; set; } = new(x => x.Tools);
 }
