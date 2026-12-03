@@ -6900,6 +6900,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3666048746
 -- For each planning, the LLM gets a random {0} of them.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T382757370"] = "Bei jeder Planung erhält das LLM zufällig {0} davon."
 
+-- These placeholders of the template got no value, so AI Studio removed them from the slides: {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3847685047"] = "Diese Platzhalter der Vorlage haben keinen Wert erhalten, darum hat AI Studio sie aus den Folien entfernt: {0}"
+
 -- Custom target language
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3848935911"] = "Benutzerdefinierte Zielsprache"
 
@@ -9888,6 +9891,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEADDBUTTONS::T1147436565"]
 -- Delete
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1469573738"] = "Löschen"
 
+-- Placeholders of the Document Template '{0}'
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1571563628"] = "Platzhalter der Dokumentvorlage „{0}“"
+
 -- View
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1582017048"] = "Anzeigen"
 
@@ -9924,6 +9930,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3512062061"]
 -- Actions
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3865031940"] = "Aktionen"
 
+-- Placeholders for document templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3877561906"] = "Platzhalter für Dokumentvorlagen"
+
 -- This document template is managed by your organization.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T4151867878"] = "Diese Dokumentvorlage wird von Ihrer Organisation verwaltet."
 
@@ -9947,6 +9956,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T723007075"] 
 
 -- No document templates configured yet.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T812166016"] = "Noch keine Dokumentvorlagen konfiguriert."
+
+-- Check placeholders
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T938073675"] = "Platzhalter prüfen"
 
 -- Manage your templates
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130"] = "Verwalten Sie Ihre Vorlagen"
@@ -11801,6 +11813,57 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T2556408625"] = "Die {0} Tex
 
 -- Show the passage the AI received from this source
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T3350418006"] = "Die Textstelle anzeigen, die die KI aus dieser Quelle erhalten hat"
+
+-- Kind
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1073024099"] = "Art"
+
+-- A placeholder of the kind Content stands alone in its paragraph, its table cell, or its text box, since the parts of the content take its place. The fields of a table row, such as {{agendaItem.title}}, stand together in one row of a table in a Word template: AI Studio repeats this row for each entry, with its formatting and its fixed text, while all other rows of the table stay, e.g., a header row or a row of totals.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T123829280"] = "Ein Platzhalter der Art „Inhalt“ steht allein in seinem Absatz, seiner Tabellenzelle oder seinem Textfeld, weil die Teile des Inhalts an seine Stelle treten. Die Felder einer Tabellenzeile, etwa {{agendaItem.title}}, stehen gemeinsam in einer Zeile einer Tabelle in einer Word-Vorlage: AI Studio wiederholt diese Zeile für jeden Eintrag mitsamt ihrer Formatierung und ihrem festen Text, während alle anderen Zeilen der Tabelle erhalten bleiben, etwa eine Kopfzeile oder eine Summenzeile."
+
+-- Kinds of values
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1746572297"] = "Arten von Werten"
+
+-- AI Studio leaves a name which it does not know as it is, so that you notice a typing error.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1822014431"] = "AI Studio lässt einen Namen, den es nicht kennt, unverändert, damit Ihnen ein Tippfehler auffällt."
+
+-- AI Studio leaves a name which it does not know as it is, so that you notice a typing error.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1822014431::INFORMAL"] = "AI Studio lässt einen Namen, den es nicht kennt, unverändert, damit dir ein Tippfehler auffällt."
+
+-- Examples
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1871132598"] = "Beispiele"
+
+-- No placeholder matches the search.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2128697491"] = "Kein Platzhalter passt zur Suche."
+
+-- Placeholder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2307342650"] = "Platzhalter"
+
+-- Search by name or description
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2462650736"] = "Nach Name oder Beschreibung suchen"
+
+-- Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. AI Studio then needs no analysis of the template. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2698374715"] = "Schreiben Sie Platzhalter wie {{meeting.date}} in Ihre Word- und PowerPoint-Vorlagen, damit die KI weiß, was wohin gehört: Sie füllt jeden Platzhalter mit den passenden Informationen aus dem Inhalt und lässt alles andere so, wie es in Ihrer Vorlage festgelegt ist. AI Studio muss die Vorlage dann nicht analysieren. Groß- und Kleinschreibung spielt keine Rolle, und Leerzeichen innerhalb der geschweiften Klammern sind erlaubt, z. B. {{ Meeting.Date }}."
+
+-- Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. AI Studio then needs no analysis of the template. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2698374715::INFORMAL"] = "Schreib Platzhalter wie {{meeting.date}} in deine Word- und PowerPoint-Vorlagen, damit die KI weiß, was wohin gehört: Sie füllt jeden Platzhalter mit den passenden Informationen aus dem Inhalt und lässt alles andere so, wie es in deiner Vorlage festgelegt ist. AI Studio muss die Vorlage dann nicht analysieren. Groß- und Kleinschreibung spielt keine Rolle, und Leerzeichen innerhalb der geschweiften Klammern sind erlaubt, z. B. {{ Meeting.Date }}."
+
+-- All placeholders
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2820051982"] = "Alle Platzhalter"
+
+-- Meaning
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2840411108"] = "Bedeutung"
+
+-- Placeholders of AI Studio
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2896335404"] = "Platzhalter von AI Studio"
+
+-- In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows and the table of contents work only in Word. A slide shows no placeholder for which the content gives no value.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3442392288"] = "In PowerPoint-Vorlagen funktionieren Platzhalter in den Textfeldern des Folienmasters und der Folienlayouts, auf den Folien der Vorlage sowie in der Fußzeile, die Sie im Folien-Assistenten eingeben. Felder von Tabellenzeilen und das Inhaltsverzeichnis funktionieren nur in Word. Einen Platzhalter, für den der Inhalt keinen Wert liefert, zeigt eine Folie nicht an."
+
+-- In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows and the table of contents work only in Word. A slide shows no placeholder for which the content gives no value.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3442392288::INFORMAL"] = "In PowerPoint-Vorlagen funktionieren Platzhalter in den Textfeldern des Folienmasters und der Folienlayouts, auf den Folien der Vorlage sowie in der Fußzeile, die du im Folien-Assistenten eingibst. Felder von Tabellenzeilen und das Inhaltsverzeichnis funktionieren nur in Word. Einen Platzhalter, für den der Inhalt keinen Wert liefert, zeigt eine Folie nicht an."
+
+-- Table row
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3838768003"] = "Tabellenzeile"
 
 -- Copy {0} to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEXTINFOLINE::T2206391442"] = "{0} in die Zwischenablage kopieren"
@@ -14711,6 +14774,51 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T87757024"] = "Der N
 
 -- Cancel
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T900713019"] = "Abbrechen"
+
+-- Kind
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1073024099"] = "Art"
+
+-- Reason
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1093747001"] = "Grund"
+
+-- These placeholders stay in the template as they are. Correct them in Word or PowerPoint, then check the template again.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1417541368"] = "Diese Platzhalter bleiben in der Vorlage unverändert. Korrigieren Sie sie in Word oder PowerPoint und prüfen Sie die Vorlage dann erneut."
+
+-- These placeholders stay in the template as they are. Correct them in Word or PowerPoint, then check the template again.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1417541368::INFORMAL"] = "Diese Platzhalter bleiben in der Vorlage unverändert. Korrigiere sie in Word oder PowerPoint und prüfe die Vorlage dann erneut."
+
+-- Placeholder
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2307342650"] = "Platzhalter"
+
+-- AI Studio reads the placeholders of the template...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2328475789"] = "AI Studio liest die Platzhalter der Vorlage …"
+
+-- Place
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2597472412"] = "Ort"
+
+-- AI Studio cannot read the file of this template. It may have been moved, renamed, or deleted, or it is damaged.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2669220754"] = "AI Studio kann die Vorlagendatei nicht lesen. Sie wurde möglicherweise verschoben, umbenannt oder gelöscht oder ist beschädigt."
+
+-- AI Studio can fill every placeholder of this template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2745860159"] = "AI Studio kann alle Platzhalter in dieser Vorlage ausfüllen."
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T3448155331"] = "Schließen"
+
+-- Placeholders which AI Studio fills
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T3509718460"] = "Platzhalter, die AI Studio ausfüllt"
+
+-- This template holds no placeholder of AI Studio. Placeholders such as {{date}} tell the AI what goes where; the question mark next to your document templates shows all of them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T431076474"] = "Diese Vorlage enthält keinen Platzhalter von AI Studio. Platzhalter wie {{date}} geben der KI vor, was wohin gehört. Über das Fragezeichen neben Ihren Dokumentvorlagen können Sie sich alle Platzhalter anzeigen lassen."
+
+-- This template holds no placeholder of AI Studio. Placeholders such as {{date}} tell the AI what goes where; the question mark next to your document templates shows all of them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T431076474::INFORMAL"] = "Diese Vorlage enthält keinen Platzhalter von AI Studio. Platzhalter wie {{date}} geben der KI vor, was wohin gehört. Über das Fragezeichen neben deinen Dokumentvorlagen kannst du dir alle Platzhalter anzeigen lassen."
+
+-- Placeholders which AI Studio cannot fill
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T584936562"] = "Platzhalter, die AI Studio nicht ausfüllen kann"
+
+-- Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read templates of up to {1} MB.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T90192969"] = "Ohne ihre Bilder belegt diese Vorlage {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio Vorlagen mit bis zu {1} MB lesen."
 
 -- Embedding Name
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGMETHODDIALOG::T1427271797"] = "Name der Einbettung"
@@ -25214,6 +25322,618 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCEEXTENSIONS::T4261248356"] = "Von der KI 
 
 -- Sources used by tools
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCEEXTENSIONS::T535360212"] = "Quellen, die von Werkzeugen verwendet werden"
+
+-- Account number as its country writes it, e.g., CLABE (MX), CBU or CVU (AR), or CCI (PE)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1058719092"] = "Kontonummer in der im jeweiligen Land üblichen Schreibweise, z. B. CLABE (MX), CBU oder CVU (AR) oder CCI (PE)"
+
+-- Number in a commercial or company register, e.g., of Companies House or a corporate number (JP)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1061003932"] = "Nummer im Handels- oder Unternehmensregister, z. B. bei Companies House, oder eine Corporate Number (JP)"
+
+-- Name, student ID, degree program, degree, and semester of a student
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1105653244"] = "Name, Matrikelnummer, Studiengang, Abschluss und Fachsemester einer studierenden Person"
+
+-- National tax number, e.g., Steuernummer (DE), EIN (US), ABN (AU), business number (CA), or unified social credit code (CN)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1124128066"] = "Nationale Steuernummer, z. B. Steuernummer (DE), EIN (US), ABN (AU), Business Number (CA) oder Unified Social Credit Code (CN)"
+
+-- List of references or sources
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1131141911"] = "Literatur- oder Quellenverzeichnis"
+
+-- Person who carries out the experiment, person responsible, and witness
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1167704240"] = "Person, die das Experiment durchführt, verantwortliche Person und Zeugin oder Zeuge"
+
+-- Hypothesis of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1193467778"] = "Hypothese des Experiments"
+
+-- Start and end of a business trip
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1208648834"] = "Beginn und Ende einer Dienstreise"
+
+-- Medical history, findings, diagnoses, and procedures
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1242749110"] = "Anamnese, Befunde, Diagnosen und Eingriffe"
+
+-- Description, probability, impact, and mitigation of a risk
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1310777343"] = "Beschreibung, Wahrscheinlichkeit, Auswirkung und Gegenmaßnahmen eines Risikos"
+
+-- Examiners of a thesis
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1315420457"] = "Gutachter oder Prüfer einer Abschlussarbeit"
+
+-- Objective, setup, and materials and devices of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1365748911"] = "Zielsetzung, Aufbau sowie Materialien und Geräte des Experiments"
+
+-- Date of the message of the recipient which the document answers
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1365946173"] = "Datum der Nachricht des Empfängers, auf die das Dokument antwortet"
+
+-- Postal address of the patient
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1366157985"] = "Postanschrift des Patienten"
+
+-- Name of the applicant
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T138260334"] = "Name der antragstellenden Person"
+
+-- Contact details as one block
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1384841058"] = "Kontaktdaten als ein Block"
+
+-- General
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1432485131"] = "Allgemein"
+
+-- Number, description, responsible person, and status of a task
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1439064293"] = "Nummer, Beschreibung, zuständige Person und Status einer Aufgabe"
+
+-- Place, room, or link of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1474867277"] = "Ort, Raum oder Link der Sitzung"
+
+-- Allergies
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1497829143"] = "Allergien"
+
+-- A table of minutes in a Word template, line by line, with | between its cells: a header row and one row whose left cell holds the title and the text of an agenda item, each in a paragraph of its own. AI Studio repeats this row for each agenda item and keeps the header row.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1542217587"] = "Eine Protokolltabelle in einer Word-Vorlage, zeilenweise mit | zwischen den Zellen: eine Kopfzeile und eine Zeile, deren linke Zelle den Titel und den Text eines Tagesordnungspunkts enthält, jeweils in einem eigenen Absatz. AI Studio wiederholt diese Zeile für jeden Tagesordnungspunkt und behält die Kopfzeile bei."
+
+-- Quantity, unit price, tax rate, and amount of an item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1545023492"] = "Menge, Einzelpreis, Steuersatz und Betrag eines Postens"
+
+-- Costs of a business trip
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1563171896"] = "Kosten einer Dienstreise"
+
+-- Chapters whose headings the template gives: introduction, methods, results, and discussion
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1588904966"] = "Kapitel, deren Überschriften die Vorlage vorgibt: Einleitung, Methoden, Ergebnisse und Diskussion"
+
+-- Chair and minute taker
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T160806382"] = "Sitzungsleitung und Protokollführung"
+
+-- Type of the bank account, e.g., checking or savings
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1625788302"] = "Art des Bankkontos, z. B. Girokonto oder Sparkonto"
+
+-- Therapy, medication, laboratory results, and recommended further procedure
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1635913959"] = "Therapie, Medikation, Laborwerte und empfohlenes weiteres Vorgehen"
+
+-- Date of birth of the patient
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1697671706"] = "Geburtsdatum des Patienten"
+
+-- Participants: {{meeting.participants}}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1724215150"] = "Teilnehmende: {{meeting.participants}}"
+
+-- Person who signs the document, with role
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1749615594"] = "Person, die das Dokument unterzeichnet, und ihre Funktion"
+
+-- Postal address of the recipient, as on an envelope
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1759319053"] = "Postanschrift des Empfängers, wie auf einem Briefumschlag"
+
+-- Item                   | Tasks {{agendaItem.title}}   | {{agendaItem.actions}} {{agendaItem.content}} |
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1853194485"] = "Punkt                  | Aufgaben\n{{agendaItem.title}}   | {{agendaItem.actions}}\n{{agendaItem.content}} |"
+
+-- Grade and examiner of an exam
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1900431283"] = "Note und Prüfer einer Prüfung"
+
+-- Name, number, and laboratory of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1921356388"] = "Name, Nummer und Labor des Experiments"
+
+-- Date of the quote and date until which it is valid
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1961010840"] = "Datum des Angebots und Datum, bis zu dem es gilt"
+
+-- Releasability marking, copy number, and issuing office of a classified document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T197151045"] = "Freigabevermerk, Ausfertigungsnummer und herausgebende Stelle einer Verschlusssache"
+
+-- Subject line, e.g., of a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1973184821"] = "Betreffzeile, z. B. eines Briefes"
+
+-- Milestones, risks, and the history of revisions, each as one block
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1983853199"] = "Meilensteine, Risiken und Änderungshistorie, jeweils als ein Block"
+
+-- A list within a sentence separates its entries with commas. Alone in its paragraph, it shows one entry per line.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2063561805"] = "Eine Liste innerhalb eines Satzes trennt ihre Einträge durch Kommas. Steht sie allein in einem Absatz, wird jeder Eintrag in einer eigenen Zeile angezeigt."
+
+-- Postal address of the applicant
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2073801294"] = "Postanschrift der antragstellenden Person"
+
+-- Date of the invoice
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2145213826"] = "Rechnungsdatum"
+
+-- Patient with number, health insurer, insurance number, and case number
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2212698068"] = "Patient mit Patientennummer, Krankenkasse, Versichertennummer und Fallnummer"
+
+-- A text box in the slide master of a PowerPoint template: every slide shows the name of the project and the date. The footer which you write in the Slide Assistant takes placeholders as well.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2227473509"] = "Ein Textfeld im Folienmaster einer PowerPoint-Vorlage: Auf jeder Folie werden der Projektname und das Datum angezeigt. Auch für die Fußzeile, die Sie im Folien-Assistenten eingeben, können Sie Platzhalter verwenden."
+
+-- A text box in the slide master of a PowerPoint template: every slide shows the name of the project and the date. The footer which you write in the Slide Assistant takes placeholders as well.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2227473509::INFORMAL"] = "Ein Textfeld im Folienmaster einer PowerPoint-Vorlage: Auf jeder Folie werden der Projektname und das Datum angezeigt. Auch für die Fußzeile, die du im Folien-Assistenten eingibst, kannst du Platzhalter verwenden."
+
+-- Several placeholders within one sentence: AI Studio writes the date and the times in the language of the document, and the words around them stay.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2238917826"] = "Mehrere Platzhalter innerhalb eines Satzes: AI Studio gibt das Datum und die Uhrzeiten in der Sprache des Dokuments aus; die umgebenden Wörter bleiben unverändert."
+
+-- Holder or beneficiary of the bank account
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2259695154"] = "Kontoinhaber oder Begünstigter des Bankkontos"
+
+-- Title, kind, and supervisor of a thesis
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2261839284"] = "Titel, Art und Betreuungsperson einer Abschlussarbeit"
+
+-- Postal address of the organization
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2273289095"] = "Postanschrift der Organisation"
+
+-- Who is responsible for the tasks of an agenda item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2280873148"] = "Wer für die Aufgaben eines Tagesordnungspunkts verantwortlich ist"
+
+-- Ward, physician in charge, referring physician, and when the patient comes back
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2283346255"] = "Station, behandelnder und überweisender Arzt sowie Termin der Wiedervorstellung"
+
+-- Results, deviations from the plan, and notes on safety
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2283620952"] = "Ergebnisse, Abweichungen vom Plan und Sicherheitshinweise"
+
+-- Date of the meeting or event
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2284138409"] = "Datum der Sitzung oder Veranstaltung"
+
+-- Date of an exam
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2313122804"] = "Prüfungsdatum"
+
+-- Alias for instant payments, e.g., PIX key (BR), UPI ID (IN), PayNow (SG), or alias CBU (AR)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2341445068"] = "Alias für Sofortzahlungen, z. B. PIX-Schlüssel (BR), UPI-ID (IN), PayNow (SG) oder CBU-Alias (AR)"
+
+-- Name and status of a milestone
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2353374141"] = "Name und Status eines Meilensteins"
+
+-- Courts and contracts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2392725175"] = "Gerichte und Verträge"
+
+-- Court with its chamber or division
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2409262960"] = "Gericht mit seiner Kammer oder seinem Senat"
+
+-- Recommendation of a review, e.g., accept
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2412450514"] = "Empfehlung eines Gutachtens, z. B. „annehmen“"
+
+-- Date of the hearing
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2446319281"] = "Termin der mündlichen Verhandlung"
+
+-- Meetings and minutes
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2492829019"] = "Sitzungen und Protokolle"
+
+-- Date by which the payment is due
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2511238308"] = "Datum, bis zu dem die Zahlung fällig ist"
+
+-- Email address of the recipient
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2550225144"] = "E-Mail-Adresse des Empfängers"
+
+-- Medicine
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2556266301"] = "Medizin"
+
+-- Date of a revision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2581274482"] = "Datum einer Überarbeitung"
+
+-- Letters and contacts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T258787568"] = "Briefe und Kontakte"
+
+-- Participants, absentees, and guests
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2620552247"] = "Teilnehmende, Abwesende und Gäste"
+
+-- Decisions, tasks, and notes of an agenda item, often empty
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2649787974"] = "Beschlüsse, Aufgaben und Hinweise zu einem Tagesordnungspunkt, oft leer"
+
+-- When the tasks of an agenda item are due
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2656207759"] = "Bis wann die Aufgaben eines Tagesordnungspunkts erledigt sein sollen"
+
+-- Date of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2704971144"] = "Datum des Experiments"
+
+-- Facts, motions, and evidence of a case
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2710611595"] = "Sachverhalt, Anträge und Beweismittel eines Verfahrens"
+
+-- When a task is due
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2732527275"] = "Bis wann eine Aufgabe erledigt sein soll"
+
+-- Payment reference
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2739663784"] = "Verwendungszweck"
+
+-- Date of a milestone
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2804104019"] = "Datum eines Meilensteins"
+
+-- Topic, kind, and number of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T284222687"] = "Thema, Art und Nummer der Sitzung"
+
+-- Number of the invoice and date or period of the service
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2886409347"] = "Rechnungsnummer und Datum oder Zeitraum der Leistung"
+
+-- Laboratory and experiments
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2894570385"] = "Labor und Experimente"
+
+-- Parties of a case and their counsel
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2897438755"] = "Parteien eines Verfahrens und ihre Bevollmächtigten"
+
+-- Judges, witnesses, and experts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2909378936"] = "Richter, Zeugen und Sachverständige"
+
+-- Postal address of the bank, e.g., for international transfers
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2929121219"] = "Postanschrift der Bank, z. B. für Auslandsüberweisungen"
+
+-- Summary, strengths, weaknesses, and comments of a review
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T295611819"] = "Zusammenfassung, Stärken, Schwächen und Anmerkungen eines Gutachtens"
+
+-- Docket number, title, subject, and amount in dispute of a case
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2990172978"] = "Aktenzeichen, Bezeichnung, Gegenstand und Streitwert eines Verfahrens"
+
+-- Admission and discharge
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2999522347"] = "Aufnahme und Entlassung"
+
+-- Date of the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3017624590"] = "Datum des Dokuments"
+
+-- Notes and remarks
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3031931558"] = "Notizen und Anmerkungen"
+
+-- Bank details as one block, as the content writes them: the most robust choice in every country
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T303460660"] = "Bankverbindung als ein Block, so wie der Inhalt sie schreibt: in jedem Land die robusteste Wahl"
+
+-- Title, number, term, lecturer, and credits of a course
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3041238262"] = "Titel, Nummer, Semester, Dozent und Leistungspunkte einer Lehrveranstaltung"
+
+-- Subject matter and clauses of a contract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3081104095"] = "Vertragsgegenstand und Vertragsklauseln"
+
+-- University, faculty, and chair or institute
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3109160005"] = "Hochschule, Fakultät und Lehrstuhl oder Institut"
+
+-- Date of the invitation and of the next meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3113585463"] = "Datum der Einladung und der nächsten Sitzung"
+
+-- Salutation and closing of a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3116466559"] = "Anrede und Grußformel eines Briefes"
+
+-- Authority with its department and the officer in charge
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3139731075"] = "Behörde mit ihrem Referat und der zuständigen Sachbearbeitung"
+
+-- Organization and payment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3146017649"] = "Organisation und Zahlung"
+
+-- File or case number under which the organization files the matter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3153277533"] = "Akten- oder Geschäftszeichen, unter dem die Organisation den Vorgang führt"
+
+-- Item                     | Quantity              | Price                  | Amount {{lineItem.description}} | {{lineItem.quantity}} | {{lineItem.unitPrice}} | {{lineItem.amount}} Net                      |                       |                        | {{total.net}} Tax                      |                       |                        | {{total.tax}} Total                    |                       |                        | {{total.gross}}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3162663864"] = "Position                 | Menge                 | Preis                  | Betrag\n{{lineItem.description}} | {{lineItem.quantity}} | {{lineItem.unitPrice}} | {{lineItem.amount}}\nNetto                    |                       |                        | {{total.net}}\nSteuer                   |                       |                        | {{total.tax}}\nGesamt                   |                       |                        | {{total.gross}}"
+
+-- Delivery address
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3174374221"] = "Lieferanschrift"
+
+-- Ruling and reasoning of an administrative decision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3179328037"] = "Entscheidung und Begründung eines Bescheids"
+
+-- Postal address of the sender
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T31894817"] = "Postanschrift des Absenders"
+
+-- Laboratory notebook and page
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3222619863"] = "Laborbuch und Seite"
+
+-- Classification or confidentiality, e.g., internal
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T322467143"] = "Einstufung oder Vertraulichkeit, z. B. intern"
+
+-- Reasoning and operative part of a decision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3237714988"] = "Begründung und Tenor einer Entscheidung"
+
+-- How the total is calculated
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3282531712"] = "Wie sich der Gesamtbetrag berechnet"
+
+-- What was reported and discussed in the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T332280452"] = "Was in der Sitzung berichtet und besprochen wurde"
+
+-- References of the sender and of the recipient, e.g., in a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3334050960"] = "Bezugszeichen des Absenders und des Empfängers, z. B. in einem Brief"
+
+-- Number of the quote
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3335357310"] = "Nummer des Angebots"
+
+-- Name, organization, role, and attendance of a participant
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3339736512"] = "Name, Organisation, Rolle und Anwesenheit einer teilnehmenden Person"
+
+-- Samples of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3359179025"] = "Proben des Experiments"
+
+-- Tasks as one list
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3369913653"] = "Aufgaben in einer Liste"
+
+-- Number of the minutes
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3405528671"] = "Nummer des Protokolls"
+
+-- Name, acronym, and number of the project
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3422811224"] = "Name, Akronym und Nummer des Projekts"
+
+-- Date of an application
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3436731567"] = "Datum eines Antrags"
+
+-- Bank and branch
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3455215914"] = "Bank und Filiale"
+
+-- Reports, projects, and science
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3499023985"] = "Berichte, Projekte und Wissenschaft"
+
+-- Version, author, and changes of a revision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3525342095"] = "Version, Autor und Änderungen einer Überarbeitung"
+
+-- Number and period of a report
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3527102182"] = "Nummer und Zeitraum eines Berichts"
+
+-- Contact person with email address, phone number, and department
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3596055364"] = "Ansprechperson mit E-Mail-Adresse, Telefonnummer und Abteilung"
+
+-- Email address and phone number of the sender
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3603385328"] = "E-Mail-Adresse und Telefonnummer des Absenders"
+
+-- Terms of payment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T368774891"] = "Zahlungsbedingungen"
+
+-- Items as one block
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3716102568"] = "Posten als ein Block"
+
+-- VAT or GST registration, e.g., VAT ID (EU), VAT number (UK), GSTIN (IN), GST/HST number (CA), or registration number starting with T (JP)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3717853849"] = "Umsatzsteuer-Kennung, z. B. USt-IdNr. (EU), VAT Number (UK), GSTIN (IN), GST/HST-Nummer (CA) oder die Registrierungsnummer mit T am Anfang (JP)"
+
+-- Title and subtitle of the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3727610079"] = "Titel und Untertitel des Dokuments"
+
+-- Quotes, orders, and invoices
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3807516694"] = "Angebote, Bestellungen und Rechnungen"
+
+-- Start, end, and date of signing of a contract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T381524811"] = "Beginn, Ende und Datum der Unterzeichnung eines Vertrags"
+
+-- Sender with role, organization, and department
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3823391706"] = "Absender mit Funktion, Organisation und Abteilung"
+
+-- Summary and abstract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T385075788"] = "Zusammenfassung und Abstract"
+
+-- Recipient with organization and department
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3916533136"] = "Empfänger mit Organisation und Abteilung"
+
+-- Legal basis and fee of an administrative decision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4001119533"] = "Rechtsgrundlage und Gebühr eines Bescheids"
+
+-- Start and end of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4043562966"] = "Beginn und Ende der Sitzung"
+
+-- Keywords
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4050491253"] = "Schlagwörter"
+
+-- People who travel
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4055647574"] = "Reisende"
+
+-- IBAN and BIC, which is also called SWIFT code
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4060352991"] = "IBAN und BIC, auch SWIFT-Code genannt"
+
+-- Submission and defense of a thesis
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4063448834"] = "Abgabe und Verteidigung einer Abschlussarbeit"
+
+-- Deadline which the document sets
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4065352785"] = "Frist, die das Dokument setzt"
+
+-- VAT ID of the customer, e.g., for the reverse charge in the EU
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4085022797"] = "USt-IdNr. des Kunden, z. B. für das Reverse-Charge-Verfahren in der EU"
+
+-- National code of the bank, e.g., ABA routing number (US), sort code (UK), institution and transit number (CA), BSB (AU), IFSC (IN), CNAPS code (CN), bank and branch code (JP), or Bankleitzahl (DE)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4095903650"] = "Nationale Bankleitzahl, z. B. ABA Routing Number (US), Sort Code (UK), Institution and Transit Number (CA), BSB (AU), IFSC (IN), CNAPS-Code (CN), Bank- und Filialcode (JP) oder Bankleitzahl (DE)"
+
+-- Further chapters whose headings the template gives: conclusion, outlook, acknowledgements, and appendix
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4103673328"] = "Weitere Kapitel, deren Überschriften die Vorlage vorgibt: Fazit, Ausblick, Danksagung und Anhang"
+
+-- The prompt text of a placeholder in a slide layout of PowerPoint, which shows until somebody types: when it is exactly one placeholder of AI Studio, the AI learns what this field of the layout is meant for.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4133960938"] = "Der Hinweistext eines Platzhalters in einem Folienlayout von PowerPoint, den PowerPoint zeigt, bis jemand etwas eingibt: Besteht er aus genau einem Platzhalter von AI Studio, erfährt die KI, wofür dieses Feld des Layouts gedacht ist."
+
+-- Main content: everything which no other placeholder takes. Without the AI, the whole content goes here.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4155400169"] = "Hauptinhalt: alles, was von keinem anderen Platzhalter übernommen wird. Ohne KI wird der gesamte Inhalt hier eingefügt."
+
+-- Currency of the amounts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4164671557"] = "Währung der Beträge"
+
+-- Security and public administration
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4170235631"] = "Sicherheit und öffentliche Verwaltung"
+
+-- Agenda
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4191600949"] = "Tagesordnung"
+
+-- Parties of a contract, one per line
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4198279980"] = "Vertragsparteien, jeweils eine pro Zeile"
+
+-- Destination and purpose of a business trip
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4210519867"] = "Ziel und Zweck einer Dienstreise"
+
+-- A letter, one paragraph per line: the address of the recipient takes as many lines as it has, place and date share a line, and {{content}} stands alone in its paragraph, where the text of the letter goes.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4221030534"] = "Ein Brief, ein Absatz pro Zeile: Die Empfängeradresse umfasst so viele Zeilen wie nötig, Ort und Datum stehen in derselben Zeile, und {{content}} steht allein in einem Absatz, in den der Brieftext eingefügt wird."
+
+-- Number of an application
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T426754886"] = "Nummer eines Antrags"
+
+-- Meeting on {{meeting.date}} from {{meeting.start}} to {{meeting.end}}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4269335470"] = "Sitzung am {{meeting.date}} von {{meeting.start}} bis {{meeting.end}} Uhr"
+
+-- Version and status, e.g., draft
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4269788713"] = "Version und Status, z. B. Entwurf"
+
+-- Position, description, and unit of an item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4277223212"] = "Position, Beschreibung und Einheit eines Postens"
+
+-- Start and end of the project
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T466497970"] = "Beginn und Ende des Projekts"
+
+-- Number of the order and of the customer
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T503233541"] = "Bestell- und Kundennummer"
+
+-- What was reported and discussed about an agenda item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T515077758"] = "Was zu einem Tagesordnungspunkt berichtet und besprochen wurde"
+
+-- Number, title, period of notice, remuneration, and place of signing of a contract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T578782401"] = "Nummer, Titel, Kündigungsfrist, Vergütung und Ort der Vertragsunterzeichnung"
+
+-- Name and website of the organization which issues the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T581197338"] = "Name und Website der Organisation, die das Dokument ausstellt"
+
+-- Further recipients and attachments
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T600627308"] = "Weitere Empfänger und Anlagen"
+
+-- Authors, reviewers, and the people who approve the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T725850983"] = "Autorinnen und Autoren, Prüferinnen und Prüfer sowie die Personen, die das Dokument genehmigen"
+
+-- Client with number, attorney, and law firm
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T740183702"] = "Mandant mit Nummer, Rechtsanwalt und Kanzlei"
+
+-- Number, title, and presenter of an agenda item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T742515004"] = "Nummer, Titel und vortragende Person eines Tagesordnungspunkts"
+
+-- Procedure, parameters, and observations of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T750406903"] = "Durchführung, Parameter und Beobachtungen des Experiments"
+
+-- Place where the document is written, e.g., before the date of a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T751712260"] = "Ort, an dem das Dokument verfasst wird, z. B. vor dem Datum eines Briefes"
+
+-- Universities and teaching
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T771473435"] = "Hochschulen und Lehre"
+
+-- Decisions of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T780178999"] = "Beschlüsse der Sitzung"
+
+-- Business trips
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T785904375"] = "Dienstreisen"
+
+-- Table of contents, which AI Studio inserts as a field of Word
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T789625343"] = "Inhaltsverzeichnis, das AI Studio als Word-Feld einfügt"
+
+-- Net total, taxes, tax rate, gross total, and discount
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T857145604"] = "Nettosumme, Steuern, Steuersatz, Bruttosumme und Rabatt"
+
+-- A table of an invoice in a Word template: AI Studio repeats the row of the items for each item, keeps the header row, and fills the rows of the totals below.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T871878368"] = "Eine Rechnungstabelle in einer Word-Vorlage: AI Studio wiederholt die Positionszeile für jede Position, behält die Kopfzeile bei und füllt die darunterliegenden Summenzeilen aus."
+
+-- Grant number, funder, and lead of the project
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T908574298"] = "Förderkennzeichen, Fördergeber und Leitung des Projekts"
+
+-- Date of the order and of the delivery
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T988574186"] = "Datum der Bestellung und der Lieferung"
+
+-- Unknown place
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T1278534514"] = "Unbekannter Ort"
+
+-- Text box
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T2144992647"] = "Textfeld"
+
+-- Text of the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T248301081"] = "Text des Dokuments"
+
+-- Header or footer
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T2862286436"] = "Kopf- oder Fußzeile"
+
+-- Table, row {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3179798447"] = "Tabelle, Zeile {0}"
+
+-- Table
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3607948159"] = "Tabelle"
+
+-- Slide layout
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3613808460"] = "Folienlayout"
+
+-- Slide {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3921179924"] = "Folie {0}"
+
+-- Slide
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T4291281030"] = "Folie"
+
+-- Slide master
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T777019536"] = "Folienmaster"
+
+-- Slide layout '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T953802814"] = "Folienlayout „{0}“"
+
+-- The template cannot take this placeholder there, e.g., a table of contents or a field of a table row on a slide.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T1181010118"] = "Die Vorlage kann diesen Platzhalter an dieser Stelle nicht aufnehmen, z. B. ein Inhaltsverzeichnis oder ein Feld einer Tabellenzeile auf einer Folie."
+
+-- Another place of the same name takes the parts of the content already.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T1195032328"] = "Ein anderer Platzhalter mit demselben Namen nimmt die Teile des Inhalts bereits auf."
+
+-- Another row holds the fields of the same kind of entry already.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T1715154145"] = "Eine andere Zeile enthält bereits die Felder für einen Eintrag derselben Art."
+
+-- AI Studio knows no placeholder of this name, e.g., because of a typing error.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T2062625742"] = "AI Studio kennt keinen Platzhalter mit diesem Namen, z. B. aufgrund eines Tippfehlers."
+
+-- The row holds fields of another kind of entry already, e.g., of agenda items and of tasks.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T2251052711"] = "Die Zeile enthält bereits Felder einer anderen Art von Eintrag, z. B. von Tagesordnungspunkten und von Aufgaben."
+
+-- The placeholder has to stand alone in its paragraph, or alone in the prompt text of a slide layout.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T3164669542"] = "Der Platzhalter muss allein in seinem Absatz stehen oder allein im Hinweistext eines Folienlayouts."
+
+-- AI Studio cannot fill this placeholder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T3403077170"] = "AI Studio kann diesen Platzhalter nicht ausfüllen."
+
+-- The placeholder is a field of a table row, so it has to stand in a row of a table in the text of the document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T35479502"] = "Der Platzhalter ist ein Feld einer Tabellenzeile und muss daher in einer Zeile einer Tabelle im Text des Dokuments stehen."
+
+-- The placeholder takes parts of the content or makes a table of contents, so it has to stand in the text of the document, not in a header, a footer, or a text box.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T480797826"] = "Der Platzhalter übernimmt Teile des Inhalts oder erstellt ein Inhaltsverzeichnis. Daher muss er im Text des Dokuments stehen, nicht in einer Kopf- oder Fußzeile oder einem Textfeld."
+
+-- The placeholder is no plain text, e.g., it lies across a link, a line break, a tracked change, or a field.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T569504004"] = "Der Platzhalter ist kein reiner Text, z. B. weil er sich über einen Link, einen Zeilenumbruch, eine nachverfolgte Änderung oder ein Feld erstreckt."
+
+-- Text
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1041509726"] = "Text"
+
+-- AI Studio makes it itself, without the AI, e.g., the table of contents of a Word document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1523567510"] = "AI Studio erzeugt den Wert selbst, ohne KI, z. B. das Inhaltsverzeichnis eines Word-Dokuments."
+
+-- Automatic
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1634363268"] = "Automatisch"
+
+-- Number
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1642719936"] = "Zahl"
+
+-- Lines
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2316959964"] = "Zeilen"
+
+-- List
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2368288673"] = "Liste"
+
+-- One line, e.g., a subject.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2630957418"] = "Eine Zeile, z. B. ein Betreff."
+
+-- Entries such as names: within a sentence separated by commas, alone in a paragraph one per line.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2956614765"] = "Einträge wie Namen werden innerhalb eines Satzes durch Kommas getrennt; stehen sie allein in einem Absatz, jeweils einer pro Zeile."
+
+-- Content
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3244793698"] = "Inhalt"
+
+-- A time of day, written in the language of the document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T335306028"] = "Eine Uhrzeit, geschrieben in der Sprache des Dokuments."
+
+-- Unknown
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3424652889"] = "Unbekannt"
+
+-- Several lines, e.g., a postal address.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3531274690"] = "Mehrere Zeilen, z. B. eine Postanschrift."
+
+-- Time
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3756319748"] = "Uhrzeit"
+
+-- A date, written in the language of the document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3808335280"] = "Ein Datum, geschrieben in der Sprache des Dokuments."
+
+-- A number or an amount, as the content writes it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3952316806"] = "Eine Zahl oder ein Betrag, wie im Inhalt angegeben."
+
+-- Parts of the content, taken over word for word. The placeholder stands alone in its paragraph, its table cell, or its text box.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T865265894"] = "Teile des Inhalts, wörtlich übernommen. Der Platzhalter steht allein in seinem Absatz, seiner Tabellenzelle oder seinem Textfeld."
+
+-- Date
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T995259257"] = "Datum"
 
 -- The provider '{0}' returned an invalid tool calling response. Check the provider's tool calling configuration and see the logs for details.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::HARNESS::TOOLCALLINGMESSAGES::T2768311456"] = "Der Anbieter „{0}“ hat eine ungültige Antwort für Werkzeug-Aufrufe zurückgegeben. Überprüfen Sie die Werkzeug-Aufruf-Konfiguration des Anbieters und sehen Sie für weitere Details in den Protokollen nach."
