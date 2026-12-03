@@ -21,7 +21,7 @@ public enum PlaceholderIssueKind
     NOT_ALONE,
 
     /// <summary>
-    /// The placeholder takes blocks of the content or makes a table of contents, but lies outside the body, e.g., in a header or a text box.
+    /// The placeholder takes blocks of the content or makes a table of contents, but lies outside the body, e.g., in a header or a footer.
     /// </summary>
     OUTSIDE_BODY,
 

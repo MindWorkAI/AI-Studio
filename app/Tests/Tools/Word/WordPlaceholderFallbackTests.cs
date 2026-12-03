@@ -63,6 +63,19 @@ public sealed class WordPlaceholderFallbackTests
     }
 
     [Test]
+    public void TheWholeContentGoesIntoATextBoxOnlyWithoutAnotherPlace()
+    {
+        var textBox = new W.Paragraph(new W.Run(TextBoxOf(40, "Summary", 1500, 3000, 4000, 2000, true, new W.Paragraph(new W.Run(new W.Text("{{summary}}"))))));
+        var withNotes = WordPlaceholderLayout.Of(Read(new TestWordFormTemplateOptions(), body => body.InsertAt(textBox.CloneNode(true), 0).InsertAfterSelf(new W.Paragraph(new W.Run(new W.Text("{{notes}}"))))).Outline);
+        var withoutNotes = WordPlaceholderLayout.Of(Read(new TestWordFormTemplateOptions(), body => body.InsertAt(textBox.CloneNode(true), 0)).Outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(WordPlaceholderFallback.PlanOf(withNotes, 1, TODAY, US_ENGLISH)!.Slots.Keys, Is.EqualTo(withNotes.Placeholders.Single(group => group.Placeholder.Name == "notes").SlotIds), "A text box rarely holds the room of a whole answer.");
+            Assert.That(WordPlaceholderFallback.PlanOf(withoutNotes, 1, TODAY, US_ENGLISH)!.Slots.Keys, Is.EqualTo(withoutNotes.Placeholders.Single(group => group.Placeholder.Name == "summary").SlotIds), "Without another place, the text box takes the content rather than the body.");
+        }
+    }
+
+    [Test]
     public void ATemplateWithoutAPlaceholderOfTheContentGetsNoPlan()
     {
         var reading = Read(new TestWordFormTemplateOptions(), body => body.InsertAt(new W.Paragraph(new W.Run(new W.Text("{{meeting.date}}"))), 0));

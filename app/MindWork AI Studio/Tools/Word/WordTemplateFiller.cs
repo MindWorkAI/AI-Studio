@@ -370,12 +370,35 @@ internal static partial class WordTemplateFiller
         if (handle.Elements is not [W.TextBoxContent box] || ParagraphsEditOf(box.Elements<W.Paragraph>().ToList(), fill.Text.Split('\n'), context, keepsParagraphs: false) is not { } edit)
             return null;
 
-        var olderCopy = box.Ancestors<AlternateContent>().FirstOrDefault()?.GetFirstChild<AlternateContentFallback>();
+        var olderCopy = OlderCopyOfTextBox(box);
         return () =>
         {
             edit();
-            olderCopy?.Remove();
+            RemoveOlderCopy(olderCopy);
         };
+    }
+
+    /// <summary>
+    /// Returns the copy of the text box which holds an element in the older markup of shapes (VML), which Word writes
+    /// for its versions before 2010, and which would still show what the text box held before.
+    /// </summary>
+    /// <param name="element">The content of a text box, or an element within it, e.g., a paragraph.</param>
+    /// <returns>The copy; null when the element lies in no text box, or its text box has no such copy.</returns>
+    private static AlternateContentFallback? OlderCopyOfTextBox(OpenXmlElement element)
+    {
+        if ((element as W.TextBoxContent ?? element.Ancestors<W.TextBoxContent>().FirstOrDefault()) is not { } box || box.Ancestors<AlternateContentFallback>().Any())
+            return null;
+
+        return box.Ancestors<AlternateContent>().FirstOrDefault()?.GetFirstChild<AlternateContentFallback>();
+    }
+
+    /// <summary>
+    /// Removes the copy of a text box in the older markup of shapes, once, also when several changes in the text box ask for it.
+    /// </summary>
+    private static void RemoveOlderCopy(AlternateContentFallback? olderCopy)
+    {
+        if (olderCopy?.Parent is not null)
+            olderCopy.Remove();
     }
 
     /// <summary>

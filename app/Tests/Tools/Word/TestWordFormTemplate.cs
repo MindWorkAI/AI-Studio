@@ -541,7 +541,7 @@ internal static class TestWordFormTemplate
     /// <summary>
     /// A text box at a position on the page, in twentieths of a point, optionally with a copy in the older markup of shapes.
     /// </summary>
-    private static OpenXmlElement TextBoxOf(uint id, string name, int left, int top, int width, int height, bool withOlderCopy, params W.Paragraph[] paragraphs)
+    internal static OpenXmlElement TextBoxOf(uint id, string name, int left, int top, int width, int height, bool withOlderCopy, params W.Paragraph[] paragraphs)
     {
         var drawing = new W.Drawing(TestWordTemplate.AnchorOf(
             id, name,

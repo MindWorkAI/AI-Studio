@@ -20,7 +20,7 @@ public static class PlaceholderIssueKindExtensions
             PlaceholderIssueKind.UNKNOWN_NAME => TB("AI Studio knows no placeholder of this name, e.g., because of a typing error."),
             PlaceholderIssueKind.NOT_PLAIN_TEXT => TB("The placeholder is no plain text, e.g., it lies across a link, a line break, a tracked change, or a field."),
             PlaceholderIssueKind.NOT_ALONE => TB("The placeholder has to stand alone in its paragraph, or alone in the prompt text of a slide layout."),
-            PlaceholderIssueKind.OUTSIDE_BODY => TB("The placeholder takes parts of the content or makes a table of contents, so it has to stand in the text of the document, not in a header, a footer, or a text box."),
+            PlaceholderIssueKind.OUTSIDE_BODY => TB("The placeholder takes parts of the content or makes a table of contents, so it has to stand in the text of the document, not in a header or a footer."),
             PlaceholderIssueKind.CONTENT_TWICE => TB("Another place of the same name takes the parts of the content already."),
             PlaceholderIssueKind.OUTSIDE_ROW => TB("The placeholder is a field of a table row, so it has to stand in a row of a table in the text of the document."),
             PlaceholderIssueKind.SEVERAL_COLLECTIONS => TB("The row holds fields of another kind of entry already, e.g., of agenda items and of tasks."),

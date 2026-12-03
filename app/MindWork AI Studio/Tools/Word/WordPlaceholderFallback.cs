@@ -10,10 +10,11 @@ namespace AIStudio.Tools.Word;
 /// </summary>
 /// <remarks>
 /// Without a model, AI Studio knows only where the whole content goes: into the placeholder <c>{{content}}</c>, or
-/// else into the first placeholder of the body which takes blocks. The date of the document is today, and a table of
-/// contents is made as always. Every other placeholder stays unfilled, as the setting UnfilledFields says, also the
-/// fields of rows which repeat. A template without a placeholder which takes the content gets no plan, so that the
-/// content replaces its body as without placeholders, rather than going nowhere.
+/// else into the first placeholder of the body which takes blocks, outside a text box when there is one, since a text
+/// box rarely holds the room of a whole answer. The date of the document is today, and a table of contents is made
+/// as always. Every other placeholder stays unfilled, as the setting UnfilledFields says, also the fields of rows which
+/// repeat. A template without a placeholder which takes the content gets no plan, so that the content replaces its
+/// body as without placeholders, rather than going nowhere.
 /// </remarks>
 internal static class WordPlaceholderFallback
 {
@@ -30,8 +31,10 @@ internal static class WordPlaceholderFallback
     /// <returns>The plan; null when no placeholder takes the content.</returns>
     public static WordFillPlan? PlanOf(WordPlaceholderLayout layout, int contentBlocks, DateOnly today, CultureInfo culture)
     {
-        var target = layout.Placeholders.FirstOrDefault(group => group.Placeholder.Name == CONTENT_NAME)
-                     ?? layout.Placeholders.FirstOrDefault(group => group.Placeholder.Kind is TemplatePlaceholderKind.CONTENT);
+        var contentGroups = layout.Placeholders.Where(group => group.Placeholder.Kind is TemplatePlaceholderKind.CONTENT).ToList();
+        var target = contentGroups.FirstOrDefault(group => group.Placeholder.Name == CONTENT_NAME)
+                     ?? contentGroups.FirstOrDefault(group => !layout.SlotsInTextBoxes.Contains(group.SlotIds[0]))
+                     ?? contentGroups.FirstOrDefault();
 
         if (target is null)
             return null;

@@ -115,6 +115,27 @@ public sealed class PlaceholderFillingTests
         }
     }
 
+    [Test]
+    public void APlaceholderOfTheContentFillsItsTextBox()
+    {
+        var answer = Answer();
+        answer.Values!.Add(new FilledSlotAnswer { Slot = "summary", Blocks = ["C3"] });
+        answer.Omitted = [];
+
+        var textBox = TextBoxOf(40, "Summary", 1500, 3000, 4000, 2000, true, new W.Paragraph(new W.Run(new W.Text("{{summary}}"))));
+        using var stream = Fill(answer, UnfilledFieldsBehavior.KEEP_SAMPLE, body => body.InsertAt(new W.Paragraph(new W.Run(textBox)), 0));
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var shape = body.Descendants<AlternateContent>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(shape.Descendants<W.TextBoxContent>().Single().Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "Here are your minutes:" }));
+            Assert.That(shape.GetFirstChild<AlternateContentFallback>(), Is.Null, "The copy in the older markup of shapes would still show the placeholder.");
+            Assert.That(body.Descendants<W.Paragraph>().Select(paragraph => paragraph.InnerText), Does.Contain("The team agreed on the plan: ä ß € é ø ş ł ж 日本 한."));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
     /// <summary>
     /// An answer which fills the date, the times, the participants, the number of the minutes, and the content, and
     /// leaves the next meeting unfilled.

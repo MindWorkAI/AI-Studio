@@ -175,14 +175,14 @@ internal static partial class WordTemplateFiller
             case WordSlotKind.TABLE_CELL when handle.Elements is [W.TableCell cell]:
                 return new ContentPlace(BlocksWithin(cell), contentBlocks, false, null);
 
-            // The copy of the text box in the older markup of shapes would still show the sample:
             case WordSlotKind.TEXT_BOX when handle.Elements is [W.TextBoxContent box]:
-                var olderCopy = box.Ancestors<AlternateContent>().FirstOrDefault()?.GetFirstChild<AlternateContentFallback>();
-                return new ContentPlace(BlocksWithin(box), contentBlocks, false, () => olderCopy?.Remove());
+                var olderCopy = OlderCopyOfTextBox(box);
+                return new ContentPlace(BlocksWithin(box), contentBlocks, false, () => RemoveOlderCopy(olderCopy));
 
-            // A placeholder alone in its paragraph, e.g., {{content}}, becomes the paragraphs of the content:
+            // A placeholder alone in its paragraph, e.g., {{content}}, becomes the paragraphs of the content, also in a text box:
             case WordSlotKind.PLACEHOLDER when handle.Slot.IsAlone && handle.Elements is [W.Paragraph placeholderParagraph]:
-                return new ContentPlace([placeholderParagraph], contentBlocks, false, null);
+                var olderCopyOfBox = OlderCopyOfTextBox(placeholderParagraph);
+                return new ContentPlace([placeholderParagraph], contentBlocks, false, () => RemoveOlderCopy(olderCopyOfBox));
 
             default:
                 return null;

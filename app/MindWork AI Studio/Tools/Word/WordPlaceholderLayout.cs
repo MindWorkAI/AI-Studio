@@ -8,9 +8,11 @@ namespace AIStudio.Tools.Word;
 /// <remarks>
 /// <para>
 /// A placeholder which takes blocks of the content or makes a table of contents stands alone in a paragraph of the
-/// body, so that it can become paragraphs, and only once for blocks. The fields of a row which repeats for each entry
-/// stand in one row of a table of the body, and a row holds the fields of one collection only. Every placeholder which
-/// breaks a rule goes into the issues, so that a check of the template can report it, and stays as it is.
+/// body, so that it can become paragraphs, and only once for blocks. One which takes blocks may also stand in a text
+/// box of the body, which then holds the content; a table of contents may not. The fields of a row which repeats for
+/// each entry stand in one row of a table of the body, and a row holds the fields of one collection only. Every
+/// placeholder which breaks a rule goes into the issues, so that a check of the template can report it, and stays as
+/// it is.
 /// </para>
 /// <para>
 /// Both the AI task which fills a template and the export without it follow this layout, see PlaceholderStructure and
@@ -20,7 +22,8 @@ namespace AIStudio.Tools.Word;
 /// <param name="Placeholders">The placeholders outside the rows which repeat, in the order of the template.</param>
 /// <param name="Rows">The rows which repeat for each entry.</param>
 /// <param name="Issues">The placeholders which AI Studio cannot fill, and why.</param>
-internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placeholders, List<WordPlaceholderRow> Rows, List<PlaceholderIssue> Issues)
+/// <param name="SlotsInTextBoxes">The IDs of the slots of placeholders which stand in a text box of the body.</param>
+internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placeholders, List<WordPlaceholderRow> Rows, List<PlaceholderIssue> Issues, HashSet<string> SlotsInTextBoxes)
 {
     /// <summary>
     /// Whether the template is prepared with placeholders AI Studio can fill.
@@ -37,6 +40,7 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
         var placeholders = new List<WordPlaceholderGroup>();
         var rows = new List<WordPlaceholderRow>();
         var blocksInRows = new List<PlacedSlot>();
+        var slotsInTextBoxes = new HashSet<string>(StringComparer.Ordinal);
         foreach (var slot in outline.Slots.Where(slot => slot.Kind is WordSlotKind.PLACEHOLDER))
         {
             var place = PlaceOf(slot);
@@ -104,9 +108,16 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
                 continue;
             }
 
-            if (takesBlocks && (slot.Block is null || slot.IsInTextBox))
+            // A header or a footer takes no blocks. A text box of the body takes the content, but no table of contents:
+            if (takesBlocks && slot.Block is null)
             {
                 issues.Add(new PlaceholderIssue(PlaceholderIssueKind.OUTSIDE_BODY, placeholder.Name, place, slot.TableRow));
+                continue;
+            }
+
+            if (placeholder.Kind is TemplatePlaceholderKind.GENERATED && slot.IsInTextBox)
+            {
+                issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, placeholder.Name, place, slot.TableRow));
                 continue;
             }
 
@@ -123,6 +134,9 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
             }
 
             found.SlotIds.Add(slot.Id);
+            if (slot.IsInTextBox)
+                slotsInTextBoxes.Add(slot.Id);
+
             if (takesBlocks && slot is { TableRow: { } blockRow, Block: { } tableBlock })
                 blocksInRows.Add(new PlacedSlot(slot.Id, found, tableBlock, blockRow));
         }
@@ -135,7 +149,7 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
         }
 
         placeholders.RemoveAll(group => group.SlotIds.Count is 0);
-        return new WordPlaceholderLayout(placeholders, rows, issues);
+        return new WordPlaceholderLayout(placeholders, rows, issues, slotsInTextBoxes);
     }
 
     private static PlaceholderPlace PlaceOf(WordOutlineSlot slot)

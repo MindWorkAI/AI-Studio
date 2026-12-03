@@ -96,6 +96,24 @@ public sealed class PlaceholderStructureTests
     }
 
     [Test]
+    public void TheContentInATextBoxOfTheBodyIsAccepted()
+    {
+        var result = PlaceholderStructure.Of(Read(changeBody: body => body.InsertAt(TextBoxParagraph("{{summary}}"), 0)));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Structure!.Placeholders.Select(placeholder => placeholder.Name), Does.Contain("summary"));
+            Assert.That(result.Issues.Select(issue => issue.Name), Does.Not.Contain("summary"));
+        }
+    }
+
+    [Test]
+    public void ATableOfContentsInATextBoxIsReported()
+    {
+        var result = PlaceholderStructure.Of(Read(changeBody: body => body.InsertAt(TextBoxParagraph("{{toc}}"), 0)));
+        Assert.That(result.Issues, Does.Contain(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, "toc", PlaceholderPlace.TEXT_BOX)));
+    }
+
+    [Test]
     public void ARowHoldsTheFieldsOfOneCollection()
     {
         var result = PlaceholderStructure.Of(Read(changeBody: body => AgendaRowOf(body).Elements<W.TableCell>().Last().Append(Paragraph("{{actionItem.task}}"))));
@@ -154,6 +172,8 @@ public sealed class PlaceholderStructureTests
     private static W.TableRow AgendaRowOf(W.Body body) => body.Elements<W.Table>().Single(table => table.InnerText.Contains("agendaItem")).Elements<W.TableRow>().ElementAt(1);
 
     private static W.Paragraph Paragraph(string text) => new(new W.Run(new W.Text(text) { Space = SpaceProcessingModeValues.Preserve }));
+
+    private static W.Paragraph TextBoxParagraph(string text) => new(new W.Run(TextBoxOf(40, "Text box", 1500, 3000, 4000, 2000, true, Paragraph(text))));
 
     private static WordTemplateOutline Read(TestWordFormTemplateOptions? options = null, Action<W.Body>? changeBody = null, Action<W.Header>? changeHeader = null)
     {

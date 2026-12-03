@@ -230,15 +230,17 @@ Rules which are easy to break:
   gets its structure from them, without a model (`PlaceholderStructure` in `Tools/DocumentTemplateFilling/`): they take
   what an export brings, and every other slot stays as it is, also a form field. No text of such a template reaches a
   model, only the names and the descriptions of the catalog. A value goes into every place of its placeholder, e.g., the
-  date of a meeting in the text and in a header. A placeholder alone in its paragraph takes blocks of the content, or
-  becomes a table of contents (`WordTableOfContents`); any other takes its value with the look of the run where it
-  starts. The placeholders of a paragraph change from the last to the first (`WordRunText.Replace`), so that replacing
-  one moves none of the others, also when the spell checker split one into several runs. Where a placeholder can stand,
-  `WordPlaceholderLayout` tells, for the AI task and for the export without it alike.
+  date of a meeting in the text and in a header. A placeholder alone in its paragraph takes blocks of the content, also
+  in a text box of the body, or becomes a table of contents (`WordTableOfContents`), never in a text box; any other
+  takes its value with the look of the run where it starts. The placeholders of a paragraph change from the last to the
+  first (`WordRunText.Replace`), so that replacing one moves none of the others, also when the spell checker split one
+  into several runs. Where a placeholder can stand, `WordPlaceholderLayout` tells, for the AI task and for the export
+  without it alike.
 - **A prepared template keeps its structure without the AI task, too.** Whenever an export writes without a plan, e.g.,
   because the AI task is switched off, no model may see the content, or the model gave no usable answer,
   `WordDocumentFile` puts the whole content into `{{content}}`, or else into the first placeholder of the body which takes
-  blocks, and today's date into `{{date}}` (`WordPlaceholderFallback`); every other placeholder stays unfilled. Only a
+  blocks, outside a text box when there is one, and today's date into `{{date}}` (`WordPlaceholderFallback`); every
+  other placeholder stays unfilled. Only a
   template without such a placeholder gets the content in place of its body, which would otherwise wipe out what the
   author prepared.
 - **A row of a collection repeats for each entry.** The fields of a collection, e.g., `{{agendaItem.title}}` and
