@@ -30,7 +30,10 @@
     @foreach (var example in PlaceholderHelp.Examples())
     {
         <MudPaper Outlined="@true" Elevation="0" Class="pa-2 mb-2">
-            <pre class="ma-0" style="overflow-x: auto;"><code>@example.Code</code></pre>
+            <div class="d-flex align-start gap-1">
+                <pre class="ma-0 flex-grow-1" style="overflow-x: auto; min-width: 0;"><code>@example.Code</code></pre>
+                <MudCopyClipboardButton StringContent="@example.Code" TooltipMessage="@T("Copies the example to the clipboard")"/>
+            </div>
             <MudJustifiedText Typo="Typo.body2" Class="mt-2">@example.Explanation</MudJustifiedText>
         </MudPaper>
     }
@@ -56,7 +59,7 @@
                         <td>
                             @foreach (var placeholder in row.Placeholders)
                             {
-                                <div><code>@PlaceholderMarkers.MarkerOf(placeholder.Name)</code></div>
+                                <TemplatePlaceholderName Name="@placeholder.Name"/>
                             }
                         </td>
                         <td>

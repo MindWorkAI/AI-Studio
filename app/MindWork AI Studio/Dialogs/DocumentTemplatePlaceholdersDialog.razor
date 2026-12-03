@@ -33,7 +33,7 @@
                     <tbody>
                         @foreach (var placeholder in found.Placeholders)
                         {
-                            <tr><td><code>@PlaceholderMarkers.MarkerOf(placeholder.Name)</code></td><td>@placeholder.Kind.Name</td></tr>
+                            <tr><td><TemplatePlaceholderName Name="@placeholder.Name"/></td><td>@placeholder.Kind.Name</td></tr>
                         }
                     </tbody>
                 </MudSimpleTable>
