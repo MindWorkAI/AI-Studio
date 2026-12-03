@@ -327,10 +327,55 @@ public sealed class WordTemplateOutlineReaderTests
     }
 
     [Test]
-    public void ReadingTheSameTemplateTwiceGivesTheSameOutline()
+    public void TheTemplateWithPlaceholdersIsValid()
     {
-        var first = Read(TestWordFormTemplateOptions.ALL);
-        var second = Read(TestWordFormTemplateOptions.ALL);
+        using var stream = Create(new TestWordFormTemplateOptions(Placeholders: true));
+        using var document = WordprocessingDocument.Open(stream, false);
+        var errors = new OpenXmlValidator(FileFormatVersions.Office2019).Validate(document).Select(error => $"{error.Part?.Uri} {error.Path?.XPath}: {error.Description}");
+        Assert.That(errors, Is.Empty);
+    }
+
+    [Test]
+    public void PlaceholdersAreSlotsWhereverTheTextHoldsThem()
+    {
+        var placeholders = Read(new TestWordFormTemplateOptions(Placeholders: true)).Outline.Slots.Where(slot => slot.Kind is WordSlotKind.PLACEHOLDER).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(placeholders.Select(slot => slot.Name), Is.EqualTo(new[] { "meeting.date", "meeting.start", "meeting.end", "meeting.participants", "toc", "content", "meeting.dat", "title", "agendaItem.title", "agendaItem.content", "agendaItem.actions", "meeting.nextDate", "minutes.number", "meeting.date" }), "The body comes first, then the headers; a known name takes the spelling of the catalog.");
+            Assert.That(placeholders.Select(slot => slot.Type), Is.EqualTo(new[] { "date", "time", "time", "list", "generated", "content", WordTemplateOutlineReader.PLACEHOLDER_TYPE_UNKNOWN, WordTemplateOutlineReader.PLACEHOLDER_TYPE_UNSUPPORTED, "text", "content", "lines", "date", "text", "date" }));
+            Assert.That(placeholders.Where(slot => slot.IsAlone).Select(slot => slot.Name), Is.EqualTo(new[] { "toc", "content", "agendaItem.title", "agendaItem.content", "agendaItem.actions", "meeting.nextDate", "meeting.date" }), "Spaces around a placeholder leave it alone in its paragraph.");
+            Assert.That(placeholders.Select(slot => slot.TableRow), Is.EqualTo(new int?[] { null, null, null, null, null, null, null, null, 2, 2, 2, 3, null, null }));
+            Assert.That(placeholders.Select(slot => slot.Block is not null), Is.EqualTo(Enumerable.Repeat(true, 12).Concat([false, false])));
+            Assert.That(placeholders[^1].IsInTextBox, Is.True, "A text box in a header holds a placeholder as well.");
+            Assert.That(placeholders[2].Sample, Is.EqualTo("{{ Meeting.End }}"), "The sample is the placeholder as the template writes it.");
+            Assert.That(placeholders[9].Location, Does.Contain("row 2"));
+        }
+    }
+
+    [Test]
+    public void APlaceholderAcrossRunsIsFoundWhole()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(Placeholders: true));
+        using var document = WordprocessingDocument.Open(stream, false);
+        var reading = WordTemplateOutlineReader.Read(document);
+        var handle = reading.Map.Slots[reading.Outline.Slots.First(slot => slot.Name == "meeting.date").Id];
+        var runText = WordRunText.Of((W.Paragraph)handle.Elements.Single());
+        var marker = handle.Marker!.Value;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(marker.Start, Is.EqualTo(MEETING_TEXT.Length), "The marks of the spell checker take no place.");
+            Assert.That(runText.Text.Substring(marker.Start, marker.Length), Is.EqualTo("{{meeting.date}}"));
+            Assert.That(runText.PiecesOf(marker.Start, marker.Length), Has.Count.EqualTo(3));
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ReadingTheSameTemplateTwiceGivesTheSameOutline(bool withPlaceholders)
+    {
+        var options = withPlaceholders ? new TestWordFormTemplateOptions(Placeholders: true) : TestWordFormTemplateOptions.ALL;
+        var first = Read(options);
+        var second = Read(options);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(WordTemplateOutlineJson.Write(second.Outline), Is.EqualTo(WordTemplateOutlineJson.Write(first.Outline)));

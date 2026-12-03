@@ -40,7 +40,7 @@ internal sealed partial class WordTemplateOutlineReader
             var pending = this.slots[index];
             var slot = this.SlotOf(pending, $"S{WordNumbers.Write(index + 1)}");
             outline.Slots.Add(slot);
-            handles[slot.Id] = new WordSlotHandle(slot, FingerprintOf(pending), pending.Elements, pending.Fields, pending.Paragraphs, pending.BookmarkEnd);
+            handles[slot.Id] = new WordSlotHandle(slot, FingerprintOf(pending), pending.Elements, pending.Fields, pending.Paragraphs, pending.BookmarkEnd, pending.Marker);
         }
 
         var listed = Math.Min(blocks.Count, MAX_BLOCKS);
@@ -161,6 +161,9 @@ internal sealed partial class WordTemplateOutlineReader
             Labels = slotLabels.Count > 0 ? slotLabels : null,
             Block = pending.Context.Block is { } block && block < MAX_BLOCKS ? BlockIdOf(block) : null,
             RepeatedBy = repeats > 0 ? repeats : null,
+            IsAlone = pending.IsAlone,
+            IsInTextBox = pending.Context.IsInTextBox,
+            TableRow = pending.Kind is WordSlotKind.PLACEHOLDER ? pending.Context.TableRow : null,
         };
     }
 

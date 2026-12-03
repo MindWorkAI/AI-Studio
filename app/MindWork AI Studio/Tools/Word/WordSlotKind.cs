@@ -44,4 +44,9 @@ public enum WordSlotKind
     /// A short paragraph in a style of its own, e.g., the subject line or the closing of a letter.
     /// </summary>
     PARAGRAPH,
+
+    /// <summary>
+    /// A placeholder of AI Studio which the author wrote into the text, e.g., <c>{{meeting.date}}</c>, see PlaceholderCatalog.
+    /// </summary>
+    PLACEHOLDER,
 }

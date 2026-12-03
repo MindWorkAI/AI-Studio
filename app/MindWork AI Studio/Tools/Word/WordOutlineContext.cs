@@ -13,4 +13,5 @@ namespace AIStudio.Tools.Word;
 /// <param name="IsInTextBox">Whether this lies in a text box.</param>
 /// <param name="IsInTable">Whether this lies in a table.</param>
 /// <param name="IsBeforeFirstHeading">Whether this lies before the first heading of the body, or the body has no heading.</param>
-internal readonly record struct WordOutlineContext(string Part, string Location, string Surface, WordTextArea Area, bool IsBody, int? Block, WordPageBox? TextBox, bool IsInTextBox, bool IsInTable, bool IsBeforeFirstHeading);
+/// <param name="TableRow">The number of the row, starting with 1, of a table of the body which is no part of another table; null anywhere else.</param>
+internal readonly record struct WordOutlineContext(string Part, string Location, string Surface, WordTextArea Area, bool IsBody, int? Block, WordPageBox? TextBox, bool IsInTextBox, bool IsInTable, bool IsBeforeFirstHeading, int? TableRow = null);

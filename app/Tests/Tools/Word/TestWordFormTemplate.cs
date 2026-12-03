@@ -92,6 +92,12 @@ internal static class TestWordFormTemplate
     public const string ENTRY_COLUMN_LABEL = "Entry";
     public const string NOTE_COLUMN_LABEL = "Notes";
 
+    public const string MEETING_TEXT = "Meeting on ";
+    public const string MINUTES_HEADER_TEXT = "Minutes ";
+    public const string AGENDA_TOPIC_LABEL = "Topic";
+    public const string AGENDA_ACTIONS_LABEL = "Actions";
+    public const string NEXT_MEETING_LABEL = "Next meeting:";
+
     public const string MEETING_LABEL = "Meeting";
     public const string UNIT_LABEL = "Unit";
     public const string PAGE_LABEL = "Page";
@@ -256,6 +262,9 @@ internal static class TestWordFormTemplate
             if (options.TextBox)
                 body.Append(new W.Paragraph(new W.Run(TextBoxOf(30, "Number", LEFT_MARGIN, 6000, NUMBER_BOX_WIDTH, 400, true, Paragraph(null, Run(SAMPLE_NUMBER))))));
 
+            if (options.Placeholders)
+                body.Append(PlaceholderParagraphs());
+
             body.Append(new W.Paragraph(new W.Run(new W.Break { Type = W.BreakValues.Page })));
             body.Append(Paragraph(HEADING_1_STYLE_ID, Run(SAMPLE_CHAPTER)));
             for (var index = 0; index < SAMPLE_PARAGRAPHS; index++)
@@ -280,6 +289,9 @@ internal static class TestWordFormTemplate
 
                 body.Append(Paragraph(null, Run(SAMPLE_NOTE)));
             }
+
+            if (options.Placeholders)
+                body.Append(AgendaTable(), new W.Paragraph());
 
             var lastSection = new W.SectionProperties(TestWordTemplate.PageSize(), PageMargin());
             if (options.NoteColumns)
@@ -323,6 +335,12 @@ internal static class TestWordFormTemplate
                 new W.Run(TextBoxOf(12, "Entry label", LEFT_MARGIN, 900, ENTRY_COLUMN_WIDTH, 300, false, Paragraph(null, Run(ENTRY_COLUMN_LABEL)))),
                 new W.Run(TextBoxOf(13, "Note label", LEFT_MARGIN + ENTRY_COLUMN_WIDTH + COLUMN_SPACE, 900, NOTE_COLUMN_WIDTH, 300, false, Paragraph(null, Run(NOTE_COLUMN_LABEL)))));
 
+        if (options.Placeholders)
+        {
+            yield return Paragraph(null, Run(MINUTES_HEADER_TEXT), Run("{{minutes.number}}"));
+            yield return new W.Paragraph(new W.Run(TextBoxOf(18, "Date box", LEFT_MARGIN + 6000, 400, 2000, 300, false, Paragraph(null, Run("{{meeting.date}}")))));
+        }
+
         if (options.FieldLabelRow)
             yield return new W.Paragraph(
                 new W.Run(TextBoxOf(14, "Meeting label", LEFT_MARGIN, FIELD_LABEL_TOP, FIELD_LABEL_WIDTH, FIELD_LABEL_HEIGHT, false, Paragraph(null, Run(MEETING_LABEL)))),
@@ -360,6 +378,35 @@ internal static class TestWordFormTemplate
         yield return new W.Paragraph(Run(SECOND_LETTER_PARAGRAPH), new W.BookmarkEnd { Id = "12" });
         yield return new W.Paragraph(new W.BookmarkStart { Name = "_GoBack", Id = "13" }, new W.BookmarkEnd { Id = "13" }, Run("Text where the cursor was."));
     }
+
+    /// <summary>
+    /// Paragraphs of the first page with placeholders, see TestWordFormTemplateOptions.Placeholders.
+    /// </summary>
+    private static IEnumerable<OpenXmlElement> PlaceholderParagraphs()
+    {
+        // The spell checker of Word splits a marker into runs, with its marks between them:
+        yield return Paragraph(null, Run(MEETING_TEXT), Run("{{meet"), new W.ProofError { Type = W.ProofingErrorValues.SpellStart }, BoldRun("ing.da"), new W.ProofError { Type = W.ProofingErrorValues.SpellEnd }, Run("te}} from {{meeting.start}} to {{ Meeting.End }}"));
+        yield return Paragraph(null, Run("Participants: {{meeting.participants}}"));
+        yield return Paragraph(null, Run("{{toc}}"));
+        yield return Paragraph(null, Run(" {{content}} "));
+        yield return Paragraph(null, Run("Typo: {{meeting.dat}}"));
+        yield return Paragraph(null, new W.Hyperlink(Run("{{title}}")) { Anchor = "_top" });
+    }
+
+    /// <summary>
+    /// A table whose second row repeats for each agenda item, between a row which names its columns and one which stays.
+    /// </summary>
+    private static W.Table AgendaTable() => new(
+        new W.TableProperties(new W.TableWidth { Width = "0", Type = W.TableWidthUnitValues.Auto }),
+        new W.TableGrid(new W.GridColumn { Width = "6000" }, new W.GridColumn { Width = "3355" }),
+        new W.TableRow(Cell(AGENDA_TOPIC_LABEL), Cell(AGENDA_ACTIONS_LABEL)),
+        new W.TableRow(
+            new W.TableCell(
+                new W.TableCellProperties(new W.TableCellWidth { Width = "0", Type = W.TableWidthUnitValues.Auto }),
+                Paragraph(null, BoldRun("{{agendaItem.title}}")),
+                Paragraph(null, Run("{{agendaItem.content}}"))),
+            Cell("{{agendaItem.actions}}")),
+        new W.TableRow(Cell(NEXT_MEETING_LABEL), Cell("{{meeting.nextDate}}")));
 
     private static W.Table PropertiesTable() => new(
         new W.TableProperties(new W.TableWidth { Width = "0", Type = W.TableWidthUnitValues.Auto }),
@@ -531,4 +578,6 @@ internal static class TestWordFormTemplate
     private static W.Run Run(string text) => new(new W.Text(text) { Space = SpaceProcessingModeValues.Preserve });
 
     private static W.Run HiddenRun(string text) => new(new W.RunProperties(new W.Vanish()), new W.Text(text) { Space = SpaceProcessingModeValues.Preserve });
+
+    private static W.Run BoldRun(string text) => new(new W.RunProperties(new W.Bold()), new W.Text(text) { Space = SpaceProcessingModeValues.Preserve });
 }

@@ -175,8 +175,10 @@ it, while the model only says what the places mean and what goes into them. The 
 
 - the slots, `S1`, `S2`, and so on: the places an export may fill, with how the template marks them
   (`WordSlotKind`). These are form fields of the older kind, content controls, fields such as DOCPROPERTY
-  or DATE, bookmarks, frames, cells next to a label, text boxes in the body, and short paragraphs in a style
-  of their own before the first heading;
+  or DATE, bookmarks, frames, cells next to a label, text boxes in the body, short paragraphs in a style
+  of their own before the first heading, and the placeholders of AI Studio, e.g., `{{meeting.date}}`, wherever the
+  plain text of the runs of a paragraph holds them, also across runs (`WordRunText`, see
+  `Tools/TemplatePlaceholders/AGENTS.md`);
 - the blocks of the body, `B1`, `B2`, and so on, with a preview, of which a model names the ranges that
   take the content; a table shows the widths of its columns, the labels above them, and its first rows instead
   (`WordOutlineTable`), so that a model tells a table of labels and values from one which takes entries row by row;

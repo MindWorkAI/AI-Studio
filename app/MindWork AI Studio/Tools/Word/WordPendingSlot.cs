@@ -1,3 +1,5 @@
+using AIStudio.Tools.TemplatePlaceholders;
+
 using DocumentFormat.OpenXml;
 
 using W = DocumentFormat.OpenXml.Wordprocessing;
@@ -68,6 +70,17 @@ internal sealed class WordPendingSlot
     public List<W.Paragraph> Paragraphs { get; } = [];
 
     public W.BookmarkEnd? BookmarkEnd { get; init; }
+
+    /// <summary>
+    /// Where a placeholder lies in the plain text of the runs of its paragraph, see WordRunText; null for any other slot,
+    /// and for a placeholder whose runs do not hold it as plain text, e.g., one across a link.
+    /// </summary>
+    public PlaceholderMarker? Marker { get; init; }
+
+    /// <summary>
+    /// Whether a placeholder is all the visible text of its paragraph.
+    /// </summary>
+    public bool IsAlone { get; init; }
 
     /// <summary>
     /// The labels of the slot, nearest first; set once all labels of the template are known.

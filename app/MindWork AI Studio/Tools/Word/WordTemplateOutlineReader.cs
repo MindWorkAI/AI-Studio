@@ -23,6 +23,16 @@ internal sealed partial class WordTemplateOutlineReader
     public const string FIRST_PAGE = "first page";
 
     /// <summary>
+    /// The type of a slot of a placeholder whose name the catalog does not know, e.g., because of a typing error.
+    /// </summary>
+    public const string PLACEHOLDER_TYPE_UNKNOWN = "unknown";
+
+    /// <summary>
+    /// The type of a slot of a placeholder which the runs of its paragraph do not hold as plain text, e.g., one across a link.
+    /// </summary>
+    public const string PLACEHOLDER_TYPE_UNSUPPORTED = "unsupported";
+
+    /// <summary>
     /// The pages of the body after the first one.
     /// </summary>
     private const string LATER_PAGES = "later pages";

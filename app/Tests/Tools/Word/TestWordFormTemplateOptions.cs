@@ -28,7 +28,12 @@ namespace AIStudio.Tests.Tools.Word;
 /// <param name="FieldLabelRow">Whether the header of the following pages holds further labels besides those of the columns,
 /// as headers of minutes do: a line of small labels, several above the first column and one above the second, which ends
 /// nearer to the text than the labels of the columns, and a lone label below them above the second column.</param>
-internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false, bool RowsTable = false, bool RowsTableHeader = false, bool FieldLabelRow = false)
+/// <param name="Placeholders">Whether the template is prepared with placeholders of AI Studio: values within sentences,
+/// one of them split into three runs by the marks of the spell checker; a list; the table of contents and the content
+/// alone in their paragraphs; a name the catalog does not know; one within a link; a table of the last section whose row
+/// repeats for each agenda item, between a row which names its columns and a row which stays; and the number of the
+/// minutes and the date in the header of the following pages, the date in a text box there.</param>
+internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false, bool RowsTable = false, bool RowsTableHeader = false, bool FieldLabelRow = false, bool Placeholders = false)
 {
     /// <summary>
     /// A template which holds everything at once, but sample entries as paragraphs rather than in a table.

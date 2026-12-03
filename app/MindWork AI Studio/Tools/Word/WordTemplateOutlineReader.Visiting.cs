@@ -1,3 +1,5 @@
+using AIStudio.Tools.TemplatePlaceholders;
+
 using DocumentFormat.OpenXml;
 
 using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
@@ -95,6 +97,7 @@ internal sealed partial class WordTemplateOutlineReader
 
         this.VisitBookmarks(paragraph, context);
         this.VisitTextBoxes(paragraph, context);
+        this.VisitPlaceholders(paragraph, context);
 
         var hasSlots = this.occurrences > occurrencesBefore;
         if (this.currentFrame is not null)
@@ -115,6 +118,69 @@ internal sealed partial class WordTemplateOutlineReader
 
         if (!hasSlots)
             this.VisitParagraphSlot(paragraph, context);
+    }
+
+    /// <summary>
+    /// Takes each placeholder of AI Studio in a paragraph as a slot, e.g., <c>{{meeting.date}}</c>, see PlaceholderCatalog.
+    /// </summary>
+    /// <remarks>
+    /// A placeholder counts where the plain text of the runs of the paragraph holds it, also across several runs,
+    /// which the spell checker of Word often makes. One which only the visible text shows, e.g., across a link or within
+    /// the result of a field, becomes a slot of the type "unsupported", so that a check of the template can report it.
+    /// The type of any other slot is the kind of its placeholder, or "unknown" for a name the catalog does not know.
+    /// </remarks>
+    private void VisitPlaceholders(W.Paragraph paragraph, WordOutlineContext context)
+    {
+        var visibleText = WordOutlineText.OfParagraph(paragraph);
+        if (!visibleText.Contains("{{", StringComparison.Ordinal))
+            return;
+
+        var visible = PlaceholderMarkers.Find(visibleText);
+        if (visible.Count is 0)
+            return;
+
+        var runText = WordRunText.Of(paragraph).Text;
+        var markers = PlaceholderMarkers.Find(runText);
+        var style = this.StyleNameOf(paragraph);
+        foreach (var marker in markers)
+        {
+            var markerText = runText.Substring(marker.Start, marker.Length);
+            var slot = this.Add(new WordPendingSlot
+            {
+                Kind = WordSlotKind.PLACEHOLDER,
+                Type = marker.Placeholder is { } placeholder ? placeholder.Kind.ToString().ToLowerInvariant() : PLACEHOLDER_TYPE_UNKNOWN,
+                Context = context,
+                Style = style,
+                Sample = markerText,
+                Name = marker.Placeholder?.Name ?? marker.Name,
+                TableRow = context.TableRow,
+                Marker = marker,
+                IsAlone = visibleText.Trim() == markerText,
+            });
+
+            slot.Elements.Add(paragraph);
+        }
+
+        // Placeholders which the runs do not hold as plain text:
+        var found = markers.Select(marker => marker.Name).ToList();
+        foreach (var marker in visible)
+        {
+            if (found.Remove(marker.Name))
+                continue;
+
+            var slot = this.Add(new WordPendingSlot
+            {
+                Kind = WordSlotKind.PLACEHOLDER,
+                Type = PLACEHOLDER_TYPE_UNSUPPORTED,
+                Context = context,
+                Style = style,
+                Sample = visibleText.Substring(marker.Start, marker.Length),
+                Name = marker.Placeholder?.Name ?? marker.Name,
+                TableRow = context.TableRow,
+            });
+
+            slot.Elements.Add(paragraph);
+        }
     }
 
     /// <summary>
@@ -156,6 +222,7 @@ internal sealed partial class WordTemplateOutlineReader
         foreach (var row in table.Elements<W.TableRow>())
         {
             rowNumber++;
+            inTable = inTable with { TableRow = context.IsBody && !context.IsInTable ? rowNumber : null };
             string? label = null;
             foreach (var child in row.ChildElements)
             {

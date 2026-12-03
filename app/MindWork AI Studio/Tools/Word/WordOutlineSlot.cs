@@ -86,4 +86,28 @@ public sealed record WordOutlineSlot
     /// How many fields elsewhere in the template repeat the value of this place, e.g., in the headers of the following pages; null for none.
     /// </summary>
     public int? RepeatedBy { get; set; }
+
+    /// <summary>
+    /// Whether a placeholder is all the visible text of its paragraph; false for any other place.
+    /// </summary>
+    /// <remarks>
+    /// Only AI Studio needs it, to tell where a placeholder can take blocks of the content, so no model reads it.
+    /// </remarks>
+    [JsonIgnore]
+    public bool IsAlone { get; set; }
+
+    /// <summary>
+    /// Whether the place lies in a text box.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsInTextBox { get; set; }
+
+    /// <summary>
+    /// The number of the row, starting with 1, of a table of the body which is no part of another table; null anywhere else.
+    /// </summary>
+    /// <remarks>
+    /// Only AI Studio needs it, to tell the rows which repeat for each entry of a collection of placeholders.
+    /// </remarks>
+    [JsonIgnore]
+    public int? TableRow { get; set; }
 }
