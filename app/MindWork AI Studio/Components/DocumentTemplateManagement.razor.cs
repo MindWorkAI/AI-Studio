@@ -130,6 +130,15 @@ public partial class DocumentTemplateManagement : MSGComponentBase
         await this.DialogService.ShowAsync<DocumentTemplateDialog>(T("View Document Template"), DocumentTemplateDialog.ParametersOf(documentTemplate, isEditing: true, isReadOnly: true), DialogOptions.FULLSCREEN);
     }
 
+    /// <summary>
+    /// Shows which placeholders of AI Studio a template holds, and which of them AI Studio cannot fill.
+    /// </summary>
+    private async Task CheckPlaceholders(DocumentTemplate documentTemplate)
+    {
+        var parameters = new DialogParameters<DocumentTemplatePlaceholdersDialog> { { x => x.DocumentTemplate, documentTemplate } };
+        await this.DialogService.ShowAsync<DocumentTemplatePlaceholdersDialog>(string.Format(T("Placeholders of the Document Template '{0}'"), documentTemplate.Name), parameters, DialogOptions.FULLSCREEN);
+    }
+
     private async Task ExportDocumentTemplate(DocumentTemplate documentTemplate)
     {
         if (!this.SettingsManager.ConfigurationData.App.ShowAdminSettings)

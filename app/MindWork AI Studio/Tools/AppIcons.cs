@@ -536,6 +536,9 @@ public static class AppIcons
     /// <summary>Marks the AI task which fills the places and parts of a document template with the content of an export, or its settings.</summary>
     public const string DOCUMENT_TEMPLATE_FILLING = LucideIcons.FILE_PEN_LINE;
 
+    /// <summary>Checks which placeholders of AI Studio, such as {{date}}, a document template holds, and which of them AI Studio cannot fill.</summary>
+    public const string DOCUMENT_TEMPLATE_PLACEHOLDERS = LucideIcons.BRACES;
+
     /// <summary>Shows a dialog or an editor in fullscreen.</summary>
     public const string FULLSCREEN = LucideIcons.MAXIMIZE;
 

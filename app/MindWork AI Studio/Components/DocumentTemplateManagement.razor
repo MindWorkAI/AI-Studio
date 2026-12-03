@@ -53,6 +53,9 @@
                     <MudTooltip Text="@T("View")">
                         <MudIconButton Color="Color.Info" Icon="@AppIcons.PREVIEW" OnClick="@(() => this.ViewDocumentTemplate(context))"/>
                     </MudTooltip>
+                    <MudTooltip Text="@T("Check placeholders")">
+                        <MudIconButton Color="Color.Info" Icon="@AppIcons.DOCUMENT_TEMPLATE_PLACEHOLDERS" OnClick="@(() => this.CheckPlaceholders(context))"/>
+                    </MudTooltip>
                     @if (IsAnalyzed(context))
                     {
                         <MudTooltip Text="@T("Analyze again")">
@@ -66,6 +69,9 @@
                 <MudStack Row="true" Class="mb-2 mt-2" Wrap="Wrap.Wrap">
                     <MudTooltip Text="@T("Edit")">
                         <MudIconButton Color="Color.Info" Icon="@AppIcons.EDIT" OnClick="@(() => this.EditDocumentTemplate(context))"/>
+                    </MudTooltip>
+                    <MudTooltip Text="@T("Check placeholders")">
+                        <MudIconButton Color="Color.Info" Icon="@AppIcons.DOCUMENT_TEMPLATE_PLACEHOLDERS" OnClick="@(() => this.CheckPlaceholders(context))"/>
                     </MudTooltip>
                     @if (IsAnalyzed(context))
                     {
