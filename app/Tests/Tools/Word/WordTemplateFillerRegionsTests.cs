@@ -701,6 +701,68 @@ public sealed class WordTemplateFillerRegionsTests
         return new TemplateFile(templatePath, new WordTemplateFilling(planOf(reading.Map), reading.Map.Fingerprints, UnfilledFieldsBehavior.KEEP_SAMPLE, US_ENGLISH));
     }
 
+    [Test]
+    public void ARegionWhichEndsItsPageLetsItsContentEndThePage()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(ReportPages: true));
+
+        // The region is the page kept free, whose last paragraph breaks the page before the table of contents:
+        var outcome = Fill(stream, CONTENT, map => RegionPlan(ContentsIndexOf(map) - EMPTY_PAGE_PARAGRAPHS, ContentsIndexOf(map) - 1, 0, 1, 2));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var lastNewParagraph = body.Elements<W.SdtBlock>().Single().ElementsBefore().OfType<W.Paragraph>().Last();
+        var heading = body.Elements<W.Paragraph>().Single(paragraph => paragraph.InnerText == "Orbit");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(lastNewParagraph.InnerText, Is.EqualTo("Deimos"));
+            Assert.That(lastNewParagraph.Elements<W.Run>().Last().GetFirstChild<W.Break>()?.Type?.Value, Is.EqualTo(W.BreakValues.Page), "The table of contents still starts on a page of its own.");
+            Assert.That(heading.ParagraphProperties?.PageBreakBefore.IsOn is true, Is.False, "The page before the region ends with a paragraph of its own.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ARegionWhichStartsWithAPageBreakLetsItsContentStartANewPage(bool fromThePageBreak)
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(ReportPages: true));
+        var outcome = Fill(stream, CONTENT, map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER) - (fromThePageBreak ? 1 : 0), LastIndexOf(map, SAMPLE_TEXT), 0, 1, 2));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var heading = body.Elements<W.Paragraph>().Single(paragraph => paragraph.InnerText == "Orbit");
+        var pageBreaks = body.Descendants<W.Break>().Count(pageBreak => pageBreak.Type?.Value == W.BreakValues.Page);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(heading.ParagraphProperties?.PageBreakBefore.IsOn is true, Is.EqualTo(fromThePageBreak), "Only a region which starts with the page break makes its content start a new page itself.");
+            Assert.That(pageBreaks, Is.EqualTo(fromThePageBreak ? 2 : 3), "The breaks around the region stay, and its content ends no page, as its last text ends none.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ContentWhichStartsWithATableStartsANewPageAsWell()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(ReportPages: true));
+        var outcome = Fill(stream, "| Moon | Planet |\n|---|---|\n| Phobos | Mars |\n\nClose to Mars.", map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER) - 1, LastIndexOf(map, SAMPLE_TEXT), 0, 1));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var beforeTable = body.Elements<W.Table>().Single().ElementsBefore().OfType<W.Paragraph>().Last();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(beforeTable.InnerText, Is.Empty);
+            Assert.That(beforeTable.Descendants<W.Break>().Single().Type?.Value, Is.EqualTo(W.BreakValues.Page), "A paragraph which holds only the page break comes before the table.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    private static int ContentsIndexOf(WordTemplateMap map) => map.Blocks.ToList().FindIndex(block => block is W.SdtBlock);
+
     private static WordFillOutcome Fill(MemoryStream stream, string markdown, Func<WordTemplateMap, WordFillPlan> planOf, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>? changeFingerprints = null) =>
         Fill(stream, markdown, (map, _) => planOf(map), changeFingerprints);
 

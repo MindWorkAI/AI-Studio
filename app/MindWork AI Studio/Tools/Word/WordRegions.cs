@@ -11,9 +11,10 @@ namespace AIStudio.Tools.Word;
 /// <remarks>
 /// What lies around the region stays exactly as it was. The region keeps what the rest of the document depends on:
 /// the marks of bookmarks and permissions wrap the new blocks, so that a REF field still finds its bookmark; the
-/// section in which the region starts runs on to the last new paragraph; and shapes placed in relation to the page or
-/// its margins move to the first new paragraph, as they belong to the design rather than to the text. A shape placed
-/// in relation to a paragraph of the region goes with it.
+/// section in which the region starts runs on to the last new paragraph; shapes placed in relation to the page or
+/// its margins move to the first new paragraph, as they belong to the design rather than to the text; and where the
+/// region starts or ends a page, so do the new blocks, so that what follows the region stays on a page of its own.
+/// A shape placed in relation to a paragraph of the region goes with it.
 /// </remarks>
 internal static class WordRegions
 {
@@ -60,9 +61,19 @@ internal static class WordRegions
         var marks = region.SelectMany(element => element.Descendants().Prepend(element)).Where(element => element is W.BookmarkStart or W.BookmarkEnd or W.PermStart or W.PermEnd).ToList();
         var sections = region.OfType<W.Paragraph>().Select(paragraph => paragraph.ParagraphProperties?.SectionProperties).OfType<W.SectionProperties>().ToList();
         var shapes = region.SelectMany(element => element.Descendants<W.Run>()).Where(IsPlacedOnThePage).ToList();
+        var pageBreaks = PageBreaksOf(region);
+
+        // Where the region starts or ends a page, so does its content, e.g., at the end of a page kept free:
+        var newBlocks = content.ToList();
+        if (pageBreaks.Before && newBlocks[0] is W.Paragraph firstNewParagraph)
+            (firstNewParagraph.ParagraphProperties ?? firstNewParagraph.PrependChild(new W.ParagraphProperties())).PageBreakBefore = new W.PageBreakBefore();
+        else if (pageBreaks.Before)
+            newBlocks.Insert(0, new W.Paragraph(new W.Run(new W.Break { Type = W.BreakValues.Page })));
+
+        if (pageBreaks.After && newBlocks[^1] is W.Paragraph lastNewParagraph)
+            lastNewParagraph.Append(new W.Run(new W.Break { Type = W.BreakValues.Page }));
 
         // Two tables in a row become one in Word:
-        var newBlocks = content.ToList();
         if (newBlocks[0] is W.Table && PreviousBlockOf(first) is W.Table)
             newBlocks.Insert(0, new W.Paragraph());
 
@@ -140,6 +151,59 @@ internal static class WordRegions
         else
             properties.Append(kept);
     }
+
+    /// <summary>
+    /// Finds out whether a region breaks a page before its first text, or after its last one.
+    /// </summary>
+    /// <remarks>
+    /// A page break which follows the last text, e.g., in a paragraph which holds nothing else, ends the page of the
+    /// region, so that what follows the region starts on a new page. One before the first text starts the region on a
+    /// new page, also as the switch of a paragraph to start on one. A region without any text, e.g., empty paragraphs
+    /// which keep a page free, ends its page at most: what comes before it decides where it starts. Breaks between the
+    /// texts go with the sample text, and so does text in shapes, which floats apart from the flow of the text.
+    /// </remarks>
+    /// <param name="region">What the region holds, see ElementsOf.</param>
+    /// <returns>Where the region breaks pages at its edges.</returns>
+    private static PageBreaksAtTheEdges PageBreaksOf(IEnumerable<OpenXmlElement> region)
+    {
+        var hasText = false;
+        var isBefore = false;
+        var isAfter = false;
+        foreach (var element in region.SelectMany(FlowOf))
+        {
+            if (element is W.Break pageBreak && pageBreak.Type?.Value == W.BreakValues.Page || element is W.Paragraph paragraph && paragraph.ParagraphProperties?.PageBreakBefore.IsOn is true)
+            {
+                isBefore |= !hasText;
+                isAfter = true;
+            }
+            else if (element is W.Text text && !string.IsNullOrWhiteSpace(text.Text) && !(text.Parent is W.Run run && WordOutlineText.IsHidden(run)))
+            {
+                hasText = true;
+                isAfter = false;
+            }
+        }
+
+        return new PageBreaksAtTheEdges(hasText && isBefore, isAfter);
+    }
+
+    /// <summary>
+    /// Returns an element and what it holds in the flow of the text, in their order: without shapes, pictures,
+    /// embedded objects, and deleted text.
+    /// </summary>
+    private static IEnumerable<OpenXmlElement> FlowOf(OpenXmlElement element)
+    {
+        if (element is AlternateContent or W.Drawing or W.Picture or W.EmbeddedObject or W.DeletedRun or W.MoveFromRun)
+            yield break;
+
+        yield return element;
+        foreach (var descendant in element.ChildElements.SelectMany(FlowOf))
+            yield return descendant;
+    }
+
+    /// <summary>
+    /// Whether a region breaks a page before its first text, and after its last one.
+    /// </summary>
+    private sealed record PageBreaksAtTheEdges(bool Before, bool After);
 
     /// <summary>
     /// Whether two references name a header, or a footer, for the same pages.
