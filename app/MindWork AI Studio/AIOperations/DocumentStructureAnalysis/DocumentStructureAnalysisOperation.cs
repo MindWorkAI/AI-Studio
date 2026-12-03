@@ -43,8 +43,11 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
           elsewhere repeat its value ("repeated_by").
         - "blocks": the paragraphs, tables, and content controls of the body, in their order. Each has an "id", its
           "style", the beginning of its text ("preview"), its "section", its "heading_level", and whether it ends its
-          section, breaks a page or a column, or lies on the first page. A block without a preview continues a run
-          of blocks of the same style. A table shows its "table" instead of a preview: the widths of its columns, the
+          section, breaks a page or a column, or lies on the first page. A block which shows no text "is_empty", e.g.,
+          an empty paragraph which keeps space free; it may still hold a shape or a picture. Any other block without a
+          preview continues a run of blocks of the same style. A block "is_generated" when it belongs to a list which
+          Word generates from the document, e.g., a table of contents, a list of figures, or an index. A table shows
+          its "table" instead of a preview: the widths of its columns, the
           labels above them, its first "rows" as the texts of their cells, how many rows it has ("row_count"), and how
           many rows at its top Word repeats on every page ("header_rows"). A block may name the "placeholders" it
           holds, see below.

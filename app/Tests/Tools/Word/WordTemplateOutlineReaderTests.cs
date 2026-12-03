@@ -327,6 +327,54 @@ public sealed class WordTemplateOutlineReaderTests
     }
 
     [Test]
+    public void TheTemplateWithTheReportPagesIsValid()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(ReportPages: true));
+        using var document = WordprocessingDocument.Open(stream, false);
+        var errors = new OpenXmlValidator(FileFormatVersions.Office2019).Validate(document).Select(error => $"{error.Part?.Uri} {error.Path?.XPath}: {error.Description}");
+        Assert.That(errors, Is.Empty);
+    }
+
+    [Test]
+    public void EmptyBlocksAndListsWhichWordGeneratesAreMarked()
+    {
+        var reading = Read(new TestWordFormTemplateOptions(ReportPages: true));
+        var blocks = reading.Outline.Blocks;
+        var elements = reading.Map.Blocks.ToList();
+        var contents = elements.FindIndex(element => element is W.SdtBlock);
+        var figures = elements.FindIndex(element => element.InnerText.Contains(FIGURES_ENTRY));
+        var index = elements.FindIndex(element => element.InnerText.Contains(INDEX_ENTRY));
+        var json = WordTemplateOutlineJson.Write(reading.Outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blocks.Where(block => block.IsGenerated).Select(block => block.Id), Is.EqualTo(new[] { contents, figures, index, index + 1 }.Select(position => $"B{position + 1}")), "The table of contents, the list of figures, and both paragraphs of the index belong to lists, nothing else.");
+            Assert.That(blocks[contents].IsEmpty, Is.False);
+            Assert.That(blocks.Skip(1).Take(EMPTY_PAGE_PARAGRAPHS + 1).Select(block => block.IsEmpty), Has.All.True, "The page kept free and the paragraph which ends the page before it show no text.");
+            Assert.That(blocks[1].BreaksPage && blocks[EMPTY_PAGE_PARAGRAPHS + 1].BreaksPage, Is.True);
+            Assert.That(blocks.Single(block => block.HeadingLevel is not null).IsEmpty, Is.False);
+            Assert.That(blocks.Where(block => block is { IsEmpty: false, Preview: null, Table: null }), Is.Not.Empty, "A block which continues a run shows no preview, but is not empty.");
+            Assert.That(json, Does.Contain("\"is_generated\":true").And.Contain("\"is_empty\":true"));
+        }
+    }
+
+    [Test]
+    public void ATableOfContentsAcrossParagraphsOfTheBodyMarksEachOfThem()
+    {
+        using var stream = TestWordTemplate.Create(new TestWordTemplateOptions(CoverPage: true, TableOfContents: true));
+        using var document = WordprocessingDocument.Open(stream, false);
+        var reading = WordTemplateOutlineReader.Read(document);
+        var first = reading.Map.Blocks.ToList().FindIndex(element => element.Descendants<W.FieldCode>().Any(code => code.Text.Contains("TOC")));
+        Assert.That(reading.Outline.Blocks.Where(block => block.IsGenerated).Select(block => block.Id), Is.EqualTo(new[] { $"B{first + 1}", $"B{first + 2}", $"B{first + 3}" }), "The entry without any mark of the field belongs to the list as well, the page references within it start no list.");
+    }
+
+    [Test]
+    public void FieldsOfValuesBelongToNoList()
+    {
+        var outline = Read(TestWordFormTemplateOptions.ALL).Outline;
+        Assert.That(outline.Blocks.Where(block => block.IsGenerated), Is.Empty);
+    }
+
+    [Test]
     public void TheTemplateWithPlaceholdersIsValid()
     {
         using var stream = Create(new TestWordFormTemplateOptions(Placeholders: true));

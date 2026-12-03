@@ -182,6 +182,8 @@ it, while the model only says what the places mean and what goes into them. The 
 - the blocks of the body, `B1`, `B2`, and so on, with a preview, of which a model names the ranges that
   take the content; a table shows the widths of its columns, the labels above them, and its first rows instead
   (`WordOutlineTable`), so that a model tells a table of labels and values from one which takes entries row by row;
+  a block without text says so, since it would otherwise look like one which continues a run of sample text, and so
+  does a block of a list which Word generates from the document, such as a table of contents (`WordGeneratedLists`);
 - the sections, with the widths of their columns and the labels above them.
 
 What the slots and blocks mean, an AI task finds out: `DocumentStructureAnalysisOperation` in

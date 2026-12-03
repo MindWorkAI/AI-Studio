@@ -33,7 +33,10 @@ namespace AIStudio.Tests.Tools.Word;
 /// alone in their paragraphs; a name the catalog does not know; one within a link; a table of the last section whose row
 /// repeats for each agenda item, between a row which names its columns and a row which stays; and the number of the
 /// minutes and the date in the header of the following pages, the date in a text box there.</param>
-internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false, bool RowsTable = false, bool RowsTableHeader = false, bool FieldLabelRow = false, bool Placeholders = false)
+/// <param name="ReportPages">Whether the template holds the pages a report keeps besides its chapters: a page kept free
+/// after the first one, of empty paragraphs whose last one breaks the page, a table of contents in a content control
+/// before the sample chapter, and at the end a list of figures and an index, each a field whose result Word generates.</param>
+internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false, bool RowsTable = false, bool RowsTableHeader = false, bool FieldLabelRow = false, bool Placeholders = false, bool ReportPages = false)
 {
     /// <summary>
     /// A template which holds everything at once, but sample entries as paragraphs rather than in a table.

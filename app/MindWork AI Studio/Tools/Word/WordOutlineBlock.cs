@@ -81,4 +81,22 @@ public sealed record WordOutlineBlock
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsOnFirstPage { get; set; }
+
+    /// <summary>
+    /// Whether the block shows no text, e.g., an empty paragraph which keeps space free; it may still hold a shape or
+    /// a picture.
+    /// </summary>
+    /// <remarks>
+    /// Without this switch, an empty block would look like one which continues a run of blocks of the same style,
+    /// since neither shows a preview.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsEmpty { get; set; }
+
+    /// <summary>
+    /// Whether the block belongs to a list which Word generates from the document, e.g., a table of contents, see
+    /// <see cref="WordGeneratedLists"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsGenerated { get; set; }
 }

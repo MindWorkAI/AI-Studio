@@ -44,11 +44,12 @@ internal sealed partial class WordTemplateOutlineReader
         }
 
         var listed = Math.Min(blocks.Count, MAX_BLOCKS);
+        var generated = WordGeneratedLists.BlocksOf(blocks);
         var runOfStyle = 0;
         WordOutlineBlock? previous = null;
         for (var index = 0; index < listed; index++)
         {
-            var block = this.BlockOf(blocks[index], index, sectionOfBlock[index], areas[sectionOfBlock[index]], isOnFirstPage[index]);
+            var block = this.BlockOf(blocks[index], index, sectionOfBlock[index], areas[sectionOfBlock[index]], isOnFirstPage[index], generated[index]);
             var continuesRun = block is { Kind: WordBlockKind.PARAGRAPH, HeadingLevel: null } && previous is { Kind: WordBlockKind.PARAGRAPH, HeadingLevel: null } && previous.Style == block.Style && previous.Section == block.Section;
             runOfStyle = continuesRun ? runOfStyle + 1 : 0;
             previous = block;
@@ -243,7 +244,7 @@ internal sealed partial class WordTemplateOutlineReader
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..FINGERPRINT_LENGTH];
     }
 
-    private WordOutlineBlock BlockOf(OpenXmlElement element, int index, int section, WordTextArea area, bool isOnFirstPage)
+    private WordOutlineBlock BlockOf(OpenXmlElement element, int index, int section, WordTextArea area, bool isOnFirstPage, bool isGenerated)
     {
         var (kind, style) = element switch
         {
@@ -254,12 +255,15 @@ internal sealed partial class WordTemplateOutlineReader
         };
 
         var table = element is W.Table candidate ? this.TableOf(candidate, section, area) : null;
+        var preview = table is null ? WordOutlineText.Shorten(WordOutlineText.Of(element), MAX_PREVIEW_LENGTH) : null;
         return new WordOutlineBlock
         {
             Id = BlockIdOf(index),
             Kind = kind,
             Style = style is null ? null : WordOutlineText.Shorten(style, MAX_LABEL_LENGTH),
-            Preview = table is null ? WordOutlineText.Shorten(WordOutlineText.Of(element), MAX_PREVIEW_LENGTH) : null,
+            Preview = preview,
+            IsEmpty = table is null && preview is null,
+            IsGenerated = isGenerated,
             Table = table,
             Section = section + 1,
             HeadingLevel = this.HeadingLevelOf(element),

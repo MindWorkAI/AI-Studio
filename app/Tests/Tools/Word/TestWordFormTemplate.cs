@@ -141,6 +141,19 @@ internal static class TestWordFormTemplate
     public const string HEADER_TEXT = "Header of the following pages";
 
     /// <summary>
+    /// How many empty paragraphs keep a page of the template free, e.g., the back of a cover page; the last one breaks
+    /// the page.
+    /// </summary>
+    public const int EMPTY_PAGE_PARAGRAPHS = 3;
+
+    public const string CONTENTS_HEADING = "Contents";
+    public const string CONTENTS_ENTRY_WITHOUT_MARKS = "Sample section";
+    public const string LAST_CONTENTS_ENTRY = "Sample appendix";
+    public const string FIGURES_ENTRY = "Figure 1: Sample figure";
+    public const string INDEX_ENTRY = "Sample term, 2";
+    public const string LAST_INDEX_ENTRY = "Another term, 3";
+
+    /// <summary>
     /// The margins of the page, 2.5 cm on the left and at the top, 2 cm on the right and at the bottom.
     /// </summary>
     public const int TOP_MARGIN = 1417;
@@ -265,6 +278,12 @@ internal static class TestWordFormTemplate
             if (options.Placeholders)
                 body.Append(PlaceholderParagraphs());
 
+            if (options.ReportPages)
+            {
+                body.Append(EmptyPage());
+                body.Append(TableOfContentsControl());
+            }
+
             body.Append(new W.Paragraph(new W.Run(new W.Break { Type = W.BreakValues.Page })));
             body.Append(Paragraph(HEADING_1_STYLE_ID, Run(SAMPLE_CHAPTER)));
             for (var index = 0; index < SAMPLE_PARAGRAPHS; index++)
@@ -292,6 +311,9 @@ internal static class TestWordFormTemplate
 
             if (options.Placeholders)
                 body.Append(AgendaTable(), new W.Paragraph());
+
+            if (options.ReportPages)
+                body.Append(GeneratedLists());
 
             var lastSection = new W.SectionProperties(TestWordTemplate.PageSize(), PageMargin());
             if (options.NoteColumns)
@@ -513,6 +535,57 @@ internal static class TestWordFormTemplate
 
         yield return new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.End });
         yield return new W.BookmarkEnd { Id = bookmarkId };
+    }
+
+    /// <summary>
+    /// A page which the template keeps free, e.g., the back of a cover page: a paragraph which ends the page before it,
+    /// then empty paragraphs, the last of which breaks the page.
+    /// </summary>
+    private static IEnumerable<W.Paragraph> EmptyPage()
+    {
+        yield return new W.Paragraph(new W.Run(new W.Break { Type = W.BreakValues.Page }));
+        for (var index = 1; index < EMPTY_PAGE_PARAGRAPHS; index++)
+            yield return new W.Paragraph();
+
+        yield return new W.Paragraph(new W.Run(new W.Break { Type = W.BreakValues.Page }));
+    }
+
+    /// <summary>
+    /// A table of contents in a content control, as Word inserts one: a heading, and a field whose result lists three
+    /// entries in paragraphs of their own, the one in the middle without any mark of the field.
+    /// </summary>
+    private static W.SdtBlock TableOfContentsControl() => new(
+        new W.SdtProperties(new W.SdtId { Val = 40 }, new W.SdtContentDocPartObject(new W.DocPartGallery { Val = "Table of Contents" }, new W.DocPartUnique())),
+        new W.SdtContentBlock(
+            Paragraph(null, Run(CONTENTS_HEADING)),
+            Paragraph(null,
+                new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Begin }),
+                new W.Run(new W.FieldCode(" TOC \\o \"1-3\" \\h \\z \\u ") { Space = SpaceProcessingModeValues.Preserve }),
+                new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Separate }),
+                Run(SAMPLE_CHAPTER)),
+            Paragraph(null, Run(CONTENTS_ENTRY_WITHOUT_MARKS)),
+            Paragraph(null,
+                Run(LAST_CONTENTS_ENTRY),
+                new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.End }))));
+
+    /// <summary>
+    /// Lists which Word generates at the end of a report: a list of figures in one paragraph, and an index across two
+    /// paragraphs of the body.
+    /// </summary>
+    private static IEnumerable<W.Paragraph> GeneratedLists()
+    {
+        yield return Paragraph(null, [..FieldOf(" TOC \\h \\z \\c \"Figure\" ", FIGURES_ENTRY)]);
+        yield return Paragraph(null,
+            new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Begin }),
+            new W.Run(new W.FieldCode(" INDEX \\c \"2\" ") { Space = SpaceProcessingModeValues.Preserve }),
+            new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Separate }),
+            Run(INDEX_ENTRY));
+
+        yield return Paragraph(null,
+            Run(LAST_INDEX_ENTRY),
+            new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.End }));
+
+        yield return new W.Paragraph();
     }
 
     /// <summary>
