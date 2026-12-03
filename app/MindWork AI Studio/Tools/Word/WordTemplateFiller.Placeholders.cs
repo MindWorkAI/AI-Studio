@@ -60,7 +60,13 @@ internal static partial class WordTemplateFiller
     /// Returns the text which a placeholder shows: a list within a sentence separated by commas, alone in its
     /// paragraph one entry per line, and every other value as it is.
     /// </summary>
-    private static string TextOf(WordSlotHandle handle, WordSlotFill fill) => handle.Slot.Type == LIST_TYPE && !handle.Slot.IsAlone ? string.Join(", ", fill.Text.Split('\n')) : fill.Text;
+    private static string TextOf(WordSlotHandle handle, WordSlotFill fill) => ShownTextOf(fill.Text, handle.Slot.Type == LIST_TYPE, handle.Slot.IsAlone);
+
+    /// <summary>
+    /// Returns the text which a value shows: a list within a sentence separated by commas, alone in its paragraph one
+    /// entry per line, and every other value as it is.
+    /// </summary>
+    private static string ShownTextOf(string text, bool isList, bool isAlone) => isList && !isAlone ? string.Join(", ", text.Split('\n')) : text;
 
     /// <summary>
     /// Replaces the placeholders of a paragraph, from the last to the first.

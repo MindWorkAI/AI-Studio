@@ -19,4 +19,9 @@ public sealed record WordFillPlan(IReadOnlyDictionary<string, WordSlotFill> Slot
     /// The IDs of the slots of placeholders whose value AI Studio makes itself, e.g., a table of contents.
     /// </summary>
     public IReadOnlyList<string> Generated { get; init; } = [];
+
+    /// <summary>
+    /// The rows of tables of a prepared template which repeat for each entry, with their entries.
+    /// </summary>
+    public IReadOnlyList<WordCollectionFill> Collections { get; init; } = [];
 }

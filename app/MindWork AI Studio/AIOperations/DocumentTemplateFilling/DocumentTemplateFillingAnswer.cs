@@ -28,4 +28,9 @@ public sealed record DocumentTemplateFillingAnswer
     /// The blocks which the model wrote anew so that the content fits the template, each taking the place of blocks of the content.
     /// </summary>
     public List<RewrittenBlockAnswer>? Rewritten { get; set; }
+
+    /// <summary>
+    /// The entries of the rows of a prepared template which repeat for each entry, e.g., its agenda items.
+    /// </summary>
+    public List<FilledCollectionAnswer?>? Collections { get; set; }
 }

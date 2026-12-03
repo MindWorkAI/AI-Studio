@@ -60,6 +60,8 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
         - "regions": the parts of the body which take the content. Each has an "id", its "kind", what it holds
           ("meaning"), and for aligned columns what each column holds ("columns"), the labels above the columns
           ("labels"), and the rows with which the template shows how to fill them ("sample_rows").
+        - "collections": rows of a table which repeat for each entry, e.g., for each agenda item of minutes. Each has an
+          "id" and the "fields" of an entry, which are described like slots.
 
         The content follows as numbered blocks of Markdown, C1, C2, and so on: its paragraphs, headings, lists,
         tables, and so on, in their order.
@@ -82,10 +84,14 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
           show. Often one column takes nearly all of the content, e.g., what a meeting discussed, while another takes
           only short additions to it, such as notes or tasks. Such a column gets nothing else, and its cell stays
           empty when its entry has no addition.
-        - "omitted": every block of the content which goes into no slot, no region, and no cell, with its reason:
-          IN_SLOT when the value of a slot says what it says, e.g., the subject or the date of a letter; IN_COLUMNS
-          when the markdown of a cell says it; REMARK_TO_USER when it speaks to the user rather than belonging to the
-          document, e.g., "Here is your letter:"; REPEATS_CONTENT when another block says the same.
+        - "collections": every collection, with its "entries" in the order of the content, one for each entry, e.g.,
+          each agenda item. An entry has "values" for its fields, as the slots have them, e.g., "agendaItem.title" with a
+          value and "agendaItem.content" with blocks. Leave a field out when the entry has nothing for it, e.g., no
+          task; its cell stays empty. An empty list of entries removes the row.
+        - "omitted": every block of the content which goes into no slot, no region, no cell, and no entry, with its
+          reason: IN_SLOT when the value of a slot or of a field says what it says, e.g., the subject or the date of a
+          letter; IN_COLUMNS when the markdown of a cell says it; REMARK_TO_USER when it speaks to the user rather than
+          belonging to the document, e.g., "Here is your letter:"; REPEATS_CONTENT when another block says the same.
         """;
 
     /// <summary>
@@ -117,13 +123,13 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
     /// </summary>
     private const string JOB_DESCRIPTION_END =
         """
-        Name every block of the content exactly once: in a slot, in a region, in a cell, among the blocks a rewritten
-        block replaces, or among the omitted blocks.
+        Name every block of the content exactly once: in a slot, in a region, in a cell, in an entry, among the blocks a
+        rewritten block replaces, or among the omitted blocks.
 
         Your response is only one JSON object in the following format:
 
         ```
-        {"values": [{"slot": "S1", "value": "2026-11-30"}, {"slot": "S2", "value": "Request for a quote"}], "regions": [{"region": "R1", "blocks": ["C2", "C3"], "rows": []}, {"region": "R2", "blocks": [], "rows": [[{"blocks": ["C4", "C5"]}, {"markdown": "The team sends the offer by Friday."}]]}], "omitted": [{"block": "C1", "reason": "IN_SLOT"}], "rewritten": []}
+        {"values": [{"slot": "S1", "value": "2026-11-30"}, {"slot": "S2", "value": "Request for a quote"}], "regions": [{"region": "R1", "blocks": ["C2", "C3"], "rows": []}, {"region": "R2", "blocks": [], "rows": [[{"blocks": ["C4", "C5"]}, {"markdown": "The team sends the offer by Friday."}]]}], "collections": [{"collection": "agendaItem", "entries": [{"values": [{"slot": "agendaItem.title", "value": "Budget"}, {"slot": "agendaItem.content", "blocks": ["C6"]}]}]}], "omitted": [{"block": "C1", "reason": "IN_SLOT"}], "rewritten": []}
         ```
 
         The JSON schema is:
@@ -167,6 +173,36 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
                   }
                 },
                 "required": ["region"]
+              }
+            },
+            "collections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "collection": { "type": "string" },
+                  "entries": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "values": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "slot": { "type": "string" },
+                              "value": { "type": "string" },
+                              "blocks": { "type": "array", "items": { "type": "string" } }
+                            },
+                            "required": ["slot"]
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": ["collection", "entries"]
               }
             },
             "omitted": {
@@ -293,7 +329,10 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
                 Language = request.Structure.Language ?? request.Outline.Language,
                 Slots = request.Structure.Placeholders
                     .Where(placeholder => !placeholder.IsGenerated)
-                    .Select(placeholder => new FillableSlotPrompt { Id = placeholder.Name, Meaning = placeholder.Meaning, ValueType = placeholder.ValueType })
+                    .Select(SlotPromptOf)
+                    .ToList(),
+                Collections = request.Structure.Collections.Count is 0 ? null : request.Structure.Collections
+                    .Select(collection => new FillableCollectionPrompt { Id = collection.Id, Fields = collection.Fields.Select(SlotPromptOf).ToList() })
                     .ToList(),
             };
 
@@ -331,6 +370,8 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
             Regions = regions,
         };
     }
+
+    private static FillableSlotPrompt SlotPromptOf(DocumentPlaceholder placeholder) => new() { Id = placeholder.Name, Meaning = placeholder.Meaning, ValueType = placeholder.ValueType };
 
     /// <summary>
     /// Returns what the model learns about a region: for aligned columns also the labels above them and, for a table,

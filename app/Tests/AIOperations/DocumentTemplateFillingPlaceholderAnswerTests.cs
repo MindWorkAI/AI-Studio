@@ -45,6 +45,42 @@ public sealed class DocumentTemplateFillingPlaceholderAnswerTests
         }
     }
 
+    [Test]
+    public void EntriesFillTheRowOfTheirCollection()
+    {
+        var request = Request();
+        var result = DocumentTemplateFillingChecker.Check(AgendaAnswer(), request);
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        var collection = result.Plan!.Collections.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(collection.Row, Is.EqualTo(2));
+            Assert.That(collection.Block, Is.EqualTo(request.Outline.Blocks.FindIndex(block => block.Kind is WordBlockKind.TABLE)));
+            Assert.That(collection.Entries, Has.Count.EqualTo(2), "An entry without anything in it goes.");
+            Assert.That(collection.Entries[0]["agendaItem.title"].Text, Is.EqualTo("Budget"));
+            Assert.That(collection.Entries[0]["agendaItem.content"].Blocks, Is.EqualTo(new[] { WordBlockReference.OfContent(0) }));
+            Assert.That(collection.Entries[0]["agendaItem.actions"].Text, Is.EqualTo("Ms. Example sends the plan"));
+            Assert.That(collection.Entries[1].ContainsKey("agendaItem.actions"), Is.False, "A field the entry leaves out stays empty.");
+            Assert.That(collection.Entries[1]["agendaItem.content"].Blocks, Is.EqualTo(new[] { WordBlockReference.OfContent(1) }));
+        }
+    }
+
+    [TestCaseSource(nameof(UnfitAgendas))]
+    public void AnAgendaWhichDoesNotFitIsNoAnswer(Action<DocumentTemplateFillingAnswer> change, string expectedReason)
+    {
+        var answer = AgendaAnswer();
+        change(answer);
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.False);
+            Assert.That(result.Reason, Does.Contain(expectedReason));
+        }
+    }
+
     [TestCaseSource(nameof(UnfitAnswers))]
     public void AnAnswerWhichDoesNotFitIsNoAnswer(Action<DocumentTemplateFillingAnswer> change, string expectedReason)
     {
@@ -89,6 +125,22 @@ public sealed class DocumentTemplateFillingPlaceholderAnswerTests
         yield return Case("a field of a row as a value", answer => answer.Values!.Add(new FilledSlotAnswer { Slot = "agendaItem.title", Value = "x" }), "no slot of the template to fill");
     }
 
+    private static IEnumerable<TestCaseData> UnfitAgendas()
+    {
+        yield return Case("no word about the collection", answer => answer.Collections = null, "said nothing about the collection agendaItem");
+        yield return Case("an unknown collection", answer => answer.Collections![0]!.Collection = "actionItem", "no collection of the template");
+        yield return Case("the collection twice", answer => answer.Collections!.Add(new FilledCollectionAnswer { Collection = "agendaItem", Entries = [] }), "the collection agendaItem twice");
+        yield return Case("a field of another collection", answer => answer.Collections![0]!.Entries![0]!.Values!.Add(new FilledSlotAnswer { Slot = "actionItem.task", Value = "x" }), "which is no field of it");
+        yield return Case("a field twice in an entry", answer => answer.Collections![0]!.Entries![0]!.Values!.Add(new FilledSlotAnswer { Slot = "AgendaItem.Title", Value = "x" }), "twice in one entry");
+        yield return Case("a text for blocks", answer => answer.Collections![0]!.Entries![1]!.Values![1]!.Value = "x", "takes blocks of the content instead");
+        yield return Case("blocks in another order", answer =>
+        {
+            answer.Collections![0]!.Entries![0]!.Values![1]!.Blocks = ["C2"];
+            answer.Collections[0]!.Entries![1]!.Values![1]!.Blocks = ["C1"];
+        }, "in another order than the content has");
+        yield return Case("a block in an entry and left out", answer => answer.Collections![0]!.Entries![1]!.Values![1]!.Blocks = ["C2", "C3"], "for the list of blocks left out and for the collection agendaItem");
+    }
+
     private static TestCaseData Case(string name, Action<DocumentTemplateFillingAnswer> change, string expectedReason) => new TestCaseData(change, expectedReason).SetArgDisplayNames(name);
 
     private static DocumentTemplateFillingAnswer Answer() => new()
@@ -101,6 +153,30 @@ public sealed class DocumentTemplateFillingPlaceholderAnswerTests
             new FilledSlotAnswer { Slot = "content", Blocks = ["C1", "C2"] },
         ],
         Regions = [],
+        Collections = [new FilledCollectionAnswer { Collection = "agendaItem", Entries = [] }],
+        Omitted = [new OmittedBlockAnswer { Block = "C3", Reason = "REMARK_TO_USER" }],
+    };
+
+    /// <summary>
+    /// An answer which puts the content into two agenda items, the first with a task, the second without one.
+    /// </summary>
+    private static DocumentTemplateFillingAnswer AgendaAnswer() => new()
+    {
+        Values = [new FilledSlotAnswer { Slot = "meeting.date", Value = "2026-12-03" }],
+        Regions = [],
+        Collections =
+        [
+            new FilledCollectionAnswer
+            {
+                Collection = "AgendaItem",
+                Entries =
+                [
+                    new FilledEntryAnswer { Values = [new FilledSlotAnswer { Slot = "agendaItem.title", Value = "Budget" }, new FilledSlotAnswer { Slot = "agendaItem.content", Blocks = ["C1"] }, new FilledSlotAnswer { Slot = "agendaItem.actions", Value = "Ms. Example sends the plan" }] },
+                    new FilledEntryAnswer { Values = [new FilledSlotAnswer { Slot = "agendaItem.title", Value = "Rollout" }, new FilledSlotAnswer { Slot = "agendaItem.content", Blocks = ["C2"] }] },
+                    new FilledEntryAnswer { Values = [] },
+                ],
+            },
+        ],
         Omitted = [new OmittedBlockAnswer { Block = "C3", Reason = "REMARK_TO_USER" }],
     };
 

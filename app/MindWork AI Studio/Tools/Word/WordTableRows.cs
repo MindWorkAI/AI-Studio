@@ -126,10 +126,7 @@ internal static class WordTableRows
         if (pattern.TableRowProperties is { } patternProperties)
         {
             var properties = (W.TableRowProperties)patternProperties.CloneNode(true);
-            RemoveRevisions(properties);
-            foreach (var height in properties.Elements<W.TableRowHeight>().Where(height => height.HeightType?.Value == W.HeightRuleValues.Exact))
-                height.HeightType = W.HeightRuleValues.AtLeast;
-
+            PrepareCopy(properties);
             row.Append(properties);
         }
 
@@ -152,10 +149,21 @@ internal static class WordTableRows
     }
 
     /// <summary>
+    /// Prepares the properties of a copy of a row: without what tracks a change, and with a height which grows with
+    /// its text instead of an exact one, since the content may need more lines than the sample.
+    /// </summary>
+    internal static void PrepareCopy(W.TableRowProperties properties)
+    {
+        RemoveRevisions(properties);
+        foreach (var height in properties.Elements<W.TableRowHeight>().Where(height => height.HeightType?.Value == W.HeightRuleValues.Exact))
+            height.HeightType = W.HeightRuleValues.AtLeast;
+    }
+
+    /// <summary>
     /// Removes what tracks a change of a row or a cell: every copy of the row would otherwise show as inserted or
     /// deleted by somebody else.
     /// </summary>
-    private static void RemoveRevisions(OpenXmlElement properties)
+    internal static void RemoveRevisions(OpenXmlElement properties)
     {
         foreach (var revision in properties.ChildElements.Where(child => child is W.Inserted or W.Deleted or W.TableRowPropertiesChange or W.TableCellPropertiesChange or W.CellInsertion or W.CellDeletion or W.CellMerge).ToList())
             revision.Remove();

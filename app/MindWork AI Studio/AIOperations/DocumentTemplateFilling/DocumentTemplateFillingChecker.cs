@@ -132,6 +132,30 @@ internal static class DocumentTemplateFillingChecker
         }
 
         //
+        // The rows of a prepared template which repeat for each entry:
+        //
+        var collectionsById = request.Structure.Collections.ToDictionary(collection => collection.Id, StringComparer.OrdinalIgnoreCase);
+        var collections = new Dictionary<string, WordCollectionFill>(StringComparer.OrdinalIgnoreCase);
+        foreach (var answer in reply.Collections ?? [])
+        {
+            var id = answer?.Collection?.Trim() ?? string.Empty;
+            if (answer is null || !collectionsById.TryGetValue(id, out var collection))
+                return DocumentTemplateFillingResult.NotAnswered($"The AI filled \"{Quote(id)}\", which is no collection of the template.");
+
+            if (collections.ContainsKey(collection.Id))
+                return DocumentTemplateFillingResult.NotAnswered($"The AI filled the collection {collection.Id} twice.");
+
+            var fill = CollectionFillOf(answer, collection, request.Outline, outlineSlots, culture, placements, out var issue);
+            if (fill is null)
+                return DocumentTemplateFillingResult.NotAnswered(issue ?? $"The AI filled the collection {collection.Id} in a way which does not fit it.");
+
+            collections[collection.Id] = fill;
+        }
+
+        if (request.Structure.Collections.FirstOrDefault(collection => !collections.ContainsKey(collection.Id)) is { } missingCollection)
+            return DocumentTemplateFillingResult.NotAnswered($"The AI said nothing about the collection {missingCollection.Id}.");
+
+        //
         // The regions:
         //
         var fillableRegions = FillableRegionsOf(request.Outline, request.Structure);
@@ -159,7 +183,7 @@ internal static class DocumentTemplateFillingChecker
         //
         // The blocks left out:
         //
-        var hasValues = slots.Values.Any(fill => fill.Blocks.Count is 0);
+        var hasValues = slots.Values.Concat(collections.Values.SelectMany(collection => collection.Entries.SelectMany(entry => entry.Values))).Any(fill => fill.Blocks.Count is 0);
         var hasWrittenCells = regions.Values.Any(fill => fill.Rows?.Any(row => row.Any(cell => cell.Markdown.Length > 0)) is true);
         foreach (var omitted in reply.Omitted ?? [])
         {
@@ -183,7 +207,7 @@ internal static class DocumentTemplateFillingChecker
         if (placements.FirstUnplacedRewritten is { } unplacedRewritten)
             return DocumentTemplateFillingResult.NotAnswered($"The AI wrote the block {unplacedRewritten} anew but placed it nowhere.");
 
-        if (request.ContentBlocks.Count > 0 && slots.Count is 0 && regions.Values.All(fill => fill.Blocks.Count is 0 && fill.Rows is not { Count: > 0 }))
+        if (request.ContentBlocks.Count > 0 && slots.Count is 0 && regions.Values.All(fill => fill.Blocks.Count is 0 && fill.Rows is not { Count: > 0 }) && collections.Values.All(fill => fill.Entries.Count is 0))
             return DocumentTemplateFillingResult.NotAnswered("The AI put nothing of the content into the template.");
 
         var unfilled = request.Structure.Slots
@@ -193,7 +217,92 @@ internal static class DocumentTemplateFillingChecker
             .ToList();
 
         var generated = request.Structure.Placeholders.Where(placeholder => placeholder.IsGenerated).SelectMany(placeholder => placeholder.SlotIds).ToList();
-        return new(true, string.Empty, new WordFillPlan(slots, regions, unfilled, rewritten) { Generated = generated });
+        return new(true, string.Empty, new WordFillPlan(slots, regions, unfilled, rewritten) { Generated = generated, Collections = collections.Values.ToList() });
+    }
+
+    /// <summary>
+    /// Checks what the model put into the entries of a row which repeats.
+    /// </summary>
+    /// <remarks>
+    /// Each value fits its field as a value fits its slot. The blocks of all entries follow the order of the content,
+    /// entry by entry, as in any other place. An entry without anything in it goes, and a field which an entry leaves
+    /// out stays empty in its copy of the row, e.g., the tasks of an agenda item which has none.
+    /// </remarks>
+    /// <returns>The entries; null when they do not fit, which the issue tells.</returns>
+    private static WordCollectionFill? CollectionFillOf(FilledCollectionAnswer answer, DocumentCollection collection, WordTemplateOutline outline, IReadOnlyDictionary<string, WordOutlineSlot> outlineSlots, CultureInfo culture, ContentPlacements placements, out string? issue)
+    {
+        issue = null;
+        var block = outline.Blocks.FindIndex(candidate => candidate.Id == collection.Block);
+        if (block < 0 || collection.Fields.Any(field => field.SlotIds.Count is 0 || !outlineSlots.ContainsKey(field.SlotIds[0])))
+        {
+            issue = $"The collection {collection.Id} names places which the template does not have.";
+            return null;
+        }
+
+        var fields = collection.Fields.ToDictionary(field => field.Name, StringComparer.OrdinalIgnoreCase);
+        var entries = new List<Dictionary<string, WordSlotFill>>();
+        var blockIds = new List<string>();
+        var blocksOfFields = new List<EntryBlocks>();
+        foreach (var entryAnswer in answer.Entries ?? [])
+        {
+            var entry = new Dictionary<string, WordSlotFill>(StringComparer.OrdinalIgnoreCase);
+            var named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var value in entryAnswer?.Values ?? [])
+            {
+                var name = value?.Slot?.Trim() ?? string.Empty;
+                if (value is null || !fields.TryGetValue(name, out var field))
+                {
+                    issue = $"The AI filled \"{Quote(name)}\" in an entry of the collection {collection.Id}, which is no field of it.";
+                    return null;
+                }
+
+                if (!named.Add(field.Name))
+                {
+                    issue = $"The AI filled the field {field.Name} twice in one entry.";
+                    return null;
+                }
+
+                if (field.ValueType is DocumentValueType.CONTENT)
+                {
+                    if (!string.IsNullOrWhiteSpace(value.Value))
+                    {
+                        issue = $"The AI wrote a text into the field {field.Name}, which takes blocks of the content instead.";
+                        return null;
+                    }
+
+                    if (value.Blocks is { Count: > 0 } ids)
+                    {
+                        blocksOfFields.Add(new EntryBlocks(entries.Count, field.Name, ids.Count));
+                        blockIds.AddRange(ids);
+                    }
+
+                    continue;
+                }
+
+                var meaning = new DocumentSlotMeaning { Id = field.Name, Role = DocumentSlotRole.VALUE, Meaning = field.Meaning, ValueType = field.ValueType };
+                var fill = FillOf(value, meaning, outlineSlots[field.SlotIds[0]], culture, placements, out issue);
+                if (issue is not null)
+                    return null;
+
+                if (fill is not null)
+                    entry[field.Name] = fill;
+            }
+
+            entries.Add(entry);
+        }
+
+        var placed = placements.TryPlace(blockIds, $"the collection {collection.Id}", true, out issue);
+        if (placed is null)
+            return null;
+
+        var next = 0;
+        foreach (var blocks in blocksOfFields)
+        {
+            entries[blocks.Entry][blocks.Field] = new WordSlotFill(string.Empty, null, null, placed.GetRange(next, blocks.Count));
+            next += blocks.Count;
+        }
+
+        return new WordCollectionFill(block, collection.Row, entries.Where(entry => entry.Count > 0).ToList());
     }
 
     /// <summary>
@@ -464,6 +573,14 @@ internal static class DocumentTemplateFillingChecker
     /// slots its value goes into.
     /// </summary>
     private sealed record SlotTarget(DocumentSlotMeaning Meaning, WordOutlineSlot Slot, IReadOnlyList<string> SlotIds);
+
+    /// <summary>
+    /// The blocks which a field of an entry takes, while an answer is checked.
+    /// </summary>
+    /// <param name="Entry">The index of the entry.</param>
+    /// <param name="Field">The name of the field.</param>
+    /// <param name="Count">How many blocks it takes.</param>
+    private sealed record EntryBlocks(int Entry, string Field, int Count);
 
     /// <summary>
     /// Where the blocks of the content and those written anew go, while an answer is checked.

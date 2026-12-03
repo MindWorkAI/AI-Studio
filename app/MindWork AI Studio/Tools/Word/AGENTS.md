@@ -234,6 +234,12 @@ Rules which are easy to break:
   becomes a table of contents (`WordTableOfContents`); any other takes its value with the look of the run where it
   starts. The placeholders of a paragraph change from the last to the first (`WordRunText.Replace`), so that replacing
   one moves none of the others, also when the spell checker split one into several runs.
+- **A row of a collection repeats for each entry.** The fields of a collection, e.g., `{{agendaItem.title}}` and
+  `{{agendaItem.actions}}`, stand in one row of a table of the body. Each entry fills a copy of the row with its
+  formatting and its fixed text, a field which the entry leaves out stays empty, and the row itself goes; every other
+  row of the table stays, e.g., one which names the columns or one with a sum (`WordTemplateFiller.Rows.cs`). The rows
+  repeat last, so that a placeholder of no collection in the row shows its value in every copy. Unlike the table of
+  `WordTableRows`, nothing guesses which rows are samples.
 - **The same file gives the same IDs.** The reader walks the body first, then the headers and footers in
   the order of the sections which show them. It never depends on the order of a hash set or on the culture
   of the computer. Each slot has a fingerprint; when they differ, a stored analysis no longer fits the file.

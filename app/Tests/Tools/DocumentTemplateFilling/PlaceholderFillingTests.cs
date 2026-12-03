@@ -59,6 +59,33 @@ public sealed class PlaceholderFillingTests
         }
     }
 
+    [Test]
+    public void EachEntryFillsACopyOfItsRow()
+    {
+        using var stream = Fill(AgendaAnswer(), UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE);
+        using var document = WordprocessingDocument.Open(stream, false);
+        var table = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single(candidate => candidate.InnerText.StartsWith(AGENDA_TOPIC_LABEL, StringComparison.Ordinal));
+        var rows = table.Elements<W.TableRow>().ToList();
+        var firstCell = rows[1].Elements<W.TableCell>().First();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rows.Select(row => string.Join('|', row.Elements<W.TableCell>().Select(cell => cell.InnerText))), Is.EqualTo(new[] { $"{AGENDA_TOPIC_LABEL}|{AGENDA_ACTIONS_LABEL}", "BudgetPlanThe team agreed on the plan: ä ß € é ø ş ł ж 日本 한.|Ms. Example sends the plan", "Rollout|", $"{NEXT_MEETING_LABEL}|{{{{meeting.nextDate}}}}" }), "The row which names the columns and the row below the entries stay; a field an entry leaves out stays empty.");
+            Assert.That(firstCell.Descendants<W.Run>().First(run => run.InnerText == "Budget").RunProperties?.Bold, Is.Not.Null, "A value takes the look of its placeholder in the row.");
+            Assert.That(firstCell.Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "Budget", "Plan", "The team agreed on the plan: ä ß € é ø ş ł ж 日本 한." }), "The blocks of the content become paragraphs of the cell.");
+            Assert.That(table.InnerText, Does.Not.Contain("agendaItem"));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ACollectionWithoutEntriesRemovesItsRow()
+    {
+        using var stream = Fill(Answer(), UnfilledFieldsBehavior.KEEP_SAMPLE);
+        using var document = WordprocessingDocument.Open(stream, false);
+        var table = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single(candidate => candidate.InnerText.StartsWith(AGENDA_TOPIC_LABEL, StringComparison.Ordinal));
+        Assert.That(table.Elements<W.TableRow>().Select(row => row.InnerText), Is.EqualTo(new[] { $"{AGENDA_TOPIC_LABEL}{AGENDA_ACTIONS_LABEL}", $"{NEXT_MEETING_LABEL}{{{{meeting.nextDate}}}}" }));
+    }
+
     [TestCase(UnfilledFieldsBehavior.CLEAR, "")]
     [TestCase(UnfilledFieldsBehavior.KEEP_SAMPLE, "{{meeting.nextDate}}")]
     public void AnUnfilledPlaceholderFollowsTheSetting(UnfilledFieldsBehavior unfilledFields, string expected)
@@ -104,6 +131,29 @@ public sealed class PlaceholderFillingTests
             new FilledSlotAnswer { Slot = "content", Blocks = ["C1", "C2"] },
         ],
         Regions = [],
+        Collections = [new FilledCollectionAnswer { Collection = "agendaItem", Entries = [] }],
+        Omitted = [new OmittedBlockAnswer { Block = "C3", Reason = "REMARK_TO_USER" }],
+    };
+
+    /// <summary>
+    /// An answer which puts the content into two agenda items, the first with a task, the second without one.
+    /// </summary>
+    private static DocumentTemplateFillingAnswer AgendaAnswer() => new()
+    {
+        Values = [new FilledSlotAnswer { Slot = "meeting.date", Value = "2026-12-03" }],
+        Regions = [],
+        Collections =
+        [
+            new FilledCollectionAnswer
+            {
+                Collection = "agendaItem",
+                Entries =
+                [
+                    new FilledEntryAnswer { Values = [new FilledSlotAnswer { Slot = "agendaItem.title", Value = "Budget" }, new FilledSlotAnswer { Slot = "agendaItem.content", Blocks = ["C1", "C2"] }, new FilledSlotAnswer { Slot = "agendaItem.actions", Value = "Ms. Example sends the plan" }] },
+                    new FilledEntryAnswer { Values = [new FilledSlotAnswer { Slot = "agendaItem.title", Value = "Rollout" }] },
+                ],
+            },
+        ],
         Omitted = [new OmittedBlockAnswer { Block = "C3", Reason = "REMARK_TO_USER" }],
     };
 

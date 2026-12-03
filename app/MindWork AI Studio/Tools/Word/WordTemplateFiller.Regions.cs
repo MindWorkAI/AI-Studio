@@ -38,7 +38,11 @@ internal static partial class WordTemplateFiller
             return WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS;
 
         var rewritten = filling.Plan.Rewritten;
-        if (PlacesOf(map, filling.Plan, body) is not { } places || places.SelectMany(BlockReferencesOf).Any(block => block.Index < 0 || block.Index >= (block.IsRewritten ? rewritten.Count : content.Blocks.Count)))
+        if (PlacesOf(map, filling.Plan, body) is not { } places || CollectionRowsOf(map, filling.Plan) is not { } collectionRows)
+            return WordFillOutcome.TEMPLATE_NOT_SUPPORTED;
+
+        var references = places.SelectMany(BlockReferencesOf).Concat(filling.Plan.Collections.SelectMany(collection => collection.Entries.SelectMany(entry => entry.Values.SelectMany(fill => fill.Blocks))));
+        if (references.Any(block => block.Index < 0 || block.Index >= (block.IsRewritten ? rewritten.Count : content.Blocks.Count)))
             return WordFillOutcome.TEMPLATE_NOT_SUPPORTED;
 
         // A template (.dotx) becomes a document; everything else about it stays:
@@ -70,6 +74,9 @@ internal static partial class WordTemplateFiller
 
         foreach (var edit in keptResults)
             edit();
+
+        // The rows of collections repeat once their placeholders of no collection are filled, so that every copy shows them:
+        RepeatRows(collectionRows, content, rewritten, converter, headingLevels.TopLevel, body, WordSlotText.PlaceholderStyleIdsOf(mainPart), takesFootnotes: places.Count is 0);
 
         WordTemplatePages.EmptyTablesOfContents(body.ChildElements.ToList());
         if (WordSettings.HoldsOutdatedFields(root))

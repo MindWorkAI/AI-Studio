@@ -28,4 +28,9 @@ public sealed record DocumentTemplateFillingPrompt
     /// The regions which take the content.
     /// </summary>
     public List<FillableRegionPrompt> Regions { get; set; } = [];
+
+    /// <summary>
+    /// The rows of tables of a prepared template which repeat for each entry; null for any other template.
+    /// </summary>
+    public List<FillableCollectionPrompt>? Collections { get; set; }
 }
