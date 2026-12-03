@@ -237,6 +237,24 @@ public sealed class DocumentStructureAnalysisAnswerTests
     }
 
     [Test]
+    public void ARegionLeavesTheListsWhichWordGenerates()
+    {
+        // A table of contents across B4 to B6, as Word generates one:
+        var outline = OUTLINE with { Blocks = OUTLINE.Blocks.Select(block => block.Id is "B4" or "B5" or "B6" ? block with { IsGenerated = true } : block).ToList() };
+        var fromTheList = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [], "regions": [{"first_block": "B4", "last_block": "B8", "kind": "FLOW", "meaning": "sample text"}]}""", outline);
+        var withinTheList = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [], "regions": [{"first_block": "B5", "last_block": "B5", "kind": "FLOW", "meaning": "sample text"}]}""", outline);
+        var aroundTheList = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [], "regions": [{"first_block": "B3", "last_block": "B3", "kind": "FLOW", "meaning": "introduction"}, {"first_block": "B7", "last_block": "B8", "kind": "FLOW", "meaning": "sample text"}]}""", outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(fromTheList.IsAnswered, Is.False, "Word fills the table of contents anew.");
+            Assert.That(fromTheList.Reason, Does.Contain("B4"));
+            Assert.That(withinTheList.IsAnswered, Is.False, "An entry without any mark of the field still belongs to the list.");
+            Assert.That(aroundTheList.IsAnswered, Is.True, aroundTheList.Reason);
+            Assert.That(aroundTheList.Structure!.Regions, Has.Count.EqualTo(2));
+        }
+    }
+
+    [Test]
     public void AFixedSlotMayLieInARegion()
     {
         var result = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [{"id": "S3", "role": "FIXED", "meaning": "x", "value_type": "CHECKBOX"}], "regions": [{"first_block": "B3", "last_block": "B5", "kind": "FLOW", "meaning": "sample text"}]}""", OUTLINE);

@@ -328,6 +328,10 @@ Rules which are easy to break:
   after the region states the headers and footers which it inherited from the sections within. A region which runs
   to the end of the body hands its first section to the end of the body, since Word would show an empty page for
   an empty last section.
+- **A list which Word generates belongs to no region.** A table of contents, a list of figures, or an index stays in
+  every document, and Word fills it anew from the headings, captions, and entries of the content. The analysis refuses
+  a region which holds a block of such a list (`DocumentStructureAnalysisOperation.ReadAnswer`), also one of its
+  entries without any mark of the field.
 - **A slot within a region goes with it.** The filler leaves such a slot out of the plan, since filling it first
   could even add to the document, e.g., the further lines of a frame. Fields which repeat a bookmark within a region
   keep what they show, as text (`WordFieldResults.KeepResultEditOf`), because the bookmark wraps all of the new

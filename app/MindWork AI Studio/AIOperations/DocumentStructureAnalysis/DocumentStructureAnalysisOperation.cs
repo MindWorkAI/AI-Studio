@@ -67,7 +67,10 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
         Then name the regions: the ranges of blocks of the body which the content replaces, e.g., the sample
         chapters of a report or the text of a letter. A region runs from its "first_block" to its "last_block", and
         regions never overlap. A region never holds a block with a slot of the role VALUE, nor what stays in every
-        document, such as a cover page, a table of contents, or a signature. A region is FLOW when the content runs
+        document, such as a cover page, a table of contents, or a signature. A block which "is_generated" stays as well,
+        since Word fills it anew. Empty blocks which only keep space or a page free, e.g., the back of a cover page,
+        belong to no region either: a region replaces sample text, or it is the empty space which a template without
+        sample text leaves for the content, e.g., the body of a letter. A region is FLOW when the content runs
         through it as it comes. It is ALIGNED_COLUMNS when it lies in one section of several columns whose entries
         belong together row by row, e.g., the items of minutes with notes beside them; then "columns" says what each
         column holds, one entry per column of that section. A template without a place for the content has no region.
@@ -213,7 +216,8 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
     /// a table needs one column per column of its grid, keeps at least the rows Word repeats at its top, and needs a
     /// row below them which merges no cells, the pattern of the entries. Its cells belong to the region and count as
     /// fixed text, whatever the model said about them; any other place in the table still keeps the region away. So does
-    /// a block with placeholders of AI Studio, which AI Studio fills itself.
+    /// a block with placeholders of AI Studio, which AI Studio fills itself, and a block of a list which Word generates,
+    /// such as a table of contents, which stays in every document.
     /// </remarks>
     /// <param name="answer">The whole answer of the model.</param>
     /// <param name="outline">The outline the model analyzed.</param>
@@ -301,6 +305,10 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
             var preparedBlock = outline.Blocks.Skip(first).Take(last - first + 1).FirstOrDefault(block => block.Placeholders is { Count: > 0 });
             if (preparedBlock is not null)
                 return DocumentStructureAnalysisResult.NotAnswered($"The AI named a region from {firstId} to {lastId}, which holds the placeholders of the block {preparedBlock.Id}.");
+
+            var generatedBlock = outline.Blocks.Skip(first).Take(last - first + 1).FirstOrDefault(block => block.IsGenerated);
+            if (generatedBlock is not null)
+                return DocumentStructureAnalysisResult.NotAnswered($"The AI named a region from {firstId} to {lastId}, which holds the block {generatedBlock.Id} of a list which Word generates, e.g., a table of contents.");
 
             regions.Add(new IndexedRegion(first, last, new DocumentRegion { FirstBlock = firstId, LastBlock = lastId, Kind = kind, Meaning = Shorten(regionAnswer.Meaning), Columns = columns, HeaderRows = headerRows }));
         }
