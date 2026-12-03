@@ -121,6 +121,10 @@ public sealed class PlaceholderCatalogTests
     [TestCase("report.number", TemplatePlaceholderKind.TEXT)]
     [TestCase("distributionList", TemplatePlaceholderKind.LIST)]
     [TestCase("reviewers", TemplatePlaceholderKind.LIST)]
+    [TestCase("creator", TemplatePlaceholderKind.TEXT)]
+    [TestCase("project.name", TemplatePlaceholderKind.TEXT)]
+    [TestCase("project.acronym", TemplatePlaceholderKind.TEXT)]
+    [TestCase("project.lead", TemplatePlaceholderKind.TEXT)]
     public void TheCatalogHasThePlacesOfCommonTemplates(string name, TemplatePlaceholderKind kind)
     {
         PlaceholderCatalog.TryFind(name, out var placeholder);

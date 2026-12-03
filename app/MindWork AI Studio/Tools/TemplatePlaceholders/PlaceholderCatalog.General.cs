@@ -18,6 +18,7 @@ public static partial class PlaceholderCatalog
         Of("notes", CONTENT, "notes and remarks"),
         Of("toc", GENERATED, "the table of contents"),
         Of("authors", LIST, "the authors of the document"),
+        Of("creator", TEXT, "the person who prepared the document and answers for it, besides further authors"),
         Of("reviewers", LIST, "the reviewers of the document, e.g., scientific reviewers or experts who assess it"),
         Of("approvers", LIST, "the people who approve the document"),
         Of("distributionList", LIST, "the further recipients of the document, e.g., the distribution list of minutes"),
