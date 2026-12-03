@@ -10,6 +10,7 @@ using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
 using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
+using AIStudio.Tools.RAG;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.Web;
@@ -277,6 +278,36 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     
     protected HashSet<string> SelectedToolIds = [];
 
+    /// <summary>
+    /// The data source options of this assistant's runs, as the data source selection shows them.
+    /// </summary>
+    /// <remarks>
+    /// They start as the settings say, see SettingsManager.GetAssistantDataSourceOptions, and the user may change them
+    /// for the runs to come without changing the settings. Every thread of a run gets a copy, see
+    /// GetDataSourceOptionsForThread.
+    /// </remarks>
+    protected DataSourceOptions SelectedDataSourceOptions = new();
+
+    /// <summary>
+    /// Whether this assistant shows the data source selection below its form.
+    /// </summary>
+    /// <remarks>
+    /// Whether it offers data sources at all is decided centrally, see SettingsManager.IsDataSourceSelectionVisible.
+    /// An assistant which shows the data sources somewhere else, e.g., in the dialog of a comparison series, or whose
+    /// requests cannot take them right now, returns false.
+    /// </remarks>
+    protected virtual bool OffersDataSourceSelection => true;
+
+    /// <summary>
+    /// Whether this assistant shows the data source selection and hands its options to its threads.
+    /// </summary>
+    private protected bool ShowsDataSourceSelection => this.OffersDataSourceSelection && this.SettingsManager.IsDataSourceSelectionVisible(this.Component);
+
+    /// <summary>
+    /// What a configuration plugin presets for the data sources of this assistant, which locks options of the selection.
+    /// </summary>
+    private AssistantDataSourcePresetSet DataSourcePresets => AssistantDataSourcePresets.Get(this.Component);
+
     private readonly Timer formChangeTimer = new(TimeSpan.FromSeconds(1.6));
 
     protected MudForm? Form;
@@ -374,6 +405,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         this.CurrentProfile = this.SettingsManager.GetPreselectedProfile(this.Component);
         this.CurrentChatTemplate = this.SettingsManager.GetPreselectedChatTemplate(this.Component);
         this.SelectedToolIds = this.ToolRegistry.GetDefaultToolIds(this.Component);
+        this.SelectedDataSourceOptions = this.SettingsManager.GetAssistantDataSourceOptions(this.Component);
         await this.OnDefaultsAppliedAsync();
         this.assistantSessionKey = new(this.Component, this.AssistantSessionInstanceId);
         this.stateWithDefaults = this.CaptureAssistantSessionState();
@@ -604,6 +636,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             ChatId = Guid.NewGuid(),
             Name = string.Format(this.TB("Assistant - {0}"), this.Title),
             Blocks = [],
+            DataSourceOptions = this.GetDataSourceOptionsForThread(),
         };
 
         this.AssignRuntimeIdentity(this.ChatThread);
@@ -623,6 +656,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             ChatId = chatId,
             Name = name,
             Blocks = [],
+            DataSourceOptions = this.GetDataSourceOptionsForThread(),
         };
         
         this.AssignRuntimeIdentity(this.ChatThread);
@@ -666,6 +700,30 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         this.CurrentProfile = this.SettingsManager.GetPreselectedProfile(this.Component);
         this.CurrentChatTemplate = this.SettingsManager.GetPreselectedChatTemplate(this.Component);
         this.SelectedToolIds = this.ToolRegistry.GetDefaultToolIds(this.Component);
+        this.SelectedDataSourceOptions = this.SettingsManager.GetAssistantDataSourceOptions(this.Component);
+    }
+
+    /// <summary>
+    /// The data source options for a thread of this assistant's run.
+    /// </summary>
+    /// <remarks>
+    /// A copy, so that a change in the selection never reaches a thread which already runs, with the values the
+    /// organization locked, see AssistantDataSourceDefaults.WithLockedValues. Switched off where the assistant shows no
+    /// data source selection: what the user cannot see, the assistant does not use. The RAG process and Semantic Search
+    /// read them from the thread, see ContentText.CreateFromProviderAsync.
+    /// </remarks>
+    /// <returns>New options for one thread.</returns>
+    protected DataSourceOptions GetDataSourceOptionsForThread() => this.ShowsDataSourceSelection
+        ? AssistantDataSourceDefaults.WithLockedValues(this.SelectedDataSourceOptions, this.DataSourcePresets)
+        : new() { DisableDataSources = true };
+
+    /// <summary>
+    /// Takes over changed data source options from the selection.
+    /// </summary>
+    private Task SelectedDataSourceOptionsChanged(DataSourceOptions updatedOptions)
+    {
+        this.SelectedDataSourceOptions = updatedOptions;
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -832,6 +890,13 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             this.ChatThread.SelectedToolIds = [..this.SelectedToolIds];
             this.ChatThread.RuntimeSelectedToolIds = useSelectedTools ? this.GetRunnableToolIds(this.ChatThread.RequiredOutboundDataRestriction.Restriction) : [];
             this.ChatThread.RuntimeToolsAreAssistantManaged = this.AssistantManagedToolIds is not null;
+
+            //
+            // A request which must rely on what the conversation holds already searches no data source either, by
+            // itself or through the model. The thread gets the options of the run back afterward, so that a chat which
+            // continues it searches the same data sources:
+            //
+            this.ChatThread.DataSourceOptions = useSelectedTools ? this.GetDataSourceOptionsForThread() : new() { DisableDataSources = true };
         }
 
         this.IsProcessing = true;
@@ -878,6 +943,10 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             // thread. The stream is over by now, so nothing has to listen to it anymore:
             //
             aiText.ResetStreamingHandlers();
+
+            // A request without the data sources hands the thread its options back, see above:
+            if (!useSelectedTools && this.ChatThread is not null)
+                this.ChatThread.DataSourceOptions = this.GetDataSourceOptionsForThread();
         }
     }
 
@@ -1474,6 +1543,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         state.Set(INPUT_ISSUES_STATE_KEY, this.InputIssues);
         state.Set(IS_PROCESSING_STATE_KEY, this.IsProcessing);
         state.Set(SELECTED_TOOL_IDS_STATE_KEY, this.SelectedToolIds);
+        state.Set(DATA_SOURCE_OPTIONS_STATE_KEY, new AssistantDataSourceOptionsValue(this.SelectedDataSourceOptions));
         state.Set(TRANSFERRED_RESTRICTIONS_STATE_KEY, this.transferredRestrictions);
         state.Set(CUSTOM_CHAT_SYSTEM_PROMPT_STATE_KEY, this.customChatSystemPromptOfRun);
         this.CaptureCustomAssistantSessionState(state);
@@ -1505,6 +1575,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         reader.Restore(INPUT_ISSUES_STATE_KEY, value => this.InputIssues = value);
         reader.Restore(IS_PROCESSING_STATE_KEY, value => this.IsProcessing = value);
         reader.Restore(SELECTED_TOOL_IDS_STATE_KEY, value => this.SelectedToolIds = this.ToolRegistry.NormalizeSelection(value));
+        reader.Restore(DATA_SOURCE_OPTIONS_STATE_KEY, value => this.SelectedDataSourceOptions = value.CreateOptions());
         reader.Restore(TRANSFERRED_RESTRICTIONS_STATE_KEY, value => this.transferredRestrictions = value);
         reader.Restore(CUSTOM_CHAT_SYSTEM_PROMPT_STATE_KEY, value => this.customChatSystemPromptOfRun = value);
         this.RestoreCustomAssistantSessionState(reader);

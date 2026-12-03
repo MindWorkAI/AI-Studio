@@ -42,6 +42,26 @@ public static class AssistantDataSourceDefaults
     }
 
     /// <summary>
+    /// Gives the options of a run the values the organization locked.
+    /// </summary>
+    /// <remarks>
+    /// An assistant starts with the locked values, see Resolve, and its selection does not let the user change them.
+    /// Options which came back from a draft or a run, though, may hold what was chosen before the organization locked
+    /// them, so the locks are applied again whenever a thread gets its options.
+    /// </remarks>
+    /// <param name="options">The options of the run.</param>
+    /// <param name="presets">What a configuration plugin presets for the assistant, see AssistantDataSourcePresets.</param>
+    /// <returns>A copy of the options with the locked values.</returns>
+    public static DataSourceOptions WithLockedValues(DataSourceOptions options, AssistantDataSourcePresetSet presets) => new()
+    {
+        DisableDataSources = presets.Disabled.IsLocked ? presets.Disabled.Value : options.DisableDataSources,
+        AutomaticDataSourceSelection = presets.AutomaticSelection.IsLocked ? presets.AutomaticSelection.Value : options.AutomaticDataSourceSelection,
+        AutomaticValidation = presets.AutomaticValidation.IsLocked ? presets.AutomaticValidation.Value : options.AutomaticValidation,
+        RetrievalMode = presets.RetrievalMode.IsLocked ? presets.RetrievalMode.Value : options.RetrievalMode,
+        PreselectedDataSourceIds = presets.DataSourceIds.IsLocked ? [..presets.DataSourceIds.Value] : [..options.PreselectedDataSourceIds],
+    };
+
+    /// <summary>
     /// Whether an assistant shows its data source selection.
     /// </summary>
     /// <remarks>

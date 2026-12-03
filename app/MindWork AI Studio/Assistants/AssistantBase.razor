@@ -205,6 +205,12 @@
                     <ToolSelection Component="@this.Component" LLMProvider="@this.ProviderSettings" RequiredOutboundDataRestriction="@this.CurrentRestrictions.OutboundData" SelectedToolIds="@this.SelectedToolIds" SelectedToolIdsChanged="@this.SelectedToolIdsChanged" Disabled="@this.IsProcessing" />
                 }
 
+                @* The options the organization locked stay read-only, see AssistantPresets: *@
+                @if (this.ShowsDataSourceSelection)
+                {
+                    <DataSourceSelection LLMProvider="@this.ProviderSettings" Component="@this.Component" DataSourceOptions="@this.SelectedDataSourceOptions" DataSourceOptionsChanged="@this.SelectedDataSourceOptionsChanged" DataSourcesAISelected="@(this.ChatThread?.AISelectedDataSources ?? [])" ConfiguresChatDefaults="@false" AssistantPresets="@this.DataSourcePresets" ReadOnly="@this.IsProcessing" ReadOnlyMessage="@TA("The data sources cannot be changed while the assistant is running. Your selection applies again to the next run.")"/>
+                }
+
                 <MudSpacer />
                 <HalluzinationReminder ContainerClass="my-0 ml-2"/>
             </MudStack>

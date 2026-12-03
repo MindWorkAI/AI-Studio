@@ -80,8 +80,11 @@ public partial class AssistantBuilder : AssistantBaseCore<SettingsDialogAssistan
     protected override bool ShowSendTo => false;
 
     protected override bool AllowProfiles => false;
-    
+
     protected override bool ShowProfileSelection => false;
+
+    // The generation runs in threads of its own, which do not take the data sources yet:
+    protected override bool OffersDataSourceSelection => false;
     
     protected override bool ShowCopyResult => this.step is BuilderStep.DONE;
 

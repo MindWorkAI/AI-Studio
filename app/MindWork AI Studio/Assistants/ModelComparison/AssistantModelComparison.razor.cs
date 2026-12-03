@@ -33,6 +33,9 @@ public partial class AssistantModelComparison : AssistantBaseCore<SettingsDialog
 
     protected override bool AllowProfiles => false;
 
+    // A comparison series chooses its data sources in its own dialog, and the mode Answer Variance takes none:
+    protected override bool OffersDataSourceSelection => false;
+
     protected override bool ShowResult => false;
 
     /// <remarks>

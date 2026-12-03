@@ -136,6 +136,12 @@ public abstract partial class DocumentAssistantBase<TSettings> : AssistantBaseCo
 
     protected override bool ShowSendTo => this.Mode is AssistantContentMode.TEXT;
 
+    /// <remarks>
+    /// A document runs segment by segment, each in a thread of its own, which takes no data sources: passages found
+    /// for one segment would only distract from the text the model has to keep.
+    /// </remarks>
+    protected override bool OffersDataSourceSelection => this.Mode is AssistantContentMode.TEXT;
+
     protected override bool ShowDedicatedProgress => this.Mode is AssistantContentMode.DOCUMENT;
 
     protected override string ProgressText => this.Mode is AssistantContentMode.DOCUMENT ? this.DocumentProgressText : string.Empty;

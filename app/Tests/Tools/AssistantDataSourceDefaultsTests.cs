@@ -135,6 +135,25 @@ public sealed class AssistantDataSourceDefaultsTests : ToolRegistryTestBase
         Assert.That(this.SettingsManager.GetAssistantDataSourceOptions(ASSISTANT).IsEnabled(), Is.False);
     }
 
+    /// <summary>
+    /// Checks that options which came back from a draft get the values the organization locked meanwhile.
+    /// </summary>
+    [Test]
+    public async Task OptionsOfADraftGetTheLockedValues()
+    {
+        var optionsOfTheDraft = new DataSourceOptions { DisableDataSources = false, AutomaticValidation = true, PreselectedDataSourceIds = [OTHER_DATA_SOURCE_ID] };
+        await ProcessAsync("PreselectedDataSourceIds", $"{{ \"{DATA_SOURCE_ID}\" }}", allowUserOverride: false);
+
+        var options = AssistantDataSourceDefaults.WithLockedValues(optionsOfTheDraft, AssistantDataSourcePresets.Get(ASSISTANT));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(options.PreselectedDataSourceIds, Is.EqualTo(new[] { DATA_SOURCE_ID }));
+            Assert.That(options.AutomaticValidation, Is.True, "An option the organization left alone stays as it was.");
+            Assert.That(optionsOfTheDraft.PreselectedDataSourceIds, Is.EqualTo(new[] { OTHER_DATA_SOURCE_ID }), "The options of the draft stay untouched.");
+        }
+    }
+
     [Test]
     public async Task RemovingThePluginHandsTheChoiceBack()
     {

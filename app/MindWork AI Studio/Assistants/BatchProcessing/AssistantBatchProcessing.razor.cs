@@ -71,6 +71,9 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
 
     protected override bool AllowProfiles => false;
 
+    // Each file runs in a thread of its own, which does not take the data sources yet:
+    protected override bool OffersDataSourceSelection => false;
+
     protected override bool ShowSendTo => false;
 
     protected override bool ShowCopyResult => false;
