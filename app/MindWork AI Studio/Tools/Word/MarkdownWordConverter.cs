@@ -102,9 +102,57 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
         if (document.FirstOrDefault() is not HeadingBlock heading)
             return null;
 
-        var title = new MarkdownWordInlines(styles, _ => string.Empty).ParagraphOf(heading.Inline, null).InnerText;
+        var title = this.UnlinkedParagraphOf(heading).InnerText;
         return string.IsNullOrWhiteSpace(title) ? null : title;
     }
+
+    /// <summary>
+    /// Returns the headings of a Markdown text which the running heads of a template show, as Convert writes them.
+    /// </summary>
+    /// <remarks>
+    /// Like TitleOf, this adds nothing to the document, so that it may run before the text is written, e.g., while
+    /// the placeholders of a template are filled ahead of the text, see WordDocumentWriter.RunningHeadsOf.
+    /// </remarks>
+    /// <param name="document">The blocks of the Markdown text, see Parse.</param>
+    /// <param name="headingLevels">The heading levels of the Markdown text.</param>
+    /// <param name="topHeadingLevel">The heading level which becomes the first heading level of the template, as Convert takes it.</param>
+    /// <param name="skipsTitle">Whether the heading the text starts with stays out, since it became the title, see TitleOf.</param>
+    /// <returns>The running heads, see WordRunningHeads.</returns>
+    public WordRunningHeads RunningHeadsOf(MarkdownDocument document, WordHeadingLevels headingLevels, int topHeadingLevel, bool skipsTitle)
+    {
+        var shift = Math.Max(0, topHeadingLevel - 1);
+        var chapterLevel = Math.Max(1, headingLevels.TopLevelBelowTitle - topHeadingLevel + 1);
+        var title = skipsTitle ? document.FirstOrDefault() as HeadingBlock : null;
+        var headings = document.Descendants<HeadingBlock>().Where(heading => heading != title).ToList();
+        return new WordRunningHeads(chapterLevel, this.FirstHeadingOf(headings, chapterLevel, shift), this.FirstHeadingOf(headings, chapterLevel + 1, shift));
+    }
+
+    /// <summary>
+    /// Returns the text of the first heading which Convert writes on a heading level of the template.
+    /// </summary>
+    /// <returns>The text, as the document shows it; null when no heading with text lands on that level.</returns>
+    private string? FirstHeadingOf(List<HeadingBlock> headings, int level, int shift) => headings
+        .Where(heading => Math.Max(1, heading.Level - shift) == level)
+        .Select(heading => this.HeadingTextOf(heading, level))
+        .FirstOrDefault(text => text is not null);
+
+    /// <summary>
+    /// Returns the text of a heading on a heading level of the template, without the number the style of that level shows.
+    /// </summary>
+    private string? HeadingTextOf(HeadingBlock heading, int level)
+    {
+        var paragraph = this.UnlinkedParagraphOf(heading);
+        if (headingsCarryNumbers && styles.FindHeading(level) is { } styleId && this.ShowsNumbers(styleId))
+            WordHeadingNumbers.RemoveLeadingNumber(paragraph);
+
+        var text = paragraph.InnerText.Trim();
+        return text.Length > 0 ? text : null;
+    }
+
+    /// <summary>
+    /// Converts what a heading holds into a paragraph whose links add no target to the document.
+    /// </summary>
+    private W.Paragraph UnlinkedParagraphOf(HeadingBlock heading) => new MarkdownWordInlines(styles, _ => string.Empty).ParagraphOf(heading.Inline, null);
 
     /// <summary>
     /// Converts the blocks of a Markdown text.

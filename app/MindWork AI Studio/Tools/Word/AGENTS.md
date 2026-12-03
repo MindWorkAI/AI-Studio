@@ -259,7 +259,10 @@ Rules which are easy to break:
   blocks, outside a text box when there is one, and today's date into `{{date}}` (`WordPlaceholderFallback`); every
   other placeholder stays unfilled. Only a
   template without such a placeholder gets the content in place of its body, which would otherwise wipe out what the
-  author prepared.
+  author prepared. Its other placeholders, e.g., the date in a header, are filled first, in the same way
+  (`WordPlaceholderFallback.ValuesOf`), and only then does `WordDocumentWriter` write the content, so that no text of the
+  content which looks like a placeholder becomes one. The running heads learn from `WordDocumentWriter.RunningHeadsOf`
+  where the writer puts the headings.
 - **A row of a collection repeats for each entry.** The fields of a collection, e.g., `{{agendaItem.title}}` and
   `{{agendaItem.actions}}`, stand in one row of a table of the body. Each entry fills a copy of the row with its
   formatting and its fixed text, a field which the entry leaves out stays empty, and the row itself goes; every other

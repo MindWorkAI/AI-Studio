@@ -66,7 +66,7 @@ internal static class WordDocumentWriter
 
         // The text runs in the columns of the last section and, when it has its own, of the first page:
         var columnWidths = new[] { sectionProperties, firstPageSection }.OfType<W.SectionProperties>().Select(WordTextArea.NarrowestColumnWidthOf).ToList();
-        var content = converter.Convert(answer, title is null ? headingLevels.TopLevel : headingLevels.TopLevelBelowTitle, title is not null, columnWidths.Count > 0 ? columnWidths.Min() : null);
+        var content = converter.Convert(answer, TopLevelOf(headingLevels, title is not null), title is not null, columnWidths.Count > 0 ? columnWidths.Min() : null);
         content.InsertRange(0, pages.LeadingEmptyParagraphs);
         if (firstPageSpace > 0)
             content.Insert(0, SpaceOf(firstPageSpace));
@@ -96,6 +96,39 @@ internal static class WordDocumentWriter
         // Only now does the document refer to everything it keeps, e.g., the header of the first page:
         WordPackageCleanup.RemoveWhatOnlyTheBodyUsed(mainPart);
     }
+
+    /// <summary>
+    /// Returns the headings of the Markdown which the running heads of the template show once Write wrote it.
+    /// </summary>
+    /// <remarks>
+    /// The placeholders of a template whose body the Markdown replaces are filled before Write runs, see
+    /// WordDocumentFile, and its running heads need to know where Write puts the headings: on the levels of the
+    /// template, below the title which a title box of the first page takes. This reads the pages from a copy of the
+    /// body, since preparing them changes the body, and adds nothing to the document.
+    /// </remarks>
+    /// <param name="document">The template, opened, before its placeholders are filled.</param>
+    /// <param name="markdown">The Markdown text which Write writes afterward.</param>
+    /// <param name="headingLevels">The heading levels of the Markdown, as Write takes them.</param>
+    /// <returns>The running heads, see WordRunningHeads.</returns>
+    public static WordRunningHeads RunningHeadsOf(WordprocessingDocument document, string markdown, WordHeadingLevels headingLevels)
+    {
+        var mainPart = document.MainDocumentPart ?? throw new InvalidDataException("The file contains no Word document.");
+        var body = mainPart.Document?.Body ?? throw new InvalidDataException("The file contains no Word document.");
+
+        var numbering = new WordNumbering(mainPart);
+        var styles = WordStyles.Of(mainPart);
+        var pages = WordTemplatePages.Prepare((W.Body)body.CloneNode(true), styles, new WordLayoutEstimate(mainPart.StyleDefinitionsPart?.Styles, numbering));
+        var answer = MarkdownWordConverter.Parse(markdown);
+        var converter = new MarkdownWordConverter(mainPart, styles, numbering, headingLevels.HeadingsCarryNumbers);
+        var takesTitle = WordShapes.TitleBoxOf(pages.FirstPageShapes, styles) is not null && converter.TitleOf(answer) is not null;
+        return converter.RunningHeadsOf(answer, headingLevels, TopLevelOf(headingLevels, takesTitle), takesTitle);
+    }
+
+    /// <summary>
+    /// Returns the heading level of the Markdown which becomes the first heading level of the template: the one below
+    /// the title when a title box takes the heading the Markdown starts with.
+    /// </summary>
+    private static int TopLevelOf(WordHeadingLevels headingLevels, bool takesTitle) => takesTitle ? headingLevels.TopLevelBelowTitle : headingLevels.TopLevel;
 
     /// <summary>
     /// Puts the shapes of the design of a page into the first paragraph of the page.

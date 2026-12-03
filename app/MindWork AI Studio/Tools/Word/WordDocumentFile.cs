@@ -124,7 +124,8 @@ internal static class WordDocumentFile
     /// <remarks>
     /// A template prepared with placeholders keeps its structure: the content goes into its placeholder of the content,
     /// see WordPlaceholderFallback. Any other template, and one whose placeholders the filler refuses, gets the content in
-    /// place of its body, the latter in a new skeleton, since the filler may have opened the first one for editing.
+    /// place of its body, the latter in a new skeleton, since the filler may have opened the first one for editing. A
+    /// template whose placeholders leave the content open gets them filled first, e.g., the date in its header.
     /// </remarks>
     /// <returns>Whether the document was written; false when the template changed meanwhile.</returns>
     private static bool TryWriteWithoutPlan(string templatePath, PackageSkeleton skeleton, WordContent content, WordHeadingLevels headingLevels, WordPlaceholderFallbackOptions? placeholders, StagedDocument document, ILogger logger, CancellationToken token)
@@ -148,23 +149,34 @@ internal static class WordDocumentFile
     /// <summary>
     /// Fills the placeholders of a prepared template in its skeleton without the AI task.
     /// </summary>
-    /// <returns>FILLED, or why the filler refused; null for a template without a placeholder which takes the content, whose skeleton stays as it was.</returns>
+    /// <remarks>
+    /// A template without a placeholder which takes the content gets its other placeholders filled all the same, e.g.,
+    /// the date in a header, see WordPlaceholderFallback.ValuesOf. The content then takes the place of its body in the
+    /// same skeleton, so that no text of the content which looks like a placeholder becomes one.
+    /// </remarks>
+    /// <returns>FILLED, or why the filler refused; null for a template without a placeholder which takes the content,
+    /// whose skeleton holds its filled placeholders then, if it has any.</returns>
     private static WordFillOutcome? TryFillPlaceholders(PackageSkeleton skeleton, WordContent content, WordHeadingLevels headingLevels, WordPlaceholderFallbackOptions options, ILogger logger)
     {
         try
         {
             using var skeletonFile = skeleton.OpenForEditing();
-            WordTemplateFilling? filling = null;
+            WordTemplateFilling filling;
             using (var document = WordprocessingDocument.Open(skeletonFile, true, new OpenSettings { AutoSave = false }))
             {
                 var reading = WordTemplateOutlineReader.Read(document);
                 var culture = CultureOf(reading.Outline.Language, options.Culture);
-                if (WordPlaceholderFallback.PlanOf(WordPlaceholderLayout.Of(reading.Outline), content.Blocks.Count, options.Today, culture) is { } plan)
-                    filling = new WordTemplateFilling(plan, reading.Map.Fingerprints, options.UnfilledFields, culture);
-            }
+                var layout = WordPlaceholderLayout.Of(reading.Outline);
+                if (WordPlaceholderFallback.PlanOf(layout, content.Blocks.Count, options.Today, culture) is not { } plan)
+                {
+                    if (layout.HoldsPlaceholders)
+                        FillValues(document, reading.Map, layout, content.Markdown, headingLevels, options, culture, logger);
 
-            if (filling is null)
-                return null;
+                    return null;
+                }
+
+                filling = new WordTemplateFilling(plan, reading.Map.Fingerprints, options.UnfilledFields, culture);
+            }
 
             skeletonFile.Position = 0;
             var outcome = WordTemplateFiller.Fill(skeletonFile, content, filling, headingLevels, logger);
@@ -178,6 +190,31 @@ internal static class WordDocumentFile
             logger.LogWarning(e, "AI Studio could not fill the placeholders of the Word template, so it wrote the content in place of its body.");
             return WordFillOutcome.TEMPLATE_NOT_SUPPORTED;
         }
+    }
+
+    /// <summary>
+    /// Fills the placeholders of a template whose body the content replaces afterward, and saves the document.
+    /// </summary>
+    /// <remarks>
+    /// The running heads show the headings where the writer puts them, see WordDocumentWriter.RunningHeadsOf. Nothing
+    /// is saved when a step throws, since the document is opened without saving on its own.
+    /// </remarks>
+    /// <param name="document">The template, opened for editing without saving on its own.</param>
+    /// <param name="map">Where the placeholders lie in this document, read from it before any change.</param>
+    /// <param name="layout">Where the placeholders of the template can take what an export brings.</param>
+    /// <param name="markdown">The Markdown text which takes the place of the body afterward.</param>
+    /// <param name="headingLevels">The heading levels of the Markdown.</param>
+    /// <param name="options">What filling the placeholders needs.</param>
+    /// <param name="culture">The culture of the language of the template, for the date.</param>
+    /// <param name="logger">Where to report placeholders which stay as they are.</param>
+    private static void FillValues(WordprocessingDocument document, WordTemplateMap map, WordPlaceholderLayout layout, string markdown, WordHeadingLevels headingLevels, WordPlaceholderFallbackOptions options, CultureInfo culture, ILogger logger)
+    {
+        var runningHeads = WordDocumentWriter.RunningHeadsOf(document, markdown, headingLevels);
+        var unsupported = WordTemplateFiller.FillSlots(document, map, WordPlaceholderFallback.ValuesOf(layout, options.Today, culture), options.UnfilledFields, culture, runningHeads);
+        if (unsupported.Count > 0)
+            logger.LogWarning("The export left {Count} placeholders of the Word template as they are, because the template marks them in a way AI Studio cannot fill: {Slots}", unsupported.Count, string.Join(", ", unsupported));
+
+        document.Save();
     }
 
     /// <summary>

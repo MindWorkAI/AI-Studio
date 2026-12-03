@@ -292,7 +292,7 @@ public static class DocumentExport
     /// <param name="markdownText">The text to export, with the sources and the notice that AI generated it.</param>
     /// <param name="targetPath">The file the user chose.</param>
     /// <param name="wordContent">The text to export, split into its blocks, as the AI task read it; null without a plan.</param>
-    /// <param name="filling">What goes where, see DocumentTemplateFillingService; null to write the text into the placeholder of the content of a prepared template, or in place of the sample text of any other.</param>
+    /// <param name="filling">What goes where, see DocumentTemplateFillingService; null to write the text into the placeholder of the content of a prepared template, or in place of the sample text of any other, whose placeholders are filled before.</param>
     /// <param name="token">Tells that the user canceled the export.</param>
     /// <exception cref="OperationCanceledException">The user canceled the export; the target then holds nothing of it.</exception>
     private static async Task<bool> WriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath, WordContent? wordContent, WordTemplateFilling? filling, CancellationToken token)
