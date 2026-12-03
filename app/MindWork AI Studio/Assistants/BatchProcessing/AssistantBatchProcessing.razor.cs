@@ -71,8 +71,8 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
 
     protected override bool AllowProfiles => false;
 
-    // Each file runs in a thread of its own, which does not take the data sources yet:
-    protected override bool OffersDataSourceSelection => false;
+    // Every file of a run searches the same data sources, so they stay as they are until the run is over:
+    protected override bool IsDataSourceSelectionReadOnly => this.IsProcessing || this.isProcessingBatch;
 
     protected override bool ShowSendTo => false;
 

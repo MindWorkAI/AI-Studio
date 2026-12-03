@@ -304,6 +304,15 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     private protected bool ShowsDataSourceSelection => this.OffersDataSourceSelection && this.SettingsManager.IsDataSourceSelectionVisible(this.Component);
 
     /// <summary>
+    /// Whether the data source selection shows the options without letting the user change them right now.
+    /// </summary>
+    /// <remarks>
+    /// While a run is going, its threads already hold their copies; a change would reach only some of them. An
+    /// assistant whose run is not tracked by IsProcessing, e.g., the batch processing, says when it runs.
+    /// </remarks>
+    protected virtual bool IsDataSourceSelectionReadOnly => this.IsProcessing;
+
+    /// <summary>
     /// What a configuration plugin presets for the data sources of this assistant, which locks options of the selection.
     /// </summary>
     private AssistantDataSourcePresetSet DataSourcePresets => AssistantDataSourcePresets.Get(this.Component);
