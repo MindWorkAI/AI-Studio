@@ -1,0 +1,39 @@
+using AIStudio.Settings.DataModel;
+using AIStudio.Tools.RAG;
+
+using Microsoft.AspNetCore.Components;
+
+namespace AIStudio.Components;
+
+/// <summary>
+/// Lets the user choose the data sources and options an assistant starts with, in the settings of the assistant.
+/// </summary>
+/// <remarks>
+/// Shows the options as SettingsManager.GetAssistantDataSourceOptions resolves them and stores a change as the user's
+/// own choice. Options a configuration plugin locked stay read-only. Nothing shows while the assistant offers no data
+/// sources, see SettingsManager.IsDataSourceSelectionVisible.
+/// </remarks>
+public partial class DataSourceDefaultsConfiguration : MSGComponentBase
+{
+    /// <summary>
+    /// The assistant whose data sources are configured.
+    /// </summary>
+    [Parameter]
+    public AIStudio.Tools.Components Component { get; set; } = AIStudio.Tools.Components.NONE;
+
+    private DataSourceOptions options = new();
+    private AssistantDataSourcePresetSet presets = AssistantDataSourcePresetSet.NONE;
+
+    protected override void OnInitialized()
+    {
+        this.presets = AssistantDataSourcePresets.Get(this.Component);
+        this.options = this.SettingsManager.GetAssistantDataSourceOptions(this.Component);
+        base.OnInitialized();
+    }
+
+    private Task OptionsChanged(DataSourceOptions updatedOptions)
+    {
+        this.SettingsManager.SetAssistantDataSourceOptions(this.Component, updatedOptions);
+        return Task.CompletedTask;
+    }
+}

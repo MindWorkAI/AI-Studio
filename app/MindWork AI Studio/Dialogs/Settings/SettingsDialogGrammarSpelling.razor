@@ -21,6 +21,7 @@
             <ConfigurationProviderSelection Component="Components.GRAMMAR_SPELLING_ASSISTANT" Data="@this.AvailableLLMProviders" Disabled="@(() => !this.SettingsManager.ConfigurationData.GrammarSpelling.PreselectOptions)" SelectedValue="@(() => this.SettingsManager.ConfigurationData.GrammarSpelling.PreselectedProvider)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.GrammarSpelling.PreselectedProvider = selectedValue)" IsLocked="() => ManagedConfiguration.TryGet(x => x.GrammarSpelling, x => x.PreselectedProvider, out var meta) && meta.IsLocked"/>
         </MudPaper>
         <ToolDefaultsConfiguration Component="Components.GRAMMAR_SPELLING_ASSISTANT" />
+        <DataSourceDefaultsConfiguration Component="Components.GRAMMAR_SPELLING_ASSISTANT" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@this.Close" Variant="Variant.Filled">

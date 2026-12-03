@@ -20,6 +20,7 @@
             <ConfigurationProviderSelection Component="Components.SYNONYMS_ASSISTANT" Data="@this.AvailableLLMProviders" Disabled="@(() => !this.SettingsManager.ConfigurationData.Synonyms.PreselectOptions)" SelectedValue="@(() => this.SettingsManager.ConfigurationData.Synonyms.PreselectedProvider)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.Synonyms.PreselectedProvider = selectedValue)" IsLocked="() => ManagedConfiguration.TryGet(x => x.Synonyms, x => x.PreselectedProvider, out var meta) && meta.IsLocked"/>
         </MudPaper>
         <ToolDefaultsConfiguration Component="Components.SYNONYMS_ASSISTANT" />
+        <DataSourceDefaultsConfiguration Component="Components.SYNONYMS_ASSISTANT" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@this.Close" Variant="Variant.Filled">
