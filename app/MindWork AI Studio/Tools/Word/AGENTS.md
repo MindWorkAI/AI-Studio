@@ -234,7 +234,8 @@ Rules which are easy to break:
   in a text box of the body, or becomes a table of contents (`WordTableOfContents`), never in a text box; any other
   takes its value with the look of the run where it starts. The placeholders of a paragraph change from the last to the
   first (`WordRunText.Replace`), so that replacing one moves none of the others, also when the spell checker split one
-  into several runs. Where a placeholder can stand, `WordPlaceholderLayout` tells, for the AI task and for the export
+  into several runs. A text box whose placeholders change loses its copy in the older markup of shapes, which would
+  still show them. Where a placeholder can stand, `WordPlaceholderLayout` tells, for the AI task and for the export
   without it alike.
 - **A prepared template keeps its structure without the AI task, too.** Whenever an export writes without a plan, e.g.,
   because the AI task is switched off, no model may see the content, or the model gave no usable answer,

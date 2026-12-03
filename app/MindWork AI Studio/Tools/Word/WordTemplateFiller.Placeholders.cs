@@ -19,6 +19,7 @@ internal static partial class WordTemplateFiller
     /// <remarks>
     /// A placeholder which takes blocks of the content goes with the regions instead. The placeholders of a paragraph
     /// change from the last to the first, so that replacing one moves none of those before it, see ReplacePlaceholders.
+    /// A text box whose placeholders change loses its copy in the older markup of shapes, which would still show them.
     /// </remarks>
     private static IEnumerable<Action> PlaceholderEditsOf(WordTemplateMap map, WordFillPlan plan, UnfilledFieldsBehavior unfilledFields, FillContext context)
     {
@@ -52,7 +53,12 @@ internal static partial class WordTemplateFiller
 
             var paragraph = (W.Paragraph)ofParagraph.Key;
             var count = ordered.Count;
-            yield return () => ReplacePlaceholders(paragraph, count, changes, unfilledFields, context);
+            var olderCopy = OlderCopyOfTextBox(paragraph);
+            yield return () =>
+            {
+                if (ReplacePlaceholders(paragraph, count, changes, unfilledFields, context))
+                    RemoveOlderCopy(olderCopy);
+            };
         }
     }
 
@@ -82,21 +88,28 @@ internal static partial class WordTemplateFiller
     /// <param name="changes">The changes, each with the index of its placeholder in the paragraph.</param>
     /// <param name="unfilledFields">What becomes of an unfilled placeholder.</param>
     /// <param name="context">What the fills share.</param>
-    private static void ReplacePlaceholders(W.Paragraph paragraph, int count, List<PlaceholderChange> changes, UnfilledFieldsBehavior unfilledFields, FillContext context)
+    /// <returns>Whether the paragraph changed.</returns>
+    private static bool ReplacePlaceholders(W.Paragraph paragraph, int count, List<PlaceholderChange> changes, UnfilledFieldsBehavior unfilledFields, FillContext context)
     {
         var text = WordRunText.Of(paragraph);
         var markers = PlaceholderMarkers.Find(text.Text);
         if (markers.Count != count)
-            return;
+            return false;
 
         // The text stays valid for the placeholders before each one replaced, since their runs keep their places:
+        var hasChanged = false;
         foreach (var change in changes.OrderByDescending(change => change.Index))
         {
+            if (change.Text is null && unfilledFields is UnfilledFieldsBehavior.KEEP_SAMPLE)
+                continue;
+
             var marker = markers[change.Index];
             var markerText = text.Text.Substring(marker.Start, marker.Length);
-            if (change.Text is not null || unfilledFields is not UnfilledFieldsBehavior.KEEP_SAMPLE)
-                WordRunText.Replace(text, marker.Start, marker.Length, run => RunsOf(change.Text, markerText, run, unfilledFields, paragraph, context));
+            WordRunText.Replace(text, marker.Start, marker.Length, run => RunsOf(change.Text, markerText, run, unfilledFields, paragraph, context));
+            hasChanged = true;
         }
+
+        return hasChanged;
     }
 
     /// <summary>

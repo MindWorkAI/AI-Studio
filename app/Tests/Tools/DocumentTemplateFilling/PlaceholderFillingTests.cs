@@ -136,6 +136,27 @@ public sealed class PlaceholderFillingTests
         }
     }
 
+    [TestCase(UnfilledFieldsBehavior.KEEP_SAMPLE, true, false)]
+    [TestCase(UnfilledFieldsBehavior.KEEP_SAMPLE, false, true)]
+    [TestCase(UnfilledFieldsBehavior.CLEAR, false, false)]
+    public void ATextBoxWhosePlaceholdersChangeLosesItsOlderCopy(UnfilledFieldsBehavior unfilledFields, bool isFilled, bool keepsOlderCopy)
+    {
+        var answer = Answer();
+        if (isFilled)
+            answer.Values!.Add(new FilledSlotAnswer { Slot = "meeting.location", Value = "Room ä ş 日本" });
+
+        var textBox = TextBoxOf(40, "Location", 1500, 3000, 4000, 400, true, new W.Paragraph(new W.Run(new W.Text("Location: {{meeting.location}}") { Space = SpaceProcessingModeValues.Preserve })));
+        using var stream = Fill(answer, unfilledFields, body => body.InsertAt(new W.Paragraph(new W.Run(textBox)), 0));
+        using var document = WordprocessingDocument.Open(stream, false);
+        var shape = document.MainDocumentPart!.Document!.Body!.Descendants<AlternateContent>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(shape.GetFirstChild<AlternateContentChoice>()!.Descendants<W.Paragraph>().Single().InnerText, Is.EqualTo(isFilled ? "Location: Room ä ş 日本" : unfilledFields is UnfilledFieldsBehavior.CLEAR ? "Location: " : "Location: {{meeting.location}}"));
+            Assert.That(shape.GetFirstChild<AlternateContentFallback>(), keepsOlderCopy ? Is.Not.Null : Is.Null, "The copy in the older markup of shapes would still show the placeholder.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
     /// <summary>
     /// An answer which fills the date, the times, the participants, the number of the minutes, and the content, and
     /// leaves the next meeting unfilled.
