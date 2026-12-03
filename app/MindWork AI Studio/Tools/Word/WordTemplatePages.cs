@@ -95,9 +95,9 @@ internal sealed class WordTemplatePages
     /// </summary>
     /// <remarks>
     /// The front matter after a cover page consists of the blocks of the body themselves, so preparing it changes the
-    /// body: its tables of contents lose their entries, see EmptyTablesOfContents, and when the main section is another
-    /// one, the front matter ends with a section of its own, see EndWithSection. WordSections.MergeSections relies on
-    /// that section in the body, so it runs after this.
+    /// body: the lists which Word generates lose their entries, see EmptyGeneratedLists, and when the main section is
+    /// another one, the front matter ends with a section of its own, see EndWithSection. WordSections.MergeSections
+    /// relies on that section in the body, so it runs after this.
     /// </remarks>
     /// <param name="body">The body of the template, not cleared yet.</param>
     /// <param name="styles">The styles of the template, which tell the headings.</param>
@@ -113,7 +113,7 @@ internal sealed class WordTemplatePages
         if (!firstPage.Any(HasTextOfItsOwn))
         {
             var frontMatter = (firstHeading < 0 ? firstPage : blocks.Take(firstHeading)).ToList();
-            EmptyTablesOfContents(frontMatter);
+            EmptyGeneratedLists(frontMatter);
 
             var frontMatterSection = firstHeading < 0 ? null : SectionOf(blocks, firstHeading, sections);
             var precedesOtherSection = frontMatterSection is not null && mainSection is not null && frontMatterSection != mainSection;
@@ -203,20 +203,22 @@ internal sealed class WordTemplatePages
     private static bool EndsSection(OpenXmlElement block) => block is W.Paragraph { ParagraphProperties.SectionProperties: not null };
 
     /// <summary>
-    /// Empties the tables of contents among the blocks, whose entries name the chapters of the sample
-    /// text and refer to them.
+    /// Empties the lists among the blocks which Word generates from the document, see WordGeneratedLists: a table of
+    /// contents, whose entries name the chapters of the sample text and refer to them, a list of figures, or an index,
+    /// whose entries name the terms of the sample text.
     /// </summary>
     /// <remarks>
-    /// A table of contents is a field whose result Word computed when the template was saved. The
-    /// field stays, so that Word lists the headings of the answer once it updates it; until then, the
-    /// table stays empty rather than naming chapters which the document lacks, or showing errors for
-    /// the page numbers of them. The result runs from the separate mark of the field to its end mark,
-    /// often across many paragraphs; those between the two go, from the body and from the blocks.
+    /// Such a list is a field whose result Word computed when the template was saved. The field stays, so that Word
+    /// lists what the answer holds once it updates it; until then, the list stays empty rather than naming chapters or
+    /// terms which the document lacks, or showing errors for the page numbers of them. The result runs from the
+    /// separate mark of the field to its end mark, often across many paragraphs; those between the two go, from the
+    /// body and from the blocks. A paragraph among them which ends a section stays without its text: Word places an
+    /// index in a section of its own, whose columns that paragraph states.
     /// </remarks>
     /// <param name="blocks">Blocks of the body, e.g., those of the front matter, or those a filled template keeps.</param>
-    internal static void EmptyTablesOfContents(List<OpenXmlElement> blocks)
+    internal static void EmptyGeneratedLists(List<OpenXmlElement> blocks)
     {
-        foreach (var code in blocks.SelectMany(block => block.Descendants<W.FieldCode>()).Where(code => code.Text.TrimStart().StartsWith("TOC", StringComparison.OrdinalIgnoreCase)).ToList())
+        foreach (var code in blocks.SelectMany(block => block.Descendants<W.FieldCode>()).Where(code => WordGeneratedLists.IsListField(code.Text)).ToList())
         {
             if (code.Ancestors<W.Paragraph>().FirstOrDefault() is not { } start)
                 continue;
@@ -250,10 +252,12 @@ internal sealed class WordTemplatePages
             if (separate?.Parent is not W.Run { Parent: { } separateParent } separateRun || end?.Parent is not W.Run { Parent: W.Paragraph endParagraph } endRun || separateParent != start || endParagraph.Parent != start.Parent)
                 continue;
 
+            var between = start.ElementsAfter().TakeWhile(sibling => sibling != endParagraph).ToList();
             var result = endParagraph == start
                 ? separateRun.ElementsAfter().TakeWhile(element => element != endRun).ToList()
                 : separateRun.ElementsAfter()
-                    .Concat(start.ElementsAfter().TakeWhile(sibling => sibling != endParagraph))
+                    .Concat(between.Where(sibling => !EndsSection(sibling)))
+                    .Concat(between.Where(EndsSection).SelectMany(paragraph => paragraph.ChildElements.Where(element => element is not W.ParagraphProperties)))
                     .Concat(endRun.ElementsBefore().Where(element => element is not W.ParagraphProperties))
                     .ToList();
 

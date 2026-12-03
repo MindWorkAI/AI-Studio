@@ -80,7 +80,7 @@ internal static partial class WordTemplateFiller
         // The rows of collections repeat once their placeholders of no collection are filled, so that every copy shows them:
         RepeatRows(collectionRows, content, rewritten, converter, headingLevels.TopLevel, body, WordSlotText.PlaceholderStyleIdsOf(mainPart), takesFootnotes: places.Count is 0);
 
-        WordTemplatePages.EmptyTablesOfContents(body.ChildElements.ToList());
+        WordTemplatePages.EmptyGeneratedLists(body.ChildElements.ToList());
         if (WordSettings.HoldsOutdatedFields(root))
             WordSettings.UpdateFieldsOnOpen(mainPart);
 

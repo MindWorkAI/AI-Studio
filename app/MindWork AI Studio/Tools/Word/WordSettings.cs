@@ -11,10 +11,11 @@ namespace AIStudio.Tools.Word;
 internal static class WordSettings
 {
     /// <summary>
-    /// The fields whose results no longer fit once the text of a document changed: tables of contents, page
-    /// references, sequence numbers, references to notes, and the headings which a running head in the text shows.
+    /// The fields whose results no longer fit once the text of a document changed, besides the lists which Word
+    /// generates, see WordGeneratedLists: page references, sequence numbers, references to notes, and the headings
+    /// which a running head in the text shows.
     /// </summary>
-    private static readonly HashSet<string> OUTDATED_FIELDS = new(StringComparer.OrdinalIgnoreCase) { "TOC", "PAGEREF", "SEQ", "NOTEREF", "STYLEREF" };
+    private static readonly HashSet<string> OUTDATED_FIELDS = new(StringComparer.OrdinalIgnoreCase) { "PAGEREF", "SEQ", "NOTEREF", "STYLEREF" };
 
     /// <summary>
     /// The settings the schema wants after the switch which updates the fields.
@@ -39,7 +40,8 @@ internal static class WordSettings
     }
 
     /// <summary>
-    /// Whether a part of a document holds fields whose results no longer fit once its text changed, e.g., a table of contents.
+    /// Whether a part of a document holds fields whose results no longer fit once its text changed, e.g., a table of
+    /// contents or an index.
     /// </summary>
     /// <remarks>
     /// Only these make it worth asking the user to update the fields when Word opens a filled template: updating
@@ -49,5 +51,5 @@ internal static class WordSettings
     /// <param name="root">The root of the part, e.g., the document.</param>
     /// <returns>Whether such a field is there.</returns>
     public static bool HoldsOutdatedFields(OpenXmlElement root) => root.Descendants<W.FieldCode>().Select(code => code.Text).Concat(root.Descendants<W.SimpleField>().Select(field => field.Instruction?.Value ?? string.Empty))
-        .Any(instruction => WordFieldInstruction.TokensOf(instruction) is [var keyword, ..] && OUTDATED_FIELDS.Contains(keyword));
+        .Any(instruction => WordFieldInstruction.TokensOf(instruction) is [var keyword, ..] && (OUTDATED_FIELDS.Contains(keyword) || WordGeneratedLists.FIELD_KINDS.Contains(keyword)));
 }

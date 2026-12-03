@@ -31,6 +31,7 @@ public sealed class WordTemplateFillerRegionsTests
     private const string SECOND_NEW_PARAGRAPH = "Second new paragraph.";
     private const string KEPT_NOTE = "A note of the subject line.";
     private const string SAMPLE_NOTE_OF_THE_CHAPTER = "A note of the sample chapter.";
+    private const string THIRD_INDEX_ENTRY = "Third term, 4";
 
     private static readonly CultureInfo US_ENGLISH = CultureInfo.GetCultureInfo("en-US");
 
@@ -757,6 +758,59 @@ public sealed class WordTemplateFillerRegionsTests
             Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
             Assert.That(beforeTable.InnerText, Is.Empty);
             Assert.That(beforeTable.Descendants<W.Break>().Single().Type?.Value, Is.EqualTo(W.BreakValues.Page), "A paragraph which holds only the page break comes before the table.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AFilledTemplateKeepsTheListsWhichWordGeneratesWithoutTheirEntries()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(ReportPages: true));
+        var outcome = Fill(stream, CONTENT, map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 1, 2));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var instructions = body.Descendants<W.FieldCode>().Select(code => code.Text.Trim()).ToList();
+        var marks = body.Descendants<W.FieldChar>().Select(mark => mark.FieldCharType?.Value).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(instructions.Count(instruction => instruction.StartsWith("INDEX", StringComparison.Ordinal)), Is.EqualTo(1), "The index keeps its field.");
+            Assert.That(instructions.Count(instruction => instruction.StartsWith("TOC", StringComparison.Ordinal)), Is.EqualTo(2), "The table of contents and the list of figures keep their fields.");
+            Assert.That(body.InnerText, Does.Not.Contain(INDEX_ENTRY).And.Not.Contain(LAST_INDEX_ENTRY), "The index names no term of the sample text.");
+            Assert.That(body.InnerText, Does.Not.Contain(FIGURES_ENTRY).And.Not.Contain(LAST_CONTENTS_ENTRY), "Neither the list of figures nor the table of contents names what the sample text holds.");
+            Assert.That(marks.Count(mark => mark == W.FieldCharValues.End), Is.EqualTo(marks.Count(mark => mark == W.FieldCharValues.Begin)), "Every field still ends.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AnIndexInASectionOfItsOwnKeepsItsSectionAndHasWordFillItAnew()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(ReportPages: true));
+        ChangeTemplate(stream, body =>
+        {
+            // Only the index remains of the lists, in a section of two columns which ends within its result, as Word places one:
+            foreach (var code in body.Descendants<W.FieldCode>().Where(code => code.Text.TrimStart().StartsWith("TOC", StringComparison.Ordinal)).ToList())
+                code.Ancestors().First(ancestor => ancestor.Parent is W.Body).Remove();
+
+            body.Descendants<W.FieldCode>().Single(code => code.Text.Contains("INDEX", StringComparison.Ordinal)).Ancestors<W.Paragraph>().First().InsertAfterSelf(new W.Paragraph(
+                new W.ParagraphProperties(new W.SectionProperties(new W.SectionType { Val = W.SectionMarkValues.Continuous }, TestWordTemplate.PageSize(), new W.Columns { ColumnCount = 2 })),
+                new W.Run(new W.Text(THIRD_INDEX_ENTRY))));
+        });
+
+        var outcome = Fill(stream, CONTENT, map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 1, 2));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var mainPart = document.MainDocumentPart!;
+        var body = mainPart.Document!.Body!;
+        var endOfIndexSection = body.Descendants<W.Columns>().SingleOrDefault(columns => columns.ColumnCount?.Value == 2)?.Ancestors<W.Paragraph>().SingleOrDefault();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(endOfIndexSection?.InnerText, Is.EqualTo(string.Empty), "The paragraph which ends the section of the index stays, without its entry.");
+            Assert.That(body.InnerText, Does.Not.Contain(INDEX_ENTRY).And.Not.Contain(THIRD_INDEX_ENTRY).And.Not.Contain(LAST_INDEX_ENTRY));
+            Assert.That(mainPart.DocumentSettingsPart?.Settings?.GetFirstChild<W.UpdateFieldsOnOpen>(), Is.Not.Null, "Word fills the index anew when it opens the document.");
             Assert.That(ValidationErrorsOf(document), Is.Empty);
         }
     }

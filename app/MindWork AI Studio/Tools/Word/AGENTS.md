@@ -119,9 +119,10 @@ numbers raised, rather than going to the foot of the page.
   own is a cover page, e.g., the one of a report with its number, title, and authors as placeholders.
   It stays as it is, and so does what the template places between it and its first heading, e.g., a
   table of document properties and a table of contents, with their sections (`WordTemplatePages.FrontMatter`).
-  The answer starts after them. A table of contents keeps its field, but not the entries for the
-  sample chapters, which would show errors for their page numbers. Word updates the fields of the
-  document when it opens it, after asking, so that the table lists the headings of the answer.
+  The answer starts after them. A table of contents, like any list which Word generates, keeps its
+  field, but not the entries for the sample chapters, which would show errors for their page numbers.
+  Word updates the fields of the document when it opens it, after asking, so that the table lists the
+  headings of the answer.
 - **The text of the first page starts where the one of the template does.** Templates also move it
   down with empty paragraphs, e.g., below a picture and a title. `WordTemplatePages` keeps the empty
   paragraphs before the first text of the first page, without their content. The first page ends
@@ -333,7 +334,10 @@ Rules which are easy to break:
 - **A list which Word generates belongs to no region.** A table of contents, a list of figures, or an index stays in
   every document, and Word fills it anew from the headings, captions, and entries of the content. The analysis refuses
   a region which holds a block of such a list (`DocumentStructureAnalysisOperation.ReadAnswer`), also one of its
-  entries without any mark of the field.
+  entries without any mark of the field. A filled template keeps its field without the entries of the sample text
+  (`WordTemplatePages.EmptyGeneratedLists`), and Word updates the fields when it opens the document, after asking
+  (`WordSettings.HoldsOutdatedFields`). A paragraph within the list which ends a section stays without its text,
+  since Word places an index in a section of columns of its own.
 - **A slot within a region goes with it.** The filler leaves such a slot out of the plan, since filling it first
   could even add to the document, e.g., the further lines of a frame. Fields which repeat a bookmark within a region
   keep what they show, as text (`WordFieldResults.KeepResultEditOf`), because the bookmark wraps all of the new
