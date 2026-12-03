@@ -244,6 +244,9 @@ public sealed class ManagedSettingsCoverageTests
         if (valueType == typeof(int))
             return Convert.ToString(defaultValue, CultureInfo.InvariantCulture)!;
 
+        if (valueType == typeof(Guid))
+            return $"\"{SAMPLE_TEXT}\"";
+
         if (typeof(IEnumerable).IsAssignableFrom(valueType))
             return "{}";
 

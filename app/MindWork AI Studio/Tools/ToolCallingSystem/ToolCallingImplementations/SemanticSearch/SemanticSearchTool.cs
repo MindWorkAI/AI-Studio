@@ -87,13 +87,14 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
         ImplementationKey = ToolSelectionRules.SEMANTIC_SEARCH_TOOL_ID,
 
         //
-        // Only a chat has data sources to search: the chat of the app, and the chats of a comparison series of the
-        // Model Comparison assistant. Its mode Answer Variance runs as the same component, but its chats keep
-        // the data sources switched off, see ModelComparisonProviderAdapter:
+        // Only a chat or an assistant which offers data sources has any to search: the chat of the app, and every
+        // assistant AssistantDataSourceFactoryDefaults supports, the comparison series of the Model Comparison
+        // assistant among them. Its mode Answer Variance runs as the same component, but its chats keep the data
+        // sources switched off, see ModelComparisonProviderAdapter:
         //
         VisibleIn = new()
         {
-            AllowedComponents = [Components.CHAT, Components.MODEL_COMPARISON_ASSISTANT],
+            AllowedComponents = [Components.CHAT, .. AssistantDataSourceFactoryDefaults.SupportedComponents],
         },
 
         Activation = ToolActivation.CONTEXT,

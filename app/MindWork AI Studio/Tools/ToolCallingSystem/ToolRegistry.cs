@@ -538,11 +538,40 @@ public sealed class ToolRegistry
     }
 
     /// <summary>
-    /// The collections preselected in a component, as the user chose them in the settings.
+    /// The collections preselected in a component, as the organization, the user, or AI Studio decided.
     /// </summary>
-    public HashSet<string> GetDefaultToolIds(Components component) => this.settingsManager.ConfigurationData.Tools.DefaultToolIdsByComponent.TryGetValue(component.ToString(), out var toolIds)
-        ? this.NormalizeSelection(toolIds)
-        : [];
+    /// <remarks>
+    /// The sources count in this order: a locked preset of the organization, the user's own choice
+    /// in the settings, an editable preset of the organization, and the factory default, see
+    /// ToolSelectionPresets and ToolSelectionFactoryDefaults. A user who chose, even to select
+    /// nothing, keeps that choice, whatever a later version ships. The factory default leaves out
+    /// what could not run anyway. A preset of the organization is taken as it is, like the user's
+    /// own choice: whatever cannot run is left out when a message is sent.
+    /// </remarks>
+    public HashSet<string> GetDefaultToolIds(Components component)
+    {
+        var preset = ToolSelectionPresets.GetToolIds(component);
+        if (preset.IsLocked)
+            return this.NormalizeSelection(preset.Value);
+
+        if (this.settingsManager.ConfigurationData.Tools.DefaultToolIdsByComponent.TryGetValue(component.ToString(), out var toolIds))
+            return this.NormalizeSelection(toolIds);
+
+        if (preset.IsEditableDefault)
+            return this.NormalizeSelection(preset.Value);
+
+        var factoryToolIds = this.NormalizeSelection(ToolSelectionFactoryDefaults.Get(component).ToolIds);
+        factoryToolIds.RemoveWhere(collectionId => !this.IsToolActive(collectionId) || !this.IsAvailableHere(collectionId));
+        return factoryToolIds;
+    }
+
+    /// <summary>
+    /// Whether at least one tool of a collection exists right now, e.g., while its preview is on.
+    /// </summary>
+    private bool IsAvailableHere(string collectionId) => this.GetToolIdsOfCollection(collectionId)
+        .Select(this.GetDefinition)
+        .OfType<ToolDefinition>()
+        .Any(definition => this.implementationsByKey.TryGetValue(definition.ImplementationKey, out var implementation) && implementation.IsAvailable);
 
     /// <summary>
     /// Narrows a selection to the tools the given provider may actually use in this chat.
@@ -723,7 +752,7 @@ public sealed class ToolRegistry
     /// </remarks>
     /// <param name="context">The request being prepared.</param>
     /// <param name="selectedToolIds">The tools or collections selected for the request.</param>
-    /// <param name="mayRunTools">Whether the request may run tools at all, as its caller decides.</param>
+    /// <param name="mayRunTools">Whether the request may run the selected tools, as its caller decides. The tools which offer themselves from the context of the chat do not depend on it.</param>
     /// <param name="token">The cancellation token of the request.</param>
     /// <returns>The runnable tools, with their definitions as offered in this request.</returns>
     public async Task<IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)>> GetRunnableToolsAsync(ToolResolutionContext context, IEnumerable<string> selectedToolIds, bool mayRunTools, CancellationToken token = default)
@@ -740,12 +769,18 @@ public sealed class ToolRegistry
         //
         // Where the user selects the tools, they must be able to see that selection; where the
         // assistant's own rules name them, there is nothing to see. Which of the two applies is
-        // decided by the caller, because only it knows where its tools came from:
+        // decided by the caller, because only it knows where its tools came from.
+        //
+        // A tool which offers itself from the context of the chat is no selected tool: nobody
+        // picks it in the tool selection, see ToolActivation.CONTEXT. Semantic Search, e.g., follows
+        // the data source selection, which the user sees whether the tool selection is hidden or not.
+        // Holding it back here would leave an assistant searching its data sources with every
+        // message although the user asked for Semantic Search:
         //
         if (!mayRunTools)
         {
-            this.logger.LogDebug("Tool calling is skipped for component '{Component}' because its tool selection is hidden and no assistant rule names the tools.", component);
-            return [];
+            this.logger.LogDebug("Only the tools which offer themselves from the context are considered for component '{Component}', because its tool selection is hidden and no assistant rule names the tools.", component);
+            selectedToolIds = [];
         }
 
         var toolCallingAvailability = provider.GetToolCallingAvailability();

@@ -128,6 +128,13 @@ public partial class AssistantBatchProcessing
             // Always true here, unlike in the assistant base: a batch run takes its tools from the
             // selected policy or from its own field, never from the tool selection in the footer.
             RuntimeToolsAreAssistantManaged = true,
+
+            //
+            // The data sources of the selection in the footer, for each file anew. With the classic
+            // process, every file costs a search, and the selection and the validation of the data
+            // as well, when they are switched on; Semantic Search searches only when the model asks:
+            //
+            DataSourceOptions = this.GetDataSourceOptionsForThread(),
         };
 
         this.AssignRuntimeIdentity(chatThread);

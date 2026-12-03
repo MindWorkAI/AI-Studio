@@ -69,7 +69,7 @@ public sealed class AISrcSelWithRetCtxVal : IRagProcess
             // well. The reset above already dropped whatever an earlier message retrieved. Only
             // the data sources whose server could not be reached may still need a word here:
             //
-            if (await IsSearchedByTheModelAsync(Program.SERVICE_PROVIDER.GetService<ToolRegistry>(), settings, provider, chatModel, chatThread))
+            if (await IsSearchedByTheModelAsync(Program.SERVICE_PROVIDER.GetService<ToolRegistry>(), provider, chatModel, chatThread))
             {
                 LOGGER.LogInformation("The model searches the data sources of this chat itself, aka Semantic Search. Skipping the RAG process.");
                 var offered = await SemanticSearchTool.GetOfferedDataSourcesAsync(settings, dataSourceService, provider, chatThread);
@@ -359,17 +359,19 @@ public sealed class AISrcSelWithRetCtxVal : IRagProcess
     /// The registry decides with the same checks, the same provider settings, and the same part of
     /// the app as the request does before it offers the tool, see BaseProvider. A wrong true would
     /// leave the chat searching nothing at all, since the RAG process stands back and the request
-    /// offers no tool; a chat whose model cannot search itself therefore always gets false here.
+    /// offers no tool; a chat whose model cannot search itself therefore always gets false here.<br/><br/>
+    /// Whether the thread may run its selected tools does not count: Semantic Search offers itself from
+    /// the data sources of the thread, also in an assistant whose tool selection is hidden, see
+    /// ToolRegistry.GetRunnableToolsAsync.
     /// </remarks>
     /// <param name="toolRegistry">The tool registry, when there is one. Without it, the request offers no tools either.</param>
-    /// <param name="settings">The settings.</param>
     /// <param name="provider">The LLM provider which answers.</param>
     /// <param name="chatModel">The model which answers.</param>
     /// <param name="chatThread">The chat thread.</param>
     /// <returns>True when AI Studio must leave the searching to the model.</returns>
-    internal static async Task<bool> IsSearchedByTheModelAsync(ToolRegistry? toolRegistry, SettingsManager settings, IProvider provider, Model chatModel, ChatThread chatThread)
+    internal static async Task<bool> IsSearchedByTheModelAsync(ToolRegistry? toolRegistry, IProvider provider, Model chatModel, ChatThread chatThread)
     {
-        if (toolRegistry is null || !chatThread.MayRunTools(settings))
+        if (toolRegistry is null)
             return false;
 
         var retrievalMode = await toolRegistry.GetEffectiveRetrievalModeAsync(chatThread.DataSourceOptions, provider.CreateSettingsProvider(chatModel), chatThread.RuntimeComponent);

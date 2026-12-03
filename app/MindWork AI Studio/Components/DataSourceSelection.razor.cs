@@ -2,6 +2,7 @@ using AIStudio.Dialogs.Settings;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.RAG;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -67,6 +68,17 @@ public partial class DataSourceSelection : MSGComponentBase
     /// </remarks>
     [Parameter]
     public bool ConfiguresChatDefaults { get; set; } = true;
+
+    /// <summary>
+    /// What a configuration plugin presets for the data sources of the assistant these options belong to, if they belong to one.
+    /// </summary>
+    /// <remarks>
+    /// An option the organization locked can be changed neither in the assistant nor in its settings, so its lock
+    /// counts in both modes. The other options stay the user's to change. Leave this out for the chat, whose locks
+    /// come from its own settings, see ConfiguresChatDefaults.
+    /// </remarks>
+    [Parameter]
+    public AssistantDataSourcePresetSet? AssistantPresets { get; set; }
 
     /// <summary>
     /// Where the chats run which search these data sources. It decides, among other things, whether the models may
@@ -496,6 +508,9 @@ public partial class DataSourceSelection : MSGComponentBase
 
     private bool IsPreselectedDataSourcesDisabledLocked()
     {
+        if (this.AssistantPresets is { } presets)
+            return presets.Disabled.IsLocked;
+
         return this.SelectionMode is DataSourceSelectionMode.CONFIGURATION_MODE
                && this.ConfiguresChatDefaults
                && ManagedConfiguration.TryGet(x => x.Chat, x => x.PreselectedDataSourcesDisabled, out var meta)
@@ -504,6 +519,9 @@ public partial class DataSourceSelection : MSGComponentBase
 
     private bool IsPreselectedDataSourcesRetrievalModeLocked()
     {
+        if (this.AssistantPresets is { } presets)
+            return presets.RetrievalMode.IsLocked;
+
         return this.SelectionMode is DataSourceSelectionMode.CONFIGURATION_MODE
                && this.ConfiguresChatDefaults
                && ManagedConfiguration.TryGet(x => x.Chat, x => x.PreselectedDataSourcesRetrievalMode, out var meta)
@@ -512,6 +530,9 @@ public partial class DataSourceSelection : MSGComponentBase
 
     private bool IsPreselectedDataSourcesAutomaticSelectionLocked()
     {
+        if (this.AssistantPresets is { } presets)
+            return presets.AutomaticSelection.IsLocked;
+
         return this.SelectionMode is DataSourceSelectionMode.CONFIGURATION_MODE
                && this.ConfiguresChatDefaults
                && ManagedConfiguration.TryGet(x => x.Chat, x => x.PreselectedDataSourcesAutomaticSelection, out var meta)
@@ -520,6 +541,9 @@ public partial class DataSourceSelection : MSGComponentBase
 
     private bool IsPreselectedDataSourcesAutomaticValidationLocked()
     {
+        if (this.AssistantPresets is { } presets)
+            return presets.AutomaticValidation.IsLocked;
+
         return this.SelectionMode is DataSourceSelectionMode.CONFIGURATION_MODE
                && this.ConfiguresChatDefaults
                && ManagedConfiguration.TryGet(x => x.Chat, x => x.PreselectedDataSourcesAutomaticValidation, out var meta)
@@ -528,6 +552,9 @@ public partial class DataSourceSelection : MSGComponentBase
 
     private bool IsPreselectedDataSourceIdsLocked()
     {
+        if (this.AssistantPresets is { } presets)
+            return presets.DataSourceIds.IsLocked;
+
         return this.SelectionMode is DataSourceSelectionMode.CONFIGURATION_MODE
                && this.ConfiguresChatDefaults
                && ManagedConfiguration.TryGet(x => x.Chat, x => x.PreselectedDataSourceIds, out var meta)

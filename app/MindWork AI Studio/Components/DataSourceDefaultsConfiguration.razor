@@ -1,0 +1,6 @@
+@inherits MSGComponentBase
+
+@if (this.SettingsManager.IsDataSourceSelectionVisible(this.Component))
+{
+    <DataSourceSelection SelectionMode="DataSourceSelectionMode.CONFIGURATION_MODE" AutoSaveAppSettings="@true" Component="@this.Component" DataSourceOptions="@this.options" DataSourceOptionsChanged="@this.OptionsChanged" ConfiguresChatDefaults="@false" AssistantPresets="@this.presets" AllowsAutomaticSelection="@this.AllowsAutomaticSelection" ConfigurationHeaderMessage="@(this.HasOwnSelection ? TA("You can set the data sources and options this assistant starts with. You can change them later for each run of the assistant.") : TA("You can set the data sources and options this assistant uses."))"/>
+}

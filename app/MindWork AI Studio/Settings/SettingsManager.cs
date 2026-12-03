@@ -6,7 +6,9 @@ using System.Text.Json;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.RAG;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem;
 
 // ReSharper disable NotAccessedPositionalProperty.Local
 
@@ -1085,31 +1087,118 @@ public sealed class SettingsManager
 
     public bool AreToolsEnabled() => this.ConfigurationData.Tools.EnableTools;
 
+    /// <summary>
+    /// Whether a component shows its tool selection.
+    /// </summary>
     /// <remarks>
-    /// The document analysis is deliberately absent: there its policy names the tools, so the user
-    /// has nothing to select.
+    /// The sources count in this order: a locked preset of the organization, the user's own
+    /// choice, an editable preset of the organization, and the factory default, see
+    /// ToolSelectionPresets and ToolSelectionFactoryDefaults. The document analysis is deliberately
+    /// hidden: there its policy names the tools, so the user has nothing to select.
     /// </remarks>
-    public bool IsToolSelectionVisible(AIStudio.Tools.Components component) => component switch
+    public bool IsToolSelectionVisible(AIStudio.Tools.Components component)
     {
-        AIStudio.Tools.Components.CHAT or
-        AIStudio.Tools.Components.CODING_ASSISTANT or
-        AIStudio.Tools.Components.SLIDE_BUILDER_ASSISTANT => true,
-        _ => this.ConfigurationData.Tools.VisibleToolSelectionComponents.Contains(component.ToString()),
-    };
+        var factoryDefault = ToolSelectionFactoryDefaults.Get(component);
+        if (factoryDefault.IsAlwaysVisible)
+            return true;
 
+        var preset = ToolSelectionPresets.GetVisibility(component);
+        if (preset.IsLocked)
+            return preset.Value;
+
+        var key = component.ToString();
+        if (this.ConfigurationData.Tools.VisibleToolSelectionComponents.Contains(key))
+            return true;
+
+        if (this.ConfigurationData.Tools.HiddenToolSelectionComponents.Contains(key))
+            return false;
+
+        if (preset.IsEditableDefault)
+            return preset.Value;
+
+        return factoryDefault.IsVisible;
+    }
+
+    /// <summary>
+    /// Stores the user's own choice whether a component shows its tool selection.
+    /// </summary>
+    /// <remarks>
+    /// A component whose selection is always visible has no such choice, and neither has one whose
+    /// visibility the organization locked, so nothing is stored.
+    /// </remarks>
     public void SetToolSelectionVisibility(AIStudio.Tools.Components component, bool isVisible)
     {
-        if (component is
-            AIStudio.Tools.Components.CHAT or
-            AIStudio.Tools.Components.CODING_ASSISTANT or
-            AIStudio.Tools.Components.SLIDE_BUILDER_ASSISTANT)
+        if (ToolSelectionFactoryDefaults.Get(component).IsAlwaysVisible || ToolSelectionPresets.GetVisibility(component).IsLocked)
             return;
 
         var key = component.ToString();
         if (isVisible)
+        {
             this.ConfigurationData.Tools.VisibleToolSelectionComponents.Add(key);
+            this.ConfigurationData.Tools.HiddenToolSelectionComponents.Remove(key);
+        }
         else
+        {
+            this.ConfigurationData.Tools.HiddenToolSelectionComponents.Add(key);
             this.ConfigurationData.Tools.VisibleToolSelectionComponents.Remove(key);
+        }
+    }
+
+    /// <summary>
+    /// Whether an assistant shows its data source selection.
+    /// </summary>
+    /// <remarks>
+    /// Only while the preview of the data sources is switched on, and only for an assistant which offers data sources
+    /// and whose selection no configuration plugin hides, see AssistantDataSourceDefaults.IsSelectionVisible.
+    /// </remarks>
+    public bool IsDataSourceSelectionVisible(AIStudio.Tools.Components component) =>
+        PreviewFeatures.PRE_RAG_2024.IsEnabled(this) && AssistantDataSourceDefaults.IsSelectionVisible(component, AssistantDataSourcePresets.Get(component));
+
+    /// <summary>
+    /// The data source options an assistant starts with.
+    /// </summary>
+    /// <remarks>
+    /// A locked preset of the organization comes first, then the user's own choice, then an editable preset, and
+    /// then the factory default, see AssistantDataSourceDefaults.Resolve. Every call returns new options, which the
+    /// assistant may change for its run without touching the settings.
+    /// </remarks>
+    public DataSourceOptions GetAssistantDataSourceOptions(AIStudio.Tools.Components component)
+    {
+        this.ConfigurationData.AssistantDataSources.ChoicesByComponent.TryGetValue(component.ToString(), out var ownChoice);
+        return AssistantDataSourceDefaults.Resolve(component, AssistantDataSourcePresets.Get(component), ownChoice, this.ConfigurationData.Chat.PreselectedDataSourceOptions);
+    }
+
+    /// <summary>
+    /// The data source options for a request of an assistant which shows no data source selection of its own.
+    /// </summary>
+    /// <remarks>
+    /// Such an assistant, e.g., the BeyondFacts Lab, takes what the settings say, see GetAssistantDataSourceOptions.
+    /// Where the data sources are not offered at all, see IsDataSourceSelectionVisible, they stay switched off.
+    /// </remarks>
+    public DataSourceOptions GetAssistantDataSourceOptionsForRequest(AIStudio.Tools.Components component) => this.IsDataSourceSelectionVisible(component)
+        ? this.GetAssistantDataSourceOptions(component)
+        : new() { DisableDataSources = true };
+
+    /// <summary>
+    /// Stores the user's own choice of the data source options an assistant starts with.
+    /// </summary>
+    /// <remarks>
+    /// Only the options which differ from what the settings showed so far are stored, see
+    /// AssistantDataSourceDefaults.RecordChoice: every other option keeps following the organization's editable default
+    /// or the factory default. An option the organization locked is never stored, so the user's earlier choice comes
+    /// back once the organization lets it go. An assistant without data sources stores nothing.
+    /// </remarks>
+    /// <param name="component">The assistant.</param>
+    /// <param name="options">The options as the user changed them, starting from GetAssistantDataSourceOptions.</param>
+    public void SetAssistantDataSourceOptions(AIStudio.Tools.Components component, DataSourceOptions options)
+    {
+        if (!AssistantDataSourceFactoryDefaults.IsSupported(component))
+            return;
+
+        var key = component.ToString();
+        var choices = this.ConfigurationData.AssistantDataSources.ChoicesByComponent;
+        choices.TryGetValue(key, out var earlierChoice);
+        choices[key] = AssistantDataSourceDefaults.RecordChoice(earlierChoice, this.GetAssistantDataSourceOptions(component), options, AssistantDataSourcePresets.Get(component));
     }
 
     /// <summary>

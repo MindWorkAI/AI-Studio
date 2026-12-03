@@ -45,6 +45,13 @@ Configuration plugins provide three kinds of values:
 
 When adding configuration plugin capabilities:
 - For managed settings, update the corresponding data class in `app/MindWork AI Studio/Settings/DataModel/` to call `ManagedConfiguration.Register(...)` and process the setting in `PluginConfiguration.TryProcessConfiguration`. Cleaning up the setting when its configuration plugin was removed needs no extra step: `ManagedConfiguration.CleanupLeftOverManagedConfigurations(...)` iterates all registered settings. Do not add per-setting cleanup calls to `PluginFactory.Loading.LoadAll`. `ManagedSettingsCoverageTests` fails for a registered setting which no configuration plugin can manage; a setting which must stay out of their reach goes into its list `EXEMPT_SETTINGS`, together with the reason.
+- A new assistant, or a new setting of one, is a managed setting from the start, see "Enterprise IT Support" in
+  `app/AGENTS.md`: never leave a setting of an assistant out of reach of configuration plugins.
+- A set of strings is always locked, whatever `AllowUserOverride` says, unless its call of
+  `TryProcessConfiguration` passes `allowEditableDefault: true`, as the preselected tools of an assistant do. A list
+  of strings follows `AllowUserOverride` like a single value, as the preselected data sources do.
+  Keep a set locked for anything which takes something away, such as `DataTools.DisabledToolIds`, and never use a
+  list for such a value: users must never undo what their organization forbade.
 - For managed configuration objects, add the type to `PluginConfigurationObjectType.cs`, persist the objects in the appropriate `ConfigurationData` collection, and add a descriptor to `PluginConfigurationObjectDescriptors` and its list `ALL`: its Lua table, its parser, the collection, the next number, and where secrets are kept. Parsing and cleanup need no extra call; `PluginConfigurationObjectDescriptorsTests` fails for a type without a descriptor.
 - For live plugin content, add a data type implementing `ILivePluginContent`, parse it in `PluginConfiguration`, expose it through `PluginFactory`, and add any required cleanup only for persistent side data.
 - Always document the new capability in `app/MindWork AI Studio/Plugins/configuration/plugin.lua`, the reference of every setting, and describe it for IT departments in the section "Wiki" of the pull request; see "Wiki" in the root `AGENTS.md`.

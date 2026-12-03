@@ -131,4 +131,24 @@ public sealed class BflThreadTests
             Assert.That(thread.SelectedProfile, Is.EqualTo(Profile.NO_PROFILE.Id));
         }
     }
+
+    /// <summary>
+    /// Checks that a chat of a step searches the data sources it is handed, as a copy.
+    /// </summary>
+    [Test]
+    public void AChatOfAStepSearchesTheDataSourcesItIsHanded()
+    {
+        var thread = BflThreadFactory.Create(new BflStepThreadLocation(PROJECT_ID, BflStep.KNOWLEDGE));
+        var provider = new AIStudio.Settings.Provider(1, "provider-1", "Test", LLMProviders.SELF_HOSTED, new Model("model", null));
+        var options = new AIStudio.Settings.DataModel.DataSourceOptions { DisableDataSources = false, PreselectedDataSourceIds = ["papers"] };
+
+        BflThreadFactory.PrepareForRequest(thread, provider, "Prompt", dataSourceOptions: options);
+        options.PreselectedDataSourceIds.Add("other");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(thread.DataSourceOptions.IsEnabled(), Is.True);
+            Assert.That(thread.DataSourceOptions.PreselectedDataSourceIds, Is.EqualTo(new[] { "papers" }), "The chat keeps its own copy.");
+        }
+    }
 }

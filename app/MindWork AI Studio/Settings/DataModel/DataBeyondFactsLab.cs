@@ -8,7 +8,7 @@ namespace AIStudio.Settings.DataModel;
 /// Stores the settings of the BeyondFacts Lab, which an organization may manage.
 /// </summary>
 /// <param name="configSelection">The managed-configuration selector.</param>
-public sealed class DataBeyondFactsLab(Expression<Func<Data, DataBeyondFactsLab>>? configSelection = null)
+public sealed class DataBeyondFactsLab(Expression<Func<Data, DataBeyondFactsLab>>? configSelection = null) : IAssistantDataSourceSettings
 {
     /// <summary>
     /// The lowest minimum confidence the BeyondFacts Lab accepts, whatever the person or their organization configures.
@@ -76,4 +76,22 @@ public sealed class DataBeyondFactsLab(Expression<Func<Data, DataBeyondFactsLab>
     /// Only the person can confirm the notes, so an organization cannot manage this setting.
     /// </remarks>
     public string AcceptedNoticeHash { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    public bool ShowDataSourceSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.ShowDataSourceSelection, true);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesDisabled { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesDisabled, true);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesAutomaticSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesAutomaticSelection, false);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesAutomaticValidation { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesAutomaticValidation, false);
+
+    /// <inheritdoc />
+    public DataSourceRetrievalMode PreselectedDataSourcesRetrievalMode { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesRetrievalMode, DataSourceRetrievalMode.SEMANTIC_SEARCH);
+
+    /// <inheritdoc />
+    public List<string> PreselectedDataSourceIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourceIds, []);
 }

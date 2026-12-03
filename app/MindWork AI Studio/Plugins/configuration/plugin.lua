@@ -679,8 +679,12 @@ CONFIG["SETTINGS"] = {}
 --     "00000000-0000-0000-0000-000000000000",
 -- }
 --
--- Configure whether default chat data source options are applied when assistant results are sent to chat.
--- Allowed values are: NO_DATA_SOURCES, APPLY_STANDARD_CHAT_DATA_SOURCE_OPTIONS
+-- Configure which data sources a chat searches when an assistant result is sent to it.
+-- Allowed values are:
+--   NO_DATA_SOURCES                         -> the chat searches no data sources. This is the default.
+--   APPLY_STANDARD_CHAT_DATA_SOURCE_OPTIONS -> the chat searches the data sources of new chats.
+--   KEEP_ASSISTANT_DATA_SOURCES             -> the chat searches the data sources the assistant searched.
+--                                              Needs AI Studio v26.11.2 or newer.
 -- CONFIG["SETTINGS"]["DataChat.SendToChatDataSourceBehavior"] = "APPLY_STANDARD_CHAT_DATA_SOURCE_OPTIONS"
 --
 -- Configure whether a chat reads an attached file again when the file changed since it was sent.
@@ -815,6 +819,66 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedPictureLibraryPath.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedLayouts.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedTemplateSlideUses.AllowUserOverride"] = true
+
+-- Configure further defaults for the Slide Assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Configure the preselected profile for the Slide Assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected provider for the Slide Assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedOtherLanguage"] = ""
+--
+-- Preselect the audience profile?
+-- Allowed values are: UNSPECIFIED, STUDENTS, SCIENTISTS, LAWYERS, INVESTORS, ENGINEERS,
+-- SOFTWARE_DEVELOPERS, JOURNALISTS, HEALTHCARE_PROFESSIONALS, PUBLIC_OFFICIALS,
+-- BUSINESS_PROFESSIONALS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceProfile"] = "UNSPECIFIED"
+--
+-- Preselect the audience age group?
+-- Allowed values are: UNSPECIFIED, CHILDREN, TEENAGERS, ADULTS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceAgeGroup"] = "UNSPECIFIED"
+--
+-- Preselect the audience organizational level?
+-- Allowed values are: UNSPECIFIED, TRAINEES, INDIVIDUAL_CONTRIBUTORS, TEAM_LEADS, MANAGERS,
+-- EXECUTIVES, BOARD_MEMBERS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceOrganizationalLevel"] = "UNSPECIFIED"
+--
+-- Preselect the audience expertise?
+-- Allowed values are: UNSPECIFIED, NON_EXPERTS, BASIC, INTERMEDIATE, EXPERTS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceExpertise"] = "UNSPECIFIED"
+--
+-- Preselect the occasion of the presentation?
+-- Allowed values are: UNSPECIFIED, TALK, KEYNOTE, CONFERENCE_TALK, LECTURE, TRAINING, WORKSHOP,
+-- MULTI_DAY_WORKSHOP, THESIS_DEFENSE, RESEARCH_RESULTS, PROJECT_REPORT, MANAGEMENT_REPORT, PITCH,
+-- PRODUCT_PRESENTATION, KICK_OFF, TEAM_MEETING, OTHER
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedOccasion"] = "UNSPECIFIED"
+--
+-- Preselect any other occasion?
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedOtherOccasion"] = ""
+--
+-- Preselect any important aspects that the Slide Builder should take into account?
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedImportantAspects"] = ""
+--
+-- Configure the minimum provider confidence required for the Slide Assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataSlideBuilder.MinimumProviderConfidence"] = "NONE"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedProfile.AllowUserOverride"] = true
 
 -- Configure defaults for the Batch Processing Assistant.
 -- Preselection must be enabled for the remaining batch settings to take effect.
@@ -1198,6 +1262,603 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataPromptOptimizer.MinimumProviderConfidence.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataPromptOptimizer.PreselectedProvider.AllowUserOverride"] = true
 
+-- Configure defaults for the Translation assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Configure how long the live translation waits after the last keystroke, in milliseconds.
+-- Allowed values are 500 to 3000.
+-- CONFIG["SETTINGS"]["DataTranslation.DebounceIntervalMilliseconds"] = 1500
+--
+-- Whether the translator asks on start to translate a document or a text, or starts with one of
+-- them right away.
+-- Allowed values are: ASK_EVERY_TIME, DOCUMENT, TEXT, LAST_CHOICE
+-- CONFIG["SETTINGS"]["DataTranslation.StartMode"] = "ASK_EVERY_TIME"
+--
+-- Preselect the options of the Translation assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectOptions"] = true
+--
+-- Preselect the live translation?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectLiveTranslation"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataTranslation.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectContentCleaner"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectedTargetLanguage"] = "EN_US"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Translation assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataTranslation.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Translation assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataTranslation.DebounceIntervalMilliseconds.AllowUserOverride"] = true
+
+-- Configure defaults for the Text Summarizer assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Text Summarizer assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectOptions"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectContentCleaner"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedOtherLanguage"] = ""
+--
+-- Preselect the complexity?
+-- Allowed values are: NO_CHANGE, SIMPLE_LANGUAGE, TEEN_LANGUAGE, EVERYDAY_LANGUAGE,
+-- POPULAR_SCIENCE_LANGUAGE, SCIENTIFIC_LANGUAGE_FIELD_EXPERTS, SCIENTIFIC_LANGUAGE_OTHER_EXPERTS
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedComplexity"] = "NO_CHANGE"
+--
+-- Preselect any expertise in a field?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedExpertInField"] = ""
+--
+-- Preselect any important aspects that the summarizer should take into account?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedImportantAspects"] = ""
+--
+-- Configure the minimum provider confidence required for the Text Summarizer assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataTextSummarizer.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Text Summarizer assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Grammar & Spelling assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Whether the grammar & spelling checker asks on start to check a document or a text, or starts
+-- with one of them right away.
+-- Allowed values are: ASK_EVERY_TIME, DOCUMENT, TEXT, LAST_CHOICE
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.StartMode"] = "ASK_EVERY_TIME"
+--
+-- Preselect the options of the Grammar & Spelling assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Grammar & Spelling assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Grammar & Spelling assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.StartMode.AllowUserOverride"] = true
+
+-- Configure defaults for the Rewrite & Improve assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Whether the rewrite & improve assistant asks on start to improve a document or a text, or starts
+-- with one of them right away.
+-- Allowed values are: ASK_EVERY_TIME, DOCUMENT, TEXT, LAST_CHOICE
+-- CONFIG["SETTINGS"]["DataRewriteImprove.StartMode"] = "ASK_EVERY_TIME"
+--
+-- Preselect the options of the Rewrite & Improve assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedOtherLanguage"] = ""
+--
+-- Preselect any writing style?
+-- Allowed values are: NOT_SPECIFIED, EVERYDAY, BUSINESS, SCIENTIFIC, JOURNALISTIC, LITERARY,
+-- TECHNICAL, MARKETING, ACADEMIC, LEGAL, CHANGELOG
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedWritingStyle"] = "NOT_SPECIFIED"
+--
+-- Preselect any voice style?
+-- Allowed values are: NOT_SPECIFIED, ACTIVE, PASSIVE
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedSentenceStructure"] = "NOT_SPECIFIED"
+--
+-- Configure the minimum provider confidence required for the Rewrite & Improve assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataRewriteImprove.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Rewrite & Improve assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataRewriteImprove.StartMode.AllowUserOverride"] = true
+
+-- Configure defaults for the Synonyms assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Synonyms assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectOptions"] = true
+--
+-- Preselect the language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectedLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Synonyms assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataSynonyms.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Synonyms assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Agenda assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Agenda assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectOptions"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectName"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectTopic"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectObjective"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectModerator"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectDuration"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectStartTime"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectIntroduceParticipants"] = true
+--
+-- Preselect any agenda options?
+-- Allowed values are: NOT_SPECIFIED, PEER_TO_PEER, SMALL_GROUP, LARGE_GROUP,
+-- MULTIPLE_SMALL_GROUPS, MULTIPLE_LARGE_GROUPS, SYMPOSIUM, CONFERENCE, CONGRESS, LARGE_EVENT
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectNumberParticipants"] = "NOT_SPECIFIED"
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectActiveParticipation"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectIsMeetingVirtual"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectLocation"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectJointDinner"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectSocialActivity"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectArriveAndDepart"] = true
+--
+-- Preselect the approximate lunch time, in minutes. Allowed values are 0 to 120.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectLunchTime"] = 0
+--
+-- Preselect the approximate break time, in minutes. Allowed values are 0 to 60.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectBreakTime"] = 0
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Agenda assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataAgenda.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Agenda assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the Agenda assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the E-Mail assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the E-Mail assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataEMail.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataEMail.PreselectOtherLanguage"] = ""
+--
+-- Preselect any writing style?
+-- Allowed values are: NONE, BUSINESS_FORMAL, BUSINESS_INFORMAL, ACADEMIC, PERSONAL
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedWritingStyle"] = "NONE"
+--
+-- Preselect a greeting phrase?
+-- CONFIG["SETTINGS"]["DataEMail.Greeting"] = ""
+--
+-- Preselect the sender name for the closing salutation?
+-- CONFIG["SETTINGS"]["DataEMail.SenderName"] = ""
+--
+-- Configure the minimum provider confidence required for the E-Mail assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataEMail.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the E-Mail assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the E-Mail assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataEMail.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Legal Check assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Legal Check assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectOptions"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataLegalCheck.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectContentCleaner"] = true
+--
+-- Configure the minimum provider confidence required for the Legal Check assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataLegalCheck.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Legal Check assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the Legal Check assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Job Posting assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Job Posting assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectOptions"] = true
+--
+-- The mandatory information for the job posting.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedMandatoryInformation"] = ""
+--
+-- The job description.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedJobDescription"] = ""
+--
+-- The qualifications required for the job.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedQualifications"] = ""
+--
+-- What are the responsibilities of the job?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedResponsibilities"] = ""
+--
+-- Which company name should be preselected?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedCompanyName"] = ""
+--
+-- Where should the work be done?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedWorkLocation"] = ""
+--
+-- The preselected country legal framework.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedCountryLegalFramework"] = ""
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedTargetLanguage"] = "EN_US"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Job Posting assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataJobPostings.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Job Posting assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the SWOT Analysis assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the SWOT Analysis assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectOptions"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectContentCleaner"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect another target language?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedOtherLanguage"] = ""
+--
+-- Preselect any aspects that the SWOT analysis should focus on?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedImportantAspects"] = ""
+--
+-- Configure the minimum provider confidence required for the SWOT Analysis assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the SWOT Analysis assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the My Tasks assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the My Tasks assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the My Tasks assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataMyTasks.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the My Tasks assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the My Tasks assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Icon Finder assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Icon Finder assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectOptions"] = true
+--
+-- The preselected icon source.
+-- Allowed values are: GENERIC, ICONS8, FLAT_ICON, FONT_AWESOME, MATERIAL_ICONS, FEATHER_ICONS,
+-- BOOTSTRAP_ICONS
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectedSource"] = "GENERIC"
+--
+-- Configure the minimum provider confidence required for the Icon Finder assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataIconFinder.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Icon Finder assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Coding assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Coding assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataCoding.PreselectOptions"] = true
+--
+-- Preselect the compiler messages?
+-- CONFIG["SETTINGS"]["DataCoding.PreselectCompilerMessages"] = true
+--
+-- Configure the minimum provider confidence required for the Coding assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataCoding.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Coding assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataCoding.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the Coding assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataCoding.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataCoding.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Bias of the Day assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Restrict to one bias per day?
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.RestrictOneBiasPerDay"] = true
+--
+-- Preselect the options of the Bias of the Day assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectOptions"] = true
+--
+-- Preselect the language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Bias of the Day assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected profile for the Bias of the Day assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected provider for the Bias of the Day assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.RestrictOneBiasPerDay.AllowUserOverride"] = true
+
+-- Configure defaults for the Localization assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Localization assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataI18N.PreselectOptions"] = true
+--
+-- Preselect the language plugin whose translations the new texts are compared to, by the ID of
+-- that plugin.
+-- CONFIG["SETTINGS"]["DataI18N.PreselectedLanguagePluginId"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataI18N.PreselectedTargetLanguage"] = "EN_GB"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataI18N.PreselectOtherLanguage"] = ""
+--
+-- Configure the preselected provider for the Localization assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataI18N.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataI18N.PreselectOptions.AllowUserOverride"] = true
+
 -- Configure enterprise approvals for assistant plugins.
 -- Each approval is matched only by the current SHA-256 hash over all Lua files
 -- in the assistant plugin folder, in canonical sorted order.
@@ -1443,6 +2104,89 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.timeoutSeconds"] = "30",
 --     ["search_confluence.timeoutSeconds"] = "30"
 -- }
+
+-- Configure the tool selection of each assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+--
+-- ShowToolSelection decides whether an assistant shows its tool selection. Where it is hidden,
+-- the assistant uses no tools at all, not even preselected ones. Without this setting, the user
+-- decides, and until they do, AI Studio's own default applies: the selection is visible in the
+-- Assistant Builder, Synonyms, E-Mail, SWOT Analysis, My Tasks, Agenda, Job Posting, Legal Check,
+-- and Icon Finder assistants, and hidden in the others. The chat and the Coding, Slide, and Batch
+-- Processing assistants always show their tools, so they have no such setting.
+--
+-- PreselectedToolIds names the tools or tool collections which are switched on when the
+-- assistant starts. Use the IDs listed above for DataTools.MinimumProviderConfidenceByToolId.
+-- AI Studio preselects no tool by default. Users can still switch a tool off or on for a single
+-- run. A tool you disable in DataTools.DisabledToolIds stays off even when you preselect it, and
+-- so does one the provider is not trusted enough for.
+--
+-- Without AllowUserOverride, users cannot change the setting. With AllowUserOverride = true, your
+-- value applies until a user makes a choice of their own in the settings of the assistant.
+--
+-- The keys are named after the settings of each assistant:
+--   DataAssistantBuilder, DataAgenda, DataBiasOfTheDay, DataEMail, DataGrammarSpelling, DataI18N,
+--   DataIconFinder, DataJobPostings, DataLegalCheck, DataMyTasks, DataRewriteImprove,
+--   DataSWOTAnalysis, DataSynonyms, DataTextSummarizer, DataTranslation
+-- PreselectedToolIds only, for the chat and the assistants which always show their tools:
+--   DataChat, DataCoding, DataSlideBuilder, DataBatchProcessing
+--
+-- CONFIG["SETTINGS"]["DataLegalCheck.ShowToolSelection"] = true
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedToolIds"] = { "web_search", "read_web_page" }
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedToolIds.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataCoding.PreselectedToolIds"] = { "web_search" }
+
+-- Configure the data sources of each assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them. Data sources are
+-- a preview feature, so they apply only while the preview of the data sources is switched on.
+--
+-- Each assistant which offers data sources has the same settings as the data source defaults of
+-- new chats above, named after the settings of the assistant:
+--   ShowDataSourceSelection                   -> whether the assistant offers data sources at all.
+--                                                Set it to false to hide the data source selection;
+--                                                the assistant then searches no data sources. This
+--                                                setting counts with or without AllowUserOverride.
+--   PreselectedDataSourcesDisabled            -> whether the data sources are switched off.
+--   PreselectedDataSourcesRetrievalMode       -> SEMANTIC_SEARCH or EVERY_MESSAGE, as for chats.
+--   PreselectedDataSourcesAutomaticSelection  -> whether an AI task chooses the data sources.
+--   PreselectedDataSourcesAutomaticValidation -> whether an AI task validates the retrieved data.
+--   PreselectedDataSourceIds                  -> IDs from CONFIG["DATA_SOURCES"] or user-configured
+--                                                data sources, as for chats.
+--
+-- Without AllowUserOverride, users cannot change the setting, neither in the settings of the
+-- assistant nor in the assistant itself. With AllowUserOverride = true, your value applies until a
+-- user changes that option in the settings of the assistant; the options the user leaves alone keep
+-- following your values. Every setting you leave out stays the user's to choose.
+--
+-- Without any of these settings, AI Studio's own default applies. Data sources are switched on in
+-- the Document Analysis, Legal Check, Text Summarizer, E-Mail, Agenda, SWOT Analysis, My Tasks,
+-- Slide, Prompt Optimizer, Batch Processing, and Model Comparison assistants, the Assistant
+-- Builder, the BeyondFacts Lab, and in assistant plugins; they are offered but switched off in the
+-- Job Posting, Coding, Translation, Grammar & Spelling, Rewrite, Synonyms, and Icon Finder
+-- assistants. Switched on, an assistant searches the data sources preselected for new chats. The
+-- Bias of the Day, Log Viewer, Localization, ERI Server, and Visual Briefing assistants offer no
+-- data sources.
+--
+-- The keys are named after the settings of each assistant:
+--   DataAgenda, DataAssistantBuilder, DataAssistantPlugins (all assistant plugins together),
+--   DataBatchProcessing, DataBeyondFactsLab, DataCoding, DataDocumentAnalysis, DataEMail,
+--   DataGrammarSpelling, DataIconFinder, DataJobPostings, DataLegalCheck, DataModelComparison,
+--   DataMyTasks, DataPromptOptimizer, DataRewriteImprove, DataSlideBuilder, DataSWOTAnalysis,
+--   DataSynonyms, DataTextSummarizer, DataTranslation
+--
+-- A few assistants use only part of these settings: a comparison series of the Model Comparison
+-- assistant never lets an AI task choose or validate data sources, and the mode Answer Variance
+-- searches none. The Assistant Builder searches data sources only for the draft of a form
+-- assistant. The BeyondFacts Lab searches them only in the chats of the steps of a preparation.
+--
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedDataSourcesDisabled"] = false
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedDataSourceIds"] = {
+--     "00000000-0000-0000-0000-000000000000",
+-- }
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedDataSourcesRetrievalMode"] = "SEMANTIC_SEARCH"
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedDataSourcesAutomaticValidation"] = true
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedDataSourcesAutomaticValidation.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataTranslation.ShowDataSourceSelection"] = false
 
 -- Configure the HTTP timeout for external requests, in seconds.
 -- The default is 3600 (1 hour).

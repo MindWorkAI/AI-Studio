@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 
 namespace AIStudio.Assistants.BeyondFactsLab;
 
@@ -7,8 +8,11 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// Creates the chats of the BeyondFacts Lab and readies them for a request.
 /// </summary>
 /// <remarks>
-/// A chat of the lab has no profile, no chat template, and no data sources: its context is the prompt of the lab,
-/// the guide, and the details of the preparation. The lab manages its tools itself: it names them for each request.
+/// A chat of the lab has no profile and no chat template: its context is the prompt of the lab, the guide, and the
+/// details of the preparation. The chats of the steps may search the data sources of the lab's settings, see
+/// BflConversationService.Prepare; every other request of the lab runs without, e.g., the research, which learns the
+/// public details only and would lose its web search to the passages. The lab manages its tools itself: it names them
+/// for each request.
 /// </remarks>
 public static class BflThreadFactory
 {
@@ -63,13 +67,14 @@ public static class BflThreadFactory
     /// <param name="provider">The provider which answers.</param>
     /// <param name="systemPrompt">The system prompt of the chat, see BflPromptComposer.</param>
     /// <param name="toolIds">The tools the model may use in this request; none when left out. The request still leaves out every tool which may not run, see ToolRegistry.GetRunnableToolsAsync.</param>
-    public static void PrepareForRequest(ChatThread thread, AIStudio.Settings.Provider provider, string systemPrompt, IEnumerable<string>? toolIds = null)
+    /// <param name="dataSourceOptions">The data sources the model may search in this request; none when left out.</param>
+    public static void PrepareForRequest(ChatThread thread, AIStudio.Settings.Provider provider, string systemPrompt, IEnumerable<string>? toolIds = null, DataSourceOptions? dataSourceOptions = null)
     {
         thread.SystemPrompt = systemPrompt;
         thread.SelectedProvider = provider.Id;
         thread.SelectedProfile = Profile.NO_PROFILE.Id;
         thread.SelectedChatTemplate = ChatTemplate.NO_CHAT_TEMPLATE.Id;
-        thread.DataSourceOptions.DisableDataSources = true;
+        thread.DataSourceOptions = dataSourceOptions?.CreateCopy() ?? new() { DisableDataSources = true };
         thread.RuntimeComponent = Tools.Components.BEYOND_FACTS_LAB_ASSISTANT;
         thread.RuntimeAssistantName = string.Empty;
         thread.RuntimeSelectedToolIds = [.. toolIds ?? []];

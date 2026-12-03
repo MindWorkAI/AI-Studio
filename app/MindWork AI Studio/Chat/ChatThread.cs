@@ -361,8 +361,12 @@ public sealed record ChatThread
     public bool RuntimeToolsAreAssistantManaged { get; set; }
 
     /// <summary>
-    /// Whether this thread may run tools at all.
+    /// Whether this thread may run the tools selected for it.
     /// </summary>
+    /// <remarks>
+    /// A tool which offers itself from the context of the thread, such as Semantic Search, does not depend on
+    /// this, see ToolRegistry.GetRunnableToolsAsync.
+    /// </remarks>
     public bool MayRunTools(SettingsManager settingsManager) => this.RuntimeToolsAreAssistantManaged || settingsManager.IsToolSelectionVisible(this.RuntimeComponent);
     
     /// <summary>

@@ -3,6 +3,7 @@ using AIStudio.Components;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.RAG;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -97,6 +98,17 @@ public partial class ModelComparisonSeriesDialog : MSGComponentBase
     };
 
     /// <summary>
+    /// What a configuration plugin presets for the data sources of the Model Comparison assistant: a locked option
+    /// stays read-only in the selection and holds for every series created here.
+    /// </summary>
+    private AssistantDataSourcePresetSet dataSourcePresets = AssistantDataSourcePresetSet.NONE;
+
+    /// <summary>
+    /// Whether a series may search data sources at all: the preview is on, and no organization hides them.
+    /// </summary>
+    private bool OffersDataSources => this.SettingsManager.IsDataSourceSelectionVisible(COMPONENT);
+
+    /// <summary>
     /// The parts of the series in BasedOn which the new series cannot take over.
     /// </summary>
     private IReadOnlyList<ModelComparisonSeriesPart> missingParts = [];
@@ -127,6 +139,7 @@ public partial class ModelComparisonSeriesDialog : MSGComponentBase
     {
         await base.OnInitializedAsync();
         this.takenSeriesNames = [.. (await this.ModelComparisonStore.ListSeriesAsync()).Select(existingSeries => existingSeries.Name)];
+        this.dataSourcePresets = AssistantDataSourcePresets.Get(COMPONENT);
         if (this.BasedOn is { } series)
         {
             var selectableToolIds = await this.ToolRegistry.FilterSelectableToolIdsAsync(COMPONENT, series.ToolIds);
@@ -152,6 +165,20 @@ public partial class ModelComparisonSeriesDialog : MSGComponentBase
         this.judgeProvider = this.SettingsManager.PreselectedComparisonJudge;
         this.judgeEnabled = this.judgeProvider != AIStudio.Settings.Provider.NONE;
         this.judgePanelExpanded = this.judgeEnabled;
+
+        //
+        // A new series starts with the data sources of the assistant's settings. An AI never selects or validates the
+        // data sources of a series, so those two options stay off, whatever the settings say:
+        //
+        var defaults = this.SettingsManager.GetAssistantDataSourceOptions(COMPONENT);
+        this.dataSourceOptions = new()
+        {
+            DisableDataSources = defaults.DisableDataSources,
+            AutomaticDataSourceSelection = false,
+            AutomaticValidation = false,
+            RetrievalMode = defaults.RetrievalMode,
+            PreselectedDataSourceIds = [.. defaults.PreselectedDataSourceIds],
+        };
     }
 
     #endregion
@@ -303,21 +330,28 @@ public partial class ModelComparisonSeriesDialog : MSGComponentBase
     /// <returns>The data sources and how they are searched, or NONE without any data source.</returns>
     private async Task<ModelComparisonSeriesDataSources> DataSourcesForAllAsync()
     {
-        if (this.dataSourceOptions.DisableDataSources || !PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager))
+        if (!this.OffersDataSources)
+            return ModelComparisonSeriesDataSources.NONE;
+
+        // A series copied from an older one may hold options the organization locked meanwhile; an AI selects nothing:
+        var options = AssistantDataSourceDefaults.WithLockedValues(this.dataSourceOptions, this.dataSourcePresets);
+        options.AutomaticDataSourceSelection = false;
+        options.AutomaticValidation = false;
+        if (options.DisableDataSources)
             return ModelComparisonSeriesDataSources.NONE;
 
         List<EffectiveRetrievalMode> modes = [];
         foreach (var provider in new[] { this.firstProvider, this.secondProvider })
-            modes.Add(await this.ToolRegistry.GetEffectiveRetrievalModeAsync(this.dataSourceOptions, provider, COMPONENT));
+            modes.Add(await this.ToolRegistry.GetEffectiveRetrievalModeAsync(options, provider, COMPONENT));
 
         var retrievalMode = SharedSelectionRules.RetrievalModeOfAll(modes).Mode;
         var preselectedDataSources = this.SettingsManager.ConfigurationData.DataSources
-            .Where(dataSource => this.dataSourceOptions.PreselectedDataSourceIds.Contains(dataSource.Id))
+            .Where(dataSource => options.PreselectedDataSourceIds.Contains(dataSource.Id))
             .ToList();
 
         List<AllowedSelectedDataSources> results = [];
         foreach (var provider in new[] { this.firstProvider, this.secondProvider }.Concat(this.Readers))
-            results.Add(await this.DataSourceService.GetDataSources(provider, this.dataSourceOptions, retrievalMode, preselectedDataSources));
+            results.Add(await this.DataSourceService.GetDataSources(provider, options, retrievalMode, preselectedDataSources));
 
         List<string> dataSourceIds = [.. SharedSelectionRules.DataSourcesOfAll(results).SelectedDataSources.Select(dataSource => dataSource.Id)];
         return dataSourceIds.Count > 0

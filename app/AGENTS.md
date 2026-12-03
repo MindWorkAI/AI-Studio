@@ -226,6 +226,15 @@ AI Studio supports centralized configuration for enterprise environments:
 **Documentation:** the Enterprise IT section of the wiki, https://github.com/MindWorkAI/AI-Studio/wiki/Enterprise-IT;
 see "Wiki" in the root `AGENTS.md`.
 
+**Every setting of an assistant is manageable from the start.** Organizations preset or lock the assistants
+for their users, so a new assistant, and every new setting of an existing one, registers each setting with
+`ManagedConfiguration.Register`, reads it in `PluginConfiguration`, shows its lock in the settings dialog
+(`IsLocked`), and documents it in `Plugins/configuration/plugin.lua`. Its data class takes the
+managed-configuration selector, as `DataTranslation` does. A value which records what happened rather than
+preselecting anything, such as the bias history, stays unmanaged; say why in its remarks. An assistant with
+a tool selection gets an entry in `ToolSelectionFactoryDefaults`, and its data class the managed slots
+`ShowToolSelection` and `PreselectedToolIds`, mapped in `ToolSelectionPresets`.
+
 ## Provider Confidence System
 
 Multi-level confidence scheme allows users to control which providers see which data:

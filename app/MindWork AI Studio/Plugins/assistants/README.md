@@ -12,6 +12,7 @@ This folder keeps the Lua manifest (`plugin.lua`) that defines a custom assistan
     - [Custom categories](#custom-categories)
     - [Categories your organization disabled](#categories-your-organization-disabled)
   - [Continuing in a Chat](#continuing-in-a-chat)
+  - [Data Sources in Form Assistants](#data-sources-in-form-assistants)
     - [Supported types (matching the Blazor UI components):](#supported-types-matching-the-blazor-ui-components)
   - [Component References](#component-references)
     - [Icons](#icons)
@@ -199,6 +200,16 @@ ASSISTANT = {
 - In the chat, the view of the complete system prompt names your assistant as the source of the prompt.
 - Direct chat launchers do not read these fields: their chat gets the prompt of its chat template, or the default prompt of AI Studio.
 - Requires AI Studio v26.11.1 or newer. Older versions ignore both fields, and their chats get the default prompt of AI Studio.
+
+## Data Sources in Form Assistants
+Every form assistant offers the data source selection of AI Studio next to the profile and tool selection, as long as the preview of the data sources is switched on. You do not add anything to `plugin.lua` for it.
+
+- All assistant plugins start with the same data sources: those preselected for new chats, switched on. An organization presets or locks them through the keys `DataAssistantPlugins.*` of a configuration plugin, and may hide the selection. Users have no settings of their own for them; they change the data sources in the selection of the assistant, for its next runs.
+- Do not add a data source component of your own. A form assistant cannot name data sources or ERI servers in `plugin.lua`; `DataSourceIds` belongs to direct chat launchers only.
+- Do not connect to an ERI server, open network connections, or search data in Lua. AI Studio signs in, checks which provider may see which data source, searches, cites the sources, warns, and falls back as in the chat.
+- Your `SystemPrompt` may tell the model how to use passages from the data sources, but it must not promise that there are any: users may switch the data sources off, and a search may find nothing. The assistant has to work without them.
+- The optional field "Expected data from data sources" of the Assistant Builder describes what the data sources of the new assistant provide. The Builder turns it into guidance in the `SystemPrompt`; it selects no data source.
+- Requires AI Studio v26.11.2 or newer. Older versions offer no data sources in form assistants.
 
 ## Direct Launch into a Chat
 Assistant plugins can optionally skip the normal assistant page and open a chat directly from the tile. The chat either lives in a workspace or in none at all; everything else about the two behaviors is the same.

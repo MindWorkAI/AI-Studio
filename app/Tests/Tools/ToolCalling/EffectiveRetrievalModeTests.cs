@@ -77,11 +77,19 @@ public sealed class EffectiveRetrievalModeTests : ToolRegistryTestBase
     }
 
     [Test]
-    public async Task OutsideTheChatEveryMessageIsSearched()
+    public async Task AnAssistantWithoutDataSourcesHasEveryMessageSearched()
+    {
+        var mode = await this.GetModeAsync(DataSourceRetrievalMode.SEMANTIC_SEARCH, ToolCapableProvider(), AIStudio.Tools.Components.LOG_VIEWER_ASSISTANT);
+
+        Assert.That(mode, Is.EqualTo(new EffectiveRetrievalMode(DataSourceRetrievalMode.EVERY_MESSAGE, ToolOfferBlockReason.NOT_AVAILABLE_HERE)));
+    }
+
+    [Test]
+    public async Task AnAssistantWithDataSourcesSearchesItself()
     {
         var mode = await this.GetModeAsync(DataSourceRetrievalMode.SEMANTIC_SEARCH, ToolCapableProvider(), AIStudio.Tools.Components.REWRITE_ASSISTANT);
 
-        Assert.That(mode, Is.EqualTo(new EffectiveRetrievalMode(DataSourceRetrievalMode.EVERY_MESSAGE, ToolOfferBlockReason.NOT_AVAILABLE_HERE)));
+        Assert.That(mode, Is.EqualTo(new EffectiveRetrievalMode(DataSourceRetrievalMode.SEMANTIC_SEARCH, ToolOfferBlockReason.NONE)), "The Rewrite assistant offers data sources, so its model may search them itself.");
     }
 
     /// <summary>

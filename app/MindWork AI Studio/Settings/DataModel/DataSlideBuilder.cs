@@ -10,7 +10,7 @@ namespace AIStudio.Settings.DataModel;
 /// Stores the settings of the Slide Assistant.
 /// </summary>
 /// <param name="configSelection">The managed-configuration selector.</param>
-public class DataSlideBuilder(Expression<Func<Data, DataSlideBuilder>>? configSelection = null)
+public class DataSlideBuilder(Expression<Func<Data, DataSlideBuilder>>? configSelection = null) : IAssistantDataSourceSettings
 {
     /// <summary>
     /// Initializes an unmanaged Slide Assistant settings instance.
@@ -100,60 +100,88 @@ public class DataSlideBuilder(Expression<Func<Data, DataSlideBuilder>>? configSe
     /// <summary>
     /// Preselect a profile?
     /// </summary>
-    public string PreselectedProfile { get; set; } = string.Empty;
+    public string PreselectedProfile { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedProfile, string.Empty);
     
     /// <summary>
     /// Preselect a Slide Builder provider?
     /// </summary>
-    public string PreselectedProvider { get; set; } = string.Empty;
+    public string PreselectedProvider { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedProvider, string.Empty);
         
     /// <summary>
     /// Preselect the target language?
     /// </summary>
-    public CommonLanguages PreselectedTargetLanguage { get; set; }
+    public CommonLanguages PreselectedTargetLanguage { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedTargetLanguage, CommonLanguages.AS_IS);
     
     /// <summary>
     /// Preselect any other language?
     /// </summary>
-    public string PreselectedOtherLanguage { get; set; } = string.Empty;
+    public string PreselectedOtherLanguage { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedOtherLanguage, string.Empty);
     
     /// <summary>
     /// Preselect the audience profile?
     /// </summary>
-    public AudienceProfile PreselectedAudienceProfile { get; set; }
+    public AudienceProfile PreselectedAudienceProfile { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedAudienceProfile, AudienceProfile.UNSPECIFIED);
 
     /// <summary>
     /// Preselect the audience age group?
     /// </summary>
-    public AudienceAgeGroup PreselectedAudienceAgeGroup { get; set; }
+    public AudienceAgeGroup PreselectedAudienceAgeGroup { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedAudienceAgeGroup, AudienceAgeGroup.UNSPECIFIED);
 
     /// <summary>
     /// Preselect the audience organizational level?
     /// </summary>
-    public AudienceOrganizationalLevel PreselectedAudienceOrganizationalLevel { get; set; }
+    public AudienceOrganizationalLevel PreselectedAudienceOrganizationalLevel { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedAudienceOrganizationalLevel, AudienceOrganizationalLevel.UNSPECIFIED);
 
     /// <summary>
     /// Preselect the audience expertise?
     /// </summary>
-    public AudienceExpertise PreselectedAudienceExpertise { get; set; }
+    public AudienceExpertise PreselectedAudienceExpertise { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedAudienceExpertise, AudienceExpertise.UNSPECIFIED);
 
     /// <summary>
     /// Preselect the occasion of the presentation?
     /// </summary>
-    public PresentationOccasion PreselectedOccasion { get; set; }
+    public PresentationOccasion PreselectedOccasion { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedOccasion, PresentationOccasion.UNSPECIFIED);
 
     /// <summary>
     /// Preselect any other occasion?
     /// </summary>
-    public string PreselectedOtherOccasion { get; set; } = string.Empty;
+    public string PreselectedOtherOccasion { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedOtherOccasion, string.Empty);
 
     /// <summary>
     /// Preselect any important aspects that the Slide Builder should take into account?
     /// </summary>
-    public string PreselectedImportantAspects { get; set; } = string.Empty;
+    public string PreselectedImportantAspects { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedImportantAspects, string.Empty);
     
     /// <summary>
     /// The minimum confidence level required for a provider to be considered.
     /// </summary>
-    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ConfidenceLevel.NONE;
+    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ManagedConfiguration.Register(configSelection, x => x.MinimumProviderConfidence, ConfidenceLevel.NONE);
+
+    /// <summary>
+    /// The tools or tool collections to preselect in this assistant, as a configuration plugin presets them.
+    /// </summary>
+    /// <remarks>
+    /// Only a configuration plugin sets this, locked or as an editable default. The user's own
+    /// choice lives in DataTools.DefaultToolIdsByComponent, and AI Studio's own default in
+    /// ToolSelectionFactoryDefaults; ToolRegistry.GetDefaultToolIds weighs all of them.
+    /// </remarks>
+    public HashSet<string> PreselectedToolIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedToolIds, []);
+
+    /// <inheritdoc />
+    public bool ShowDataSourceSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.ShowDataSourceSelection, true);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesDisabled { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesDisabled, true);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesAutomaticSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesAutomaticSelection, false);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesAutomaticValidation { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesAutomaticValidation, false);
+
+    /// <inheritdoc />
+    public DataSourceRetrievalMode PreselectedDataSourcesRetrievalMode { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesRetrievalMode, DataSourceRetrievalMode.SEMANTIC_SEARCH);
+
+    /// <inheritdoc />
+    public List<string> PreselectedDataSourceIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourceIds, []);
 }

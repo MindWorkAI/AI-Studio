@@ -34,6 +34,9 @@
                 </MudStack>
             </MudPaper>
         </MudCollapse>
+
+        @* The chats of the steps search these data sources; the lab shows no selection of its own: *@
+        <DataSourceDefaultsConfiguration Component="Components.BEYOND_FACTS_LAB_ASSISTANT" HasOwnSelection="@false" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@this.Close" Variant="Variant.Filled">@T("Close")</MudButton>

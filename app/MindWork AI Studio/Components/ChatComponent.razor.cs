@@ -444,11 +444,10 @@ public partial class ChatComponent : MSGComponentBase
                 }
 
                 //
-                // Check if the user wants to apply the standard chat data source options:
+                // Which data sources the chat searches: none, those of new chats, or those of the assistant, as the user chose:
                 //
-                if (!deferredRequest.PreserveDataSourceOptions &&
-                    this.SettingsManager.ConfigurationData.Chat.SendToChatDataSourceBehavior is SendToChatDataSourceBehavior.APPLY_STANDARD_CHAT_DATA_SOURCE_OPTIONS)
-                    this.ChatThread.DataSourceOptions = this.SettingsManager.ConfigurationData.Chat.PreselectedDataSourceOptions.CreateCopy();
+                if (!deferredRequest.PreserveDataSourceOptions)
+                    this.ChatThread.DataSourceOptions = this.SettingsManager.ConfigurationData.Chat.SendToChatDataSourceBehavior.ChooseDataSourceOptions(this.ChatThread.DataSourceOptions, this.SettingsManager.ConfigurationData.Chat.PreselectedDataSourceOptions);
 
                 //
                 // Check if the user wants to store the chat automatically:
