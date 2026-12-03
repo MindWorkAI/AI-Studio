@@ -8,6 +8,7 @@ namespace AIStudio.Tools.Services;
 /// <param name="AssistantTitle">The title, or null when the user left it empty.</param>
 /// <param name="TypicalInput">The typical input, or null when the user left it empty.</param>
 /// <param name="ExpectedOutput">The expected output, or null when the user left it empty.</param>
+/// <param name="ExpectedDataSourceContent">What the data sources of the assistant are expected to provide, or null when the user left it empty. It selects no data source.</param>
 /// <param name="RequestedUiInputComponents">The requested input components, or null when the user left them empty.</param>
 /// <param name="OutputLanguage">The output language, or null when the user left it empty.</param>
 /// <param name="AllowAiStudioProfiles">Whether the assistant offers the profiles of AI Studio.</param>
@@ -20,6 +21,7 @@ internal sealed record AssistantBuilderDraftPromptData(
     string? AssistantTitle,
     string? TypicalInput,
     string? ExpectedOutput,
+    string? ExpectedDataSourceContent,
     string? RequestedUiInputComponents,
     string? OutputLanguage,
     bool AllowAiStudioProfiles,

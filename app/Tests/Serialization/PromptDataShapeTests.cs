@@ -25,6 +25,7 @@ public sealed class PromptDataShapeTests
             null,
             PromptDataSamples.EXPECTED_OUTPUT,
             null,
+            null,
             PromptDataSamples.OUTPUT_LANGUAGE,
             true,
             null,

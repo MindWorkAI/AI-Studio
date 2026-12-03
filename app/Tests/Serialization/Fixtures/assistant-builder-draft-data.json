@@ -4,6 +4,7 @@
   "assistant_title": "Meeting \u0022Notes\u0022 Summary",
   "typical_input": null,
   "expected_output": "A short summary \u0026 a list of decisions.",
+  "expected_data_source_content": null,
   "requested_ui_input_components": null,
   "output_language": "German",
   "allow_ai_studio_profiles": true,
