@@ -1,0 +1,120 @@
+using AIStudio.Settings.DataModel;
+using AIStudio.Tools.TemplatePlaceholders;
+
+using W = DocumentFormat.OpenXml.Wordprocessing;
+
+namespace AIStudio.Tools.Word;
+
+internal static partial class WordTemplateFiller
+{
+    /// <summary>
+    /// The type of a slot of a placeholder which takes a list, see WordTemplateOutlineReader.
+    /// </summary>
+    private static readonly string LIST_TYPE = TemplatePlaceholderKind.LIST.ToString().ToLowerInvariant();
+
+    /// <summary>
+    /// Works out how the placeholders of AI Studio change: a table of contents where a template asks for one, and the
+    /// values and unfilled placeholders of each paragraph together.
+    /// </summary>
+    /// <remarks>
+    /// A placeholder which takes blocks of the content goes with the regions instead. The placeholders of a paragraph
+    /// change from the last to the first, so that replacing one moves none of those before it, see ReplacePlaceholders.
+    /// </remarks>
+    private static IEnumerable<Action> PlaceholderEditsOf(WordTemplateMap map, WordFillPlan plan, UnfilledFieldsBehavior unfilledFields, FillContext context)
+    {
+        var unfilled = plan.Unfilled.ToHashSet(StringComparer.Ordinal);
+        var generated = plan.Generated.ToHashSet(StringComparer.Ordinal);
+        var handles = map.Slots.Values.Where(handle => handle is { Slot.Kind: WordSlotKind.PLACEHOLDER, Marker: not null, Elements: [W.Paragraph] }).ToList();
+        foreach (var handle in handles.Where(handle => generated.Contains(handle.Slot.Id)))
+        {
+            var paragraph = (W.Paragraph)handle.Elements[0];
+            yield return () => WordTableOfContents.Replace(paragraph);
+        }
+
+        foreach (var ofParagraph in handles.Where(handle => !generated.Contains(handle.Slot.Id)).GroupBy(handle => handle.Elements[0]))
+        {
+            var ordered = ofParagraph.OrderBy(handle => handle.Marker!.Value.Start).ToList();
+            var changes = new List<PlaceholderChange>();
+            for (var index = 0; index < ordered.Count; index++)
+            {
+                var handle = ordered[index];
+                if (plan.Slots.TryGetValue(handle.Slot.Id, out var fill))
+                {
+                    if (fill.Blocks.Count is 0)
+                        changes.Add(new PlaceholderChange(index, TextOf(handle, fill)));
+                }
+                else if (unfilled.Contains(handle.Slot.Id))
+                    changes.Add(new PlaceholderChange(index, null));
+            }
+
+            if (changes.Count is 0)
+                continue;
+
+            var paragraph = (W.Paragraph)ofParagraph.Key;
+            var count = ordered.Count;
+            yield return () => ReplacePlaceholders(paragraph, count, changes, unfilledFields, context);
+        }
+    }
+
+    /// <summary>
+    /// Returns the text which a placeholder shows: a list within a sentence separated by commas, alone in its
+    /// paragraph one entry per line, and every other value as it is.
+    /// </summary>
+    private static string TextOf(WordSlotHandle handle, WordSlotFill fill) => handle.Slot.Type == LIST_TYPE && !handle.Slot.IsAlone ? string.Join(", ", fill.Text.Split('\n')) : fill.Text;
+
+    /// <summary>
+    /// Replaces the placeholders of a paragraph, from the last to the first.
+    /// </summary>
+    /// <remarks>
+    /// The paragraph is read again, since another change may have moved its text, e.g., the value of a bookmark in it.
+    /// Its placeholders keep their order, so the index of each change tells its placeholder; when their number differs
+    /// from the one the template had, the paragraph stays as it is. A value takes the look of the run where its
+    /// placeholder starts. An unfilled placeholder stays, goes, or stays marked in yellow, as unfilledFields says.
+    /// </remarks>
+    /// <param name="paragraph">The paragraph.</param>
+    /// <param name="count">How many placeholders the paragraph had when the template was read.</param>
+    /// <param name="changes">The changes, each with the index of its placeholder in the paragraph.</param>
+    /// <param name="unfilledFields">What becomes of an unfilled placeholder.</param>
+    /// <param name="context">What the fills share.</param>
+    private static void ReplacePlaceholders(W.Paragraph paragraph, int count, List<PlaceholderChange> changes, UnfilledFieldsBehavior unfilledFields, FillContext context)
+    {
+        var text = WordRunText.Of(paragraph);
+        var markers = PlaceholderMarkers.Find(text.Text);
+        if (markers.Count != count)
+            return;
+
+        // The text stays valid for the placeholders before each one replaced, since their runs keep their places:
+        foreach (var change in changes.OrderByDescending(change => change.Index))
+        {
+            var marker = markers[change.Index];
+            var markerText = text.Text.Substring(marker.Start, marker.Length);
+            if (change.Text is not null || unfilledFields is not UnfilledFieldsBehavior.KEEP_SAMPLE)
+                WordRunText.Replace(text, marker.Start, marker.Length, run => RunsOf(change.Text, markerText, run, unfilledFields, paragraph, context));
+        }
+    }
+
+    /// <summary>
+    /// Returns the runs which take the place of a placeholder: its value, or for an unfilled one nothing or the
+    /// placeholder marked in yellow, all in the look of the run where it starts.
+    /// </summary>
+    private static List<W.Run> RunsOf(string? value, string markerText, W.Run run, UnfilledFieldsBehavior unfilledFields, W.Paragraph paragraph, FillContext context)
+    {
+        var look = WordSlotText.LookOf([run], paragraph, context.PlaceholderStyleIds);
+        if (value is not null)
+            return [WordSlotText.RunOf(value, look)];
+
+        if (unfilledFields is UnfilledFieldsBehavior.CLEAR)
+            return [];
+
+        var marked = WordSlotText.RunOf(markerText, look);
+        Highlight(marked);
+        return [marked];
+    }
+
+    /// <summary>
+    /// A change of a placeholder of a paragraph.
+    /// </summary>
+    /// <param name="Index">The index of the placeholder among those of its paragraph, in their order.</param>
+    /// <param name="Text">The value; null for a placeholder which stays unfilled.</param>
+    private sealed record PlaceholderChange(int Index, string? Text);
+}

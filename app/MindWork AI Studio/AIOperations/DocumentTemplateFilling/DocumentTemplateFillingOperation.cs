@@ -67,10 +67,11 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
         Fill the template:
 
         - "values": a value for each slot which the content or the date of today fills, as its value_type says: TEXT
-          on one line; MULTILINE_TEXT with its lines separated by \n; DATE as YYYY-MM-DD; NUMBER as the content writes
-          it; CHOICE exactly as one of its choices; CHECKBOX true or false. A slot of the value_type CONTENT takes
-          "blocks" of the content instead of a value. Leave a slot out when the content does not say what goes into
-          it: never make up a name, an address, a number, or a date. Write the values in the language of the content.
+          on one line; MULTILINE_TEXT with its lines separated by \n; LIST with one entry per line; DATE as YYYY-MM-DD;
+          TIME as HH:mm; NUMBER as the content writes it; CHOICE exactly as one of its choices; CHECKBOX true or false.
+          A slot of the value_type CONTENT takes "blocks" of the content instead of a value. Leave a slot out when the
+          content does not say what goes into it: never make up a name, an address, a number, or a date. Write the
+          values in the language of the content.
         - "regions": every region, with what goes into it. A region of the kind FLOW takes "blocks" of the content,
           in their order, which AI Studio takes over word for word; an empty list empties the region. A region of the
           kind ALIGNED_COLUMNS takes "rows", one for each entry, e.g., an item of minutes, in the order of the content.
@@ -283,6 +284,19 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
     /// <param name="request">The request.</param>
     internal static DocumentTemplateFillingPrompt PromptOf(DocumentTemplateFillingRequest request)
     {
+        // A prepared template names its places by their placeholders, and their meanings come from the catalog, so no
+        // text of the template reaches the model:
+        if (request.Structure.IsPrepared)
+            return new DocumentTemplateFillingPrompt
+            {
+                DocumentKind = request.Structure.DocumentKind,
+                Language = request.Structure.Language ?? request.Outline.Language,
+                Slots = request.Structure.Placeholders
+                    .Where(placeholder => !placeholder.IsGenerated)
+                    .Select(placeholder => new FillableSlotPrompt { Id = placeholder.Name, Meaning = placeholder.Meaning, ValueType = placeholder.ValueType })
+                    .ToList(),
+            };
+
         var outlineSlots = request.Outline.Slots.ToDictionary(slot => slot.Id, StringComparer.Ordinal);
         var slots = DocumentTemplateFillingChecker.FillableSlotsOf(request.Structure)
             .Where(meaning => outlineSlots.ContainsKey(meaning.Id))

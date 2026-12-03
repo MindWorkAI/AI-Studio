@@ -67,8 +67,9 @@ internal static partial class WordTemplateFiller
         var repeated = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (id, handle) in map.Slots)
         {
-            // A slot which takes blocks of the content is filled together with the regions:
-            if (!plan.Slots.TryGetValue(id, out var fill) || fill.Blocks.Count > 0)
+            // A slot which takes blocks of the content is filled together with the regions, and the placeholders of a
+            // paragraph change together, see PlaceholderEditsOf:
+            if (handle.Slot.Kind is WordSlotKind.PLACEHOLDER || !plan.Slots.TryGetValue(id, out var fill) || fill.Blocks.Count > 0)
                 continue;
 
             var edit = handle.Slot.Kind switch
@@ -96,6 +97,8 @@ internal static partial class WordTemplateFiller
                 repeated[name] = text;
         }
 
+        edits.AddRange(PlaceholderEditsOf(map, plan, unfilledFields, context));
+
         var bookmarks = mainPart.Document?.Descendants<W.BookmarkStart>().Select(start => start.Name?.Value).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         foreach (var (name, text) in repeated)
             foreach (var reference in map.References.TryGetValue(name, out var fields) ? fields : [])
@@ -103,7 +106,7 @@ internal static partial class WordTemplateFiller
                     edits.Add(edit);
 
         foreach (var id in plan.Unfilled)
-            if (map.Slots.TryGetValue(id, out var handle) && UnfilledEditOf(handle, unfilledFields, context) is { } edit)
+            if (map.Slots.TryGetValue(id, out var handle) && handle.Slot.Kind is not WordSlotKind.PLACEHOLDER && UnfilledEditOf(handle, unfilledFields, context) is { } edit)
                 edits.Add(edit);
 
         foreach (var edit in edits)

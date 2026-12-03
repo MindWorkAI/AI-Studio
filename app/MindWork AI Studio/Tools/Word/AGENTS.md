@@ -226,6 +226,14 @@ row.
 
 Rules which are easy to break:
 
+- **A prepared template needs no analysis.** A template with placeholders of AI Studio, e.g., `{{meeting.date}}`,
+  gets its structure from them, without a model (`PlaceholderStructure` in `Tools/DocumentTemplateFilling/`): they take
+  what an export brings, and every other slot stays as it is, also a form field. No text of such a template reaches a
+  model, only the names and the descriptions of the catalog. A value goes into every place of its placeholder, e.g., the
+  date of a meeting in the text and in a header. A placeholder alone in its paragraph takes blocks of the content, or
+  becomes a table of contents (`WordTableOfContents`); any other takes its value with the look of the run where it
+  starts. The placeholders of a paragraph change from the last to the first (`WordRunText.Replace`), so that replacing
+  one moves none of the others, also when the spell checker split one into several runs.
 - **The same file gives the same IDs.** The reader walks the body first, then the headers and footers in
   the order of the sections which show them. It never depends on the order of a hash set or on the culture
   of the computer. Each slot has a fingerprint; when they differ, a stored analysis no longer fits the file.

@@ -21,6 +21,11 @@ internal sealed class RunText
     /// </summary>
     public const char BOUNDARY = '￼';
 
+    /// <summary>
+    /// The local name of the properties of a run, <c>w:rPr</c> in Word and <c>a:rPr</c> in PowerPoint.
+    /// </summary>
+    private const string PROPERTIES = "rPr";
+
     private readonly StringBuilder text = new();
     private readonly List<RunTextPiece> pieces = [];
 
@@ -58,4 +63,106 @@ internal sealed class RunText
     /// <param name="start">Where the range starts.</param>
     /// <param name="length">How many characters it takes.</param>
     public List<RunTextPiece> PiecesOf(int start, int length) => this.pieces.Where(piece => piece.End > start && piece.Start < start + length).ToList();
+
+    /// <summary>
+    /// Replaces a range of the text, e.g., a placeholder, by new runs where the range starts.
+    /// </summary>
+    /// <remarks>
+    /// The runs which held the range lose its characters, and a run left without content goes. What follows the range
+    /// in the run where it starts moves into a copy of that run behind the new runs, so that the text keeps its order
+    /// and its look. Marks of ranges, such as bookmarks, stay where they are. The text is no longer valid afterward.
+    /// </remarks>
+    /// <param name="start">Where the range starts; it has to lie within plain text, see Text.</param>
+    /// <param name="length">How many characters it takes.</param>
+    /// <param name="newRuns">Makes the new runs from the run where the range starts, e.g., with its properties; none to remove the range.</param>
+    /// <param name="textChanged">Learns about each text element whose text changed, e.g., to keep its spaces; null for nobody.</param>
+    /// <returns>Whether the range lay within the plain text, so that it could be replaced.</returns>
+    public bool Replace(int start, int length, Func<OpenXmlElement, IReadOnlyList<OpenXmlElement>> newRuns, Action<OpenXmlLeafTextElement>? textChanged = null)
+    {
+        var touched = this.PiecesOf(start, length);
+        var end = start + length;
+        if (touched.Count is 0 || touched[0].Start > start || touched[^1].End < end || !IsContiguous(touched))
+            return false;
+
+        var first = touched[0];
+        if (first.Element.Parent is not { } firstRun)
+            return false;
+
+        var created = newRuns(firstRun);
+
+        // The characters of the range go from every text element after the first:
+        foreach (var piece in touched.Skip(1))
+        {
+            var pieceText = piece.Element.Text;
+            piece.Element.Text = pieceText[(Math.Min(end, piece.End) - piece.Start)..];
+            textChanged?.Invoke(piece.Element);
+            RemoveIfEmpty(piece.Element, firstRun);
+        }
+
+        // What follows the range within the first run moves behind the new runs, in a copy of that run:
+        var firstText = first.Element.Text;
+        var rest = firstRun.CloneNode(false);
+        if (firstRun.FirstChild is { LocalName: PROPERTIES } properties)
+            rest.AppendChild(properties.CloneNode(true));
+
+        var suffix = firstText[(Math.Min(end, first.End) - first.Start)..];
+        if (suffix.Length > 0)
+        {
+            var suffixElement = (OpenXmlLeafTextElement)first.Element.CloneNode(true);
+            suffixElement.Text = suffix;
+            rest.AppendChild(suffixElement);
+            textChanged?.Invoke(suffixElement);
+        }
+
+        foreach (var child in first.Element.ElementsAfter().ToList())
+        {
+            child.Remove();
+            rest.AppendChild(child);
+        }
+
+        first.Element.Text = firstText[..(start - first.Start)];
+        textChanged?.Invoke(first.Element);
+        if (first.Element.Text.Length is 0)
+            first.Element.Remove();
+
+        var anchor = firstRun;
+        foreach (var run in created)
+        {
+            anchor.InsertAfterSelf(run);
+            anchor = run;
+        }
+
+        if (HasContent(rest))
+            anchor.InsertAfterSelf(rest);
+
+        if (!HasContent(firstRun))
+            firstRun.Remove();
+
+        return true;
+    }
+
+    private static bool HasContent(OpenXmlElement run) => run.ChildElements.Any(child => child.LocalName != PROPERTIES);
+
+    /// <summary>
+    /// Whether text elements follow each other without anything between them, such as a tab or a field.
+    /// </summary>
+    private static bool IsContiguous(List<RunTextPiece> pieces)
+    {
+        for (var index = 1; index < pieces.Count; index++)
+            if (pieces[index - 1].End != pieces[index].Start)
+                return false;
+
+        return true;
+    }
+
+    private static void RemoveIfEmpty(OpenXmlLeafTextElement element, OpenXmlElement firstRun)
+    {
+        if (element.Text.Length > 0)
+            return;
+
+        var run = element.Parent;
+        element.Remove();
+        if (run is not null && run != firstRun && !HasContent(run))
+            run.Remove();
+    }
 }

@@ -64,5 +64,24 @@ internal static class WordRunText
         return text;
     }
 
+    /// <summary>
+    /// Replaces a range of the plain text of a paragraph by new runs, see RunText.Replace.
+    /// </summary>
+    /// <param name="text">The plain text of the paragraph, read right before; it is no longer valid afterward.</param>
+    /// <param name="start">Where the range starts.</param>
+    /// <param name="length">How many characters it takes.</param>
+    /// <param name="newRuns">Makes the new runs from the run where the range starts; none to remove the range.</param>
+    /// <returns>Whether the range lay within the plain text, so that it could be replaced.</returns>
+    public static bool Replace(RunText text, int start, int length, Func<W.Run, IReadOnlyList<W.Run>> newRuns) => text.Replace(start, length, run => newRuns((W.Run)run), KeepSpaces);
+
+    /// <summary>
+    /// Keeps the spaces at the start and end of a text, which Word would otherwise drop.
+    /// </summary>
+    private static void KeepSpaces(OpenXmlLeafTextElement element)
+    {
+        if (element is W.Text text && text.Text.Length > 0 && (char.IsWhiteSpace(text.Text[0]) || char.IsWhiteSpace(text.Text[^1])))
+            text.Space = SpaceProcessingModeValues.Preserve;
+    }
+
     private static bool MarksRange(OpenXmlElement element) => element is W.ParagraphProperties or W.BookmarkStart or W.BookmarkEnd or W.ProofError or W.PermStart or W.PermEnd or W.CommentRangeStart or W.CommentRangeEnd or W.MoveFromRangeStart or W.MoveFromRangeEnd or W.MoveToRangeStart or W.MoveToRangeEnd;
 }

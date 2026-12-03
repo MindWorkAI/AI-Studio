@@ -13,4 +13,10 @@ namespace AIStudio.Tools.Word;
 /// <param name="Regions">The content of the regions, by their IDs; a region without an entry keeps its blocks.</param>
 /// <param name="Unfilled">The IDs of the slots which stay unfilled: those whose value the content does not give, and those which only show how to use the template; the setting UnfilledFields says what becomes of them.</param>
 /// <param name="Rewritten">The Markdown of the blocks which the AI task wrote anew so that the content fits the template, e.g., a table split into the statements a template asks for; WordBlockReference.OfRewritten refers to them.</param>
-public sealed record WordFillPlan(IReadOnlyDictionary<string, WordSlotFill> Slots, IReadOnlyDictionary<string, WordRegionFill> Regions, IReadOnlyList<string> Unfilled, IReadOnlyList<string> Rewritten);
+public sealed record WordFillPlan(IReadOnlyDictionary<string, WordSlotFill> Slots, IReadOnlyDictionary<string, WordRegionFill> Regions, IReadOnlyList<string> Unfilled, IReadOnlyList<string> Rewritten)
+{
+    /// <summary>
+    /// The IDs of the slots of placeholders whose value AI Studio makes itself, e.g., a table of contents.
+    /// </summary>
+    public IReadOnlyList<string> Generated { get; init; } = [];
+}

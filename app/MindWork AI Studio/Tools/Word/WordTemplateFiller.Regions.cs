@@ -173,6 +173,10 @@ internal static partial class WordTemplateFiller
                 var olderCopy = box.Ancestors<AlternateContent>().FirstOrDefault()?.GetFirstChild<AlternateContentFallback>();
                 return new ContentPlace(BlocksWithin(box), contentBlocks, false, () => olderCopy?.Remove());
 
+            // A placeholder alone in its paragraph, e.g., {{content}}, becomes the paragraphs of the content:
+            case WordSlotKind.PLACEHOLDER when handle.Slot.IsAlone && handle.Elements is [W.Paragraph placeholderParagraph]:
+                return new ContentPlace([placeholderParagraph], contentBlocks, false, null);
+
             default:
                 return null;
         }

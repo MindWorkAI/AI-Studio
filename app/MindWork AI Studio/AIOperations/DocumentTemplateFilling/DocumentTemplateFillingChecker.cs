@@ -44,6 +44,11 @@ internal static class DocumentTemplateFillingChecker
     private static readonly string[] UNCHECKED = ["false", "unchecked", "no"];
 
     /// <summary>
+    /// The forms of a time of day in an answer.
+    /// </summary>
+    private static readonly string[] TIME_FORMATS = ["HH:mm", "H:mm"];
+
+    /// <summary>
     /// Returns the ID of a block of the content, e.g., "C1" for the first one.
     /// </summary>
     /// <param name="index">The index of the block, starting with 0.</param>
@@ -82,7 +87,7 @@ internal static class DocumentTemplateFillingChecker
     public static DocumentTemplateFillingResult Check(DocumentTemplateFillingAnswer reply, DocumentTemplateFillingRequest request)
     {
         var outlineSlots = request.Outline.Slots.ToDictionary(slot => slot.Id, StringComparer.Ordinal);
-        var meanings = FillableSlotsOf(request.Structure).ToDictionary(slot => slot.Id, StringComparer.Ordinal);
+        var targets = SlotTargetsOf(request.Structure, outlineSlots);
         var placements = new ContentPlacements(request.ContentBlocks.Count);
         var culture = CultureOf(request);
 
@@ -110,18 +115,20 @@ internal static class DocumentTemplateFillingChecker
         foreach (var value in reply.Values ?? [])
         {
             var id = value.Slot?.Trim() ?? string.Empty;
-            if (!meanings.TryGetValue(id, out var meaning) || !outlineSlots.TryGetValue(id, out var slot))
+            if (!targets.TryGetValue(id, out var target))
                 return DocumentTemplateFillingResult.NotAnswered($"The AI filled \"{Quote(id)}\", which is no slot of the template to fill.");
 
-            if (!named.Add(id))
-                return DocumentTemplateFillingResult.NotAnswered($"The AI filled the slot {id} twice.");
+            if (!named.Add(target.Meaning.Id))
+                return DocumentTemplateFillingResult.NotAnswered($"The AI filled the slot {target.Meaning.Id} twice.");
 
-            var fill = FillOf(value, meaning, slot, culture, placements, out var issue);
+            var fill = FillOf(value, target.Meaning, target.Slot, culture, placements, out var issue);
             if (issue is not null)
                 return DocumentTemplateFillingResult.NotAnswered(issue);
 
+            // A placeholder may stand at several places, e.g., the date of a meeting in the text and in a header:
             if (fill is not null)
-                slots[id] = fill;
+                foreach (var slotId in target.SlotIds)
+                    slots[slotId] = fill;
         }
 
         //
@@ -182,9 +189,34 @@ internal static class DocumentTemplateFillingChecker
         var unfilled = request.Structure.Slots
             .Where(meaning => meaning.Role is DocumentSlotRole.SAMPLE || (meaning.Role is DocumentSlotRole.VALUE && !slots.ContainsKey(meaning.Id)))
             .Select(meaning => meaning.Id)
+            .Concat(request.Structure.Placeholders.Where(placeholder => !placeholder.IsGenerated && !placeholder.SlotIds.Any(slots.ContainsKey)).SelectMany(placeholder => placeholder.SlotIds))
             .ToList();
 
-        return new(true, string.Empty, new WordFillPlan(slots, regions, unfilled, rewritten));
+        var generated = request.Structure.Placeholders.Where(placeholder => placeholder.IsGenerated).SelectMany(placeholder => placeholder.SlotIds).ToList();
+        return new(true, string.Empty, new WordFillPlan(slots, regions, unfilled, rewritten) { Generated = generated });
+    }
+
+    /// <summary>
+    /// Returns the slots a model may fill, by the ID under which the prompt names them.
+    /// </summary>
+    /// <remarks>
+    /// A template which a model analyzed names its slots by their IDs, e.g., "S3". A prepared template names them by
+    /// the name of their placeholder, e.g., "meeting.date", regardless of letter case, and a value goes into every slot
+    /// of the placeholder.
+    /// </remarks>
+    private static Dictionary<string, SlotTarget> SlotTargetsOf(DocumentStructure structure, IReadOnlyDictionary<string, WordOutlineSlot> outlineSlots)
+    {
+        if (!structure.IsPrepared)
+            return FillableSlotsOf(structure)
+                .Where(meaning => outlineSlots.ContainsKey(meaning.Id))
+                .ToDictionary(meaning => meaning.Id, meaning => new SlotTarget(meaning, outlineSlots[meaning.Id], [meaning.Id]), StringComparer.Ordinal);
+
+        return structure.Placeholders
+            .Where(placeholder => !placeholder.IsGenerated && placeholder.SlotIds.Count > 0 && outlineSlots.ContainsKey(placeholder.SlotIds[0]))
+            .ToDictionary(
+                placeholder => placeholder.Name,
+                placeholder => new SlotTarget(new DocumentSlotMeaning { Id = placeholder.Name, Role = DocumentSlotRole.VALUE, Meaning = placeholder.Meaning, ValueType = placeholder.ValueType }, outlineSlots[placeholder.SlotIds[0]], placeholder.SlotIds),
+                StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -254,6 +286,19 @@ internal static class DocumentTemplateFillingChecker
                 }
 
                 value = choice ?? value;
+                break;
+
+            case DocumentValueType.TIME:
+                if (!TimeOnly.TryParseExact(value, TIME_FORMATS, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+                {
+                    issue = $"The AI gave the slot {id} the time \"{Quote(value)}\", which is not of the form HH:mm.";
+                    return null;
+                }
+
+                return new WordSlotFill(time.ToString("t", culture), null, null, []);
+
+            case DocumentValueType.LIST:
+                value = string.Join('\n', value.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
                 break;
 
             case DocumentValueType.NUMBER when !value.Any(char.IsDigit):
@@ -413,6 +458,12 @@ internal static class DocumentTemplateFillingChecker
     }
 
     private static string Quote(string? text) => text is null ? string.Empty : WordOutlineText.Shorten(text, MAX_QUOTE_LENGTH) ?? string.Empty;
+
+    /// <summary>
+    /// A slot a model may fill: what it means, the slot of the outline which tells what it takes, and the IDs of the
+    /// slots its value goes into.
+    /// </summary>
+    private sealed record SlotTarget(DocumentSlotMeaning Meaning, WordOutlineSlot Slot, IReadOnlyList<string> SlotIds);
 
     /// <summary>
     /// Where the blocks of the content and those written anew go, while an answer is checked.
