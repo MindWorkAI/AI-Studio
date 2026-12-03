@@ -25878,11 +25878,11 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTE
 -- The placeholder is a field of a table row, so it has to stand in a row of a table in the text of the document.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T35479502"] = "The placeholder is a field of a table row, so it has to stand in a row of a table in the text of the document."
 
--- The placeholder takes parts of the content or makes a table of contents, so it has to stand in the text of the document, not in a header, a footer, or a text box.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T480797826"] = "The placeholder takes parts of the content or makes a table of contents, so it has to stand in the text of the document, not in a header, a footer, or a text box."
-
 -- The placeholder is no plain text, e.g., it lies across a link, a line break, a tracked change, or a field.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T569504004"] = "The placeholder is no plain text, e.g., it lies across a link, a line break, a tracked change, or a field."
+
+-- The placeholder takes parts of the content or makes a table of contents, so it has to stand in the text of the document, not in a header or a footer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T830075095"] = "The placeholder takes parts of the content or makes a table of contents, so it has to stand in the text of the document, not in a header or a footer."
 
 -- Text
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1041509726"] = "Text"
