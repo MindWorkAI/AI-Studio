@@ -679,8 +679,12 @@ CONFIG["SETTINGS"] = {}
 --     "00000000-0000-0000-0000-000000000000",
 -- }
 --
--- Configure whether default chat data source options are applied when assistant results are sent to chat.
--- Allowed values are: NO_DATA_SOURCES, APPLY_STANDARD_CHAT_DATA_SOURCE_OPTIONS
+-- Configure which data sources a chat searches when an assistant result is sent to it.
+-- Allowed values are:
+--   NO_DATA_SOURCES                         -> the chat searches no data sources. This is the default.
+--   APPLY_STANDARD_CHAT_DATA_SOURCE_OPTIONS -> the chat searches the data sources of new chats.
+--   KEEP_ASSISTANT_DATA_SOURCES             -> the chat searches the data sources the assistant searched.
+--                                              Needs AI Studio v26.11.2 or newer.
 -- CONFIG["SETTINGS"]["DataChat.SendToChatDataSourceBehavior"] = "APPLY_STANDARD_CHAT_DATA_SOURCE_OPTIONS"
 --
 -- Configure whether a chat reads an attached file again when the file changed since it was sent.
@@ -2131,6 +2135,57 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedToolIds"] = { "web_search", "read_web_page" }
 -- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedToolIds.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataCoding.PreselectedToolIds"] = { "web_search" }
+
+-- Configure the data sources of each assistant.
+-- These settings need AI Studio v26.11.2 or newer; older versions ignore them. Data sources are
+-- a preview feature, so they apply only while the preview of the data sources is switched on.
+--
+-- Each assistant which offers data sources has the same settings as the data source defaults of
+-- new chats above, named after the settings of the assistant:
+--   ShowDataSourceSelection                   -> whether the assistant offers data sources at all.
+--                                                Set it to false to hide the data source selection;
+--                                                the assistant then searches no data sources. This
+--                                                setting counts with or without AllowUserOverride.
+--   PreselectedDataSourcesDisabled            -> whether the data sources are switched off.
+--   PreselectedDataSourcesRetrievalMode       -> SEMANTIC_SEARCH or EVERY_MESSAGE, as for chats.
+--   PreselectedDataSourcesAutomaticSelection  -> whether an AI task chooses the data sources.
+--   PreselectedDataSourcesAutomaticValidation -> whether an AI task validates the retrieved data.
+--   PreselectedDataSourceIds                  -> IDs from CONFIG["DATA_SOURCES"] or user-configured
+--                                                data sources, as for chats.
+--
+-- Without AllowUserOverride, users cannot change the setting, neither in the settings of the
+-- assistant nor in the assistant itself. With AllowUserOverride = true, your value applies until a
+-- user makes a choice of their own in the settings of the assistant. Every setting you leave out
+-- stays the user's to choose.
+--
+-- Without any of these settings, AI Studio's own default applies. Data sources are switched on in
+-- the Document Analysis, Legal Check, Text Summarizer, E-Mail, Agenda, SWOT Analysis, My Tasks,
+-- Slide, Prompt Optimizer, Batch Processing, and Model Comparison assistants, the Assistant
+-- Builder, the BeyondFacts Lab, and in assistant plugins; they are offered but switched off in the
+-- Job Posting, Coding, Translation, Grammar & Spelling, Rewrite, Synonyms, and Icon Finder
+-- assistants. Switched on, an assistant searches the data sources preselected for new chats. The
+-- Bias of the Day, Log Viewer, Localization, and ERI Server assistants offer no data sources.
+--
+-- The keys are named after the settings of each assistant:
+--   DataAgenda, DataAssistantBuilder, DataAssistantPlugins (all assistant plugins together),
+--   DataBatchProcessing, DataBeyondFactsLab, DataCoding, DataDocumentAnalysis, DataEMail,
+--   DataGrammarSpelling, DataIconFinder, DataJobPostings, DataLegalCheck, DataModelComparison,
+--   DataMyTasks, DataPromptOptimizer, DataRewriteImprove, DataSlideBuilder, DataSWOTAnalysis,
+--   DataSynonyms, DataTextSummarizer, DataTranslation
+--
+-- A few assistants use only part of these settings: a comparison series of the Model Comparison
+-- assistant never lets an AI task choose or validate data sources, and the mode Answer Variance
+-- searches none. The Assistant Builder searches data sources only for the draft of a form
+-- assistant. The BeyondFacts Lab searches them only in the chats of the steps of a preparation.
+--
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedDataSourcesDisabled"] = false
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedDataSourceIds"] = {
+--     "00000000-0000-0000-0000-000000000000",
+-- }
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedDataSourcesRetrievalMode"] = "SEMANTIC_SEARCH"
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedDataSourcesAutomaticValidation"] = true
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedDataSourcesAutomaticValidation.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataTranslation.ShowDataSourceSelection"] = false
 
 -- Configure the HTTP timeout for external requests, in seconds.
 -- The default is 3600 (1 hour).
