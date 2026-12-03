@@ -20853,6 +20853,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::SENDTOCHATDATASOURCEBEHAVIOREXTE
 -- Keep the data sources of the assistant, when sending an assistant result to a chat
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::SENDTOCHATDATASOURCEBEHAVIOREXTENSIONS::T3241307505"] = "Behalten Sie die Datenquellen des Assistenten, wenn Sie ein Assistenten-Ergebnis an einen Chat senden."
 
+-- Keep the data sources of the assistant, when sending an assistant result to a chat
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::SENDTOCHATDATASOURCEBEHAVIOREXTENSIONS::T3241307505::INFORMAL"] = "Behalte die Datenquellen des Assistenten, wenn du ein Assistenten-Ergebnis an einen Chat sendest."
+
 -- Always use dark theme
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::THEMESEXTENSIONS::T197192304"] = "Immer dunkles Design verwenden"
 
