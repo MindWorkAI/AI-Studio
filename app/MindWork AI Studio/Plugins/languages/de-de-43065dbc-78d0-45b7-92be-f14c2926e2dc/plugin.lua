@@ -11841,11 +11841,8 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2307342650"] = 
 -- Search by name or description
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2462650736"] = "Nach Name oder Beschreibung suchen"
 
--- Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. AI Studio then needs no analysis of the template. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2698374715"] = "Schreiben Sie Platzhalter wie {{meeting.date}} in Ihre Word- und PowerPoint-Vorlagen, damit die KI weiß, was wohin gehört: Sie füllt jeden Platzhalter mit den passenden Informationen aus dem Inhalt und lässt alles andere so, wie es in Ihrer Vorlage festgelegt ist. AI Studio muss die Vorlage dann nicht analysieren. Groß- und Kleinschreibung spielt keine Rolle, und Leerzeichen innerhalb der geschweiften Klammern sind erlaubt, z. B. {{ Meeting.Date }}."
-
--- Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. AI Studio then needs no analysis of the template. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2698374715::INFORMAL"] = "Schreib Platzhalter wie {{meeting.date}} in deine Word- und PowerPoint-Vorlagen, damit die KI weiß, was wohin gehört: Sie füllt jeden Platzhalter mit den passenden Informationen aus dem Inhalt und lässt alles andere so, wie es in deiner Vorlage festgelegt ist. AI Studio muss die Vorlage dann nicht analysieren. Groß- und Kleinschreibung spielt keine Rolle, und Leerzeichen innerhalb der geschweiften Klammern sind erlaubt, z. B. {{ Meeting.Date }}."
+-- In a Word template, a placeholder of the kind Content, such as {{content}}, or the fields of a table row tell where the content goes, and AI Studio needs no analysis of the template. Without them, the AI analyzes the rest of the template once, as it does for a template without placeholders, and replaces its sample text with the content, while AI Studio fills the placeholders, e.g., the date in a header.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2687785891"] = "In einer Word-Vorlage sagen ein Platzhalter der Art „Inhalt“ wie {{content}} oder die Felder einer Tabellenzeile, wohin der Inhalt kommt, und AI Studio muss die Vorlage nicht analysieren. Fehlen sie, analysiert die KI den Rest der Vorlage einmal, wie bei einer Vorlage ohne Platzhalter, und ersetzt ihren Beispieltext durch den Inhalt, während AI Studio die Platzhalter füllt, z. B. das Datum in einer Kopfzeile."
 
 -- All placeholders
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2820051982"] = "Alle Platzhalter"
@@ -11856,6 +11853,15 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2840411108"] = 
 -- Placeholders of AI Studio
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2896335404"] = "Platzhalter von AI Studio"
 
+-- Copies the example to the clipboard
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2927054007"] = "Kopiert das Beispiel in die Zwischenablage"
+
+-- Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3298674144"] = "Schreiben Sie Platzhalter wie {{meeting.date}} in Ihre Word- und PowerPoint-Vorlagen, damit die KI weiß, was wohin gehört: Sie füllt jeden Platzhalter mit den passenden Informationen aus dem Inhalt und lässt alles andere so, wie es in Ihrer Vorlage festgelegt ist. Groß- und Kleinschreibung spielt keine Rolle, und Leerzeichen innerhalb der geschweiften Klammern sind erlaubt, z. B. {{ Meeting.Date }}."
+
+-- Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3298674144::INFORMAL"] = "Schreib Platzhalter wie {{meeting.date}} in deine Word- und PowerPoint-Vorlagen, damit die KI weiß, was wohin gehört: Sie füllt jeden Platzhalter mit den passenden Informationen aus dem Inhalt und lässt alles andere so, wie es in deiner Vorlage festgelegt ist. Groß- und Kleinschreibung spielt keine Rolle, und Leerzeichen innerhalb der geschweiften Klammern sind erlaubt, z. B. {{ Meeting.Date }}."
+
 -- In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows and the table of contents work only in Word. A slide shows no placeholder for which the content gives no value.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3442392288"] = "In PowerPoint-Vorlagen funktionieren Platzhalter in den Textfeldern des Folienmasters und der Folienlayouts, auf den Folien der Vorlage sowie in der Fußzeile, die Sie im Folien-Assistenten eingeben. Felder von Tabellenzeilen und das Inhaltsverzeichnis funktionieren nur in Word. Einen Platzhalter, für den der Inhalt keinen Wert liefert, zeigt eine Folie nicht an."
 
@@ -11864,6 +11870,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3442392288::INF
 
 -- Table row
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3838768003"] = "Tabellenzeile"
+
+-- Copies the placeholder to the clipboard
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERNAME::T2001421482"] = "Kopiert den Platzhalter in die Zwischenablage"
 
 -- Copy {0} to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEXTINFOLINE::T2206391442"] = "{0} in die Zwischenablage kopieren"
@@ -14790,6 +14799,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1417541
 -- Placeholder
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2307342650"] = "Platzhalter"
 
+-- No placeholder of this template tells where the content goes, such as {{content}} or the fields of a table row. The AI therefore analyzes the rest of the template once and replaces its sample text with the content, while AI Studio fills the placeholders.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2326259833"] = "Kein Platzhalter dieser Vorlage sagt, wohin der Inhalt kommt, wie es {{content}} oder die Felder einer Tabellenzeile tun. Daher analysiert die KI den Rest der Vorlage einmal und ersetzt ihren Beispieltext durch den Inhalt, während AI Studio die Platzhalter füllt."
+
 -- AI Studio reads the placeholders of the template...
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2328475789"] = "AI Studio liest die Platzhalter der Vorlage …"
 
@@ -14801,6 +14813,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2669220
 
 -- AI Studio can fill every placeholder of this template.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2745860159"] = "AI Studio kann alle Platzhalter in dieser Vorlage ausfüllen."
+
+-- A placeholder of the kind Content or the fields of a table row tell where the content goes. AI Studio therefore needs no analysis of this template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T3413123422"] = "Ein Platzhalter der Art „Inhalt“ oder die Felder einer Tabellenzeile sagen, wohin der Inhalt kommt. AI Studio muss diese Vorlage daher nicht analysieren."
 
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T3448155331"] = "Schließen"
@@ -25437,6 +25452,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T197318
 -- Milestones, risks, and the history of revisions, each as one block
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1983853199"] = "Meilensteine, Risiken und Änderungshistorie, jeweils als ein Block"
 
+-- Headings of the current chapter and section, e.g., in a header: Word shows them on every page
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2029371800"] = "Überschriften des aktuellen Kapitels und Abschnitts, z. B. in einer Kopfzeile: Word zeigt sie auf jeder Seite an"
+
 -- A list within a sentence separates its entries with commas. Alone in its paragraph, it shows one entry per line.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2063561805"] = "Eine Liste innerhalb eines Satzes trennt ihre Einträge durch Kommas. Steht sie allein in einem Absatz, wird jeder Eintrag in einer eigenen Zeile angezeigt."
 
@@ -25697,6 +25715,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T385075
 
 -- Recipient with organization and department
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3916533136"] = "Empfänger mit Organisation und Abteilung"
+
+-- Person who prepared the document and answers for it, besides the other authors
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3979974735"] = "Person, die das Dokument erstellt hat und es neben den weiteren Autorinnen und Autoren verantwortet"
 
 -- Legal basis and fee of an administrative decision
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4001119533"] = "Rechtsgrundlage und Gebühr eines Bescheids"
