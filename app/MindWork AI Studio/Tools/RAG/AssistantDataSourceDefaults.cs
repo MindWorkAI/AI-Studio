@@ -9,7 +9,8 @@ namespace AIStudio.Tools.RAG;
 /// The sources count per option, in this order: a locked preset of the organization, the user's own choice, an
 /// editable preset of the organization, and the factory default. A locked option stays locked whatever the user chose
 /// for the others, so an organization can fix the data sources of an assistant and still let the user decide whether
-/// an AI validates what they gave.<br/><br/>
+/// an AI validates what they gave. The user's own choice counts per option as well: an option the user never changed
+/// keeps following the organization's editable default or the factory default, see RecordChoice.<br/><br/>
 /// The factory default takes whether data sources are switched on from AssistantDataSourceFactoryDefaults, and every
 /// other option from the data source defaults of the chat: an organization or a user who preselected data sources for
 /// new chats finds them preselected in the assistants which switch data sources on as well.
@@ -21,23 +22,55 @@ public static class AssistantDataSourceDefaults
     /// </summary>
     /// <param name="component">The assistant.</param>
     /// <param name="presets">What a configuration plugin presets for it, see AssistantDataSourcePresets.</param>
-    /// <param name="ownChoice">The user's own choice, or null when the user chose nothing.</param>
+    /// <param name="ownChoice">The user's own choice, or null when the user chose nothing. An option which is null in it
+    /// counts as not chosen.</param>
     /// <param name="chatDefaults">The data source defaults of new chats, see DataChat.PreselectedDataSourceOptions.</param>
     /// <returns>New options, which the caller may change; switched off for an assistant without data sources.</returns>
-    public static DataSourceOptions Resolve(Components component, AssistantDataSourcePresetSet presets, DataSourceOptions? ownChoice, DataSourceOptions chatDefaults)
+    public static DataSourceOptions Resolve(Components component, AssistantDataSourcePresetSet presets, AssistantDataSourceChoice? ownChoice, DataSourceOptions chatDefaults)
     {
         var factoryDefault = AssistantDataSourceFactoryDefaults.Get(component);
         if (factoryDefault is AssistantDataSourceFactoryDefault.NOT_SUPPORTED)
             return new() { DisableDataSources = true };
 
-        var hasOwnChoice = ownChoice is not null;
+        var ownDataSourceIds = ownChoice?.PreselectedDataSourceIds;
         return new()
         {
-            DisableDataSources = Pick(presets.Disabled, hasOwnChoice, ownChoice?.DisableDataSources ?? true, factoryDefault is not AssistantDataSourceFactoryDefault.ON),
-            AutomaticDataSourceSelection = Pick(presets.AutomaticSelection, hasOwnChoice, ownChoice?.AutomaticDataSourceSelection ?? false, chatDefaults.AutomaticDataSourceSelection),
-            AutomaticValidation = Pick(presets.AutomaticValidation, hasOwnChoice, ownChoice?.AutomaticValidation ?? false, chatDefaults.AutomaticValidation),
-            RetrievalMode = Pick(presets.RetrievalMode, hasOwnChoice, ownChoice?.RetrievalMode ?? DataSourceRetrievalMode.SEMANTIC_SEARCH, chatDefaults.RetrievalMode),
-            PreselectedDataSourceIds = [..Pick(presets.DataSourceIds, hasOwnChoice, ownChoice?.PreselectedDataSourceIds ?? [], chatDefaults.PreselectedDataSourceIds)],
+            DisableDataSources = Pick(presets.Disabled, ownChoice?.DisableDataSources, factoryDefault is not AssistantDataSourceFactoryDefault.ON),
+            AutomaticDataSourceSelection = Pick(presets.AutomaticSelection, ownChoice?.AutomaticDataSourceSelection, chatDefaults.AutomaticDataSourceSelection),
+            AutomaticValidation = Pick(presets.AutomaticValidation, ownChoice?.AutomaticValidation, chatDefaults.AutomaticValidation),
+            RetrievalMode = Pick(presets.RetrievalMode, ownChoice?.RetrievalMode, chatDefaults.RetrievalMode),
+            PreselectedDataSourceIds = [..Pick(presets.DataSourceIds, ownDataSourceIds is not null, ownDataSourceIds ?? [], chatDefaults.PreselectedDataSourceIds)],
+        };
+    }
+
+    /// <summary>
+    /// Records what the user changed in the data source defaults of an assistant.
+    /// </summary>
+    /// <remarks>
+    /// Only an option which differs from what the settings showed counts as chosen; every other option keeps the
+    /// earlier choice, or none. Storing the whole options instead would freeze the options the user never touched: a
+    /// changed editable default of the organization or changed data sources of new chats would no longer reach the
+    /// assistant. An option the organization locked is never recorded, since the user could not change it; the earlier
+    /// choice stays and counts again once the organization lets the option go.
+    /// </remarks>
+    /// <param name="earlierChoice">What the user chose before, or null.</param>
+    /// <param name="shownOptions">The options the settings showed, see Resolve.</param>
+    /// <param name="changedOptions">The options as the user changed them.</param>
+    /// <param name="presets">What a configuration plugin presets for the assistant, see AssistantDataSourcePresets.</param>
+    /// <returns>A new choice, which shares no list with the arguments.</returns>
+    public static AssistantDataSourceChoice RecordChoice(AssistantDataSourceChoice? earlierChoice, DataSourceOptions shownOptions, DataSourceOptions changedOptions, AssistantDataSourcePresetSet presets)
+    {
+        var earlierDataSourceIds = earlierChoice?.PreselectedDataSourceIds;
+        var dataSourceIdsChanged = !presets.DataSourceIds.IsLocked && !shownOptions.PreselectedDataSourceIds.ToHashSet(StringComparer.Ordinal).SetEquals(changedOptions.PreselectedDataSourceIds);
+        return new()
+        {
+            DisableDataSources = Record(presets.Disabled, earlierChoice?.DisableDataSources, shownOptions.DisableDataSources, changedOptions.DisableDataSources),
+            AutomaticDataSourceSelection = Record(presets.AutomaticSelection, earlierChoice?.AutomaticDataSourceSelection, shownOptions.AutomaticDataSourceSelection, changedOptions.AutomaticDataSourceSelection),
+            AutomaticValidation = Record(presets.AutomaticValidation, earlierChoice?.AutomaticValidation, shownOptions.AutomaticValidation, changedOptions.AutomaticValidation),
+            RetrievalMode = Record(presets.RetrievalMode, earlierChoice?.RetrievalMode, shownOptions.RetrievalMode, changedOptions.RetrievalMode),
+            PreselectedDataSourceIds = dataSourceIdsChanged
+                ? new List<string>(changedOptions.PreselectedDataSourceIds)
+                : earlierDataSourceIds is null ? null : new List<string>(earlierDataSourceIds),
         };
     }
 
@@ -79,6 +112,11 @@ public static class AssistantDataSourceDefaults
 
         return !presets.ShowSelection.IsManaged || presets.ShowSelection.Value;
     }
+
+    private static T Pick<T>(AssistantDataSourcePreset<T> preset, T? ownChoice, T factoryDefault) where T : struct => Pick(preset, ownChoice.HasValue, ownChoice.GetValueOrDefault(), factoryDefault);
+
+    private static T? Record<T>(AssistantDataSourcePreset<T> preset, T? earlierChoice, T shown, T changed) where T : struct =>
+        preset.IsLocked || EqualityComparer<T>.Default.Equals(shown, changed) ? earlierChoice : changed;
 
     private static T Pick<T>(AssistantDataSourcePreset<T> preset, bool hasOwnChoice, T ownChoice, T factoryDefault)
     {

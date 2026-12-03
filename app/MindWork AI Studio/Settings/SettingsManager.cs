@@ -1164,7 +1164,7 @@ public sealed class SettingsManager
     /// </remarks>
     public DataSourceOptions GetAssistantDataSourceOptions(AIStudio.Tools.Components component)
     {
-        this.ConfigurationData.AssistantDataSources.OptionsByComponent.TryGetValue(component.ToString(), out var ownChoice);
+        this.ConfigurationData.AssistantDataSources.ChoicesByComponent.TryGetValue(component.ToString(), out var ownChoice);
         return AssistantDataSourceDefaults.Resolve(component, AssistantDataSourcePresets.Get(component), ownChoice, this.ConfigurationData.Chat.PreselectedDataSourceOptions);
     }
 
@@ -1183,16 +1183,22 @@ public sealed class SettingsManager
     /// Stores the user's own choice of the data source options an assistant starts with.
     /// </summary>
     /// <remarks>
-    /// The whole options are stored, also those the organization locked: a locked option keeps the preset either way,
-    /// and once the organization lets it go, the choice the user made meanwhile counts. An assistant without data
-    /// sources stores nothing.
+    /// Only the options which differ from what the settings showed so far are stored, see
+    /// AssistantDataSourceDefaults.RecordChoice: every other option keeps following the organization's editable default
+    /// or the factory default. An option the organization locked is never stored, so the user's earlier choice comes
+    /// back once the organization lets it go. An assistant without data sources stores nothing.
     /// </remarks>
+    /// <param name="component">The assistant.</param>
+    /// <param name="options">The options as the user changed them, starting from GetAssistantDataSourceOptions.</param>
     public void SetAssistantDataSourceOptions(AIStudio.Tools.Components component, DataSourceOptions options)
     {
         if (!AssistantDataSourceFactoryDefaults.IsSupported(component))
             return;
 
-        this.ConfigurationData.AssistantDataSources.OptionsByComponent[component.ToString()] = options.CreateCopy();
+        var key = component.ToString();
+        var choices = this.ConfigurationData.AssistantDataSources.ChoicesByComponent;
+        choices.TryGetValue(key, out var earlierChoice);
+        choices[key] = AssistantDataSourceDefaults.RecordChoice(earlierChoice, this.GetAssistantDataSourceOptions(component), options, AssistantDataSourcePresets.Get(component));
     }
 
     /// <summary>

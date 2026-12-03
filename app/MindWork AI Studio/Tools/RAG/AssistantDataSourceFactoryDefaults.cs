@@ -41,7 +41,8 @@ public static class AssistantDataSourceFactoryDefaults
 {
     /// <remarks>
     /// Switched on where the task often rests on documents of the user or of their organization; offered but switched
-    /// off where the assistant mostly works on the text the user gives it.
+    /// off where the assistant mostly works on the text the user gives it. The Visual Briefing assistant is missing on
+    /// purpose: its stages answer with JSON in a fixed shape, and it builds its chats without the data source options.
     /// </remarks>
     private static readonly FrozenDictionary<Components, AssistantDataSourceFactoryDefault> DEFAULTS = new Dictionary<Components, AssistantDataSourceFactoryDefault>
     {
@@ -59,7 +60,6 @@ public static class AssistantDataSourceFactoryDefaults
         [Components.BEYOND_FACTS_LAB_ASSISTANT] = AssistantDataSourceFactoryDefault.ON,
         [Components.META_ASSISTANT] = AssistantDataSourceFactoryDefault.ON,
         [Components.MODEL_COMPARISON_ASSISTANT] = AssistantDataSourceFactoryDefault.ON,
-        [Components.VISUAL_BRIEFING_ASSISTANT] = AssistantDataSourceFactoryDefault.ON,
 
         [Components.JOB_POSTING_ASSISTANT] = AssistantDataSourceFactoryDefault.OFF,
         [Components.CODING_ASSISTANT] = AssistantDataSourceFactoryDefault.OFF,

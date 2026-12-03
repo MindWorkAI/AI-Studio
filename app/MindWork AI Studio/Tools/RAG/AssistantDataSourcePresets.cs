@@ -99,7 +99,6 @@ public static class AssistantDataSourcePresets
         Components.SYNONYMS_ASSISTANT => Read(x => x.Synonyms),
         Components.TEXT_SUMMARIZER_ASSISTANT => Read(x => x.TextSummarizer),
         Components.TRANSLATION_ASSISTANT => Read(x => x.Translation),
-        Components.VISUAL_BRIEFING_ASSISTANT => Read(x => x.VisualBriefing),
 
         _ => AssistantDataSourcePresetSet.NONE,
     };

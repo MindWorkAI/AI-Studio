@@ -9,7 +9,7 @@ namespace AIStudio.Settings.DataModel;
 /// Stores managed default settings for the Visual Briefing Assistant.
 /// </summary>
 /// <param name="configSelection">The managed-configuration selector.</param>
-public sealed class DataVisualBriefing(Expression<Func<Data, DataVisualBriefing>>? configSelection = null) : IAssistantDataSourceSettings
+public sealed class DataVisualBriefing(Expression<Func<Data, DataVisualBriefing>>? configSelection = null)
 {
     /// <summary>
     /// Initializes an unmanaged Visual Briefing settings instance.
@@ -72,22 +72,4 @@ public sealed class DataVisualBriefing(Expression<Func<Data, DataVisualBriefing>
     /// Gets or sets the minimum confidence accepted for the selected provider.
     /// </summary>
     public ConfidenceLevel MinimumProviderConfidence { get; set; } = ManagedConfiguration.Register(configSelection, value => value.MinimumProviderConfidence, ConfidenceLevel.NONE);
-
-    /// <inheritdoc />
-    public bool ShowDataSourceSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.ShowDataSourceSelection, true);
-
-    /// <inheritdoc />
-    public bool PreselectedDataSourcesDisabled { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesDisabled, true);
-
-    /// <inheritdoc />
-    public bool PreselectedDataSourcesAutomaticSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesAutomaticSelection, false);
-
-    /// <inheritdoc />
-    public bool PreselectedDataSourcesAutomaticValidation { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesAutomaticValidation, false);
-
-    /// <inheritdoc />
-    public DataSourceRetrievalMode PreselectedDataSourcesRetrievalMode { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesRetrievalMode, DataSourceRetrievalMode.SEMANTIC_SEARCH);
-
-    /// <inheritdoc />
-    public List<string> PreselectedDataSourceIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourceIds, []);
 }

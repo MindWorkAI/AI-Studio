@@ -12,7 +12,7 @@ public sealed class DataAssistantDataSources
 {
     /// <summary>
     /// The data source options the user chose per component, keyed by the name of the component. A component missing
-    /// here has no choice of the user.
+    /// here has no choice of the user, and so has an option which is null in its choice.
     /// </summary>
-    public Dictionary<string, DataSourceOptions> OptionsByComponent { get; set; } = [];
+    public Dictionary<string, AssistantDataSourceChoice> ChoicesByComponent { get; set; } = [];
 }

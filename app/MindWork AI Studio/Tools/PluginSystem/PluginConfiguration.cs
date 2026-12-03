@@ -826,7 +826,6 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         this.TryProcessAssistantDataSourceSettings(x => x.Synonyms, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.TextSummarizer, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.Translation, settingsTable, dryRun);
-        this.TryProcessAssistantDataSourceSettings(x => x.VisualBriefing, settingsTable, dryRun);
 
         // Config: transcription provider?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.UseTranscriptionProvider, Guid.Empty, this.Id, settingsTable, dryRun);

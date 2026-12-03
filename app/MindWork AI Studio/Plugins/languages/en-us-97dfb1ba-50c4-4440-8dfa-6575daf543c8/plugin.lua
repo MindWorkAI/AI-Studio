@@ -438,6 +438,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T3043922"] = "Assistant - 
 -- Send to ...
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T4242312602"] = "Send to ..."
 
+-- The data sources cannot be changed while the assistant is running. Your selection applies again to the next run.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T432822916"] = "The data sources cannot be changed while the assistant is running. Your selection applies again to the next run."
+
+-- The data sources cannot be changed while the assistant is running. Your selection applies again to the next run.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T432822916::INFORMAL"] = "The data sources cannot be changed while the assistant is running. Your selection applies again to the next run."
+
 -- Copy result
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T83711157"] = "Copy result"
 
@@ -3231,6 +3237,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BUILDER::ASSISTANTBUILDER::T254606977"] =
 -- Load description from file
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BUILDER::ASSISTANTBUILDER::T2686336585"] = "Load description from file"
 
+-- Expected data from data sources (Optional)
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BUILDER::ASSISTANTBUILDER::T2689396712"] = "Expected data from data sources (Optional)"
+
 -- I need an assistant that turns meeting notes into clear tasks with owners and deadlines.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BUILDER::ASSISTANTBUILDER::T2703350865"] = "I need an assistant that turns meeting notes into clear tasks with owners and deadlines."
 
@@ -3398,6 +3407,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BUILDER::ASSISTANTBUILDER::T507682539::IN
 
 -- Display Name (Optional)
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BUILDER::ASSISTANTBUILDER::T517777955"] = "Display Name (Optional)"
+
+-- If your assistant depends on data sources, describe what they provide, e.g., the documents of an ERI server. This field selects no data source.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BUILDER::ASSISTANTBUILDER::T530559032"] = "If your assistant depends on data sources, describe what they provide, e.g., the documents of an ERI server. This field selects no data source."
+
+-- If your assistant depends on data sources, describe what they provide, e.g., the documents of an ERI server. This field selects no data source.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BUILDER::ASSISTANTBUILDER::T530559032::INFORMAL"] = "If your assistant depends on data sources, describe what they provide, e.g., the documents of an ERI server. This field selects no data source."
 
 -- Change description
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BUILDER::ASSISTANTBUILDER::T621770603"] = "Change description"
@@ -9404,6 +9419,18 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCECLOUDEMBEDDINGWARNING::T3793916
 
 -- The selected file
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCECLOUDEMBEDDINGWARNING::T3999057817"] = "The selected file"
+
+-- You can set the data sources and options this assistant uses.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEDEFAULTSCONFIGURATION::T2374715484"] = "You can set the data sources and options this assistant uses."
+
+-- You can set the data sources and options this assistant uses.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEDEFAULTSCONFIGURATION::T2374715484::INFORMAL"] = "You can set the data sources and options this assistant uses."
+
+-- You can set the data sources and options this assistant starts with. You can change them later for each run of the assistant.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEDEFAULTSCONFIGURATION::T402741037"] = "You can set the data sources and options this assistant starts with. You can change them later for each run of the assistant."
+
+-- You can set the data sources and options this assistant starts with. You can change them later for each run of the assistant.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEDEFAULTSCONFIGURATION::T402741037::INFORMAL"] = "You can set the data sources and options this assistant starts with. You can change them later for each run of the assistant."
 
 -- AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T1006756723"] = "AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done."
@@ -20822,6 +20849,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::SENDTOCHATDATASOURCEBEHAVIOREXTE
 
 -- Apply standard chat data source options, when sending an assistant result to a chat
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::SENDTOCHATDATASOURCEBEHAVIOREXTENSIONS::T2129722199"] = "Apply standard chat data source options, when sending an assistant result to a chat"
+
+-- Keep the data sources of the assistant, when sending an assistant result to a chat
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::SENDTOCHATDATASOURCEBEHAVIOREXTENSIONS::T3241307505"] = "Keep the data sources of the assistant, when sending an assistant result to a chat"
 
 -- Always use dark theme
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::THEMESEXTENSIONS::T197192304"] = "Always use dark theme"

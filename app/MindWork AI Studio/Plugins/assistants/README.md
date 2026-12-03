@@ -204,7 +204,7 @@ ASSISTANT = {
 ## Data Sources in Form Assistants
 Every form assistant offers the data source selection of AI Studio next to the profile and tool selection, as long as the preview of the data sources is switched on. You do not add anything to `plugin.lua` for it.
 
-- All assistant plugins share one setting for the data sources they start with. Users change it in the selection for the runs to come; an organization presets or locks it through the keys `DataAssistantPlugins.*` of a configuration plugin, and may hide the selection. Without either, the data sources are switched on with what is preselected for new chats.
+- All assistant plugins start with the same data sources: those preselected for new chats, switched on. An organization presets or locks them through the keys `DataAssistantPlugins.*` of a configuration plugin, and may hide the selection. Users have no settings of their own for them; they change the data sources in the selection of the assistant, for its next runs.
 - Do not add a data source component of your own. A form assistant cannot name data sources or ERI servers in `plugin.lua`; `DataSourceIds` belongs to direct chat launchers only.
 - Do not connect to an ERI server, open network connections, or search data in Lua. AI Studio signs in, checks which provider may see which data source, searches, cites the sources, warns, and falls back as in the chat.
 - Your `SystemPrompt` may tell the model how to use passages from the data sources, but it must not promise that there are any: users may switch the data sources off, and a search may find nothing. The assistant has to work without them.

@@ -2155,8 +2155,8 @@ CONFIG["SETTINGS"] = {}
 --
 -- Without AllowUserOverride, users cannot change the setting, neither in the settings of the
 -- assistant nor in the assistant itself. With AllowUserOverride = true, your value applies until a
--- user makes a choice of their own in the settings of the assistant. Every setting you leave out
--- stays the user's to choose.
+-- user changes that option in the settings of the assistant; the options the user leaves alone keep
+-- following your values. Every setting you leave out stays the user's to choose.
 --
 -- Without any of these settings, AI Studio's own default applies. Data sources are switched on in
 -- the Document Analysis, Legal Check, Text Summarizer, E-Mail, Agenda, SWOT Analysis, My Tasks,
@@ -2164,7 +2164,8 @@ CONFIG["SETTINGS"] = {}
 -- Builder, the BeyondFacts Lab, and in assistant plugins; they are offered but switched off in the
 -- Job Posting, Coding, Translation, Grammar & Spelling, Rewrite, Synonyms, and Icon Finder
 -- assistants. Switched on, an assistant searches the data sources preselected for new chats. The
--- Bias of the Day, Log Viewer, Localization, and ERI Server assistants offer no data sources.
+-- Bias of the Day, Log Viewer, Localization, ERI Server, and Visual Briefing assistants offer no
+-- data sources.
 --
 -- The keys are named after the settings of each assistant:
 --   DataAgenda, DataAssistantBuilder, DataAssistantPlugins (all assistant plugins together),

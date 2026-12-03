@@ -20,7 +20,7 @@ public sealed class AssistantDataSourceFactoryDefaultsTests
         ToolComponents.EMAIL_ASSISTANT, ToolComponents.AGENDA_ASSISTANT, ToolComponents.SWOT_ANALYSIS_ASSISTANT,
         ToolComponents.MY_TASKS_ASSISTANT, ToolComponents.SLIDE_BUILDER_ASSISTANT, ToolComponents.PROMPT_OPTIMIZER_ASSISTANT,
         ToolComponents.DYNAMIC_ASSISTANT, ToolComponents.BATCH_PROCESSING_ASSISTANT, ToolComponents.BEYOND_FACTS_LAB_ASSISTANT,
-        ToolComponents.META_ASSISTANT, ToolComponents.MODEL_COMPARISON_ASSISTANT, ToolComponents.VISUAL_BRIEFING_ASSISTANT,
+        ToolComponents.META_ASSISTANT, ToolComponents.MODEL_COMPARISON_ASSISTANT,
     ];
 
     private static readonly ToolComponents[] SWITCHED_OFF =
@@ -33,7 +33,7 @@ public sealed class AssistantDataSourceFactoryDefaultsTests
     private static readonly ToolComponents[] NOT_SUPPORTED =
     [
         ToolComponents.BIAS_DAY_ASSISTANT, ToolComponents.LOG_VIEWER_ASSISTANT, ToolComponents.I18N_ASSISTANT,
-        ToolComponents.ERI_ASSISTANT,
+        ToolComponents.ERI_ASSISTANT, ToolComponents.VISUAL_BRIEFING_ASSISTANT,
     ];
 
     [Test]

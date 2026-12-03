@@ -126,6 +126,69 @@ public sealed class AssistantDataSourceDefaultsTests : ToolRegistryTestBase
         Assert.That(this.SettingsManager.GetAssistantDataSourceOptions(ASSISTANT).PreselectedDataSourceIds, Is.Empty, "The user chose to preselect nothing.");
     }
 
+    /// <summary>
+    /// Checks that changing one option in the settings leaves the other options to the defaults they followed.
+    /// </summary>
+    /// <remarks>
+    /// Storing the whole options would freeze the data sources at what new chats preselected when the user changed
+    /// something else, so a later change for new chats would no longer reach the assistant.
+    /// </remarks>
+    [Test]
+    public void ChangingOneOptionLeavesTheOthersToTheirDefaults()
+    {
+        var chat = this.SettingsManager.ConfigurationData.Chat;
+        chat.PreselectedDataSourceIds = [DATA_SOURCE_ID];
+
+        var options = this.SettingsManager.GetAssistantDataSourceOptions(ASSISTANT);
+        options.AutomaticValidation = true;
+        this.SettingsManager.SetAssistantDataSourceOptions(ASSISTANT, options);
+
+        chat.PreselectedDataSourceIds = [OTHER_DATA_SOURCE_ID];
+        var resolved = this.SettingsManager.GetAssistantDataSourceOptions(ASSISTANT);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(resolved.AutomaticValidation, Is.True, "The user changed this option.");
+            Assert.That(resolved.PreselectedDataSourceIds, Is.EqualTo(new[] { OTHER_DATA_SOURCE_ID }), "The user never changed the data sources, so they still follow those of new chats.");
+        }
+    }
+
+    /// <summary>
+    /// Checks that a locked value never becomes the user's own choice.
+    /// </summary>
+    [Test]
+    public async Task ALockedValueIsNotRecordedAsTheUsersChoice()
+    {
+        await ProcessAsync("PreselectedDataSourceIds", $"{{ \"{DATA_SOURCE_ID}\" }}", allowUserOverride: false);
+
+        var options = this.SettingsManager.GetAssistantDataSourceOptions(ASSISTANT);
+        options.AutomaticValidation = true;
+        this.SettingsManager.SetAssistantDataSourceOptions(ASSISTANT, options);
+
+        ManagedConfiguration.CleanupLeftOverManagedConfigurations([], new HashSet<Guid>());
+        var resolved = this.SettingsManager.GetAssistantDataSourceOptions(ASSISTANT);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(resolved.PreselectedDataSourceIds, Is.Empty, "Without the lock, the data sources follow those of new chats again, not the former lock.");
+            Assert.That(resolved.AutomaticValidation, Is.True, "The option the user changed stays.");
+        }
+    }
+
+    [Test]
+    public void ChangingAnOptionBackKeepsItAsTheUsersChoice()
+    {
+        var options = this.SettingsManager.GetAssistantDataSourceOptions(ASSISTANT);
+        options.DisableDataSources = true;
+        this.SettingsManager.SetAssistantDataSourceOptions(ASSISTANT, options);
+
+        options = this.SettingsManager.GetAssistantDataSourceOptions(ASSISTANT);
+        options.DisableDataSources = false;
+        this.SettingsManager.SetAssistantDataSourceOptions(ASSISTANT, options);
+
+        Assert.That(this.SettingsManager.ConfigurationData.AssistantDataSources.ChoicesByComponent[ASSISTANT.ToString()].DisableDataSources, Is.False, "The user chose this value, even though it equals the factory default.");
+    }
+
     [Test]
     public async Task ALockedPresetCanSwitchTheDataSourcesOff()
     {
