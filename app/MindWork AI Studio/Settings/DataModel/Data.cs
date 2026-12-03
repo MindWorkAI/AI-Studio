@@ -180,7 +180,7 @@ public sealed class Data
     
     public DataERI ERI { get; set; } = new();
     
-    public DataDocumentAnalysis DocumentAnalysis { get; set; } = new();
+    public DataDocumentAnalysis DocumentAnalysis { get; set; } = new(x => x.DocumentAnalysis);
 
     /// <summary>
     /// Gets the managed Batch Processing Assistant defaults.
@@ -249,6 +249,11 @@ public sealed class Data
     public DataBiasOfTheDay BiasOfTheDay { get; set; } = new(x => x.BiasOfTheDay);
     
     public DataI18N I18N { get; set; } = new(x => x.I18N);
+
+    /// <summary>
+    /// Gets the settings which all assistant plugins share.
+    /// </summary>
+    public DataAssistantPlugins AssistantPlugins { get; set; } = new(x => x.AssistantPlugins);
 
     public DataTools Tools { get; set; } = new(x => x.Tools);
 }

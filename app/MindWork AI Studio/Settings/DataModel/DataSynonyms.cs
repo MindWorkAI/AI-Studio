@@ -8,7 +8,7 @@ namespace AIStudio.Settings.DataModel;
 /// Stores the settings of the Synonyms assistant.
 /// </summary>
 /// <param name="configSelection">The managed-configuration selector.</param>
-public sealed class DataSynonyms(Expression<Func<Data, DataSynonyms>>? configSelection = null)
+public sealed class DataSynonyms(Expression<Func<Data, DataSynonyms>>? configSelection = null) : IAssistantDataSourceSettings
 {
     /// <summary>
     /// Initializes an unmanaged settings instance of the Synonyms assistant.
@@ -61,4 +61,22 @@ public sealed class DataSynonyms(Expression<Func<Data, DataSynonyms>>? configSel
     /// ToolSelectionFactoryDefaults; ToolRegistry.GetDefaultToolIds weighs all of them.
     /// </remarks>
     public HashSet<string> PreselectedToolIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedToolIds, []);
+
+    /// <inheritdoc />
+    public bool ShowDataSourceSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.ShowDataSourceSelection, true);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesDisabled { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesDisabled, true);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesAutomaticSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesAutomaticSelection, false);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesAutomaticValidation { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesAutomaticValidation, false);
+
+    /// <inheritdoc />
+    public DataSourceRetrievalMode PreselectedDataSourcesRetrievalMode { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesRetrievalMode, DataSourceRetrievalMode.SEMANTIC_SEARCH);
+
+    /// <inheritdoc />
+    public List<string> PreselectedDataSourceIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourceIds, []);
 }

@@ -79,16 +79,27 @@ public static class AssistantDataSourcePresets
     public static AssistantDataSourcePresetSet Get(Components component) => component switch
     {
         Components.AGENDA_ASSISTANT => Read(x => x.Agenda),
+        Components.META_ASSISTANT => Read(x => x.AssistantBuilder),
+        Components.DYNAMIC_ASSISTANT => Read(x => x.AssistantPlugins),
+        Components.BATCH_PROCESSING_ASSISTANT => Read(x => x.BatchProcessing),
+        Components.BEYOND_FACTS_LAB_ASSISTANT => Read(x => x.BeyondFactsLab),
+        Components.CODING_ASSISTANT => Read(x => x.Coding),
+        Components.DOCUMENT_ANALYSIS_ASSISTANT => Read(x => x.DocumentAnalysis),
         Components.EMAIL_ASSISTANT => Read(x => x.EMail),
         Components.GRAMMAR_SPELLING_ASSISTANT => Read(x => x.GrammarSpelling),
+        Components.ICON_FINDER_ASSISTANT => Read(x => x.IconFinder),
         Components.JOB_POSTING_ASSISTANT => Read(x => x.JobPostings),
         Components.LEGAL_CHECK_ASSISTANT => Read(x => x.LegalCheck),
+        Components.MODEL_COMPARISON_ASSISTANT => Read(x => x.ModelComparison),
         Components.MY_TASKS_ASSISTANT => Read(x => x.MyTasks),
         Components.PROMPT_OPTIMIZER_ASSISTANT => Read(x => x.PromptOptimizer),
         Components.REWRITE_ASSISTANT => Read(x => x.RewriteImprove),
+        Components.SLIDE_BUILDER_ASSISTANT => Read(x => x.SlideBuilder),
         Components.SWOT_ANALYSIS_ASSISTANT => Read(x => x.SWOTAnalysis),
+        Components.SYNONYMS_ASSISTANT => Read(x => x.Synonyms),
         Components.TEXT_SUMMARIZER_ASSISTANT => Read(x => x.TextSummarizer),
         Components.TRANSLATION_ASSISTANT => Read(x => x.Translation),
+        Components.VISUAL_BRIEFING_ASSISTANT => Read(x => x.VisualBriefing),
 
         _ => AssistantDataSourcePresetSet.NONE,
     };

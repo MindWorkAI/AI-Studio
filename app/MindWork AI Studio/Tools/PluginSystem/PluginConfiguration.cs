@@ -806,16 +806,27 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
 
         // Config: the data sources of each assistant which offers them?
         this.TryProcessAssistantDataSourceSettings(x => x.Agenda, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.AssistantBuilder, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.AssistantPlugins, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.BatchProcessing, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.BeyondFactsLab, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.Coding, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.DocumentAnalysis, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.EMail, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.GrammarSpelling, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.IconFinder, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.JobPostings, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.LegalCheck, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.ModelComparison, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.MyTasks, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.PromptOptimizer, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.RewriteImprove, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.SlideBuilder, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.SWOTAnalysis, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.Synonyms, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.TextSummarizer, settingsTable, dryRun);
         this.TryProcessAssistantDataSourceSettings(x => x.Translation, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.VisualBriefing, settingsTable, dryRun);
 
         // Config: transcription provider?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.UseTranscriptionProvider, Guid.Empty, this.Id, settingsTable, dryRun);
