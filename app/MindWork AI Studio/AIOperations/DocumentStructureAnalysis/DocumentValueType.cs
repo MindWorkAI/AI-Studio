@@ -39,4 +39,14 @@ public enum DocumentValueType
     /// The content to export itself, e.g., the text of a letter in a bookmark around its paragraphs.
     /// </summary>
     CONTENT,
+
+    /// <summary>
+    /// A time of day, e.g., when a meeting starts.
+    /// </summary>
+    TIME,
+
+    /// <summary>
+    /// Entries such as names, one per line: within a sentence separated by commas, alone in their paragraph one per line.
+    /// </summary>
+    LIST,
 }

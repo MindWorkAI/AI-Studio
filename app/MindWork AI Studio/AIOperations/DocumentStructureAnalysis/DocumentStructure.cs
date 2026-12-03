@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AIStudio.AIOperations.DocumentStructureAnalysis;
 
 /// <summary>
@@ -28,4 +30,23 @@ public sealed record DocumentStructure
     /// The parts of the body which take the content to export.
     /// </summary>
     public List<DocumentRegion> Regions { get; set; } = [];
+
+    /// <summary>
+    /// The placeholders of AI Studio which a prepared template holds, outside the rows which repeat; empty for any other template.
+    /// </summary>
+    public List<DocumentPlaceholder> Placeholders { get; set; } = [];
+
+    /// <summary>
+    /// The rows of tables of a prepared template which repeat for each entry; empty for any other template.
+    /// </summary>
+    public List<DocumentCollection> Collections { get; set; } = [];
+
+    /// <summary>
+    /// Whether the template is prepared with placeholders of AI Studio, so that no model had to analyze it.
+    /// </summary>
+    /// <remarks>
+    /// The slots of a prepared template are all fixed text, and it has no regions: only its placeholders take what an export brings.
+    /// </remarks>
+    [JsonIgnore]
+    public bool IsPrepared => this.Placeholders.Count > 0 || this.Collections.Count > 0;
 }

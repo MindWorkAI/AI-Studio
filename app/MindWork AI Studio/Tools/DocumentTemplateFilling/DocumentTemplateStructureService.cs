@@ -11,10 +11,11 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 /// Finds out what the places and parts of a Word template mean, once per template file.
 /// </summary>
 /// <remarks>
-/// The service reads the outline of the template, filters its texts for prompt injections, and takes the stored
-/// analysis of the file when it still fits. Otherwise the AI task analyzes the outline, and the service keeps
-/// the result, see DocumentTemplateAnalysisStore. It keeps nothing of a call itself, so one instance serves
-/// every export at once.
+/// The service reads the outline of the template. A template prepared with placeholders of AI Studio needs no
+/// analysis: its placeholders tell what its places mean, see PlaceholderStructure. For any other template, the service
+/// filters the texts of the outline for prompt injections and takes the stored analysis of the file when it still
+/// fits. Otherwise the AI task analyzes the outline, and the service keeps the result, see
+/// DocumentTemplateAnalysisStore. It keeps nothing of a call itself, so one instance serves every export at once.
 /// </remarks>
 public sealed class DocumentTemplateStructureService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, DocumentStructureAnalysisOperation operation, PromptInjectionGuardService guardService, ILogger<DocumentTemplateStructureService> logger)
 {
@@ -60,6 +61,21 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
         }
 
         var fingerprints = reading.Map.Fingerprints;
+        var placeholders = PlaceholderStructure.Of(reading.Outline);
+        if (placeholders.Issues.Count > 0)
+            logger.LogWarning("The document template '{TemplatePath}' holds {Count} placeholders which AI Studio cannot fill: {Issues}", templatePath, placeholders.Issues.Count, string.Join(", ", placeholders.Issues.Select(issue => $"{issue.Name} ({issue.Kind})")));
+
+        // A prepared template needs no model to tell what its places mean, and none of its texts reaches a model, so its
+        // outline needs no filter, and there is nothing to store:
+        if (placeholders.Structure is { } prepared)
+            return new(reading.Outline, new DocumentTemplateAnalysis
+            {
+                Version = WordTemplateOutline.VERSION,
+                LastUsed = DateTimeOffset.UtcNow,
+                Fingerprints = fingerprints.ToDictionary(StringComparer.Ordinal),
+                Structure = prepared,
+            }, DocumentTemplateAnalysisIssue.NONE);
+
         var outline = await this.FilterAsync(reading.Outline, templatePath, promptInjectionScope);
         var dataDirectory = SettingsManager.DataDirectory;
         if (!string.IsNullOrWhiteSpace(dataDirectory) && await DocumentTemplateAnalysisStore.TryLoadAsync(dataDirectory, fileHash, fingerprints, DateTimeOffset.UtcNow, logger, token) is { } stored)
