@@ -1,3 +1,5 @@
+using AIStudio.Tools.TemplatePlaceholders;
+
 namespace AIStudio.Tools.PowerPoint;
 
 /// <summary>
@@ -56,6 +58,17 @@ internal sealed partial class PresentationTemplate
     /// The slides the template carries, in the order of the file; empty for a template without slides.
     /// </summary>
     public IReadOnlyList<TemplateSlide> Slides { get; }
+
+    /// <summary>
+    /// The placeholders of AI Studio which the slides of the template show, e.g., <c>{{project.name}}</c> in a text box
+    /// of its slide master, see PresentationPlaceholders; empty for a template without any.
+    /// </summary>
+    public IReadOnlyList<PresentationPlaceholder> Placeholders { get; private init; } = [];
+
+    /// <summary>
+    /// The placeholders of AI Studio in the template which AI Studio cannot fill, and why, e.g., a name with a typing error.
+    /// </summary>
+    public IReadOnlyList<PlaceholderIssue> PlaceholderIssues { get; private init; } = [];
 
     /// <summary>
     /// Finds a family by the ID the model used for it.
