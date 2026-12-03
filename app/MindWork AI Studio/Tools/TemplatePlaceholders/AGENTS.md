@@ -6,9 +6,12 @@ root and to `app/AGENTS.md`, which apply here as well.
 
 ## What the placeholders are for
 
-A template which holds at least one placeholder of the catalog is prepared for AI Studio: nothing has to guess what its
-places mean, so the AI task which analyzes the structure of a template skips it, and the AI task which fills it learns
-the meaning of each place from the catalog. The placeholders work in every format which takes templates, Word and
+A template which holds placeholders of the catalog tells what these places mean, so nothing has to guess about them,
+and the AI task which fills it learns the meaning of each one from the catalog. When they also tell where the content
+goes, through a placeholder of the content such as `{{content}}` or the fields of a row which repeats, the template is
+prepared for AI Studio, and the AI task which analyzes the structure of a Word template skips it. When they take only
+values, e.g., a date and a name, the analysis still finds out what the rest of the template means, e.g., its sample
+text, while the placeholders stay fixed. The placeholders work in every format which takes templates, Word and
 PowerPoint today, and LibreOffice, LaTeX, or Typst later. Templates without placeholders still go through the analysis.
 
 `PlaceholderCatalog` lists them, `PlaceholderMarkers` finds them in a text, and each format reads and writes them in

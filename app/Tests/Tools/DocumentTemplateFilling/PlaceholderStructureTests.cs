@@ -179,12 +179,105 @@ public sealed class PlaceholderStructureTests
     }
 
     [Test]
-    public async Task APreparedTemplateNeedsNoModelToBeAnalyzed()
+    public void ThePlaceholdersTellWhetherATemplateNeedsTheAnalysis()
+    {
+        var withContent = PlaceholderStructure.Of(Read());
+        var withRowsOnly = PlaceholderStructure.Of(Read(changeBody: RemoveTheContent));
+        var withValuesOnly = PlaceholderStructure.Of(Read(new TestWordFormTemplateOptions(), body => body.InsertAt(Paragraph("Date: {{date}}"), 0)));
+        var withoutPlaceholders = PlaceholderStructure.Of(Read(new TestWordFormTemplateOptions()));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(withContent.PlacesTheContent, Is.True);
+            Assert.That(withRowsOnly.PlacesTheContent, Is.True, "The entries of the rows are the content, e.g., the items of an invoice.");
+            Assert.That(withValuesOnly.PlacesTheContent, Is.False, "The rest of the template still needs the analysis.");
+            Assert.That(withValuesOnly.Structure!.Placeholders.Single().Name, Is.EqualTo("date"), "The check of the template still shows the placeholders.");
+            Assert.That(withoutPlaceholders.Structure, Is.Null);
+            Assert.That(withoutPlaceholders.PlacesTheContent, Is.False);
+        }
+    }
+
+    [Test]
+    public void TheAnalysisOfAPartlyPreparedTemplateReadsNoSlotOfAPlaceholder()
+    {
+        var outline = Read();
+        var forAnalysis = PlaceholderStructure.ForAnalysis(outline, PlaceholderStructure.Of(outline).Structure!);
+        var blockOfTheDate = outline.Slots.First(slot => slot.Name == "meeting.date").Block;
+        var table = outline.Blocks.Single(block => block.Kind is WordBlockKind.TABLE);
+        var blockOfTheTypo = outline.Slots.Single(slot => slot.Name == "meeting.dat").Block;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(forAnalysis.Slots.Select(slot => slot.Kind), Has.None.EqualTo(WordSlotKind.PLACEHOLDER), "AI Studio fills the valid placeholders by their names, and the others stay as text.");
+            Assert.That(forAnalysis.Slots, Has.Count.EqualTo(outline.Slots.Count(slot => slot.Kind is not WordSlotKind.PLACEHOLDER)));
+            Assert.That(BlockOf(forAnalysis, blockOfTheDate).Placeholders, Is.EqualTo(new[] { "meeting.date", "meeting.start", "meeting.end" }));
+            Assert.That(BlockOf(forAnalysis, table.Id).Placeholders, Is.EqualTo(new[] { "agendaItem.title", "agendaItem.content", "agendaItem.actions", "meeting.nextDate" }), "The placeholders of the cells count for their table.");
+            Assert.That(BlockOf(forAnalysis, blockOfTheTypo).Placeholders, Is.Null, "A name the catalog does not know is text.");
+            Assert.That(WordTemplateOutlineJson.Write(forAnalysis), Does.Contain("\"placeholders\":[\"meeting.date\",\"meeting.start\",\"meeting.end\"]"));
+            Assert.That(outline.Slots.Select(slot => slot.Kind), Has.Some.EqualTo(WordSlotKind.PLACEHOLDER), "The AI task which fills the template needs the whole outline.");
+            Assert.That(outline.Blocks.Select(block => block.Placeholders), Has.All.Null);
+            Assert.That(WordTemplateOutlineJson.Write(outline), Does.Not.Contain("\"placeholders\""));
+        }
+    }
+
+    [Test]
+    public void ThePlaceholdersJoinWhatTheAnalysisFoundOut()
+    {
+        var outline = Read(new TestWordFormTemplateOptions(Bookmarks: true), body => body.InsertAt(Paragraph("Date: {{date}}"), 0));
+        var placeholders = PlaceholderStructure.Of(outline).Structure!;
+        var forAnalysis = PlaceholderStructure.ForAnalysis(outline, placeholders);
+        var analysis = AnalysisOf(forAnalysis, outline.Blocks[^2].Id);
+
+        var structure = PlaceholderStructure.Merge(analysis, placeholders, outline);
+        var date = placeholders.Placeholders.Single().SlotIds.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(structure.Slots.Select(slot => slot.Id), Is.EqualTo(outline.Slots.Select(slot => slot.Id)));
+            Assert.That(structure.Slots.Single(slot => slot.Id == date).Role, Is.EqualTo(DocumentSlotRole.FIXED), "The placeholder takes its value by its name.");
+            Assert.That(structure.Slots.Single(slot => slot.Id == SlotNamed(outline, RECIPIENT_BOOKMARK).Id).Role, Is.EqualTo(DocumentSlotRole.VALUE));
+            Assert.That(structure.Regions, Is.EqualTo(analysis.Regions));
+            Assert.That(structure.Placeholders.Select(placeholder => placeholder.Name), Is.EqualTo(new[] { "date" }));
+            Assert.That(structure.DocumentKind, Is.EqualTo("letter"), "The analysis knows the kind better than the prefixes of the placeholders.");
+            Assert.That(structure.Language, Is.EqualTo("de-DE"));
+        }
+    }
+
+    [Test]
+    public void AStoredAnalysisFitsWhileNoRegionOrValueTakesAPlaceholder()
+    {
+        var outline = Read(new TestWordFormTemplateOptions(Bookmarks: true), body => body.InsertAt(Paragraph("Date: {{date}}"), 0));
+        var placeholders = PlaceholderStructure.Of(outline).Structure!;
+        var forAnalysis = PlaceholderStructure.ForAnalysis(outline, placeholders);
+        var date = SlotNamed(outline, "date");
+
+        // An analysis of the whole outline, made before the catalog knew the name, may fill the placeholder as a value:
+        var olderAnalysis = AnalysisOf(forAnalysis, outline.Blocks[^2].Id);
+        olderAnalysis.Slots.Add(new DocumentSlotMeaning { Id = date.Id, Role = DocumentSlotRole.VALUE, ValueType = DocumentValueType.DATE });
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PlaceholderStructure.Fits(AnalysisOf(forAnalysis, outline.Blocks[^2].Id), forAnalysis), Is.True);
+            Assert.That(PlaceholderStructure.Fits(AnalysisOf(forAnalysis, date.Block!), forAnalysis), Is.False, "The region would replace the placeholder.");
+            Assert.That(PlaceholderStructure.Fits(olderAnalysis, forAnalysis), Is.False);
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task APreparedTemplateNeedsNoModelToBeAnalyzed(bool withContent)
     {
         var templatePath = Path.Join(this.testFolder, "Minutes ä ß € é ø ş ł ж 日本 한.docx");
         await using (var stream = Create(new TestWordFormTemplateOptions(Placeholders: true)))
-        await using (var file = File.Create(templatePath))
+        {
+            if (!withContent)
+            {
+                // The rows of a collection alone tell where the content goes:
+                using (var document = WordprocessingDocument.Open(stream, true))
+                    RemoveTheContent(document.MainDocumentPart!.Document!.Body!);
+
+                stream.Position = 0;
+            }
+
+            await using var file = File.Create(templatePath);
             await stream.CopyToAsync(file);
+        }
 
         // Neither a provider resolver nor the AI task nor the filter exists, so any call of them would fail:
         var service = new DocumentTemplateStructureService(new SettingsManager(NullLogger<SettingsManager>.Instance, null!), null!, null!, null!, NullLogger<DocumentTemplateStructureService>.Instance);
@@ -199,6 +292,23 @@ public sealed class PlaceholderStructureTests
     }
 
     private static string Description(string name) => PlaceholderCatalog.TryFind(name, out var placeholder) ? placeholder.Description : string.Empty;
+
+    private static void RemoveTheContent(W.Body body) => body.Elements<W.Paragraph>().Single(paragraph => paragraph.InnerText == " {{content}} ").Remove();
+
+    private static WordOutlineBlock BlockOf(WordTemplateOutline outline, string? id) => outline.Blocks.Single(block => block.Id == id);
+
+    private static WordOutlineSlot SlotNamed(WordTemplateOutline outline, string name) => outline.Slots.Single(slot => slot.Name == name);
+
+    /// <summary>
+    /// Returns what an analysis of a partly prepared letter could find: its recipient as a value, and a region of one block.
+    /// </summary>
+    private static DocumentStructure AnalysisOf(WordTemplateOutline forAnalysis, string regionBlock) => new()
+    {
+        DocumentKind = "letter",
+        Language = "de-DE",
+        Slots = forAnalysis.Slots.Select(slot => new DocumentSlotMeaning { Id = slot.Id, Role = slot.Name == RECIPIENT_BOOKMARK ? DocumentSlotRole.VALUE : DocumentSlotRole.FIXED, ValueType = DocumentValueType.TEXT }).ToList(),
+        Regions = [new DocumentRegion { Id = "R1", FirstBlock = regionBlock, LastBlock = regionBlock, Kind = DocumentRegionKind.FLOW, Meaning = "text of the letter" }],
+    };
 
     private static W.TableRow AgendaRowOf(W.Body body) => body.Elements<W.Table>().Single(table => table.InnerText.Contains("agendaItem")).Elements<W.TableRow>().ElementAt(1);
 

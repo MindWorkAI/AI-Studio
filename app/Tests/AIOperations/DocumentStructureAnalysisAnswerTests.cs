@@ -222,6 +222,21 @@ public sealed class DocumentStructureAnalysisAnswerTests
     }
 
     [Test]
+    public void ARegionLeavesTheBlocksWithPlaceholdersOfAPartlyPreparedTemplate()
+    {
+        // The analysis of a partly prepared template reads which blocks hold placeholders of AI Studio:
+        var outline = OUTLINE with { Blocks = OUTLINE.Blocks.Select(block => block.Id == "B3" ? block with { Placeholders = ["meeting.date"] } : block).ToList() };
+        var acrossThePlaceholder = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [], "regions": [{"first_block": "B3", "last_block": "B5", "kind": "FLOW", "meaning": "sample text"}]}""", outline);
+        var afterThePlaceholder = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [], "regions": [{"first_block": "B5", "last_block": "B5", "kind": "FLOW", "meaning": "sample text"}]}""", outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(acrossThePlaceholder.IsAnswered, Is.False, "AI Studio fills the placeholders of the block itself.");
+            Assert.That(acrossThePlaceholder.Reason, Does.Contain("B3"));
+            Assert.That(afterThePlaceholder.IsAnswered, Is.True, afterThePlaceholder.Reason);
+        }
+    }
+
+    [Test]
     public void AFixedSlotMayLieInARegion()
     {
         var result = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [{"id": "S3", "role": "FIXED", "meaning": "x", "value_type": "CHECKBOX"}], "regions": [{"first_block": "B3", "last_block": "B5", "kind": "FLOW", "meaning": "sample text"}]}""", OUTLINE);

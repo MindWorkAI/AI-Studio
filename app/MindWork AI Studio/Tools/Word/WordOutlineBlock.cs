@@ -39,6 +39,16 @@ public sealed record WordOutlineBlock
     public WordOutlineTable? Table { get; set; }
 
     /// <summary>
+    /// The names of the placeholders of AI Studio which the block holds, also in its cells, e.g., "meeting.date"; null
+    /// for a block without one, and in every outline but the one which the analysis of a partly prepared template
+    /// reads, see PlaceholderStructure.ForAnalysis.
+    /// </summary>
+    /// <remarks>
+    /// The names come from the catalog, never from the template. AI Studio fills such a block itself, so no region may take it.
+    /// </remarks>
+    public List<string>? Placeholders { get; set; }
+
+    /// <summary>
     /// The number of the section which holds the block, starting with 1.
     /// </summary>
     public int Section { get; set; }

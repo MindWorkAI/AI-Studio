@@ -46,7 +46,8 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
           section, breaks a page or a column, or lies on the first page. A block without a preview continues a run
           of blocks of the same style. A table shows its "table" instead of a preview: the widths of its columns, the
           labels above them, its first "rows" as the texts of their cells, how many rows it has ("row_count"), and how
-          many rows at its top Word repeats on every page ("header_rows").
+          many rows at its top Word repeats on every page ("header_rows"). A block may name the "placeholders" it
+          holds, see below.
         - "sections": the sections of the body with their first and last block, the widths of their columns, and
           the labels above the columns.
 
@@ -78,6 +79,11 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
         For aligned columns of either kind, "columns" also says whether a column takes the text of an entry or only
         short additions to it, as the labels above the columns and the samples show, e.g., "text of the item" and
         "only tasks which follow from the item".
+
+        The author may have prepared some places with placeholders of AI Studio, e.g., {{meeting.date}}. A block which
+        names its "placeholders" is a fixed part of the template, which AI Studio fills itself by the names of its
+        placeholders: it belongs to no region, and the text beside a placeholder in it labels the placeholder rather
+        than being sample text. The placeholders are no slots of the outline.
 
         Finally, give the kind of document, e.g., "letter", "report", or "minutes", and its language as a tag such
         as "de-DE".
@@ -203,7 +209,8 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
     /// Aligned columns are either the columns of a section or a single table which takes the content row by row. Such
     /// a table needs one column per column of its grid, keeps at least the rows Word repeats at its top, and needs a
     /// row below them which merges no cells, the pattern of the entries. Its cells belong to the region and count as
-    /// fixed text, whatever the model said about them; any other place in the table still keeps the region away.
+    /// fixed text, whatever the model said about them; any other place in the table still keeps the region away. So does
+    /// a block with placeholders of AI Studio, which AI Studio fills itself.
     /// </remarks>
     /// <param name="answer">The whole answer of the model.</param>
     /// <param name="outline">The outline the model analyzed.</param>
@@ -287,6 +294,10 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
             var valueSlot = slots.FirstOrDefault(meaning => meaning.Role is DocumentSlotRole.VALUE && outlineSlots[meaning.Id].Block is { } block && blockIndexes.TryGetValue(block, out var index) && index >= first && index <= last);
             if (valueSlot is not null)
                 return DocumentStructureAnalysisResult.NotAnswered($"The AI named a region from {firstId} to {lastId}, which holds the value of the slot {valueSlot.Id}.");
+
+            var preparedBlock = outline.Blocks.Skip(first).Take(last - first + 1).FirstOrDefault(block => block.Placeholders is { Count: > 0 });
+            if (preparedBlock is not null)
+                return DocumentStructureAnalysisResult.NotAnswered($"The AI named a region from {firstId} to {lastId}, which holds the placeholders of the block {preparedBlock.Id}.");
 
             regions.Add(new IndexedRegion(first, last, new DocumentRegion { FirstBlock = firstId, LastBlock = lastId, Kind = kind, Meaning = Shorten(regionAnswer.Meaning), Columns = columns, HeaderRows = headerRows }));
         }

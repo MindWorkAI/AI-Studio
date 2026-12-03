@@ -32,6 +32,16 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
     public bool IsPrepared => this.Placeholders.Count > 0 || this.Rows.Count > 0;
 
     /// <summary>
+    /// Whether the placeholders tell where the content goes: a placeholder which takes blocks of the content, or the
+    /// fields of a row which repeats, whose entries are the content, e.g., the items of an invoice.
+    /// </summary>
+    /// <remarks>
+    /// Otherwise, the placeholders of a template take only values, e.g., a date or a name, and the rest of the template,
+    /// e.g., its sample text, still needs the analysis, see PlaceholderStructure.ForAnalysis.
+    /// </remarks>
+    public bool PlacesTheContent => this.Rows.Count > 0 || this.Placeholders.Any(group => group.Placeholder.Kind is TemplatePlaceholderKind.CONTENT);
+
+    /// <summary>
     /// Reads where the placeholders of a template can take what an export brings.
     /// </summary>
     /// <param name="outline">The outline of the template, see WordTemplateOutlineReader.</param>

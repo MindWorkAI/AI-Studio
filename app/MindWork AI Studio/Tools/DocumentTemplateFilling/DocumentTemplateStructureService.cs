@@ -11,11 +11,13 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 /// Finds out what the places and parts of a Word template mean, once per template file.
 /// </summary>
 /// <remarks>
-/// The service reads the outline of the template. A template prepared with placeholders of AI Studio needs no
-/// analysis: its placeholders tell what its places mean, see PlaceholderStructure. For any other template, the service
-/// filters the texts of the outline for prompt injections and takes the stored analysis of the file when it still
-/// fits. Otherwise the AI task analyzes the outline, and the service keeps the result, see
-/// DocumentTemplateAnalysisStore. It keeps nothing of a call itself, so one instance serves every export at once.
+/// The service reads the outline of the template. A template prepared with placeholders of AI Studio which tell where
+/// the content goes needs no analysis: its placeholders tell what its places mean, see PlaceholderStructure. For any
+/// other template, the service filters the texts of the outline for prompt injections and takes the stored analysis of
+/// the file when it still fits. Otherwise the AI task analyzes the outline, and the service keeps the result, see
+/// DocumentTemplateAnalysisStore. A template whose placeholders take only values is analyzed for the rest, and its
+/// placeholders join the result of the analysis, stored or new. The service keeps nothing of a call itself, so one
+/// instance serves every export at once.
 /// </remarks>
 public sealed class DocumentTemplateStructureService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, DocumentStructureAnalysisOperation operation, PromptInjectionGuardService guardService, ILogger<DocumentTemplateStructureService> logger)
 {
@@ -67,7 +69,7 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
 
         // A prepared template needs no model to tell what its places mean, and none of its texts reaches a model, so its
         // outline needs no filter, and there is nothing to store:
-        if (placeholders.Structure is { } prepared)
+        if (placeholders is { Structure: { } prepared, PlacesTheContent: true })
             return new(reading.Outline, new DocumentTemplateAnalysis
             {
                 Version = WordTemplateOutline.VERSION,
@@ -76,12 +78,23 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
                 Structure = prepared,
             }, DocumentTemplateAnalysisIssue.NONE);
 
+        // The analysis of a partly prepared template finds out what the rest of it means, and the store keeps only that,
+        // since its placeholders come fresh from the template with every export:
         var outline = await this.FilterAsync(reading.Outline, templatePath, promptInjectionScope);
+        var forAnalysis = placeholders.Structure is { } partly ? PlaceholderStructure.ForAnalysis(outline, partly) : outline;
         var dataDirectory = SettingsManager.DataDirectory;
         if (!string.IsNullOrWhiteSpace(dataDirectory) && await DocumentTemplateAnalysisStore.TryLoadAsync(dataDirectory, fileHash, fingerprints, DateTimeOffset.UtcNow, logger, token) is { } stored)
-            return new(outline, stored, DocumentTemplateAnalysisIssue.NONE);
+        {
+            if (placeholders.Structure is null)
+                return new(outline, stored, DocumentTemplateAnalysisIssue.NONE);
 
-        var request = new DocumentStructureAnalysisRequest(outline, ConfidenceLevel.NONE);
+            if (PlaceholderStructure.Fits(stored.Structure, forAnalysis))
+                return new(outline, stored with { Structure = PlaceholderStructure.Merge(stored.Structure, placeholders.Structure, outline) }, DocumentTemplateAnalysisIssue.NONE);
+
+            logger.LogInformation("The stored analysis of the document template '{TemplatePath}' no longer fits its placeholders, so the AI analyzes it again.", templatePath);
+        }
+
+        var request = new DocumentStructureAnalysisRequest(forAnalysis, ConfidenceLevel.NONE);
         var choice = providerResolver.Resolve(operation, request, DocumentStructureAnalysisOperation.GetProviderSettings(settingsManager), GetProviderOptions(sourceProviderId, settingsManager));
         if (!choice.HasProvider)
             return DocumentTemplateAnalysisResult.Failed(DocumentTemplateAnalysisIssue.NO_PROVIDER, outline);
@@ -106,7 +119,9 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
             await DocumentTemplateAnalysisStore.RemoveUnusedAsync(dataDirectory, now, logger, token);
         }
 
-        return new(outline, analysis, DocumentTemplateAnalysisIssue.NONE);
+        return placeholders.Structure is { } ofTemplate
+            ? new(outline, analysis with { Structure = PlaceholderStructure.Merge(analysis.Structure, ofTemplate, outline) }, DocumentTemplateAnalysisIssue.NONE)
+            : new(outline, analysis, DocumentTemplateAnalysisIssue.NONE);
     }
 
     /// <summary>

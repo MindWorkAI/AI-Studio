@@ -226,10 +226,19 @@ row.
 
 Rules which are easy to break:
 
-- **A prepared template needs no analysis.** A template with placeholders of AI Studio, e.g., `{{meeting.date}}`,
-  gets its structure from them, without a model (`PlaceholderStructure` in `Tools/DocumentTemplateFilling/`): they take
-  what an export brings, and every other slot stays as it is, also a form field. No text of such a template reaches a
-  model, only the names and the descriptions of the catalog. A value goes into every place of its placeholder, e.g., the
+- **A prepared template needs no analysis.** A template whose placeholders of AI Studio tell where the content goes,
+  through a placeholder of the content, e.g., `{{content}}`, or the fields of a row which repeats, gets its structure
+  from them, without a model (`PlaceholderStructure` in `Tools/DocumentTemplateFilling/`): they take what an export
+  brings, and every other slot stays as it is, also a form field. No text of such a template reaches a model, only the
+  names and the descriptions of the catalog.
+- **A partly prepared template is analyzed for the rest.** When its placeholders take only values, e.g.,
+  `{{meeting.date}}`, the analysis still finds out which sample text the content replaces. It reads the outline
+  without the slots of the placeholders, with the names of the placeholders each block holds
+  (`PlaceholderStructure.ForAnalysis`), and may put no region over such a block. The placeholders join what it found
+  (`PlaceholderStructure.Merge`); the store keeps only the analysis, which counts only while it still fits the
+  placeholders (`PlaceholderStructure.Fits`), since a newer catalog may know a name the template already holds. Its
+  texts pass the prompt injection filter, as those of any template the AI analyzes.
+- **Placeholders take their values by name.** A value goes into every place of its placeholder, e.g., the
   date of a meeting in the text and in a header. A placeholder alone in its paragraph takes blocks of the content, also
   in a text box of the body, or becomes a table of contents (`WordTableOfContents`), never in a text box; any other
   takes its value with the look of the run where it starts. The placeholders of a paragraph change from the last to the
