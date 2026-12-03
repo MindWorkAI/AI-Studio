@@ -8,7 +8,7 @@ namespace AIStudio.Settings.DataModel;
 /// Stores the default options for the Prompt Optimizer.
 /// </summary>
 /// <param name="configSelection">The managed-configuration selector.</param>
-public sealed class DataPromptOptimizer(Expression<Func<Data, DataPromptOptimizer>>? configSelection = null)
+public sealed class DataPromptOptimizer(Expression<Func<Data, DataPromptOptimizer>>? configSelection = null) : IAssistantDataSourceSettings
 {
     /// <summary>
     /// Initializes an unmanaged Prompt Optimizer settings instance.
@@ -56,4 +56,22 @@ public sealed class DataPromptOptimizer(Expression<Func<Data, DataPromptOptimize
     /// Preselect a provider?
     /// </summary>
     public string PreselectedProvider { get; set; } = ManagedConfiguration.Register(configSelection, value => value.PreselectedProvider, string.Empty);
+
+    /// <inheritdoc />
+    public bool ShowDataSourceSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.ShowDataSourceSelection, true);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesDisabled { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesDisabled, true);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesAutomaticSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesAutomaticSelection, false);
+
+    /// <inheritdoc />
+    public bool PreselectedDataSourcesAutomaticValidation { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesAutomaticValidation, false);
+
+    /// <inheritdoc />
+    public DataSourceRetrievalMode PreselectedDataSourcesRetrievalMode { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourcesRetrievalMode, DataSourceRetrievalMode.SEMANTIC_SEARCH);
+
+    /// <inheritdoc />
+    public List<string> PreselectedDataSourceIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedDataSourceIds, []);
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 
 using AIStudio.Provider;
 using AIStudio.Settings;
@@ -803,6 +804,19 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.ShowToolSelection, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.Translation, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
 
+        // Config: the data sources of each assistant which offers them?
+        this.TryProcessAssistantDataSourceSettings(x => x.Agenda, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.EMail, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.GrammarSpelling, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.JobPostings, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.LegalCheck, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.MyTasks, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.PromptOptimizer, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.RewriteImprove, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.SWOTAnalysis, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.TextSummarizer, settingsTable, dryRun);
+        this.TryProcessAssistantDataSourceSettings(x => x.Translation, settingsTable, dryRun);
+
         // Config: transcription provider?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.UseTranscriptionProvider, Guid.Empty, this.Id, settingsTable, dryRun);
 
@@ -811,6 +825,27 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
 
         message = string.Empty;
         return true;
+    }
+
+    /// <summary>
+    /// Processes the data source settings of one assistant, e.g., <c>DataLegalCheck.PreselectedDataSourceIds</c>.
+    /// </summary>
+    /// <remarks>
+    /// Every assistant which offers data sources has the same settings, see IAssistantDataSourceSettings, and the
+    /// name of its data class keeps them apart in the plugin. AssistantDataSourcePresets reads what this applied.
+    /// </remarks>
+    /// <param name="configSelection">The data class of the assistant.</param>
+    /// <param name="settingsTable">The settings of this plugin.</param>
+    /// <param name="dryRun">When true, the settings are only read, not applied.</param>
+    /// <typeparam name="TClass">The type of the data class.</typeparam>
+    private void TryProcessAssistantDataSourceSettings<TClass>(Expression<Func<Data, TClass>> configSelection, LuaTable settingsTable, bool dryRun) where TClass : IAssistantDataSourceSettings
+    {
+        ManagedConfiguration.TryProcessConfiguration(configSelection, x => x.ShowDataSourceSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(configSelection, x => x.PreselectedDataSourcesDisabled, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(configSelection, x => x.PreselectedDataSourcesAutomaticSelection, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(configSelection, x => x.PreselectedDataSourcesAutomaticValidation, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(configSelection, x => x.PreselectedDataSourcesRetrievalMode, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(configSelection, x => x.PreselectedDataSourceIds, this.Id, settingsTable, dryRun);
     }
 
     /// <summary>
