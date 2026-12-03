@@ -27,9 +27,9 @@ namespace AIStudio.Tools.Word;
 internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placeholders, List<WordPlaceholderRow> Rows, List<PlaceholderIssue> Issues, HashSet<string> SlotsInTextBoxes)
 {
     /// <summary>
-    /// Whether the template is prepared with placeholders AI Studio can fill.
+    /// Whether the template holds placeholders AI Studio can fill.
     /// </summary>
-    public bool IsPrepared => this.Placeholders.Count > 0 || this.Rows.Count > 0;
+    public bool HoldsPlaceholders => this.Placeholders.Count > 0 || this.Rows.Count > 0;
 
     /// <summary>
     /// Whether the placeholders tell where the content goes: a placeholder which takes blocks of the content, or the

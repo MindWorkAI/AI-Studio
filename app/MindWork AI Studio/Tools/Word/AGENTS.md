@@ -237,7 +237,8 @@ Rules which are easy to break:
   (`PlaceholderStructure.ForAnalysis`), and may put no region over such a block. The placeholders join what it found
   (`PlaceholderStructure.Merge`); the store keeps only the analysis, which counts only while it still fits the
   placeholders (`PlaceholderStructure.Fits`), since a newer catalog may know a name the template already holds. Its
-  texts pass the prompt injection filter, as those of any template the AI analyzes.
+  texts pass the prompt injection filter, as those of any template the AI analyzes. The AI task which fills it gets
+  the placeholders by their names and the slots of the analysis by their IDs, in one prompt, and answers both at once.
 - **Placeholders take their values by name.** A value goes into every place of its placeholder, e.g., the
   date of a meeting in the text and in a header. A placeholder alone in its paragraph takes blocks of the content, also
   in a text box of the body, or becomes a table of contents (`WordTableOfContents`), never in a text box; any other

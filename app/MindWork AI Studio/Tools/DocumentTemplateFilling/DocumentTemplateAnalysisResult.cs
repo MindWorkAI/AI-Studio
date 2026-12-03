@@ -5,7 +5,7 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 /// <summary>
 /// What an export learns about a Word template before it fills it.
 /// </summary>
-/// <param name="Outline">The outline of the template, with its texts filtered for prompt injections, unless the template is prepared with placeholders, whose texts reach no model; null when the template cannot be read.</param>
+/// <param name="Outline">The outline of the template, with its texts filtered for prompt injections, unless its placeholders of AI Studio tell where the content goes, so that none of its texts reaches a model; null when the template cannot be read.</param>
 /// <param name="Analysis">What the places and parts of the template mean; null when the template could not be analyzed.</param>
 /// <param name="Issue">Why the template could not be analyzed; NONE when it is.</param>
 public sealed record DocumentTemplateAnalysisResult(WordTemplateOutline? Outline, DocumentTemplateAnalysis? Analysis, DocumentTemplateAnalysisIssue Issue)

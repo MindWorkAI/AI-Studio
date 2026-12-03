@@ -1,7 +1,7 @@
 namespace AIStudio.AIOperations.DocumentStructureAnalysis;
 
 /// <summary>
-/// A placeholder of AI Studio which a prepared template holds, e.g., <c>{{meeting.date}}</c>, with every slot which writes it.
+/// A placeholder of AI Studio which a template holds, e.g., <c>{{meeting.date}}</c>, with every slot which writes it.
 /// </summary>
 /// <remarks>
 /// A value of the placeholder goes into all of its slots, e.g., the date of a meeting in the text and in a header.

@@ -38,7 +38,7 @@ public sealed class PlaceholderStructureTests
         var structure = result.Structure!;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(structure.IsPrepared, Is.True);
+            Assert.That(result.PlacesTheContent, Is.True);
             Assert.That(structure.Placeholders.Select(placeholder => placeholder.Name), Is.EqualTo(new[] { "meeting.date", "meeting.start", "meeting.end", "meeting.participants", "toc", "content", "meeting.nextDate", "minutes.number" }));
             Assert.That(structure.Placeholders[0].SlotIds, Has.Count.EqualTo(2), "The date of the text and that of the header take the same value.");
             Assert.That(structure.Placeholders.Select(placeholder => placeholder.ValueType), Is.EqualTo(new[] { DocumentValueType.DATE, DocumentValueType.TIME, DocumentValueType.TIME, DocumentValueType.LIST, DocumentValueType.TEXT, DocumentValueType.CONTENT, DocumentValueType.DATE, DocumentValueType.TEXT }));
@@ -286,7 +286,8 @@ public sealed class PlaceholderStructureTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.IsAnalyzed, Is.True);
-            Assert.That(result.Analysis!.Structure.IsPrepared, Is.True);
+            Assert.That(result.Analysis!.Structure.Collections, Has.Count.EqualTo(1));
+            Assert.That(result.Analysis.Structure.Regions, Is.Empty, "Only the placeholders take what an export brings.");
             Assert.That(result.Analysis.Fingerprints, Has.Count.EqualTo(result.Outline!.Slots.Count));
         }
     }

@@ -315,29 +315,23 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
     internal static string JobDescriptionOf(bool mayRewrite) => $"{JOB_DESCRIPTION_START}\n{(mayRewrite ? REWRITING_ALLOWED : REWRITING_NOT_ALLOWED)}\n\n{JOB_DESCRIPTION_END}";
 
     /// <summary>
-    /// Returns what the model learns about the template: the slots it may fill and the regions which take the content.
+    /// Returns what the model learns about the template: the slots it may fill, the regions which take the content, and
+    /// the rows which repeat for each entry.
     /// </summary>
+    /// <remarks>
+    /// The placeholders of AI Studio come by their names, with their meanings from the catalog, so that no text of the
+    /// template around them reaches the model. The slots and regions which the analysis found come by their IDs, with
+    /// what the outline tells about them. A template whose placeholders take only values has both, see PlaceholderStructure.
+    /// </remarks>
     /// <param name="request">The request.</param>
     internal static DocumentTemplateFillingPrompt PromptOf(DocumentTemplateFillingRequest request)
     {
-        // A prepared template names its places by their placeholders, and their meanings come from the catalog, so no
-        // text of the template reaches the model:
-        if (request.Structure.IsPrepared)
-            return new DocumentTemplateFillingPrompt
-            {
-                DocumentKind = request.Structure.DocumentKind,
-                Language = request.Structure.Language ?? request.Outline.Language,
-                Slots = request.Structure.Placeholders
-                    .Where(placeholder => !placeholder.IsGenerated)
-                    .Select(SlotPromptOf)
-                    .ToList(),
-                Collections = request.Structure.Collections.Count is 0 ? null : request.Structure.Collections
-                    .Select(collection => new FillableCollectionPrompt { Id = collection.Id, Fields = collection.Fields.Select(SlotPromptOf).ToList() })
-                    .ToList(),
-            };
+        var placeholders = request.Structure.Placeholders
+            .Where(placeholder => !placeholder.IsGenerated)
+            .Select(SlotPromptOf);
 
         var outlineSlots = request.Outline.Slots.ToDictionary(slot => slot.Id, StringComparer.Ordinal);
-        var slots = DocumentTemplateFillingChecker.FillableSlotsOf(request.Structure)
+        var analyzed = DocumentTemplateFillingChecker.FillableSlotsOf(request.Structure)
             .Where(meaning => outlineSlots.ContainsKey(meaning.Id))
             .Select(meaning =>
             {
@@ -355,8 +349,7 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
                     Lines = slot.Lines,
                     HasFixedLines = slot.HasFixedLines,
                 };
-            })
-            .ToList();
+            });
 
         var regions = DocumentTemplateFillingChecker.FillableRegionsOf(request.Outline, request.Structure)
             .Select(region => RegionPromptOf(region, request.Outline))
@@ -366,8 +359,11 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
         {
             DocumentKind = request.Structure.DocumentKind,
             Language = request.Structure.Language ?? request.Outline.Language,
-            Slots = slots,
+            Slots = [..placeholders, ..analyzed],
             Regions = regions,
+            Collections = request.Structure.Collections.Count is 0 ? null : request.Structure.Collections
+                .Select(collection => new FillableCollectionPrompt { Id = collection.Id, Fields = collection.Fields.Select(SlotPromptOf).ToList() })
+                .ToList(),
         };
     }
 

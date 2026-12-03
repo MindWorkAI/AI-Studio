@@ -56,7 +56,7 @@ public static class PlaceholderStructure
     public static PlaceholderStructureResult Of(WordTemplateOutline outline)
     {
         var layout = WordPlaceholderLayout.Of(outline);
-        if (!layout.IsPrepared)
+        if (!layout.HoldsPlaceholders)
             return new PlaceholderStructureResult(null, layout.Issues, false);
 
         var placeholders = layout.Placeholders.Select(PlaceholderOf).ToList();

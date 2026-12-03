@@ -309,23 +309,24 @@ internal static class DocumentTemplateFillingChecker
     /// Returns the slots a model may fill, by the ID under which the prompt names them.
     /// </summary>
     /// <remarks>
-    /// A template which a model analyzed names its slots by their IDs, e.g., "S3". A prepared template names them by
-    /// the name of their placeholder, e.g., "meeting.date", regardless of letter case, and a value goes into every slot
-    /// of the placeholder.
+    /// A slot which the analysis found goes by its ID, e.g., "S3", exactly as the prompt names it. A placeholder of AI
+    /// Studio goes by its name, e.g., "meeting.date", regardless of letter case, as the template may write it, and a
+    /// value goes into every slot of the placeholder. A template whose placeholders take only values has both.
     /// </remarks>
-    private static Dictionary<string, SlotTarget> SlotTargetsOf(DocumentStructure structure, IReadOnlyDictionary<string, WordOutlineSlot> outlineSlots)
+    private static SlotTargets SlotTargetsOf(DocumentStructure structure, IReadOnlyDictionary<string, WordOutlineSlot> outlineSlots)
     {
-        if (!structure.IsPrepared)
-            return FillableSlotsOf(structure)
-                .Where(meaning => outlineSlots.ContainsKey(meaning.Id))
-                .ToDictionary(meaning => meaning.Id, meaning => new SlotTarget(meaning, outlineSlots[meaning.Id], [meaning.Id]), StringComparer.Ordinal);
+        var byId = FillableSlotsOf(structure)
+            .Where(meaning => outlineSlots.ContainsKey(meaning.Id))
+            .ToDictionary(meaning => meaning.Id, meaning => new SlotTarget(meaning, outlineSlots[meaning.Id], [meaning.Id]), StringComparer.Ordinal);
 
-        return structure.Placeholders
+        var byName = structure.Placeholders
             .Where(placeholder => !placeholder.IsGenerated && placeholder.SlotIds.Count > 0 && outlineSlots.ContainsKey(placeholder.SlotIds[0]))
             .ToDictionary(
                 placeholder => placeholder.Name,
                 placeholder => new SlotTarget(new DocumentSlotMeaning { Id = placeholder.Name, Role = DocumentSlotRole.VALUE, Meaning = placeholder.Meaning, ValueType = placeholder.ValueType }, outlineSlots[placeholder.SlotIds[0]], placeholder.SlotIds),
                 StringComparer.OrdinalIgnoreCase);
+
+        return new SlotTargets(byId, byName);
     }
 
     /// <summary>
@@ -573,6 +574,22 @@ internal static class DocumentTemplateFillingChecker
     /// slots its value goes into.
     /// </summary>
     private sealed record SlotTarget(DocumentSlotMeaning Meaning, WordOutlineSlot Slot, IReadOnlyList<string> SlotIds);
+
+    /// <summary>
+    /// The slots a model may fill: those the analysis found by their IDs, exactly, and the placeholders by their names,
+    /// regardless of letter case.
+    /// </summary>
+    /// <param name="byId">The slots which the analysis found, by their IDs.</param>
+    /// <param name="byName">The placeholders, by their names.</param>
+    private sealed class SlotTargets(Dictionary<string, SlotTarget> byId, Dictionary<string, SlotTarget> byName)
+    {
+        /// <summary>
+        /// Finds the slot which an answer names.
+        /// </summary>
+        /// <param name="id">The ID or name in the answer.</param>
+        /// <param name="target">The slot; null when the answer names none to fill.</param>
+        public bool TryGetValue(string id, [NotNullWhen(true)] out SlotTarget? target) => byId.TryGetValue(id, out target) || byName.TryGetValue(id, out target);
+    }
 
     /// <summary>
     /// The blocks which a field of an entry takes, while an answer is checked.

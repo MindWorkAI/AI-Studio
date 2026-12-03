@@ -1,9 +1,8 @@
-using System.Text.Json.Serialization;
-
 namespace AIStudio.AIOperations.DocumentStructureAnalysis;
 
 /// <summary>
-/// What the places and parts of a Word template mean, as a model found out and AI Studio checked against the outline of the template.
+/// What the places and parts of a Word template mean, as a model found out and AI Studio checked against the outline of
+/// the template, or as the placeholders of AI Studio in the template tell, or both.
 /// </summary>
 /// <remarks>
 /// Every slot of the outline has its meaning here, in the order of the outline: a slot which the model left out
@@ -32,21 +31,17 @@ public sealed record DocumentStructure
     public List<DocumentRegion> Regions { get; set; } = [];
 
     /// <summary>
-    /// The placeholders of AI Studio which a prepared template holds, outside the rows which repeat; empty for any other template.
+    /// The placeholders of AI Studio which the template holds, outside the rows which repeat; empty for a template without them.
     /// </summary>
+    /// <remarks>
+    /// Their slots count as fixed text above, since the placeholders take their values by their names. When they tell
+    /// where the content goes, no model analyzed the template, and it has no regions; when they take only values, the
+    /// analysis found out what the rest of the template means, see PlaceholderStructure.
+    /// </remarks>
     public List<DocumentPlaceholder> Placeholders { get; set; } = [];
 
     /// <summary>
-    /// The rows of tables of a prepared template which repeat for each entry; empty for any other template.
+    /// The rows of tables which repeat for each entry, through placeholders of AI Studio; empty for a template without them.
     /// </summary>
     public List<DocumentCollection> Collections { get; set; } = [];
-
-    /// <summary>
-    /// Whether the template is prepared with placeholders of AI Studio, so that no model had to analyze it.
-    /// </summary>
-    /// <remarks>
-    /// The slots of a prepared template are all fixed text, and it has no regions: only its placeholders take what an export brings.
-    /// </remarks>
-    [JsonIgnore]
-    public bool IsPrepared => this.Placeholders.Count > 0 || this.Collections.Count > 0;
 }

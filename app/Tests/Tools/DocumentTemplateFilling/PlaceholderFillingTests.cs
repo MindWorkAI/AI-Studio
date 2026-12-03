@@ -20,8 +20,8 @@ using static AIStudio.Tests.Tools.Word.TestWordFormTemplate;
 namespace AIStudio.Tests.Tools.DocumentTemplateFilling;
 
 /// <summary>
-/// Checks how an export fills the placeholders of a prepared Word template: from the answer of the AI task, through
-/// its check, to the document.
+/// Checks how an export fills the placeholders of a Word template: from the answer of the AI task, through its check,
+/// to the document.
 /// </summary>
 [TestFixture]
 public sealed class PlaceholderFillingTests
@@ -153,6 +153,48 @@ public sealed class PlaceholderFillingTests
         {
             Assert.That(shape.GetFirstChild<AlternateContentChoice>()!.Descendants<W.Paragraph>().Single().InnerText, Is.EqualTo(isFilled ? "Location: Room ä ş 日本" : unfilledFields is UnfilledFieldsBehavior.CLEAR ? "Location: " : "Location: {{meeting.location}}"));
             Assert.That(shape.GetFirstChild<AlternateContentFallback>(), keepsOlderCopy ? Is.Not.Null : Is.Null, "The copy in the older markup of shapes would still show the placeholder.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void APartlyPreparedTemplateTakesItsValuesAndTheContentInPlaceOfItsSampleText()
+    {
+        using var stream = TestPartlyPreparedTemplate.Create();
+        var content = WordContent.Of(MARKDOWN);
+        WordTemplateFilling filling;
+        using (var template = WordprocessingDocument.Open(stream, false))
+        {
+            var reading = WordTemplateOutlineReader.Read(template);
+            var request = new DocumentTemplateFillingRequest(reading.Outline, TestPartlyPreparedTemplate.StructureOf(reading.Outline), content.Texts, MEETING_DATE, US_ENGLISH, ChatRestrictions.NONE, true);
+            var answer = new DocumentTemplateFillingAnswer
+            {
+                Values =
+                [
+                    new FilledSlotAnswer { Slot = "date", Value = "2026-12-03" },
+                    new FilledSlotAnswer { Slot = reading.Outline.Slots.Single(slot => slot.Name == RECIPIENT_BOOKMARK).Id, Value = "Ms. Example" },
+                ],
+                Regions = [new FilledRegionAnswer { Region = TestPartlyPreparedTemplate.LETTER_REGION, Blocks = ["C1", "C2"] }],
+                Omitted = [new OmittedBlockAnswer { Block = "C3", Reason = "REMARK_TO_USER" }],
+            };
+
+            var result = DocumentTemplateFillingChecker.Check(answer, request);
+            Assert.That(result.IsAnswered, Is.True, result.Reason);
+            filling = new WordTemplateFilling(result.Plan!, reading.Map.Fingerprints, UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, US_ENGLISH);
+        }
+
+        stream.Position = 0;
+        var outcome = WordTemplateFiller.Fill(stream, content, filling, MarkdownWordConverter.HeadingLevelsOf(MARKDOWN), NullLogger.Instance);
+        stream.Position = 0;
+        using var document = WordprocessingDocument.Open(stream, false);
+        var paragraphs = document.MainDocumentPart!.Document!.Body!.Descendants<W.Paragraph>().Select(paragraph => paragraph.InnerText).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(paragraphs, Does.Contain($"Date: {WordDates.LongDateOf(MEETING_DATE, US_ENGLISH)}"), "The placeholder takes its value by its name.");
+            Assert.That(paragraphs, Does.Contain("Dear Ms. Example,"), "The slot which the analysis found takes its value by its ID.");
+            Assert.That(paragraphs, Does.Contain("Plan").And.Contain("The team agreed on the plan: ä ß € é ø ş ł ж 日本 한."));
+            Assert.That(paragraphs, Does.Not.Contain(FIRST_LETTER_PARAGRAPH).And.Not.Contain(SECOND_LETTER_PARAGRAPH), "The content takes the place of the sample text.");
             Assert.That(ValidationErrorsOf(document), Is.Empty);
         }
     }

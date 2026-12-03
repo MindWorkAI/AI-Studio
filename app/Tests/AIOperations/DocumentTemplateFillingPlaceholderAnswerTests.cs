@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using AIStudio.AIOperations.DocumentTemplateFilling;
 using AIStudio.Chat;
+using AIStudio.Tests.Tools.DocumentTemplateFilling;
 using AIStudio.Tests.Tools.Word;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.TemplatePlaceholders;
@@ -15,8 +16,8 @@ using static AIStudio.Tests.Tools.Word.TestWordFormTemplate;
 namespace AIStudio.Tests.AIOperations;
 
 /// <summary>
-/// Checks how AI Studio reads the answer of a model which fills a template prepared with placeholders, and what the
-/// model learns about such a template.
+/// Checks how AI Studio reads the answer of a model which fills a template with placeholders, also one whose other
+/// places the analysis found, and what the model learns about such a template.
 /// </summary>
 [TestFixture]
 public sealed class DocumentTemplateFillingPlaceholderAnswerTests
@@ -113,6 +114,92 @@ public sealed class DocumentTemplateFillingPlaceholderAnswerTests
             Assert.That(prompt.DocumentKind, Is.EqualTo("minutes"));
             Assert.That(json, Does.Not.Contain(MEETING_TEXT.Trim()).And.Not.Contain("{{").And.Not.Contain(NEXT_MEETING_LABEL), "No text of the template reaches the model.");
         }
+    }
+
+    [Test]
+    public void ThePromptOfAPartlyPreparedTemplateHasThePlaceholdersTheSlotsAndTheRegions()
+    {
+        var request = PartlyPreparedRequest();
+        var prompt = DocumentTemplateFillingOperation.PromptOf(request);
+        var json = JsonSerializer.Serialize(prompt, DocumentTemplateFillingOperation.PROMPT_OPTIONS);
+        var recipient = request.Outline.Slots.Single(slot => slot.Name == RECIPIENT_BOOKMARK).Id;
+        PlaceholderCatalog.TryFind("date", out var date);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(prompt.Slots.Select(slot => slot.Id), Is.EqualTo(new[] { "date", recipient }), "The placeholders go by their names, the slots of the analysis by their IDs.");
+            Assert.That(prompt.Slots[0].Meaning, Is.EqualTo(date!.Description));
+            Assert.That(prompt.Slots[0].Labels, Is.Null, "No text of the template around a placeholder reaches the model.");
+            Assert.That(prompt.Slots[1].Sample, Is.EqualTo(SAMPLE_RECIPIENT), "A slot of the analysis comes with what the outline tells about it.");
+            Assert.That(prompt.Regions.Select(region => region.Id), Is.EqualTo(new[] { TestPartlyPreparedTemplate.LETTER_REGION }));
+            Assert.That(prompt.Collections, Is.Null);
+            Assert.That(json, Does.Not.Contain("{{"));
+        }
+    }
+
+    [Test]
+    public void AnAnswerFillsThePlaceholdersByNameAndTheRestByIdAtOnce()
+    {
+        var request = PartlyPreparedRequest();
+        var recipient = request.Outline.Slots.Single(slot => slot.Name == RECIPIENT_BOOKMARK).Id;
+        var result = DocumentTemplateFillingChecker.Check(PartlyPreparedAnswer(recipient), request);
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        var plan = result.Plan!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(plan.Slots[SlotOf(request, "date")].Text, Is.EqualTo(WordDates.LongDateOf(TODAY, US_ENGLISH)));
+            Assert.That(plan.Slots[recipient].Text, Is.EqualTo("Ms. Example"));
+            Assert.That(plan.Regions[TestPartlyPreparedTemplate.LETTER_REGION].Blocks, Is.EqualTo(new[] { WordBlockReference.OfContent(0), WordBlockReference.OfContent(1) }));
+            Assert.That(plan.Unfilled, Does.Not.Contain(SlotOf(request, "date")).And.Not.Contain(recipient));
+        }
+    }
+
+    [TestCaseSource(nameof(UnfitPartlyPreparedAnswers))]
+    public void AnAnswerWhichDoesNotFitAPartlyPreparedTemplateIsNoAnswer(Action<DocumentTemplateFillingAnswer, DocumentTemplateFillingRequest> change, string expectedReason)
+    {
+        var request = PartlyPreparedRequest();
+        var answer = PartlyPreparedAnswer(request.Outline.Slots.Single(slot => slot.Name == RECIPIENT_BOOKMARK).Id);
+        change(answer, request);
+
+        var result = DocumentTemplateFillingChecker.Check(answer, request);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.False);
+            Assert.That(result.Reason, Does.Contain(expectedReason));
+        }
+    }
+
+    private static IEnumerable<TestCaseData> UnfitPartlyPreparedAnswers()
+    {
+        yield return PartlyPreparedCase("the ID of a slot in other letters", (answer, _) => answer.Values![1].Slot = answer.Values[1].Slot!.ToLowerInvariant(), "no slot of the template to fill");
+        yield return PartlyPreparedCase("a placeholder by the ID of its slot", (answer, request) => answer.Values![0].Slot = SlotOf(request, "date"), "no slot of the template to fill");
+        yield return PartlyPreparedCase("no word about the region", (answer, _) => answer.Regions = [], $"said nothing about the region {TestPartlyPreparedTemplate.LETTER_REGION}");
+    }
+
+    private static TestCaseData PartlyPreparedCase(string name, Action<DocumentTemplateFillingAnswer, DocumentTemplateFillingRequest> change, string expectedReason) => new TestCaseData(change, expectedReason).SetArgDisplayNames(name);
+
+    /// <summary>
+    /// An answer to the partly prepared letter: the date by the name of its placeholder, the recipient by the ID of its
+    /// slot, and the content in place of the sample text.
+    /// </summary>
+    private static DocumentTemplateFillingAnswer PartlyPreparedAnswer(string recipient) => new()
+    {
+        Values =
+        [
+            new FilledSlotAnswer { Slot = "Date", Value = "2026-12-03" },
+            new FilledSlotAnswer { Slot = recipient, Value = "Ms. Example" },
+        ],
+        Regions = [new FilledRegionAnswer { Region = TestPartlyPreparedTemplate.LETTER_REGION, Blocks = ["C1", "C2"] }],
+        Omitted = [new OmittedBlockAnswer { Block = "C3", Reason = "REMARK_TO_USER" }],
+    };
+
+    private static DocumentTemplateFillingRequest PartlyPreparedRequest()
+    {
+        using var stream = TestPartlyPreparedTemplate.Create();
+        using var document = WordprocessingDocument.Open(stream, false);
+        var outline = WordTemplateOutlineReader.Read(document).Outline;
+        return new DocumentTemplateFillingRequest(outline, TestPartlyPreparedTemplate.StructureOf(outline), CONTENT, TODAY, US_ENGLISH, ChatRestrictions.NONE, true);
     }
 
     private static IEnumerable<TestCaseData> UnfitAnswers()
