@@ -27,6 +27,15 @@ public partial class DataSourceDefaultsConfiguration : MSGComponentBase
     [Parameter]
     public bool AllowsAutomaticSelection { get; set; } = true;
 
+    /// <summary>
+    /// Whether the assistant shows a data source selection of its own, in which the user may change these options for a run.
+    /// </summary>
+    /// <remarks>
+    /// An assistant without one, e.g., the BeyondFacts Lab, uses the options as they are set here.
+    /// </remarks>
+    [Parameter]
+    public bool HasOwnSelection { get; set; } = true;
+
     private DataSourceOptions options = new();
     private AssistantDataSourcePresetSet presets = AssistantDataSourcePresetSet.NONE;
 

@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Chat.Embedded;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Assistants.BeyondFactsLab;
@@ -126,22 +127,28 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
             return EmbeddedChatPreparation.REFUSED;
         }
 
-        return Prepare(location, provider, thread, requestMaterial);
+        return Prepare(location, provider, thread, requestMaterial, settingsManager.GetAssistantDataSourceOptionsForRequest(Tools.Components.BEYOND_FACTS_LAB_ASSISTANT));
     }
 
     /// <summary>
     /// Readies a chat of the lab for a request with what the lab put together for it.
     /// </summary>
+    /// <remarks>
+    /// The chats of the steps search the data sources the settings of the lab name, e.g., the papers of a research
+    /// group, so that the person can prepare an appearance with their own material. They do so with every request
+    /// anew, so a changed setting counts from the next answer on.
+    /// </remarks>
     /// <param name="location">Where the chat belongs.</param>
     /// <param name="provider">The provider which answers.</param>
     /// <param name="thread">The chat, which gets its prompt, its tools, and its restriction.</param>
     /// <param name="requestMaterial">The system prompt, the images of the material, and the guidelines of the organization.</param>
+    /// <param name="dataSourceOptions">The data sources the chat may search, see SettingsManager.GetAssistantDataSourceOptionsForRequest; none when left out.</param>
     /// <returns>The preparation, whose request carries the images and the guidelines, see ForRequest.</returns>
-    internal static EmbeddedChatPreparation Prepare(BflThreadLocation location, AIStudio.Settings.Provider provider, ChatThread thread, BflRequestMaterial requestMaterial)
+    internal static EmbeddedChatPreparation Prepare(BflThreadLocation location, AIStudio.Settings.Provider provider, ChatThread thread, BflRequestMaterial requestMaterial, DataSourceOptions? dataSourceOptions = null)
     {
         // A chat stored before the lab offered tools gets its restriction now, before it may read a page:
         BflChatTools.Restrict(thread, location);
-        BflThreadFactory.PrepareForRequest(thread, provider, requestMaterial.SystemPrompt, BflChatTools.For(location));
+        BflThreadFactory.PrepareForRequest(thread, provider, requestMaterial.SystemPrompt, BflChatTools.For(location), dataSourceOptions);
 
         var images = requestMaterial.Images;
         var rules = requestMaterial.OrganizationRules;

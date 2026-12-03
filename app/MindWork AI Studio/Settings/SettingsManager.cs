@@ -1169,6 +1169,17 @@ public sealed class SettingsManager
     }
 
     /// <summary>
+    /// The data source options for a request of an assistant which shows no data source selection of its own.
+    /// </summary>
+    /// <remarks>
+    /// Such an assistant, e.g., the BeyondFacts Lab, takes what the settings say, see GetAssistantDataSourceOptions.
+    /// Where the data sources are not offered at all, see IsDataSourceSelectionVisible, they stay switched off.
+    /// </remarks>
+    public DataSourceOptions GetAssistantDataSourceOptionsForRequest(AIStudio.Tools.Components component) => this.IsDataSourceSelectionVisible(component)
+        ? this.GetAssistantDataSourceOptions(component)
+        : new() { DisableDataSources = true };
+
+    /// <summary>
     /// Stores the user's own choice of the data source options an assistant starts with.
     /// </summary>
     /// <remarks>
