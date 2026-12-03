@@ -236,6 +236,12 @@ public static class DocumentExport
     }
 
     /// <summary>
+    /// Returns what filling the placeholders of a prepared template without the AI task needs: what becomes of the
+    /// unfilled ones, as the settings of the AI task say, the culture of the language of the user, and the date of today.
+    /// </summary>
+    private static WordPlaceholderFallbackOptions PlaceholderOptions() => new(Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>().ConfigurationData.DocumentTemplateFilling.UnfilledFields, I18N.I.Culture, DateOnly.FromDateTime(DateTime.Now));
+
+    /// <summary>
     /// Tells the user that the export wrote the content in place of the sample text of a template, rather than filling it, and why.
     /// </summary>
     private static async Task TellWhyNotFilledAsync(DocumentTemplate documentTemplate, string message)
@@ -286,7 +292,7 @@ public static class DocumentExport
     /// <param name="markdownText">The text to export, with the sources and the notice that AI generated it.</param>
     /// <param name="targetPath">The file the user chose.</param>
     /// <param name="wordContent">The text to export, split into its blocks, as the AI task read it; null without a plan.</param>
-    /// <param name="filling">What goes where, see DocumentTemplateFillingService; null to write the text in place of the sample text.</param>
+    /// <param name="filling">What goes where, see DocumentTemplateFillingService; null to write the text into the placeholder of the content of a prepared template, or in place of the sample text of any other.</param>
     /// <param name="token">Tells that the user canceled the export.</param>
     /// <exception cref="OperationCanceledException">The user canceled the export; the target then holds nothing of it.</exception>
     private static async Task<bool> WriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath, WordContent? wordContent, WordTemplateFilling? filling, CancellationToken token)
@@ -302,7 +308,7 @@ public static class DocumentExport
                 isWritten = outcome is not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
             }
             else
-                isWritten = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, markdownText, headingLevels, LOGGER, token);
+                isWritten = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, markdownText, headingLevels, LOGGER, token, PlaceholderOptions());
 
             if (!isWritten)
             {

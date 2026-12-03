@@ -233,7 +233,14 @@ Rules which are easy to break:
   date of a meeting in the text and in a header. A placeholder alone in its paragraph takes blocks of the content, or
   becomes a table of contents (`WordTableOfContents`); any other takes its value with the look of the run where it
   starts. The placeholders of a paragraph change from the last to the first (`WordRunText.Replace`), so that replacing
-  one moves none of the others, also when the spell checker split one into several runs.
+  one moves none of the others, also when the spell checker split one into several runs. Where a placeholder can stand,
+  `WordPlaceholderLayout` tells, for the AI task and for the export without it alike.
+- **A prepared template keeps its structure without the AI task, too.** Whenever an export writes without a plan, e.g.,
+  because the AI task is switched off, no model may see the content, or the model gave no usable answer,
+  `WordDocumentFile` puts the whole content into `{{content}}`, or else into the first placeholder of the body which takes
+  blocks, and today's date into `{{date}}` (`WordPlaceholderFallback`); every other placeholder stays unfilled. Only a
+  template without such a placeholder gets the content in place of its body, which would otherwise wipe out what the
+  author prepared.
 - **A row of a collection repeats for each entry.** The fields of a collection, e.g., `{{agendaItem.title}}` and
   `{{agendaItem.actions}}`, stand in one row of a table of the body. Each entry fills a copy of the row with its
   formatting and its fixed text, a field which the entry leaves out stays empty, and the row itself goes; every other

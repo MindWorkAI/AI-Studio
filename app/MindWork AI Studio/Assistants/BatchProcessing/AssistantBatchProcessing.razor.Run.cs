@@ -388,7 +388,8 @@ public partial class AssistantBatchProcessing
             fileResult.Notice = this.NotFilledNotice;
         }
 
-        return await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, headingLevels, this.Logger, token);
+        var placeholders = new WordPlaceholderFallbackOptions(this.SettingsManager.ConfigurationData.DocumentTemplateFilling.UnfilledFields, Tools.PluginSystem.I18N.I.Culture, DateOnly.FromDateTime(DateTime.Now));
+        return await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, headingLevels, this.Logger, token, placeholders);
     }
 
     private string NotFilledNotice => T("The AI did not fill the template, so the answer takes the place of its sample text. The log of AI Studio tells why.");

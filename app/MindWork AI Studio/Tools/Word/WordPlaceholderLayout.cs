@@ -1,0 +1,156 @@
+using AIStudio.Tools.TemplatePlaceholders;
+
+namespace AIStudio.Tools.Word;
+
+/// <summary>
+/// Where the placeholders of AI Studio in a Word template can take what an export brings, and which ones cannot.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A placeholder which takes blocks of the content or makes a table of contents stands alone in a paragraph of the
+/// body, so that it can become paragraphs, and only once for blocks. The fields of a row which repeats for each entry
+/// stand in one row of a table of the body, and a row holds the fields of one collection only. Every placeholder which
+/// breaks a rule goes into the issues, so that a check of the template can report it, and stays as it is.
+/// </para>
+/// <para>
+/// Both the AI task which fills a template and the export without it follow this layout, see PlaceholderStructure and
+/// WordPlaceholderFallback.
+/// </para>
+/// </remarks>
+/// <param name="Placeholders">The placeholders outside the rows which repeat, in the order of the template.</param>
+/// <param name="Rows">The rows which repeat for each entry.</param>
+/// <param name="Issues">The placeholders which AI Studio cannot fill, and why.</param>
+internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placeholders, List<WordPlaceholderRow> Rows, List<PlaceholderIssue> Issues)
+{
+    /// <summary>
+    /// Whether the template is prepared with placeholders AI Studio can fill.
+    /// </summary>
+    public bool IsPrepared => this.Placeholders.Count > 0 || this.Rows.Count > 0;
+
+    /// <summary>
+    /// Reads where the placeholders of a template can take what an export brings.
+    /// </summary>
+    /// <param name="outline">The outline of the template, see WordTemplateOutlineReader.</param>
+    public static WordPlaceholderLayout Of(WordTemplateOutline outline)
+    {
+        var issues = new List<PlaceholderIssue>();
+        var placeholders = new List<WordPlaceholderGroup>();
+        var rows = new List<WordPlaceholderRow>();
+        var blocksInRows = new List<PlacedSlot>();
+        foreach (var slot in outline.Slots.Where(slot => slot.Kind is WordSlotKind.PLACEHOLDER))
+        {
+            var place = PlaceOf(slot);
+            var name = slot.Name ?? string.Empty;
+            if (slot.Type == WordTemplateOutlineReader.PLACEHOLDER_TYPE_UNSUPPORTED)
+            {
+                issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_PLAIN_TEXT, name, place, slot.TableRow));
+                continue;
+            }
+
+            if (!PlaceholderCatalog.TryFind(name, out var placeholder))
+            {
+                issues.Add(new PlaceholderIssue(PlaceholderIssueKind.UNKNOWN_NAME, name, place, slot.TableRow));
+                continue;
+            }
+
+            var takesBlocks = placeholder.Kind is TemplatePlaceholderKind.CONTENT or TemplatePlaceholderKind.GENERATED;
+            if (takesBlocks && !slot.IsAlone)
+            {
+                issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_ALONE, placeholder.Name, place, slot.TableRow));
+                continue;
+            }
+
+            if (PlaceholderCatalog.CollectionOf(placeholder.Name) is { } collection)
+            {
+                if (slot is not { TableRow: { } row, Block: { } block, IsInTextBox: false })
+                {
+                    issues.Add(new PlaceholderIssue(PlaceholderIssueKind.OUTSIDE_ROW, placeholder.Name, place, slot.TableRow));
+                    continue;
+                }
+
+                var other = rows.FirstOrDefault(candidate => candidate.Block == block && candidate.Row == row);
+                if (other is not null && !other.Collection.Equals(collection, StringComparison.OrdinalIgnoreCase))
+                {
+                    issues.Add(new PlaceholderIssue(PlaceholderIssueKind.SEVERAL_COLLECTIONS, placeholder.Name, place, row));
+                    continue;
+                }
+
+                var ofCollection = rows.FirstOrDefault(candidate => candidate.Collection.Equals(collection, StringComparison.OrdinalIgnoreCase));
+                if (ofCollection is not null && (ofCollection.Block != block || ofCollection.Row != row))
+                {
+                    issues.Add(new PlaceholderIssue(PlaceholderIssueKind.SEVERAL_ROWS, placeholder.Name, place, row));
+                    continue;
+                }
+
+                if (ofCollection is null)
+                {
+                    ofCollection = new WordPlaceholderRow(collection, block, row, []);
+                    rows.Add(ofCollection);
+                }
+
+                var field = ofCollection.Fields.FirstOrDefault(candidate => candidate.Placeholder == placeholder);
+                if (field is null)
+                {
+                    field = new WordPlaceholderGroup(placeholder, []);
+                    ofCollection.Fields.Add(field);
+                }
+                else if (takesBlocks)
+                {
+                    issues.Add(new PlaceholderIssue(PlaceholderIssueKind.CONTENT_TWICE, placeholder.Name, place, row));
+                    continue;
+                }
+
+                field.SlotIds.Add(slot.Id);
+                continue;
+            }
+
+            if (takesBlocks && (slot.Block is null || slot.IsInTextBox))
+            {
+                issues.Add(new PlaceholderIssue(PlaceholderIssueKind.OUTSIDE_BODY, placeholder.Name, place, slot.TableRow));
+                continue;
+            }
+
+            var found = placeholders.FirstOrDefault(candidate => candidate.Placeholder == placeholder);
+            if (found is null)
+            {
+                found = new WordPlaceholderGroup(placeholder, []);
+                placeholders.Add(found);
+            }
+            else if (placeholder.Kind is TemplatePlaceholderKind.CONTENT)
+            {
+                issues.Add(new PlaceholderIssue(PlaceholderIssueKind.CONTENT_TWICE, placeholder.Name, place, slot.TableRow));
+                continue;
+            }
+
+            found.SlotIds.Add(slot.Id);
+            if (takesBlocks && slot is { TableRow: { } blockRow, Block: { } tableBlock })
+                blocksInRows.Add(new PlacedSlot(slot.Id, found, tableBlock, blockRow));
+        }
+
+        // A row which repeats would repeat the blocks or the table of contents of a placeholder of no collection, too:
+        foreach (var placed in blocksInRows.Where(placed => rows.Any(row => row.Block == placed.Block && row.Row == placed.Row)))
+        {
+            placed.Group.SlotIds.Remove(placed.SlotId);
+            issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, placed.Group.Placeholder.Name, PlaceholderPlace.TABLE_ROW, placed.Row));
+        }
+
+        placeholders.RemoveAll(group => group.SlotIds.Count is 0);
+        return new WordPlaceholderLayout(placeholders, rows, issues);
+    }
+
+    private static PlaceholderPlace PlaceOf(WordOutlineSlot slot)
+    {
+        if (slot.TableRow is not null)
+            return PlaceholderPlace.TABLE_ROW;
+
+        if (slot.IsInTextBox)
+            return PlaceholderPlace.TEXT_BOX;
+
+        return slot.Block is null ? PlaceholderPlace.HEADER_OR_FOOTER : PlaceholderPlace.BODY;
+    }
+
+    /// <summary>
+    /// A slot of a placeholder which takes blocks, in a row of a table of the body.
+    /// </summary>
+    private sealed record PlacedSlot(string SlotId, WordPlaceholderGroup Group, string Block, int Row);
+}

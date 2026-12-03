@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 
 using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.OpenXml;
@@ -34,10 +35,11 @@ internal static class WordDocumentFile
     /// level of the template, see MarkdownWordConverter.HeadingLevelsOf.</param>
     /// <param name="logger">Where to report a staged file which cannot be removed.</param>
     /// <param name="token">The cancellation token.</param>
+    /// <param name="placeholders">What filling the placeholders of a prepared template needs, see WordPlaceholderFallback; null to write the Markdown in place of the body of every template.</param>
     /// <returns>Whether the document was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
     /// <exception cref="DocumentTooLargeException">The XML of the template would not fit into the memory of this computer.</exception>
-    public static Task<bool> CreateAsync(string templatePath, string targetPath, string markdown, WordHeadingLevels headingLevels, ILogger logger, CancellationToken token) =>
-        CreateAsync(templatePath, targetPath, markdown, headingLevels, MaxTemplateXmlSize, logger, token);
+    public static Task<bool> CreateAsync(string templatePath, string targetPath, string markdown, WordHeadingLevels headingLevels, ILogger logger, CancellationToken token, WordPlaceholderFallbackOptions? placeholders = null) =>
+        CreateAsync(templatePath, targetPath, markdown, headingLevels, MaxTemplateXmlSize, logger, token, placeholders);
 
     /// <summary>
     /// Writes the Markdown into the skeleton of the template, and the document into the target, when the XML of the
@@ -50,9 +52,10 @@ internal static class WordDocumentFile
     /// <param name="maxXmlSize">The size of the largest XML of a template to write into, in bytes, see MaxTemplateXmlSize.</param>
     /// <param name="logger">Where to report a staged file which cannot be removed.</param>
     /// <param name="token">The cancellation token.</param>
+    /// <param name="placeholders">What filling the placeholders of a prepared template needs, see WordPlaceholderFallback; null to write the Markdown in place of the body of every template.</param>
     /// <returns>Whether the document was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
     /// <exception cref="DocumentTooLargeException">The XML of the template is larger than maxXmlSize.</exception>
-    public static async Task<bool> CreateAsync(string templatePath, string targetPath, string markdown, WordHeadingLevels headingLevels, long maxXmlSize, ILogger logger, CancellationToken token)
+    public static async Task<bool> CreateAsync(string templatePath, string targetPath, string markdown, WordHeadingLevels headingLevels, long maxXmlSize, ILogger logger, CancellationToken token, WordPlaceholderFallbackOptions? placeholders = null)
     {
         // The Open XML SDK works synchronously, so it runs off the thread of the UI, and so does every step through a whole file:
         using var skeleton = await Task.Run(() =>
@@ -61,7 +64,7 @@ internal static class WordDocumentFile
             return PackageSkeleton.Create(templatePath, ".docx", logger, token);
         }, token);
         using var document = StagedDocument.Create(".docx", logger);
-        if (!await Task.Run(() => TryWrite(skeleton, markdown, headingLevels, document, token), token))
+        if (!await Task.Run(() => TryWriteWithoutPlan(templatePath, skeleton, WordContent.Of(markdown), headingLevels, placeholders, document, logger, token), token))
             return false;
 
         await document.WriteIntoAsync(targetPath, token);
@@ -103,8 +106,9 @@ internal static class WordDocumentFile
             isWritten = await Task.Run(() => skeleton.TryWriteDocument([], ReadOnlyDictionary<string, string>.Empty, document.FilePath, token), token);
         else
         {
+            var placeholders = new WordPlaceholderFallbackOptions(filling.UnfilledFields, filling.Culture, DateOnly.FromDateTime(DateTime.Now));
             using var freshSkeleton = await Task.Run(() => PackageSkeleton.Create(templatePath, ".docx", logger, token), token);
-            isWritten = await Task.Run(() => TryWrite(freshSkeleton, content.Markdown, headingLevels, document, token), token);
+            isWritten = await Task.Run(() => TryWriteWithoutPlan(templatePath, freshSkeleton, content, headingLevels, placeholders, document, logger, token), token);
         }
 
         if (!isWritten)
@@ -112,6 +116,86 @@ internal static class WordDocumentFile
 
         await document.WriteIntoAsync(targetPath, token);
         return outcome;
+    }
+
+    /// <summary>
+    /// Writes the content into a skeleton without a plan of the AI task, and the document into the staged file.
+    /// </summary>
+    /// <remarks>
+    /// A template prepared with placeholders keeps its structure: the content goes into its placeholder of the content,
+    /// see WordPlaceholderFallback. Any other template, and one whose placeholders the filler refuses, gets the content in
+    /// place of its body, the latter in a new skeleton, since the filler may have opened the first one for editing.
+    /// </remarks>
+    /// <returns>Whether the document was written; false when the template changed meanwhile.</returns>
+    private static bool TryWriteWithoutPlan(string templatePath, PackageSkeleton skeleton, WordContent content, WordHeadingLevels headingLevels, WordPlaceholderFallbackOptions? placeholders, StagedDocument document, ILogger logger, CancellationToken token)
+    {
+        if (placeholders is not null)
+        {
+            var outcome = TryFillPlaceholders(skeleton, content, headingLevels, placeholders, logger);
+            if (outcome is WordFillOutcome.FILLED)
+                return skeleton.TryWriteDocument([], ReadOnlyDictionary<string, string>.Empty, document.FilePath, token);
+
+            if (outcome is not null)
+            {
+                using var freshSkeleton = PackageSkeleton.Create(templatePath, ".docx", logger, token);
+                return TryWrite(freshSkeleton, content.Markdown, headingLevels, document, token);
+            }
+        }
+
+        return TryWrite(skeleton, content.Markdown, headingLevels, document, token);
+    }
+
+    /// <summary>
+    /// Fills the placeholders of a prepared template in its skeleton without the AI task.
+    /// </summary>
+    /// <returns>FILLED, or why the filler refused; null for a template without a placeholder which takes the content, whose skeleton stays as it was.</returns>
+    private static WordFillOutcome? TryFillPlaceholders(PackageSkeleton skeleton, WordContent content, WordHeadingLevels headingLevels, WordPlaceholderFallbackOptions options, ILogger logger)
+    {
+        try
+        {
+            using var skeletonFile = skeleton.OpenForEditing();
+            WordTemplateFilling? filling = null;
+            using (var document = WordprocessingDocument.Open(skeletonFile, true, new OpenSettings { AutoSave = false }))
+            {
+                var reading = WordTemplateOutlineReader.Read(document);
+                var culture = CultureOf(reading.Outline.Language, options.Culture);
+                if (WordPlaceholderFallback.PlanOf(WordPlaceholderLayout.Of(reading.Outline), content.Blocks.Count, options.Today, culture) is { } plan)
+                    filling = new WordTemplateFilling(plan, reading.Map.Fingerprints, options.UnfilledFields, culture);
+            }
+
+            if (filling is null)
+                return null;
+
+            skeletonFile.Position = 0;
+            var outcome = WordTemplateFiller.Fill(skeletonFile, content, filling, headingLevels, logger);
+            if (outcome is not WordFillOutcome.FILLED)
+                logger.LogWarning("AI Studio did not fill the placeholders of the Word template, but wrote the content in place of its body ({Outcome}).", outcome);
+
+            return outcome;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogWarning(e, "AI Studio could not fill the placeholders of the Word template, so it wrote the content in place of its body.");
+            return WordFillOutcome.TEMPLATE_NOT_SUPPORTED;
+        }
+    }
+
+    /// <summary>
+    /// Returns the culture of the language a template states, or else the given one.
+    /// </summary>
+    private static CultureInfo CultureOf(string? languageTag, CultureInfo fallback)
+    {
+        if (string.IsNullOrWhiteSpace(languageTag))
+            return fallback;
+
+        try
+        {
+            return CultureInfo.GetCultureInfo(languageTag.Trim());
+        }
+        catch (CultureNotFoundException)
+        {
+            return fallback;
+        }
     }
 
     /// <summary>
