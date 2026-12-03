@@ -38,7 +38,7 @@ public static class AssistantDataSourceDefaults
             DisableDataSources = Pick(presets.Disabled, ownChoice?.DisableDataSources, factoryDefault is not AssistantDataSourceFactoryDefault.ON),
             AutomaticDataSourceSelection = Pick(presets.AutomaticSelection, ownChoice?.AutomaticDataSourceSelection, chatDefaults.AutomaticDataSourceSelection),
             AutomaticValidation = Pick(presets.AutomaticValidation, ownChoice?.AutomaticValidation, chatDefaults.AutomaticValidation),
-            RetrievalMode = Pick(presets.RetrievalMode, ownChoice?.RetrievalMode, chatDefaults.RetrievalMode),
+            RetrievalMode = Pick(presets.RetrievalMode, ownChoice?.RetrievalMode?.Mode, chatDefaults.RetrievalMode),
             PreselectedDataSourceIds = [..Pick(presets.DataSourceIds, ownDataSourceIds is not null, ownDataSourceIds ?? [], chatDefaults.PreselectedDataSourceIds)],
         };
     }
@@ -61,13 +61,14 @@ public static class AssistantDataSourceDefaults
     public static AssistantDataSourceChoice RecordChoice(AssistantDataSourceChoice? earlierChoice, DataSourceOptions shownOptions, DataSourceOptions changedOptions, AssistantDataSourcePresetSet presets)
     {
         var earlierDataSourceIds = earlierChoice?.PreselectedDataSourceIds;
+        var retrievalMode = Record(presets.RetrievalMode, earlierChoice?.RetrievalMode?.Mode, shownOptions.RetrievalMode, changedOptions.RetrievalMode);
         var dataSourceIdsChanged = !presets.DataSourceIds.IsLocked && !shownOptions.PreselectedDataSourceIds.ToHashSet(StringComparer.Ordinal).SetEquals(changedOptions.PreselectedDataSourceIds);
         return new()
         {
             DisableDataSources = Record(presets.Disabled, earlierChoice?.DisableDataSources, shownOptions.DisableDataSources, changedOptions.DisableDataSources),
             AutomaticDataSourceSelection = Record(presets.AutomaticSelection, earlierChoice?.AutomaticDataSourceSelection, shownOptions.AutomaticDataSourceSelection, changedOptions.AutomaticDataSourceSelection),
             AutomaticValidation = Record(presets.AutomaticValidation, earlierChoice?.AutomaticValidation, shownOptions.AutomaticValidation, changedOptions.AutomaticValidation),
-            RetrievalMode = Record(presets.RetrievalMode, earlierChoice?.RetrievalMode, shownOptions.RetrievalMode, changedOptions.RetrievalMode),
+            RetrievalMode = retrievalMode is { } mode ? new AssistantDataSourceRetrievalModeChoice { Mode = mode } : null,
             PreselectedDataSourceIds = dataSourceIdsChanged
                 ? new List<string>(changedOptions.PreselectedDataSourceIds)
                 : earlierDataSourceIds is null ? null : new List<string>(earlierDataSourceIds),

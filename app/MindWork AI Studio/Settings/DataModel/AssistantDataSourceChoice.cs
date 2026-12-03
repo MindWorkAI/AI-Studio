@@ -29,7 +29,10 @@ public sealed class AssistantDataSourceChoice
     /// <summary>
     /// How the data sources are searched, or null when the user did not choose.
     /// </summary>
-    public DataSourceRetrievalMode? RetrievalMode { get; set; }
+    /// <remarks>
+    /// Wrapped in a class, since the settings cannot read a nullable enum, see AssistantDataSourceRetrievalModeChoice.
+    /// </remarks>
+    public AssistantDataSourceRetrievalModeChoice? RetrievalMode { get; set; }
 
     /// <summary>
     /// The IDs of the preselected data sources, or null when the user did not choose. An empty list means that the
