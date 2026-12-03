@@ -44,7 +44,7 @@ public static class DocumentTemplatePlaceholderCheck
             return OfPresentation(template);
         }
 
-        return new DocumentTemplatePlaceholders([], []);
+        return new DocumentTemplatePlaceholders([], [], null);
     }
 
     private static DocumentTemplatePlaceholders OfWord(PlaceholderStructureResult result)
@@ -59,7 +59,7 @@ public static class DocumentTemplatePlaceholderCheck
             .DistinctBy(placeholder => placeholder.Name)
             .ToList();
 
-        return new DocumentTemplatePlaceholders(placeholders, result.Issues);
+        return new DocumentTemplatePlaceholders(placeholders, result.Issues, result.PlacesTheContent);
     }
 
     private static DocumentTemplatePlaceholders OfPresentation(PresentationTemplate template)
@@ -71,6 +71,6 @@ public static class DocumentTemplatePlaceholderCheck
             .DistinctBy(placeholder => placeholder.Name)
             .ToList();
 
-        return new DocumentTemplatePlaceholders(placeholders, template.PlaceholderIssues);
+        return new DocumentTemplatePlaceholders(placeholders, template.PlaceholderIssues, null);
     }
 }

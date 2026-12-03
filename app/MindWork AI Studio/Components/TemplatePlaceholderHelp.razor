@@ -4,10 +4,13 @@
 <MudPaper Outlined="@true" Class="pa-3" Elevation="0">
     <MudText Typo="Typo.subtitle2" Class="mb-1">@T("Placeholders of AI Studio")</MudText>
     <MudJustifiedText Typo="Typo.body2" Class="mb-2">
-        @TA("Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. AI Studio then needs no analysis of the template. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.")
+        @TA("Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.")
     </MudJustifiedText>
     <MudJustifiedText Typo="Typo.body2" Class="mb-2">
         @T("A placeholder of the kind Content stands alone in its paragraph, its table cell, or its text box, since the parts of the content take its place. The fields of a table row, such as {{agendaItem.title}}, stand together in one row of a table in a Word template: AI Studio repeats this row for each entry, with its formatting and its fixed text, while all other rows of the table stay, e.g., a header row or a row of totals.")
+    </MudJustifiedText>
+    <MudJustifiedText Typo="Typo.body2" Class="mb-2">
+        @T("In a Word template, a placeholder of the kind Content, such as {{content}}, or the fields of a table row tell where the content goes, and AI Studio needs no analysis of the template. Without them, the AI analyzes the rest of the template once, as it does for a template without placeholders, and replaces its sample text with the content, while AI Studio fills the placeholders, e.g., the date in a header.")
     </MudJustifiedText>
     <MudJustifiedText Typo="Typo.body2" Class="mb-2">
         @TA("In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows and the table of contents work only in Word. A slide shows no placeholder for which the content gives no value.")

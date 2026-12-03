@@ -1,4 +1,5 @@
 using AIStudio.Settings;
+using AIStudio.Tests.Tools.DocumentTemplateFilling;
 using AIStudio.Tests.Tools.PowerPoint;
 using AIStudio.Tests.Tools.Word;
 using AIStudio.Tools;
@@ -38,6 +39,18 @@ public sealed class DocumentTemplatePlaceholderCheckTests
         {
             Assert.That(found.Placeholders.Select(placeholder => placeholder.Name), Is.EqualTo(new[] { "meeting.date", "meeting.start", "meeting.end", "meeting.participants", "toc", "content", "meeting.nextDate", "minutes.number", "agendaItem.title", "agendaItem.content", "agendaItem.actions" }), "Each placeholder once, the fields of the row which repeats included.");
             Assert.That(found.Issues, Is.EqualTo(new[] { new PlaceholderIssue(PlaceholderIssueKind.UNKNOWN_NAME, "meeting.dat", PlaceholderPlace.BODY), new PlaceholderIssue(PlaceholderIssueKind.NOT_PLAIN_TEXT, "title", PlaceholderPlace.BODY) }));
+            Assert.That(found.PlacesTheContent, Is.True, "The placeholder {{content}} tells where the content goes, so the template needs no analysis.");
+        }
+    }
+
+    [Test]
+    public async Task AWordTemplateWhosePlaceholdersLeaveTheContentOpenReportsThatItNeedsTheAnalysis()
+    {
+        var found = await ReadAsync(await this.WriteAsync($"Letter {TEXT_BEYOND_ASCII}.docx", TestPartlyPreparedTemplate.Create()));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(found.Placeholders.Select(placeholder => placeholder.Name), Is.EqualTo(new[] { "date" }));
+            Assert.That(found.PlacesTheContent, Is.False, "The AI analyzes the rest of the template, so that the content replaces its sample text.");
         }
     }
 
@@ -58,6 +71,7 @@ public sealed class DocumentTemplatePlaceholderCheckTests
         {
             Assert.That(found.Placeholders.Select(placeholder => placeholder.Name), Is.EqualTo(new[] { "project.name", "date", "minutes.decisions" }), "A prompt text which is one placeholder counts as well.");
             Assert.That(found.Issues, Is.EqualTo(new[] { new PlaceholderIssue(PlaceholderIssueKind.UNKNOWN_NAME, "minutes.decison", PlaceholderPlace.LAYOUT, null, LAYOUT) }));
+            Assert.That(found.PlacesTheContent, Is.Null, "AI Studio never analyzes a PowerPoint template.");
         }
     }
 

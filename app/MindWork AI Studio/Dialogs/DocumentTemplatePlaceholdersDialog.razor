@@ -37,6 +37,20 @@
                         }
                     </tbody>
                 </MudSimpleTable>
+
+                @if (found.PlacesTheContent is { } placesTheContent)
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="@true" Class="mb-4">
+                        @if (placesTheContent)
+                        {
+                            <MudJustifiedText Typo="Typo.body2">@T("A placeholder of the kind Content or the fields of a table row tell where the content goes. AI Studio therefore needs no analysis of this template.")</MudJustifiedText>
+                        }
+                        else
+                        {
+                            <MudJustifiedText Typo="Typo.body2">@T("No placeholder of this template tells where the content goes, such as {{content}} or the fields of a table row. The AI therefore analyzes the rest of the template once and replaces its sample text with the content, while AI Studio fills the placeholders.")</MudJustifiedText>
+                        }
+                    </MudAlert>
+                }
             }
 
             @if (found.Issues.Count > 0)
