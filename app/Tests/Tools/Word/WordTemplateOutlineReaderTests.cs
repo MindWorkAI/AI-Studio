@@ -353,6 +353,26 @@ public sealed class WordTemplateOutlineReaderTests
     }
 
     [Test]
+    public void ABookmarkAroundAPlaceholderIsNoSlotOfItsOwn()
+    {
+        var slots = ReadChanged(new TestWordFormTemplateOptions(Bookmarks: true), document =>
+        {
+            var body = document.MainDocumentPart!.Document!.Body!;
+            body.InsertAt(new W.Paragraph(new W.Run(new W.Text("Date: ") { Space = SpaceProcessingModeValues.Preserve }), new W.BookmarkStart { Name = "MeetingDate", Id = "20" }, new W.Run(new W.Text("{{meeting.date}}")), new W.BookmarkEnd { Id = "20" }), 0);
+            body.InsertAt(new W.Paragraph(new W.BookmarkStart { Name = "Greeting", Id = "21" }, new W.Run(new W.Text("Dear {{recipient.name}},"))), 1);
+            body.InsertAt(new W.Paragraph(new W.Run(new W.Text("ä ß € é ø ş ł ж 日本 한")), new W.BookmarkEnd { Id = "21" }), 2);
+        }).Outline.Slots;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(slots.Select(slot => slot.Name), Does.Not.Contain("MeetingDate").And.Not.Contain("Greeting"), "The value of the bookmark and that of the placeholder would meet in the same text.");
+            Assert.That(slots.Where(slot => slot.Kind is WordSlotKind.PLACEHOLDER).Select(slot => slot.Name), Is.EqualTo(new[] { "meeting.date", "recipient.name" }));
+            Assert.That(SlotNamed(slots, RECIPIENT_BOOKMARK).Kind, Is.EqualTo(WordSlotKind.BOOKMARK), "A bookmark without a placeholder stays a slot.");
+            Assert.That(SlotNamed(slots, LETTER_BOOKMARK).Type, Is.EqualTo("paragraphs"));
+        }
+    }
+
+    [Test]
     public void APlaceholderAcrossRunsIsFoundWhole()
     {
         using var stream = Create(new TestWordFormTemplateOptions(Placeholders: true));

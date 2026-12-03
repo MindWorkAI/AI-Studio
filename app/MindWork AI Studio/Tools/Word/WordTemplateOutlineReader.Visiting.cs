@@ -490,7 +490,9 @@ internal sealed partial class WordTemplateOutlineReader
     /// </summary>
     /// <remarks>
     /// Bookmarks whose names start with an underscore are those Word keeps for itself, e.g., of a table of contents.
-    /// The bookmark of a form field belongs to the form field, and one around a field or a content control to those.
+    /// The bookmark of a form field belongs to the form field, and one around a field, a content control, or a
+    /// placeholder of AI Studio to those, as a cell or a text box with a placeholder is no slot either: otherwise, a
+    /// value of the bookmark and one of the placeholder would meet in the same text.
     /// </remarks>
     private void VisitBookmarks(W.Paragraph paragraph, WordOutlineContext context)
     {
@@ -542,7 +544,7 @@ internal sealed partial class WordTemplateOutlineReader
                     break;
             }
 
-            if (paragraphs[^1] != endParagraph)
+            if (paragraphs[^1] != endParagraph || paragraphs.Any(covered => PlaceholderMarkers.HasAny(WordOutlineText.OfParagraph(covered))))
                 continue;
 
             var covered = this.Add(new WordPendingSlot
@@ -565,10 +567,13 @@ internal sealed partial class WordTemplateOutlineReader
     }
 
     /// <summary>
-    /// Determines whether a field or a content control lies between two elements of a paragraph.
+    /// Determines whether a field, a content control, or a placeholder of AI Studio lies between two elements of a paragraph.
     /// </summary>
     private static bool HoldsSlotsBetween(W.Paragraph paragraph, OpenXmlElement start, OpenXmlElement end)
     {
+        if (PlaceholderMarkers.HasAny(WordOutlineText.Between(paragraph, start, end)))
+            return true;
+
         var isInside = false;
         foreach (var element in paragraph.Descendants())
         {

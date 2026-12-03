@@ -275,7 +275,8 @@ Rules which are easy to break:
   older versions; only the newer one is read.
 - **Several fields of one value are one slot:** fields of the same document property, and content controls
   bound to the same property. REF fields, and fields which name only a bookmark, repeat a bookmark and are
-  no slot of their own; the outline counts them in `RepeatedBy`.
+  no slot of their own; the outline counts them in `RepeatedBy`. A bookmark, a cell, a frame, or a text box around a
+  placeholder of AI Studio is no slot either, so that no other value meets the one of the placeholder in its text.
 - **The filler knows every change before it makes the first one.** `WordTemplateFiller` works out the change of
   each slot of a plan, then changes the document. A slot whose markup it cannot fill, e.g., a field whose result
   spans several parents, stays as it is and is reported, but is never half filled. The SDK saves a document as it
