@@ -83,8 +83,8 @@ public partial class AssistantBuilder : AssistantBaseCore<SettingsDialogAssistan
 
     protected override bool ShowProfileSelection => false;
 
-    // The generation runs in threads of its own, which do not take the data sources yet:
-    protected override bool OffersDataSourceSelection => false;
+    // The draft runs in a thread of its own, which takes the data sources; the Lua does not, see GenerateAssistantDraftAsync:
+    protected override bool IsDataSourceSelectionReadOnly => this.IsProcessing || this.isGenerating;
     
     protected override bool ShowCopyResult => this.step is BuilderStep.DONE;
 
@@ -453,6 +453,9 @@ public partial class AssistantBuilder : AssistantBaseCore<SettingsDialogAssistan
                     this.createChatLauncher ? string.Empty : this.exampleRequest,
                     this.CreateChatLaunchRequest()),
                 this.ProviderSettings,
+
+                // A chat launcher names the data sources of its chat itself, so its draft searches none:
+                this.createChatLauncher ? null : this.GetDataSourceOptionsForThread(),
                 CancellationToken.None);
             if (!draft.Success)
             {

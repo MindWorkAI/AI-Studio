@@ -45,7 +45,20 @@ public sealed class AssistantPluginGenerationService(ToolRegistry toolRegistry, 
         new("Translation example", "Plugins/assistants/examples/translation/plugin.lua", IsRequired: false),
     ];
 
-    public async Task<AssistantPluginDraftGenerationResult> GenerateAssistantDraftAsync(AssistantPluginDraftGenerationRequest request, ProviderSettings provider, CancellationToken token = default)
+    /// <summary>
+    /// Writes the draft of an assistant plugin, the step the user reviews before any Lua is written.
+    /// </summary>
+    /// <remarks>
+    /// The only step which may search data sources: it describes what the assistant does, and the documents of the
+    /// user or of their organization may tell what that is. The Lua generation, the texts of a chat launcher, and the
+    /// revision answer with code or JSON in a fixed shape, where passages would only get in the way.
+    /// </remarks>
+    /// <param name="request">The fields of the Builder form.</param>
+    /// <param name="provider">The provider which writes the draft.</param>
+    /// <param name="dataSourceOptions">The data sources the draft may search, see AssistantBase.GetDataSourceOptionsForThread; none when left out.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The draft, or why there is none.</returns>
+    public async Task<AssistantPluginDraftGenerationResult> GenerateAssistantDraftAsync(AssistantPluginDraftGenerationRequest request, ProviderSettings provider, DataSourceOptions? dataSourceOptions = null, CancellationToken token = default)
     {
         if (string.IsNullOrWhiteSpace(request.AssistantDescription))
             return DraftFailure(TA("Please describe the assistant you want to create."));
@@ -61,7 +74,7 @@ public sealed class AssistantPluginGenerationService(ToolRegistry toolRegistry, 
             return DraftFailure(TA("The Assistant-Builder was not able to read the plugin manifest and therefore cannot safely generate your assistant right now."));
 
         var prompt = BuildAssistantDraftPrompt(request, context, settingsManager.ConfigurationData.App);
-        var markdown = await this.GenerateTextAsync(provider, prompt, TB("Assistant Draft"), BuildDraftSystemPrompt(), token);
+        var markdown = await this.GenerateTextAsync(provider, prompt, TB("Assistant Draft"), BuildDraftSystemPrompt(), token, dataSourceOptions);
         if (string.IsNullOrWhiteSpace(markdown))
             return DraftFailure(TB("The draft model did not return a usable answer."));
 
@@ -705,7 +718,7 @@ public sealed class AssistantPluginGenerationService(ToolRegistry toolRegistry, 
           """;
     }
 
-    private async Task<string> GenerateTextAsync(ProviderSettings provider, string prompt, string threadName, string systemPrompt, CancellationToken token)
+    private async Task<string> GenerateTextAsync(ProviderSettings provider, string prompt, string threadName, string systemPrompt, CancellationToken token, DataSourceOptions? dataSourceOptions = null)
     {
         var time = DateTimeOffset.UtcNow;
         var userPrompt = new ContentText
@@ -723,6 +736,9 @@ public sealed class AssistantPluginGenerationService(ToolRegistry toolRegistry, 
 
             // Generating and revising assistant plugins is the work of the Assistant Builder:
             RuntimeComponent = Components.META_ASSISTANT,
+
+            // Only the draft may search data sources, see GenerateAssistantDraftAsync:
+            DataSourceOptions = dataSourceOptions?.CreateCopy() ?? new() { DisableDataSources = true },
             Blocks =
             [
                 new()
