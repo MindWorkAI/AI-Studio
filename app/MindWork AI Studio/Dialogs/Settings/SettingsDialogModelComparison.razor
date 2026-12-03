@@ -20,6 +20,9 @@
                 <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-6">@TA("The preselected preset no longer exists. Please select another preset.")</MudAlert>
             }
         </MudPaper>
+
+        @* The data sources new comparison series start with; both chats of a series search them alike, so no AI selects them: *@
+        <DataSourceDefaultsConfiguration Component="Components.MODEL_COMPARISON_ASSISTANT" AllowsAutomaticSelection="@false" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@this.Close" Variant="Variant.Filled">

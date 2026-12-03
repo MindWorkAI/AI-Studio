@@ -21,6 +21,12 @@ public partial class DataSourceDefaultsConfiguration : MSGComponentBase
     [Parameter]
     public AIStudio.Tools.Components Component { get; set; } = AIStudio.Tools.Components.NONE;
 
+    /// <summary>
+    /// Whether the assistant lets an AI select the data sources and validate what they gave, see DataSourceSelection.AllowsAutomaticSelection.
+    /// </summary>
+    [Parameter]
+    public bool AllowsAutomaticSelection { get; set; } = true;
+
     private DataSourceOptions options = new();
     private AssistantDataSourcePresetSet presets = AssistantDataSourcePresetSet.NONE;
 
