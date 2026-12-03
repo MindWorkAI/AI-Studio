@@ -7,6 +7,7 @@ using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.PowerPoint;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.TemplatePlaceholders;
 
 namespace AIStudio.Assistants.SlideBuilder;
 
@@ -101,6 +102,11 @@ public partial class SlideAssistant
     /// The template may change before the user saves the presentation, see SlideDeckSpecValidator.StillFits.
     /// </remarks>
     private readonly Dictionary<string, string> slideDeckBasis = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The placeholders of AI Studio whose values the planning under way asks for, while the system prompt is written for it.
+    /// </summary>
+    private IReadOnlyList<TemplatePlaceholder> planningPlaceholders = [];
 
     private static readonly AssistantSessionStateKey<string> TEMPLATE_ID_STATE_KEY = new(nameof(templateId));
     private static readonly AssistantSessionStateKey<string> FOOTER_TEXT_STATE_KEY = new(nameof(footerText));
@@ -439,6 +445,40 @@ public partial class SlideAssistant
     }
 
     /// <summary>
+    /// The rules for the placeholders of AI Studio which the presentation shows; empty when it shows none.
+    /// </summary>
+    /// <remarks>
+    /// The placeholders themselves come with the user's request, as PLACEHOLDERS, next to the template slides which may
+    /// show them.
+    /// </remarks>
+    private string PromptPlaceholderRules() => this.planningPlaceholders.Count == 0
+        ? string.Empty
+        : """
+
+             # Placeholders
+             The template shows placeholders, which PLACEHOLDERS lists by their names, each with its kind and what it stands for, e.g., the name of the project in a corner of every slide. AI Studio writes their values into the slides.
+                 - Give every placeholder of PLACEHOLDERS its value in "placeholders", by its name, e.g., "placeholders": { "project.name": "...", "date": "2026-03-14", "meeting.participants": ["...", "..."] }.
+                 - Take the values from the source material and from these instructions, e.g., today's date for the date of the presentation. Write "" when neither gives a value, and never make one up.
+                 - Write a date as YYYY-MM-DD and a time as HH:mm, since AI Studio writes them in the language of the presentation. Write a list as an array of strings, and every other value as one string, in one line unless its kind is lines or content.
+                 - A value appears on the slides exactly as written, without Markdown.
+             """;
+
+    /// <summary>
+    /// The placeholders of AI Studio which the presentation shows, for the user's request; empty when it shows none.
+    /// </summary>
+    /// <remarks>
+    /// The list holds only the names and descriptions of the catalog of AI Studio, never a text of the template, so it
+    /// needs no prompt injection filter.
+    /// </remarks>
+    private static string PromptPlaceholderList(IReadOnlyList<TemplatePlaceholder> placeholders) => placeholders.Count == 0
+        ? string.Empty
+        : $"""
+
+           # PLACEHOLDERS
+           {string.Join('\n', placeholders.Select(placeholder => $"- {placeholder.Name} ({placeholder.Kind.ToString().ToLowerInvariant()}): {placeholder.Description}"))}
+           """;
+
+    /// <summary>
     /// The rule for the field listing what an edited template slide removes; empty when the user
     /// edits no template slide, so that the model does not hear of the field at all.
     /// </summary>
@@ -517,12 +557,12 @@ public partial class SlideAssistant
     /// Reads the slide deck out of an answer and checks it against the layouts it was planned for.
     /// </summary>
     /// <returns>The deck, or none when the answer cannot be read, with the issues, written for the model.</returns>
-    private CheckedAnswer CheckAnswer(string answer, PresentationTemplate catalog, int pictureCount, LibraryPictures libraryPictures, IReadOnlyList<TemplateSlideUse> chosenTemplateSlideUses, ChosenLayouts chosenLayouts)
+    private CheckedAnswer CheckAnswer(string answer, PresentationTemplate catalog, int pictureCount, LibraryPictures libraryPictures, IReadOnlyList<TemplateSlideUse> chosenTemplateSlideUses, ChosenLayouts chosenLayouts, IReadOnlyList<TemplatePlaceholder> placeholders)
     {
         if (!SlideDeckSpec.TryParse(answer, out var deck, out var issue))
             return new CheckedAnswer(null, [issue]);
 
-        return new CheckedAnswer(deck, SlideDeckSpecValidator.Validate(deck, catalog, pictureCount, this.ExpectedSlideCount, chosenTemplateSlideUses, chosenLayouts, this.numberOfBulletPoints, libraryPictures));
+        return new CheckedAnswer(deck, SlideDeckSpecValidator.Validate(deck, catalog, pictureCount, this.ExpectedSlideCount, chosenTemplateSlideUses, chosenLayouts, this.numberOfBulletPoints, libraryPictures, placeholders));
     }
 
     private static string RepairPromptOf(IReadOnlyList<string> issues)
@@ -579,7 +619,13 @@ public partial class SlideAssistant
         feedback.ShowRunning(targetPath);
         try
         {
-            var options = new PresentationWriteOptions(this.variantLabel, this.footerText.Trim(), this.keepEmptyPicturePlaceholders);
+            // The slides speak the language the user chose for them, and so do their dates; a language of their own falls back to that of the app:
+            var culture = this.selectedTargetLanguage.IETFTag is { Length: > 0 } languageTag ? CommonTools.DeriveActiveCultureOrInvariant(languageTag) : Tools.PluginSystem.I18N.I.Culture;
+            var options = new PresentationWriteOptions(this.variantLabel, this.footerText.Trim(), this.keepEmptyPicturePlaceholders)
+            {
+                PlaceholderValues = PresentationPlaceholderValues.Of(deck.Placeholders, culture),
+            };
+
             var pictures = new RustPictureSource(this.RustService, this.slideDeckPicturePaths, this.slideDeckIconNumbers);
             var result = await PresentationFile.CreateAsync(this.slideDeckTemplatePath, targetPath, deck, this.slideDeckBasis, options, pictures, this.Logger, CancellationToken.None);
             if (!result.IsWritten)

@@ -101,6 +101,14 @@ to `app/AGENTS.md`, which apply here as well.
 - **Removing a template slide removes the links to it,** see `PresentationWriter.UnlinkRemovedSlides`. As long as
   a kept slide, e.g., a table of contents, links to a removed slide, the Open XML SDK keeps that slide in the file,
   outside the list of slides, with all its pictures and videos.
+- **Placeholders of AI Studio take one value for the whole presentation.** A marker such as `{{project.name}}` in a
+  text box of a slide master or a slide layout, in a slide of the template, or in the footer the user wrote is read by
+  `PresentationPlaceholders` and asked for through `PresentationTemplate.PlaceholdersFor`. The model gives its value in
+  "placeholders" of the deck, `PresentationPlaceholderValues` checks it and writes dates and times in the language of
+  the slides, and `PresentationPlaceholderFilling` replaces the markers once the slides are written. A marker without
+  a value goes, since slides are shown rather than filled in, and the Slide Assistant names it. A prompt text of a
+  placeholder of PowerPoint holds no value; when it is exactly one marker, it tells what its slot is meant for
+  (`TemplateSlot.Meaning`). The names and their rules live in `Tools/TemplatePlaceholders/AGENTS.md`.
 
 ## Tests
 

@@ -1,3 +1,5 @@
+using AIStudio.Tools.TemplatePlaceholders;
+
 namespace AIStudio.Tools.PowerPoint;
 
 /// <summary>
@@ -42,8 +44,9 @@ internal static class SlideDeckSpecValidator
     /// <param name="chosenLayouts">The layouts the user chose for kinds of slides; null when the model decides every layout.</param>
     /// <param name="maxMainPointsPerSlide">How many main points a slide may have at most, all its texts together, or 0 when the model may choose.</param>
     /// <param name="libraryPictures">The pictures of a picture library the slides may use, numbered after the pictures for the slides; null for no library.</param>
+    /// <param name="placeholders">The placeholders of AI Studio whose values the model was asked for, see PresentationTemplate.PlaceholdersFor; null for none.</param>
     /// <returns>The issues, written for the model; empty when the deck fits.</returns>
-    public static IReadOnlyList<string> Validate(SlideDeckSpec spec, PresentationTemplate template, int pictureCount, int expectedSlideCount, IReadOnlyList<TemplateSlideUse>? templateSlideUses = null, ChosenLayouts? chosenLayouts = null, int maxMainPointsPerSlide = 0, LibraryPictures? libraryPictures = null)
+    public static IReadOnlyList<string> Validate(SlideDeckSpec spec, PresentationTemplate template, int pictureCount, int expectedSlideCount, IReadOnlyList<TemplateSlideUse>? templateSlideUses = null, ChosenLayouts? chosenLayouts = null, int maxMainPointsPerSlide = 0, LibraryPictures? libraryPictures = null, IReadOnlyList<TemplatePlaceholder>? placeholders = null)
     {
         var uses = templateSlideUses ?? [];
         var chosen = chosenLayouts ?? ChosenLayouts.NONE;
@@ -71,6 +74,7 @@ internal static class SlideDeckSpecValidator
         ValidateAddedSlides(spec, template, chosen, issues);
         ValidateRequiredPictures(spec, template, pictureCount, issues);
         ValidateLibraryPictures(spec, template, pictureCount, library, issues);
+        PresentationPlaceholderValues.Validate(spec.Placeholders, placeholders ?? [], issues);
         return issues;
     }
 

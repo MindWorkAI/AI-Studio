@@ -160,6 +160,21 @@ public sealed class PresentationPlaceholdersTests
         }
     }
 
+    [Test]
+    public void TheModelIsAskedForThePlaceholdersOfTheMasterTheLayoutsTheChosenSlidesAndTheFooter()
+    {
+        var template = Read(
+            new TestTemplateOptions(Slides:
+            [
+                new TestSlide(0, (TestPlaceholder.Title(), "{{title}}")),
+                new TestSlide(0, (TestPlaceholder.Title(), "{{subject}} {{date}}")),
+            ]) { MasterTextBoxes = [new TestTextBox(FOOTER, "{{project.name}}")] },
+            new TestLayout("Content", TestPlaceholder.Title(), TestPlaceholder.Text(1, FULL_TEXT)) { TextBoxes = [new TestTextBox(TOP_RIGHT, "{{version}} {{date}}")] });
+
+        var placeholders = template.PlaceholdersFor([TemplateSlideUse.OMIT, TemplateSlideUse.KEEP], "{{classification}} · {{Project.Name}} {{toc}} {{agendaItem.title}} {{projekt.name}}");
+        Assert.That(placeholders.Select(placeholder => placeholder.Name), Is.EqualTo(new[] { "project.name", "version", "date", "subject", "classification" }), "Each placeholder once; a slide the user left out, and what a slide cannot take, do not count.");
+    }
+
     private static PresentationTemplate Read(TestTemplateOptions options, params TestLayout[] layouts)
     {
         using var stream = TestTemplate.Create(options, layouts);
