@@ -597,6 +597,12 @@ public partial class SlideAssistant
                 await this.MessageBus.SendWarning(new(AppIcons.IMAGE_NOT_SUPPORTED, string.Format(T("These pictures could not be placed, because PowerPoint cannot show their format or they cannot be read: {0}"), string.Join(", ", names))));
             }
 
+            if (result.UnfilledPlaceholders.Count > 0)
+            {
+                this.Logger.LogInformation("The slide assistant removed {UnfilledCount} placeholders of the template which got no value.", result.UnfilledPlaceholders.Count);
+                await this.MessageBus.SendWarning(new(AppIcons.SLIDES, string.Format(T("These placeholders of the template got no value, so AI Studio removed them from the slides: {0}"), string.Join(", ", result.UnfilledPlaceholders.Select(name => $"{{{{{name}}}}}")))));
+            }
+
             await feedback.SucceededAsync(AppIcons.SLIDES, T("The PowerPoint file was created."), targetPath, true);
         }
         catch (Exception e)

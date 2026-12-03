@@ -1,5 +1,7 @@
 using AIStudio.Tools.OpenXml;
 
+using DocumentFormat.OpenXml;
+
 using A = DocumentFormat.OpenXml.Drawing;
 
 namespace AIStudio.Tools.PowerPoint;
@@ -41,10 +43,10 @@ internal static class DrawingRunText
     /// <summary>
     /// Replaces a range of the plain text of a paragraph by new runs, see RunText.Replace.
     /// </summary>
-    /// <param name="text">The plain text of the paragraph, read right before; it is no longer valid afterward.</param>
+    /// <param name="text">The plain text of the paragraph, read right before; it stays valid for the text before the range only.</param>
     /// <param name="start">Where the range starts.</param>
     /// <param name="length">How many characters it takes.</param>
-    /// <param name="newRuns">Makes the new runs from the run where the range starts; none to remove the range.</param>
+    /// <param name="newRuns">Makes the new runs and line breaks from the run where the range starts; none to remove the range.</param>
     /// <returns>Whether the range lay within the plain text, so that it could be replaced.</returns>
-    public static bool Replace(RunText text, int start, int length, Func<A.Run, IReadOnlyList<A.Run>> newRuns) => text.Replace(start, length, run => newRuns((A.Run)run));
+    public static bool Replace(RunText text, int start, int length, Func<A.Run, IReadOnlyList<OpenXmlElement>> newRuns) => text.Replace(start, length, run => newRuns((A.Run)run));
 }

@@ -143,9 +143,13 @@ internal sealed class PresentationPlaceholders
     /// Whether a slide can take the placeholder: neither a field of a row which repeats for each entry nor anything AI
     /// Studio makes itself, such as a table of contents.
     /// </summary>
-    private static bool IsSupported(TemplatePlaceholder placeholder) => placeholder.Kind is not TemplatePlaceholderKind.GENERATED && PlaceholderCatalog.CollectionOf(placeholder.Name) is null;
+    public static bool IsSupported(TemplatePlaceholder placeholder) => placeholder.Kind is not TemplatePlaceholderKind.GENERATED && PlaceholderCatalog.CollectionOf(placeholder.Name) is null;
 
-    private static bool IsInPlaceholder(A.Paragraph paragraph) => paragraph.Ancestors().Any(ancestor => TemplateSlideShapes.PlaceholderOf(ancestor) is not null);
+    /// <summary>
+    /// Whether a paragraph belongs to a placeholder of PowerPoint, whose text a slide master or a slide layout shows only
+    /// as a prompt.
+    /// </summary>
+    public static bool IsInPlaceholder(A.Paragraph paragraph) => paragraph.Ancestors().Any(ancestor => TemplateSlideShapes.PlaceholderOf(ancestor) is not null);
 
     private static string? NameOf(P.CommonSlideData? commonSlideData) => commonSlideData?.Name?.Value is { Length: > 0 } name ? name : null;
 }
