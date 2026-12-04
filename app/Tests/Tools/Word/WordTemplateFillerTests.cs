@@ -37,6 +37,7 @@ public sealed class WordTemplateFillerTests
     private const string LINKED_BOOKMARK = "LinkedRecipient";
     private const string NEXT_BOOKMARK = "NextRecipient";
     private const string EMPTY_CONTROL = "Empty reference";
+    private const string ADDRESS_BOOKMARK = "AddressBlock";
     private const string CONTENT = "The text of the letter.";
 
     private static readonly DateOnly DATE = new(2026, 11, 30);
@@ -189,6 +190,32 @@ public sealed class WordTemplateFillerTests
             Assert.That(unsupported, Has.Count.EqualTo(1), "The filler reports the value it cannot write.");
             Assert.That(sample.InnerText, Is.EqualTo("Sample Person"));
             Assert.That(HighlightOf(sample) == W.HighlightColorValues.Yellow, Is.EqualTo(isHighlighted), "The sample shows that nobody filled it, as the setting says.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [TestCase(UnfilledFieldsBehavior.CLEAR)]
+    [TestCase(UnfilledFieldsBehavior.KEEP_SAMPLE)]
+    [TestCase(UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE)]
+    public void AValueWithinABookmarkAroundParagraphsStays(UnfilledFieldsBehavior unfilledFields)
+    {
+        using var stream = Create();
+        using var document = WordprocessingDocument.Open(stream, true);
+        Prepend(document,
+            new W.Paragraph(new W.Run(new W.Text("Address:"))),
+            new W.Paragraph(new W.BookmarkStart { Name = ADDRESS_BOOKMARK, Id = "93" }, new W.Run(new W.Text("Sample Company"))),
+            new W.Paragraph(new W.SimpleField(new W.Run(new W.Text("«Name»"))) { Instruction = " MERGEFIELD Name " }, new W.BookmarkEnd { Id = "93" }),
+            new W.Paragraph(new W.Run(new W.Text("End."))));
+
+        var slots = WordTemplateOutlineReader.Read(document).Outline.Slots;
+        var unsupported = FillWith(document, unfilledFields, slots.Where(slot => slot.Kind is not WordSlotKind.FIELD).Select(slot => (Func<WordOutlineSlot, bool>)(candidate => candidate.Id == slot.Id)), new SlotValue(slot => slot.Kind is WordSlotKind.FIELD, TextFill("Person A")));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(slots.Select(slot => slot.Name), Has.No.Member(ADDRESS_BOOKMARK), "A bookmark around paragraphs which hold a slot of their own is no slot, so that neither value takes the place of the other.");
+            Assert.That(unsupported, Is.Empty);
+            Assert.That(ParagraphTextsOf(document), Does.Contain("Person A"));
+            Assert.That(ParagraphTextsOf(document), Does.Contain("Sample Company"));
             Assert.That(ValidationErrorsOf(document), Is.Empty);
         }
     }

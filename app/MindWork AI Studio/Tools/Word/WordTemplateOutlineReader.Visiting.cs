@@ -492,7 +492,9 @@ internal sealed partial class WordTemplateOutlineReader
     /// Bookmarks whose names start with an underscore are those Word keeps for itself, e.g., of a table of contents.
     /// The bookmark of a form field belongs to the form field, and one around a field, a content control, or a
     /// placeholder of AI Studio to those, as a cell or a text box with a placeholder is no slot either: otherwise, a
-    /// value of the bookmark and one of the placeholder would meet in the same text.
+    /// value of the bookmark and one of the placeholder would meet in the same text. For the same reason, a bookmark
+    /// around paragraphs which hold a slot of their own is none, e.g., one around an address with a field for the name:
+    /// filling or clearing the bookmark would take the value of the field along.
     /// </remarks>
     private void VisitBookmarks(W.Paragraph paragraph, WordOutlineContext context)
     {
@@ -544,7 +546,7 @@ internal sealed partial class WordTemplateOutlineReader
                     break;
             }
 
-            if (paragraphs[^1] != endParagraph || !TrimToWholeParagraphs(paragraphs, start, end) ||paragraphs.Any(covered => PlaceholderMarkers.HasAny(WordOutlineText.OfParagraph(covered))))
+            if (paragraphs[^1] != endParagraph || !TrimToWholeParagraphs(paragraphs, start, end) || paragraphs.Any(covered => this.HoldsSlots(covered, start)))
                 continue;
 
             var covered = this.Add(new WordPendingSlot
@@ -614,12 +616,29 @@ internal sealed partial class WordTemplateOutlineReader
                 isInside = true;
             else if (element == end)
                 return false;
-            else if (isInside && (element is W.SdtRun or W.SimpleField || element is W.FieldChar fieldChar && fieldChar.FieldCharType?.Value == W.FieldCharValues.Begin))
+            else if (isInside && StartsSlot(element))
                 return true;
         }
 
         return false;
     }
+
+    /// <summary>
+    /// Determines whether a paragraph which a bookmark covers as a whole holds what may be a slot of its own: a field, a
+    /// content control, another bookmark, a text box, a placeholder of AI Studio, or the line of a frame.
+    /// </summary>
+    /// <param name="paragraph">The paragraph.</param>
+    /// <param name="start">The start of the bookmark which covers it.</param>
+    private bool HoldsSlots(W.Paragraph paragraph, W.BookmarkStart start) =>
+        PlaceholderMarkers.HasAny(WordOutlineText.OfParagraph(paragraph))
+        || this.FrameOf(paragraph) is not null
+        || TextBoxesOf(paragraph).Any()
+        || paragraph.Descendants().Any(element => StartsSlot(element) || element is W.BookmarkStart other && other != start && other.Name?.Value is { Length: > 0 } name && !name.StartsWith('_'));
+
+    /// <summary>
+    /// Determines whether an element starts a field or a content control within a paragraph.
+    /// </summary>
+    private static bool StartsSlot(OpenXmlElement element) => element is W.SdtRun or W.SimpleField || element is W.FieldChar fieldChar && fieldChar.FieldCharType?.Value == W.FieldCharValues.Begin;
 
     /// <summary>
     /// Visits the text boxes of a paragraph: their text becomes a label, and in the body a slot, unless they hold slots of their own.
