@@ -38,9 +38,13 @@ internal sealed partial class WordTemplateOutlineReader
     private const string LATER_PAGES = "later pages";
 
     /// <summary>
-    /// How many blocks of the body the outline lists at most.
+    /// How many blocks of the body the outline lists at most, so that it fits into the context of small models.
     /// </summary>
-    private const int MAX_BLOCKS = 400;
+    /// <remarks>
+    /// The slots keep the IDs of their blocks behind them, too. A template with more blocks gets no analysis, see
+    /// DocumentTemplateAnalysisIssue.TEMPLATE_TOO_LONG.
+    /// </remarks>
+    internal const int MAX_BLOCKS = 400;
 
     private const int MAX_SAMPLE_LENGTH = 120;
 

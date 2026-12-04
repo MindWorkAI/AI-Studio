@@ -249,6 +249,13 @@ Rules which are easy to break:
   placeholders (`PlaceholderStructure.Fits`), since a newer catalog may know a name the template already holds. Its
   texts pass the prompt injection filter, as those of any template the AI analyzes. The AI task which fills it gets
   the placeholders by their names and the slots of the analysis by their IDs, in one prompt, and answers both at once.
+- **An analysis sees the first 400 blocks at most.** The outline lists no more blocks of the body (`MAX_BLOCKS`), so
+  that it fits into the context of small models, and tells how many it leaves out (`WordTemplateOutline.OmittedBlocks`).
+  A slot keeps the ID of its block all the same, also behind them, so that it stays in the body, e.g., a placeholder of
+  the content near the end of a long template; whoever looks up a block by its ID reads its index from the ID
+  (`WordOutlineBlock.IndexOfId`) rather than searching the listed blocks. An analysis of a longer template would leave
+  the sample text of the rest in every document, so such a template gets none (`TEMPLATE_TOO_LONG`), and the export
+  writes the content in place of its sample text. A prepared template needs no analysis, so its length does not matter.
 - **Placeholders take their values by name.** A value goes into every place of its placeholder, e.g., the
   date of a meeting in the text and in a header. A placeholder alone in its paragraph takes blocks of the content, also
   in a text box of the body, or becomes a table of contents (`WordTableOfContents`), never in a text box; any other

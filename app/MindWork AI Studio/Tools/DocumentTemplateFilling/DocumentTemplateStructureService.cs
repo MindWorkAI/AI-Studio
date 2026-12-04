@@ -78,6 +78,14 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
                 Structure = prepared,
             }, DocumentTemplateAnalysisIssue.NONE);
 
+        // The analysis would see only the beginning of a long template, and the sample text of the rest would stay in
+        // every document:
+        if (reading.Outline.OmittedBlocks is { } omitted)
+        {
+            logger.LogWarning("The document template '{TemplatePath}' has {Count} blocks, more than its analysis sees.", templatePath, reading.Outline.Blocks.Count + omitted);
+            return DocumentTemplateAnalysisResult.Failed(DocumentTemplateAnalysisIssue.TEMPLATE_TOO_LONG);
+        }
+
         // The analysis of a partly prepared template finds out what the rest of it means, and the store keeps only that,
         // since its placeholders come fresh from the template with every export:
         var outline = await this.FilterAsync(reading.Outline, templatePath, promptInjectionScope);

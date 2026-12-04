@@ -103,6 +103,7 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
     private static DocumentTemplateFillingIssue IssueOf(DocumentTemplateAnalysisIssue issue) => issue switch
     {
         DocumentTemplateAnalysisIssue.TEMPLATE_UNREADABLE => DocumentTemplateFillingIssue.TEMPLATE_UNREADABLE,
+        DocumentTemplateAnalysisIssue.TEMPLATE_TOO_LONG => DocumentTemplateFillingIssue.TEMPLATE_TOO_LONG,
         DocumentTemplateAnalysisIssue.NO_PROVIDER => DocumentTemplateFillingIssue.NO_PROVIDER_FOR_ANALYSIS,
 
         _ => DocumentTemplateFillingIssue.NO_USABLE_ANALYSIS,

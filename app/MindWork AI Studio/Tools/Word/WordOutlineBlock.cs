@@ -99,4 +99,19 @@ public sealed record WordOutlineBlock
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsGenerated { get; set; }
+
+    /// <summary>
+    /// Returns the ID of a block of the body, e.g., "B4".
+    /// </summary>
+    /// <param name="index">The index of the block among those of the body, starting with 0.</param>
+    /// <returns>The ID.</returns>
+    internal static string IdOf(int index) => $"B{WordNumbers.Write(index + 1)}";
+
+    /// <summary>
+    /// Returns the index of the block of the body which an ID names, also of one which the outline leaves out, see
+    /// WordTemplateOutline.OmittedBlocks.
+    /// </summary>
+    /// <param name="id">The ID, e.g., "B4"; null for none.</param>
+    /// <returns>The index, starting with 0; null when the text is no ID of a block, e.g., "B04".</returns>
+    internal static int? IndexOfId(string? id) => id is ['B', .. var number] && WordNumbers.TryRead(number, out var position) && position > 0 && WordNumbers.Write(position) == number ? position - 1 : null;
 }

@@ -14,7 +14,7 @@ public sealed record WordTemplateOutline
     /// <summary>
     /// The version of the way AI Studio reads the outline. A stored analysis of an outline read another way is no longer valid.
     /// </summary>
-    public const int VERSION = 9;
+    public const int VERSION = 10;
 
     /// <summary>
     /// The language the template states for its text, e.g., "de-DE"; null when it states none.
@@ -39,5 +39,9 @@ public sealed record WordTemplateOutline
     /// <summary>
     /// How many blocks at the end of the body the outline leaves out, because the template has too many; null for none.
     /// </summary>
+    /// <remarks>
+    /// An analysis of such an outline would leave the sample text of these blocks in every document, so a template
+    /// which needs one gets none, see DocumentTemplateAnalysisIssue.TEMPLATE_TOO_LONG.
+    /// </remarks>
     public int? OmittedBlocks { get; set; }
 }

@@ -160,7 +160,7 @@ internal sealed partial class WordTemplateOutlineReader
             Lines = pending.Lines > 1 ? pending.Lines : null,
             HasFixedLines = pending.HasFixedLines,
             Labels = slotLabels.Count > 0 ? slotLabels : null,
-            Block = pending.Context.Block is { } block && block < MAX_BLOCKS ? BlockIdOf(block) : null,
+            Block = pending.Context.Block is { } block ? WordOutlineBlock.IdOf(block) : null,
             RepeatedBy = repeats > 0 ? repeats : null,
             IsAlone = pending.IsAlone,
             IsInTextBox = pending.Context.IsInTextBox,
@@ -260,7 +260,7 @@ internal sealed partial class WordTemplateOutlineReader
         var preview = table is null ? WordOutlineText.Shorten(WordOutlineText.Of(element), MAX_PREVIEW_LENGTH) : null;
         return new WordOutlineBlock
         {
-            Id = BlockIdOf(index),
+            Id = WordOutlineBlock.IdOf(index),
             Kind = kind,
             Style = style is null ? null : WordOutlineText.Shorten(style, MAX_LABEL_LENGTH),
             Preview = preview,
@@ -284,8 +284,8 @@ internal sealed partial class WordTemplateOutlineReader
         return new WordOutlineSection
         {
             Number = index + 1,
-            FirstBlock = first >= 0 && first < listed ? BlockIdOf(first) : null,
-            LastBlock = last >= 0 && last < listed ? BlockIdOf(last) : null,
+            FirstBlock = first >= 0 && first < listed ? WordOutlineBlock.IdOf(first) : null,
+            LastBlock = last >= 0 && last < listed ? WordOutlineBlock.IdOf(last) : null,
             ColumnWidths = columns.Select(column => column.Width).ToList(),
             ColumnLabels = columns.Count > 1 ? this.ColumnLabelsOf(index, area, columns) : null,
         };
@@ -456,8 +456,6 @@ internal sealed partial class WordTemplateOutlineReader
         language ??= this.mainPart.DocumentSettingsPart?.Settings?.GetFirstChild<W.ThemeFontLanguages>()?.Val?.Value;
         return string.IsNullOrWhiteSpace(language) ? null : language;
     }
-
-    private static string BlockIdOf(int index) => $"B{WordNumbers.Write(index + 1)}";
 
     /// <summary>
     /// What a block is, and the name of its style or content control.

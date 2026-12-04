@@ -1,4 +1,5 @@
 using AIStudio.Tools;
+using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Word;
 
 namespace AIStudio.Tests.Tools.DocumentTemplateFilling;
@@ -81,5 +82,13 @@ public sealed class DocumentExportNoticeTests
     public void AFilledTemplateWhichLacksNothingGetsNoNotice()
     {
         Assert.That(DocumentExport.NoticesOf(TEMPLATE, WordContent.Of(MARKDOWN), WordFillResult.Of(WordFillOutcome.FILLED)), Is.Empty);
+    }
+
+    [Test]
+    public void ATemplateTooLongForItsAnalysisNamesTheLimit()
+    {
+        var message = DocumentExport.IssueMessageOf(DocumentTemplateFillingIssue.TEMPLATE_TOO_LONG, TEMPLATE);
+
+        Assert.That(message, Does.StartWith("The document template 'Letter' has more than 400 paragraphs and tables, too many for the AI to analyze it,"));
     }
 }

@@ -78,7 +78,8 @@ public sealed record WordOutlineSlot
     public List<string>? Labels { get; set; }
 
     /// <summary>
-    /// The ID of the block of the body which holds the place, e.g., "B4"; null for a place outside the body, e.g., in a header.
+    /// The ID of the block of the body which holds the place, e.g., "B4", also of one which the outline leaves out, see
+    /// WordTemplateOutline.OmittedBlocks; null for a place outside the body, e.g., in a header.
     /// </summary>
     public string? Block { get; set; }
 

@@ -114,6 +114,28 @@ public sealed class DocumentTemplateFillingPlaceholderAnswerTests
         Assert.That(result.Plan!.Omitted, Is.EqualTo(new[] { 0, 1, 2 }), "No field of the rows takes blocks, so the export tells the user what the document lacks.");
     }
 
+    [Test]
+    public void RowsBehindTheBlocksOfTheOutlineStillTakeTheirEntries()
+    {
+        var request = RowsOnlyRequest(WordTemplateOutlineReader.MAX_BLOCKS);
+        var answer = new DocumentTemplateFillingAnswer
+        {
+            Values = [],
+            Regions = [],
+            Collections = [new FilledCollectionAnswer { Collection = "agendaItem", Entries = [new FilledEntryAnswer { Values = [new FilledSlotAnswer { Slot = "agendaItem.title", Value = "Plan" }] }] }],
+            Omitted = [new OmittedBlockAnswer { Block = "C1", Reason = "IN_SLOT" }, new OmittedBlockAnswer { Block = "C2", Reason = "REPEATS_CONTENT" }, new OmittedBlockAnswer { Block = "C3", Reason = "REMARK_TO_USER" }],
+        };
+
+        var result = DocumentTemplateFillingChecker.Check(answer, request);
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(request.Outline.OmittedBlocks, Is.GreaterThan(0), "The outline lists only the beginning of the body.");
+            Assert.That(result.Plan!.Collections.Single().Block, Is.EqualTo(WordTemplateOutlineReader.MAX_BLOCKS), "The plan names the table where the body holds it.");
+        }
+    }
+
     [TestCaseSource(nameof(UnfitAgendas))]
     public void AnAgendaWhichDoesNotFitIsNoAnswer(Action<DocumentTemplateFillingAnswer> change, string expectedReason)
     {
@@ -334,13 +356,20 @@ public sealed class DocumentTemplateFillingPlaceholderAnswerTests
     /// Returns the request for a template whose only placeholders are the fields of a row which repeats for each agenda
     /// item, e.g., a list of topics without any further value.
     /// </summary>
-    private static DocumentTemplateFillingRequest RowsOnlyRequest()
+    /// <param name="paragraphsBefore">How many paragraphs of sample text stand before the table.</param>
+    private static DocumentTemplateFillingRequest RowsOnlyRequest(int paragraphsBefore = 0)
     {
         using var stream = Create();
         using (var template = WordprocessingDocument.Open(stream, true))
-            template.MainDocumentPart!.Document!.Body!.InsertAt(new W.Table(
+        {
+            var body = template.MainDocumentPart!.Document!.Body!;
+            body.InsertAt(new W.Table(
                 new W.TableGrid(new W.GridColumn { Width = "6000" }, new W.GridColumn { Width = "3355" }),
                 new W.TableRow(CellOf("{{agendaItem.title}}"), CellOf("{{agendaItem.actions}}"))), 0);
+
+            for (var number = paragraphsBefore; number > 0; number--)
+                body.InsertAt(new W.Paragraph(new W.Run(new W.Text($"Sample paragraph {number}."))), 0);
+        }
 
         stream.Position = 0;
         using var document = WordprocessingDocument.Open(stream, false);

@@ -353,6 +353,60 @@ public sealed class PlaceholderStructureTests
         }
     }
 
+    [Test]
+    public void APlaceholderBehindTheListedBlocksStaysInTheBody()
+    {
+        var outline = Read(new TestWordFormTemplateOptions(), body => AddParagraphs(body, WordTemplateOutlineReader.MAX_BLOCKS + 1, "{{content}}"));
+        var layout = WordPlaceholderLayout.Of(outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outline.OmittedBlocks, Is.GreaterThan(0), "The outline lists only the beginning of the body.");
+            Assert.That(SlotNamed(outline, "content").Block, Is.EqualTo($"B{WordTemplateOutlineReader.MAX_BLOCKS + 2}"));
+            Assert.That(layout.Issues, Is.Empty, "The placeholder is no header or footer.");
+            Assert.That(layout.PlacesTheContent, Is.True);
+        }
+    }
+
+    [TestCase("", false)]
+    [TestCase("Date: {{date}}", false)]
+    [TestCase("{{content}}", true)]
+    public async Task ALongTemplateIsAnalyzedOnlyWhenItIsPrepared(string lastParagraph, bool isPrepared)
+    {
+        var templatePath = Path.Join(this.testFolder, "Report ä ß € é ø ş ł ж 日本 한.docx");
+        await using (var stream = Create())
+        {
+            using (var document = WordprocessingDocument.Open(stream, true))
+                AddParagraphs(document.MainDocumentPart!.Document!.Body!, WordTemplateOutlineReader.MAX_BLOCKS + 50, lastParagraph);
+
+            stream.Position = 0;
+            await using var file = File.Create(templatePath);
+            await stream.CopyToAsync(file);
+        }
+
+        // Neither a provider resolver nor the AI task nor the filter exists, so any call of them would fail:
+        var service = new DocumentTemplateStructureService(new SettingsManager(NullLogger<SettingsManager>.Instance, null!), null!, null!, null!, NullLogger<DocumentTemplateStructureService>.Instance);
+        var result = await service.AnalyzeAsync(templatePath, null, null!, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnalyzed, Is.EqualTo(isPrepared));
+            Assert.That(result.Issue, Is.EqualTo(isPrepared ? DocumentTemplateAnalysisIssue.NONE : DocumentTemplateAnalysisIssue.TEMPLATE_TOO_LONG), "An analysis of the beginning would leave the sample text of the rest in the document.");
+        }
+    }
+
+    /// <summary>
+    /// Adds paragraphs of sample text at the beginning of a body, and another paragraph after them unless its text is empty.
+    /// </summary>
+    private static void AddParagraphs(W.Body body, int count, string lastParagraph)
+    {
+        var first = body.FirstChild;
+        for (var number = 1; number <= count; number++)
+            body.InsertBefore(Paragraph($"Sample paragraph {number}, ä ß € é ø ş ł ж 日本 한."), first);
+
+        if (lastParagraph.Length > 0)
+            body.InsertBefore(Paragraph(lastParagraph), first);
+    }
+
     private static string Description(string name) => PlaceholderCatalog.TryFind(name, out var placeholder) ? placeholder.Description : string.Empty;
 
     private static void RemoveTheContent(W.Body body) => body.Elements<W.Paragraph>().Single(paragraph => paragraph.InnerText == " {{content}} ").Remove();

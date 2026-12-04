@@ -23,6 +23,26 @@ public sealed class WordTemplateOutlineReaderTests
         Assert.That(errors, Is.Empty);
     }
 
+    [TestCase("B1", 0)]
+    [TestCase("B402", 401)]
+    [TestCase("B04", null)]
+    [TestCase("B0", null)]
+    [TestCase("B-1", null)]
+    [TestCase("B", null)]
+    [TestCase("C4", null)]
+    [TestCase("b4", null)]
+    [TestCase(" B4", null)]
+    [TestCase(null, null)]
+    public void TheIdOfABlockTellsItsIndex(string? id, int? index)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(WordOutlineBlock.IndexOfId(id), Is.EqualTo(index));
+            if (index is { } known)
+                Assert.That(WordOutlineBlock.IdOf(known), Is.EqualTo(id));
+        }
+    }
+
     [Test]
     public void AShortParagraphInAStyleOfItsOwnIsASlot()
     {

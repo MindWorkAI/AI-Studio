@@ -272,8 +272,8 @@ internal static class DocumentTemplateFillingChecker
     private static WordCollectionFill? CollectionFillOf(FilledCollectionAnswer answer, DocumentCollection collection, WordTemplateOutline outline, IReadOnlyDictionary<string, WordOutlineSlot> outlineSlots, CultureInfo culture, ContentPlacements placements, out string? issue)
     {
         issue = null;
-        var block = outline.Blocks.FindIndex(candidate => candidate.Id == collection.Block);
-        if (block < 0 || collection.Fields.Any(field => field.SlotIds.Count is 0 || !outlineSlots.ContainsKey(field.SlotIds[0])))
+        // The row may lie behind the blocks which the outline lists:
+        if (WordOutlineBlock.IndexOfId(collection.Block) is not { } block || block >= outline.Blocks.Count + (outline.OmittedBlocks ?? 0) || collection.Fields.Any(field => field.SlotIds.Count is 0 || !outlineSlots.ContainsKey(field.SlotIds[0])))
         {
             issue = $"The collection {collection.Id} names places which the template does not have.";
             return null;

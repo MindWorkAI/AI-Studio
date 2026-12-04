@@ -16,6 +16,11 @@ public enum DocumentTemplateFillingIssue
     TEMPLATE_UNREADABLE,
 
     /// <summary>
+    /// The template is too long for its analysis.
+    /// </summary>
+    TEMPLATE_TOO_LONG,
+
+    /// <summary>
     /// No provider may analyze the template, e.g., because none reaches the minimum confidence of the AI task.
     /// </summary>
     NO_PROVIDER_FOR_ANALYSIS,
