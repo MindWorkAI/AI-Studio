@@ -1779,7 +1779,9 @@ CONFIG["SETTINGS"] = {}
 -- Configure the AI task which analyzes Word templates before an export fills them. It runs once
 -- per template file and finds out what the fields and parts of the template mean, e.g., which
 -- field takes the date of a letter and where its text goes. AI Studio keeps the result until the
--- file changes.
+-- file changes, until no export used it for 90 days, or until an update of AI Studio reads
+-- templates in a new way. Placeholders which tell where the content goes, such as {{content}},
+-- make the analysis unnecessary.
 --
 -- Configure a dedicated provider which analyzes the templates.
 -- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
