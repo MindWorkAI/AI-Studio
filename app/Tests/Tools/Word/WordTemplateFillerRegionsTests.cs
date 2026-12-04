@@ -9,6 +9,7 @@ using DocumentFormat.OpenXml.Validation;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
+using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 using static AIStudio.Tests.Tools.Word.TestWordFormTemplate;
@@ -486,6 +487,46 @@ public sealed class WordTemplateFillerRegionsTests
             Assert.That(newRows.Select(row => row.TableRowProperties?.GetFirstChild<W.TableRowHeight>()?.HeightType?.Value), Has.All.EqualTo(W.HeightRuleValues.AtLeast), "A row of an exact height grows with its text.");
             Assert.That(newRows.Select(row => row.TableRowProperties?.GetFirstChild<W.TableRowHeight>()?.Val?.Value), Has.All.EqualTo((uint)ROW_HEIGHT));
             Assert.That(body.InnerText, Does.Not.Contain(SAMPLE_ENTRY).And.Not.Contain(MORE_ROWS));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AShapeOnThePageInTheSampleRowsOfATableStays()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true, RowsTableHeader: true));
+        ChangeTemplate(stream, body => body.Elements<W.Table>().Single().Elements<W.TableRow>().ElementAt(1).Descendants<W.Paragraph>().First().Append(ShapeOnThePage(901)));
+        var shapesBefore = BodyOf(stream).Descendants<DW.Anchor>().Count();
+
+        var outcome = Fill(stream, CONTENT, map => TablePlan(TableIndexOf(map), 1, ["Venus", "Hot"]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(body.Descendants<DW.Anchor>().Count(), Is.EqualTo(shapesBefore), "A shape placed on the page belongs to the design, not to the sample row.");
+            Assert.That(body.Elements<W.Table>().Single().Descendants<DW.Anchor>(), Is.Empty, "The rows of the content replace the sample row, so a paragraph after the table holds the shape.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AShapeOnThePageInARowOfATableWhichStaysShowsOnce()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true, RowsTableHeader: true));
+        ChangeTemplate(stream, body => body.Elements<W.Table>().Single().Elements<W.TableRow>().First().Descendants<W.Paragraph>().First().Append(ShapeOnThePage(902)));
+        var shapesBefore = BodyOf(stream).Descendants<DW.Anchor>().Count();
+
+        var outcome = Fill(stream, CONTENT, map => TablePlan(TableIndexOf(map), 1, ["Venus", "Hot"]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(body.Descendants<DW.Anchor>().Count(), Is.EqualTo(shapesBefore), "The row which stays keeps its shape, which no paragraph repeats.");
+            Assert.That(body.Elements<W.Table>().Single().Elements<W.TableRow>().First().Descendants<DW.Anchor>().Count(), Is.EqualTo(1));
             Assert.That(ValidationErrorsOf(document), Is.Empty);
         }
     }
@@ -1091,6 +1132,13 @@ public sealed class WordTemplateFillerRegionsTests
 
         stream.Position = 0;
     }
+
+    /// <summary>
+    /// Returns a run with a text box which stands at a place of the page, wherever the paragraph which anchors it goes.
+    /// </summary>
+    private static W.Run ShapeOnThePage(uint id) => new(new W.Drawing(TestWordTemplate.AnchorOf(id, "Margin note",
+        TestWordTemplate.HorizontalOf(DW.HorizontalRelativePositionValues.Page, 360000), TestWordTemplate.VerticalOf(DW.VerticalRelativePositionValues.Page, 360000),
+        720000, 360000, false, new DW.WrapNone(), TestWordTemplate.TextBoxGraphicOf(720000, 360000, new W.Paragraph()))));
 
     private static void ChangeTemplate(MemoryStream stream, Action<W.Body> change)
     {

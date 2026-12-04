@@ -366,7 +366,9 @@ Rules which are easy to break:
 - **Everything around a region stays.** Unlike `WordDocumentWriter`, the filler keeps the sections, the cover page,
   the shapes, and the text outside the regions: `WordRegions` replaces only the blocks of a region. The marks of
   bookmarks and permissions within it wrap the new content, shapes placed in relation to the page or its margins
-  move to its first paragraph, and the section in which the region starts runs on to its last paragraph. The section
+  move to its first paragraph, and the section in which the region starts runs on to its last paragraph. New content
+  which ends with a table gets an empty paragraph after it for what only a paragraph carries, e.g., such a shape from a
+  sample row, while a shape in a row which stays keeps its place. The section
   after the region states the headers and footers which it inherited from the sections within. A region which runs
   to the end of the body hands its first section to the end of the body, since Word would show an empty page for
   an empty last section. Where a region breaks a page before its first text or after its last one, e.g., at the end

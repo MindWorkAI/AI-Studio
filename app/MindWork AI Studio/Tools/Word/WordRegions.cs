@@ -14,7 +14,9 @@ namespace AIStudio.Tools.Word;
 /// section in which the region starts runs on to the last new paragraph; shapes placed in relation to the page or
 /// its margins move to the first new paragraph, as they belong to the design rather than to the text; and where the
 /// region starts or ends a page, so do the new blocks, so that what follows the region stays on a page of its own.
-/// A shape placed in relation to a paragraph of the region goes with it.
+/// A shape placed in relation to a paragraph of the region goes with it, and one which the new blocks hold themselves,
+/// e.g., in a row of a table which stays, keeps its place there. When the new blocks end with a table, an empty
+/// paragraph after it carries what only a paragraph can: the shapes, the end of a page, and the end of a section.
 /// </remarks>
 internal static class WordRegions
 {
@@ -52,19 +54,25 @@ internal static class WordRegions
     /// Replaces the blocks of a region with new ones.
     /// </summary>
     /// <param name="blocks">The blocks of the region, see CanReplace.</param>
-    /// <param name="content">The new blocks; the last one is a paragraph.</param>
+    /// <param name="content">The new blocks; at least one.</param>
     public static void Replace(IReadOnlyList<OpenXmlElement> blocks, IReadOnlyList<OpenXmlElement> content)
     {
         var first = blocks[0];
         var region = ElementsOf(blocks);
 
+        // A shape which the new blocks hold as well, e.g., in a copy of a row of a table which stays, keeps its place there:
+        var keptShapes = content.SelectMany(block => block.Descendants<DW.DocProperties>()).Select(properties => properties.Id?.Value).OfType<uint>().ToHashSet();
         var marks = region.SelectMany(element => element.Descendants().Prepend(element)).Where(element => element is W.BookmarkStart or W.BookmarkEnd or W.PermStart or W.PermEnd).ToList();
         var sections = region.OfType<W.Paragraph>().Select(paragraph => paragraph.ParagraphProperties?.SectionProperties).OfType<W.SectionProperties>().ToList();
-        var shapes = region.SelectMany(element => element.Descendants<W.Run>()).Where(IsPlacedOnThePage).ToList();
+        var shapes = region.SelectMany(element => element.Descendants<W.Run>()).Where(run => IsPlacedOnThePage(run) && !run.Descendants<DW.DocProperties>().Any(properties => properties.Id?.Value is { } id && keptShapes.Contains(id))).ToList();
         var pageBreaks = PageBreaksOf(region);
 
-        // Where the region starts or ends a page, so does its content, e.g., at the end of a page kept free:
+        // A table carries no shapes, nor the end of a page or of a section, but a paragraph after it does:
         var newBlocks = content.ToList();
+        if (newBlocks[^1] is not W.Paragraph && (shapes.Count > 0 || pageBreaks.After || sections.Count > 0))
+            newBlocks.Add(new W.Paragraph());
+
+        // Where the region starts or ends a page, so does its content, e.g., at the end of a page kept free:
         if (pageBreaks.Before && newBlocks[0] is W.Paragraph firstNewParagraph)
             (firstNewParagraph.ParagraphProperties ?? firstNewParagraph.PrependChild(new W.ParagraphProperties())).PageBreakBefore = new W.PageBreakBefore();
         else if (pageBreaks.Before)
