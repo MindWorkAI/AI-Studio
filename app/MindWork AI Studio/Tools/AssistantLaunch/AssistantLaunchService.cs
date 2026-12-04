@@ -62,7 +62,9 @@ public sealed class AssistantLaunchService(SettingsManager settingsManager, Assi
     /// <remarks>
     /// A message of the AI counts as written by a model, a message of the user does not, see the overload
     /// for a text. The restrictions are those of the chat as it is now: a message of the user written before
-    /// the chat read a mailbox demands what the chat demands since, which is the safe side.
+    /// the chat read a mailbox demands what the chat demands since, which is the safe side. A message of the
+    /// AI leaves without the runs of blank lines a model writes after thinking or between its tool calls,
+    /// as it does through the clipboard, see Markdown.CollapseBlankLines.
     /// </remarks>
     /// <param name="sourceChat">The chat the message belongs to.</param>
     /// <param name="content">The content of the message.</param>
@@ -74,7 +76,8 @@ public sealed class AssistantLaunchService(SettingsManager settingsManager, Assi
             return null;
 
         var sourceName = string.IsNullOrWhiteSpace(sourceChat.Name) ? TB("Unnamed chat") : sourceChat.Name;
-        return await this.CreateTextPayloadAsync(text, writtenByModel: block.Role is ChatRole.AI, sourceChat.CaptureRestrictions(), sourceName);
+        var writtenByModel = block.Role is ChatRole.AI;
+        return await this.CreateTextPayloadAsync(writtenByModel ? Markdown.CollapseBlankLines(text) : text, writtenByModel, sourceChat.CaptureRestrictions(), sourceName);
     }
 
     /// <summary>

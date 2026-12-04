@@ -1,6 +1,8 @@
 @using AIStudio.Tools
 @using MudBlazor
 @using AIStudio.Components
+@* The event directives such as @onclick exist only with this namespace. Without it, the compiler takes them for plain attributes. *@
+@using Microsoft.AspNetCore.Components.Web
 @inherits AIStudio.Components.MSGComponentBase
 
 @{
@@ -266,19 +268,13 @@
             }
         }
         </div>
-        @if (this.UsesChatLayout)
+        @if (this.UsesChatLayout && this.isClamped)
         {
-            @* Shown only for a message which is longer than the clamp: *@
-            <div class="message-show-more" @ref="this.showMoreElement">
-                <MudButton Variant="Variant.Text"
-                           Color="Color.Primary"
-                           Size="Size.Small"
-                           Ripple="false"
-                           aria-expanded="@(this.isClamped ? "false" : "true")"
-                           OnClick="@this.ToggleClampAsync">
-                    @(this.isClamped ? T("Show more") : T("Show less"))
-                </MudButton>
-            </div>
+            @* The fade of a clamped message, which shows only while the message is longer than the clamp.
+               It lies over the last line, has Show more in a line below it, and opens the message on a click anywhere: *@
+            <button type="button" class="message-show-more" aria-expanded="false" @onclick="@this.ToggleClampAsync">
+                <span class="message-show-more-label">@T("Show more")</span>
+            </button>
         }
     </MudCardContent>
 </MudCard>
@@ -288,8 +284,9 @@
        sources keep their list at the end of the answer. As in every menu of the app, an entry which does
        not apply to the message stays out, one which has to wait shows grayed, and without any entry, the
        menu stays out. Below a prompt bubble, the row stands on the right and starts with the time, so
-       that its buttons end at the edge of the bubble. *@
-    <div class="message-actions d-flex align-center">
+       that its buttons end at the edge of the bubble. An opened message which is longer than the clamp
+       can be clamped again from here, with the icon of Collapse all, see ContentBlockComponent.razor.css. *@
+    <div class="message-actions d-flex align-center" @ref="this.actionsElement">
         @if (this.ShowsTime && this.IsPromptBubble)
         {
             @timeSince
@@ -305,6 +302,12 @@
         {
             <MudTooltip Text="@T("Regenerate")" Placement="Placement.Top">
                 <MudIconButton Icon="@AppIcons.REGENERATE" Size="Size.Small" Disabled="@(!this.BlockActionsEnabled() || !this.RegenerateEnabled())" OnClick="@this.RegenerateBlock"/>
+            </MudTooltip>
+        }
+        @if (this.UsesChatLayout && !this.isClamped)
+        {
+            <MudTooltip Text="@T("Show less")" Placement="Placement.Top" RootClass="message-show-less">
+                <MudIconButton Icon="@AppIcons.COLLAPSE" Size="Size.Small" aria-label="@T("Show less")" aria-expanded="true" OnClick="@this.ToggleClampAsync"/>
             </MudTooltip>
         }
         @if (this.HasMessageMenu)

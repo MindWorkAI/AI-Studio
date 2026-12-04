@@ -823,14 +823,15 @@ window.followStickyHeader = function(header) {
 }
 
 // Gives the content of a message in the chat the attribute data-overflows while it is taller than the
-// clamp, the CSS variable --message-clamp-height, whether it is clamped at the moment or open, so that
-// Show more and Show less appear only for a message which is longer than the clamp, see
-// ContentBlockComponent. Keeps it current while the message changes its size, e.g., with the window or
-// while an answer streams in. CSS cannot tell whether an element overflows. An attribute rather than a
-// class, since Blazor would overwrite a class it did not render. A message which leaves the page is no
-// longer watched.
-function readClampHeight(element) {
-    const value = getComputedStyle(element).getPropertyValue('--message-clamp-height').trim();
+// clamp and a margin beyond it, the CSS variables --message-clamp-height and --message-clamp-margin,
+// whether it is clamped at the moment or open, so that only such a message clamps and offers Show more
+// and Show less, see ContentBlockComponent. Keeps it current while the message changes its size, e.g.,
+// with the window or while an answer streams in. CSS cannot tell whether an element overflows. An
+// attribute rather than a class, since Blazor would overwrite a class it did not render. A message which
+// leaves the page is no longer watched. The full height of the content counts even while it is clamped,
+// so that clamping a message never takes its mark away.
+function readClampLength(element, property) {
+    const value = getComputedStyle(element).getPropertyValue(property).trim();
     const number = parseFloat(value);
     if (value.endsWith('rem'))
         return number * parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -846,8 +847,10 @@ const clampObserver = new ResizeObserver(entries => {
             continue;
         }
 
-        const clampHeight = readClampHeight(element);
-        element.toggleAttribute('data-overflows', Number.isFinite(clampHeight) && element.scrollHeight > clampHeight + 1);
+        const clampHeight = readClampLength(element, '--message-clamp-height');
+        const margin = readClampLength(element, '--message-clamp-margin');
+        const limit = clampHeight + (Number.isFinite(margin) ? margin : 0);
+        element.toggleAttribute('data-overflows', Number.isFinite(clampHeight) && element.scrollHeight > limit + 1);
     }
 });
 
@@ -1212,11 +1215,12 @@ window.dropZones = {
     }
 }
 
-// Lets the field of the composer fit its text once the browser laid it out, for a text which came from the app
-// rather than from typing, see ChatComponent.FitComposerIfNeededAsync. MudBlazor measures the field itself, but
-// only while it is typed in, when the window changes its size, or right after a render: a text which arrives
-// while the field is not laid out yet stays measured as empty. From the first call on, the field is measured
-// again whenever its width changes, such as when the list beside the chat is hidden or shown.
+// Lets the field of the composer fit a text which came from the app rather than from typing, see
+// ChatComponent.FitComposerIfNeededAsync. MudBlazor measures the field itself, but only while it is typed in,
+// when the window changes its size, or after a render in which the text it knows of changed. That text can
+// change before the field shows it: the field is then measured with the text before, and not again once the
+// new text shows. So from the first call on, the field is measured whenever the server writes another text
+// into it, and whenever its width changes, such as when the list beside the chat is hidden or shown.
 let fittedComposer = null
 let composerWidthObserver = null
 
@@ -1245,6 +1249,23 @@ window.fitComposer = function (id) {
         })
 
         composerWidthObserver.observe(field)
+
+        // The server writes a text into the field through its value. A text the user types does not pass
+        // through here, and MudBlazor measures that one itself. The measuring waits for the next frame, when
+        // the rest of the render arrived as well:
+        const value = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')
+        Object.defineProperty(field, 'value', {
+            configurable: true,
+            get() {
+                return value.get.call(this)
+            },
+            set(text) {
+                const isChanged = text !== value.get.call(this)
+                value.set.call(this, text)
+                if (isChanged)
+                    requestAnimationFrame(() => window.mudInputSizing?.adjustHeight(field))
+            },
+        })
     }
 
     requestAnimationFrame(() => window.mudInputSizing?.adjustHeight(field))

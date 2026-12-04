@@ -245,7 +245,7 @@ public partial class ChatComponent : MSGComponentBase
     private const string FIT_COMPOSER_FUNCTION = "fitComposer";
 
     /// <summary>
-    /// The text of the composer as the field was last measured for it, see FitComposerIfNeededAsync.
+    /// The text of the composer when the field was last asked to fit it, see FitComposerIfNeededAsync.
     /// </summary>
     private string? fittedComposerText;
 
@@ -811,11 +811,12 @@ public partial class ChatComponent : MSGComponentBase
     /// </summary>
     /// <remarks>
     /// MudBlazor measures the field while it is typed in, when the window changes its size, and after a
-    /// render which changed its text. A text which arrives while the field is not laid out yet, such as
-    /// while a new chat opens, was measured as empty, so the field stayed at three lines and hid the rest
-    /// of the text without letting it scroll. So the page measures the field once more after it was laid
-    /// out, and from then on whenever its width changes, e.g., when the list beside the chat is hidden,
-    /// see fitComposer in app.js.
+    /// render in which the text it knows of changed. That text can change before the field shows it, as
+    /// with a text sent into a new chat: the field is then measured with the text before, and not again
+    /// once the new text shows, so it stays at three lines and hides the rest of the text without letting
+    /// it scroll. Comparing the text here runs into the same. So the first call lets the page measure the
+    /// field whenever another text is written into it, and whenever its width changes, e.g., when the list
+    /// beside the chat is hidden, see fitComposer in app.js. Every call measures it once more.
     /// </remarks>
     private async Task FitComposerIfNeededAsync()
     {

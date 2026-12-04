@@ -1,3 +1,9 @@
-<MudMenu Dense="@true" ListClass="@LIST_CLASS" PopoverClass="@POPOVER_CLASS" Icon="@this.Icon" Size="@this.Size" AriaLabel="@this.AriaLabel" AnchorOrigin="@this.AnchorOrigin" TransformOrigin="@this.TransformOrigin" OpenChanged="@this.OpenChanged" @attributes="@this.AdditionalAttributes">
-    @this.ChildContent
+<MudMenu Dense="@true" ListClass="@LIST_CLASS" PopoverClass="@POPOVER_CLASS" ActivationEvent="@MouseEvent.MouseOver" AnchorOrigin="@this.AnchorOrigin" TransformOrigin="@this.TransformOrigin" OpenChanged="@this.MenuOpenChanged" @attributes="@this.AdditionalAttributes">
+    <ActivatorContent>
+        @* A click opens the menu and keeps it open, also one the pointer opened already, see the remarks of this component: *@
+        <MudIconButton Icon="@this.Icon" Size="@this.Size" aria-label="@this.AriaLabel" aria-haspopup="menu" aria-expanded="@(this.isOpen ? "true" : "false")" OnClick="@(args => context.OpenAsync(args))"/>
+    </ActivatorContent>
+    <ChildContent>
+        @this.ChildContent
+    </ChildContent>
 </MudMenu>

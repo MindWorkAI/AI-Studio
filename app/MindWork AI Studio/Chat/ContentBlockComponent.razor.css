@@ -71,13 +71,17 @@
  * In a chat, a long message clamps after four lines of its text and fades out, until Show more opens
  * it: a prompt from the start, into its bubble, an answer once Collapse all clamped it, into the
  * page. Tables, code, and formulas are cut like text: the clamp hides what lies below it and splits
- * nothing. The page marks every message which is longer than the clamp with data-overflows, see
- * watchClamp in app.js, so the fade and Show more or Show less appear only for such a message: a long
- * answer offers Show less from the start. An answer still being written has no class message-clamp,
+ * nothing. A message clamps only when that hides at least two more lines: Show more takes a line of its
+ * own, so a message hardly longer than the clamp would lose half a line behind the fade and gain
+ * nothing. The page marks every message which is longer than the clamp and this margin with
+ * data-overflows, see watchClamp in app.js. Only such a message clamps to four lines, and only for it
+ * the fade with Show more, and the icon which clamps the message again, appear: a long answer offers
+ * the icon among its actions from the start. An answer still being written has no class message-clamp,
  * so it offers neither until it is complete.
  */
 .message-block {
     --message-clamp-height: 6rem;
+    --message-clamp-margin: 3rem;
     --message-clamp-fade-color: var(--mud-palette-surface);
 }
 
@@ -85,50 +89,83 @@
     --message-clamp-fade-color: var(--prompt-bubble-color);
 }
 
+/*
+ * Until the page measured a message, it clamps at the margin, so a message within the margin never
+ * loses a line, and a long one never shows at its full length for a moment.
+ */
 .message-clamp.is-clamped {
-    position: relative;
-    max-height: var(--message-clamp-height);
+    max-height: calc(var(--message-clamp-height) + var(--message-clamp-margin));
     overflow: hidden;
 }
 
-.message-clamp.is-clamped[data-overflows]::after {
-    content: "";
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 1.75rem;
-    background: linear-gradient(transparent, var(--message-clamp-fade-color));
-    pointer-events: none;
+.message-clamp.is-clamped[data-overflows] {
+    max-height: var(--message-clamp-height);
 }
 
+/*
+ * The fade of a clamped message and Show more below it are one button, which opens the message: as wide
+ * as the message, and pulled up by the height of the fade, which lies over the last line of the clamp.
+ * Show more stands in a line of its own below the text, so it never covers any of it, and at the side of
+ * the message: at the left in an answer, where its lines start, and at the right in the bubble of a
+ * prompt, which stands at the right of the chat. A button centers its content by itself, so both sides
+ * are set. Show more reads as a link, words only, which are underlined under the pointer. They keep the
+ * color and the weight of a button's text, so they stand out from the faded text.
+ */
 .message-show-more {
     display: none;
 }
 
-.message-clamp[data-overflows] + .message-show-more {
+.message-clamp.is-clamped[data-overflows] + .message-show-more {
+    position: relative;
+    z-index: 1;
     display: flex;
-}
-
-/* Show more reads as a link, words only: under the pointer, they are underlined, without a box around them. */
-.message-show-more ::deep .mud-button-root {
-    min-width: 0;
-    padding: 0;
+    justify-content: flex-start;
+    width: 100%;
+    margin-top: -1.75rem;
+    padding: 1.75rem 0 0;
+    border: 0;
+    background: linear-gradient(transparent, var(--message-clamp-fade-color)) top / 100% 1.75rem no-repeat;
+    color: var(--mud-palette-primary);
+    font: inherit;
     font-size: var(--mud-typography-body2-size);
-    text-transform: none;
+    font-weight: var(--mud-typography-button-weight);
+    text-align: start;
+    cursor: pointer;
 }
 
-.message-block .message-show-more ::deep .mud-button-root:hover,
-.message-block .message-show-more ::deep .mud-button-root:focus-visible {
-    background-color: transparent;
+.message-block.is-prompt .message-clamp.is-clamped[data-overflows] + .message-show-more {
+    justify-content: flex-end;
+    text-align: end;
+}
+
+.message-show-more:focus-visible {
+    outline-offset: -2px;
+}
+
+.message-show-more:hover .message-show-more-label,
+.message-show-more:focus-visible .message-show-more-label {
     text-decoration: underline;
 }
 
 /*
- * The last paragraph, list, or table of the prompt keeps no room below it, which would make the
- * bubble taller at its bottom than at its top. MudMarkdown sets that room as important.
+ * The icon which clamps an opened message again stands among its actions, but only while the message is
+ * longer than the clamp. MudTooltip renders the element around it, so it carries no scope of this
+ * component.
  */
-.message-block ::deep .prompt-bubble .mud-markdown-body > :last-child {
+.message-block:not(:has(.message-clamp[data-overflows])) .message-actions ::deep .message-show-less {
+    display: none;
+}
+
+/*
+ * The last block of a message keeps no room below it, be it a paragraph, a list, a table, a quote, a
+ * code block, or a formula. MudMarkdown sets that room as important, 20 pixels, and app.css gives a code
+ * block 32. Below an answer, the room would push its actions far away from its text, by a gap which
+ * changes with how the answer ends. It would also make the bubble of a prompt taller at its bottom than
+ * at its top. The text of a message comes in parts, each of them Markdown, a formula, or a step of the
+ * answer, and the list of sources ends an answer which has one: only the end of the last part counts.
+ */
+.message-block ::deep .answer-flow > :last-child,
+.message-block ::deep .answer-flow > .mud-markdown-body:last-child > :last-child {
     margin-bottom: 0 !important;
 }
 
@@ -178,13 +215,16 @@
 /*
  * In a chat, an answer stands on the page without a frame, as its text needs no box to tell it apart
  * from the prompts. Its code blocks keep their own frame. Its text starts below the name of its author,
- * past the logo: 16 pixels of the card, 32 of the logo, and 12 between them.
+ * past the logo: 16 pixels of the card, 32 of the logo, and 12 between them. Without a frame, the room
+ * of the card below the text only parts the text from its actions, so it keeps 8 of its 16 pixels: the
+ * actions stay closer to their answer than a paragraph to the next one.
  */
 .message-block ::deep .frameless-message {
     background-color: transparent;
 }
 
 .message-block ::deep .frameless-message .mud-card-content {
+    padding-bottom: 8px;
     padding-left: 60px;
 }
 
@@ -430,21 +470,15 @@
  * is in them, and while their menu is open, which the pointer reaches only by leaving the message.
  * Transparent rather than hidden, so the keyboard still reaches them. Only focus from the keyboard
  * counts: a button the user clicked keeps the focus, and would otherwise keep the actions in sight
- * until the next click elsewhere.
- *
- * Show less of an opened long message belongs to its actions and shows alike. Show more of a clamped
- * message stays in sight, since it tells that the message goes on.
+ * until the next click elsewhere. Show more of a clamped message stays in sight, since it tells that
+ * the message goes on.
  */
-.message-block.has-hover-actions .message-actions,
-.message-block.has-hover-actions .message-clamp:not(.is-clamped) + .message-show-more {
+.message-block.has-hover-actions .message-actions {
     opacity: 0;
 }
 
 .message-block.has-hover-actions:hover .message-actions,
 .message-block.has-hover-actions:has(:focus-visible) .message-actions,
-.message-block.has-hover-actions.is-menu-open .message-actions,
-.message-block.has-hover-actions:hover .message-clamp:not(.is-clamped) + .message-show-more,
-.message-block.has-hover-actions:has(:focus-visible) .message-clamp:not(.is-clamped) + .message-show-more,
-.message-block.has-hover-actions.is-menu-open .message-clamp:not(.is-clamped) + .message-show-more {
+.message-block.has-hover-actions.is-menu-open .message-actions {
     opacity: 1;
 }

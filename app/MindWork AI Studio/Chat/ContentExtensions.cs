@@ -67,7 +67,7 @@ public static class ContentExtensions
                 return false;
             }
 
-            markdown = AppendSources(text.Text.Trim(), text.Sources.ToExportMarkdown(keepPageAnchors));
+            markdown = AppendSources(Markdown.CollapseBlankLines(text.Text.Trim()), text.Sources.ToExportMarkdown(keepPageAnchors));
             return true;
         }
 

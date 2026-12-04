@@ -11,10 +11,21 @@ namespace AIStudio.Components;
 /// pixels, so the text looks too small next to them. This menu keeps the dense spacing, gives the text
 /// the size it has in every other menu of the app, and draws the icons at 20 pixels, see the rules for
 /// <see cref="LIST_CLASS"/> in app.css. The rules live there rather than in styles of this component: a
-/// menu opens in a popover, outside of every component.
+/// menu opens in a popover, outside of every component.<br/><br/>
+/// The menu opens when the pointer rests on its button, and closes again once the pointer left the
+/// button and the menu, both after MudBlazor's delay of 300 milliseconds. A click opens it as well, and
+/// it stays open until the next click, wherever that goes. MudBlazor's own button would close a menu
+/// which the pointer opened already, as the click toggles it, so the menu brings a button of its own,
+/// which only opens it. The second click closes it all the same: the overlay of an open menu lies
+/// above its button, see ModalOverlay in Program.cs. Touch and pen open the menu by tapping only.
 /// </remarks>
 public partial class CompactMenu : ComponentBase
 {
+    /// <summary>
+    /// Whether the menu is open, for screen readers.
+    /// </summary>
+    private bool isOpen;
+
     /// <summary>
     /// The class of the menu's list, whose text and icons app.css sizes.
     /// </summary>
@@ -87,4 +98,10 @@ public partial class CompactMenu : ComponentBase
     /// </remarks>
     [Parameter(CaptureUnmatchedValues = true)]
     public Dictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private async Task MenuOpenChanged(bool isOpenNow)
+    {
+        this.isOpen = isOpenNow;
+        await this.OpenChanged.InvokeAsync(isOpenNow);
+    }
 }

@@ -242,7 +242,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     private bool? lastIsClampedParameter;
     private ElementReference clampElement;
     private ElementReference blockElement;
-    private ElementReference showMoreElement;
+    private ElementReference actionsElement;
     private string watchedClampElementId = string.Empty;
     private bool mustRestoreAnchorAfterRender;
     private readonly HashSet<int> expandedToolInvocations = [];
@@ -363,12 +363,13 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <summary>
     /// Opens a clamped message, or clamps it again: right away, and the chat learns it. What the user looks
     /// at stays exactly where it is, see rememberMessageAnchor in app.js: Show more keeps the message, so
-    /// it grows downward, and Show less keeps its button under the pointer, so the start of the message
-    /// comes down toward it. Otherwise, a long message which clamps would leave the view far below it.
+    /// it grows downward, and Show less keeps the row of the actions with its button under the pointer, so
+    /// the start of the message comes down toward it. Otherwise, a long message which clamps would leave
+    /// the view far below it.
     /// </summary>
     private async Task ToggleClampAsync()
     {
-        var anchor = this.isClamped ? this.blockElement : this.showMoreElement;
+        var anchor = this.isClamped ? this.blockElement : this.actionsElement;
         if (await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, REMEMBER_MESSAGE_ANCHOR_FUNCTION, anchor, this.blockElement))
             this.mustRestoreAnchorAfterRender = true;
 

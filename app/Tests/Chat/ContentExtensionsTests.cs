@@ -55,6 +55,23 @@ public sealed class ContentExtensionsTests
     }
 
     [Test]
+    public void AnAnswerLeavesWithoutTheBlankLinesOfItsRounds()
+    {
+        var content = TextWith(Lines(
+            "I'll look that up for you.",
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            "**Berlin right now:** about 1 °C."), TOOL_SOURCE);
+
+        content.TryGetExportMarkdown(out var markdown);
+
+        Assert.That(markdown, Does.StartWith(Lines("I'll look that up for you.", string.Empty, "**Berlin right now:** about 1 °C.")), "The chat shows the text before and after a tool call with one blank line between them, so the clipboard does as well.");
+    }
+
+    [Test]
     public void AnAnswerEndingInAListKeepsIt()
     {
         var content = TextWith(Lines(
