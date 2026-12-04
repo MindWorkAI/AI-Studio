@@ -21,11 +21,6 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
     /// </summary>
     private const int MAX_MEANING_LENGTH = 120;
 
-    /// <summary>
-    /// How many characters a language tag has at most, e.g., "zh-Hant-TW".
-    /// </summary>
-    private const int MAX_LANGUAGE_LENGTH = 20;
-
     private const string DEFAULT_DOCUMENT_KIND = "document";
 
     private const string JOB_DESCRIPTION =
@@ -336,7 +331,8 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
             regions[index].Region.Id = $"R{WordNumbers.Write(index + 1)}";
 
         var documentKind = Shorten(reply.DocumentKind);
-        var language = reply.Language?.Trim() is { Length: > 0 and <= MAX_LANGUAGE_LENGTH } stated ? stated : outline.Language;
+        // The AI task which fills the template reads the language, so it takes nothing but a language tag:
+        var language = reply.Language?.Trim() is { } stated && WordTemplateOutlineReader.IsLanguageTag(stated) ? stated : outline.Language;
         return new(true, string.Empty, new DocumentStructure
         {
             DocumentKind = documentKind.Length > 0 ? documentKind : DEFAULT_DOCUMENT_KIND,

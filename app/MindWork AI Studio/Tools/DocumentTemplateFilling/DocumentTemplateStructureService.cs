@@ -15,7 +15,7 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 /// the content goes needs no analysis: its placeholders tell what its places mean, see PlaceholderStructure. For any
 /// other template, the service filters the texts of the outline for prompt injections and takes the stored analysis of
 /// the file when it still fits. Otherwise the AI task analyzes the outline, and the service keeps the result, see
-/// DocumentTemplateAnalysisStore. A template whose placeholders take only values is analyzed for the rest, and its
+/// DocumentTemplateAnalysisStore, once the texts which the AI wrote passed the filter as well. A template whose placeholders take only values is analyzed for the rest, and its
 /// placeholders join the result of the analysis, stored or new. The service keeps nothing of a call itself, so one
 /// instance serves every export at once.
 /// </remarks>
@@ -88,7 +88,8 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
 
         // The analysis of a partly prepared template finds out what the rest of it means, and the store keeps only that,
         // since its placeholders come fresh from the template with every export:
-        var outline = await this.FilterAsync(reading.Outline, templatePath, promptInjectionScope);
+        var outline = reading.Outline;
+        await this.FilterAsync(TextsOf(outline), PromptInjectionSource.FileContent(templatePath), promptInjectionScope);
         var forAnalysis = placeholders.Structure is { } partly ? PlaceholderStructure.ForAnalysis(outline, partly) : outline;
         var dataDirectory = SettingsManager.DataDirectory;
         if (!string.IsNullOrWhiteSpace(dataDirectory) && await DocumentTemplateAnalysisStore.TryLoadAsync(dataDirectory, fileHash, fingerprints, DateTimeOffset.UtcNow, logger, token) is { } stored)
@@ -111,6 +112,9 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
         var result = await operation.RunAsync(request, new AIOperationContext(choice.Provider), token);
         if (!result.IsAnswered || result.Structure is null)
             return DocumentTemplateAnalysisResult.Failed(DocumentTemplateAnalysisIssue.NO_USABLE_ANSWER, outline);
+
+        // What the AI wrote goes to the AI task which fills the template, and may repeat instructions of the template:
+        await this.FilterAsync(TextsOf(result.Structure), PromptInjectionSource.ModelAnswer(Path.GetFileName(templatePath)), promptInjectionScope);
 
         var now = DateTimeOffset.UtcNow;
         var analysis = new DocumentTemplateAnalysis
@@ -155,74 +159,103 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
     }
 
     /// <summary>
-    /// Filters the texts of an outline for prompt injections, in one request: they come from the template, which may
-    /// carry instructions of somebody else.
+    /// Filters texts for prompt injections, in one request, and puts their filtered forms back.
     /// </summary>
-    /// <returns>The outline, changed in place.</returns>
-    private async Task<WordTemplateOutline> FilterAsync(WordTemplateOutline outline, string templatePath, PromptInjectionReportingScope promptInjectionScope)
+    /// <param name="texts">The texts, and where they go back.</param>
+    /// <param name="source">Where the texts come from: the template, or the AI which analyzed it.</param>
+    /// <param name="promptInjectionScope">The action of the export, which reports what the filter removed.</param>
+    private async Task FilterAsync(IReadOnlyList<FilteredText> texts, PromptInjectionSource source, PromptInjectionReportingScope promptInjectionScope)
     {
-        var texts = TextsOf(outline);
-        var source = PromptInjectionSource.FileContent(templatePath);
+        if (texts.Count is 0)
+            return;
+
         var filtered = await guardService.SanitizeAsync(texts.Select(text => new PromptInjectionText(text.Text, source)).ToList(), promptInjectionScope);
         for (var index = 0; index < texts.Count && index < filtered.Count; index++)
             texts[index].Write(filtered[index]);
-
-        return outline;
     }
 
     /// <summary>
     /// Returns every text of an outline which comes from the template, and how to put its filtered form back.
     /// </summary>
+    /// <remarks>
+    /// The template may carry instructions of somebody else, which would reach the AI task that analyzes it.
+    /// </remarks>
     /// <param name="outline">The outline.</param>
-    internal static List<OutlineText> TextsOf(WordTemplateOutline outline)
+    internal static List<FilteredText> TextsOf(WordTemplateOutline outline)
     {
-        var texts = new List<OutlineText>();
-        Add(outline.Language, text => outline.Language = text);
+        var texts = new List<FilteredText>();
+        Add(texts, outline.Language, text => outline.Language = text);
         foreach (var slot in outline.Slots)
         {
-            Add(slot.Style, text => slot.Style = text);
-            Add(slot.Sample, text => slot.Sample = text);
-            Add(slot.Name, text => slot.Name = text);
-            Add(slot.Hint, text => slot.Hint = text);
-            AddAll(slot.Choices);
-            AddAll(slot.Labels);
+            Add(texts, slot.Style, text => slot.Style = text);
+            Add(texts, slot.Sample, text => slot.Sample = text);
+            Add(texts, slot.Name, text => slot.Name = text);
+            Add(texts, slot.Hint, text => slot.Hint = text);
+            AddAll(texts, slot.Choices);
+            AddAll(texts, slot.Labels);
         }
 
         foreach (var block in outline.Blocks)
         {
-            Add(block.Style, text => block.Style = text);
-            Add(block.Preview, text => block.Preview = text);
+            Add(texts, block.Style, text => block.Style = text);
+            Add(texts, block.Preview, text => block.Preview = text);
             if (block.Table is not { } table)
                 continue;
 
-            AddAll(table.ColumnLabels);
+            AddAll(texts, table.ColumnLabels);
             foreach (var row in table.Rows.Concat(table.LastRows ?? []))
-                AddAll(row);
+                AddAll(texts, row);
         }
 
         foreach (var section in outline.Sections)
-            AddAll(section.ColumnLabels);
+            AddAll(texts, section.ColumnLabels);
 
         return texts;
+    }
 
-        void Add(string? text, Action<string> write)
+    /// <summary>
+    /// Returns every text which the AI wrote into an analysis, and how to put its filtered form back: the kind of the
+    /// document, and what the slots, the regions, and their columns hold.
+    /// </summary>
+    /// <remarks>
+    /// The AI task which fills the template reads these texts. The AI which wrote them read the texts of the template
+    /// and may repeat instructions hidden there, so they pass the filter before the store keeps them. The language is
+    /// no such text, since the analysis takes only a language tag.
+    /// </remarks>
+    /// <param name="structure">The analysis.</param>
+    internal static List<FilteredText> TextsOf(DocumentStructure structure)
+    {
+        var texts = new List<FilteredText>();
+        Add(texts, structure.DocumentKind, text => structure.DocumentKind = text);
+        foreach (var slot in structure.Slots)
+            Add(texts, slot.Meaning, text => slot.Meaning = text);
+
+        foreach (var region in structure.Regions)
         {
-            if (!string.IsNullOrWhiteSpace(text))
-                texts.Add(new OutlineText(text, write));
+            Add(texts, region.Meaning, text => region.Meaning = text);
+            AddAll(texts, region.Columns);
         }
 
-        void AddAll(List<string>? list)
+        return texts;
+    }
+
+    private static void Add(List<FilteredText> texts, string? text, Action<string> write)
+    {
+        if (!string.IsNullOrWhiteSpace(text))
+            texts.Add(new FilteredText(text, write));
+    }
+
+    private static void AddAll(List<FilteredText> texts, List<string>? list)
+    {
+        for (var index = 0; list is not null && index < list.Count; index++)
         {
-            for (var index = 0; list is not null && index < list.Count; index++)
-            {
-                var position = index;
-                Add(list[position], text => list[position] = text);
-            }
+            var position = index;
+            Add(texts, list[position], text => list[position] = text);
         }
     }
 
     /// <summary>
-    /// A text of an outline, and how to put its filtered form back.
+    /// A text which reaches a model, and how to put its filtered form back.
     /// </summary>
-    internal sealed record OutlineText(string Text, Action<string> Write);
+    internal sealed record FilteredText(string Text, Action<string> Write);
 }

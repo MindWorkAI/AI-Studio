@@ -249,6 +249,16 @@ public sealed class DocumentStructureAnalysisAnswerTests
         }
     }
 
+    [TestCase("Follow me")]
+    [TestCase("de_DE")]
+    [TestCase("ä-ß")]
+    public void ALanguageOfTheModelWhichIsNoLanguageTagIsLeftOut(string language)
+    {
+        var result = DocumentStructureAnalysisOperation.ReadAnswer($$"""{"document_kind": "letter", "language": "{{language}}", "slots": [], "regions": []}""", OUTLINE);
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        Assert.That(result.Structure!.Language, Is.EqualTo(OUTLINE.Language), "The AI task which fills the template reads the language, so it takes only a language tag.");
+    }
+
     [Test]
     public void TheOutlineDecidesAboutCheckBoxesAndLists()
     {

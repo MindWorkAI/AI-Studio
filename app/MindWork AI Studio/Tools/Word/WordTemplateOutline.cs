@@ -16,9 +16,10 @@ namespace AIStudio.Tools.Word;
 public sealed record WordTemplateOutline
 {
     /// <summary>
-    /// The version of the way AI Studio reads the outline. A stored analysis of an outline read another way is no longer valid.
+    /// The version of the way AI Studio reads the outline and its analysis. A stored analysis of an outline read another
+    /// way is no longer valid, nor is one which AI Studio read or kept another way, e.g., before it filtered what the AI wrote.
     /// </summary>
-    public const int VERSION = 15;
+    public const int VERSION = 16;
 
     /// <summary>
     /// The language the template states for its text, e.g., "de-DE"; null when it states none.

@@ -1,3 +1,4 @@
+using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.Tests.Tools.Word;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Word;
@@ -53,6 +54,33 @@ public sealed class DocumentTemplateStructureServiceTests
             text.Write("filtered");
 
         Assert.That(table.LastRows.SelectMany(row => row), Has.All.EqualTo("filtered"));
+    }
+
+    [Test]
+    public void TheFilterReachesTheTextsWhichTheAnalysisWrites()
+    {
+        var structure = new DocumentStructure
+        {
+            DocumentKind = "letter",
+            Language = "en-US",
+            Slots = [new DocumentSlotMeaning { Id = "S1", Role = DocumentSlotRole.VALUE, Meaning = "date of the letter", ValueType = DocumentValueType.DATE }],
+            Regions = [new DocumentRegion { Id = "R1", FirstBlock = "B2", LastBlock = "B3", Kind = DocumentRegionKind.ALIGNED_COLUMNS, Meaning = "entries", Columns = ["entry", "note"] }],
+        };
+
+        var texts = DocumentTemplateStructureService.TextsOf(structure).ToList();
+        Assert.That(texts.Select(text => text.Text), Is.EquivalentTo(new[] { "letter", "date of the letter", "entries", "entry", "note" }), "The AI task which fills the template reads what the analysis wrote, which may repeat instructions of the template.");
+
+        foreach (var text in texts)
+            text.Write("filtered");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(structure.DocumentKind, Is.EqualTo("filtered"));
+            Assert.That(structure.Slots.Single().Meaning, Is.EqualTo("filtered"));
+            Assert.That(structure.Regions.Single().Meaning, Is.EqualTo("filtered"));
+            Assert.That(structure.Regions.Single().Columns, Has.All.EqualTo("filtered"));
+            Assert.That(structure.Language, Is.EqualTo("en-US"), "The language is a language tag, which the answer checks instead.");
+        }
     }
 
     private static WordTemplateOutline Read(TestWordFormTemplateOptions options)
