@@ -310,11 +310,15 @@ internal static partial class WordTemplateFiller
     /// <summary>
     /// Marks a run in yellow, so that whoever edits the document finds the sample which nobody filled.
     /// </summary>
+    /// <remarks>
+    /// The mark goes before the properties which follow it in the schema, among them those of other namespaces, e.g.,
+    /// the ligatures of Word 2010 and later, which come after all properties of the older versions.
+    /// </remarks>
     private static void Highlight(W.Run run)
     {
         var properties = run.RunProperties ?? run.PrependChild(new W.RunProperties());
         properties.RemoveAllChildren<W.Highlight>();
-        properties.InsertBeforeFirst(new W.Highlight { Val = W.HighlightColorValues.Yellow }, element => element is W.Underline or W.TextEffect or W.Border or W.Shading or W.FitText or W.VerticalTextAlignment or W.RightToLeftText or W.ComplexScript or W.Emphasis or W.Languages or W.EastAsianLayout or W.SpecVanish or W.OfficeMath or W.RunPropertiesChange);
+        properties.InsertBeforeFirst(new W.Highlight { Val = W.HighlightColorValues.Yellow }, element => element is W.Underline or W.TextEffect or W.Border or W.Shading or W.FitText or W.VerticalTextAlignment or W.RightToLeftText or W.ComplexScript or W.Emphasis or W.Languages or W.EastAsianLayout or W.SpecVanish or W.OfficeMath or W.RunPropertiesChange || element.NamespaceUri != properties.NamespaceUri);
     }
 
     private static W.DocumentVariable? VariableOf(WordprocessingDocument document, string name) => document.MainDocumentPart?.DocumentSettingsPart?.Settings?.GetFirstChild<W.DocumentVariables>()?

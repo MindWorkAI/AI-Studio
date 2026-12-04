@@ -631,6 +631,26 @@ public sealed class WordTemplateFillerTests
     }
 
     [Test]
+    public void TheMarkOfAnUnfilledSampleGoesBeforeThePropertiesOfNewerVersionsOfWord()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(Bookmarks: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var start = body.Descendants<W.BookmarkStart>().Single(candidate => candidate.Name?.Value == RECIPIENT_BOOKMARK);
+        var sample = start.ElementsAfter().OfType<W.Run>().First();
+        sample.PrependChild(new W.RunProperties(new W.FontSize { Val = "22" }, new W14.Ligatures { Val = W14.LigaturesValues.Standard }));
+
+        FillWith(document, UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, [slot => slot.Name == RECIPIENT_BOOKMARK]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(HighlightOf(sample), Is.EqualTo(W.HighlightColorValues.Yellow));
+            Assert.That(sample.RunProperties!.ChildElements.Select(element => element.LocalName), Is.EqualTo(new[] { "sz", "highlight", "ligatures" }), "The schema puts the properties of Word 2010 and later after those of the older versions.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void UnfilledSamplesGoWhenTheSettingSaysSo()
     {
         using var stream = Create(new TestWordFormTemplateOptions(LegacyFormFields: true, PropertiesTable: true, ContentControls: true));
