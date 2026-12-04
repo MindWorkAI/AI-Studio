@@ -14,7 +14,10 @@ namespace AIStudio.AIOperations.DocumentTemplateFilling;
 /// This is the only way from the answer of a model to the writer. An answer counts only when it fits the template
 /// and the content exactly: every slot and region it names is one to fill, every value fits its slot, and every
 /// block of the content goes to exactly one place, is replaced by blocks the model wrote anew, or is left out for a
-/// reason. Each block written anew goes to exactly one place. The cells of aligned columns take blocks as well, which
+/// reason. A reason has to fit the answer: a block which a slot holds needs a value other than a check box, and one
+/// which the text of a cell holds needs the permission to write blocks anew. A template with a place for blocks gets
+/// some of the content there, and the plan keeps what the model left out, so that the export can tell the user. Each
+/// block written anew goes to exactly one place. The cells of aligned columns take blocks as well, which
 /// follow the order of the content row by row, besides the Markdown the model writes for them, e.g., a note beside an
 /// entry; a row with nothing in it goes. Anything else is no usable answer, rather than a plan
 /// which would let an export lose content or overwrite the wrong part of a template. The writer then trusts the plan
@@ -181,10 +184,12 @@ internal static class DocumentTemplateFillingChecker
             return DocumentTemplateFillingResult.NotAnswered($"The AI said nothing about the region {missingRegion.Id}.");
 
         //
-        // The blocks left out:
+        // The blocks left out. A check box says nothing which a block could say, and the text of a cell may take the
+        // place of blocks only where the model may write blocks anew; without that, a cell takes them by their IDs:
         //
-        var hasValues = slots.Values.Concat(collections.Values.SelectMany(collection => collection.Entries.SelectMany(entry => entry.Values))).Any(fill => fill.Blocks.Count is 0);
+        var hasValues = slots.Values.Concat(collections.Values.SelectMany(collection => collection.Entries.SelectMany(entry => entry.Values))).Any(fill => fill.Blocks.Count is 0 && fill.IsChecked is null);
         var hasWrittenCells = regions.Values.Any(fill => fill.Rows?.Any(row => row.Any(cell => cell.Markdown.Length > 0)) is true);
+        var omittedBlocks = new List<int>();
         foreach (var omitted in reply.Omitted ?? [])
         {
             var id = omitted.Block?.Trim() ?? string.Empty;
@@ -192,13 +197,18 @@ internal static class DocumentTemplateFillingChecker
                 return DocumentTemplateFillingResult.NotAnswered($"The AI left out \"{Quote(id)}\" for the unknown reason \"{Quote(omitted.Reason)}\".");
 
             if (reason is ContentOmission.IN_SLOT && !hasValues)
-                return DocumentTemplateFillingResult.NotAnswered($"The AI left out {Quote(id)} because a slot holds it, but filled no slot with a value.");
+                return DocumentTemplateFillingResult.NotAnswered($"The AI left out {Quote(id)} because a slot holds it, but filled no slot with a value other than a check box.");
+
+            if (reason is ContentOmission.IN_COLUMNS && !request.MayRewrite)
+                return DocumentTemplateFillingResult.NotAnswered($"The AI left out {Quote(id)} because aligned columns hold it, although it was to take every block of the content over as it is.");
 
             if (reason is ContentOmission.IN_COLUMNS && !hasWrittenCells)
                 return DocumentTemplateFillingResult.NotAnswered($"The AI left out {Quote(id)} because aligned columns hold it, but wrote no text into a cell.");
 
-            if (placements.TryPlace([id], PLACE_OF_OMITTED_BLOCKS, false, out var issue) is null)
+            if (placements.TryPlace([id], PLACE_OF_OMITTED_BLOCKS, false, out var issue) is not [var block])
                 return DocumentTemplateFillingResult.NotAnswered(issue ?? $"The AI left out \"{Quote(id)}\", which is no block of the content.");
+
+            omittedBlocks.Add(block.Index);
         }
 
         if (placements.FirstUnplaced is { } unplaced)
@@ -210,6 +220,13 @@ internal static class DocumentTemplateFillingChecker
         if (request.ContentBlocks.Count > 0 && slots.Count is 0 && regions.Values.All(fill => fill.Blocks.Count is 0 && fill.Rows is not { Count: > 0 }) && collections.Values.All(fill => fill.Entries.Count is 0))
             return DocumentTemplateFillingResult.NotAnswered("The AI put nothing of the content into the template.");
 
+        //
+        // A template with a place for blocks gets some of the content there. Otherwise, a plan could leave out the whole
+        // content, e.g., as remarks to the user beside a single value. A form of values alone may hold all of it in them:
+        //
+        if (request.ContentBlocks.Count > 0 && TakesBlocks(request.Structure, fillableRegions) && !HoldsBlocks(slots, regions, collections, request.MayRewrite))
+            return DocumentTemplateFillingResult.NotAnswered("The AI put no block of the content where the template takes blocks.");
+
         var unfilled = request.Structure.Slots
             .Where(meaning => meaning.Role is DocumentSlotRole.SAMPLE || (meaning.Role is DocumentSlotRole.VALUE && !slots.ContainsKey(meaning.Id)))
             .Select(meaning => meaning.Id)
@@ -217,7 +234,30 @@ internal static class DocumentTemplateFillingChecker
             .ToList();
 
         var generated = request.Structure.Placeholders.Where(placeholder => placeholder.IsGenerated).SelectMany(placeholder => placeholder.SlotIds).ToList();
-        return new(true, string.Empty, new WordFillPlan(slots, regions, unfilled, rewritten) { Generated = generated, Collections = collections.Values.ToList() });
+        omittedBlocks.Sort();
+        return new(true, string.Empty, new WordFillPlan(slots, regions, unfilled, rewritten) { Generated = generated, Collections = collections.Values.ToList(), Omitted = omittedBlocks });
+    }
+
+    /// <summary>
+    /// Whether a template has a place which takes blocks of the content: a region, a slot, or a field of an entry.
+    /// </summary>
+    private static bool TakesBlocks(DocumentStructure structure, IReadOnlyList<DocumentRegion> fillableRegions)
+    {
+        return fillableRegions.Count > 0
+               || FillableSlotsOf(structure).Any(meaning => meaning.ValueType is DocumentValueType.CONTENT)
+               || structure.Placeholders.Any(placeholder => !placeholder.IsGenerated && placeholder.ValueType is DocumentValueType.CONTENT)
+               || structure.Collections.Any(collection => collection.Fields.Any(field => field.ValueType is DocumentValueType.CONTENT));
+    }
+
+    /// <summary>
+    /// Whether a plan puts content where a template takes blocks: a block of the content or one written anew, or, when
+    /// the model may write blocks anew, the text of a cell of aligned columns, which may then take the place of blocks.
+    /// </summary>
+    private static bool HoldsBlocks(Dictionary<string, WordSlotFill> slots, Dictionary<string, WordRegionFill> regions, Dictionary<string, WordCollectionFill> collections, bool mayRewrite)
+    {
+        return slots.Values.Any(fill => fill.Blocks.Count > 0)
+               || regions.Values.Any(fill => fill.Blocks.Count > 0 || fill.Rows?.Any(row => row.Any(cell => cell.Blocks.Count > 0 || (mayRewrite && cell.Markdown.Length > 0))) is true)
+               || collections.Values.Any(collection => collection.Entries.Any(entry => entry.Values.Any(fill => fill.Blocks.Count > 0)));
     }
 
     /// <summary>

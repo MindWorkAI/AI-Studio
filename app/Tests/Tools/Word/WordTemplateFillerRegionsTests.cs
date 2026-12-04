@@ -673,17 +673,18 @@ public sealed class WordTemplateFillerRegionsTests
     [Test]
     public async Task TheExportFillsTheTemplate()
     {
-        var template = this.TemplateWithFilling(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 1, 2));
+        var template = this.TemplateWithFilling(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 2) with { Omitted = [1] });
         var targetPath = Path.Join(this.testFolder, "Orbit.docx");
 
-        var outcome = await WordDocumentFile.CreateAsync(template.Path, targetPath, WordContent.Of(CONTENT), template.Filling, MarkdownWordConverter.HeadingLevelsOf(CONTENT), NullLogger.Instance, CancellationToken.None);
+        var result = await WordDocumentFile.CreateAsync(template.Path, targetPath, WordContent.Of(CONTENT), template.Filling, MarkdownWordConverter.HeadingLevelsOf(CONTENT), NullLogger.Instance, CancellationToken.None);
 
         using var document = WordprocessingDocument.Open(targetPath, false);
         var text = document.MainDocumentPart!.Document!.Body!.InnerText;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
-            Assert.That(text, Does.Contain(SAMPLE_SUBJECT).And.Contain("Phobos").And.Contain(SAMPLE_ENTRY));
+            Assert.That(result.Outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(result.OmittedBlocks, Is.EqualTo(new[] { 1 }), "The export tells the user which block of the content the document lacks.");
+            Assert.That(text, Does.Contain(SAMPLE_SUBJECT).And.Contain("Phobos").And.Contain(SAMPLE_ENTRY).And.Not.Contain("Close to Earth"));
             Assert.That(ValidationErrorsOf(document), Is.Empty);
         }
     }
@@ -691,19 +692,20 @@ public sealed class WordTemplateFillerRegionsTests
     [Test]
     public async Task AnExportWhoseTemplateChangedSinceItsAnalysisReplacesTheBody()
     {
-        var template = this.TemplateWithFilling(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 1, 2));
+        var template = this.TemplateWithFilling(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 2) with { Omitted = [1] });
         var filling = template.Filling with { Fingerprints = new Dictionary<string, string>() };
         var targetPath = Path.Join(this.testFolder, "Orbit.docx");
         var templateContent = await File.ReadAllBytesAsync(template.Path);
 
-        var outcome = await WordDocumentFile.CreateAsync(template.Path, targetPath, WordContent.Of(CONTENT), filling, MarkdownWordConverter.HeadingLevelsOf(CONTENT), NullLogger.Instance, CancellationToken.None);
+        var result = await WordDocumentFile.CreateAsync(template.Path, targetPath, WordContent.Of(CONTENT), filling, MarkdownWordConverter.HeadingLevelsOf(CONTENT), NullLogger.Instance, CancellationToken.None);
 
         using var document = WordprocessingDocument.Open(targetPath, false);
         var text = document.MainDocumentPart!.Document!.Body!.InnerText;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(outcome, Is.EqualTo(WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS));
-            Assert.That(text, Does.Contain("Phobos").And.Not.Contain(SAMPLE_ENTRY), "The content replaces the body, as without a plan.");
+            Assert.That(result.Outcome, Is.EqualTo(WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS));
+            Assert.That(result.OmittedBlocks, Is.Empty, "Without the plan, the document holds the whole content.");
+            Assert.That(text, Does.Contain("Phobos").And.Contain("Close to Earth").And.Not.Contain(SAMPLE_ENTRY), "The content replaces the body, as without a plan.");
             Assert.That(await File.ReadAllBytesAsync(template.Path), Is.EqualTo(templateContent), "The template stays as it is.");
             Assert.That(ValidationErrorsOf(document), Is.Empty);
         }

@@ -6,12 +6,13 @@ namespace AIStudio.AIOperations.DocumentTemplateFilling;
 public enum ContentOmission
 {
     /// <summary>
-    /// What the block says stands in a slot already, e.g., the subject of a letter.
+    /// What the block says stands in a slot already, e.g., the subject of a letter; a check box says nothing a block could say.
     /// </summary>
     IN_SLOT,
 
     /// <summary>
-    /// What the block says stands in the text which the model wrote into the cells of aligned columns already.
+    /// What the block says stands in the text which the model wrote into the cells of aligned columns already; only
+    /// when the model may write blocks anew, since the text of a cell then takes the place of blocks.
     /// </summary>
     IN_COLUMNS,
 

@@ -216,6 +216,103 @@ public sealed class DocumentTemplateFillingAnswerTests
     }
 
     [Test]
+    public void ThePlanKeepsTheBlocksLeftOutInTheOrderOfTheContent()
+    {
+        var answer = FittingAnswer();
+        answer.Omitted!.Reverse();
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        Assert.That(result.Plan?.Omitted, Is.EqualTo(new[] { 0, 3 }), result.Reason);
+    }
+
+    [Test]
+    public void AnAnswerWhichLeavesOutEveryBlockBesideACheckBoxIsNoAnswer()
+    {
+        var answer = new DocumentTemplateFillingAnswer
+        {
+            Values = [new() { Slot = URGENT, Value = "true" }],
+            Regions = [new() { Region = FLOW, Blocks = [] }, new() { Region = COLUMNS, Rows = [] }],
+            Omitted = [Omitted("C1", "REPEATS_CONTENT"), Omitted("C2", "IN_SLOT"), Omitted("C3", "REPEATS_CONTENT"), Omitted("C4", "IN_SLOT")],
+        };
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.False);
+            Assert.That(result.Reason, Does.Contain("filled no slot with a value other than a check box"), "A check box says nothing a block could say.");
+        }
+    }
+
+    [Test]
+    public void AnAnswerWhichLeavesOutEveryBlockBesideAValueIsNoAnswer()
+    {
+        var answer = new DocumentTemplateFillingAnswer
+        {
+            Values = [new() { Slot = SUBJECT, Value = "Request for a quote" }],
+            Regions = [new() { Region = FLOW, Blocks = [] }, new() { Region = COLUMNS, Rows = [] }],
+            Omitted = [Omitted("C1", "REMARK_TO_USER"), Omitted("C2", "IN_SLOT"), Omitted("C3", "REPEATS_CONTENT"), Omitted("C4", "REPEATS_CONTENT")],
+        };
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.False);
+            Assert.That(result.Reason, Does.Contain("put no block of the content where the template takes blocks"), "The template has a region and a slot for blocks.");
+        }
+    }
+
+    [Test]
+    public void AFormWithoutAPlaceForBlocksMayHoldTheWholeContentInItsValues()
+    {
+        var request = Request();
+        request.Structure.Regions.Clear();
+        request.Structure.Slots.Single(slot => slot.Id == LETTER).ValueType = DocumentValueType.MULTILINE_TEXT;
+        var answer = new DocumentTemplateFillingAnswer
+        {
+            Values = [new() { Slot = SUBJECT, Value = "Request for a quote" }, new() { Slot = LETTER, Value = "Dear Ms. Example,\nthank you." }],
+            Regions = [],
+            Omitted = [Omitted("C1", "REMARK_TO_USER"), Omitted("C2", "IN_SLOT"), Omitted("C3", "IN_SLOT"), Omitted("C4", "IN_SLOT")],
+        };
+
+        var result = DocumentTemplateFillingChecker.Check(answer, request);
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        Assert.That(result.Plan!.Omitted, Is.EqualTo(new[] { 0, 1, 2, 3 }), "The export tells the user what the document lacks.");
+    }
+
+    [Test]
+    public void TheTextOfCellsHoldsTheContentOnlyWhenTheModelMayWriteBlocksAnew()
+    {
+        var answer = new DocumentTemplateFillingAnswer
+        {
+            Values = [new() { Slot = SUBJECT, Value = "Request for a quote" }],
+            Regions = [new() { Region = FLOW, Blocks = [] }, new() { Region = COLUMNS, Rows = [[Text("Kickoff"), Text("next week")]] }],
+            Omitted = [Omitted("C1", "REMARK_TO_USER"), Omitted("C2", "IN_SLOT"), Omitted("C3", "REPEATS_CONTENT"), Omitted("C4", "IN_COLUMNS")],
+        };
+
+        var mayRewrite = DocumentTemplateFillingChecker.Check(answer, Request());
+        answer.Omitted![3].Reason = "REPEATS_CONTENT";
+        var takesBlocksOver = DocumentTemplateFillingChecker.Check(answer, Request(mayRewrite: false));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(mayRewrite.IsAnswered, Is.True, mayRewrite.Reason);
+            Assert.That(takesBlocksOver.Reason, Does.Contain("put no block of the content where the template takes blocks"), "Without writing anew, a cell takes the blocks of the content by their IDs.");
+        }
+    }
+
+    [Test]
+    public void BlocksLeftOutForTheTextOfCellsAreNoAnswerWhenEveryBlockIsToStayAsItIs()
+    {
+        var result = DocumentTemplateFillingChecker.Check(FittingAnswer(), Request(mayRewrite: false));
+
+        Assert.That(result.Reason, Does.Contain("because aligned columns hold it, although it was to take every block of the content over as it is"));
+    }
+
+    [Test]
     public void TheAnswerMayStandBetweenProseAndAFence()
     {
         const string ANSWER = """
@@ -288,8 +385,8 @@ public sealed class DocumentTemplateFillingAnswerTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(DocumentTemplateFillingOperation.JobDescriptionOf(true), Does.Contain("\"rewritten\": blocks which you write anew").And.Contain("\"replaces\""));
-            Assert.That(DocumentTemplateFillingOperation.JobDescriptionOf(false), Does.Contain("\"rewritten\": always empty").And.Not.Contain("blocks which you write anew"));
+            Assert.That(DocumentTemplateFillingOperation.JobDescriptionOf(true), Does.Contain("\"rewritten\": blocks which you write anew").And.Contain("\"replaces\"").And.Contain("Leave a block out with IN_COLUMNS"));
+            Assert.That(DocumentTemplateFillingOperation.JobDescriptionOf(false), Does.Contain("\"rewritten\": always empty").And.Not.Contain("blocks which you write anew").And.Contain("no block is left out with IN_COLUMNS"));
         }
     }
 
@@ -379,6 +476,11 @@ public sealed class DocumentTemplateFillingAnswerTests
         yield return Case("a block with a leading zero", answer => RegionOf(answer, FLOW).Blocks = ["C03"], "no block of the content");
         yield return Case("a block neither placed nor left out", answer => answer.Omitted!.RemoveAt(0), "neither placed nor left out the block C1");
         yield return Case("an unknown reason", answer => answer.Omitted![0].Reason = "BORING", "for the unknown reason");
+        yield return Case("a block in a slot beside a check box only", answer =>
+        {
+            answer.Values!.RemoveAll(value => value.Slot is not (URGENT or LETTER));
+            answer.Omitted![0].Reason = "IN_SLOT";
+        }, "filled no slot with a value other than a check box");
         yield return Case("columns which hold nothing", answer => RegionOf(answer, COLUMNS).Rows = [], "but wrote no text into a cell");
         yield return Case("columns which hold only empty rows", answer => RegionOf(answer, COLUMNS).Rows = [[new(), new()]], "but wrote no text into a cell");
         yield return Case("a block in a cell and in a region", answer => RegionOf(answer, COLUMNS).Rows = [[Cell("C3"), Text("next week")]], "the block C3 for the region R2 and for the region R1");
@@ -418,6 +520,8 @@ public sealed class DocumentTemplateFillingAnswerTests
     }
 
     private static TestCaseData Case(string name, Action<DocumentTemplateFillingAnswer> change, string expectedReason) => new TestCaseData(change, expectedReason).SetArgDisplayNames(name);
+
+    private static OmittedBlockAnswer Omitted(string block, string reason) => new() { Block = block, Reason = reason };
 
     private static FilledSlotAnswer ValueOf(DocumentTemplateFillingAnswer answer, string slot) => answer.Values!.Single(value => value.Slot == slot);
 

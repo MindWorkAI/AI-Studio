@@ -178,7 +178,7 @@ public static class PlainFileExport
     /// A spreadsheet has no use for the asterisks around a bold number: they would keep it from
     /// being recognized as a number. So we keep what a reader would read and drop the rest.
     /// </remarks>
-    private static string ToPlainText(MarkdownObject container)
+    internal static string ToPlainText(MarkdownObject container)
     {
         //
         // A leaf block, a heading for example, keeps its text in an inline container of its own.

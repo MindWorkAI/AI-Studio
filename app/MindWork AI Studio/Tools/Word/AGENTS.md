@@ -205,13 +205,18 @@ separate slots, may it write anew, as `N1`, `N2`, and so on, each replacing bloc
 `DocumentTemplateFillingChecker` turns its answer into a `WordFillPlan`, the only way from a model to the writer:
 every slot and region of the plan exists, every value fits its slot, every block of the content goes to one
 place, is replaced, or is left out for a reason, and every block written anew goes to one place. A slot without a format of its own shows a date in full, without the weekday, in
-the language of the template (`WordDates.LongDateOf`).
+the language of the template (`WordDates.LongDateOf`). A model may be wrong about a block it leaves out, so the
+checker holds it to a few rules: a template with a region, or with a slot or a field which takes blocks, gets at least
+one block there; a block which a slot holds needs a value other than a check box; and the text of a cell may take the
+place of blocks only while the model may write blocks anew. The plan keeps the blocks left out (`WordFillPlan.Omitted`),
+and the result of a filled template names them (`WordFillResult`), so that the export and the Batch Processing Assistant
+tell the user what the document lacks.
 
 `WordTemplateFiller.Fill` fills a template as a whole: the blocks of the content (`WordContent`) go into the regions
 and into the slots which take them, the values into the other slots. `WordDocumentFile.CreateAsync` with a
 `WordTemplateFilling` chooses between it and `WordDocumentWriter`: when the fingerprints of the file differ from those
 of the analysis, or the content would go where the filler cannot write, the content replaces the body instead, in a
-new skeleton, and the outcome (`WordFillOutcome`) tells why, so that the user hears about it.
+new skeleton, and the outcome of its result (`WordFillOutcome`) tells why, so that the user hears about it.
 
 An export fills a template only when it knows where its content comes from (`DocumentExportSource`): the restrictions
 of its chat or assistant decide which models may see the content, and the model which the chat or assistant uses at

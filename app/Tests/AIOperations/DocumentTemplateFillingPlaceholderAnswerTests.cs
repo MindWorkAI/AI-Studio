@@ -92,6 +92,28 @@ public sealed class DocumentTemplateFillingPlaceholderAnswerTests
         }
     }
 
+    [Test]
+    public void RowsWithoutAPlaceForBlocksMayHoldTheContentWhileThePlanKeepsWhatTheyLeaveOut()
+    {
+        var answer = new DocumentTemplateFillingAnswer
+        {
+            Values = [],
+            Regions = [],
+            Collections = [new FilledCollectionAnswer { Collection = "agendaItem", Entries = [new FilledEntryAnswer { Values = [new FilledSlotAnswer { Slot = "agendaItem.title", Value = "Plan" }] }] }],
+            Omitted =
+            [
+                new OmittedBlockAnswer { Block = "C1", Reason = "IN_SLOT" },
+                new OmittedBlockAnswer { Block = "C2", Reason = "REPEATS_CONTENT" },
+                new OmittedBlockAnswer { Block = "C3", Reason = "REMARK_TO_USER" },
+            ],
+        };
+
+        var result = DocumentTemplateFillingChecker.Check(answer, RowsOnlyRequest());
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        Assert.That(result.Plan!.Omitted, Is.EqualTo(new[] { 0, 1, 2 }), "No field of the rows takes blocks, so the export tells the user what the document lacks.");
+    }
+
     [TestCaseSource(nameof(UnfitAgendas))]
     public void AnAgendaWhichDoesNotFitIsNoAnswer(Action<DocumentTemplateFillingAnswer> change, string expectedReason)
     {
@@ -235,6 +257,12 @@ public sealed class DocumentTemplateFillingPlaceholderAnswerTests
         yield return Case("a placeholder twice", answer => answer.Values!.Add(new FilledSlotAnswer { Slot = "Meeting.Date", Value = "2026-12-04" }), "the slot meeting.date twice");
         yield return Case("a region", answer => answer.Regions!.Add(new FilledRegionAnswer { Region = "R1", Blocks = [] }), "no region of the template to fill");
         yield return Case("a field of a row as a value", answer => answer.Values!.Add(new FilledSlotAnswer { Slot = "agendaItem.title", Value = "x" }), "no slot of the template to fill");
+        yield return Case("the content left out", answer =>
+        {
+            answer.Values![3].Blocks = [];
+            answer.Omitted!.Add(new OmittedBlockAnswer { Block = "C1", Reason = "IN_SLOT" });
+            answer.Omitted.Add(new OmittedBlockAnswer { Block = "C2", Reason = "REPEATS_CONTENT" });
+        }, "put no block of the content where the template takes blocks");
     }
 
     private static IEnumerable<TestCaseData> UnfitAgendas()

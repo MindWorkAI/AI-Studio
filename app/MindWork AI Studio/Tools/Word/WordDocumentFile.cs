@@ -78,7 +78,8 @@ internal static class WordDocumentFile
     /// When the template no longer fits the analysis the plan was made for, or the content would go where AI Studio
     /// cannot write, the content replaces the body of the template instead, as without a plan. That happens in a new
     /// skeleton, since the SDK saves a document as it is when it closes. The outcome tells why, so that the caller
-    /// can tell the user. Throws as the overload without a plan does.
+    /// can tell the user. Throws as the overload without a plan does. A filled template lacks the blocks of the content
+    /// which the plan leaves out, and the result names them, so that the user hears about them as well.
     /// </remarks>
     /// <param name="templatePath">The path of the template, a .docx or a .dotx.</param>
     /// <param name="targetPath">The path of the file the user chose. It may exist; the save dialog asked about overwriting it.</param>
@@ -87,9 +88,9 @@ internal static class WordDocumentFile
     /// <param name="headingLevels">The heading levels of the content which become the first heading level of the template.</param>
     /// <param name="logger">Where to report slots which stay as they are, why the plan did not fit, and a staged file which cannot be removed.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>How the export ended; TEMPLATE_CHANGED_MEANWHILE when nothing was written.</returns>
+    /// <returns>How the export ended, with the blocks of the content which the document lacks; TEMPLATE_CHANGED_MEANWHILE when nothing was written.</returns>
     /// <exception cref="DocumentTooLargeException">The XML of the template would not fit into the memory of this computer.</exception>
-    public static async Task<WordFillOutcome> CreateAsync(string templatePath, string targetPath, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger, CancellationToken token)
+    public static async Task<WordFillResult> CreateAsync(string templatePath, string targetPath, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger, CancellationToken token)
     {
         // The Open XML SDK works synchronously, so it runs off the thread of the UI, and so does every step through a whole file:
         var maxXmlSize = MaxTemplateXmlSize;
@@ -112,10 +113,10 @@ internal static class WordDocumentFile
         }
 
         if (!isWritten)
-            return WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
+            return WordFillResult.Of(WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE);
 
         await document.WriteIntoAsync(targetPath, token);
-        return outcome;
+        return outcome is WordFillOutcome.FILLED ? new WordFillResult(outcome, filling.Plan.Omitted) : WordFillResult.Of(outcome);
     }
 
     /// <summary>

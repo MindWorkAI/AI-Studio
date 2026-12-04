@@ -89,9 +89,9 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
           value and "agendaItem.content" with blocks. Leave a field out when the entry has nothing for it, e.g., no
           task; its cell stays empty. An empty list of entries removes the row.
         - "omitted": every block of the content which goes into no slot, no region, no cell, and no entry, with its
-          reason: IN_SLOT when the value of a slot or of a field says what it says, e.g., the subject or the date of a
-          letter; IN_COLUMNS when the markdown of a cell says it; REMARK_TO_USER when it speaks to the user rather than
-          belonging to the document, e.g., "Here is your letter:"; REPEATS_CONTENT when another block says the same.
+          reason: IN_SLOT when the value of a slot or of a field, other than a check box, says what it says, e.g., the
+          subject or the date of a letter; REMARK_TO_USER when it speaks to the user rather than belonging to the
+          document, e.g., "Here is your letter:"; REPEATS_CONTENT when another block says the same.
         """;
 
     /// <summary>
@@ -107,7 +107,8 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
           it replaces stands in the content. A block of the content which a rewritten block replaces counts as placed,
           and several rewritten blocks may replace the same one, e.g., to split it. Change only the form, never what
           the content says: keep every statement, name, number, and date, in the language of the content, and never
-          shorten, translate, or add anything. Take every other block over as it is.
+          shorten, translate, or add anything. Take every other block over as it is. Leave a block out with IN_COLUMNS
+          when the markdown which you write into a cell says what it says.
         """;
 
     /// <summary>
@@ -115,7 +116,8 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
     /// </summary>
     private const string REWRITING_NOT_ALLOWED =
         """
-        - "rewritten": always empty, since AI Studio takes every block of the content over as it is.
+        - "rewritten": always empty, since AI Studio takes every block of the content over as it is. For the same
+          reason, a cell takes the blocks of its entry by their IDs, and no block is left out with IN_COLUMNS.
         """;
 
     /// <summary>
@@ -124,7 +126,8 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
     private const string JOB_DESCRIPTION_END =
         """
         Name every block of the content exactly once: in a slot, in a region, in a cell, in an entry, among the blocks a
-        rewritten block replaces, or among the omitted blocks.
+        rewritten block replaces, or among the omitted blocks. When the template has a region, or a slot or a field of
+        the value_type CONTENT, at least one block of the content goes there.
 
         Your response is only one JSON object in the following format:
 

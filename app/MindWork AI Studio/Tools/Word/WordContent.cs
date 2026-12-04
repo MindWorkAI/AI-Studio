@@ -95,5 +95,26 @@ public sealed class WordContent
         return document.Where(block => block is not (FootnoteGroup or LinkReferenceDefinitionGroup or ThematicBreakBlock)).ToList();
     }
 
+    /// <summary>
+    /// Returns how a block of the content begins, as a reader reads it, e.g., to tell the user about a block which a
+    /// filled template lacks.
+    /// </summary>
+    /// <param name="index">The index of the block.</param>
+    /// <param name="maxLength">How many characters the beginning has at most, an ellipsis included.</param>
+    /// <returns>The beginning on one line, without the Markdown which decorates it; empty for a block without text.</returns>
+    internal string BeginningOf(int index, int maxLength) => WordOutlineText.Shorten(ReadableTextOf(this.Blocks[index]), maxLength) ?? string.Empty;
+
     private static string TextOf(string markdown, Block block) => block.Span.IsEmpty ? string.Empty : markdown.Substring(block.Span.Start, block.Span.Length);
+
+    /// <summary>
+    /// Reads the text of a block as a reader reads it, with a line for each block within it, e.g., each item of a list.
+    /// </summary>
+    private static string ReadableTextOf(Block block) => block switch
+    {
+        ContainerBlock container => string.Join('\n', container.Select(ReadableTextOf)),
+        LeafBlock { Inline: not null } leaf => PlainFileExport.ToPlainText(leaf),
+        LeafBlock leaf => leaf.Lines.ToString(),
+
+        _ => string.Empty,
+    };
 }

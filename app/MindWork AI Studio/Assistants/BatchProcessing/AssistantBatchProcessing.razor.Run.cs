@@ -373,7 +373,8 @@ public partial class AssistantBatchProcessing
     /// Only Word templates serve a format so far, so the Word writer takes every template, as in DocumentExport. The
     /// top heading level of the answer becomes the first heading level of the template, read from the answer alone,
     /// without the notice that AI generated it. When the AI task cannot fill the template, the result file takes the
-    /// answer in place of the sample text, and the row of the file notes it.
+    /// answer in place of the sample text, and the row of the file notes it; so it does with the parts of the answer
+    /// which the AI left out of a filled template.
     /// </remarks>
     /// <returns>Whether the file was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
     private async Task<bool> WriteIntoTemplateAsync(BatchProcessingFileResult fileResult, string templatePath, string resultFilePath, string resultText, string aiAnswer, ResultTemplateFilling? templateFilling, CancellationToken token)
@@ -385,11 +386,15 @@ public partial class AssistantBatchProcessing
             var preparation = await this.TemplateFillingService.PrepareAsync(templatePath, content, templateFilling.Source, templateFilling.PromptInjectionScope, null, token);
             if (preparation.Filling is { } filling)
             {
-                var outcome = await WordDocumentFile.CreateAsync(templatePath, resultFilePath, content, filling, headingLevels, this.Logger, token);
-                if (outcome is not WordFillOutcome.FILLED and not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE)
+                var result = await WordDocumentFile.CreateAsync(templatePath, resultFilePath, content, filling, headingLevels, this.Logger, token);
+                if (result.Outcome is not WordFillOutcome.FILLED and not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE)
                     fileResult.Notice = this.NotFilledNotice;
 
-                return outcome is not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
+                // The AI may be wrong about a part of the answer it left out, so the row of the file names what the result file lacks:
+                if (result.OmittedBlocks.Count > 0)
+                    fileResult.Notice = DocumentExport.OmissionMessageOf(this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath), content, result.OmittedBlocks);
+
+                return result.Outcome is not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
             }
 
             this.Logger.LogWarning("The result file of '{FilePath}' does not fill the template: {Issue}", fileResult.FilePath, preparation.Issue);

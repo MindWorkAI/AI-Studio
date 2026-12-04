@@ -24,4 +24,10 @@ public sealed record WordFillPlan(IReadOnlyDictionary<string, WordSlotFill> Slot
     /// The rows of tables of a prepared template which repeat for each entry, with their entries.
     /// </summary>
     public IReadOnlyList<WordCollectionFill> Collections { get; init; } = [];
+
+    /// <summary>
+    /// The indexes of the blocks of the content which the AI task left out, in the order of the content, e.g., a
+    /// remark of the model to the user. The document lacks them, so the export tells the user about them.
+    /// </summary>
+    public IReadOnlyList<int> Omitted { get; init; } = [];
 }
