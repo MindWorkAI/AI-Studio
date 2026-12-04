@@ -326,6 +326,11 @@ internal static partial class WordTemplateFiller
 
         var input = data.GetFirstChild<W.TextInput>();
         var text = input is null ? fill.Text : FormTextOf(input, fill, context);
+
+        // The plan checked the length of a text, but a date or a time takes the format of the field, which may be longer:
+        if (input?.GetFirstChild<W.MaxLength>()?.Val?.Value is > 0 and var maxLength && text.Length > maxLength)
+            return null;
+
         var replaceResult = WordFieldResults.ResultEditOf(field, text, context.PlaceholderStyleIds);
         if (replaceResult is null)
             return null;

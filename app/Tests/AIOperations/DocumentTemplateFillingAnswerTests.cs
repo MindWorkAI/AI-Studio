@@ -86,6 +86,18 @@ public sealed class DocumentTemplateFillingAnswerTests
         Assert.That(result.Plan?.Slots[DATE].Text, Is.EqualTo("November 30, 2026"), result.Reason);
     }
 
+    [TestCase(17, "30. November 2026", Description = "The date in full fits.")]
+    [TestCase(10, "30.11.2026", Description = "A place of ten characters takes the short date.")]
+    public void ADateFitsTheLengthOfItsPlace(int maxLength, string expected)
+    {
+        var request = Request();
+        var outline = request.Outline with { Slots = request.Outline.Slots.Select(slot => slot.Id == DATE ? slot with { MaxLength = maxLength } : slot).ToList() };
+
+        var result = DocumentTemplateFillingChecker.Check(FittingAnswer(), request with { Outline = outline });
+
+        Assert.That(result.Plan?.Slots[DATE].Text, Is.EqualTo(expected), result.Reason);
+    }
+
     [Test]
     public void AnEmptyValueLeavesItsSlotUnfilled()
     {

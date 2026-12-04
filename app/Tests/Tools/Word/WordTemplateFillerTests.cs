@@ -156,6 +156,24 @@ public sealed class WordTemplateFillerTests
         }
     }
 
+    [Test]
+    public void ADateLongerThanItsFormFieldStaysUnwritten()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(LegacyFormFields: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+        var input = FormFieldNamed(document, DATE_FIELD).FormData!.GetFirstChild<W.TextInput>()!;
+        input.GetFirstChild<W.Format>()!.Val = "d. MMMM yyyy";
+
+        var unsupported = Fill(document, Named(DATE_FIELD, DateFill()));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupported, Has.Count.EqualTo(1), "The date in the format of the field takes more characters than the field allows.");
+            Assert.That(ResultOf(FormFieldNamed(document, DATE_FIELD)), Is.EqualTo(SAMPLE_DATE));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
     [TestCase(false, Description = "Two content controls bound to two nodes of the core properties.")]
     [TestCase(true, Description = "A DOCPROPERTY field of the title, and a content control bound to the subject.")]
     public void ValuesInTheSameStoreKeepEachOther(bool titleByField)
@@ -574,6 +592,9 @@ public sealed class WordTemplateFillerTests
     [TestCase("d. MMMM yyyy", "de-DE", "30. November 2026")]
     [TestCase("d 'de' MMMM", "es-ES", "30 de noviembre")]
     [TestCase("d", "en-US", "30")]
+    [TestCase("DD.MM.YYYY", "de-DE", "30.11.2026", Description = "Word reads the day and the year in both cases.")]
+    [TestCase("D. MMMM YY", "de-DE", "30. November 26")]
+    [TestCase("'DD' MM", "de-DE", "DD 11", Description = "Quoted text stays as it is.")]
     public void ADateTakesThePictureOfWord(string picture, string culture, string expected)
     {
         Assert.That(WordDates.Write(DATE, picture, CultureInfo.GetCultureInfo(culture)), Is.EqualTo(expected));

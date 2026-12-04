@@ -38,7 +38,8 @@ internal static class WordDates
     /// <remarks>
     /// Word and .NET share the letters of a date, but not the rest: a slash or a colon is the separator of the culture
     /// in .NET and itself in Word, and Word quotes text with single quotes. So every character but the letters of a
-    /// date or time goes into the format of .NET as itself.
+    /// date or time goes into the format of .NET as itself. Word reads the day and the year in both cases, e.g.,
+    /// "DD.MM.YYYY", while .NET knows them only in lowercase; the month stays uppercase, since "m" is the minute.
     /// </remarks>
     /// <param name="date">The date.</param>
     /// <param name="picture">The picture of Word.</param>
@@ -67,10 +68,20 @@ internal static class WordDates
                 continue;
             }
 
-            if (character is 'd' or 'M' or 'y' or 'h' or 'H' or 'm' or 's')
-                format.Append(character);
-            else
-                format.Append('\\').Append(character);
+            switch (character)
+            {
+                case 'd' or 'M' or 'y' or 'h' or 'H' or 'm' or 's':
+                    format.Append(character);
+                    break;
+
+                case 'D' or 'Y':
+                    format.Append(char.ToLowerInvariant(character));
+                    break;
+
+                default:
+                    format.Append('\\').Append(character);
+                    break;
+            }
         }
 
         // .NET reads a format of one letter as a standard format, e.g., "d" as the short date:

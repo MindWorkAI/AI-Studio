@@ -446,7 +446,13 @@ internal static class DocumentTemplateFillingChecker
                     return null;
                 }
 
-                return new WordSlotFill(WordDates.LongDateOf(date, culture), null, date, []);
+                // A place too short for the date in full, e.g., a form field of ten characters, takes the short date;
+                // the writer refuses a date which fits neither:
+                var dateText = WordDates.LongDateOf(date, culture);
+                if (slot.MaxLength is { } maxDateLength && dateText.Length > maxDateLength)
+                    dateText = date.ToString("d", culture);
+
+                return new WordSlotFill(dateText, null, date, []);
 
             case DocumentValueType.CHOICE:
                 // Models and templates may write the same letter composed or decomposed, e.g., "ä":
