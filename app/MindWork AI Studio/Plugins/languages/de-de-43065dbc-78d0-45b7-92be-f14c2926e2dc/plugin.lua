@@ -549,6 +549,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Please provide a file name without a path, e.g., my-results.csv
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T189587595::INFORMAL"] = "Bitte gib einen Dateinamen ohne Pfad an, z. B. meine-ergebnisse.csv"
 
+-- The AI did not fill the template, so the whole answer goes into its placeholder of the content. The log of AI Studio tells why.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1898110144"] = "Die KI hat die Vorlage nicht ausgefüllt, daher kommt die gesamte Antwort in ihren Platzhalter der Art „Inhalt“. Den Grund nennt das Protokoll von AI Studio."
+
 -- Hidden files and folders
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1902969218"] = "Versteckte Dateien und Ordner"
 
@@ -557,6 +560,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- Select the folder containing your documents
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1926838679::INFORMAL"] = "Wähle den Ordner mit den Dokumenten aus"
+
+-- The result file would overwrite the template of the result files, so AI Studio did not write it.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1983201896"] = "Die Ergebnisdatei würde die Vorlage der Ergebnisdateien überschreiben, daher hat AI Studio sie nicht geschrieben."
 
 -- Files to include
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T2000156297"] = "Einbezogene Dateien"
@@ -9906,14 +9912,14 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2127960611"]
 -- Delete Document Template
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2234428159"] = "Dokumentvorlage löschen"
 
--- AI Studio has not analyzed the template '{0}' yet. It does so at the first export into it.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2262196704"] = "AI Studio hat die Vorlage „{0}“ noch nicht analysiert. Das geschieht beim ersten Export in diese Vorlage."
-
 -- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2410363932"] = "Fügen Sie hier Ihre Vorlagen hinzu, z. B. die Word- und PowerPoint-Vorlagen Ihrer Organisation. Wenn Sie ein Ergebnis nach Word exportieren, können Sie eine Ihrer Word-Vorlagen auswählen, und der Folien-Assistent bietet Ihre PowerPoint-Vorlagen an."
 
 -- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2410363932::INFORMAL"] = "Füge hier deine Vorlagen hinzu, z. B. die Word- und PowerPoint-Vorlagen deiner Organisation. Wenn du ein Ergebnis nach Word exportierst, kannst du eine deiner Word-Vorlagen auswählen, und der Folien-Assistent bietet deine PowerPoint-Vorlagen an."
+
+-- AI Studio holds no analysis of the template '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2665085202"] = "AI Studio hat keine Analyse der Vorlage „{0}“."
 
 -- Edit Document Template
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2775745796"] = "Dokumentvorlage bearbeiten"
@@ -11832,6 +11838,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1822014431::INF
 -- Examples
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1871132598"] = "Beispiele"
 
+-- In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows, the table of contents, and the headings of the current chapter and section work only in Word. A slide shows no placeholder for which the content gives no value.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1999763674"] = "In PowerPoint-Vorlagen funktionieren Platzhalter in den Textfeldern des Folienmasters und der Folienlayouts, auf den Folien der Vorlage sowie in der Fußzeile, die Sie im Folien-Assistenten eingeben. Felder von Tabellenzeilen, das Inhaltsverzeichnis und die Überschriften des aktuellen Kapitels und Abschnitts funktionieren nur in Word. Einen Platzhalter, für den der Inhalt keinen Wert liefert, zeigt eine Folie nicht an."
+
+-- In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows, the table of contents, and the headings of the current chapter and section work only in Word. A slide shows no placeholder for which the content gives no value.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1999763674::INFORMAL"] = "In PowerPoint-Vorlagen funktionieren Platzhalter in den Textfeldern des Folienmasters und der Folienlayouts, auf den Folien der Vorlage sowie in der Fußzeile, die du im Folien-Assistenten eingibst. Felder von Tabellenzeilen, das Inhaltsverzeichnis und die Überschriften des aktuellen Kapitels und Abschnitts funktionieren nur in Word. Einen Platzhalter, für den der Inhalt keinen Wert liefert, zeigt eine Folie nicht an."
+
 -- No placeholder matches the search.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2128697491"] = "Kein Platzhalter passt zur Suche."
 
@@ -11861,12 +11873,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3298674144"] = 
 
 -- Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3298674144::INFORMAL"] = "Schreib Platzhalter wie {{meeting.date}} in deine Word- und PowerPoint-Vorlagen, damit die KI weiß, was wohin gehört: Sie füllt jeden Platzhalter mit den passenden Informationen aus dem Inhalt und lässt alles andere so, wie es in deiner Vorlage festgelegt ist. Groß- und Kleinschreibung spielt keine Rolle, und Leerzeichen innerhalb der geschweiften Klammern sind erlaubt, z. B. {{ Meeting.Date }}."
-
--- In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows and the table of contents work only in Word. A slide shows no placeholder for which the content gives no value.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3442392288"] = "In PowerPoint-Vorlagen funktionieren Platzhalter in den Textfeldern des Folienmasters und der Folienlayouts, auf den Folien der Vorlage sowie in der Fußzeile, die Sie im Folien-Assistenten eingeben. Felder von Tabellenzeilen und das Inhaltsverzeichnis funktionieren nur in Word. Einen Platzhalter, für den der Inhalt keinen Wert liefert, zeigt eine Folie nicht an."
-
--- In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows and the table of contents work only in Word. A slide shows no placeholder for which the content gives no value.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3442392288::INFORMAL"] = "In PowerPoint-Vorlagen funktionieren Platzhalter in den Textfeldern des Folienmasters und der Folienlayouts, auf den Folien der Vorlage sowie in der Fußzeile, die du im Folien-Assistenten eingibst. Felder von Tabellenzeilen und das Inhaltsverzeichnis funktionieren nur in Word. Einen Platzhalter, für den der Inhalt keinen Wert liefert, zeigt eine Folie nicht an."
 
 -- Table row
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3838768003"] = "Tabellenzeile"
@@ -21747,6 +21753,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREPAIR::T857336889"] = "Der Index de
 -- The index of the data source '{0}' cannot be read anymore. Repairing it means building the index from scratch: everything indexed so far is thrown away, and every document of this data source is sent to your embedding provider once more. With a cloud provider, this costs money, and with a large data source it takes a while. Do you want to repair this data source now?
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREPAIR::T857336889::INFORMAL"] = "Der Index der Datenquelle „{0}“ kann nicht mehr gelesen werden. Bei einer Reparatur wird der Index vollständig neu erstellt: Alle bisher indexierten Daten werden verworfen und jedes Dokument dieser Datenquelle erneut an deinen Einbettungsanbieter gesendet. Bei einem Cloud-Anbieter entstehen dadurch Kosten, und bei einer großen Datenquelle kann dies einige Zeit dauern. Möchtest du diese Datenquelle jetzt reparieren?"
 
+-- '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1183113293"] = "„{0}“"
+
+-- The export would overwrite the file of the document template '{0}' itself. Please export again and choose another file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1326212050"] = "Der Export würde die Datei der Dokumentvorlage „{0}“ selbst überschreiben. Bitte exportieren Sie erneut und wählen Sie eine andere Datei."
+
+-- The export would overwrite the file of the document template '{0}' itself. Please export again and choose another file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1326212050::INFORMAL"] = "Der Export würde die Datei der Dokumentvorlage „{0}“ selbst überschreiben. Bitte exportiere erneut und wähle eine andere Datei."
+
 -- AI Studio cannot read the places of the document template '{0}', so the content takes the place of its sample text instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1356496134"] = "AI Studio kann die Platzhalter der Dokumentvorlage „{0}“ nicht lesen, daher ersetzt der Inhalt ihren Beispieltext."
 
@@ -21774,11 +21789,41 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1929227007"] = "Ohne ihre Bil
 -- Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1929227007::INFORMAL"] = "Ohne ihre Bilder belegt die Dokumentvorlage „{0}“ {1} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio in Vorlagen mit bis zu {2} MB schreiben. Bitte wähle eine andere Vorlage oder exportiere ohne Vorlage."
 
+-- AI Studio cannot write the content where the AI placed it in the document template '{0}', so the whole content goes into its placeholder of the content instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2082501229"] = "AI Studio kann den Inhalt nicht dorthin in die Dokumentvorlage „{0}“ schreiben, wo die KI ihn platziert hat, daher kommt der gesamte Inhalt in ihren Platzhalter der Art „Inhalt“."
+
 -- The AI gave no usable analysis of the document template '{0}', so the content takes the place of its sample text instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2315577359"] = "Die KI hat keine brauchbare Analyse der Dokumentvorlage „{0}“ geliefert, daher ersetzt der Inhalt ihren Beispieltext."
 
+-- The AI gave no usable answer about what goes where in the document template '{0}', so the whole content goes into its placeholder of the content instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T241639652"] = "Die KI hat keine brauchbare Antwort gegeben, was in der Dokumentvorlage „{0}“ wohin gehört, daher kommt der gesamte Inhalt in ihren Platzhalter der Art „Inhalt“."
+
+-- The AI left one part of the content out of the document template '{0}': {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2531826285"] = "Die KI hat einen Teil des Inhalts aus der Dokumentvorlage „{0}“ weggelassen: {1}"
+
+-- The document template '{0}' changed while AI Studio filled it, so the whole content goes into its placeholder of the content instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2628290150"] = "Die Dokumentvorlage „{0}“ hat sich geändert, während AI Studio sie ausfüllte, daher kommt der gesamte Inhalt in ihren Platzhalter der Art „Inhalt“."
+
+-- No model may see this content and fill the document template '{0}', so the whole content goes into its placeholder of the content instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2638764874"] = "Kein Modell darf diesen Inhalt sehen und die Dokumentvorlage „{0}“ ausfüllen, daher kommt der gesamte Inhalt in ihren Platzhalter der Art „Inhalt“. Bitte überprüfen Sie in den Einstellungen das Mindestvertrauensniveau und das Modell der KI-Aufgabe, die Dokumentvorlagen ausfüllt."
+
+-- No model may see this content and fill the document template '{0}', so the whole content goes into its placeholder of the content instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2638764874::INFORMAL"] = "Kein Modell darf diesen Inhalt sehen und die Dokumentvorlage „{0}“ ausfüllen, daher kommt der gesamte Inhalt in ihren Platzhalter der Art „Inhalt“. Bitte überprüfe in den Einstellungen das Mindestvertrauensniveau und das Modell der KI-Aufgabe, die Dokumentvorlagen ausfüllt."
+
+-- AI Studio cannot read the text of this content, e.g., because it nests lists or quotes too deeply, so it cannot write the text into the document template '{0}'. Please export it without a template.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2648505909"] = "AI Studio kann den Text dieses Inhalts nicht lesen, z. B. weil Listen oder Zitate darin zu tief verschachtelt sind, und kann den Text daher nicht in die Dokumentvorlage „{0}“ schreiben. Bitte exportieren Sie ihn ohne Vorlage."
+
+-- AI Studio cannot read the text of this content, e.g., because it nests lists or quotes too deeply, so it cannot write the text into the document template '{0}'. Please export it without a template.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2648505909::INFORMAL"] = "AI Studio kann den Text dieses Inhalts nicht lesen, z. B. weil Listen oder Zitate darin zu tief verschachtelt sind, und kann den Text daher nicht in die Dokumentvorlage „{0}“ schreiben. Bitte exportiere ihn ohne Vorlage."
+
+-- The document template '{0}' has more than {1} paragraphs and tables, too many for the AI to analyze it, so the content takes the place of its sample text instead. A placeholder of the content tells AI Studio where the content goes without an analysis.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2998232453"] = "Die Dokumentvorlage „{0}“ hat mehr als {1} Absätze und Tabellen, zu viele für eine Analyse durch die KI, daher ersetzt der Inhalt ihren Beispieltext. Ein Platzhalter der Art „Inhalt“ sagt AI Studio auch ohne Analyse, wohin der Inhalt kommt."
+
 -- The AI is analyzing the document template. This happens once per template...
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3312481094"] = "Die KI analysiert die Dokumentvorlage. Das geschieht einmal je Vorlage …"
+
+-- The AI chose {0} values which AI Studio cannot write into the document template '{1}': {2}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3313941356"] = "Die KI hat {0} Werte gewählt, die AI Studio nicht in die Dokumentvorlage „{1}“ schreiben kann: {2}"
 
 -- The document template '{0}' changed while AI Studio filled it, so the content takes the place of its sample text instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3560819861"] = "Die Dokumentvorlage „{0}“ hat sich geändert, während AI Studio sie ausfüllte, daher ersetzt der Inhalt ihren Beispieltext."
@@ -21792,6 +21837,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3584392165"] = "Der Export in
 -- The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3584392165::INFORMAL"] = "Der Export in die Dokumentvorlage „{0}“ ist fehlgeschlagen. Bitte überprüfe, ob die Vorlage lesbar ist und die Zieldatei nicht in einem anderen Programm geöffnet ist."
 
+-- The AI left {0} parts of the content out of the document template '{1}': {2}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3589324794"] = "Die KI hat {0} Teile des Inhalts aus der Dokumentvorlage „{1}“ weggelassen: {2}"
+
 -- The file of the document template '{0}' cannot be found. Please check the template in the settings.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619"] = "Die Datei der Dokumentvorlage „{0}“ kann nicht gefunden werden. Bitte überprüfen Sie die Vorlage in den Einstellungen."
 
@@ -21800,6 +21848,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619::INFORMAL"] = "Die 
 
 -- The AI is deciding what goes where in the document template...
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3818253471"] = "Die KI entscheidet, was in der Dokumentvorlage wohin gehört …"
+
+-- a place without a name
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T4104135315"] = "ein Platzhalter ohne Namen"
+
+-- The AI chose a value which AI Studio cannot write into the document template '{0}': {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T448856732"] = "Die KI hat einen Wert gewählt, den AI Studio nicht in die Dokumentvorlage „{0}“ schreiben kann: {1}"
 
 -- AI Studio cannot write the content where the AI placed it in the document template '{0}', so the content takes the place of its sample text instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T49602686"] = "AI Studio kann den Inhalt nicht dorthin in die Dokumentvorlage „{0}“ schreiben, wo die KI ihn platziert hat, daher ersetzt der Inhalt ihren Beispieltext."
@@ -25851,6 +25905,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIO
 -- Text of the document
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T248301081"] = "Text des Dokuments"
 
+-- Footnote or endnote
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T273359587"] = "Fußnote oder Endnote"
+
 -- Header or footer
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T2862286436"] = "Kopf- oder Fußzeile"
 
@@ -25872,6 +25929,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIO
 -- Slide master
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T777019536"] = "Folienmaster"
 
+-- Table row within a content control
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T923305369"] = "Tabellenzeile in einem Inhaltssteuerelement"
+
 -- Slide layout '{0}'
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T953802814"] = "Folienlayout „{0}“"
 
@@ -25883,6 +25943,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTE
 
 -- Another row holds the fields of the same kind of entry already.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T1715154145"] = "Eine andere Zeile enthält bereits die Felder für einen Eintrag derselben Art."
+
+-- This looks like a placeholder but is none, so AI Studio leaves it as it is. A name consists of the letters A to Z and digits, starts with a letter, and separates its parts with dots, e.g., meeting.date.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T2011280877"] = "Das sieht aus wie ein Platzhalter, ist aber keiner, daher lässt AI Studio den Text unverändert. Ein Name besteht aus den Buchstaben A bis Z und Ziffern, beginnt mit einem Buchstaben und trennt die einzelnen Teile mit Punkten, z. B. meeting.date."
 
 -- AI Studio knows no placeholder of this name, e.g., because of a typing error.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T2062625742"] = "AI Studio kennt keinen Platzhalter mit diesem Namen, z. B. aufgrund eines Tippfehlers."
