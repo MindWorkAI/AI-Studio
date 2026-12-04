@@ -23,7 +23,8 @@ namespace AIStudio.Tools.PowerPoint;
 /// </para>
 /// <para>
 /// A slide takes neither the fields of a row which repeats for each entry nor a table of contents, so these are
-/// NOT_SUPPORTED. A name which the catalog does not know stays where it is, as an UNKNOWN_NAME.
+/// NOT_SUPPORTED. A name which the catalog does not know stays where it is, as an UNKNOWN_NAME, and so does a text
+/// which only looks like a placeholder, e.g., <c>{{meeting_date}}</c>, as LOOKS_LIKE_A_PLACEHOLDER.
 /// </para>
 /// </remarks>
 internal sealed class PresentationPlaceholders
@@ -84,6 +85,7 @@ internal sealed class PresentationPlaceholders
         if (!promptText.Contains("{{", StringComparison.Ordinal))
             return null;
 
+        this.AddLookalikes(promptText, place, null, placeName.Length > 0 ? placeName : null);
         var markers = PlaceholderMarkers.Find(promptText);
         if (takesMeaning && markers is [{ Placeholder: { } meaning } marker] && IsSupported(meaning) && promptText.Trim() == promptText.Substring(marker.Start, marker.Length))
             return meaning;
@@ -115,6 +117,7 @@ internal sealed class PresentationPlaceholders
         if (!shownText.Contains("{{", StringComparison.Ordinal))
             return;
 
+        this.AddLookalikes(shownText, place, number, placeName);
         var shown = PlaceholderMarkers.Find(shownText);
         if (shown.Count is 0)
             return;
@@ -137,6 +140,16 @@ internal sealed class PresentationPlaceholders
             if (!found.Remove(marker.Name))
                 this.issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_PLAIN_TEXT, marker.Placeholder?.Name ?? marker.Name, place, number, placeName));
         }
+    }
+
+    /// <summary>
+    /// Reports the texts which look like placeholders of AI Studio but are none, e.g., <c>{{meeting_date}}</c>, which
+    /// stay on the slides as they are.
+    /// </summary>
+    private void AddLookalikes(string text, PlaceholderPlace place, int? number, string? placeName)
+    {
+        foreach (var lookalike in PlaceholderMarkers.FindLookalikes(text))
+            this.issues.Add(new PlaceholderIssue(PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER, lookalike, place, number, placeName));
     }
 
     /// <summary>

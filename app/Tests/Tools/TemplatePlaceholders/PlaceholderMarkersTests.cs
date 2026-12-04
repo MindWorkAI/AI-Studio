@@ -72,4 +72,61 @@ public sealed class PlaceholderMarkersTests
         var marker = PlaceholderMarkers.Find("x{{date}}y").Single();
         Assert.That("x{{date}}y"[marker.Start..marker.End], Is.EqualTo("{{date}}"));
     }
+
+    [TestCase("{{meeting_date}}", "meeting_date")]
+    [TestCase("Date: {{ meeting date }}.", "meeting date")]
+    [TestCase("{{meeting-date}}", "meeting-date")]
+    [TestCase("{{a..b}}", "a..b")]
+    [TestCase("{{1a}}", "1a")]
+    [TestCase("{{Straße}}", "Straße")]
+    [TestCase("ä ß € é ø ş ł ж 日本 한 {{日本 한}} ж", "日本 한")]
+    [TestCase("{ {{#if title}}", "#if title")]
+    public void AnExpressionWhichLooksLikeAPlaceholderIsFound(string text, string expression)
+    {
+        Assert.That(PlaceholderMarkers.FindLookalikes(text), Is.EqualTo(new[] { expression }));
+    }
+
+    [TestCase("{{date}}")]
+    [TestCase("{{meeting.dat}}")]
+    [TestCase("{{ }}")]
+    [TestCase("{{}}")]
+    [TestCase("{{…}}")]
+    [TestCase("{{2026}}")]
+    [TestCase("{{{a_b}}}")]
+    [TestCase("{{{a_b}}")]
+    [TestCase("{{a_b}}}")]
+    [TestCase("{{{{a_b}}")]
+    [TestCase("{{a_b}")]
+    [TestCase("{{a\nb}}")]
+    [TestCase("{{a\u2028b}}")]
+    [TestCase("{{a{b}}")]
+    [TestCase("{{a}b}}")]
+    [TestCase("{{a\uFFFCb}}")]
+    [TestCase("")]
+    public void ATextWithoutSuchAnExpressionHoldsNone(string text)
+    {
+        Assert.That(PlaceholderMarkers.FindLookalikes(text), Is.Empty);
+    }
+
+    [Test]
+    public void AnExpressionLongerThanANameIsNone()
+    {
+        var longest = "a_" + new string('b', PlaceholderMarkers.MAX_LOOKALIKE_LENGTH - 2);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PlaceholderMarkers.FindLookalikes($"{{{{{longest}}}}}"), Is.EqualTo(new[] { longest }));
+            Assert.That(PlaceholderMarkers.FindLookalikes($"{{{{{longest}b}}}}"), Is.Empty, "A longer text is rather a sentence than a name.");
+        }
+    }
+
+    [Test]
+    public void MarkersAndExpressionsWhichLookLikeThemAreFoundApart()
+    {
+        const string TEXT = "Meeting on {{meeting.date}}, {{meeting_start}} to {{ meeting.end }} in {{meeting location}}{{meeting.dat}}";
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PlaceholderMarkers.Find(TEXT).Select(marker => marker.Name), Is.EqualTo(new[] { "meeting.date", "meeting.end", "meeting.dat" }));
+            Assert.That(PlaceholderMarkers.FindLookalikes(TEXT), Is.EqualTo(new[] { "meeting_start", "meeting location" }));
+        }
+    }
 }

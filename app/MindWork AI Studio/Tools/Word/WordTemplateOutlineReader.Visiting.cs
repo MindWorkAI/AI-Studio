@@ -127,13 +127,18 @@ internal sealed partial class WordTemplateOutlineReader
     /// A placeholder counts where the plain text of the runs of the paragraph holds it, also across several runs,
     /// which the spell checker of Word often makes. One which only the visible text shows, e.g., across a link or within
     /// the result of a field, becomes a slot of the type "unsupported", so that a check of the template can report it.
-    /// The type of any other slot is the kind of its placeholder, or "unknown" for a name the catalog does not know.
+    /// The type of any other slot is the kind of its placeholder, or "unknown" for a name the catalog does not know. A
+    /// text which only looks like a placeholder, e.g., <c>{{meeting_date}}</c>, becomes no slot, see
+    /// WordTemplateOutline.PlaceholderLookalikes.
     /// </remarks>
     private void VisitPlaceholders(W.Paragraph paragraph, WordOutlineContext context)
     {
         var visibleText = WordOutlineText.OfParagraph(paragraph);
         if (!visibleText.Contains("{{", StringComparison.Ordinal))
             return;
+
+        foreach (var lookalike in PlaceholderMarkers.FindLookalikes(visibleText))
+            this.lookalikes.Add(new PlaceholderIssue(PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER, lookalike, PlaceOf(context), context.TableRow));
 
         var visible = PlaceholderMarkers.Find(visibleText);
         if (visible.Count is 0)
@@ -181,6 +186,26 @@ internal sealed partial class WordTemplateOutlineReader
 
             slot.Elements.Add(paragraph);
         }
+    }
+
+    /// <summary>
+    /// Where a check of the template says a text lies, as WordPlaceholderLayout says it of a slot.
+    /// </summary>
+    private static PlaceholderPlace PlaceOf(WordOutlineContext context)
+    {
+        if (context.IsInNote)
+            return PlaceholderPlace.NOTE;
+
+        if (context.IsInRowControl)
+            return PlaceholderPlace.CONTENT_CONTROL_ROW;
+
+        if (context.TableRow is not null)
+            return PlaceholderPlace.TABLE_ROW;
+
+        if (context.IsInTextBox)
+            return PlaceholderPlace.TEXT_BOX;
+
+        return context.IsBody ? PlaceholderPlace.BODY : PlaceholderPlace.HEADER_OR_FOOTER;
     }
 
     /// <summary>

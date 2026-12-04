@@ -43,7 +43,7 @@ internal sealed partial class WordTemplateOutlineReader
         this.AddFrameLabels();
         this.AddFrameSlots();
 
-        var outline = new WordTemplateOutline { Language = this.LanguageOf() };
+        var outline = new WordTemplateOutline { Language = this.LanguageOf(), PlaceholderLookalikes = this.lookalikes };
         var handles = new Dictionary<string, WordSlotHandle>(StringComparer.Ordinal);
         for (var index = 0; index < this.slots.Count; index++)
         {

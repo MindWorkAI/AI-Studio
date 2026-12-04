@@ -114,6 +114,31 @@ public sealed class PresentationPlaceholdersTests
     }
 
     [Test]
+    public void TextsWhichLookLikePlaceholdersAreReported()
+    {
+        const string LAYOUT = "Agenda ä ß € é ø ş ł ж 日本 한";
+        var template = Read(
+            new TestTemplateOptions(Slides: [new TestSlide(0, (TestPlaceholder.Title(), "{{meeting_title}} {{title}}"), (TestPlaceholder.Text(1, FULL_TEXT), "Agenda {{…}}"))])
+            {
+                MasterTextBoxes = [new TestTextBox(FOOTER, "{{project-name}} · {{date}}")],
+            },
+            new TestLayout(LAYOUT, TestPlaceholder.Title(), TestPlaceholder.Text(1, FULL_TEXT) with { PromptText = "{{minutes decisions}}" }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(template.PlaceholderIssues, Is.EquivalentTo(new[]
+            {
+                new PlaceholderIssue(PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER, "project-name", PlaceholderPlace.MASTER),
+                new PlaceholderIssue(PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER, "minutes decisions", PlaceholderPlace.LAYOUT, null, LAYOUT),
+                new PlaceholderIssue(PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER, "meeting_title", PlaceholderPlace.SLIDE, 1),
+            }));
+
+            Assert.That(template.Placeholders.Select(found => found.Placeholder.Name), Is.EqualTo(new[] { "date", "title" }), "The placeholders next to them take their values.");
+            Assert.That(template.Families[0].Slots.Select(slot => slot.Meaning), Has.All.Null);
+        }
+    }
+
+    [Test]
     public void APlaceholderCountsAcrossRunsButNotAcrossALineBreakOrInAField()
     {
         var slide = new P.Slide(new P.CommonSlideData(new P.ShapeTree(new P.Shape(new P.TextBody(

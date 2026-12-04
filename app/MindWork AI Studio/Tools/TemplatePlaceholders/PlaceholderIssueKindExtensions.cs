@@ -26,6 +26,7 @@ public static class PlaceholderIssueKindExtensions
             PlaceholderIssueKind.SEVERAL_COLLECTIONS => TB("The row holds fields of another kind of entry already, e.g., of agenda items and of tasks."),
             PlaceholderIssueKind.SEVERAL_ROWS => TB("Another row holds the fields of the same kind of entry already."),
             PlaceholderIssueKind.NOT_SUPPORTED => TB("The template cannot take this placeholder there, e.g., a table of contents or a field of a table row on a slide."),
+            PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER => TB("This looks like a placeholder but is none, so AI Studio leaves it as it is. A name consists of the letters A to Z and digits, starts with a letter, and separates its parts with dots, e.g., meeting.date."),
 
             _ => TB("AI Studio cannot fill this placeholder."),
         };

@@ -78,6 +78,47 @@ public sealed class PlaceholderStructureTests
         }
     }
 
+    [Test]
+    public void TextsWhichLookLikePlaceholdersAreReportedWhereTheyLie()
+    {
+        var result = PlaceholderStructure.Of(Read(
+            changeBody: body =>
+            {
+                body.InsertAt(Paragraph("Meeting on {{meeting_date}} at {{meeting.start}}"), 0);
+                body.InsertAt(TableOf(new W.TableRow(Cell("{{ agenda item }}"), Cell("ä ß € é ø ş ł ж 日本 한"))), 1);
+                body.InsertAt(TextBoxParagraph("{{Straße}}"), 2);
+            },
+            changeHeader: header => header.Append(Paragraph("{{project-name}}"))));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Issues.Where(issue => issue.Kind is PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER), Is.EquivalentTo(new[]
+            {
+                new PlaceholderIssue(PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER, "meeting_date", PlaceholderPlace.BODY),
+                new PlaceholderIssue(PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER, "agenda item", PlaceholderPlace.TABLE_ROW, 1),
+                new PlaceholderIssue(PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER, "Straße", PlaceholderPlace.TEXT_BOX),
+                new PlaceholderIssue(PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER, "project-name", PlaceholderPlace.HEADER_OR_FOOTER),
+            }));
+
+            Assert.That(result.Structure!.Placeholders.Select(placeholder => placeholder.Name), Does.Contain("meeting.start"), "The placeholder next to the text which only looks like one takes its value.");
+        }
+    }
+
+    [Test]
+    public void ATextWhichLooksLikeAPlaceholderStaysTextOfTheTemplate()
+    {
+        var outline = Read(new TestWordFormTemplateOptions(), body => body.InsertAt(Paragraph("{{meeting_date}}"), 0));
+        var result = PlaceholderStructure.Of(outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outline.Slots.Where(slot => slot.Kind is WordSlotKind.PLACEHOLDER), Is.Empty, "It becomes no place of the template.");
+            Assert.That(outline.Blocks.Select(block => block.Preview), Does.Contain("{{meeting_date}}"), "The analysis sees it as text of the template.");
+            Assert.That(WordTemplateOutlineJson.Write(outline), Does.Not.Contain("lookalike").IgnoreCase, "No model learns about the check.");
+            Assert.That(result.Structure, Is.Null, "It makes no template prepared.");
+            Assert.That(result.Issues, Is.EqualTo(new[] { new PlaceholderIssue(PlaceholderIssueKind.LOOKS_LIKE_A_PLACEHOLDER, "meeting_date", PlaceholderPlace.BODY) }));
+        }
+    }
+
     [TestCase("Text: {{content}}", PlaceholderIssueKind.NOT_ALONE)]
     [TestCase("{{toc}} and more", PlaceholderIssueKind.NOT_ALONE)]
     [TestCase("{{content}}", PlaceholderIssueKind.CONTENT_TWICE)]

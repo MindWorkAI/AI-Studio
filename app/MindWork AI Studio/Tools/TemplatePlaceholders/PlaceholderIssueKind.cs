@@ -49,4 +49,9 @@ public enum PlaceholderIssueKind
     /// The format cannot take the placeholder there, e.g., a table of contents or a row which repeats on a slide.
     /// </summary>
     NOT_SUPPORTED,
+
+    /// <summary>
+    /// The text looks like a placeholder but is none, e.g., <c>{{meeting_date}}</c>, so AI Studio leaves it as it is, see PlaceholderMarkers.FindLookalikes.
+    /// </summary>
+    LOOKS_LIKE_A_PLACEHOLDER,
 }

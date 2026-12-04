@@ -19,6 +19,15 @@ namespace AIStudio.Tools.TemplatePlaceholders;
 public static class PlaceholderMarkers
 {
     /// <summary>
+    /// The most characters between the braces of an expression which looks like a placeholder, see FindLookalikes.
+    /// </summary>
+    /// <remarks>
+    /// The longest names of the catalog take about 30 characters. A longer text between double braces is rather a
+    /// sentence, e.g., in a template of another tool, than a name with a typing error.
+    /// </remarks>
+    internal const int MAX_LOOKALIKE_LENGTH = 60;
+
+    /// <summary>
     /// Returns the markers of a text, in their order.
     /// </summary>
     /// <param name="text">The text, e.g., that of a paragraph.</param>
@@ -43,6 +52,52 @@ public static class PlaceholderMarkers
         }
 
         return markers;
+    }
+
+    /// <summary>
+    /// Returns the expressions of a text which look like markers but are none, e.g., <c>{{meeting_date}}</c>,
+    /// <c>{{meeting date}}</c>, or <c>{{Straße}}</c>, so that a check of the template can report them.
+    /// </summary>
+    /// <remarks>
+    /// Such an expression is two opening braces, a text of one line with at least one letter and without braces, and two
+    /// closing braces, which together make no marker. Like a marker, it has no third brace before or after it, and its
+    /// text takes at most MAX_LOOKALIKE_LENGTH characters. An expression without a letter, e.g., <c>{{ }}</c> or
+    /// <c>{{…}}</c>, stands for a gap rather than for a name.
+    /// </remarks>
+    /// <param name="text">The text, e.g., that of a paragraph.</param>
+    /// <returns>The texts between the braces, without the spaces around them, in their order; empty when the text holds none.</returns>
+    public static List<string> FindLookalikes(string text)
+    {
+        var lookalikes = new List<string>();
+        var position = 0;
+        while (position < text.Length - 3)
+        {
+            var start = text.IndexOf("{{", position, StringComparison.Ordinal);
+            if (start < 0)
+                break;
+
+            if (TryRead(text, start, out var marker))
+            {
+                position = marker.End;
+                continue;
+            }
+
+            var end = text.IndexOf("}}", start + 2, StringComparison.Ordinal);
+            if (end < 0)
+                break;
+
+            var expression = text.AsSpan(start + 2, end - start - 2);
+            var hasThirdBrace = (start > 0 && text[start - 1] is '{') || (end + 2 < text.Length && text[end + 2] is '}');
+            if (!hasThirdBrace && LooksLikeAName(expression))
+            {
+                lookalikes.Add(expression.Trim().ToString());
+                position = end + 2;
+            }
+            else
+                position = start + 1;
+        }
+
+        return lookalikes;
     }
 
     /// <summary>
@@ -92,6 +147,24 @@ public static class PlaceholderMarkers
 
         marker = new PlaceholderMarker(start, end - start, name, PlaceholderCatalog.TryFind(name, out var placeholder) ? placeholder : null);
         return true;
+    }
+
+    private static bool LooksLikeAName(ReadOnlySpan<char> expression)
+    {
+        if (expression.Length > MAX_LOOKALIKE_LENGTH)
+            return false;
+
+        var hasLetter = false;
+        foreach (var character in expression)
+        {
+            // A line break ends an expression, and so does what stands for anything but text, e.g., a field:
+            if (character is '{' or '}' or '\u2028' or '\u2029' or '\uFFFC' || (char.IsControl(character) && character is not '\t'))
+                return false;
+
+            hasLetter |= char.IsLetter(character);
+        }
+
+        return hasLetter;
     }
 
     private static int SkipSpaces(string text, int position)

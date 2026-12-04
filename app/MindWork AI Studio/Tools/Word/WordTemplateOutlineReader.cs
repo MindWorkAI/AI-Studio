@@ -1,3 +1,5 @@
+using AIStudio.Tools.TemplatePlaceholders;
+
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 
@@ -96,6 +98,7 @@ internal sealed partial class WordTemplateOutlineReader
     private readonly HashSet<string> bookmarkNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> formFieldNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<WordPendingSlot> slots = [];
+    private readonly List<PlaceholderIssue> lookalikes = [];
     private readonly List<WordOutlineLabel> labels = [];
     private readonly List<WordFrameGroup> frames = [];
     private readonly Dictionary<string, List<WordField>> references = new(StringComparer.OrdinalIgnoreCase);

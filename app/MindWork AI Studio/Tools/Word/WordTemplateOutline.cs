@@ -1,3 +1,7 @@
+using System.Text.Json.Serialization;
+
+using AIStudio.Tools.TemplatePlaceholders;
+
 namespace AIStudio.Tools.Word;
 
 /// <summary>
@@ -44,4 +48,15 @@ public sealed record WordTemplateOutline
     /// which needs one gets none, see DocumentTemplateAnalysisIssue.TEMPLATE_TOO_LONG.
     /// </remarks>
     public int? OmittedBlocks { get; set; }
+
+    /// <summary>
+    /// The texts of the template which look like placeholders of AI Studio but are none, e.g., <c>{{meeting_date}}</c>,
+    /// with their places, in the order of the template.
+    /// </summary>
+    /// <remarks>
+    /// They stay text of the template, so that the analysis sees them as such, and only a check of the template reports
+    /// them, see WordPlaceholderLayout. No model learns about them.
+    /// </remarks>
+    [JsonIgnore]
+    public List<PlaceholderIssue> PlaceholderLookalikes { get; set; } = [];
 }

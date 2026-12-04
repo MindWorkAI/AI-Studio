@@ -186,6 +186,8 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
             issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, placed.Group.Placeholder.Name, PlaceholderPlace.TABLE_ROW, placed.Row));
         }
 
+        // Texts which only look like placeholders take nothing either, and the check reports them after the placeholders:
+        issues.AddRange(outline.PlaceholderLookalikes);
         placeholders.RemoveAll(group => group.SlotIds.Count is 0);
         return new WordPlaceholderLayout(placeholders, rows, issues, slotsInTextBoxes);
     }

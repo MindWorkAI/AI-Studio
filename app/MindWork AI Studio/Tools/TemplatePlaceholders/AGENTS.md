@@ -15,7 +15,9 @@ text, while the placeholders stay fixed. The placeholders work in every format w
 PowerPoint today, and LibreOffice, LaTeX, or Typst later. Templates without placeholders still go through the analysis.
 
 `PlaceholderCatalog` lists them, `PlaceholderMarkers` finds them in a text, and each format reads and writes them in
-its own area, see `Tools/Word/AGENTS.md` and `Tools/PowerPoint/AGENTS.md`.
+its own area, see `Tools/Word/AGENTS.md` and `Tools/PowerPoint/AGENTS.md`. A text which only looks like a placeholder,
+e.g., `{{meeting_date}}`, stays text of the template: `PlaceholderMarkers.FindLookalikes` finds it, so that the check of
+a template reports it, but it becomes no place, and no model learns about it.
 
 ## Rules which are easy to break
 
