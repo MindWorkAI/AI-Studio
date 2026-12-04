@@ -132,6 +132,31 @@ public sealed class WordTemplateFillerTests
     }
 
     [Test]
+    public void ACheckBoxControlShowsItsSymbolInTheFontOfItsState()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(ContentControls: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+        var checkBox = PropertiesOf(ControlNamed(document, APPROVED_CONTROL)).GetFirstChild<W14.SdtContentCheckBox>()!;
+        checkBox.GetFirstChild<W14.CheckedState>()!.Font = "Wingdings";
+        checkBox.GetFirstChild<W14.CheckedState>()!.Val = "00FE";
+        var sample = ControlNamed(document, APPROVED_CONTROL).Descendants<W.Run>().Single();
+        sample.PrependChild(new W.RunProperties(new W.RunFonts { Ascii = "MS Gothic", HighAnsi = "MS Gothic", EastAsia = "MS Gothic", Hint = W.FontTypeHintValues.EastAsia }, new W.Bold()));
+
+        Fill(document, Named(APPROVED_CONTROL, new WordSlotFill(string.Empty, true, null, [])));
+
+        var run = ControlNamed(document, APPROVED_CONTROL).Descendants<W.Run>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(ControlNamed(document, APPROVED_CONTROL)), Is.EqualTo(char.ConvertFromUtf32(0xFE)));
+            Assert.That(run.RunProperties?.RunFonts?.Ascii?.Value, Is.EqualTo("Wingdings"), "Word shows the symbol of a state only in the font the state names.");
+            Assert.That(run.RunProperties?.RunFonts?.HighAnsi?.Value, Is.EqualTo("Wingdings"));
+            Assert.That(run.RunProperties?.RunFonts?.EastAsia?.Value, Is.EqualTo("Wingdings"));
+            Assert.That(run.RunProperties?.Bold, Is.Not.Null, "The rest of the look stays.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void BoundControlsWriteTheirStoreAndShowTheSameValue()
     {
         using var stream = Create(new TestWordFormTemplateOptions(ContentControls: true));

@@ -449,6 +449,9 @@ internal static partial class WordTemplateFiller
                 ? WordSlotText.LookOf(properties.GetFirstChild<W.RunProperties>(), context.PlaceholderStyleIds) ?? WordSlotText.LookOf(content.Descendants<W.Run>(), content.Descendants<W.Paragraph>().FirstOrDefault() ?? control.Ancestors<W.Paragraph>().FirstOrDefault(), context.PlaceholderStyleIds)
                 : WordSlotText.LookOf(content.Descendants<W.Run>(), content.Descendants<W.Paragraph>().FirstOrDefault() ?? control.Ancestors<W.Paragraph>().FirstOrDefault(), context.PlaceholderStyleIds);
 
+            if (controlFill.Font is { } font)
+                look = InFont(look, font);
+
             storedValue ??= controlFill.StoredValue;
             edits.Add(() =>
             {
@@ -480,9 +483,10 @@ internal static partial class WordTemplateFiller
             if (fill.IsChecked is not { } isChecked)
                 return null;
 
-            var hex = isChecked ? checkBox.GetFirstChild<W14.CheckedState>()?.Val?.Value : checkBox.GetFirstChild<W14.UncheckedState>()?.Val?.Value;
-            var symbol = int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var code) ? code : isChecked ? CHECKED_SYMBOL : UNCHECKED_SYMBOL;
-            return new ControlFill(char.ConvertFromUtf32(symbol), isChecked ? "true" : "false", () => SetChecked(checkBox, isChecked));
+            W14.CheckBoxSymbolType? state = isChecked ? checkBox.GetFirstChild<W14.CheckedState>() : checkBox.GetFirstChild<W14.UncheckedState>();
+            var symbol = int.TryParse(state?.Val?.Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var code) ? code : isChecked ? CHECKED_SYMBOL : UNCHECKED_SYMBOL;
+            var font = state?.Font?.Value is { } stateFont && !string.IsNullOrWhiteSpace(stateFont) ? stateFont : null;
+            return new ControlFill(char.ConvertFromUtf32(symbol), isChecked ? "true" : "false", () => SetChecked(checkBox, isChecked), font);
         }
 
         if (properties.GetFirstChild<W.SdtContentDate>() is { } dateControl)
@@ -535,6 +539,21 @@ internal static partial class WordTemplateFiller
             foreach (var binding in bindings)
                 binding.Remove();
         };
+    }
+
+    /// <summary>
+    /// Returns a look which shows its text in one font, as Word does with the symbol of a state of a check box.
+    /// </summary>
+    /// <remarks>
+    /// The states of a check box may name different fonts, e.g., a check mark of Wingdings and an empty box of
+    /// MS Gothic, and their symbols differ from font to font. Word therefore shows the symbol of the state in the
+    /// font of the state for every script, without the fonts of the theme, which would win over it.
+    /// </remarks>
+    private static W.RunProperties InFont(W.RunProperties? look, string font)
+    {
+        var inFont = look?.CloneNode(true) as W.RunProperties ?? new W.RunProperties();
+        inFont.RunFonts = new W.RunFonts { Ascii = font, HighAnsi = font, EastAsia = font, ComplexScript = font };
+        return inFont;
     }
 
     /// <summary>
@@ -657,5 +676,10 @@ internal static partial class WordTemplateFiller
     /// <summary>
     /// What a content control shows and stores for a value, and what else changes in its properties.
     /// </summary>
-    private sealed record ControlFill(string Text, string StoredValue, Action? Also);
+    /// <param name="Text">The text the control shows.</param>
+    /// <param name="StoredValue">The value a store which the control is bound to takes.</param>
+    /// <param name="Also">What else changes in the properties of the control; null for nothing.</param>
+    /// <param name="Font">The font in which the control shows its text, e.g., the one a state of a check box names for
+    /// its symbol; null for the font of its sample.</param>
+    private sealed record ControlFill(string Text, string StoredValue, Action? Also, string? Font = null);
 }
