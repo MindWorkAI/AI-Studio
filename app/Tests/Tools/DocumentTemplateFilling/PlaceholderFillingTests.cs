@@ -13,6 +13,7 @@ using DocumentFormat.OpenXml.Validation;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
+using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 using static AIStudio.Tests.Tools.Word.TestWordFormTemplate;
@@ -75,6 +76,35 @@ public sealed class PlaceholderFillingTests
             Assert.That(firstCell.Descendants<W.Run>().First(run => run.InnerText == "Budget").RunProperties?.Bold, Is.Not.Null, "A value takes the look of its placeholder in the row.");
             Assert.That(firstCell.Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "Budget", "Plan", "The team agreed on the plan: ä ß € é ø ş ł ж 日本 한." }), "The blocks of the content become paragraphs of the cell.");
             Assert.That(table.InnerText, Does.Not.Contain("agendaItem"));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void TheDrawingsOfTheCopiesOfARowGetIDsOfTheirOwn()
+    {
+        const string MARK = "Mark of an entry";
+        const string WORD_2010_DRAWING_NAMESPACE = "http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing";
+        using var stream = Fill(AgendaAnswer(), UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, body =>
+        {
+            // A small text box floats next to the actions of every entry, as Word gives it IDs of its own:
+            var anchor = TestWordTemplate.AnchorOf(90U, MARK, TestWordTemplate.HorizontalOf(DW.HorizontalRelativePositionValues.Column, 0), TestWordTemplate.VerticalOf(DW.VerticalRelativePositionValues.Paragraph, 0), 300_000, 300_000, false, new DW.WrapSquare { WrapText = DW.WrapTextValues.BothSides }, TestWordTemplate.TextBoxGraphicOf(300_000, 300_000, Paragraph("!")));
+            anchor.SetAttribute(new OpenXmlAttribute("wp14", "anchorId", WORD_2010_DRAWING_NAMESPACE, "1A2B3C4D"));
+            AgendaRowOf(body).Elements<W.TableCell>().Last().Append(new W.Paragraph(new W.Run(new W.Drawing(anchor))));
+        });
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var mainPart = document.MainDocumentPart!;
+        var roots = new List<OpenXmlElement> { mainPart.Document! };
+        roots.AddRange(mainPart.HeaderParts.Select(part => part.Header!));
+        roots.AddRange(mainPart.FooterParts.Select(part => part.Footer!));
+        var ids = roots.SelectMany(root => root.Descendants<DW.DocProperties>()).Select(properties => properties.Id?.Value).ToList();
+        var marks = AgendaTableOf(document).Descendants<DW.Anchor>().Where(drawing => drawing.GetFirstChild<DW.DocProperties>()?.Name?.Value == MARK).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(marks, Has.Count.EqualTo(2), "Each entry repeats the text box of its row.");
+            Assert.That(ids, Is.Unique, "No two drawings of the document share an ID.");
+            Assert.That(marks.SelectMany(drawing => drawing.GetAttributes()).Where(attribute => attribute.NamespaceUri == WORD_2010_DRAWING_NAMESPACE), Is.Empty, "A copy repeats no ID which Word gives a drawing for its own use.");
             Assert.That(ValidationErrorsOf(document), Is.Empty);
         }
     }

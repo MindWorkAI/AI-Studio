@@ -82,7 +82,7 @@ internal static partial class WordTemplateFiller
             edit();
 
         // The rows of collections repeat once their placeholders of no collection are filled, so that every copy shows them:
-        var unwrittenFields = RepeatRows(collectionRows, content, rewritten, converter, headingLevels.TopLevel, body, WordSlotText.PlaceholderStyleIdsOf(mainPart), takesTheEnd: places.Count is 0);
+        var unwrittenFields = RepeatRows(collectionRows, content, rewritten, converter, headingLevels.TopLevel, mainPart, body,WordSlotText.PlaceholderStyleIdsOf(mainPart), takesTheEnd: places.Count is 0);
         if (unwrittenFields.Count > 0)
             logger.LogWarning("The export left {Count} fields of rows of the Word template unfilled, because their paragraphs changed meanwhile: {Slots}", unwrittenFields.Count, string.Join(", ", unwrittenFields));
 

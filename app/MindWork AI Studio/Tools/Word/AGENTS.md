@@ -290,7 +290,9 @@ Rules which are easy to break:
 - **A row of a collection repeats for each entry.** The fields of a collection, e.g., `{{agendaItem.title}}` and
   `{{agendaItem.actions}}`, stand in one row of a table of the body. Each entry fills a copy of the row with its
   formatting and its fixed text, a field which the entry leaves out stays empty, and the row itself goes; every other
-  row of the table stays, e.g., one which names the columns or one with a sum (`WordTemplateFiller.Rows.cs`). The rows
+  row of the table stays, e.g., one which names the columns or one with a sum (`WordTemplateFiller.Rows.cs`). A copy
+  gives its drawings, e.g., a picture, IDs of their own (`WordDrawingIds`), since Word refuses a document in which two
+  drawings share one. The rows
   repeat last, so that a placeholder of no collection in the row shows its value in every copy. Unlike the table of
   `WordTableRows`, nothing guesses which rows are samples. A copy fills only the fields which the layout gives the
   collection of its row (`WordCollectionFill.FieldSlots`), found before anything changes; every other placeholder of a

@@ -1,8 +1,9 @@
 using AIStudio.Tools.TemplatePlaceholders;
 
 using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
 
-using W = DocumentFormat.OpenXml.Wordprocessing;
+using W =DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AIStudio.Tools.Word;
 
@@ -69,9 +70,13 @@ internal static partial class WordTemplateFiller
     /// notice that AI generated it and its footnotes.
     /// </remarks>
     /// <returns>The IDs of the slots of the fields which no copy of their row could take.</returns>
-    private static List<string> RepeatRows(IReadOnlyList<CollectionRow> rows, WordContent content, IReadOnlyList<string> rewritten, MarkdownWordConverter converter, int topHeadingLevel, W.Body body, IReadOnlySet<string> placeholderStyleIds, bool takesTheEnd)
+    private static List<string> RepeatRows(IReadOnlyList<CollectionRow> rows, WordContent content, IReadOnlyList<string> rewritten, MarkdownWordConverter converter, int topHeadingLevel, MainDocumentPart mainPart, W.Body body, IReadOnlySet<string> placeholderStyleIds, bool takesTheEnd)
     {
         var unwritten = new List<string>();
+        if (rows.Count is 0)
+            return unwritten;
+
+        var drawingIds = WordDrawingIds.Of(mainPart);
         for (var index = 0; index < rows.Count; index++)
         {
             var table = rows[index].Table;
@@ -102,7 +107,7 @@ internal static partial class WordTemplateFiller
             OpenXmlElement anchor = pattern;
             foreach (var entry in rows[index].Collection.Entries)
             {
-                var copy = CopyOf(pattern);
+                var copy = CopyOf(pattern, drawingIds);
                 anchor.InsertAfterSelf(copy);
                 anchor = copy;
                 FillRow(copy, fields, entry, content, rewritten, converter, topHeadingLevel, body, placeholderStyleIds);
@@ -144,9 +149,10 @@ internal static partial class WordTemplateFiller
 
     /// <summary>
     /// Returns a copy of a row, without the marks of ranges, the marks of tracked changes of the row and its cells,
-    /// and the IDs of its paragraphs, and with a height which grows with its text.
+    /// and the IDs of its paragraphs, with IDs of its own for its drawings, e.g., a picture or a text box, and with a
+    /// height which grows with its text.
     /// </summary>
-    private static W.TableRow CopyOf(W.TableRow row)
+    private static W.TableRow CopyOf(W.TableRow row, WordDrawingIds drawingIds)
     {
         var copy = (W.TableRow)row.CloneNode(true);
         foreach (var mark in copy.Descendants().Where(WordParagraphText.MarksRange).ToList())
@@ -164,6 +170,7 @@ internal static partial class WordTemplateFiller
             paragraph.RemoveAttribute("textId", WORD_2010_NAMESPACE);
         }
 
+        drawingIds.Renew(copy);
         return copy;
     }
 
