@@ -103,6 +103,18 @@ public sealed record WordOutlineSlot
     public bool IsInTextBox { get; set; }
 
     /// <summary>
+    /// Whether the place lies in a footnote or an endnote.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsInNote { get; set; }
+
+    /// <summary>
+    /// Whether the place lies in a row of a table within a content control, e.g., one of Word's repeating sections.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsInRowControl { get; set; }
+
+    /// <summary>
     /// The number of the row, starting with 1, of a table of the body which is no part of another table; null anywhere else.
     /// </summary>
     /// <remarks>

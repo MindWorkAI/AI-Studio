@@ -204,10 +204,16 @@ internal static partial class WordTemplateFiller
                 var olderCopy = OlderCopyOfTextBox(box);
                 return new ContentPlace(BlocksWithin(box), contentBlocks, false, () => RemoveOlderCopy(olderCopy));
 
-            // A placeholder alone in its paragraph, e.g., {{content}}, becomes the paragraphs of the content, also in a text box:
+            // A placeholder alone in its paragraph, e.g., {{content}}, becomes the paragraphs of the content, also in a text
+            // box or a content control:
             case WordSlotKind.PLACEHOLDER when handle.Slot.IsAlone && handle.Elements is [W.Paragraph placeholderParagraph]:
                 var olderCopyOfBox = OlderCopyOfTextBox(placeholderParagraph);
-                return new ContentPlace([placeholderParagraph], contentBlocks, false, () => RemoveOlderCopy(olderCopyOfBox));
+                var controls = ControlsAround(placeholderParagraph);
+                return new ContentPlace([placeholderParagraph], contentBlocks, false, () =>
+                {
+                    RemoveOlderCopy(olderCopyOfBox);
+                    ShowTheirContent(controls);
+                });
 
             default:
                 return null;

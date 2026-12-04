@@ -219,8 +219,17 @@ internal sealed partial class WordTemplateOutlineReader
         var columns = table.GetFirstChild<W.TableGrid>()?.Elements<W.GridColumn>().Count() ?? 0;
         var takesCells = columns is > 1 and <= MAX_FORM_TABLE_COLUMNS && (!context.IsBody || context.IsBeforeFirstHeading);
         var rowNumber = 0;
-        foreach (var row in table.Elements<W.TableRow>())
+        foreach (var element in table.ChildElements)
         {
+            if (element is W.SdtRow rowControl)
+            {
+                this.VisitRowControl(rowControl, inTable);
+                continue;
+            }
+
+            if (element is not W.TableRow row)
+                continue;
+
             rowNumber++;
             inTable = inTable with { TableRow = context.IsBody && !context.IsInTable ? rowNumber : null };
             string? label = null;
@@ -259,7 +268,24 @@ internal sealed partial class WordTemplateOutlineReader
     private static bool IsMergedIntoCellAbove(W.TableCell cell) => cell.TableCellProperties?.VerticalMerge is { } merge && merge.Val?.Value != W.MergedCellValues.Restart;
 
     /// <summary>
-    /// Visits a content control: one which takes a value becomes a slot; the content of any other is visited.
+    /// Visits the rows of a table within a content control, e.g., one of Word's repeating sections, for the placeholders
+    /// of AI Studio only.
+    /// </summary>
+    /// <remarks>
+    /// AI Studio repeats rows of its own, see WordPlaceholderLayout, and leaves such rows as they are. Their placeholders
+    /// become slots only so that a check of the template can report them, and the rows count no more among the rows of
+    /// their table than before.
+    /// </remarks>
+    private void VisitRowControl(W.SdtRow control, WordOutlineContext context)
+    {
+        var inControl = context with { TableRow = null, IsInRowControl = true };
+        foreach (var paragraph in control.Descendants<W.Paragraph>())
+            this.VisitPlaceholders(paragraph, inControl);
+    }
+
+    /// <summary>
+    /// Visits a content control: one which takes a value becomes a slot; the content of any other is visited, also of
+    /// one around a placeholder of AI Studio, e.g., <c>{{content}}</c> in a control of rich text.
     /// </summary>
     /// <param name="control">The content control at the level of a block, a run, or a cell.</param>
     /// <param name="paragraph">The paragraph which holds a content control at the level of a run; null for any other.</param>
@@ -272,7 +298,10 @@ internal sealed partial class WordTemplateOutlineReader
 
         var content = control.ChildElements.FirstOrDefault(child => child is W.SdtContentBlock or W.SdtContentRun or W.SdtContentCell);
         var isContainer = properties?.GetFirstChild<W.SdtContentDocPartObject>() is not null || properties?.GetFirstChild<W.SdtContentGroup>() is not null || properties?.GetFirstChild<W15.SdtRepeatedSection>() is not null || properties?.GetFirstChild<W15.SdtRepeatedSectionItem>() is not null;
-        if (isContainer)
+        // A control around a placeholder of AI Studio is no slot, as a bookmark or a cell around one is none, unless Word
+        // fills it from a store anyway:
+        var holdsPlaceholders = content is not null && properties?.GetFirstChild<W.DataBinding>() is null && PlaceholderMarkers.HasAny(WordOutlineText.Of(content));
+        if (isContainer || holdsPlaceholders)
         {
             this.VisitContentOf(content, paragraph, context);
             return;

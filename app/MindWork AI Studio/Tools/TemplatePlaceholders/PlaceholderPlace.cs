@@ -26,6 +26,16 @@ public enum PlaceholderPlace
     HEADER_OR_FOOTER,
 
     /// <summary>
+    /// A footnote or an endnote of a Word document.
+    /// </summary>
+    NOTE,
+
+    /// <summary>
+    /// A row of a table within a content control of a Word document, e.g., one of Word's repeating sections.
+    /// </summary>
+    CONTENT_CONTROL_ROW,
+
+    /// <summary>
     /// A slide of a PowerPoint template.
     /// </summary>
     SLIDE,

@@ -12,8 +12,9 @@ namespace AIStudio.Tools.Word;
 /// box of the body, which then holds the content; a table of contents may not. A placeholder which AI Studio makes as
 /// a field within a sentence may stand wherever a value may, see WordGeneratedPlaceholders, but neither it nor one
 /// which takes blocks in a row which repeats. The fields of a row which repeats for each entry stand in one row of a
-/// table of the body, and a row holds the fields of one collection only. Every placeholder which breaks a rule goes
-/// into the issues, so that a check of the template can report it, and stays as it is.
+/// table of the body, and a row holds the fields of one collection only. A placeholder in a footnote or an endnote, or
+/// in a row within a content control, e.g., one of Word's repeating sections, takes nothing. Every placeholder which
+/// breaks a rule goes into the issues, so that a check of the template can report it, and stays as it is.
 /// </para>
 /// <para>
 /// Both the AI task which fills a template and the export without it follow this layout, see PlaceholderStructure and
@@ -56,6 +57,12 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
         {
             var place = PlaceOf(slot);
             var name = slot.Name ?? string.Empty;
+            if (slot.IsInNote || slot.IsInRowControl)
+            {
+                issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, name, place));
+                continue;
+            }
+
             if (slot.Type == WordTemplateOutlineReader.PLACEHOLDER_TYPE_UNSUPPORTED)
             {
                 issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_PLAIN_TEXT, name, place, slot.TableRow));
@@ -166,6 +173,12 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
 
     private static PlaceholderPlace PlaceOf(WordOutlineSlot slot)
     {
+        if (slot.IsInNote)
+            return PlaceholderPlace.NOTE;
+
+        if (slot.IsInRowControl)
+            return PlaceholderPlace.CONTENT_CONTROL_ROW;
+
         if (slot.TableRow is not null)
             return PlaceholderPlace.TABLE_ROW;
 

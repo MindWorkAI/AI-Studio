@@ -21,6 +21,8 @@ public static class PlaceholderIssueExtensions
             PlaceholderPlace.TABLE_ROW => issue.Number is { } row ? string.Format(I18N.I.Culture, TB("Table, row {0}"), row) : TB("Table"),
             PlaceholderPlace.TEXT_BOX => TB("Text box"),
             PlaceholderPlace.HEADER_OR_FOOTER => TB("Header or footer"),
+            PlaceholderPlace.NOTE => TB("Footnote or endnote"),
+            PlaceholderPlace.CONTENT_CONTROL_ROW => TB("Table row within a content control"),
             PlaceholderPlace.SLIDE => issue.Number is { } slide ? string.Format(I18N.I.Culture, TB("Slide {0}"), slide) : TB("Slide"),
             PlaceholderPlace.LAYOUT => issue.PlaceName is { Length: > 0 } layout ? string.Format(TB("Slide layout '{0}'"), layout) : TB("Slide layout"),
             PlaceholderPlace.MASTER => TB("Slide master"),

@@ -164,6 +164,8 @@ internal sealed partial class WordTemplateOutlineReader
             RepeatedBy = repeats > 0 ? repeats : null,
             IsAlone = pending.IsAlone,
             IsInTextBox = pending.Context.IsInTextBox,
+            IsInNote = pending.Context.IsInNote,
+            IsInRowControl = pending.Context.IsInRowControl,
             TableRow = pending.Kind is WordSlotKind.PLACEHOLDER ? pending.Context.TableRow : null,
         };
     }

@@ -1,6 +1,8 @@
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.TemplatePlaceholders;
 
+using DocumentFormat.OpenXml;
+
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AIStudio.Tools.Word;
@@ -59,6 +61,7 @@ internal static partial class WordTemplateFiller
             var paragraph = (W.Paragraph)ofParagraph.Key;
             var count = ordered.Count;
             var olderCopy = OlderCopyOfTextBox(paragraph);
+            var controls = ControlsAround(paragraph);
             var valueIds = changes.Where(change => change.Text is not null || change.Field is not null).Select(change => ordered[change.Index].Slot.Id).ToList();
             yield return () =>
             {
@@ -66,6 +69,7 @@ internal static partial class WordTemplateFiller
                 {
                     case true:
                         RemoveOlderCopy(olderCopy);
+                        ShowTheirContent(controls);
                         break;
 
                     case null:
@@ -75,6 +79,25 @@ internal static partial class WordTemplateFiller
             };
         }
     }
+
+    /// <summary>
+    /// Returns the properties of the content controls around an element, from the nearest one outward.
+    /// </summary>
+    private static List<W.SdtProperties> ControlsAround(OpenXmlElement element) => element.Ancestors()
+        .Where(ancestor => ancestor is W.SdtBlock or W.SdtRun or W.SdtCell or W.SdtRow)
+        .Select(control => control.GetFirstChild<W.SdtProperties>())
+        .OfType<W.SdtProperties>()
+        .ToList();
+
+    /// <summary>
+    /// Lets content controls show their content rather than their placeholder text.
+    /// </summary>
+    /// <remarks>
+    /// An author may write a placeholder of AI Studio as the placeholder text of a control, e.g., <c>{{content}}</c>.
+    /// Once it took its value, Word would still show that value in gray, as a placeholder text, and replace it as a whole
+    /// as soon as somebody types into the control.
+    /// </remarks>
+    private static void ShowTheirContent(List<W.SdtProperties> controls) => controls.ForEach(properties => properties.RemoveAllChildren<W.ShowingPlaceholder>());
 
     /// <summary>
     /// Whether a placeholder becomes paragraphs of its own, e.g., a table of contents.

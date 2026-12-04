@@ -150,6 +150,27 @@ public sealed class PlaceholderFillingTests
         }
     }
 
+    [Test]
+    public void APlaceholderOfTheContentFillsItsRichTextControl()
+    {
+        using var stream = Fill(Answer(), UnfilledFieldsBehavior.KEEP_SAMPLE, body =>
+        {
+            // Word shows the text a control shows as its placeholder in gray, and replaces it as a whole once somebody types:
+            var content = body.Elements<W.Paragraph>().Single(paragraph => paragraph.InnerText == " {{content}} ");
+            content.InsertBeforeSelf(new W.SdtBlock(new W.SdtProperties(new W.SdtAlias { Val = "Text" }, new W.ShowingPlaceholder()), new W.SdtContentBlock(content.CloneNode(true))));
+            content.Remove();
+        });
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var control = document.MainDocumentPart!.Document!.Body!.Elements<W.SdtBlock>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(control.SdtContentBlock!.Descendants<W.Paragraph>().Select(paragraph => paragraph.InnerText), Does.Contain("The team agreed on the plan: ä ß € é ø ş ł ж 日本 한."));
+            Assert.That(control.SdtProperties!.GetFirstChild<W.ShowingPlaceholder>(), Is.Null, "The control shows the content, not its placeholder.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
     [TestCase(UnfilledFieldsBehavior.KEEP_SAMPLE, true, false)]
     [TestCase(UnfilledFieldsBehavior.KEEP_SAMPLE, false, true)]
     [TestCase(UnfilledFieldsBehavior.CLEAR, false, false)]

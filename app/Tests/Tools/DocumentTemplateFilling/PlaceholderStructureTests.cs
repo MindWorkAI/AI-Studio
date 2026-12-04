@@ -114,6 +114,67 @@ public sealed class PlaceholderStructureTests
     }
 
     [Test]
+    public void ThePlaceholderOfTheContentInARichTextControlTakesTheContent()
+    {
+        var outline = Read(changeBody: body =>
+        {
+            var content = body.Elements<W.Paragraph>().Single(paragraph => paragraph.InnerText == " {{content}} ");
+            content.InsertBeforeSelf(new W.SdtBlock(new W.SdtProperties(new W.SdtAlias { Val = "Text" }), new W.SdtContentBlock(content.CloneNode(true))));
+            content.Remove();
+        });
+
+        var result = PlaceholderStructure.Of(outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Structure!.Placeholders.Select(placeholder => placeholder.Name), Does.Contain("content"));
+            Assert.That(result.Issues.Select(issue => issue.Name), Does.Not.Contain("content"));
+            Assert.That(outline.Slots.Where(slot => slot.Kind is WordSlotKind.CONTENT_CONTROL).Select(slot => slot.Name), Has.No.Member("Text"), "A control around a placeholder is no slot of its own.");
+        }
+    }
+
+    [Test]
+    public void APlaceholderInACellOfAContentControlTakesItsValue()
+    {
+        var result = PlaceholderStructure.Of(Read(changeBody: body => body.InsertAt(TableOf(new W.TableRow(Cell("Report"), new W.SdtCell(new W.SdtProperties(new W.SdtAlias { Val = "Cell" }), new W.SdtContentCell(Cell("{{report.number}}"))))), 0)));
+        Assert.That(result.Structure!.Placeholders.Select(placeholder => placeholder.Name), Does.Contain("report.number"));
+    }
+
+    [Test]
+    public void TheFieldsOfARowWithinAContentControlAreReported()
+    {
+        var result = PlaceholderStructure.Of(Read(changeBody: body => body.InsertAt(TableOf(
+            new W.TableRow(Cell("Position"), Cell("Description")),
+            new W.SdtRow(new W.SdtProperties(new W.SdtAlias { Val = "Row" }), new W.SdtContentRow(new W.TableRow(Cell("{{lineItem.position}}"), Cell("{{lineItem.description}}"))))), 0)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Issues, Does.Contain(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, "lineItem.description", PlaceholderPlace.CONTENT_CONTROL_ROW)), "AI Studio repeats no row of Word's own repeating sections.");
+            Assert.That(result.Structure!.Collections.Select(collection => collection.Id), Does.Not.Contain("lineItem"));
+        }
+    }
+
+    [Test]
+    public void APlaceholderInAFootnoteOrAnEndnoteIsReported()
+    {
+        var result = PlaceholderStructure.Of(Read(changeMainPart: mainPart =>
+        {
+            mainPart.Document!.Body!.InsertAt(new W.Paragraph(new W.Run(new W.Text("Text with notes")), new W.Run(new W.FootnoteReference { Id = 9 }), new W.Run(new W.EndnoteReference { Id = 9 })), 0);
+            var footnotes = mainPart.FootnotesPart ?? mainPart.AddNewPart<FootnotesPart>();
+            footnotes.Footnotes ??= new W.Footnotes();
+            footnotes.Footnotes.Append(new W.Footnote(Paragraph("As of {{date}}")) { Id = 9 });
+            var endnotes = mainPart.EndnotesPart ?? mainPart.AddNewPart<EndnotesPart>();
+            endnotes.Endnotes ??= new W.Endnotes();
+            endnotes.Endnotes.Append(new W.Endnote(Paragraph("See {{references}}")) { Id = 9 });
+        }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Issues, Does.Contain(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, "date", PlaceholderPlace.NOTE)));
+            Assert.That(result.Issues, Does.Contain(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, "references", PlaceholderPlace.NOTE)));
+        }
+    }
+
+    [Test]
     public void ARowHoldsTheFieldsOfOneCollection()
     {
         var result = PlaceholderStructure.Of(Read(changeBody: body => AgendaRowOf(body).Elements<W.TableCell>().Last().Append(Paragraph("{{actionItem.task}}"))));
@@ -317,7 +378,11 @@ public sealed class PlaceholderStructureTests
 
     private static W.Paragraph TextBoxParagraph(string text) => new(new W.Run(TextBoxOf(40, "Text box", 1500, 3000, 4000, 2000, true, Paragraph(text))));
 
-    private static WordTemplateOutline Read(TestWordFormTemplateOptions? options = null, Action<W.Body>? changeBody = null, Action<W.Header>? changeHeader = null)
+    private static W.TableCell Cell(string text) => new(Paragraph(text));
+
+    private static W.Table TableOf(params OpenXmlElement[] rows) => new([new W.TableGrid(new W.GridColumn { Width = "3000" }, new W.GridColumn { Width = "3000" }), ..rows]);
+
+    private static WordTemplateOutline Read(TestWordFormTemplateOptions? options = null, Action<W.Body>? changeBody = null, Action<W.Header>? changeHeader = null, Action<MainDocumentPart>? changeMainPart = null)
     {
         using var stream = Create(options ?? new TestWordFormTemplateOptions(Placeholders: true));
         using (var document = WordprocessingDocument.Open(stream, true))
@@ -326,6 +391,8 @@ public sealed class PlaceholderStructureTests
             changeBody?.Invoke(mainPart.Document!.Body!);
             if (changeHeader is not null)
                 changeHeader(mainPart.HeaderParts.Last().Header!);
+
+            changeMainPart?.Invoke(mainPart);
         }
 
         stream.Position = 0;

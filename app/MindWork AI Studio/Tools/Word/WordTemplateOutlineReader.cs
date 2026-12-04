@@ -187,7 +187,26 @@ internal sealed partial class WordTemplateOutlineReader
 
         this.currentFrame = null;
         this.ReadHeadersAndFooters(sections, areas);
+        this.ReadNotes(this.mainPart.FootnotesPart, this.mainPart.FootnotesPart?.Footnotes, "footnotes", areas[^1]);
+        this.ReadNotes(this.mainPart.EndnotesPart, this.mainPart.EndnotesPart?.Endnotes, "endnotes", areas[^1]);
         return this.Finish(blocks, sections, areas, sectionOfBlock, isOnFirstPage);
+    }
+
+    /// <summary>
+    /// Walks the footnotes or the endnotes for the placeholders of AI Studio only.
+    /// </summary>
+    /// <remarks>
+    /// A placeholder in a note takes no value by its name, see WordPlaceholderLayout: it becomes a slot so that a check
+    /// of the template can report it. The notes come last, so that they move the IDs of no other slot.
+    /// </remarks>
+    private void ReadNotes(OpenXmlPart? part, OpenXmlElement? root, string location, WordTextArea area)
+    {
+        if (part is null || root is null)
+            return;
+
+        var context = new WordOutlineContext(part.Uri.ToString(), location, part.Uri.ToString(), area, false, null, null, false, false, true, IsInNote: true);
+        foreach (var paragraph in root.Descendants<W.Paragraph>())
+            this.VisitPlaceholders(paragraph, context);
     }
 
     /// <summary>

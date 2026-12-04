@@ -179,7 +179,9 @@ it, while the model only says what the places mean and what goes into them. The 
   or DATE, bookmarks, frames, cells next to a label, text boxes in the body, short paragraphs in a style
   of their own before the first heading, and the placeholders of AI Studio, e.g., `{{meeting.date}}`, wherever the
   plain text of the runs of a paragraph holds them, also across runs (`WordRunText`, see
-  `Tools/TemplatePlaceholders/AGENTS.md`);
+  `Tools/TemplatePlaceholders/AGENTS.md`), and also within a content control; those in a footnote, an endnote, or a
+  row within a content control, e.g., one of Word's repeating sections, take nothing, and become slots only so that the
+  check of the template reports them (`WordPlaceholderLayout`);
 - the blocks of the body, `B1`, `B2`, and so on, with a preview, of which a model names the ranges that
   take the content; a table shows the widths of its columns, the labels above them, and its first rows instead
   (`WordOutlineTable`), so that a model tells a table of labels and values from one which takes entries row by row;
@@ -296,10 +298,11 @@ Rules which are easy to break:
   older versions; only the newer one is read.
 - **Several fields of one value are one slot:** fields of the same document property, and content controls
   bound to the same property. REF fields, and fields which name only a bookmark, repeat a bookmark and are
-  no slot of their own; the outline counts them in `RepeatedBy`. A bookmark, a cell, a frame, or a text box around a
-  placeholder of AI Studio is no slot either, so that no other value meets the one of the placeholder in its text, and
-  neither is a bookmark around paragraphs which hold another slot, e.g., a field within an address: filling or clearing
-  the bookmark would take the value of the field along.
+  no slot of their own; the outline counts them in `RepeatedBy`. A bookmark, a cell, a frame, a text box, or a content
+  control around a placeholder of AI Studio is no slot either, so that no other value meets the one of the placeholder
+  in its text, and neither is a bookmark around paragraphs which hold another slot, e.g., a field within an address:
+  filling or clearing the bookmark would take the value of the field along. A control which showed the placeholder as
+  its placeholder text shows its content once the placeholder took its value.
 - **The filler knows every change before it makes the first one.** `WordTemplateFiller` works out the change of
   each slot of a plan, then changes the document. A slot whose markup it cannot fill, e.g., a field whose result
   spans several parents or a bookmark which ends within a link, is never half filled: it stays as an unfilled one,
