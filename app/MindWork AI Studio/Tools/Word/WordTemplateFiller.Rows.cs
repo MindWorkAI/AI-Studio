@@ -39,9 +39,10 @@ internal static partial class WordTemplateFiller
     /// A copy keeps the properties, the formatting, and the fixed text of the row, e.g., "Responsible:" before a
     /// field; its placeholders of the collection take the values of the entry, and a field which the entry leaves out
     /// stays empty. Placeholders of no collection were filled before, in the row itself. A table without any row left
-    /// goes. Without another place for them, the footnotes of the content follow the last table.
+    /// goes. Without another place for it, what ends the content follows the last table: the notice that AI generated
+    /// it and its footnotes.
     /// </remarks>
-    private static void RepeatRows(IReadOnlyList<CollectionRow> rows, WordContent content, IReadOnlyList<string> rewritten, MarkdownWordConverter converter, int topHeadingLevel, W.Body body, IReadOnlySet<string> placeholderStyleIds, bool takesFootnotes)
+    private static void RepeatRows(IReadOnlyList<CollectionRow> rows, WordContent content, IReadOnlyList<string> rewritten, MarkdownWordConverter converter, int topHeadingLevel, W.Body body, IReadOnlySet<string> placeholderStyleIds, bool takesTheEnd)
     {
         for (var index = 0; index < rows.Count; index++)
         {
@@ -59,14 +60,13 @@ internal static partial class WordTemplateFiller
             }
 
             pattern.Remove();
-            if (takesFootnotes && index == rows.Count - 1 && content.Footnotes is { } footnotes)
+            if (takesTheEnd && index == rows.Count - 1 && EndOf(content) is { Count: > 0 } end)
             {
-                var notes = converter.Convert([footnotes], topHeadingLevel, null);
                 OpenXmlElement after = table;
-                foreach (var note in notes)
+                foreach (var element in converter.Convert(end, topHeadingLevel, null))
                 {
-                    after.InsertAfterSelf(note);
-                    after = note;
+                    after.InsertAfterSelf(element);
+                    after = element;
                 }
             }
 

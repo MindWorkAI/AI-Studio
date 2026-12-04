@@ -18,7 +18,8 @@ internal static partial class WordTemplateFiller
     /// does it change the document. Everything outside the regions stays as the template has it, unlike in
     /// WordDocumentWriter: the sections, the cover page, and the shapes keep their places. A slot within a region
     /// goes with it, so the filler leaves it out of the plan. The rows of aligned columns become a table, see
-    /// WordAlignedColumns, or go into the table which the region is, see WordTableRows.
+    /// WordAlignedColumns, or go into the table which the region is, see WordTableRows. The notice that AI generated
+    /// the content, which the plan never names, ends the last place of the content, or else the body.
     /// </remarks>
     /// <param name="documentFile">The skeleton of the template, a .docx or a .dotx, positioned at its start; readable, writable, and seekable.</param>
     /// <param name="content">The content to export.</param>
@@ -53,12 +54,13 @@ internal static partial class WordTemplateFiller
         var styles = WordStyles.Of(mainPart);
         var converter = new MarkdownWordConverter(mainPart, styles, numbering, headingLevels.HeadingsCarryNumbers);
 
-        // The footnotes follow the text of the last region which takes blocks, or else of the last slot which does, or
-        // else the last aligned columns, whose cells may refer to them as well:
-        var footnotesPlace = places.LastOrDefault(place => place.IsRegion && place.Rows is null) ?? places.LastOrDefault(place => place.Rows is null) ?? places.LastOrDefault();
+        // What ends the content, the notice that AI generated it and its footnotes, follows the text of the last region
+        // which takes blocks, or else of the last slot which does, or else the last aligned columns, whose cells may
+        // refer to the footnotes as well. It goes there whatever the plan left out, since the AI task never saw it:
+        var endPlace = places.LastOrDefault(place => place.IsRegion && place.Rows is null) ?? places.LastOrDefault(place => place.Rows is null) ?? places.LastOrDefault();
         var converted = places.Select(place => place.Rows is { } rows
-            ? AlignedColumnsOf(place, rows, content, rewritten, place == footnotesPlace, converter, headingLevels.TopLevel)
-            : converter.Convert(BlocksOf(place, content, rewritten, place == footnotesPlace), headingLevels.TopLevel, TextWidthOf(place.Blocks[0], body))).ToList();
+            ? AlignedColumnsOf(place, rows, content, rewritten, place == endPlace, converter, headingLevels.TopLevel)
+            : converter.Convert(BlocksOf(place, content, rewritten, place == endPlace), headingLevels.TopLevel, TextWidthOf(place.Blocks[0], body))).ToList();
 
         var replaced = places.SelectMany(place => WordRegions.ElementsOf(place.Blocks)).ToHashSet();
         var runningHeads = WordRunningHeads.Of(converted.SelectMany(elements => elements), styles, headingLevels, headingLevels.TopLevel);
@@ -78,7 +80,12 @@ internal static partial class WordTemplateFiller
             edit();
 
         // The rows of collections repeat once their placeholders of no collection are filled, so that every copy shows them:
-        RepeatRows(collectionRows, content, rewritten, converter, headingLevels.TopLevel, body, WordSlotText.PlaceholderStyleIdsOf(mainPart), takesFootnotes: places.Count is 0);
+        RepeatRows(collectionRows, content, rewritten, converter, headingLevels.TopLevel, body, WordSlotText.PlaceholderStyleIdsOf(mainPart), takesTheEnd: places.Count is 0);
+
+        // Without any place for blocks, e.g., in a form whose slots take values only, the notice ends the body. No block
+        // of the content went anywhere then, so no footnote is referred to:
+        if (places.Count is 0 && collectionRows.Count is 0 && content.Disclosure.Count > 0)
+            EndBodyWith(body, converter.Convert(content.Disclosure, headingLevels.TopLevel, null));
 
         WordTemplatePages.EmptyGeneratedLists(body.ChildElements.ToList());
         if (WordSettings.HoldsOutdatedFields(root))
@@ -262,13 +269,33 @@ internal static partial class WordTemplateFiller
     }
 
     /// <summary>
-    /// Converts the rows of a region of aligned columns into a table, followed by the footnotes of the content when
-    /// they go there, and by a paragraph where the table would otherwise end a section or the body, or meet another
+    /// Adds elements at the end of the body, before the properties of its last section.
+    /// </summary>
+    private static void EndBodyWith(W.Body body, IEnumerable<OpenXmlElement> elements)
+    {
+        var lastSection = body.Elements<W.SectionProperties>().LastOrDefault();
+        foreach (var element in elements)
+        {
+            if (lastSection is null)
+                body.AppendChild(element);
+            else
+                lastSection.InsertBeforeSelf(element);
+        }
+    }
+
+    /// <summary>
+    /// Returns the Markdown blocks which end the content wherever it goes: the notice that AI generated it, then its footnotes.
+    /// </summary>
+    private static List<Markdig.Syntax.Block> EndOf(WordContent content) => content.Footnotes is { } footnotes ? [..content.Disclosure, footnotes] : [..content.Disclosure];
+
+    /// <summary>
+    /// Converts the rows of a region of aligned columns into a table, followed by what ends the content when it goes
+    /// there, see EndOf, and by a paragraph where the table would otherwise end a section or the body, or meet another
     /// table. The rows of a region which is a table go into a copy of it, see WordTableRows; those of the columns of a
     /// section into a table of their own, see WordAlignedColumns. A cell takes its blocks, then its Markdown, which
     /// refers to the footnotes and the targets of links of the content, see WordContent.ParseWritten.
     /// </summary>
-    private static List<OpenXmlElement> AlignedColumnsOf(ContentPlace place, IReadOnlyList<IReadOnlyList<WordCellFill>> rows, WordContent content, IReadOnlyList<string> rewritten, bool takesFootnotes, MarkdownWordConverter converter, int topHeadingLevel)
+    private static List<OpenXmlElement> AlignedColumnsOf(ContentPlace place, IReadOnlyList<IReadOnlyList<WordCellFill>> rows, WordContent content, IReadOnlyList<string> rewritten, bool takesTheEnd, MarkdownWordConverter converter, int topHeadingLevel)
     {
         List<OpenXmlElement> elements;
         int textWidth;
@@ -294,8 +321,8 @@ internal static partial class WordTemplateFiller
             textWidth = columns.Sum(column => column.Width);
         }
 
-        if (takesFootnotes && content.Footnotes is { } footnotes)
-            elements.AddRange(converter.Convert([footnotes], topHeadingLevel, textWidth));
+        if (takesTheEnd && EndOf(content) is { Count: > 0 } end)
+            elements.AddRange(converter.Convert(end, topHeadingLevel, textWidth));
 
         var last = place.Blocks[^1];
         var next = last.ElementsAfter().FirstOrDefault(element => !WordParagraphText.MarksRange(element));
@@ -338,13 +365,14 @@ internal static partial class WordTemplateFiller
 
     /// <summary>
     /// Returns the Markdown blocks which go into a place: those of the content as they are, and those the AI task wrote
-    /// anew, read so that they refer to the footnotes and links of the content.
+    /// anew, read so that they refer to the footnotes and links of the content, followed by what ends the content when
+    /// it goes there, see EndOf.
     /// </summary>
-    private static List<Markdig.Syntax.Block> BlocksOf(ContentPlace place, WordContent content, IReadOnlyList<string> rewritten, bool takesFootnotes)
+    private static List<Markdig.Syntax.Block> BlocksOf(ContentPlace place, WordContent content, IReadOnlyList<string> rewritten, bool takesTheEnd)
     {
         var blocks = BlocksOf(place.ContentBlocks, content, rewritten);
-        if (takesFootnotes && content.Footnotes is { } footnotes)
-            blocks.Add(footnotes);
+        if (takesTheEnd)
+            blocks.AddRange(EndOf(content));
 
         return blocks;
     }

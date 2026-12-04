@@ -373,6 +373,12 @@ Rules which are easy to break:
   written anew come from the model, which may refer to a footnote or to the target of a reference link of the content. `WordContent.ParseWritten` reads it
   together with those definitions, so that a footnote shows the number it has in the content. The footnotes follow
   the last region which takes blocks, or else the last slot which does, or else the last aligned columns.
+- **The notice that AI generated the content is no block.** When the user switched it on
+  (`AIGeneratedContentDisclosureService`), an export keeps it apart from the text which the AI task reads
+  (`WordContent.Disclosure`), so that the AI neither places it nor leaves it out. The writer puts it where the
+  footnotes go, before them, also when the plan left every block out; without such a place, e.g., in a form whose
+  slots take values only, it ends the body, before the properties of its last section. An export which does not
+  fill the template writes it at the end of the whole text (`WordContent.Markdown`).
 
 ## Tests
 

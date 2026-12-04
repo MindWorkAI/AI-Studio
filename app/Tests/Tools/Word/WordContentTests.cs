@@ -90,6 +90,29 @@ public sealed class WordContentTests
         .ToList();
 
     [Test]
+    public void TheNoticeThatAIGeneratedTheContentIsNoBlockOfIt()
+    {
+        var content = WordContent.Of("Mars is red.[^1]\n\n[^1]: Its dust holds iron oxide.\n\n", "**Written by AI.**");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(content.Texts, Is.EqualTo(new[] { "Mars is red.[^1]" }), "The model which places the blocks never reads the notice.");
+            Assert.That(content.Disclosure.Select(block => block.GetType()), Is.EqualTo(new[] { typeof(ParagraphBlock) }), "The writer gets the notice apart.");
+            Assert.That(content.Markdown, Is.EqualTo("Mars is red.[^1]\n\n[^1]: Its dust holds iron oxide.\n\n**Written by AI.**"), "An export which does not fill the template writes the notice at the end of the text.");
+        }
+    }
+
+    [Test]
+    public void ContentWithoutTheNoticeEndsWithItsText()
+    {
+        var content = WordContent.Of("Mars is red.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(content.Disclosure, Is.Empty);
+            Assert.That(content.Markdown, Is.EqualTo("Mars is red."));
+        }
+    }
+
+    [Test]
     public void WrittenMarkdownWithoutDefinitionsStaysAsItIs()
     {
         var blocks = WordContent.Of("Mars is red.").ParseWritten("## Venus\n\nHot.\n\n---\n\nCloudy.");

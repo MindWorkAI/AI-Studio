@@ -78,6 +78,20 @@ public sealed class PlaceholderFillingTests
     }
 
     [Test]
+    public void TheNoticeThatAIGeneratedTheContentFollowsTheRowsOfItsEntriesWithoutAnotherPlace()
+    {
+        // The check of the answer would refuse it, were the notice a block which the answer neither places nor leaves out:
+        using var stream = Fill(AgendaAnswer(), UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, disclosure: "**Written by AI.**");
+        using var document = WordprocessingDocument.Open(stream, false);
+        var table = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single(candidate => candidate.InnerText.StartsWith(AGENDA_TOPIC_LABEL, StringComparison.Ordinal));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table.ElementsAfter().OfType<W.Paragraph>().First().InnerText, Is.EqualTo("Written by AI."));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void ACollectionWithoutEntriesRemovesItsRow()
     {
         using var stream = Fill(Answer(), UnfilledFieldsBehavior.KEEP_SAMPLE);
@@ -242,9 +256,10 @@ public sealed class PlaceholderFillingTests
     };
 
     /// <summary>
-    /// Reads the prepared test template, checks the answer against it, and fills it as an export would.
+    /// Reads the prepared test template, checks the answer against it, and fills it as an export would, with the notice
+    /// that AI generated the content when one is given.
     /// </summary>
-    private static MemoryStream Fill(DocumentTemplateFillingAnswer answer, UnfilledFieldsBehavior unfilledFields, Action<W.Body>? changeBody = null)
+    private static MemoryStream Fill(DocumentTemplateFillingAnswer answer, UnfilledFieldsBehavior unfilledFields, Action<W.Body>? changeBody = null, string disclosure = "")
     {
         var stream = Create(new TestWordFormTemplateOptions(Placeholders: true));
         if (changeBody is not null)
@@ -255,7 +270,7 @@ public sealed class PlaceholderFillingTests
             stream.Position = 0;
         }
 
-        var content = WordContent.Of(MARKDOWN);
+        var content = WordContent.Of(MARKDOWN, disclosure);
         WordTemplateFilling filling;
         using (var document = WordprocessingDocument.Open(stream, false))
         {

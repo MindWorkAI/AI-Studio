@@ -77,7 +77,11 @@ public static class DocumentExport
             return false;
         }
 
-        markdownText = disclosureService?.AddDisclosureToMarkdown(markdownText) ?? markdownText;
+        //
+        // The notice that AI generated the text ends the document, when it is switched on. The AI task which fills a
+        // template never sees it, so that the AI neither places it nor leaves it out; the writer puts it after the content:
+        //
+        var disclosure = disclosureService?.DisclosureOf(markdownText) ?? string.Empty;
 
         //
         // For the same reason, we look for the template first. On a background thread, because a
@@ -121,8 +125,8 @@ public static class DocumentExport
         try
         {
             isWritten = await Task.Run(() => documentTemplate is null
-                ? PandocExport.ConvertAsync(rustService, markdownText, response.SaveFilePath, format)
-                : FillAndWriteIntoTemplateAsync(documentTemplate, markdownContent, markdownText, response.SaveFilePath, filling, progress, token), token);
+                ? PandocExport.ConvertAsync(rustService, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), response.SaveFilePath, format)
+                : FillAndWriteIntoTemplateAsync(documentTemplate, markdownContent, markdownText, disclosure, response.SaveFilePath, filling, progress, token), token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -193,20 +197,21 @@ public static class DocumentExport
     /// </summary>
     /// <param name="documentTemplate">The template.</param>
     /// <param name="content">The content to export, as it came.</param>
-    /// <param name="markdownText">The text to export, with the sources and the notice that AI generated it.</param>
+    /// <param name="markdownText">The text to export, with the sources.</param>
+    /// <param name="disclosure">The notice that AI generated the text, see AIGeneratedContentDisclosureService.DisclosureOf; empty for none.</param>
     /// <param name="targetPath">The file the user chose.</param>
     /// <param name="filling">What the export needs to fill the template through the AI task; null to write the text in place of the sample text.</param>
     /// <param name="progress">The progress of the export, which its notification shows.</param>
     /// <param name="token">Tells that the user canceled the export.</param>
     /// <returns>Whether the document was written.</returns>
     /// <exception cref="OperationCanceledException">The user canceled the export.</exception>
-    private static async Task<bool> FillAndWriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath, DocumentExportFilling? filling, FileExportProgress progress, CancellationToken token)
+    private static async Task<bool> FillAndWriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string disclosure, string targetPath, DocumentExportFilling? filling, FileExportProgress progress, CancellationToken token)
     {
         WordContent? wordContent = null;
         WordTemplateFilling? templateFilling = null;
         if (filling is not null)
         {
-            wordContent = WordContent.Of(markdownText);
+            wordContent = WordContent.Of(markdownText, disclosure);
             var preparation = await PrepareFillingAsync(documentTemplate, wordContent, filling, progress, token);
             token.ThrowIfCancellationRequested();
             if (preparation.Filling is null)
@@ -218,7 +223,7 @@ public static class DocumentExport
             progress.Report(string.Empty);
         }
 
-        return await WriteIntoTemplateAsync(documentTemplate, content, markdownText, targetPath, wordContent, templateFilling, token);
+        return await WriteIntoTemplateAsync(documentTemplate, content, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), targetPath, wordContent, templateFilling, token);
     }
 
     /// <summary>
@@ -325,7 +330,7 @@ public static class DocumentExport
     /// <param name="content">The content to export, as it came.</param>
     /// <param name="markdownText">The text to export, with the sources and the notice that AI generated it.</param>
     /// <param name="targetPath">The file the user chose.</param>
-    /// <param name="wordContent">The text to export, split into its blocks, as the AI task read it; null without a plan.</param>
+    /// <param name="wordContent">The text to export, split into its blocks, as the AI task read it, with the notice apart; null without a plan.</param>
     /// <param name="filling">What goes where, see DocumentTemplateFillingService; null to write the text into the placeholder of the content of a prepared template, or in place of the sample text of any other, whose placeholders are filled before.</param>
     /// <param name="token">Tells that the user canceled the export.</param>
     /// <exception cref="OperationCanceledException">The user canceled the export; the target then holds nothing of it.</exception>

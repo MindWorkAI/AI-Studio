@@ -4,6 +4,7 @@ using System.Globalization;
 using AIStudio.Settings;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.Services;
 using AIStudio.Tools.Word;
 
 namespace AIStudio.Assistants.BatchProcessing;
@@ -319,7 +320,8 @@ public partial class AssistantBatchProcessing
                 // switched on. The table of results and a CSV file keep the answer as it is: there,
                 // the notice would repeat in every row and get in the way of whoever processes the table.
                 //
-                var resultText = this.DisclosureService.AddDisclosureToMarkdown(aiAnswer);
+                var disclosure = this.DisclosureService.DisclosureOf(aiAnswer);
+                var resultText = AIGeneratedContentDisclosureService.AppendDisclosure(aiAnswer, disclosure);
                 var resultFilePath = Path.Join(resolvedOutputDirectory, this.CreateResultFileName(fileResult.FileName));
                 if (this.ResultFilesTemplatePath is { Length: > 0 } templatePath)
                 {
@@ -328,7 +330,7 @@ public partial class AssistantBatchProcessing
                     // tools of this file read tightened its own thread, and filling the template has to respect that:
                     //
                     var fillingOfTheFile = templateFilling is null ? null : templateFilling with { Source = templateFilling.Source.RestrictedBy(answer.Restrictions) };
-                    if (!await this.WriteIntoTemplateAsync(fileResult, templatePath, resultFilePath, resultText, aiAnswer, fillingOfTheFile, token))
+                    if (!await this.WriteIntoTemplateAsync(fileResult, templatePath, resultFilePath, resultText, aiAnswer, disclosure, fillingOfTheFile, token))
                     {
                         this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("The template changed while the result file was written into it, e.g., because Word saved it."));
                         return;
@@ -372,17 +374,18 @@ public partial class AssistantBatchProcessing
     /// <remarks>
     /// Only Word templates serve a format so far, so the Word writer takes every template, as in DocumentExport. The
     /// top heading level of the answer becomes the first heading level of the template, read from the answer alone,
-    /// without the notice that AI generated it. When the AI task cannot fill the template, the result file takes the
-    /// answer in place of the sample text, and the row of the file notes it; so it does with the parts of the answer
-    /// which the AI left out of a filled template.
+    /// without the notice that AI generated it. The AI task which fills the template never sees that notice, so that
+    /// the AI neither places it nor leaves it out; the writer puts it after the answer. When the AI task cannot fill
+    /// the template, the result file takes the answer in place of the sample text, and the row of the file notes it;
+    /// so it does with the parts of the answer which the AI left out of a filled template.
     /// </remarks>
     /// <returns>Whether the file was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
-    private async Task<bool> WriteIntoTemplateAsync(BatchProcessingFileResult fileResult, string templatePath, string resultFilePath, string resultText, string aiAnswer, ResultTemplateFilling? templateFilling, CancellationToken token)
+    private async Task<bool> WriteIntoTemplateAsync(BatchProcessingFileResult fileResult, string templatePath, string resultFilePath, string resultText, string aiAnswer, string disclosure, ResultTemplateFilling? templateFilling, CancellationToken token)
     {
         var headingLevels = MarkdownWordConverter.HeadingLevelsOf(aiAnswer);
         if (templateFilling is not null)
         {
-            var content = WordContent.Of(resultText);
+            var content = WordContent.Of(aiAnswer, disclosure);
             var preparation = await this.TemplateFillingService.PrepareAsync(templatePath, content, templateFilling.Source, templateFilling.PromptInjectionScope, null, token);
             if (preparation.Filling is { } filling)
             {

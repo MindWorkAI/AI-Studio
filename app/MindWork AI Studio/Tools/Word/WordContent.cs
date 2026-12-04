@@ -1,3 +1,5 @@
+using AIStudio.Tools.Services;
+
 using Markdig.Extensions.Footnotes;
 using Markdig.Syntax;
 
@@ -15,6 +17,10 @@ namespace AIStudio.Tools.Word;
 /// content and the targets of reference links are no blocks of their own: the links carry their targets, and the
 /// footnotes follow the text of the last region. Neither are lines across the page, which the writer leaves out
 /// anyway, see MarkdownWordConverter, so that the model need not place them.
+///
+/// The notice that AI generated the content, when it is switched on, is no block either: the model would place it
+/// or leave it out like any other. The writer puts it after the content instead, before its footnotes, see
+/// WordTemplateFiller, and an export which does not fill the template writes it as the end of the whole text.
 /// </remarks>
 public sealed class WordContent
 {
@@ -29,10 +35,11 @@ public sealed class WordContent
     /// </summary>
     private readonly string definitions;
 
-    private WordContent(string markdown, MarkdownDocument document)
+    private WordContent(string markdown, MarkdownDocument document, string disclosure)
     {
-        this.Markdown = markdown;
-        this.Blocks = document.Where(block => block is not (FootnoteGroup or LinkReferenceDefinitionGroup or ThematicBreakBlock)).ToList();
+        this.Markdown = AIGeneratedContentDisclosureService.AppendDisclosure(markdown, disclosure);
+        this.Disclosure = disclosure.Length is 0 ? [] : BlocksOf(MarkdownWordConverter.Parse(disclosure));
+        this.Blocks = BlocksOf(document);
         this.Footnotes = document.OfType<FootnoteGroup>().FirstOrDefault();
         this.Texts = this.Blocks.Select(block => TextOf(markdown, block)).ToList();
 
@@ -47,7 +54,7 @@ public sealed class WordContent
     }
 
     /// <summary>
-    /// The whole Markdown text, for an export which does not fill the template.
+    /// The whole Markdown text, followed by the notice that AI generated it, for an export which does not fill the template.
     /// </summary>
     public string Markdown { get; }
 
@@ -67,11 +74,17 @@ public sealed class WordContent
     internal FootnoteGroup? Footnotes { get; }
 
     /// <summary>
+    /// The blocks of the notice that AI generated the content, which end the content in a filled template; empty without the notice.
+    /// </summary>
+    internal IReadOnlyList<Block> Disclosure { get; }
+
+    /// <summary>
     /// Reads a Markdown text with the pipeline the export uses, and splits it into its blocks.
     /// </summary>
-    /// <param name="markdown">The Markdown text.</param>
+    /// <param name="markdown">The Markdown text, without the notice that AI generated it.</param>
+    /// <param name="disclosure">The notice that AI generated the text, see AIGeneratedContentDisclosureService.DisclosureOf; empty for none.</param>
     /// <returns>The content.</returns>
-    public static WordContent Of(string markdown) => new(markdown, MarkdownWordConverter.Parse(markdown));
+    public static WordContent Of(string markdown, string disclosure = "") => new(markdown, MarkdownWordConverter.Parse(markdown), disclosure);
 
     /// <summary>
     /// Reads Markdown which a model wrote for the template, e.g., a cell of aligned columns, so that its footnotes and
@@ -92,7 +105,7 @@ public sealed class WordContent
             if (!link.IsBackLink && link.Footnote.Label is { } label && this.footnotesByLabel.TryGetValue(label, out var footnote))
                 link.Footnote = footnote;
 
-        return document.Where(block => block is not (FootnoteGroup or LinkReferenceDefinitionGroup or ThematicBreakBlock)).ToList();
+        return BlocksOf(document);
     }
 
     /// <summary>
@@ -103,6 +116,11 @@ public sealed class WordContent
     /// <param name="maxLength">How many characters the beginning has at most, an ellipsis included.</param>
     /// <returns>The beginning on one line, without the Markdown which decorates it; empty for a block without text.</returns>
     internal string BeginningOf(int index, int maxLength) => WordOutlineText.Shorten(ReadableTextOf(this.Blocks[index]), maxLength) ?? string.Empty;
+
+    /// <summary>
+    /// Returns the blocks at the top level of a document, without footnotes, targets of links, and lines across the page.
+    /// </summary>
+    private static List<Block> BlocksOf(MarkdownDocument document) => document.Where(block => block is not (FootnoteGroup or LinkReferenceDefinitionGroup or ThematicBreakBlock)).ToList();
 
     private static string TextOf(string markdown, Block block) => block.Span.IsEmpty ? string.Empty : markdown.Substring(block.Span.Start, block.Span.Length);
 

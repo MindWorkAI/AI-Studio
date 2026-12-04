@@ -32,6 +32,8 @@ public sealed class WordTemplateFillerRegionsTests
     private const string KEPT_NOTE = "A note of the subject line.";
     private const string SAMPLE_NOTE_OF_THE_CHAPTER = "A note of the sample chapter.";
     private const string THIRD_INDEX_ENTRY = "Third term, 4";
+    private const string DISCLOSURE = "**Written by AI.**";
+    private const string DISCLOSURE_TEXT = "Written by AI.";
 
     private static readonly CultureInfo US_ENGLISH = CultureInfo.GetCultureInfo("en-US");
 
@@ -634,6 +636,84 @@ public sealed class WordTemplateFillerRegionsTests
     }
 
     [Test]
+    public void TheNoticeThatAIGeneratedTheContentFollowsItBeforeItsFootnotes()
+    {
+        using var stream = Create();
+
+        var outcome = Fill(stream, "Mars is red.[^1]\n\n[^1]: Its dust holds iron oxide.", map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0), disclosure: DISCLOSURE);
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var texts = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText).Where(paragraph => paragraph.Length > 0).ToList();
+        var text = texts.FindIndex(paragraph => paragraph.StartsWith("Mars is red.", StringComparison.Ordinal));
+        var notice = texts.IndexOf(DISCLOSURE_TEXT);
+        var footnote = texts.FindIndex(paragraph => paragraph.Contains("Its dust holds iron oxide.", StringComparison.Ordinal));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(text, Is.Not.Negative);
+            Assert.That(notice, Is.EqualTo(text + 1), "The notice follows the content of the region.");
+            Assert.That(footnote, Is.EqualTo(notice + 1), "The footnotes come last, as in an export without a template.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void TheNoticeThatAIGeneratedTheContentStaysWhenThePlanLeavesOutEveryBlock()
+    {
+        using var stream = Create();
+
+        var outcome = Fill(stream, CONTENT, map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT)) with { Omitted = [0, 1, 2] }, disclosure: DISCLOSURE);
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var sectionEnd = body.Elements<W.Paragraph>().Single(paragraph => paragraph.ParagraphProperties?.SectionProperties is not null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(body.InnerText, Does.Not.Contain("Orbit").And.Not.Contain(SAMPLE_TEXT));
+            Assert.That(sectionEnd.InnerText, Is.EqualTo(DISCLOSURE_TEXT), "The AI task never sees the notice, so it cannot leave it out: the notice takes the place of the region.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void TheNoticeThatAIGeneratedTheContentEndsTheBodyWithoutAPlaceForBlocks()
+    {
+        using var stream = Create();
+
+        // A plan which fills no region and no slot with blocks, as for a form whose slots take values only:
+        var outcome = Fill(stream, CONTENT, _ => new WordFillPlan(new Dictionary<string, WordSlotFill>(), new Dictionary<string, WordRegionFill>(), [], []) { Omitted = [0, 1, 2] }, disclosure: DISCLOSURE);
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(body.LastChild, Is.InstanceOf<W.SectionProperties>(), "The last section keeps its properties at the end of the body.");
+            Assert.That(body.Elements<W.Paragraph>().Last().InnerText, Is.EqualTo(DISCLOSURE_TEXT), "The notice ends the body.");
+            Assert.That(body.InnerText, Does.Contain(SAMPLE_TEXT), "Everything else stays as the template has it.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void TheNoticeThatAIGeneratedTheContentFollowsATableWhichTakesItsRows()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true));
+
+        var outcome = Fill(stream, "Mars is red.", map => TablePlan(TableIndexOf(map), 0, ["Mars", "Red"]) with { Omitted = [0] }, disclosure: DISCLOSURE);
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var table = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(table.ElementsAfter().OfType<W.Paragraph>().First().InnerText, Is.EqualTo(DISCLOSURE_TEXT));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void RowsWhichDoNotFitTheTableChangeNothing()
     {
         using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true));
@@ -841,13 +921,13 @@ public sealed class WordTemplateFillerRegionsTests
 
     private static int ContentsIndexOf(WordTemplateMap map) => map.Blocks.ToList().FindIndex(block => block is W.SdtBlock);
 
-    private static WordFillOutcome Fill(MemoryStream stream, string markdown, Func<WordTemplateMap, WordFillPlan> planOf, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>? changeFingerprints = null) =>
-        Fill(stream, markdown, (map, _) => planOf(map), changeFingerprints);
+    private static WordFillOutcome Fill(MemoryStream stream, string markdown, Func<WordTemplateMap, WordFillPlan> planOf, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>? changeFingerprints = null, string disclosure = "") =>
+        Fill(stream, markdown, (map, _) => planOf(map), changeFingerprints, disclosure);
 
     /// <summary>
-    /// Reads the template, plans its filling, and fills it.
+    /// Reads the template, plans its filling, and fills it, with the notice that AI generated the content when one is given.
     /// </summary>
-    private static WordFillOutcome Fill(MemoryStream stream, string markdown, Func<WordTemplateMap, WordTemplateOutline, WordFillPlan> planOf, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>? changeFingerprints = null)
+    private static WordFillOutcome Fill(MemoryStream stream, string markdown, Func<WordTemplateMap, WordTemplateOutline, WordFillPlan> planOf, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>? changeFingerprints = null, string disclosure = "")
     {
         WordTemplateFilling filling;
         using (var document = WordprocessingDocument.Open(stream, true, new OpenSettings { AutoSave = false }))
@@ -858,7 +938,7 @@ public sealed class WordTemplateFillerRegionsTests
         }
 
         stream.Position = 0;
-        var outcome = WordTemplateFiller.Fill(stream, WordContent.Of(markdown), filling, MarkdownWordConverter.HeadingLevelsOf(markdown), NullLogger.Instance);
+        var outcome = WordTemplateFiller.Fill(stream, WordContent.Of(markdown, disclosure), filling, MarkdownWordConverter.HeadingLevelsOf(markdown), NullLogger.Instance);
         stream.Position = 0;
         return outcome;
     }
