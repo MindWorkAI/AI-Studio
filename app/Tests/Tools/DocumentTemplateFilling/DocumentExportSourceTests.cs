@@ -52,4 +52,21 @@ public sealed class DocumentExportSourceTests
             Assert.That(source.Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
         }
     }
+
+    [Test]
+    public void ContentWhichDemandsMoreRestrictsTheSource()
+    {
+        var run = new DocumentExportSource("A batch run", ChatRestrictions.NONE with { ProviderConfidence = ConfidenceLevel.MEDIUM }, SELECTED_PROVIDER_ID);
+        var file = new ChatThread { Name = "A file" };
+        file.RequireProviderConfidence(ConfidenceLevel.HIGH);
+
+        var source = run.RestrictedBy(file.CaptureRestrictions());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(source.Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH), "A tool of the file read what only trusted providers may see.");
+            Assert.That(source.ProviderId, Is.EqualTo(SELECTED_PROVIDER_ID));
+            Assert.That(run.RestrictedBy(ChatRestrictions.NONE).Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "A file never loosens what the run demands.");
+        }
+    }
 }

@@ -264,10 +264,11 @@ public partial class AssistantBatchProcessing
         if (input is null)
             return;
 
-        string aiAnswer;
+        BatchProcessingAnswer answer;
         try
         {
-            (aiAnswer, fileResult.UsedTools) = await this.CallAIAsync(fileResult.FileName, input.Value, token);
+            answer = await this.CallAIAsync(fileResult.FileName, input.Value, token);
+            fileResult.UsedTools = answer.UsedTools;
         }
         catch (OperationCanceledException)
         {
@@ -279,6 +280,8 @@ public partial class AssistantBatchProcessing
             this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, string.Format(T("The AI request failed: {0}"), e.Message), e);
             return;
         }
+
+        var aiAnswer = answer.Text;
 
         // A cancellation may arrive while the answer is still streaming. The
         // partial answer must not count as a result: it would look complete in
@@ -320,7 +323,12 @@ public partial class AssistantBatchProcessing
                 var resultFilePath = Path.Join(resolvedOutputDirectory, this.CreateResultFileName(fileResult.FileName));
                 if (this.ResultFilesTemplatePath is { Length: > 0 } templatePath)
                 {
-                    if (!await this.WriteIntoTemplateAsync(fileResult, templatePath, resultFilePath, resultText, aiAnswer, templateFilling, token))
+                    //
+                    // The source of the run knows only what the assistant demanded before the first file. What the
+                    // tools of this file read tightened its own thread, and filling the template has to respect that:
+                    //
+                    var fillingOfTheFile = templateFilling is null ? null : templateFilling with { Source = templateFilling.Source.RestrictedBy(answer.Restrictions) };
+                    if (!await this.WriteIntoTemplateAsync(fileResult, templatePath, resultFilePath, resultText, aiAnswer, fillingOfTheFile, token))
                     {
                         this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("The template changed while the result file was written into it, e.g., because Word saved it."));
                         return;

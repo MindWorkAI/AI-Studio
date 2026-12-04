@@ -32,4 +32,12 @@ public sealed record DocumentExportSource(string Name, ChatRestrictions Restrict
         chat?.Name ?? string.Empty,
         chat?.CaptureRestrictions() ?? ChatRestrictions.NONE,
         selectedProvider == Settings.Provider.NONE ? null : selectedProvider.Id);
+
+    /// <summary>
+    /// The same source for content which demands more, e.g., the answer to one file of a batch run, whose tools read
+    /// something which only some providers may see.
+    /// </summary>
+    /// <param name="restrictions">What the content demands besides what this source demands.</param>
+    /// <returns>The source with the stricter one of each restriction.</returns>
+    public DocumentExportSource RestrictedBy(ChatRestrictions restrictions) => this with { Restrictions = this.Restrictions.StricterOf(restrictions) };
 }
