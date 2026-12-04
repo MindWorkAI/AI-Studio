@@ -27,7 +27,7 @@ internal static partial class WordTemplateFiller
         var rows = new List<CollectionRow>();
         foreach (var fill in plan.Collections)
         {
-            if (fill.Block < 0 || fill.Block >= map.Blocks.Count || map.Blocks[fill.Block] is not W.Table table || table.Elements<W.TableRow>().ElementAtOrDefault(fill.Row - 1) is not { } row)
+            if (fill.Block < 0 || fill.Block >= map.Blocks.Count || WordTemplateOutlineReader.RowTableOf(map.Blocks[fill.Block]) is not { } table || table.Elements<W.TableRow>().ElementAtOrDefault(fill.Row - 1) is not { } row)
                 return null;
 
             var fields = new List<RowField>();
@@ -44,7 +44,7 @@ internal static partial class WordTemplateFiller
                 fields.Add(new RowField(slotId, paragraph, position, markers.Count));
             }
 
-            rows.Add(new CollectionRow(table, row, fill, fields));
+            rows.Add(new CollectionRow(map.Blocks[fill.Block], table, row, fill, fields));
         }
 
         return rows;
@@ -66,8 +66,9 @@ internal static partial class WordTemplateFiller
     /// e.g., a field of another collection or a second field of the same blocks. Placeholders of no collection were
     /// filled before, in the row itself. A paragraph whose placeholders of collections changed meanwhile, e.g., by a
     /// value which looks like one, keeps them, and its fields count among the places the document lacks. A table
-    /// without any row left goes. Without another place for it, what ends the content follows the last table: the
-    /// notice that AI generated it and its footnotes.
+    /// without any row left goes, and so do content controls around it which hold nothing else. Without another place
+    /// for it, what ends the content follows the last table, after the content controls around it: the notice that AI
+    /// generated it and its footnotes.
     /// </remarks>
     /// <returns>The IDs of the slots of the fields which no copy of their row could take.</returns>
     private static List<string> RepeatRows(IReadOnlyList<CollectionRow> rows, WordContent content, IReadOnlyList<string> rewritten, MarkdownWordConverter converter, int topHeadingLevel, MainDocumentPart mainPart, W.Body body, IReadOnlySet<string> placeholderStyleIds, bool takesTheEnd)
@@ -116,7 +117,8 @@ internal static partial class WordTemplateFiller
             pattern.Remove();
             if (takesTheEnd && index == rows.Count - 1 && EndOf(content) is { Count: > 0 } end)
             {
-                OpenXmlElement after = table;
+                // After the content controls around the table, which may keep anybody from changing what they hold:
+                var after = rows[index].Block;
                 foreach (var element in converter.Convert(end, topHeadingLevel, null))
                 {
                     after.InsertAfterSelf(element);
@@ -124,8 +126,12 @@ internal static partial class WordTemplateFiller
                 }
             }
 
-            if (!table.Elements<W.TableRow>().Any())
-                table.Remove();
+            if (table.Elements<W.TableRow>().Any())
+                continue;
+
+            table.Remove();
+            if (rows[index].Block != table && !rows[index].Block.Descendants().Any(element => element is W.Paragraph or W.Table))
+                rows[index].Block.Remove();
         }
 
         return unwritten;
@@ -227,7 +233,12 @@ internal static partial class WordTemplateFiller
     /// <summary>
     /// A row which repeats for each entry, in the table which holds it, with the fields of its collection.
     /// </summary>
-    private sealed record CollectionRow(W.Table Table, W.TableRow Row, WordCollectionFill Collection, IReadOnlyList<RowField> Fields);
+    /// <param name="Block">The block of the body which holds the table: the table itself, or content controls around it.</param>
+    /// <param name="Table">The table which holds the row.</param>
+    /// <param name="Row">The row.</param>
+    /// <param name="Collection">The entries of the collection.</param>
+    /// <param name="Fields">The fields of the collection in the row.</param>
+    private sealed record CollectionRow(OpenXmlElement Block, W.Table Table, W.TableRow Row, WordCollectionFill Collection, IReadOnlyList<RowField> Fields);
 
     /// <summary>
     /// A field of a collection in its row, as the template had it before anything changed.

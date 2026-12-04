@@ -257,7 +257,7 @@ internal sealed partial class WordTemplateOutlineReader
 
             rowNumber++;
             // A table within a row repeats with it, so what it holds counts toward that row:
-            inTable = inTable with { TableRow = context.IsBody && !context.IsInTable ? rowNumber : context.TableRow };
+            inTable = inTable with { TableRow = context.IsBody && !context.IsInTable && table == context.RowTable ? rowNumber : context.TableRow };
             string? label = null;
             foreach (var child in row.ChildElements)
             {

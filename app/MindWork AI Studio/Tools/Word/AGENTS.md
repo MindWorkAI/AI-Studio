@@ -288,7 +288,9 @@ Rules which are easy to break:
   content which looks like a placeholder becomes one. The running heads learn from `WordDocumentWriter.RunningHeadsOf`
   where the writer puts the headings.
 - **A row of a collection repeats for each entry.** The fields of a collection, e.g., `{{agendaItem.title}}` and
-  `{{agendaItem.actions}}`, stand in one row of a table of the body. Each entry fills a copy of the row with its
+  `{{agendaItem.actions}}`, stand in one row of a table of the body, which may also lie within content controls which
+  hold no other table, e.g., one which groups it (`WordTemplateOutlineReader.RowTableOf`); reader and filler find the
+  table alike, and in a block of several tables no row repeats. Each entry fills a copy of the row with its
   formatting and its fixed text, a field which the entry leaves out stays empty, and the row itself goes; every other
   row of the table stays, e.g., one which names the columns or one with a sum (`WordTemplateFiller.Rows.cs`). A copy
   gives its drawings, e.g., a picture, IDs of their own (`WordDrawingIds`), since Word refuses a document in which two

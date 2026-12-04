@@ -130,6 +130,31 @@ public sealed class PlaceholderStructureTests
     }
 
     [Test]
+    public void TheRowOfATableWithinAGroupRepeats()
+    {
+        var outline = Read(changeBody: body => body.InsertAt(GroupOf(ActionTable()), 0));
+        var layout = WordPlaceholderLayout.Of(outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(layout.Rows.Where(row => row.Block == "B1").Select(row => $"{row.Collection} {row.Row}"), Is.EqualTo(new[] { "actionItem 1" }));
+            Assert.That(PlaceholderStructure.Of(outline).Issues.Select(issue => issue.Name), Has.None.StartsWith("actionItem."));
+        }
+    }
+
+    [Test]
+    public void TheTablesOfAGroupRepeatNoRowWhenItHoldsSeveral()
+    {
+        // A number of a row would not tell in which of the tables it counts:
+        var outline = Read(changeBody: body => body.InsertAt(GroupOf(ActionTable(), Paragraph(string.Empty), ActionTable()), 0));
+        var layout = WordPlaceholderLayout.Of(outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(layout.Rows.Where(row => row.Block == "B1"), Is.Empty);
+            Assert.That(PlaceholderStructure.Of(outline).Issues.Where(issue => issue.Name == "actionItem.task").Select(issue => issue.Kind), Is.Not.Empty.And.All.EqualTo(PlaceholderIssueKind.OUTSIDE_ROW));
+        }
+    }
+
+    [Test]
     public void TheContentInAHeaderIsReported()
     {
         var result = PlaceholderStructure.Of(Read(changeHeader: header => header.Append(Paragraph("{{notes}}"))));
@@ -521,6 +546,13 @@ public sealed class PlaceholderStructureTests
     private static W.Paragraph TextBoxParagraph(string text) => new(new W.Run(TextBoxOf(40, "Text box", 1500, 3000, 4000, 2000, true, Paragraph(text))));
 
     private static W.TableCell Cell(string text) => new(Paragraph(text));
+
+    private static W.Table ActionTable() => TableOf(new W.TableRow(Cell("{{actionItem.task}}"), Cell("{{actionItem.responsible}}")));
+
+    /// <summary>
+    /// A content control which groups blocks, as Word does to keep anybody from changing them by accident.
+    /// </summary>
+    private static W.SdtBlock GroupOf(params OpenXmlElement[] blocks) => new(new W.SdtProperties(new W.SdtContentGroup()), new W.SdtContentBlock(blocks));
 
     private static W.Table TableOf(params OpenXmlElement[] rows) => new([new W.TableGrid(new W.GridColumn { Width = "3000" }, new W.GridColumn { Width = "3000" }), ..rows]);
 

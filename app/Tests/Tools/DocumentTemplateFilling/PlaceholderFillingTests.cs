@@ -81,6 +81,43 @@ public sealed class PlaceholderFillingTests
     }
 
     [Test]
+    public void TheRowsOfATableWithinAGroupRepeatAsWell()
+    {
+        using var stream = Fill(AgendaAnswer(), UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, body => GroupOf(AgendaRowOf(body).Parent!), "**Written by AI.**");
+        using var document = WordprocessingDocument.Open(stream, false);
+        var group = GroupIn(document);
+        var rows = group.Descendants<W.TableRow>().Select(row => string.Join('|', row.Elements<W.TableCell>().Select(cell => cell.InnerText))).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rows, Is.EqualTo(new[] { $"{AGENDA_TOPIC_LABEL}|{AGENDA_ACTIONS_LABEL}", "BudgetPlanThe team agreed on the plan: ä ß € é ø ş ł ж 日本 한.|Ms. Example sends the plan", "Rollout|", $"{NEXT_MEETING_LABEL}|{{{{meeting.nextDate}}}}" }), "The table within the content control which groups it takes a row per entry.");
+            Assert.That(group.ElementsAfter().OfType<W.Paragraph>().First().InnerText, Is.EqualTo("Written by AI."), "The notice follows the content control rather than going into it, where nobody could change it.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AGroupWhoseTableLosesItsLastRowGoesWithIt()
+    {
+        using var stream = Fill(Answer(), UnfilledFieldsBehavior.KEEP_SAMPLE, body =>
+        {
+            var row = AgendaRowOf(body);
+            foreach (var other in row.ElementsBefore().Concat(row.ElementsAfter()).OfType<W.TableRow>().ToList())
+                other.Remove();
+
+            GroupOf(row.Parent!);
+        });
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(body.Descendants<W.SdtContentGroup>(), Is.Empty, "A content control which only held the table goes with it.");
+            Assert.That(body.InnerText, Does.Not.Contain("agendaItem"));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void TheDrawingsOfTheCopiesOfARowGetIDsOfTheirOwn()
     {
         const string MARK = "Mark of an entry";
@@ -390,6 +427,19 @@ public sealed class PlaceholderFillingTests
     private static W.Table AgendaTableOf(WordprocessingDocument document) => document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single(candidate => candidate.InnerText.StartsWith(AGENDA_TOPIC_LABEL, StringComparison.Ordinal));
 
     private static W.Paragraph Paragraph(string text) => new(new W.Run(new W.Text(text) { Space = SpaceProcessingModeValues.Preserve }));
+
+    /// <summary>
+    /// Puts a table into a content control which groups it, as Word does to keep anybody from changing it by accident.
+    /// </summary>
+    private static void GroupOf(OpenXmlElement table)
+    {
+        var group = new W.SdtBlock(new W.SdtProperties(new W.SdtId { Val = 4711 }, new W.SdtContentGroup()), new W.SdtContentBlock());
+        table.InsertBeforeSelf(group);
+        table.Remove();
+        group.SdtContentBlock!.Append(table);
+    }
+
+    private static W.SdtBlock GroupIn(WordprocessingDocument document) => document.MainDocumentPart!.Document!.Body!.Elements<W.SdtBlock>().Single(control => control.SdtProperties?.GetFirstChild<W.SdtContentGroup>() is not null);
 
     /// <summary>
     /// A filled test template with the result of filling it.

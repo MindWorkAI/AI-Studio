@@ -193,7 +193,8 @@ internal sealed partial class WordTemplateOutlineReader
                 null,
                 false,
                 false,
-                firstHeading < 0 || index < firstHeading);
+                firstHeading < 0 || index < firstHeading,
+                RowTable: RowTableOf(blocks[index]));
 
             this.VisitBlock(blocks[index], context);
         }
@@ -335,6 +336,34 @@ internal sealed partial class WordTemplateOutlineReader
     }
 
     private static bool IsBlock(OpenXmlElement element) => element is W.Paragraph or W.Table or W.SdtBlock;
+
+    /// <summary>
+    /// Returns the table of a block of the body whose rows may repeat for the entries of a collection: the block itself,
+    /// or the only table which content controls around it hold, e.g., one which groups the table so that nobody changes
+    /// it by accident.
+    /// </summary>
+    /// <remarks>
+    /// The reader numbers the rows of this table alone, and the filler finds it the same way, so that both mean the same
+    /// row. In a block of several tables, a number would not tell which one it counts in, so none of them repeats a row.
+    /// </remarks>
+    /// <param name="block">A block of the body.</param>
+    /// <returns>The table; null when the block holds none or several.</returns>
+    internal static W.Table? RowTableOf(OpenXmlElement block) => block is W.Table table ? table : TablesWithin(block).Take(2).ToList() is [var only] ? only : null;
+
+    /// <summary>
+    /// Returns the tables which content controls hold, also those within others, but not tables within tables.
+    /// </summary>
+    private static IEnumerable<W.Table> TablesWithin(OpenXmlElement container)
+    {
+        foreach (var child in container.ChildElements)
+        {
+            if (child is W.Table table)
+                yield return table;
+            else if (child is W.SdtBlock or W.SdtContentBlock or W.CustomXmlBlock)
+                foreach (var inner in TablesWithin(child))
+                    yield return inner;
+        }
+    }
 
     private static bool EndsSection(OpenXmlElement block) => block is W.Paragraph { ParagraphProperties.SectionProperties: not null };
 
