@@ -296,6 +296,21 @@ public sealed class DocumentStructureAnalysisAnswerTests
         }
     }
 
+    [TestCase("""{"slots": [{"id": "Kickoff with Ms. Example", "role": "VALUE", "meaning": "x", "value_type": "TEXT"}], "regions": []}""", TestName = "Text as a slot")]
+    [TestCase("""{"slots": [{"id": "S1", "role": "Kickoff with Ms. Example", "meaning": "x", "value_type": "TEXT"}], "regions": []}""", TestName = "Text as a role")]
+    [TestCase("""{"slots": [{"id": "S1", "role": "VALUE", "meaning": "x", "value_type": "Kickoff with Ms. Example"}], "regions": []}""", TestName = "Text as a kind of value")]
+    [TestCase("""{"slots": [], "regions": [{"first_block": "Kickoff with Ms. Example", "last_block": "B5", "kind": "FLOW", "meaning": "x"}]}""", TestName = "Text as a block")]
+    [TestCase("""{"slots": [], "regions": [{"first_block": "B3", "last_block": "B5", "kind": "Kickoff with Ms. Example", "meaning": "x"}]}""", TestName = "Text as a kind of region")]
+    public void TheReasonForAnAnswerQuotesNoTextOfTheModel(string answer)
+    {
+        var result = DocumentStructureAnalysisOperation.ReadAnswer(answer, OUTLINE);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.False);
+            Assert.That(result.Reason, Does.Not.Contain("Example").And.Contain("\"…\""), "The reason goes into the log, which keeps no text of the model.");
+        }
+    }
+
     [Test]
     public void ARegionLeavesTheBlocksWithPlaceholdersOfAPartlyPreparedTemplate()
     {

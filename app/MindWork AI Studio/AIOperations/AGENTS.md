@@ -85,7 +85,8 @@ Find the JSON in an answer with `ModelAnswerJson` and read it with `AIOperations
 goes into `AIOperationsJsonContext` and into `JsonTestRoots.ModelAnswers` in `app/Tests/Serialization/`. Give
 a result an explicit way to say that the model gave no usable answer, such as `IsAnswered`, instead of a value
 which stands for it. Keep the kinds of an answer as text and read them with `ModelAnswerNames.TryRead`, so that a
-check can name the word the model got wrong. A text which a model may write without quotes, such as the value of a
+check can name the word the model got wrong. Why a check refuses an answer goes into the log, which keeps no content:
+quote what the model wrote only through `ModelAnswerNames.Quote`, which shows an ID or a name but no value or sentence. A text which a model may write without quotes, such as the value of a
 check box or an amount, takes `[JsonConverter(typeof(ModelAnswerTextConverter))]`. JSON allows null in any list,
 whatever its type says, so a check refuses null where it expects an entry rather than failing on it.
 

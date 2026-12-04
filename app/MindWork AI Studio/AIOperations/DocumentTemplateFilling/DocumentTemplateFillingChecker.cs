@@ -31,11 +31,6 @@ internal static class DocumentTemplateFillingChecker
     internal const string ISO_DATE = "yyyy-MM-dd";
 
     /// <summary>
-    /// How many characters of a text of the model an issue quotes at most.
-    /// </summary>
-    private const int MAX_QUOTE_LENGTH = 40;
-
-    /// <summary>
     /// The type of a list in the outline which takes only one of its entries, unlike a combo box.
     /// </summary>
     private const string DROPDOWN = "dropdown";
@@ -436,13 +431,13 @@ internal static class DocumentTemplateFillingChecker
                 if (UNCHECKED.Contains(value, StringComparer.OrdinalIgnoreCase))
                     return new WordSlotFill(string.Empty, false, null, []);
 
-                issue = $"The AI gave the check box {id} the value \"{Quote(value)}\" instead of true or false.";
+                issue = $"The AI gave the check box {id} a value other than true or false.";
                 return null;
 
             case DocumentValueType.DATE:
                 if (!DateOnly.TryParseExact(value, ISO_DATE, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
                 {
-                    issue = $"The AI gave the slot {id} the date \"{Quote(value)}\", which is not of the form YYYY-MM-DD.";
+                    issue = $"The AI gave the slot {id} a date which is not of the form YYYY-MM-DD.";
                     return null;
                 }
 
@@ -460,7 +455,7 @@ internal static class DocumentTemplateFillingChecker
                 var choice = slot.Choices?.FirstOrDefault(candidate => string.Equals(candidate.Trim().Normalize(NormalizationForm.FormC), normalized, StringComparison.OrdinalIgnoreCase));
                 if (choice is null && slot.Type is DROPDOWN)
                 {
-                    issue = $"The AI chose \"{Quote(value)}\" for the slot {id}, which its list does not offer.";
+                    issue = $"The AI chose a value for the slot {id} which its list does not offer.";
                     return null;
                 }
 
@@ -470,7 +465,7 @@ internal static class DocumentTemplateFillingChecker
             case DocumentValueType.TIME:
                 if (!TimeOnly.TryParseExact(value, TIME_FORMATS, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
                 {
-                    issue = $"The AI gave the slot {id} the time \"{Quote(value)}\", which is not of the form HH:mm.";
+                    issue = $"The AI gave the slot {id} a time which is not of the form HH:mm.";
                     return null;
                 }
 
@@ -481,7 +476,7 @@ internal static class DocumentTemplateFillingChecker
                 break;
 
             case DocumentValueType.NUMBER when !value.Any(char.IsDigit):
-                issue = $"The AI gave the slot {id} the number \"{Quote(value)}\", which holds no digit.";
+                issue = $"The AI gave the slot {id} a number which holds no digit.";
                 return null;
 
             case DocumentValueType.TEXT or DocumentValueType.NUMBER:
@@ -636,7 +631,13 @@ internal static class DocumentTemplateFillingChecker
         return last == sectionLast || (last == sectionLast - 1 && outline.Blocks[sectionLast].EndsSection);
     }
 
-    private static string Quote(string? text) => text is null ? string.Empty : WordOutlineText.Shorten(text, MAX_QUOTE_LENGTH) ?? string.Empty;
+    /// <summary>
+    /// Quotes an ID or a name of the answer in an issue, but nothing else which the model wrote, see ModelAnswerNames.Quote.
+    /// </summary>
+    /// <remarks>
+    /// An issue goes into the log, so it names what went wrong and where, never a value: that would be content.
+    /// </remarks>
+    private static string Quote(string? text) => ModelAnswerNames.Quote(text);
 
     /// <summary>
     /// A slot a model may fill: what it means, the slot of the outline which tells what it takes, and the IDs of the

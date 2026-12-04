@@ -38,6 +38,11 @@ public sealed class DocumentTemplateFillingAnswerTests
     private const string COMPOSED_CHOICE = "Ärger";
 
     /// <summary>
+    /// What a model might write where a word of AI Studio belongs: a part of the content.
+    /// </summary>
+    private const string CONTENT_IN_THE_ANSWER = "Kickoff with Ms. Example ä ß € 日本 한";
+
+    /// <summary>
     /// The last block of the content, written anew as a heading and a paragraph, see WithKickoffWrittenAnew.
     /// </summary>
     private const string KICKOFF_WRITTEN_ANEW = "## Kickoff\n\nNext week.";
@@ -110,6 +115,20 @@ public sealed class DocumentTemplateFillingAnswerTests
         {
             Assert.That(result.Plan?.Slots.Keys, Does.Not.Contain(CITY), result.Reason);
             Assert.That(result.Plan?.Unfilled, Is.EqualTo(new[] { CITY }), "Fixed text is no slot to fill, so it never counts as unfilled.");
+        }
+    }
+
+    [TestCaseSource(nameof(AnswersWithContentInPlaceOfAWord))]
+    public void TheReasonForAnAnswerQuotesNoContent(Action<DocumentTemplateFillingAnswer> change)
+    {
+        var answer = FittingAnswer();
+        change(answer);
+
+        var result = DocumentTemplateFillingChecker.Check(answer, Request());
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.False);
+            Assert.That(result.Reason, Does.Not.Contain("Example"), "The reason goes into the log, which keeps no content.");
         }
     }
 
@@ -596,7 +615,7 @@ public sealed class DocumentTemplateFillingAnswerTests
         yield return Case("a slot twice", answer => answer.Values!.Add(new() { Slot = CITY, Value = "Berlin" }), "the slot S8 twice");
         yield return Case("an entry the list lacks", answer => ValueOf(answer, PRIORITY).Value = "Sometime", "which its list does not offer");
         yield return Case("a date of another form", answer => ValueOf(answer, DATE).Value = "30.11.2026", "YYYY-MM-DD");
-        yield return Case("a check box neither on nor off", answer => ValueOf(answer, URGENT).Value = "maybe", "instead of true or false");
+        yield return Case("a check box neither on nor off", answer => ValueOf(answer, URGENT).Value = "maybe", "a value other than true or false");
         yield return Case("a number without digits", answer => ValueOf(answer, AMOUNT).Value = "many", "holds no digit");
         yield return Case("a text too long", answer => ValueOf(answer, SUBJECT).Value = new string('x', SUBJECT_MAX_LENGTH + 1), $"takes {SUBJECT_MAX_LENGTH} at most");
         yield return Case("too many lines for a frame", answer => ValueOf(answer, ADDRESS).Value = "1\n2\n3", "room for 2 only");
@@ -663,6 +682,23 @@ public sealed class DocumentTemplateFillingAnswerTests
     }
 
     private static TestCaseData Case(string name, Action<DocumentTemplateFillingAnswer> change, string expectedReason) => new TestCaseData(change, expectedReason).SetArgDisplayNames(name);
+
+    private static IEnumerable<TestCaseData> AnswersWithContentInPlaceOfAWord()
+    {
+        yield return ContentCase("as a slot", answer => answer.Values!.Add(new() { Slot = CONTENT_IN_THE_ANSWER, Value = "x" }));
+        yield return ContentCase("as an entry of a list", answer => ValueOf(answer, PRIORITY).Value = CONTENT_IN_THE_ANSWER);
+        yield return ContentCase("as a date", answer => ValueOf(answer, DATE).Value = CONTENT_IN_THE_ANSWER);
+        yield return ContentCase("as the value of a check box", answer => ValueOf(answer, URGENT).Value = CONTENT_IN_THE_ANSWER);
+        yield return ContentCase("as a number", answer => ValueOf(answer, AMOUNT).Value = CONTENT_IN_THE_ANSWER);
+        yield return ContentCase("as a region", answer => answer.Regions!.Add(new() { Region = CONTENT_IN_THE_ANSWER, Blocks = [] }));
+        yield return ContentCase("as a block", answer => RegionOf(answer, FLOW).Blocks = ["C3", CONTENT_IN_THE_ANSWER]);
+        yield return ContentCase("as a block left out", answer => answer.Omitted!.Add(new() { Block = CONTENT_IN_THE_ANSWER, Reason = "REPEATS_CONTENT" }));
+        yield return ContentCase("as the reason of a block left out", answer => answer.Omitted![0].Reason = CONTENT_IN_THE_ANSWER);
+        yield return ContentCase("as the ID of a block written anew", answer => WithKickoffWrittenAnew(answer).Rewritten![0].Id = CONTENT_IN_THE_ANSWER);
+        yield return ContentCase("as a block which a block written anew replaces", answer => WithKickoffWrittenAnew(answer).Rewritten![0].Replaces = [CONTENT_IN_THE_ANSWER]);
+    }
+
+    private static TestCaseData ContentCase(string name, Action<DocumentTemplateFillingAnswer> change) => new TestCaseData(change).SetArgDisplayNames(name);
 
     private static OmittedBlockAnswer Omitted(string block, string reason) => new() { Block = block, Reason = reason };
 

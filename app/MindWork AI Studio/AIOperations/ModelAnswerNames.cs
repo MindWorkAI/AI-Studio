@@ -10,6 +10,36 @@ namespace AIStudio.AIOperations;
 internal static class ModelAnswerNames
 {
     /// <summary>
+    /// The most characters of an ID or a name which an issue quotes, see Quote.
+    /// </summary>
+    private const int MAX_QUOTED_LENGTH = 40;
+
+    /// <summary>
+    /// Quotes a word of an answer in an issue, which goes into the log: an ID or a name, e.g., "C3", "meeting.date", or
+    /// "IN_SLOT", as it is, and any other text as "…".
+    /// </summary>
+    /// <remarks>
+    /// A model may write anything where an ID belongs, also a part of the content it was to place, and the log of AI
+    /// Studio keeps no content. An ID or a name starts with an ASCII letter and holds ASCII letters, digits, dots,
+    /// underscores, and hyphens only, so a sentence or a value, e.g., a name with a space or a date, never shows.
+    /// </remarks>
+    /// <param name="text">The word, as the model wrote it; null when it wrote none.</param>
+    public static string Quote(string? text)
+    {
+        var word = text?.Trim() ?? string.Empty;
+        if (word.Length is 0 or > MAX_QUOTED_LENGTH || !char.IsAsciiLetter(word[0]))
+            return "…";
+
+        foreach (var character in word)
+        {
+            if (!char.IsAsciiLetterOrDigit(character) && character is not '.' and not '_' and not '-')
+                return "…";
+        }
+
+        return word;
+    }
+
+    /// <summary>
     /// Reads the name of a member of an enumeration: in any case, with spaces or hyphens for underscores.
     /// </summary>
     /// <typeparam name="T">The enumeration.</typeparam>

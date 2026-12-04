@@ -258,16 +258,16 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
         {
             var id = slotAnswer.Id?.Trim() ?? string.Empty;
             if (!outlineSlots.TryGetValue(id, out var slot))
-                return DocumentStructureAnalysisResult.NotAnswered($"The AI named the slot \"{Shorten(id)}\", which the outline does not have.");
+                return DocumentStructureAnalysisResult.NotAnswered($"The AI named the slot \"{ModelAnswerNames.Quote(id)}\", which the outline does not have.");
 
             if (meanings.ContainsKey(id))
                 return DocumentStructureAnalysisResult.NotAnswered($"The AI named the slot {id} twice.");
 
             if (!ModelAnswerNames.TryRead<DocumentSlotRole>(slotAnswer.Role, out var role))
-                return DocumentStructureAnalysisResult.NotAnswered($"The AI gave the slot {id} the unknown role \"{Shorten(slotAnswer.Role)}\".");
+                return DocumentStructureAnalysisResult.NotAnswered($"The AI gave the slot {id} the unknown role \"{ModelAnswerNames.Quote(slotAnswer.Role)}\".");
 
             if (!ModelAnswerNames.TryRead<DocumentValueType>(slotAnswer.ValueType, out var valueType))
-                return DocumentStructureAnalysisResult.NotAnswered($"The AI gave the slot {id} the unknown kind of value \"{Shorten(slotAnswer.ValueType)}\".");
+                return DocumentStructureAnalysisResult.NotAnswered($"The AI gave the slot {id} the unknown kind of value \"{ModelAnswerNames.Quote(slotAnswer.ValueType)}\".");
 
             meanings[id] = new DocumentSlotMeaning { Id = id, Role = role, Meaning = Shorten(slotAnswer.Meaning), ValueType = ValueTypeOf(slot, valueType) };
         }
@@ -286,13 +286,13 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
             var firstId = regionAnswer.FirstBlock?.Trim() ?? string.Empty;
             var lastId = regionAnswer.LastBlock?.Trim() ?? string.Empty;
             if (!blockIndexes.TryGetValue(firstId, out var first) || !blockIndexes.TryGetValue(lastId, out var last))
-                return DocumentStructureAnalysisResult.NotAnswered($"The AI named a region from \"{Shorten(firstId)}\" to \"{Shorten(lastId)}\", which are no blocks of the outline.");
+                return DocumentStructureAnalysisResult.NotAnswered($"The AI named a region from \"{ModelAnswerNames.Quote(firstId)}\" to \"{ModelAnswerNames.Quote(lastId)}\", which are no blocks of the outline.");
 
             if (first > last)
                 return DocumentStructureAnalysisResult.NotAnswered($"The AI named a region from {firstId} back to {lastId}.");
 
             if (!ModelAnswerNames.TryRead<DocumentRegionKind>(regionAnswer.Kind, out var kind))
-                return DocumentStructureAnalysisResult.NotAnswered($"The AI gave the region from {firstId} to {lastId} the unknown kind \"{Shorten(regionAnswer.Kind)}\".");
+                return DocumentStructureAnalysisResult.NotAnswered($"The AI gave the region from {firstId} to {lastId} the unknown kind \"{ModelAnswerNames.Quote(regionAnswer.Kind)}\".");
 
             var columns = kind is DocumentRegionKind.ALIGNED_COLUMNS ? (regionAnswer.Columns ?? []).Select(Shorten).ToList() : [];
             var table = kind is DocumentRegionKind.ALIGNED_COLUMNS && first == last ? outline.Blocks[first].Table : null;
