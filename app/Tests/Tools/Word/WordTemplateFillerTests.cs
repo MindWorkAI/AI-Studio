@@ -631,6 +631,23 @@ public sealed class WordTemplateFillerTests
     }
 
     [Test]
+    public void AClearedTextBoxLosesItsSampleAlsoInItsOlderCopy()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(TextBox: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+
+        FillWith(document, UnfilledFieldsBehavior.CLEAR, [slot => slot.Sample == SAMPLE_NUMBER]);
+
+        var body = document.MainDocumentPart!.Document!.Body!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(body.Descendants<W.TextBoxContent>().Select(box => box.InnerText), Has.None.Contains(SAMPLE_NUMBER));
+            Assert.That(body.Descendants<AlternateContentFallback>().Select(copy => copy.InnerText), Has.None.Contains(SAMPLE_NUMBER), "Word before 2010 would still show the sample.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void TheMarkOfAnUnfilledSampleGoesBeforeThePropertiesOfNewerVersionsOfWord()
     {
         using var stream = Create(new TestWordFormTemplateOptions(Bookmarks: true));

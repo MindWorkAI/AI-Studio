@@ -234,7 +234,8 @@ internal static partial class WordTemplateFiller
     /// </summary>
     /// <remarks>
     /// Fields stay as they are when they are cleared, because Word updates them anyway. A check box, a list, and a
-    /// content control which shows its placeholder have no sample to clear.
+    /// content control which shows its placeholder have no sample to clear. A cleared text box loses its copy in the
+    /// older markup of shapes as well, which would still show the sample.
     /// </remarks>
     /// <returns>The change; null when nothing changes.</returns>
     private static Action? UnfilledEditOf(WordSlotHandle handle, UnfilledFieldsBehavior unfilledFields, FillContext context)
@@ -271,7 +272,15 @@ internal static partial class WordTemplateFiller
                 var between = start.ElementsAfter().TakeWhile(element => element != end).Where(element => !WordParagraphText.MarksRange(element)).ToList();
                 return () => between.ForEach(element => element.Remove());
 
-            case WordSlotKind.BOOKMARK or WordSlotKind.TABLE_CELL or WordSlotKind.TEXT_BOX when handle.Paragraphs.Count > 0:
+            case WordSlotKind.TEXT_BOX when handle.Paragraphs.Count > 0:
+                var olderCopy = OlderCopyOfTextBox(handle.Paragraphs[0]);
+                return () =>
+                {
+                    WordParagraphText.Replace(handle.Paragraphs, [string.Empty], null, keepsParagraphs: false);
+                    RemoveOlderCopy(olderCopy);
+                };
+
+            case WordSlotKind.BOOKMARK or WordSlotKind.TABLE_CELL when handle.Paragraphs.Count > 0:
                 return () => WordParagraphText.Replace(handle.Paragraphs, [string.Empty], null, keepsParagraphs: false);
 
             case WordSlotKind.FRAME or WordSlotKind.PARAGRAPH when handle.Paragraphs.Count > 0:
