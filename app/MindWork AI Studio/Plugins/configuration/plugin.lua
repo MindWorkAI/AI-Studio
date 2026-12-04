@@ -2139,7 +2139,7 @@ CONFIG["PROFILES"] = {}
 -- A path is absolute only on the systems which read it so. macOS and Linux read a path of
 -- Windows such as "S:\\Templates\\Letter.dotx" as one relative to this plugin, which does not
 -- hold such a file, and Windows takes a path such as "/Volumes/Templates/Letter.dotx", which
--- names no drive, for one outside of this plugin. Either way, AI Studio leaves the format
+-- names no drive, for one outside of this plugin. Either way, AI Studio leaves the document
 -- template out. When the computers of your organization run different systems, ship the
 -- template with this plugin, or give each system a configuration of its own.
 CONFIG["DOCUMENT_TEMPLATES"] = {}

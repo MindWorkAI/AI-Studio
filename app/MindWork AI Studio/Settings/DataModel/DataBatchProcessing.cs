@@ -82,7 +82,7 @@ public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessin
     /// (.docx, .dotx).
     /// </summary>
     /// <remarks>
-    /// Empty for no template, which lets Pandoc write the result files, and so is an ID which names no format
+    /// Empty for no template, which lets Pandoc write the result files, and so is an ID which names no document
     /// template of the format. It applies only while the result files are written in a format which takes
     /// templates, see FileExportFormatExtensions.DocumentTemplateFilter, and, like the other defaults, only while
     /// preselection is enabled. A configuration plugin names one of the document templates of the organization.

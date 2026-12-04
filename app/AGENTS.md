@@ -198,7 +198,7 @@ Word and PowerPoint templates are document templates (`Settings/DocumentTemplate
 app settings: the export menus of documents list the Word templates, the Slide Assistant the PowerPoint
 ones. Every export menu which offers the document formats, such as that of a chat answer or of a result of
 the BeyondFacts Lab, takes them from `DocumentFormatMenuItems`, so that each one lists the templates. Which templates of a kind a place offers, and how it shows them, comes from `DocumentTemplateExtensions`;
-a selection of them is `DocumentTemplateSelection`. A setting or an assistant keeps the ID of the chosen format
+a selection of them is `DocumentTemplateSelection`. A setting or an assistant keeps the ID of the chosen document
 template, never the path of its file, and finds the template with `FindServing`. A new kind of template joins
 `FileTypes.DOCUMENT_TEMPLATE` once something uses it.
 

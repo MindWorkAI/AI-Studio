@@ -21,7 +21,7 @@ namespace AIStudio.Tests.Tools.PluginSystem;
 /// </summary>
 /// <remarks>
 /// Compatibility shim, remove after 2027-05-31, see documentation/compatibility-shims/2026-11-slide-template-path.md.
-/// The plugins run for real from a plugin directory of their own, because only PluginConfiguration stores the format
+/// The plugins run for real from a plugin directory of their own, because only PluginConfiguration stores the document
 /// templates of a plugin and resolves their paths relative to that directory. The settings are reached through
 /// Program.SERVICE_PROVIDER, and the managed state of each setting is static, which is why this fixture does not run
 /// alongside others.
