@@ -129,6 +129,8 @@ internal static class TestWordFormTemplate
     public const string ROW_STYLE_ID = "Zeilentext";
     public const string ROW_STYLE = "Row text";
     public const string MORE_ROWS = "…";
+    public const string SUM_LABEL = "Moons in all";
+    public const string SUM_VALUE = "Sample sum";
 
     /// <summary>
     /// The number of rows of samples in the table of rows, besides the one which hints at further ones.
@@ -312,7 +314,7 @@ internal static class TestWordFormTemplate
                 Run(SAMPLE_TEXT)));
 
             if (options.RowsTable)
-                body.Append(RowsTable(options.RowsTableHeader), new W.Paragraph());
+                body.Append(RowsTable(options.RowsTableHeader, options.RowsTableSum), new W.Paragraph());
             else
             {
                 body.Append(Paragraph(null, Run(SAMPLE_ENTRY)));
@@ -470,9 +472,9 @@ internal static class TestWordFormTemplate
 
     /// <summary>
     /// A table without borders whose rows show samples of entries with notes beside them, and a row which hints at
-    /// further ones, optionally below a row which names its columns.
+    /// further ones, optionally below a row which names its columns and above a row with a sum.
     /// </summary>
-    private static W.Table RowsTable(bool withHeader)
+    private static W.Table RowsTable(bool withHeader, bool withSum)
     {
         var table = new W.Table(
             new W.TableProperties(
@@ -494,6 +496,9 @@ internal static class TestWordFormTemplate
             table.Append(SampleRow($"{SAMPLE_ENTRY} {number}", $"{SAMPLE_NOTE} {number}"));
 
         table.Append(SampleRow(MORE_ROWS, MORE_ROWS));
+        if (withSum)
+            table.Append(new W.TableRow(RowCell(SUM_LABEL, ENTRY_CELL_WIDTH), RowCell(SUM_VALUE, NOTE_CELL_WIDTH)));
+
         return table;
     }
 

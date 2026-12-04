@@ -16,4 +16,6 @@ public sealed record DocumentRegionAnswer
     public List<string>? Columns { get; set; }
 
     public int? HeaderRows { get; set; }
+
+    public int? FooterRows { get; set; }
 }

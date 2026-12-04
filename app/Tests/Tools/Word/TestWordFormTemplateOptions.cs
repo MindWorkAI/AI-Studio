@@ -25,6 +25,7 @@ namespace AIStudio.Tests.Tools.Word;
 /// text boxes in the header of the following pages above its columns. With NoteColumns, the table is wider than the
 /// first column of its section.</param>
 /// <param name="RowsTableHeader">Whether that table starts with a row which names its columns and which Word repeats on every page.</param>
+/// <param name="RowsTableSum">Whether that table ends with a row with a sum below the samples, which stays in every document.</param>
 /// <param name="FieldLabelRow">Whether the header of the following pages holds further labels besides those of the columns,
 /// as headers of minutes do: a line of small labels, several above the first column and one above the second, which ends
 /// nearer to the text than the labels of the columns, and a lone label below them above the second column.</param>
@@ -38,7 +39,7 @@ namespace AIStudio.Tests.Tools.Word;
 /// before the sample chapter, and at the end a list of figures and an index, each a field whose result Word generates.</param>
 /// <param name="EdgeBookmarks">Whether bookmarks around paragraphs only touch a paragraph at their edges: one ends at the
 /// start of the closing of a letter, as Word writes it, one starts behind a label, and one starts within a text.</param>
-internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false, bool RowsTable = false, bool RowsTableHeader = false, bool FieldLabelRow = false, bool Placeholders = false, bool ReportPages = false, bool EdgeBookmarks = false)
+internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false, bool RowsTable = false, bool RowsTableHeader = false, bool RowsTableSum = false, bool FieldLabelRow = false, bool Placeholders = false, bool ReportPages = false, bool EdgeBookmarks = false)
 {
     /// <summary>
     /// A template which holds everything at once, but sample entries as paragraphs rather than in a table.

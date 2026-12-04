@@ -491,6 +491,57 @@ public sealed class WordTemplateFillerRegionsTests
     }
 
     [Test]
+    public void ATableKeepsTheRowsAtItsEndBelowTheRowsOfTheContent()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true, RowsTableHeader: true, RowsTableSum: true));
+
+        var outcome = Fill(stream, CONTENT, map => TablePlanWithLastRows(TableIndexOf(map), 1, 1, ["Venus", "Hot"], ["Mars", "Red"]));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var rows = body.Elements<W.Table>().Single().Elements<W.TableRow>().ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(rows.Select(row => string.Join('|', row.Elements<W.TableCell>().Select(cell => cell.InnerText))), Is.EqualTo(new[] { $"{ENTRY_COLUMN_LABEL}|{NOTE_COLUMN_LABEL}", "Venus|Hot", "Mars|Red", $"{SUM_LABEL}|{SUM_VALUE}" }), "The rows of the content go between the row which names the columns and the row with the sum.");
+            Assert.That(body.InnerText, Does.Not.Contain(SAMPLE_ENTRY).And.Not.Contain(MORE_ROWS));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ATableWithoutRowsOfTheContentKeepsTheRowsAtItsEnd()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true, RowsTableSum: true));
+
+        var outcome = Fill(stream, CONTENT, map => TablePlanWithLastRows(TableIndexOf(map), 0, 1));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var rows = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single().Elements<W.TableRow>().ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(rows.Select(row => string.Join('|', row.Elements<W.TableCell>().Select(cell => cell.InnerText))), Is.EqualTo(new[] { $"{SUM_LABEL}|{SUM_VALUE}" }));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void RowsWhichStayAndLeaveNoPatternChangeNothing()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(RowsTable: true, RowsTableHeader: true, RowsTableSum: true));
+        var before = BodyOf(stream).OuterXml;
+
+        var outcome = Fill(stream, CONTENT, map => TablePlanWithLastRows(TableIndexOf(map), 1, 4, ["Venus", "Hot"]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.TEMPLATE_NOT_SUPPORTED));
+            Assert.That(BodyOf(stream).OuterXml, Is.EqualTo(before));
+        }
+    }
+
+    [Test]
     public void ACellOfATableTakesBlocksOfTheContentBesideANote()
     {
         const string MARKDOWN = "## Orbit\n\nMars is red.[^1]\n\n## Moons\n\nTwo of them.\n\n[^1]: Its dust holds iron oxide.";
@@ -960,6 +1011,15 @@ public sealed class WordTemplateFillerRegionsTests
     /// Plans a region which is a table and takes the rows below those which stay.
     /// </summary>
     private static WordFillPlan TablePlan(int block, int keptRows, params string[][] rows) => CellsPlan(block, block, keptRows, WrittenRows(rows));
+
+    /// <summary>
+    /// Plans a region which is a table and takes the rows between those which stay at its top and those which stay at its end.
+    /// </summary>
+    private static WordFillPlan TablePlanWithLastRows(int block, int keptRows, int keptLastRows, params string[][] rows) => new(
+        new Dictionary<string, WordSlotFill>(),
+        new Dictionary<string, WordRegionFill> { ["R1"] = new(block, block, [], WrittenRows(rows), keptRows, keptLastRows) },
+        [],
+        []);
 
     /// <summary>
     /// Plans a region of aligned columns whose cells take blocks of the content as well as Markdown of the AI task.

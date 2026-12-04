@@ -228,6 +228,7 @@ public sealed class WordTemplateOutlineReaderTests
             Assert.That(table.Rows, Is.EqualTo(rows));
             Assert.That(table.RowCount, Is.EqualTo(SAMPLE_ROWS + 2));
             Assert.That(table.HeaderRows, Is.EqualTo(1));
+            Assert.That(table.LastRows, Is.Null, "The rows list every row of a short table.");
             Assert.That(table.UniformRows, Has.Count.EqualTo(SAMPLE_ROWS + 2).And.All.True);
             Assert.That(outline.Sections[1].ColumnLabels, Is.Null, "The section runs in one column.");
             Assert.That(outline.Blocks.Where(candidate => candidate.Kind is not WordBlockKind.TABLE).Select(candidate => candidate.Table), Has.All.Null);
@@ -243,6 +244,28 @@ public sealed class WordTemplateOutlineReaderTests
             Assert.That(json, Does.Contain("\"rows\":[[").And.Contain("\"row_count\":3"));
             Assert.That(json, Does.Not.Contain("uniform"));
             Assert.That(json, Does.Not.Contain("header_rows"), "A table without a header row of Word leaves the count out.");
+            Assert.That(json, Does.Not.Contain("last_rows"), "A short table shows every row in its rows.");
+        }
+    }
+
+    [Test]
+    public void ALongTableShowsItsLastRowsAsWell()
+    {
+        var outline = ReadChanged(new TestWordFormTemplateOptions(RowsTable: true, RowsTableSum: true), document =>
+        {
+            var changedTable = document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single();
+            var sample = changedTable.Elements<W.TableRow>().First();
+            for (var number = 0; number < 4; number++)
+                sample.InsertAfterSelf(sample.CloneNode(true));
+        }).Outline;
+
+        var table = outline.Blocks.Single(candidate => candidate.Kind is WordBlockKind.TABLE).Table!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table.RowCount, Is.EqualTo(SAMPLE_ROWS + 4 + 2));
+            Assert.That(table.Rows, Has.Count.EqualTo(6));
+            Assert.That(table.LastRows, Is.EqualTo(new[] { new[] { MORE_ROWS, MORE_ROWS }, new[] { SUM_LABEL, SUM_VALUE } }), "The last rows start right below the rows the outline lists, so that a model sees each row once.");
+            Assert.That(WordTemplateOutlineJson.Write(outline), Does.Contain($"\"last_rows\":[[\"{MORE_ROWS}\",\"{MORE_ROWS}\"],[\"{SUM_LABEL}\",\"{SUM_VALUE}\"]]"));
         }
     }
 
@@ -309,6 +332,8 @@ public sealed class WordTemplateOutlineReaderTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(table.Rows, Has.Count.EqualTo(6), "The outline shows the first rows only.");
+            Assert.That(table.LastRows, Has.Count.EqualTo(3), "The outline shows the last three rows as well, which may stay below the entries.");
+            Assert.That(table.LastRows![^2], Has.Count.EqualTo(1), "A row whose cell spans two columns shows one text.");
             Assert.That(table.RowCount, Is.EqualTo(SAMPLE_ROWS + 1 + 5 + 2));
             Assert.That(table.UniformRows.Take(SAMPLE_ROWS + 1 + 5), Has.All.True);
             Assert.That(table.UniformRows[^2], Is.False, "A cell across two columns makes a row no pattern.");

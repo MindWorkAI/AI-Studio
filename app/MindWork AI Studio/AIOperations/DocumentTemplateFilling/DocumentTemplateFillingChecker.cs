@@ -583,7 +583,7 @@ internal static class DocumentTemplateFillingChecker
             rows.Add(row);
         }
 
-        return new WordRegionFill(first, last, [], rows, region.HeaderRows);
+        return new WordRegionFill(first, last, [], rows, region.HeaderRows, region.FooterRows);
     }
 
     /// <summary>

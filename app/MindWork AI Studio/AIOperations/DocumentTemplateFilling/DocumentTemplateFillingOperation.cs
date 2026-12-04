@@ -59,7 +59,8 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
           many lines it has ("lines"). When "has_fixed_lines" is true, it takes no more lines than that.
         - "regions": the parts of the body which take the content. Each has an "id", its "kind", what it holds
           ("meaning"), and for aligned columns what each column holds ("columns"), the labels above the columns
-          ("labels"), and the rows with which the template shows how to fill them ("sample_rows").
+          ("labels"), the rows with which the template shows how to fill them ("sample_rows"), and the rows which
+          stay below the entries ("footer_rows"), e.g., a row with a sum.
         - "collections": rows of a table which repeat for each entry, e.g., for each agenda item of minutes. Each has an
           "id" and the "fields" of an entry, which are described like slots.
 
@@ -83,7 +84,7 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
           Each cell holds everything of its entry which its column takes, as "columns", "labels", and "sample_rows"
           show. Often one column takes nearly all of the content, e.g., what a meeting discussed, while another takes
           only short additions to it, such as notes or tasks. Such a column gets nothing else, and its cell stays
-          empty when its entry has no addition.
+          empty when its entry has no addition. The "footer_rows" stay as they are, so write no row for them.
         - "collections": every collection, with its "entries" in the order of the content, one for each entry, e.g.,
           each agenda item. An entry has "values" for its fields, as the slots have them, e.g., "agendaItem.title" with a
           value and "agendaItem.content" with blocks. Leave a field out when the entry has nothing for it, e.g., no
@@ -397,10 +398,14 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
         var first = outline.Blocks.FirstOrDefault(block => block.Id == region.FirstBlock);
         if (region.FirstBlock == region.LastBlock && first?.Table is { } table)
         {
-            // Without labels above the table, its last row which stays names the columns, if any:
+            // Without labels above the table, its last row which stays at the top names the columns, if any:
             var keptRows = Math.Min(region.HeaderRows, table.Rows.Count);
             prompt.Labels = table.ColumnLabels ?? (keptRows > 0 ? table.Rows[keptRows - 1] : null);
-            prompt.SampleRows = table.Rows.Count > keptRows ? [..table.Rows.Skip(keptRows)] : null;
+
+            // The rows which stay at the end are no samples, even when the outline lists them among the first rows:
+            var samplesEnd = Math.Min(table.Rows.Count, table.RowCount - region.FooterRows);
+            prompt.SampleRows = samplesEnd > keptRows ? [..table.Rows.Skip(keptRows).Take(samplesEnd - keptRows)] : null;
+            prompt.FooterRows = region.FooterRows > 0 ? [..table.Rows.Concat(table.LastRows ?? []).TakeLast(region.FooterRows)] : null;
             return prompt;
         }
 

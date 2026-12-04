@@ -71,6 +71,72 @@ public sealed class DocumentStructureAnalysisAnswerTests
         Sections = [new() { Number = 1, FirstBlock = "B1", LastBlock = "B3", ColumnWidths = [9000] }],
     };
 
+    /// <summary>
+    /// A made-up outline with a long table of items: a row which names the columns, sample rows, and three rows of
+    /// sums at its end. The outline lists the first six rows and the last three, and leaves out three rows between them.
+    /// </summary>
+    private static readonly WordTemplateOutline LONG_TABLE_OUTLINE = new()
+    {
+        Language = "en-US",
+        Blocks =
+        [
+            new()
+            {
+                Id = "B1",
+                Kind = WordBlockKind.TABLE,
+                Section = 1,
+                Table = new()
+                {
+                    ColumnWidths = [6000, 3000],
+                    Rows = [["Item", "Amount"], ["Sample item 1", "1"], ["Sample item 2", "2"], ["Sample item 3", "3"], ["Sample item 4", "4"], ["Sample item 5", "5"]],
+                    LastRows = [["Net", "Sample net"], ["Tax", "Sample tax"], ["Gross", "Sample gross"]],
+                    RowCount = 12,
+                    UniformRows = [..Enumerable.Repeat(true, 12)],
+                },
+            },
+        ],
+        Sections = [new() { Number = 1, FirstBlock = "B1", LastBlock = "B1", ColumnWidths = [9000] }],
+    };
+
+    [Test]
+    public void ATableKeepsTheRowsAtItsEndWhichTheAINames()
+    {
+        var result = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [], "regions": [{"first_block": "B1", "last_block": "B1", "kind": "ALIGNED_COLUMNS", "meaning": "items", "columns": ["item", "amount"], "header_rows": 1, "footer_rows": 3}]}""", LONG_TABLE_OUTLINE);
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Structure!.Regions[0].HeaderRows, Is.EqualTo(1));
+            Assert.That(result.Structure.Regions[0].FooterRows, Is.EqualTo(3));
+        }
+    }
+
+    [Test]
+    public void WithoutFooterRowsATableKeepsNoRowAtItsEnd()
+    {
+        var result = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [], "regions": [{"first_block": "B1", "last_block": "B1", "kind": "ALIGNED_COLUMNS", "meaning": "items", "columns": ["item", "amount"], "header_rows": 1}]}""", LONG_TABLE_OUTLINE);
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        Assert.That(result.Structure!.Regions[0].FooterRows, Is.Zero);
+    }
+
+    [Test]
+    public void ATableKeepsNoRowAtItsEndWhichTheOutlineLeftOut()
+    {
+        var result = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [], "regions": [{"first_block": "B1", "last_block": "B1", "kind": "ALIGNED_COLUMNS", "meaning": "items", "columns": ["item", "amount"], "header_rows": 1, "footer_rows": 4}]}""", LONG_TABLE_OUTLINE);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.False, "A model which keeps a row it never saw guesses.");
+            Assert.That(result.Reason, Does.Contain("more than the 3"));
+        }
+    }
+
+    [Test]
+    public void OnlyATableAsAlignedColumnsKeepsRowsAtItsEnd()
+    {
+        var result = DocumentStructureAnalysisOperation.ReadAnswer("""{"slots": [], "regions": [{"first_block": "B6", "last_block": "B8", "kind": "ALIGNED_COLUMNS", "meaning": "items", "columns": ["item", "note"], "footer_rows": 1}, {"first_block": "B3", "last_block": "B3", "kind": "FLOW", "meaning": "text", "footer_rows": 1}]}""", OUTLINE);
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        Assert.That(result.Structure!.Regions.Select(region => region.FooterRows), Is.EqualTo(new[] { 0, 0 }));
+    }
+
     [Test]
     public void ATableTakesTheEntriesRowByRow()
     {
@@ -117,6 +183,8 @@ public sealed class DocumentStructureAnalysisAnswerTests
     [TestCase("""{"slots": [], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"], "header_rows": -1}]}""", TestName = "A table which keeps a negative number of rows")]
     [TestCase("""{"slots": [], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"], "header_rows": 5}]}""", TestName = "A table which keeps all of its rows")]
     [TestCase("""{"slots": [], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"], "header_rows": 3}]}""", TestName = "A table whose pattern row merges cells")]
+    [TestCase("""{"slots": [], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"], "footer_rows": -1}]}""", TestName = "A table which keeps a negative number of rows at its end")]
+    [TestCase("""{"slots": [], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"], "header_rows": 1, "footer_rows": 4}]}""", TestName = "A table which keeps all of its rows at its top and its end")]
     [TestCase("""{"slots": [{"id": "S4", "role": "VALUE", "meaning": "status", "value_type": "CHOICE"}], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"]}]}""", TestName = "A table which holds another place with a value")]
     [TestCase("""{"slots": [{"id": "S2", "role": "VALUE", "meaning": "note", "value_type": "TEXT"}], "regions": [{"first_block": "B2", "last_block": "B2", "kind": "FLOW", "meaning": "x"}]}""", TestName = "A table as flow over a cell with a value")]
     [TestCase("""{"slots": [], "regions": [{"first_block": "B1", "last_block": "B2", "kind": "ALIGNED_COLUMNS", "meaning": "x", "columns": ["a", "b"]}]}""", TestName = "A table with a paragraph as aligned columns")]

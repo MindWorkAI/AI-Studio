@@ -145,6 +145,61 @@ public sealed class DocumentTemplateFillingAnswerTests
             Assert.That(table.Rows!.Select(row => row.Select(cell => cell.Markdown)), Is.EqualTo(new[] { new[] { "Kickoff", "next week" }, new[] { "Review", "in May" } }));
             Assert.That(table.KeptRows, Is.EqualTo(1), "The row which names the columns stays.");
             Assert.That(result.Plan.Regions[COLUMNS].KeptRows, Is.Zero, "The columns of a section keep no rows.");
+            Assert.That(table.KeptLastRows, Is.Zero, "Without rows to keep at its end, the table keeps none there.");
+        }
+    }
+
+    [Test]
+    public void ATableKeepsTheRowsAtItsEndWhichTheAnalysisNamed()
+    {
+        var answer = FittingAnswer();
+        answer.Regions!.Add(new() { Region = SHARED_COLUMNS, Rows = [[Text("Kickoff"), Text("next week")]] });
+
+        var result = DocumentTemplateFillingChecker.Check(answer, RequestWithTableAndSum());
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Plan!.Regions[SHARED_COLUMNS].KeptRows, Is.EqualTo(1));
+            Assert.That(result.Plan.Regions[SHARED_COLUMNS].KeptLastRows, Is.EqualTo(1), "The row with the sum stays below the entries.");
+        }
+    }
+
+    [Test]
+    public void ThePromptShowsTheRowsAtTheEndOfATableApartFromItsSamples()
+    {
+        var prompt = DocumentTemplateFillingOperation.PromptOf(RequestWithTableAndSum());
+        var regions = prompt.Regions.ToDictionary(region => region.Id);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(regions[SHARED_COLUMNS].SampleRows, Is.EqualTo(new[] { new[] { "Sample item", "Sample note" }, new[] { "…", "…" } }), "The row which stays at the end is no sample.");
+            Assert.That(regions[SHARED_COLUMNS].FooterRows, Is.EqualTo(new[] { new[] { "Sum", "Sample sum" } }));
+            Assert.That(regions[COLUMNS].FooterRows, Is.Null, "The columns of a section keep no rows.");
+            Assert.That(JsonSerializer.Serialize(prompt, DocumentTemplateFillingOperation.PROMPT_OPTIONS), Does.Contain("\"footer_rows\":[[\"Sum\",\"Sample sum\"]]"));
+        }
+    }
+
+    [Test]
+    public void ThePromptOfALongTableTakesTheRowsAtItsEndFromItsLastRows()
+    {
+        var request = RequestWithTable();
+        request.Outline.Blocks.Single(candidate => candidate.Id == "B7").Table = new WordOutlineTable
+        {
+            ColumnWidths = [3000, 1500],
+            Rows = [["Item", "Note"], ["Sample item 1", "1"], ["Sample item 2", "2"], ["Sample item 3", "3"], ["Sample item 4", "4"], ["Sample item 5", "5"]],
+            LastRows = [["Net", "Sample net"], ["Tax", "Sample tax"], ["Gross", "Sample gross"]],
+            RowCount = 12,
+            HeaderRows = 1,
+            UniformRows = [..Enumerable.Repeat(true, 12)],
+        };
+
+        request.Structure.Regions.Single(candidate => candidate.Id == SHARED_COLUMNS).FooterRows = 2;
+
+        var region = DocumentTemplateFillingOperation.PromptOf(request).Regions.Single(candidate => candidate.Id == SHARED_COLUMNS);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(region.SampleRows, Has.Count.EqualTo(5), "Every listed row below the row which stays is a sample, since the rows at the end follow later.");
+            Assert.That(region.FooterRows, Is.EqualTo(new[] { new[] { "Tax", "Sample tax" }, new[] { "Gross", "Sample gross" } }));
         }
     }
 
@@ -640,6 +695,20 @@ public sealed class DocumentTemplateFillingAnswerTests
         var region = request.Structure.Regions.Single(candidate => candidate.Id == SHARED_COLUMNS);
         region.LastBlock = "B7";
         region.HeaderRows = 1;
+        return request;
+    }
+
+    /// <summary>
+    /// The request with the table of RequestWithTable, but the table ends with a row with a sum, which stays.
+    /// </summary>
+    private static DocumentTemplateFillingRequest RequestWithTableAndSum()
+    {
+        var request = RequestWithTable();
+        var table = request.Outline.Blocks.Single(candidate => candidate.Id == "B7").Table!;
+        table.Rows.Add(["Sum", "Sample sum"]);
+        table.RowCount = 4;
+        table.UniformRows.Add(true);
+        request.Structure.Regions.Single(candidate => candidate.Id == SHARED_COLUMNS).FooterRows = 1;
         return request;
     }
 

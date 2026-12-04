@@ -313,16 +313,23 @@ internal sealed partial class WordTemplateOutlineReader
         var widths = WordTableRows.ColumnWidthsOf(table);
         var rows = table.Elements<W.TableRow>().ToList();
         var columns = ColumnsOfTable(table, area, widths);
+        var lastRows = rows.Skip(Math.Max(MAX_TABLE_ROWS, rows.Count - MAX_TABLE_LAST_ROWS)).Select(CellTextsOf).ToList();
         return new WordOutlineTable
         {
             ColumnWidths = widths,
             ColumnLabels = columns.Count > 1 ? this.ColumnLabelsOf(section, area, columns) : null,
-            Rows = rows.Take(MAX_TABLE_ROWS).Select(row => WordTableRows.CellsOf(row).Select(cell => WordOutlineText.Shorten(WordOutlineText.Of(cell), MAX_TABLE_CELL_LENGTH) ?? string.Empty).ToList()).ToList(),
+            Rows = rows.Take(MAX_TABLE_ROWS).Select(CellTextsOf).ToList(),
+            LastRows = lastRows.Count > 0 ? lastRows : null,
             RowCount = rows.Count,
             HeaderRows = rows.TakeWhile(IsHeaderRow).Count(),
             UniformRows = rows.Select(row => WordTableRows.IsUniform(row, widths.Count)).ToList(),
         };
     }
+
+    /// <summary>
+    /// Returns the texts of the cells of a row as the outline shows them, from left to right.
+    /// </summary>
+    private static List<string> CellTextsOf(W.TableRow row) => WordTableRows.CellsOf(row).Select(cell => WordOutlineText.Shorten(WordOutlineText.Of(cell), MAX_TABLE_CELL_LENGTH) ?? string.Empty).ToList();
 
     /// <summary>
     /// Returns where the columns of a table lie on the page: from the left edge of the text, moved by the indentation

@@ -390,10 +390,11 @@ Rules which are easy to break:
   lets a model fill aligned columns only when they make up their section, so that no other text changes its columns.
 - **A table with sample rows takes the content row by row.** Aligned columns may also be a single table whose rows
   show samples of entries side by side, maybe with a row of "…". The analysis names how many rows at its top stay,
-  e.g., a row which names the columns, and accepts the table only when the row below them has a cell for each column
-  of the grid, none of them merged (`WordTableRows.IsUniform`): it is the pattern. `WordTableRows` writes a copy of
-  the table with the rows which stay and a copy of the pattern row for each row of the content, with the properties
-  of the row and its cells; every other row goes. The text of a cell takes the style of the first paragraph of its
+  e.g., a row which names the columns, and how many at its end, e.g., a row with a sum, which the outline shows for
+  a longer table as well (`WordOutlineTable.LastRows`); it accepts the table only when the row below those at the top
+  has a cell for each column of the grid, none of them merged (`WordTableRows.IsUniform`): it is the pattern.
+  `WordTableRows` writes a copy of the table with the rows which stay and, between them, a copy of the pattern row for
+  each row of the content, with the properties of the row and its cells; every other row goes. The text of a cell takes the style of the first paragraph of its
   pattern cell, and a row of an exact height grows with its text instead. Unlike the table of the columns of a
   section, this one keeps all of its own formatting. The cells of such a table are no slots of their own. When the
   table is wider than the widest column of its section, the section switches to a single column, as the columns

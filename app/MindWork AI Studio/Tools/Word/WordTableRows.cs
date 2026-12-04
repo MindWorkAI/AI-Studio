@@ -10,9 +10,10 @@ namespace AIStudio.Tools.Word;
 /// <remarks>
 /// Some templates hold a table whose rows take entries side by side, e.g., entries with notes beside them, and show a
 /// few rows of samples, maybe with a row which hints at more with "…". The rows at the top of the table which the
-/// analysis keeps stay as they are, e.g., a row which names the columns. The row below them is the pattern: each row of
-/// the content becomes a copy of it, with the properties of the row and of its cells, and the text of each cell takes
-/// the style of the sample in that cell. Every other row goes. Unlike the columns of a section, see WordAlignedColumns,
+/// analysis keeps stay as they are, e.g., a row which names the columns, and so do the rows at its end which the analysis
+/// keeps, e.g., a row with a sum. The row below those at the top is the pattern: each row of the content becomes a copy
+/// of it, with the properties of the row and of its cells, and the text of each cell takes the style of the sample in
+/// that cell. The copies go between the rows which stay, and every other row goes. Unlike the columns of a section, see WordAlignedColumns,
 /// the table keeps everything of its own formatting, its borders and widths above all.
 /// </remarks>
 internal static class WordTableRows
@@ -47,15 +48,16 @@ internal static class WordTableRows
     public static List<int> ColumnWidthsOf(W.Table table) => table.GetFirstChild<W.TableGrid>()?.Elements<W.GridColumn>().Select(column => WordNumbers.Read(column.Width?.Value) ?? 0).ToList() ?? [];
 
     /// <summary>
-    /// Returns the row of a table which each row of the content copies: the one right below the rows which stay.
+    /// Returns the row of a table which each row of the content copies: the one right below the rows which stay at the top.
     /// </summary>
     /// <param name="table">The table.</param>
     /// <param name="keptRows">How many rows at the top of the table stay as they are.</param>
+    /// <param name="keptLastRows">How many rows at the end of the table stay as they are; none of them is the pattern.</param>
     /// <returns>The row; null when there is none, or when it merges or leaves out cells.</returns>
-    public static W.TableRow? PatternOf(W.Table table, int keptRows)
+    public static W.TableRow? PatternOf(W.Table table, int keptRows, int keptLastRows)
     {
         var rows = table.Elements<W.TableRow>().ToList();
-        return keptRows >= 0 && keptRows < rows.Count && IsUniform(rows[keptRows], ColumnWidthsOf(table).Count) ? rows[keptRows] : null;
+        return keptRows >= 0 && keptLastRows >= 0 && keptRows < rows.Count - keptLastRows && IsUniform(rows[keptRows], ColumnWidthsOf(table).Count) ? rows[keptRows] : null;
     }
 
     /// <summary>
@@ -80,7 +82,7 @@ internal static class WordTableRows
 
     /// <summary>
     /// Builds the table with the rows of the content: a copy of the table with the rows which stay, and a copy of the
-    /// pattern row for each row of the content.
+    /// pattern row for each row of the content, between the rows which stay at the top and those which stay at the end.
     /// </summary>
     /// <remarks>
     /// The copy leaves out the marks of ranges, such as bookmarks: WordRegions.Replace keeps those of the table around
@@ -89,23 +91,33 @@ internal static class WordTableRows
     /// </remarks>
     /// <param name="table">The table of the template.</param>
     /// <param name="keptRows">How many rows at its top stay as they are; the row below them is the pattern, see PatternOf.</param>
+    /// <param name="keptLastRows">How many rows at its end stay as they are, below the rows of the content, e.g., a row with a sum.</param>
     /// <param name="rows">The content of each cell of each row, every row with a cell for each column; each content ends with a paragraph.</param>
     /// <returns>The table; null when neither a row stays nor the content has one.</returns>
-    public static W.Table? TableOf(W.Table table, int keptRows, IReadOnlyList<IReadOnlyList<List<OpenXmlElement>>> rows)
+    public static W.Table? TableOf(W.Table table, int keptRows, int keptLastRows, IReadOnlyList<IReadOnlyList<List<OpenXmlElement>>> rows)
     {
-        if (PatternOf(table, keptRows) is not { } pattern)
+        if (PatternOf(table, keptRows, keptLastRows) is not { } pattern)
             throw new ArgumentException("The table has no row which the rows of the content can copy.", nameof(table));
 
-        if (keptRows is 0 && rows.Count is 0)
+        if (keptRows is 0 && keptLastRows is 0 && rows.Count is 0)
             return null;
 
         var copy = (W.Table)table.CloneNode(true);
-        var kept = copy.Elements<W.TableRow>().Take(keptRows).ToHashSet();
+        var copiedRows = copy.Elements<W.TableRow>().ToList();
+        var kept = copiedRows.Take(keptRows).ToHashSet();
+        var keptAtTheEnd = copiedRows.TakeLast(keptLastRows).ToList();
+        kept.UnionWith(keptAtTheEnd);
         foreach (var child in copy.ChildElements.Where(child => child is not (W.TableProperties or W.TableGrid) && !kept.Contains(child)).ToList())
             child.Remove();
 
         foreach (var cells in rows)
-            copy.Append(RowOf(pattern, cells));
+        {
+            var row = RowOf(pattern, cells);
+            if (keptAtTheEnd.Count > 0)
+                keptAtTheEnd[0].InsertBeforeSelf(row);
+            else
+                copy.Append(row);
+        }
 
         foreach (var mark in copy.Descendants().Where(WordParagraphText.MarksRange).ToList())
             mark.Remove();

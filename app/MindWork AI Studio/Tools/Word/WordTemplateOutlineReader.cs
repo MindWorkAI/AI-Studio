@@ -74,6 +74,12 @@ internal sealed partial class WordTemplateOutlineReader
     private const int MAX_TABLE_ROWS = 6;
 
     /// <summary>
+    /// How many rows at the end of a longer table the outline shows besides: enough for the rows which stay below the
+    /// entries, e.g., the net sum, the tax, and the gross sum of an invoice.
+    /// </summary>
+    private const int MAX_TABLE_LAST_ROWS = 3;
+
+    /// <summary>
     /// How much of the text of a cell the outline shows at most: enough for a sample of a sentence or two, from which
     /// a model tells what a column takes.
     /// </summary>

@@ -48,9 +48,9 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
           preview continues a run of blocks of the same style. A block "is_generated" when it belongs to a list which
           Word generates from the document, e.g., a table of contents, a list of figures, or an index. A table shows
           its "table" instead of a preview: the widths of its columns, the
-          labels above them, its first "rows" as the texts of their cells, how many rows it has ("row_count"), and how
-          many rows at its top Word repeats on every page ("header_rows"). A block may name the "placeholders" it
-          holds, see below.
+          labels above them, its first "rows" as the texts of their cells, its "last_rows" when it has more rows than
+          that, how many rows it has ("row_count"), and how many rows at its top Word repeats on every page
+          ("header_rows"). A block may name the "placeholders" it holds, see below.
         - "sections": the sections of the body with their first and last block, the widths of their columns, and
           the labels above the columns.
 
@@ -78,8 +78,10 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
         A single table whose rows take entries side by side is ALIGNED_COLUMNS as well, e.g., a table of items with
         notes beside them: its rows only show samples or are empty, and a row with "…" hints at more of them. Its
         region runs from the block of the table to the same block. Then "columns" says what each column of the table
-        holds, one entry per column, and "header_rows" how many rows at its top stay as they are, e.g., a row which
-        names the columns. The cells of such a table belong to its region and are no slots of their own. A table of
+        holds, one entry per column, "header_rows" how many rows at its top stay as they are, e.g., a row which names
+        the columns, and "footer_rows" how many rows at its end stay as they are, below the entries, e.g., a row with a
+        sum; a row with "…" is a sample and does not stay. The cells of such a table belong to its region and are no
+        slots of their own. A table of
         labels with a place beside each, e.g., the properties of a document, stays a table of slots and takes no region.
 
         For aligned columns of either kind, "columns" also says whether a column takes the text of an entry or only
@@ -132,7 +134,8 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
                   "kind": { "enum": ["FLOW", "ALIGNED_COLUMNS"] },
                   "meaning": { "type": "string" },
                   "columns": { "type": "array", "items": { "type": "string" } },
-                  "header_rows": { "type": "integer", "minimum": 0 }
+                  "header_rows": { "type": "integer", "minimum": 0 },
+                  "footer_rows": { "type": "integer", "minimum": 0 }
                 },
                 "required": ["first_block", "last_block", "kind", "meaning"]
               }
@@ -294,10 +297,12 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
             var columns = kind is DocumentRegionKind.ALIGNED_COLUMNS ? (regionAnswer.Columns ?? []).Select(Shorten).ToList() : [];
             var table = kind is DocumentRegionKind.ALIGNED_COLUMNS && first == last ? outline.Blocks[first].Table : null;
             var headerRows = 0;
+            var footerRows = 0;
             if (table is not null)
             {
                 headerRows = regionAnswer.HeaderRows ?? table.HeaderRows;
-                if (RowIssueOf(table, columns.Count, headerRows) is { } rowIssue)
+                footerRows = regionAnswer.FooterRows ?? 0;
+                if (RowIssueOf(table, columns.Count, headerRows, footerRows) is { } rowIssue)
                     return DocumentStructureAnalysisResult.NotAnswered($"The AI named the table {firstId} as rows of entries, but {rowIssue}.");
 
                 // The cells of the table belong to its region, whatever the model said about them:
@@ -319,7 +324,7 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
             if (generatedBlock is not null)
                 return DocumentStructureAnalysisResult.NotAnswered($"The AI named a region from {firstId} to {lastId}, which holds the block {generatedBlock.Id} of a list which Word generates, e.g., a table of contents.");
 
-            regions.Add(new IndexedRegion(first, last, new DocumentRegion { FirstBlock = firstId, LastBlock = lastId, Kind = kind, Meaning = Shorten(regionAnswer.Meaning), Columns = columns, HeaderRows = headerRows }));
+            regions.Add(new IndexedRegion(first, last, new DocumentRegion { FirstBlock = firstId, LastBlock = lastId, Kind = kind, Meaning = Shorten(regionAnswer.Meaning), Columns = columns, HeaderRows = headerRows, FooterRows = footerRows }));
         }
 
         regions.Sort((left, right) => left.First.CompareTo(right.First));
@@ -382,14 +387,15 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
 
     /// <summary>
     /// Returns why a table cannot take the content row by row: the model named another number of columns than its
-    /// grid has, it keeps fewer rows at the top than Word repeats on every page, it leaves no row as the pattern of the
-    /// entries, or that row merges cells.
+    /// grid has, it keeps fewer rows at the top than Word repeats on every page, it keeps rows at the end which the
+    /// outline does not show, it leaves no row as the pattern of the entries, or that row merges cells.
     /// </summary>
     /// <param name="table">The table in the outline.</param>
     /// <param name="namedColumns">How many columns the model named.</param>
     /// <param name="headerRows">How many rows at the top of the table stay as they are.</param>
+    /// <param name="footerRows">How many rows at the end of the table stay as they are.</param>
     /// <returns>The issue; null when the table fits.</returns>
-    private static string? RowIssueOf(WordOutlineTable table, int namedColumns, int headerRows)
+    private static string? RowIssueOf(WordOutlineTable table, int namedColumns, int headerRows, int footerRows)
     {
         var gridColumns = table.ColumnWidths.Count;
         if (gridColumns is 0)
@@ -404,8 +410,17 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
         if (headerRows < table.HeaderRows)
             return $"kept {headerRows} rows at its top, fewer than the {table.HeaderRows} which Word repeats on every page";
 
-        if (headerRows >= table.RowCount)
-            return $"kept {headerRows} rows at its top, which leaves none of its {table.RowCount} rows for the entries";
+        if (footerRows < 0)
+            return $"named {footerRows} rows to keep at its end";
+
+        // A model which keeps a row at the end which it never saw guesses. The outline shows the whole table, or else its
+        // first rows and its last ones, with rows between them left out:
+        var shownAtTheEnd = table.LastRows is not { } lastRows || table.RowCount - lastRows.Count <= table.Rows.Count ? table.RowCount : lastRows.Count;
+        if (footerRows > shownAtTheEnd)
+            return $"kept {footerRows} rows at its end, more than the {shownAtTheEnd} which the outline shows there";
+
+        if (headerRows + footerRows >= table.RowCount)
+            return $"kept {headerRows} rows at its top and {footerRows} at its end, which leaves none of its {table.RowCount} rows for the entries";
 
         return headerRows < table.UniformRows.Count && table.UniformRows[headerRows] ? null : $"its row {headerRows + 1}, the pattern of the entries, merges or leaves out cells";
     }

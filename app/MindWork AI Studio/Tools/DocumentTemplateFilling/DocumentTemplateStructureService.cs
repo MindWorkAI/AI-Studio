@@ -196,7 +196,7 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
                 continue;
 
             AddAll(table.ColumnLabels);
-            foreach (var row in table.Rows)
+            foreach (var row in table.Rows.Concat(table.LastRows ?? []))
                 AddAll(row);
         }
 

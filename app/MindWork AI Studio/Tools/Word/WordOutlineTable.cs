@@ -8,7 +8,8 @@ namespace AIStudio.Tools.Word;
 /// <remarks>
 /// They tell a model how a table takes the content: cell by cell as places next to their labels, e.g., a table of the
 /// properties of a document, or row by row, e.g., a table of entries with notes beside them, whose rows only show
-/// samples. The outline lists only the first rows of a table, since they tell that as well as all of them.
+/// samples. The outline lists only the first rows of a table, since they tell that as well as all of them, and the last
+/// rows of a longer one, which may stay below the entries, e.g., a sum.
 /// </remarks>
 public sealed record WordOutlineTable
 {
@@ -27,6 +28,13 @@ public sealed record WordOutlineTable
     /// The first rows of the table, each as the texts of its cells, from left to right; an empty text for an empty cell.
     /// </summary>
     public List<List<string>> Rows { get; set; } = [];
+
+    /// <summary>
+    /// The last rows of the table which Rows does not list, as the texts of their cells, e.g., a row with a sum below
+    /// the samples of entries; null when Rows lists every row.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<List<string>>? LastRows { get; set; }
 
     /// <summary>
     /// How many rows the table has.

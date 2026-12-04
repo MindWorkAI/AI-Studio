@@ -38,6 +38,23 @@ public sealed class DocumentTemplateStructureServiceTests
         }
     }
 
+    [Test]
+    public void TheFilterReachesTheLastRowsOfALongTable()
+    {
+        const string SUM = "Sample net";
+        var outline = Read(new TestWordFormTemplateOptions(RowsTable: true));
+        var table = outline.Blocks.Single(block => block.Kind is WordBlockKind.TABLE).Table!;
+        table.LastRows = [["Net", SUM]];
+
+        var texts = DocumentTemplateStructureService.TextsOf(outline).ToList();
+        Assert.That(texts.Select(text => text.Text), Does.Contain(SUM), "The rows at the end of a table pass the filter as well.");
+
+        foreach (var text in texts)
+            text.Write("filtered");
+
+        Assert.That(table.LastRows.SelectMany(row => row), Has.All.EqualTo("filtered"));
+    }
+
     private static WordTemplateOutline Read(TestWordFormTemplateOptions options)
     {
         using var stream = Create(options);

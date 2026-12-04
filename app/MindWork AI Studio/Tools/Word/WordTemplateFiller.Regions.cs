@@ -151,12 +151,12 @@ internal static partial class WordTemplateFiller
             // its columns, as the columns of a section would cut it off:
             if (blocks is [W.Table table])
             {
-                if (SectionOf(table, body) is not { } tableSection || WordTableRows.PatternOf(table, region.KeptRows) is null || region.Rows.Any(row => row.Count != WordTableRows.ColumnWidthsOf(table).Count))
+                if (SectionOf(table, body) is not { } tableSection || WordTableRows.PatternOf(table, region.KeptRows, region.KeptLastRows) is null || region.Rows.Any(row => row.Count != WordTableRows.ColumnWidthsOf(table).Count))
                     return null;
 
                 var sectionColumns = WordTextArea.ColumnsOf(tableSection);
                 var isTooWide = sectionColumns.Count > 1 && WordTableRows.ColumnWidthsOf(table).Sum() > sectionColumns.Max(column => column.Width);
-                places.Add(new ContentPlace(blocks, [], true, isTooWide ? () => WordSections.SwitchToOneColumn(tableSection) : null, region.Rows, tableSection, region.KeptRows));
+                places.Add(new ContentPlace(blocks, [], true, isTooWide ? () => WordSections.SwitchToOneColumn(tableSection) : null, region.Rows, tableSection, region.KeptRows, region.KeptLastRows));
                 continue;
             }
 
@@ -325,11 +325,11 @@ internal static partial class WordTemplateFiller
         int textWidth;
         if (place.Blocks is [W.Table template])
         {
-            var pattern = WordTableRows.PatternOf(template, place.KeptRows)!;
+            var pattern = WordTableRows.PatternOf(template, place.KeptRows, place.KeptLastRows)!;
             var widths = WordTableRows.CellWidthsOf(template, pattern);
             var cellStyles = WordTableRows.StylesOf(pattern);
             var cells = rows.Select(IReadOnlyList<List<OpenXmlElement>> (row) => row.Select((cell, index) => WordAlignedColumns.InStyle(converter.Convert(BlocksOf(cell, content, rewritten), topHeadingLevel, widths[index]), cellStyles[index])).ToList()).ToList();
-            elements = WordTableRows.TableOf(template, place.KeptRows, cells) is { } table ? [table] : [];
+            elements = WordTableRows.TableOf(template, place.KeptRows, place.KeptLastRows, cells) is { } table ? [table] : [];
 
             // The text after the table runs at least as wide as the table:
             textWidth = WordTableRows.ColumnWidthsOf(template).Sum();
@@ -430,5 +430,6 @@ internal static partial class WordTemplateFiller
     /// <param name="Rows">The rows of a region of aligned columns, with a cell for each column; null for a place which takes blocks.</param>
     /// <param name="Section">The section which holds a region of aligned columns; null for any other place.</param>
     /// <param name="KeptRows">How many rows at the top of the table of a region stay as they are; 0 for any other place.</param>
-    private sealed record ContentPlace(IReadOnlyList<OpenXmlElement> Blocks, IReadOnlyList<WordBlockReference> ContentBlocks, bool IsRegion, Action? Also, IReadOnlyList<IReadOnlyList<WordCellFill>>? Rows = null, W.SectionProperties? Section = null, int KeptRows = 0);
+    /// <param name="KeptLastRows">How many rows at the end of the table of a region stay as they are; 0 for any other place.</param>
+    private sealed record ContentPlace(IReadOnlyList<OpenXmlElement> Blocks, IReadOnlyList<WordBlockReference> ContentBlocks, bool IsRegion, Action? Also, IReadOnlyList<IReadOnlyList<WordCellFill>>? Rows = null, W.SectionProperties? Section = null, int KeptRows = 0, int KeptLastRows = 0);
 }

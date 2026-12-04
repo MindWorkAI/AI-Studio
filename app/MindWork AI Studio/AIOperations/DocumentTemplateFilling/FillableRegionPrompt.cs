@@ -42,4 +42,13 @@ public sealed record FillableRegionPrompt
     /// of an entry and the other only a short task which follows from it.
     /// </remarks>
     public List<List<string>>? SampleRows { get; set; }
+
+    /// <summary>
+    /// The rows at the end of a table of aligned columns which stay below the entries, as the template shows them,
+    /// e.g., a row with a sum; null when none stays, or for any other region.
+    /// </summary>
+    /// <remarks>
+    /// The model learns that they stay, so that it writes no row of its own for them.
+    /// </remarks>
+    public List<List<string>>? FooterRows { get; set; }
 }

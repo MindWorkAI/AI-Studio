@@ -40,7 +40,14 @@ public sealed record DocumentRegion
     /// aligned columns which is a single table; 0 for any other.
     /// </summary>
     /// <remarks>
-    /// The row below them is the pattern of the rows which take the content. They replace it and every row after it.
+    /// The row below them is the pattern of the rows which take the content. They replace it and every row after it
+    /// but those at the end which stay, see FooterRows.
     /// </remarks>
     public int HeaderRows { get; set; }
+
+    /// <summary>
+    /// How many rows at the end of the table stay as they are, below the rows which take the content, e.g., a row with
+    /// a sum, for a region of aligned columns which is a single table; 0 for any other.
+    /// </summary>
+    public int FooterRows { get; set; }
 }
