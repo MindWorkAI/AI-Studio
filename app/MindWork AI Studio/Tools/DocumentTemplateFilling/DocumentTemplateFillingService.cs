@@ -1,4 +1,5 @@
 using AIStudio.AIOperations;
+using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.DocumentTemplateFilling;
 using AIStudio.Chat;
 using AIStudio.Settings;
@@ -24,7 +25,7 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
     /// </summary>
     /// <remarks>
     /// The minimum confidence of the AI task applies to all of them, and every one has to be allowed to see the
-    /// content, as far as its restrictions say, e.g., those of the chat which wrote it. So without a provider of
+    /// content, as far as the restrictions say, e.g., those of the chat which wrote it, see RestrictionsOf. So without a provider of
     /// its own, the task runs with the provider the user works with there, also when the user selected it only for
     /// the export; the app-wide default steps in only when that one is gone or does not pass these checks.
     /// </remarks>
@@ -38,6 +39,24 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
         OwnMinimumConfidenceAppliesToFallbacks = true,
         CheckProvider = provider => restrictions.IsLLMProviderAllowed(provider) ? AIOperationProviderIssue.NONE : AIOperationProviderIssue.NOT_ALLOWED_FOR_CONTENT,
     };
+
+    /// <summary>
+    /// What the provider which fills a template has to meet, besides the minimum confidence of the AI task: what the
+    /// content demands, and the minimum confidence of the analysis, when the template has one.
+    /// </summary>
+    /// <remarks>
+    /// The prompt of a template which the AI analyzed carries texts of the template, e.g., its labels, sample texts, and
+    /// sample rows, which an organization may keep from providers below the minimum of the analysis. That holds also for
+    /// a template whose placeholders take only values. The prompt of a prepared template carries only the names of its
+    /// placeholders and the descriptions of the catalog, so the minimum of the analysis does not apply to it.
+    /// </remarks>
+    /// <param name="source">Where the content comes from.</param>
+    /// <param name="analysis">What AI Studio learned about the template.</param>
+    /// <param name="settingsManager">The settings.</param>
+    /// <returns>The restrictions.</returns>
+    internal static ChatRestrictions RestrictionsOf(DocumentExportSource source, DocumentTemplateAnalysisResult analysis, SettingsManager settingsManager) => analysis.IsPrepared
+        ? source.Restrictions
+        : source.Restrictions.StricterOf(ChatRestrictions.NONE with { ProviderConfidence = DocumentStructureAnalysisOperation.GetProviderSettings(settingsManager).MinimumConfidence });
 
     /// <summary>
     /// Has a Word template analyzed ahead of several exports into it, e.g., those of a batch run, so that each of them
@@ -85,8 +104,9 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
             progress?.Report(DocumentTemplateFillingStep.FILLING_TEMPLATE);
             var contentBlocks = await this.FilterAsync(content.Texts, source, promptInjectionScope);
             var settings = settingsManager.ConfigurationData.DocumentTemplateFilling;
-            var request = new DocumentTemplateFillingRequest(outline, templateAnalysis.Structure, contentBlocks, DateOnly.FromDateTime(DateTime.Now), I18N.I.Culture, source.Restrictions, settings.AdaptContent);
-            var choice = providerResolver.Resolve(operation, request, DocumentTemplateFillingOperation.GetProviderSettings(settingsManager), GetProviderOptions(source.ProviderId, source.Restrictions, settingsManager));
+            var restrictions = RestrictionsOf(source, analysis, settingsManager);
+            var request = new DocumentTemplateFillingRequest(outline, templateAnalysis.Structure, contentBlocks, DateOnly.FromDateTime(DateTime.Now), I18N.I.Culture, restrictions, settings.AdaptContent);
+            var choice = providerResolver.Resolve(operation, request, DocumentTemplateFillingOperation.GetProviderSettings(settingsManager), GetProviderOptions(source.ProviderId, restrictions, settingsManager));
             if (!choice.HasProvider)
                 return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_PROVIDER, holdsPlaceholderOfTheContent);
 

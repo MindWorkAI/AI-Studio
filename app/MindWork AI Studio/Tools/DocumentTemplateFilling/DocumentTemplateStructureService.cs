@@ -76,7 +76,7 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
                 LastUsed = DateTimeOffset.UtcNow,
                 Fingerprints = fingerprints.ToDictionary(StringComparer.Ordinal),
                 Structure = prepared,
-            }, DocumentTemplateAnalysisIssue.NONE, placeholders.HoldsPlaceholderOfTheContent);
+            }, DocumentTemplateAnalysisIssue.NONE, placeholders.HoldsPlaceholderOfTheContent, IsPrepared: true);
 
         // The analysis would see only the beginning of a long template, and the sample text of the rest would stay in
         // every document:

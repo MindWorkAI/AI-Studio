@@ -166,6 +166,15 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     protected virtual bool ShowProviderConfidence => true;
 
     /// <summary>
+    /// The minimum confidence of a provider which may see what this assistant holds.
+    /// </summary>
+    /// <remarks>
+    /// The one of its component, see SettingsManager.GetMinimumConfidenceLevel. An assistant whose selection of providers
+    /// demands more, e.g., the minimum of a policy, says so here, so that an export of its result demands the same.
+    /// </remarks>
+    protected virtual ConfidenceLevel MinimumConfidenceOfProviders => this.SettingsManager.GetMinimumConfidenceLevel(this.Component);
+
+    /// <summary>
     /// Whether the system prompt starts with the current date and time.
     /// </summary>
     /// <remarks>
@@ -258,9 +267,10 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     private ChatRestrictions CurrentRestrictions => this.ChatThread?.CaptureRestrictions().StricterOf(this.transferredRestrictions) ?? this.transferredRestrictions;
 
     /// <summary>
-    /// Tells an export of the result where its content comes from: this assistant, with what it holds demands, and its provider.
+    /// Tells an export of the result where its content comes from: this assistant, with what it holds demands, also its
+    /// minimum confidence, and its provider.
     /// </summary>
-    protected DocumentExportSource ExportSourceOfResult() => new(this.Title, this.CurrentRestrictions, this.ProviderSettings.Id);
+    protected DocumentExportSource ExportSourceOfResult() => DocumentExportSource.Of(this.Title, this.CurrentRestrictions, this.ProviderSettings.Id, this.MinimumConfidenceOfProviders);
 
     /// <summary>
     /// Keeps what the current result demands, before the assistant puts that result into its own input.

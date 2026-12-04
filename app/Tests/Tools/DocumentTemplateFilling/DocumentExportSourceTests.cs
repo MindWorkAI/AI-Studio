@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 
 using SettingsProvider = AIStudio.Settings.Provider;
@@ -25,7 +26,7 @@ public sealed class DocumentExportSourceTests
         var chat = new ChatThread { Name = "A chat", SelectedProvider = WRITING_PROVIDER_ID };
         var selectedProvider = SettingsProvider.NONE with { Id = SELECTED_PROVIDER_ID, UsedLLMProvider = LLMProviders.MISTRAL };
 
-        var source = DocumentExportSource.OfChat(chat, selectedProvider);
+        var source = DocumentExportSource.OfChat(chat, selectedProvider, ConfidenceLevel.NONE);
 
         Assert.That(source.ProviderId, Is.EqualTo(SELECTED_PROVIDER_ID));
     }
@@ -35,7 +36,7 @@ public sealed class DocumentExportSourceTests
     {
         var chat = new ChatThread { Name = "A chat", SelectedProvider = WRITING_PROVIDER_ID };
 
-        Assert.That(DocumentExportSource.OfChat(chat, SettingsProvider.NONE).ProviderId, Is.Null, "Then the AI task falls back to the app-wide default.");
+        Assert.That(DocumentExportSource.OfChat(chat, SettingsProvider.NONE, ConfidenceLevel.NONE).ProviderId, Is.Null, "Then the AI task falls back to the app-wide default.");
     }
 
     [Test]
@@ -44,12 +45,45 @@ public sealed class DocumentExportSourceTests
         var chat = new ChatThread { Name = "A chat" };
         chat.RequireProviderConfidence(ConfidenceLevel.HIGH);
 
-        var source = DocumentExportSource.OfChat(chat, SettingsProvider.NONE);
+        var source = DocumentExportSource.OfChat(chat, SettingsProvider.NONE, ConfidenceLevel.MEDIUM);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(source.Name, Is.EqualTo("A chat"));
-            Assert.That(source.Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
+            Assert.That(source.Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH), "What the chat read demands more than the minimum of the chat.");
+        }
+    }
+
+    /// <summary>
+    /// Checks that the source demands the minimum confidence of the chat.
+    /// </summary>
+    /// <remarks>
+    /// The selection of providers in the chat keeps every provider below its minimum out, so the chat itself demands
+    /// nothing until it reads something. The AI task which fills a template may take another provider, e.g., the
+    /// app-wide default, which the minimum of the chat would rule out.
+    /// </remarks>
+    [Test]
+    public void TheSourceDemandsTheMinimumOfTheChat()
+    {
+        var chat = new ChatThread { Name = "A chat" };
+        chat.RequireProviderConfidence(ConfidenceLevel.LOW);
+
+        Assert.That(DocumentExportSource.OfChat(chat, SettingsProvider.NONE, ConfidenceLevel.MEDIUM).Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM));
+    }
+
+    [Test]
+    public void TheSourceOfAnAssistantDemandsItsMinimumAndKeepsWhatItHolds()
+    {
+        var holds = ChatRestrictions.NONE with { ProviderConfidence = ConfidenceLevel.LOW, DataSecurity = DataSourceSecurity.SELF_HOSTED };
+
+        var source = DocumentExportSource.Of("An assistant", holds, SELECTED_PROVIDER_ID, ConfidenceLevel.HIGH);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(source.Name, Is.EqualTo("An assistant"));
+            Assert.That(source.ProviderId, Is.EqualTo(SELECTED_PROVIDER_ID));
+            Assert.That(source.Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH), "The minimum of the assistant demands more than what its thread read.");
+            Assert.That(source.Restrictions.DataSecurity, Is.EqualTo(DataSourceSecurity.SELF_HOSTED), "The minimum loosens nothing else the assistant holds.");
         }
     }
 

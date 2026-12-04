@@ -4,6 +4,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools;
 using AIStudio.Tools.DocumentTemplateFilling;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -128,6 +129,61 @@ public sealed class DocumentTemplateFillingProviderTests
             Assert.That(choice.HasProvider, Is.False, "Then the export writes the content without filling the template.");
             Assert.That(choice.FallbackIssue, Is.EqualTo(AIOperationProviderIssue.NOT_ALLOWED_FOR_CONTENT));
         }
+    }
+
+    /// <summary>
+    /// Checks that the minimum confidence of the analysis rules out the models below it once the AI analyzed the template.
+    /// </summary>
+    /// <remarks>
+    /// The prompt of such a template carries its labels and sample texts, which the organization keeps from providers
+    /// below the minimum of the analysis. Under TRUST_ALL, only the self-hosted default reaches HIGH.
+    /// </remarks>
+    [Test]
+    public void TheMinimumOfTheAnalysisRulesOutTheModelsBelowItWhenTheAIAnalyzedTheTemplate()
+    {
+        this.AddProviders(LLMProviders.OPEN_AI, LLMProviders.MISTRAL, LLMProviders.SELF_HOSTED);
+        this.settingsManager.ConfigurationData.DocumentTemplateFilling.PreselectedProvider = OWN_PROVIDER_ID;
+        this.settingsManager.ConfigurationData.DocumentStructureAnalysis.MinimumProviderConfidence = ConfidenceLevel.HIGH;
+
+        var choice = this.Choose(SOURCE_PROVIDER_ID, this.RestrictionsOf(isPrepared: false));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(choice.Provider.Id, Is.EqualTo(DEFAULT_PROVIDER_ID), "Neither the model picked for filling nor the model of the chat reaches the minimum of the analysis.");
+            Assert.That(choice.UsesFallback, Is.True);
+        }
+    }
+
+    /// <summary>
+    /// Checks that a prepared template leaves the minimum confidence of the analysis out.
+    /// </summary>
+    /// <remarks>
+    /// Its prompt carries only the names of its placeholders and the descriptions of the catalog, no text of the template.
+    /// </remarks>
+    [Test]
+    public void APreparedTemplateLeavesTheMinimumOfTheAnalysisOut()
+    {
+        this.AddProviders(LLMProviders.OPEN_AI, LLMProviders.MISTRAL, LLMProviders.SELF_HOSTED);
+        this.settingsManager.ConfigurationData.DocumentTemplateFilling.PreselectedProvider = OWN_PROVIDER_ID;
+        this.settingsManager.ConfigurationData.DocumentStructureAnalysis.MinimumProviderConfidence = ConfidenceLevel.HIGH;
+
+        var restrictions = this.RestrictionsOf(isPrepared: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.LOW), "Only what the content demands.");
+            Assert.That(this.Choose(SOURCE_PROVIDER_ID, restrictions).Provider.Id, Is.EqualTo(OWN_PROVIDER_ID));
+        }
+    }
+
+    /// <summary>
+    /// What the provider which fills a template has to meet, for content which demands LOW.
+    /// </summary>
+    private ChatRestrictions RestrictionsOf(bool isPrepared)
+    {
+        var source = new DocumentExportSource("A chat", ChatRestrictions.NONE with { ProviderConfidence = ConfidenceLevel.LOW }, SOURCE_PROVIDER_ID);
+        var analysis = new DocumentTemplateAnalysisResult(null, null, DocumentTemplateAnalysisIssue.NONE, IsPrepared: isPrepared);
+        return DocumentTemplateFillingService.RestrictionsOf(source, analysis, this.settingsManager);
     }
 
     private static ChatRestrictions ForSelfHostedModels() => ChatRestrictions.NONE with { DataSecurity = DataSourceSecurity.SELF_HOSTED };

@@ -502,10 +502,10 @@ public partial class EmbeddedChat : MSGComponentBase
     }
 
     /// <summary>
-    /// Tells an export of a message where its content comes from: the conversation, with what it demands, and the
-    /// provider of this chat.
+    /// Tells an export of a message where its content comes from: the conversation, with what it demands, also the
+    /// minimum confidence of the assistant which shows it, and the provider of this chat.
     /// </summary>
-    private DocumentExportSource ExportSourceOf(ChatThread thread) => DocumentExportSource.OfChat(thread, this.Provider);
+    private DocumentExportSource ExportSourceOf(ChatThread thread) => DocumentExportSource.OfChat(thread, this.Provider, this.SettingsManager.GetMinimumConfidenceLevel(this.Component));
 
     /// <summary>
     /// Sends the message of the user, with its attachments.

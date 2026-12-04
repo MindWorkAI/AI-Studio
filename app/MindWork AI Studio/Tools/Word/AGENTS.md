@@ -224,7 +224,10 @@ An export fills a template only when it knows where its content comes from (`Doc
 of its chat or assistant decide which models may see the content, and the model which the chat or assistant uses at
 the moment of the export may fill the template when the AI task has no model of its own. That is the model selected
 right now, never one the chat stored: a user who selects another model just to export expects that one to fill the
-template, see `DocumentExportSource.OfChat`. Every host of `ContentBlockComponent` passes `ExportSourceFunc`, and
+template, see `DocumentExportSource.OfChat`. Whichever model fills meets three minimum confidences: that of the AI task,
+that of the chat or assistant, which the source carries (`DocumentExportSource.Of`), and that of the analysis whenever
+the template has one, since the prompt then carries texts of the template (`DocumentTemplateFillingService.RestrictionsOf`);
+a prepared template sends none. Every host of `ContentBlockComponent` passes `ExportSourceFunc`, and
 `DocumentExportFilling.Of` leaves the AI task out when the source is unknown or the settings switch it off. After the
 save dialog, `DocumentExport` runs the rest of the export apart from the window, so that the user may go on in another
 chat or assistant: the notification of the export (`FileExportProgress`) shows the steps of

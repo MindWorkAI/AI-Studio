@@ -9,7 +9,8 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 /// <param name="Analysis">What the places and parts of the template mean; null when the template could not be analyzed.</param>
 /// <param name="Issue">Why the template could not be analyzed; NONE when it is.</param>
 /// <param name="HoldsPlaceholderOfTheContent">Whether a placeholder of AI Studio takes the content, e.g., <c>{{content}}</c>, so that the content goes there also when no plan of the AI task fills the template; such a template needs no analysis.</param>
-public sealed record DocumentTemplateAnalysisResult(WordTemplateOutline? Outline, DocumentTemplateAnalysis? Analysis, DocumentTemplateAnalysisIssue Issue, bool HoldsPlaceholderOfTheContent = false)
+/// <param name="IsPrepared">Whether the placeholders of AI Studio tell where the content goes, so that the structure comes from them rather than from an analysis, and no text of the template reaches a model; false for a template which an analysis has to read, also one whose placeholders take only values.</param>
+public sealed record DocumentTemplateAnalysisResult(WordTemplateOutline? Outline, DocumentTemplateAnalysis? Analysis, DocumentTemplateAnalysisIssue Issue, bool HoldsPlaceholderOfTheContent = false, bool IsPrepared = false)
 {
     /// <summary>
     /// Whether the template is analyzed, so that an export can fill it.

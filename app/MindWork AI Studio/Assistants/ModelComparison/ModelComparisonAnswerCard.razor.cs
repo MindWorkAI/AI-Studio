@@ -77,5 +77,5 @@ public partial class ModelComparisonAnswerCard : MSGComponentBase
     /// While the user votes, nothing may tell which model wrote which answer, so the AI task which fills a template
     /// falls back to its own model or to the app-wide default rather than to the author of the answer.
     /// </remarks>
-    private DocumentExportSource ExportSourceOfAnswer() => new(this.Title, ChatRestrictions.NONE with { ProviderConfidence = this.SettingsManager.GetMinimumConfidenceLevel(Tools.Components.MODEL_COMPARISON_ASSISTANT) }, null);
+    private DocumentExportSource ExportSourceOfAnswer() => DocumentExportSource.Of(this.Title, ChatRestrictions.NONE, null, this.SettingsManager.GetMinimumConfidenceLevel(Tools.Components.MODEL_COMPARISON_ASSISTANT));
 }
