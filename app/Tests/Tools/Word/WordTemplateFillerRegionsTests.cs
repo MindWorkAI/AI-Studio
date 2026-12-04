@@ -938,7 +938,7 @@ public sealed class WordTemplateFillerRegionsTests
         }
 
         stream.Position = 0;
-        var outcome = WordTemplateFiller.Fill(stream, WordContent.Of(markdown, disclosure), filling, MarkdownWordConverter.HeadingLevelsOf(markdown), NullLogger.Instance);
+        var outcome = WordTemplateFiller.Fill(stream, WordContent.Of(markdown, disclosure), filling, MarkdownWordConverter.HeadingLevelsOf(markdown), NullLogger.Instance).Outcome;
         stream.Position = 0;
         return outcome;
     }

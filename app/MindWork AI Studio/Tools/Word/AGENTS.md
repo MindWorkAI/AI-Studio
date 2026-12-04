@@ -300,8 +300,11 @@ Rules which are easy to break:
   placeholder of AI Studio is no slot either, so that no other value meets the one of the placeholder in its text.
 - **The filler knows every change before it makes the first one.** `WordTemplateFiller` works out the change of
   each slot of a plan, then changes the document. A slot whose markup it cannot fill, e.g., a field whose result
-  spans several parents, stays as it is and is reported, but is never half filled. The SDK saves a document as it
-  is when it closes, so a caller which falls back to another way of writing starts with a new skeleton.
+  spans several parents or a bookmark which ends within a link, is never half filled: it stays as an unfilled one,
+  as far as its sample allows `UnfilledFields`, and so do the placeholders of a paragraph which another value
+  changed in a way they no longer fit. The result names these places (`WordFillResult.UnwrittenPlaces`), so that the
+  user hears about them. The SDK saves a document as it is when it closes, so a caller which falls back to another
+  way of writing starts with a new skeleton.
 - **A filled slot looks like its sample.** `WordSlotText` takes the run properties of the first visible run of the
   sample, or else those of the mark of the paragraph, but not what only marks the sample: hidden text, the style
   "Placeholder Text", found by its name, a highlight, and the marks of tracked changes.

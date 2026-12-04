@@ -1,3 +1,5 @@
+using AIStudio.Tools.TemplatePlaceholders;
+
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 
@@ -25,9 +27,9 @@ internal static partial class WordTemplateFiller
     /// <param name="content">The content to export.</param>
     /// <param name="filling">What goes where, and what else filling needs.</param>
     /// <param name="headingLevels">The heading levels of the content, whose top level becomes the first heading level of the template.</param>
-    /// <param name="logger">Where to report slots which stay as they are.</param>
-    /// <returns>FILLED, or why the template stayed as it was.</returns>
-    public static WordFillOutcome Fill(Stream documentFile, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger)
+    /// <param name="logger">Where to report slots whose value the document lacks.</param>
+    /// <returns>FILLED with what the document lacks of the plan, or why the template stayed as it was.</returns>
+    public static WordFillResult Fill(Stream documentFile, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger)
     {
         using var document = WordprocessingDocument.Open(documentFile, true);
         var mainPart = document.MainDocumentPart ?? throw new InvalidDataException("The file contains no Word document.");
@@ -36,15 +38,15 @@ internal static partial class WordTemplateFiller
 
         var map = WordTemplateOutlineReader.Read(document).Map;
         if (!FitsTheAnalysis(map, filling))
-            return WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS;
+            return WordFillResult.Of(WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS);
 
         var rewritten = filling.Plan.Rewritten;
         if (PlacesOf(map, filling.Plan, body) is not { } places || CollectionRowsOf(map, filling.Plan) is not { } collectionRows)
-            return WordFillOutcome.TEMPLATE_NOT_SUPPORTED;
+            return WordFillResult.Of(WordFillOutcome.TEMPLATE_NOT_SUPPORTED);
 
         var references = places.SelectMany(BlockReferencesOf).Concat(filling.Plan.Collections.SelectMany(collection => collection.Entries.SelectMany(entry => entry.Values.SelectMany(fill => fill.Blocks))));
         if (references.Any(block => block.Index < 0 || block.Index >= (block.IsRewritten ? rewritten.Count : content.Blocks.Count)))
-            return WordFillOutcome.TEMPLATE_NOT_SUPPORTED;
+            return WordFillResult.Of(WordFillOutcome.TEMPLATE_NOT_SUPPORTED);
 
         // A template (.dotx) becomes a document; everything else about it stays:
         if (document.DocumentType != WordprocessingDocumentType.Document)
@@ -64,9 +66,9 @@ internal static partial class WordTemplateFiller
 
         var replaced = places.SelectMany(place => WordRegions.ElementsOf(place.Blocks)).ToHashSet();
         var runningHeads = WordRunningHeads.Of(converted.SelectMany(elements => elements), styles, headingLevels, headingLevels.TopLevel);
-        var unsupported = FillSlots(document, map, WithoutSlotsWithin(filling.Plan, map, replaced), filling.UnfilledFields, filling.Culture, runningHeads);
-        if (unsupported.Count > 0)
-            logger.LogWarning("The export left {Count} slots of the Word template as they are, because the template marks them in a way AI Studio cannot fill: {Slots}", unsupported.Count, string.Join(", ", unsupported));
+        var unwritten = FillSlots(document, map, WithoutSlotsWithin(filling.Plan, map, replaced), filling.UnfilledFields, filling.Culture, runningHeads);
+        if (unwritten.Count > 0)
+            logger.LogWarning("The export left {Count} slots of the Word template as unfilled ones, because the template marks them in a way AI Studio cannot write: {Slots}", unwritten.Count, string.Join(", ", unwritten));
 
         // Worked out before the regions change, while the bookmarks still mark what the fields repeat:
         var keptResults = KeptResultsOf(map, replaced);
@@ -95,8 +97,22 @@ internal static partial class WordTemplateFiller
 
         // Only now does the document refer to everything it keeps:
         WordPackageCleanup.RemoveWhatOnlyTheBodyUsed(mainPart);
-        return WordFillOutcome.FILLED;
+        return new WordFillResult(WordFillOutcome.FILLED, filling.Plan.Omitted, unwritten.Select(id => PlaceNameOf(map.Slots[id].Slot)).ToList());
     }
+
+    /// <summary>
+    /// Returns what names a slot for the user: the marker of a placeholder, or else the label next to the slot, its
+    /// name in the template, or its sample; empty when nothing names it.
+    /// </summary>
+    private static string PlaceNameOf(WordOutlineSlot slot) => slot switch
+    {
+        { Kind: WordSlotKind.PLACEHOLDER, Name: { Length: > 0 } name } => PlaceholderMarkers.MarkerOf(name),
+        { Labels: [{ Length: > 0 } label, ..] } => label,
+        { Name: { Length: > 0 } name } => name,
+        { Sample: { Length: > 0 } sample } => sample,
+
+        _ => string.Empty,
+    };
 
     /// <summary>
     /// Whether the slots of a template are still those which the analysis read, by their fingerprints.

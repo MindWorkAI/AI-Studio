@@ -50,7 +50,9 @@ internal static partial class WordTemplateFiller
     /// <remarks>
     /// After the slots, the fields which repeat a filled bookmark get its new text, e.g., REF fields in the headers;
     /// a field whose bookmark is missing becomes text, since Word would show an error once it updates the field.
-    /// Last, the slots which stay unfilled are cleared, kept, or marked, as unfilledFields says.
+    /// Last, the slots which stay unfilled are cleared, kept, or marked, as unfilledFields says. So are the slots whose
+    /// value the filler cannot write, e.g., a bookmark which ends within a link, as far as their sample allows; the
+    /// caller tells the user about them, since the document lacks a value which the plan gave.
     /// </remarks>
     /// <param name="document">The template, opened for editing.</param>
     /// <param name="map">Where the slots lie in this document, read from it before any change.</param>
@@ -58,7 +60,7 @@ internal static partial class WordTemplateFiller
     /// <param name="unfilledFields">What becomes of the slots which stay unfilled.</param>
     /// <param name="culture">The culture of the language of the template, for dates of places which state no language of their own.</param>
     /// <param name="runningHeads">The headings of the content which the running heads of the template show; null for none.</param>
-    /// <returns>The IDs of the slots of the plan which stay as they are, because the template marks them in a way the filler cannot fill.</returns>
+    /// <returns>The IDs of the slots whose value of the plan the document lacks, because the template marks them in a way the filler cannot write; in the order of the template.</returns>
     public static IReadOnlyList<string> FillSlots(WordprocessingDocument document, WordTemplateMap map, WordFillPlan plan, UnfilledFieldsBehavior unfilledFields, CultureInfo culture, WordRunningHeads? runningHeads = null)
     {
         var mainPart = document.MainDocumentPart ?? throw new InvalidOperationException("The Word template has no main document part.");
@@ -90,6 +92,9 @@ internal static partial class WordTemplateFiller
             if (edit is null)
             {
                 unsupported.Add(id);
+                if (UnfilledEditOf(handle, unfilledFields, context) is { } unfilledEdit)
+                    edits.Add(unfilledEdit);
+
                 continue;
             }
 
@@ -98,7 +103,10 @@ internal static partial class WordTemplateFiller
                 repeated[name] = text;
         }
 
-        edits.AddRange(PlaceholderEditsOf(map, plan, unfilledFields, context));
+        // The placeholders of a paragraph whose text changed in a way they no longer fit run last; their IDs join the
+        // unsupported ones while the edits run:
+        var unwrittenPlaceholders = new List<string>();
+        edits.AddRange(PlaceholderEditsOf(map, plan, unfilledFields, context, unwrittenPlaceholders));
 
         var bookmarks = mainPart.Document?.Descendants<W.BookmarkStart>().Select(start => start.Name?.Value).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         foreach (var (name, text) in repeated)
@@ -113,7 +121,8 @@ internal static partial class WordTemplateFiller
         foreach (var edit in edits)
             edit();
 
-        return unsupported;
+        var unwritten = unsupported.Concat(unwrittenPlaceholders).ToHashSet(StringComparer.Ordinal);
+        return map.Slots.Keys.Where(unwritten.Contains).ToList();
     }
 
     /// <summary>
@@ -262,10 +271,23 @@ internal static partial class WordTemplateFiller
     {
         WordSlotKind.FORM_FIELD or WordSlotKind.FIELD => handle.Fields.SelectMany(WordFieldResults.ShownRunsOf),
         WordSlotKind.CONTENT_CONTROL => handle.Elements.Select(ContentOf).OfType<OpenXmlElement>().SelectMany(content => content.Descendants<W.Run>()),
-        WordSlotKind.BOOKMARK when handle.Paragraphs.Count is 0 && handle.Elements is [W.BookmarkStart start] && handle.BookmarkEnd is { } end && end.Parent == start.Parent => start.ElementsAfter().TakeWhile(element => element != end).SelectMany(RunsOf),
+        WordSlotKind.BOOKMARK when handle.Paragraphs.Count is 0 && handle.Elements is [W.BookmarkStart start] && handle.BookmarkEnd is { } end => RunsBetween(start, end),
 
         _ => handle.Paragraphs.SelectMany(paragraph => paragraph.OwnDescendants<W.Run>()),
     };
+
+    /// <summary>
+    /// Returns the runs between the start and the end of a bookmark within a paragraph, also when one of them lies
+    /// deeper than the other, e.g., the end within a link.
+    /// </summary>
+    /// <returns>The runs; none when the start and the end lie in different paragraphs.</returns>
+    private static IEnumerable<W.Run> RunsBetween(W.BookmarkStart start, W.BookmarkEnd end)
+    {
+        if (start.Ancestors<W.Paragraph>().FirstOrDefault() is not { } paragraph || end.Ancestors<W.Paragraph>().FirstOrDefault() != paragraph)
+            return [];
+
+        return paragraph.OwnDescendants<OpenXmlElement>().SkipWhile(element => element != start).TakeWhile(element => element != end).OfType<W.Run>();
+    }
 
     /// <summary>
     /// Marks a run in yellow, so that whoever edits the document finds the sample which nobody filled.

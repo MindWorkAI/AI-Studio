@@ -9,6 +9,8 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 
+using Microsoft.Extensions.Logging.Abstractions;
+
 using OP = DocumentFormat.OpenXml.CustomProperties;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 using W14 = DocumentFormat.OpenXml.Office2010.Word;
@@ -31,6 +33,11 @@ public sealed class WordTemplateFillerTests
     private const string DUBLIN_CORE = "http://purl.org/dc/elements/1.1/";
 
     private const string DATE_TEXT = "30 November 2026";
+
+    private const string LINKED_BOOKMARK = "LinkedRecipient";
+    private const string NEXT_BOOKMARK = "NextRecipient";
+    private const string EMPTY_CONTROL = "Empty reference";
+    private const string CONTENT = "The text of the letter.";
 
     private static readonly DateOnly DATE = new(2026, 11, 30);
     private static readonly CultureInfo US_ENGLISH = CultureInfo.GetCultureInfo("en-US");
@@ -163,6 +170,84 @@ public sealed class WordTemplateFillerTests
         {
             Assert.That(unsupported, Has.Count.EqualTo(2));
             Assert.That(TextOf(ControlNamed(document, STATUS_CONTROL)), Is.EqualTo(STATUSES[0]));
+        }
+    }
+
+    [TestCase(UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, true)]
+    [TestCase(UnfilledFieldsBehavior.KEEP_SAMPLE, false)]
+    public void ABookmarkWhichEndsWithinALinkKeepsItsSampleLikeAnUnfilledOne(UnfilledFieldsBehavior unfilledFields, bool isHighlighted)
+    {
+        using var stream = Create();
+        using var document = WordprocessingDocument.Open(stream, true);
+        var sample = new W.Run(new W.Text("Sample Person"));
+        Prepend(document, LinkedBookmarkParagraph(sample));
+
+        var unsupported = FillWith(document, unfilledFields, [], Named(LINKED_BOOKMARK, TextFill("Ms. Example")));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupported, Has.Count.EqualTo(1), "The filler reports the value it cannot write.");
+            Assert.That(sample.InnerText, Is.EqualTo("Sample Person"));
+            Assert.That(HighlightOf(sample) == W.HighlightColorValues.Yellow, Is.EqualTo(isHighlighted), "The sample shows that nobody filled it, as the setting says.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AContentControlWithoutContentStaysAsItIsAndIsReported()
+    {
+        using var stream = Create();
+        using var document = WordprocessingDocument.Open(stream, true);
+        Prepend(document, EmptyControlParagraph());
+
+        var unsupported = FillWith(document, UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, [], Named(EMPTY_CONTROL, TextFill("A-17")));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupported, Has.Count.EqualTo(1));
+            Assert.That(ControlNamed(document, EMPTY_CONTROL).GetFirstChild<W.SdtContentRun>(), Is.Null);
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void APlaceholderWhoseParagraphNoLongerFitsItStaysAndIsReported()
+    {
+        using var stream = Create();
+        using var document = WordprocessingDocument.Open(stream, true);
+        var paragraph = new W.Paragraph(
+            new W.Run(new W.Text("Date: {{date}}, recipient: ") { Space = SpaceProcessingModeValues.Preserve }),
+            new W.BookmarkStart { Name = NEXT_BOOKMARK, Id = "92" },
+            new W.Run(new W.Text("Sample Person")),
+            new W.BookmarkEnd { Id = "92" });
+
+        Prepend(document, paragraph);
+
+        // A value which brings a placeholder of its own into the paragraph changes the number of its placeholders:
+        var unsupported = FillWith(document, UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, [], Named(NEXT_BOOKMARK, TextFill("Ms. {{title}}")), Named("date", TextFill(DATE_TEXT)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupported, Has.Count.EqualTo(1), "The value of the placeholder is missing, so the filler reports it.");
+            Assert.That(paragraph.InnerText, Is.EqualTo("Date: {{date}}, recipient: Ms. {{title}}"));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void TheResultOfAFilledTemplateNamesThePlacesWhoseValueItLacks()
+    {
+        using var stream = Create();
+        using (var document = WordprocessingDocument.Open(stream, true))
+            Prepend(document, LinkedBookmarkParagraph(new W.Run(new W.Text("Sample Person"))), EmptyControlParagraph());
+
+        stream.Position = 0;
+        var result = FillTemplate(stream, Named(LINKED_BOOKMARK, TextFill("Ms. Example")), Named(EMPTY_CONTROL, TextFill("A-17")));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(result.UnwrittenPlaces, Is.EqualTo(new[] { "Recipient:", "Reference:" }));
         }
     }
 
@@ -409,6 +494,52 @@ public sealed class WordTemplateFillerTests
         var unfilledIds = unfilled.Select(matches => reading.Outline.Slots.Single(matches).Id).ToList();
         return WordTemplateFiller.FillSlots(document, reading.Map, new WordFillPlan(slots, new Dictionary<string, WordRegionFill>(), unfilledIds, []), unfilledFields, US_ENGLISH);
     }
+
+    /// <summary>
+    /// Fills a template as a whole, as an export does, with values only.
+    /// </summary>
+    private static WordFillResult FillTemplate(MemoryStream stream, params SlotValue[] values)
+    {
+        WordTemplateFilling filling;
+        using (var document = WordprocessingDocument.Open(stream, true, new OpenSettings { AutoSave = false }))
+        {
+            var reading = WordTemplateOutlineReader.Read(document);
+            var slots = values.ToDictionary(value => reading.Outline.Slots.Single(value.Matches).Id, value => value.Value);
+            filling = new WordTemplateFilling(new WordFillPlan(slots, new Dictionary<string, WordRegionFill>(), [], []), reading.Map.Fingerprints, UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, US_ENGLISH);
+        }
+
+        stream.Position = 0;
+        var result = WordTemplateFiller.Fill(stream, WordContent.Of(CONTENT), filling, MarkdownWordConverter.HeadingLevelsOf(CONTENT), NullLogger.Instance);
+        stream.Position = 0;
+        return result;
+    }
+
+    /// <summary>
+    /// Puts paragraphs at the start of the body, in their order.
+    /// </summary>
+    private static void Prepend(WordprocessingDocument document, params W.Paragraph[] paragraphs)
+    {
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var first = body.FirstChild;
+        foreach (var paragraph in paragraphs)
+            body.InsertBefore(paragraph, first);
+    }
+
+    /// <summary>
+    /// Returns a paragraph with a bookmark which starts before its sample and ends within a link, as Word leaves one
+    /// when somebody turns the sample into a link.
+    /// </summary>
+    private static W.Paragraph LinkedBookmarkParagraph(W.Run sample) => new(
+        new W.Run(new W.Text("Recipient: ") { Space = SpaceProcessingModeValues.Preserve }),
+        new W.BookmarkStart { Name = LINKED_BOOKMARK, Id = "90" },
+        new W.Hyperlink(sample, new W.BookmarkEnd { Id = "90" }) { Anchor = "_top" });
+
+    /// <summary>
+    /// Returns a paragraph with a content control of plain text which has no content at all, not even its placeholder.
+    /// </summary>
+    private static W.Paragraph EmptyControlParagraph() => new(
+        new W.Run(new W.Text("Reference: ") { Space = SpaceProcessingModeValues.Preserve }),
+        new W.SdtRun(new W.SdtProperties(new W.SdtAlias { Val = EMPTY_CONTROL }, new W.SdtId { Val = 91 }, new W.SdtContentText())));
 
     private static IEnumerable<WordField> FieldsOf(OpenXmlElement part) => part.Descendants<W.Paragraph>().SelectMany(WordFields.Of);
 

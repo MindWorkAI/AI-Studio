@@ -377,7 +377,8 @@ public partial class AssistantBatchProcessing
     /// without the notice that AI generated it. The AI task which fills the template never sees that notice, so that
     /// the AI neither places it nor leaves it out; the writer puts it after the answer. When the AI task cannot fill
     /// the template, the result file takes the answer in place of the sample text, and the row of the file notes it;
-    /// so it does with the parts of the answer which the AI left out of a filled template.
+    /// so it does with the parts of the answer which the AI left out of a filled template and the values which AI Studio
+    /// cannot write into it.
     /// </remarks>
     /// <returns>Whether the file was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
     private async Task<bool> WriteIntoTemplateAsync(BatchProcessingFileResult fileResult, string templatePath, string resultFilePath, string resultText, string aiAnswer, string disclosure, ResultTemplateFilling? templateFilling, CancellationToken token)
@@ -393,9 +394,11 @@ public partial class AssistantBatchProcessing
                 if (result.Outcome is not WordFillOutcome.FILLED and not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE)
                     fileResult.Notice = this.NotFilledNotice;
 
-                // The AI may be wrong about a part of the answer it left out, so the row of the file names what the result file lacks:
-                if (result.OmittedBlocks.Count > 0)
-                    fileResult.Notice = DocumentExport.OmissionMessageOf(this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath), content, result.OmittedBlocks);
+                // The AI may be wrong about a part of the answer it left out, and a value may not fit where the template
+                // wants it, so the row of the file names what the result file lacks:
+                var notices = DocumentExport.NoticesOf(this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath), content, result).ToList();
+                if (notices.Count > 0)
+                    fileResult.Notice = string.Join(' ', notices);
 
                 return result.Outcome is not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
             }

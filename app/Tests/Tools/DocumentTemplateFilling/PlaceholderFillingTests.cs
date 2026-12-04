@@ -198,7 +198,7 @@ public sealed class PlaceholderFillingTests
         }
 
         stream.Position = 0;
-        var outcome = WordTemplateFiller.Fill(stream, content, filling, MarkdownWordConverter.HeadingLevelsOf(MARKDOWN), NullLogger.Instance);
+        var outcome = WordTemplateFiller.Fill(stream, content, filling, MarkdownWordConverter.HeadingLevelsOf(MARKDOWN), NullLogger.Instance).Outcome;
         stream.Position = 0;
         using var document = WordprocessingDocument.Open(stream, false);
         var paragraphs = document.MainDocumentPart!.Document!.Body!.Descendants<W.Paragraph>().Select(paragraph => paragraph.InnerText).ToList();
@@ -283,7 +283,7 @@ public sealed class PlaceholderFillingTests
         }
 
         stream.Position = 0;
-        var outcome = WordTemplateFiller.Fill(stream, content, filling, MarkdownWordConverter.HeadingLevelsOf(MARKDOWN), NullLogger.Instance);
+        var outcome = WordTemplateFiller.Fill(stream, content, filling, MarkdownWordConverter.HeadingLevelsOf(MARKDOWN), NullLogger.Instance).Outcome;
         Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
         stream.Position = 0;
         return stream;

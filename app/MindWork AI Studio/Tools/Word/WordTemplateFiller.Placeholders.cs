@@ -20,9 +20,11 @@ internal static partial class WordTemplateFiller
     /// A placeholder which takes blocks of the content goes with the regions instead. The placeholders of a paragraph
     /// change from the last to the first, so that replacing one moves none of those before it, see ReplacePlaceholders;
     /// a field within a sentence counts among them, see WordGeneratedPlaceholders. A text box whose placeholders change
-    /// loses its copy in the older markup of shapes, which would still show them.
+    /// loses its copy in the older markup of shapes, which would still show them. A paragraph whose placeholders no
+    /// longer fit what the template had stays as it is, and the placeholders whose value or field it lacks then go into
+    /// unwritten, while the edits run.
     /// </remarks>
-    private static IEnumerable<Action> PlaceholderEditsOf(WordTemplateMap map, WordFillPlan plan, UnfilledFieldsBehavior unfilledFields, FillContext context)
+    private static IEnumerable<Action> PlaceholderEditsOf(WordTemplateMap map, WordFillPlan plan, UnfilledFieldsBehavior unfilledFields, FillContext context, List<string> unwritten)
     {
         var unfilled = plan.Unfilled.ToHashSet(StringComparer.Ordinal);
         var generated = plan.Generated.ToHashSet(StringComparer.Ordinal);
@@ -57,10 +59,19 @@ internal static partial class WordTemplateFiller
             var paragraph = (W.Paragraph)ofParagraph.Key;
             var count = ordered.Count;
             var olderCopy = OlderCopyOfTextBox(paragraph);
+            var valueIds = changes.Where(change => change.Text is not null || change.Field is not null).Select(change => ordered[change.Index].Slot.Id).ToList();
             yield return () =>
             {
-                if (ReplacePlaceholders(paragraph, count, changes, unfilledFields, context))
-                    RemoveOlderCopy(olderCopy);
+                switch (ReplacePlaceholders(paragraph, count, changes, unfilledFields, context))
+                {
+                    case true:
+                        RemoveOlderCopy(olderCopy);
+                        break;
+
+                    case null:
+                        unwritten.AddRange(valueIds);
+                        break;
+                }
             };
         }
     }
@@ -96,13 +107,13 @@ internal static partial class WordTemplateFiller
     /// <param name="changes">The changes, each with the index of its placeholder in the paragraph.</param>
     /// <param name="unfilledFields">What becomes of an unfilled placeholder.</param>
     /// <param name="context">What the fills share.</param>
-    /// <returns>Whether the paragraph changed.</returns>
-    private static bool ReplacePlaceholders(W.Paragraph paragraph, int count, List<PlaceholderChange> changes, UnfilledFieldsBehavior unfilledFields, FillContext context)
+    /// <returns>Whether the paragraph changed; null when its placeholders no longer fit, so that it stays as it is.</returns>
+    private static bool? ReplacePlaceholders(W.Paragraph paragraph, int count, List<PlaceholderChange> changes, UnfilledFieldsBehavior unfilledFields, FillContext context)
     {
         var text = WordRunText.Of(paragraph);
         var markers = PlaceholderMarkers.Find(text.Text);
         if (markers.Count != count)
-            return false;
+            return null;
 
         // The text stays valid for the placeholders before each one replaced, since their runs keep their places:
         var hasChanged = false;

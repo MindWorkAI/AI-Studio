@@ -120,7 +120,7 @@ public sealed class WordRunningHeadsTests
         }
 
         stream.Position = 0;
-        Assert.That(WordTemplateFiller.Fill(stream, content, filling, MarkdownWordConverter.HeadingLevelsOf(markdown), NullLogger.Instance), Is.EqualTo(WordFillOutcome.FILLED));
+        Assert.That(WordTemplateFiller.Fill(stream, content, filling, MarkdownWordConverter.HeadingLevelsOf(markdown), NullLogger.Instance).Outcome, Is.EqualTo(WordFillOutcome.FILLED));
         stream.Position = 0;
         return stream;
     }

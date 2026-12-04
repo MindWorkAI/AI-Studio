@@ -24,14 +24,14 @@ namespace AIStudio.Tools;
 public static class DocumentExport
 {
     /// <summary>
-    /// How many parts of the content which the AI left out of a template a message names at most.
+    /// How many parts of the content or places of a template which a filled template lacks a message names at most.
     /// </summary>
-    private const int MAX_NAMED_OMISSIONS = 3;
+    private const int MAX_NAMED_PARTS = 3;
 
     /// <summary>
-    /// How many characters of the beginning of a part which the AI left out a message shows at most.
+    /// How many characters of such a part or place a message shows at most.
     /// </summary>
-    private const int MAX_OMISSION_LENGTH = 40;
+    private const int MAX_NAMED_LENGTH = 40;
 
     private static readonly ILogger LOGGER = Program.LOGGER_FACTORY.CreateLogger(nameof(DocumentExport));
 
@@ -294,14 +294,58 @@ public static class DocumentExport
     /// <returns>The message for the user.</returns>
     internal static string OmissionMessageOf(string templateName, WordContent content, IReadOnlyList<int> omittedBlocks)
     {
-        var beginnings = omittedBlocks.Take(MAX_NAMED_OMISSIONS).Select(index => string.Format(TB("'{0}'"), content.BeginningOf(index, MAX_OMISSION_LENGTH))).ToList();
-        if (omittedBlocks.Count > MAX_NAMED_OMISSIONS)
-            beginnings.Add("…");
-
-        var named = string.Join(", ", beginnings);
+        var named = ListOf(omittedBlocks.Select(index => string.Format(TB("'{0}'"), content.BeginningOf(index, MAX_NAMED_LENGTH))), omittedBlocks.Count);
         return omittedBlocks.Count is 1
             ? string.Format(TB("The AI left one part of the content out of the document template '{0}': {1}"), templateName, named)
             : string.Format(TB("The AI left {0} parts of the content out of the document template '{1}': {2}"), omittedBlocks.Count, templateName, named);
+    }
+
+    /// <summary>
+    /// Tells which places of a filled document template lack the value which the AI chose, because AI Studio cannot
+    /// write it there, e.g., into a bookmark which ends within a link.
+    /// </summary>
+    /// <remarks>
+    /// Such a place stays as one which the AI did not fill: as the setting says, its sample text stays, goes, or stays
+    /// marked in yellow, as far as the place allows.
+    /// </remarks>
+    /// <param name="templateName">The name of the template.</param>
+    /// <param name="places">What names each such place, see WordFillResult.UnwrittenPlaces; at least one.</param>
+    /// <returns>The message for the user.</returns>
+    internal static string UnwrittenMessageOf(string templateName, IReadOnlyList<string> places)
+    {
+        var named = ListOf(places.Select(place => WordOutlineText.Shorten(place, MAX_NAMED_LENGTH) is { Length: > 0 } name ? string.Format(TB("'{0}'"), name) : TB("a place without a name")), places.Count);
+        return places.Count is 1
+            ? string.Format(TB("The AI chose a value which AI Studio cannot write into the document template '{0}': {1}"), templateName, named)
+            : string.Format(TB("The AI chose {0} values which AI Studio cannot write into the document template '{1}': {2}"), places.Count, templateName, named);
+    }
+
+    /// <summary>
+    /// Returns what the user hears about a filled document template besides the success: which parts of the content the
+    /// AI left out, and which values AI Studio cannot write.
+    /// </summary>
+    /// <param name="templateName">The name of the template.</param>
+    /// <param name="content">The content of the export.</param>
+    /// <param name="result">How the export ended.</param>
+    /// <returns>The messages; none when the document holds everything the plan placed.</returns>
+    internal static IEnumerable<string> NoticesOf(string templateName, WordContent content, WordFillResult result)
+    {
+        if (result.OmittedBlocks.Count > 0)
+            yield return OmissionMessageOf(templateName, content, result.OmittedBlocks);
+
+        if (result.UnwrittenPlaces.Count > 0)
+            yield return UnwrittenMessageOf(templateName, result.UnwrittenPlaces);
+    }
+
+    /// <summary>
+    /// Joins the first items of a list for a message, followed by an ellipsis when it has more.
+    /// </summary>
+    private static string ListOf(IEnumerable<string> items, int count)
+    {
+        var shown = items.Take(MAX_NAMED_PARTS).ToList();
+        if (count > MAX_NAMED_PARTS)
+            shown.Add("…");
+
+        return string.Join(", ", shown);
     }
 
     private static string OutcomeMessageOf(WordFillOutcome outcome, string templateName) => outcome switch
@@ -318,8 +362,8 @@ public static class DocumentExport
     /// Only Word templates serve an export so far, cf. FileExportFormatExtensions.DocumentTemplateFilter,
     /// so the Word writer takes every template. Like PandocExport.ConvertAsync, this reports only whether
     /// the document was written, except that it tells the user when it could not fill the template as
-    /// the AI task planned, and wrote the content in place of the sample text instead, and which parts of
-    /// the content the AI left out of a filled template.
+    /// the AI task planned, and wrote the content in place of the sample text instead, which parts of
+    /// the content the AI left out of a filled template, and which values AI Studio cannot write into it.
     ///
     /// The top heading level of the answer becomes the first heading level of the template, or the
     /// one below the heading it starts with, when that one fills the title box of the template, see
@@ -358,11 +402,14 @@ public static class DocumentExport
             if (result is { Outcome: not WordFillOutcome.FILLED and var notFilled })
                 await TellWhyNotFilledAsync(documentTemplate, OutcomeMessageOf(notFilled, documentTemplate.Name));
 
-            // The log names only how many, since the content may be confidential:
-            if (wordContent is not null && result is { OmittedBlocks: { Count: > 0 } omittedBlocks })
+            // The log names only how many, since the content may be confidential; the writer logged the places whose value the document lacks:
+            if (wordContent is not null && result is not null)
             {
-                LOGGER.LogInformation("The AI left {Count} blocks of the content out of the document template '{DocumentTemplateName}'.", omittedBlocks.Count, documentTemplate.Name);
-                await MessageBus.INSTANCE.SendWarning(new(AppIcons.DOCUMENT_TEMPLATE, OmissionMessageOf(documentTemplate.Name, wordContent, omittedBlocks)));
+                if (result.OmittedBlocks.Count > 0)
+                    LOGGER.LogInformation("The AI left {Count} blocks of the content out of the document template '{DocumentTemplateName}'.", result.OmittedBlocks.Count, documentTemplate.Name);
+
+                foreach (var notice in NoticesOf(documentTemplate.Name, wordContent, result))
+                    await MessageBus.INSTANCE.SendWarning(new(AppIcons.DOCUMENT_TEMPLATE, notice));
             }
 
             LOGGER.LogInformation("Exporting into the document template '{DocumentTemplateName}' succeeded.", documentTemplate.Name);
