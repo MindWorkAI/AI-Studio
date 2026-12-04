@@ -81,10 +81,12 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
           Each row has one cell per column, in the order of the columns, so that what belongs together stands side by
           side. A cell takes "blocks" of the content, which AI Studio takes over word for word, "markdown" which you
           write yourself, e.g., a note beside an entry, or both, the blocks first; a cell without either stays empty.
-          Each cell holds everything of its entry which its column takes, as "columns", "labels", and "sample_rows"
-          show. Often one column takes nearly all of the content, e.g., what a meeting discussed, while another takes
-          only short additions to it, such as notes or tasks. Such a column gets nothing else, and its cell stays
-          empty when its entry has no addition. The "footer_rows" stay as they are, so write no row for them.
+          Read row by row, and in each row from the left cell to the right one, the blocks of a region follow the
+          order of the content. Each cell holds everything of its entry which its column takes, as "columns",
+          "labels", and "sample_rows" show. Often one column takes nearly all of the content, e.g., what a meeting
+          discussed, while another takes only short additions to it, such as notes or tasks. Such a column gets
+          nothing else, and its cell stays empty when its entry has no addition. The "footer_rows" stay as they are,
+          so write no row for them.
         - "collections": every collection, with its "entries" in the order of the content, one for each entry, e.g.,
           each agenda item. An entry has "values" for its fields, as the slots have them, e.g., "agendaItem.title" with a
           value and "agendaItem.content" with blocks. Leave a field out when the entry has nothing for it, e.g., no
@@ -417,7 +419,11 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
     /// <summary>
     /// Writes the message of the user: the template, the date of today, and the blocks of the content.
     /// </summary>
-    private static string UserPromptOf(DocumentTemplateFillingPrompt prompt, DocumentTemplateFillingRequest request)
+    /// <remarks>
+    /// Each block stands between the tags of a block, see MaskedBlockTagsOf. Its length has no limit: a provider which
+    /// refuses a request too long for it leaves the export without a plan, and the user hears why.
+    /// </remarks>
+    internal static string UserPromptOf(DocumentTemplateFillingPrompt prompt, DocumentTemplateFillingRequest request)
     {
         var text = new StringBuilder();
         text.AppendLineLF("The template:");
@@ -439,10 +445,46 @@ public sealed class DocumentTemplateFillingOperation(ILogger<DocumentTemplateFil
         {
             text.AppendLineLF();
             text.AppendLineLF($"<block id=\"{DocumentTemplateFillingChecker.ContentBlockIdOf(index)}\">");
-            text.AppendLineLF(request.ContentBlocks[index]);
+            text.AppendLineLF(MaskedBlockTagsOf(request.ContentBlocks[index]));
             text.Append("</block>");
         }
 
         return text.ToString();
+    }
+
+    /// <summary>
+    /// Masks what looks like the tag of a block in the text of a block, so that a block cannot end early or bring
+    /// in a block of its own, e.g., "&lt;/block&gt;" followed by "&lt;block id="C9"&gt;".
+    /// </summary>
+    /// <remarks>
+    /// The angle bracket of such a tag becomes the entity "&amp;lt;", which Markdown reads as the angle bracket again,
+    /// so that a block which the model writes anew from it says the same. Only a tag of a block counts, not a longer
+    /// name, e.g., "&lt;blockquote&gt;". AI Studio takes the blocks over from the content, never from the prompt.
+    /// </remarks>
+    /// <param name="block">The Markdown of the block.</param>
+    internal static string MaskedBlockTagsOf(string block)
+    {
+        const string BLOCK_TAG = "block";
+        var text = new StringBuilder(block.Length);
+        for (var index = 0; index < block.Length; index++)
+        {
+            if (block[index] is '<' && IsBlockTagAt(block.AsSpan(index + 1)))
+                text.Append("&lt;");
+            else
+                text.Append(block[index]);
+        }
+
+        return text.ToString();
+
+        static bool IsBlockTagAt(ReadOnlySpan<char> rest)
+        {
+            if (rest.StartsWith('/'))
+                rest = rest[1..];
+
+            if (!rest.StartsWith(BLOCK_TAG, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            return rest.Length == BLOCK_TAG.Length || !char.IsLetterOrDigit(rest[BLOCK_TAG.Length]);
+        }
     }
 }
