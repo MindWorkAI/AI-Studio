@@ -97,6 +97,21 @@ public static class DocumentExport
         if (documentTemplate is not null && !await FitsIntoMemoryAsync(documentTemplate))
             return false;
 
+        //
+        // The Word writer reads the text as Markdown. A text which the parser refuses, e.g., because it nests too deeply,
+        // cannot go into a template, and the user learns that before choosing a path as well:
+        //
+        WordContent? wordContent = null;
+        if (documentTemplate is not null)
+        {
+            wordContent = await Task.Run(() => ContentOf(markdownText, disclosure));
+            if (wordContent is null)
+            {
+                await MessageBus.INSTANCE.SendError(new(AppIcons.ERROR, string.Format(TA("AI Studio cannot read the text of this content, e.g., because it nests lists or quotes too deeply, so it cannot write the text into the document template '{0}'. Please export it without a template."), documentTemplate.Name)));
+                return false;
+            }
+        }
+
         var response = await rustService.SaveFile(dialogTitle, [fileTypeFilter], format.ToSuggestedFileName(fileName));
         if (response.UserCancelled)
         {
@@ -124,9 +139,10 @@ public static class DocumentExport
         bool isWritten;
         try
         {
-            isWritten = await Task.Run(() => documentTemplate is null
+            // With a template, the content was read above:
+            isWritten = await Task.Run(() => documentTemplate is null || wordContent is null
                 ? PandocExport.ConvertAsync(rustService, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), response.SaveFilePath, format)
-                : FillAndWriteIntoTemplateAsync(documentTemplate, markdownContent, markdownText, disclosure, response.SaveFilePath, filling, progress, token), token);
+                : FillAndWriteIntoTemplateAsync(documentTemplate, markdownContent, markdownText, wordContent, disclosure, response.SaveFilePath, filling, progress, token), token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -192,12 +208,37 @@ public static class DocumentExport
     };
 
     /// <summary>
+    /// Reads the text of an export as the Word writer reads it, split into its blocks.
+    /// </summary>
+    /// <param name="markdownText">The text to export, with the sources.</param>
+    /// <param name="disclosure">The notice that AI generated the text, see AIGeneratedContentDisclosureService.DisclosureOf; empty for none.</param>
+    /// <returns>The content; null when the parser of Markdown refuses the text, e.g., because it nests too deeply.</returns>
+    internal static WordContent? ContentOf(string markdownText, string disclosure)
+    {
+        try
+        {
+            return WordContent.Of(markdownText, disclosure);
+        }
+        catch (Exception e)
+        {
+            LOGGER.LogWarning(e, "The text of the export cannot be read as Markdown, so it cannot go into a document template.");
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Fills a template as the AI task plans it, or writes the content in place of its sample text, and writes the
     /// document into the target, apart from the window, see ToDocument.
     /// </summary>
+    /// <remarks>
+    /// Why the AI task did not fill the template, the user hears only once the document is written: when the template
+    /// cannot be read, the export fails as a whole, and a warning that the content takes the place of the sample text
+    /// would be wrong.
+    /// </remarks>
     /// <param name="documentTemplate">The template.</param>
     /// <param name="content">The content to export, as it came.</param>
     /// <param name="markdownText">The text to export, with the sources.</param>
+    /// <param name="wordContent">The text to export, split into its blocks, see ContentOf.</param>
     /// <param name="disclosure">The notice that AI generated the text, see AIGeneratedContentDisclosureService.DisclosureOf; empty for none.</param>
     /// <param name="targetPath">The file the user chose.</param>
     /// <param name="filling">What the export needs to fill the template through the AI task; null to write the text in place of the sample text.</param>
@@ -205,17 +246,16 @@ public static class DocumentExport
     /// <param name="token">Tells that the user canceled the export.</param>
     /// <returns>Whether the document was written.</returns>
     /// <exception cref="OperationCanceledException">The user canceled the export.</exception>
-    private static async Task<bool> FillAndWriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string disclosure, string targetPath, DocumentExportFilling? filling, FileExportProgress progress, CancellationToken token)
+    private static async Task<bool> FillAndWriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, WordContent wordContent, string disclosure, string targetPath, DocumentExportFilling? filling, FileExportProgress progress, CancellationToken token)
     {
-        WordContent? wordContent = null;
         WordTemplateFilling? templateFilling = null;
+        string? whyNotFilled = null;
         if (filling is not null)
         {
-            wordContent = WordContent.Of(markdownText, disclosure);
             var preparation = await PrepareFillingAsync(documentTemplate, wordContent, filling, progress, token);
             token.ThrowIfCancellationRequested();
             if (preparation.Filling is null)
-                await TellWhyNotFilledAsync(documentTemplate, IssueMessageOf(preparation.Issue, documentTemplate.Name));
+                whyNotFilled = IssueMessageOf(preparation.Issue, documentTemplate.Name);
 
             templateFilling = preparation.Filling;
 
@@ -223,7 +263,11 @@ public static class DocumentExport
             progress.Report(string.Empty);
         }
 
-        return await WriteIntoTemplateAsync(documentTemplate, content, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), targetPath, wordContent, templateFilling, token);
+        var isWritten = await WriteIntoTemplateAsync(documentTemplate, content, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), targetPath, filling is null ? null : wordContent, templateFilling, token);
+        if (isWritten && whyNotFilled is not null)
+            await TellWhyNotFilledAsync(documentTemplate, whyNotFilled);
+
+        return isWritten;
     }
 
     /// <summary>
