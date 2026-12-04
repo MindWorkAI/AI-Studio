@@ -509,6 +509,36 @@ public sealed class WordTemplateOutlineReaderTests
     }
 
     [Test]
+    public void AListWhoseEndMarkWasDeletedEndsThereAllTheSame()
+    {
+        var reading = ReadChanged(TestWordFormTemplateOptions.ALL, document =>
+        {
+            var body = document.MainDocumentPart!.Document!.Body!;
+            body.InsertAt(new W.Paragraph(TextRun("Second entry"), new W.DeletedRun(new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.End })) { Id = "40", Author = "An Author" }), 0);
+            body.InsertAt(new W.Paragraph(new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Begin }), new W.Run(new W.FieldCode(" TOC \\o \"1-3\" ") { Space = SpaceProcessingModeValues.Preserve }), new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Separate }), TextRun("First entry")), 0);
+        });
+
+        Assert.That(reading.Outline.Blocks.Where(block => block.IsGenerated).Select(block => block.Id), Is.EqualTo(new[] { "B1", "B2" }), "The field stays until somebody accepts the deletion, so the list ends with its deleted mark rather than taking every block after it.");
+    }
+
+    [Test]
+    public void ADeletedListIsNoList()
+    {
+        var reading = ReadChanged(TestWordFormTemplateOptions.ALL, document =>
+        {
+            W.DeletedRun Deleted(OpenXmlElement content) => new(new W.Run(content)) { Id = "41", Author = "An Author" };
+            document.MainDocumentPart!.Document!.Body!.InsertAt(new W.Paragraph(
+                Deleted(new W.FieldChar { FieldCharType = W.FieldCharValues.Begin }),
+                Deleted(new W.DeletedFieldCode(" TOC \\o \"1-3\" ") { Space = SpaceProcessingModeValues.Preserve }),
+                Deleted(new W.FieldChar { FieldCharType = W.FieldCharValues.Separate }),
+                Deleted(new W.DeletedText("A deleted entry")),
+                Deleted(new W.FieldChar { FieldCharType = W.FieldCharValues.End })), 0);
+        });
+
+        Assert.That(reading.Outline.Blocks.Where(block => block.IsGenerated), Is.Empty, "The instruction of a deleted field does not count, and its marks end it where they stand.");
+    }
+
+    [Test]
     public void FieldsOfValuesBelongToNoList()
     {
         var outline = Read(TestWordFormTemplateOptions.ALL).Outline;

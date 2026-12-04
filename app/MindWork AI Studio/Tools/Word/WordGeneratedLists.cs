@@ -101,11 +101,25 @@ internal static class WordGeneratedLists
     /// Returns what a block holds, in its order, without deleted text and without the copies of shapes in their older
     /// markup, whose marks of fields would count twice.
     /// </summary>
+    /// <remarks>
+    /// The marks of fields within deleted text count all the same: the field stays as long as nobody accepts the
+    /// change, and a list whose end mark was deleted would otherwise take every block after it. Its instruction does
+    /// not count, so a deleted list is no list. Text which was moved away is left out as a whole, since the place it
+    /// moved to holds the same marks.
+    /// </remarks>
     private static IEnumerable<OpenXmlElement> ElementsOf(OpenXmlElement element)
     {
         foreach (var child in element.ChildElements)
         {
-            if (child is W.DeletedRun or W.MoveFromRun or AlternateContentFallback)
+            if (child is W.DeletedRun deleted)
+            {
+                foreach (var mark in deleted.Descendants<W.FieldChar>().Where(mark => !mark.Ancestors<AlternateContentFallback>().Any()))
+                    yield return mark;
+
+                continue;
+            }
+
+            if (child is W.MoveFromRun or AlternateContentFallback)
                 continue;
 
             yield return child;
