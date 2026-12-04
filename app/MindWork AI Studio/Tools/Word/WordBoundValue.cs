@@ -1,4 +1,3 @@
-using System.Text;
 using System.Xml;
 using System.Xml.XPath;
 
@@ -16,6 +15,8 @@ namespace AIStudio.Tools.Word;
 /// Word shows the value of the store in every control bound to it, also in headers and on the cover page, and writes
 /// it into the controls whenever it opens the document. So an export writes the store first, then every control of
 /// the binding. A binding whose store or node is missing would show an empty value in Word, so an export removes it.
+/// All values of a fill go into the copies of the stores which WordStores keeps, since several controls may be bound
+/// to nodes of the same store, e.g., to the title and the subject of the core properties.
 /// </remarks>
 internal sealed class WordBoundValue
 {
@@ -31,58 +32,52 @@ internal sealed class WordBoundValue
 
     private const string NAMESPACE_DECLARATION = "xmlns:";
 
+    private readonly WordStores stores;
     private readonly OpenXmlPart part;
-    private readonly XmlDocument xml;
     private readonly XmlNode node;
 
-    private WordBoundValue(OpenXmlPart part, XmlDocument xml, XmlNode node)
+    private WordBoundValue(WordStores stores, OpenXmlPart part, XmlNode node)
     {
+        this.stores = stores;
         this.part = part;
-        this.xml = xml;
         this.node = node;
     }
 
     /// <summary>
     /// Finds the value a binding points to.
     /// </summary>
+    /// <param name="stores">The stores of the fill, which read each part once.</param>
     /// <param name="document">The document.</param>
     /// <param name="binding">The binding of a content control.</param>
     /// <returns>The value; null when its store or its node is missing, or the binding cannot be read.</returns>
-    public static WordBoundValue? Find(WordprocessingDocument document, W.DataBinding binding)
+    public static WordBoundValue? Find(WordStores stores, WordprocessingDocument document, W.DataBinding binding)
     {
-        if (binding.XPath?.Value is not { Length: > 0 } path || StoreOf(document, binding.StoreItemId?.Value) is not { } part)
+        if (binding.XPath?.Value is not { Length: > 0 } path || StoreOf(document, binding.StoreItemId?.Value) is not { } part || stores.XmlOf(part) is not { } xml)
             return null;
 
         try
         {
-            var xml = new XmlDocument { XmlResolver = null, PreserveWhitespace = true };
-            using (var stream = part.GetStream(FileMode.Open, FileAccess.Read))
-            using (var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
-                xml.Load(reader);
-
             var namespaces = new XmlNamespaceManager(xml.NameTable);
             foreach (var mapping in PrefixMappingsOf(binding.PrefixMappings?.Value ?? string.Empty))
                 namespaces.AddNamespace(mapping.Prefix, mapping.Uri);
 
-            return xml.SelectSingleNode(path, namespaces) is { } node ? new WordBoundValue(part, xml, node) : null;
+            return xml.SelectSingleNode(path, namespaces) is { } node ? new WordBoundValue(stores, part, node) : null;
         }
-        catch (Exception exception) when (exception is XmlException or XPathException or ArgumentException)
+        catch (Exception exception) when (exception is XPathException or ArgumentException)
         {
-            // A store which is no XML, or a path which names an unknown prefix, binds to nothing which Word could show:
+            // A path which names an unknown prefix, or which is no path at all, binds to nothing which Word could show:
             return null;
         }
     }
 
     /// <summary>
-    /// Writes the value into its store.
+    /// Writes the value into the copy of its store, which WordStores.Save writes into the document.
     /// </summary>
     /// <param name="value">The value, e.g., a text, a date as Word stores it, or "true".</param>
     public void Write(string value)
     {
         this.node.InnerText = value;
-        using var stream = this.part.GetStream(FileMode.Create, FileAccess.Write);
-        using var writer = XmlWriter.Create(stream, new XmlWriterSettings { Encoding = new UTF8Encoding(false), NewLineHandling = NewLineHandling.None });
-        this.xml.Save(writer);
+        this.stores.Changed(this.part);
     }
 
     /// <summary>

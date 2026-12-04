@@ -618,7 +618,7 @@ internal static class TestWordFormTemplate
     /// <summary>
     /// A field of runs with its result, the way Word stores one.
     /// </summary>
-    private static IEnumerable<OpenXmlElement> FieldOf(string instruction, string result) =>
+    internal static IEnumerable<OpenXmlElement> FieldOf(string instruction, string result) =>
     [
         new W.Run(new W.FieldChar { FieldCharType = W.FieldCharValues.Begin }),
         new W.Run(new W.FieldCode(instruction) { Space = SpaceProcessingModeValues.Preserve }),

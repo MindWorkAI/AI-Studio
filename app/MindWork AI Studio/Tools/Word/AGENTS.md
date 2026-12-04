@@ -325,7 +325,9 @@ Rules which are easy to break:
 - **Bound content controls write their store first.** Word shows the value of the store in every control bound to
   it whenever it opens the document, so `WordBoundValue` writes the core or extended properties or the custom XML
   part, then every control of the binding. A binding whose store or node is missing goes, since Word would show
-  its empty value instead.
+  its empty value instead. A fill reads each store once and writes it once, at the end, through `WordStores`; the
+  DOCPROPERTY fields write the core and extended properties there as well. Two values in one store, each written
+  as a copy of its own, would bring back the sample of the other one.
 - **Ranges keep covering what they marked.** A bookmark, e.g., the target of REF fields in the headers, gets its new
   text between its start and its end. `WordParagraphText` writes the lines of a frame, a cell, a text box, or a
   bookmark around paragraphs line by line; marks which start a range stay before the text, those which end one

@@ -64,7 +64,7 @@ internal static partial class WordTemplateFiller
     public static IReadOnlyList<string> FillSlots(WordprocessingDocument document, WordTemplateMap map, WordFillPlan plan, UnfilledFieldsBehavior unfilledFields, CultureInfo culture, WordRunningHeads? runningHeads = null)
     {
         var mainPart = document.MainDocumentPart ?? throw new InvalidOperationException("The Word template has no main document part.");
-        var context = new FillContext(document, WordSlotText.PlaceholderStyleIdsOf(mainPart), culture, runningHeads ?? WordRunningHeads.NONE);
+        var context = new FillContext(document, new WordStores(), WordSlotText.PlaceholderStyleIdsOf(mainPart), culture, runningHeads ?? WordRunningHeads.NONE);
         var edits = new List<Action>();
         var unsupported = new List<string>();
         var repeated = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -121,6 +121,9 @@ internal static partial class WordTemplateFiller
         foreach (var edit in edits)
             edit();
 
+        // The values of the document properties and of bound content controls went into one copy of each store:
+        context.Stores.Save();
+
         var unwritten = unsupported.Concat(unwrittenPlaceholders).ToHashSet(StringComparer.Ordinal);
         return map.Slots.Keys.Where(unwritten.Contains).ToList();
     }
@@ -165,7 +168,7 @@ internal static partial class WordTemplateFiller
         return () =>
         {
             if (type is "DOCPROPERTY" && name.Length > 0)
-                WordDocumentProperties.Write(context.Document, name, fill.Text);
+                WordDocumentProperties.Write(context.Document, context.Stores, name, fill.Text);
             else if (variable is not null)
                 variable.Val = fill.Text;
 
@@ -518,7 +521,7 @@ internal static partial class WordTemplateFiller
         if (bindings.Count is 0)
             return null;
 
-        var bound = WordBoundValue.Find(context.Document, bindings[0]);
+        var bound = WordBoundValue.Find(context.Stores, context.Document, bindings[0]);
         if (bound is not null)
             return () => bound.Write(value);
 
@@ -642,9 +645,9 @@ internal static partial class WordTemplateFiller
     }
 
     /// <summary>
-    /// What fills the slots of a template need in common.
+    /// What fills the slots of a template need in common, among them one copy of each store which values go into.
     /// </summary>
-    private sealed record FillContext(WordprocessingDocument Document, IReadOnlySet<string> PlaceholderStyleIds, CultureInfo Culture, WordRunningHeads RunningHeads);
+    private sealed record FillContext(WordprocessingDocument Document, WordStores Stores, IReadOnlySet<string> PlaceholderStyleIds, CultureInfo Culture, WordRunningHeads RunningHeads);
 
     /// <summary>
     /// What a content control shows and stores for a value, and what else changes in its properties.

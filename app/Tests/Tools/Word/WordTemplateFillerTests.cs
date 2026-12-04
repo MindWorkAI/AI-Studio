@@ -31,6 +31,18 @@ public sealed class WordTemplateFillerTests
 {
     private const string CORE_PROPERTIES = """<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Sample title</dc:title></cp:coreProperties>""";
     private const string DUBLIN_CORE = "http://purl.org/dc/elements/1.1/";
+    private const string CORE_PROPERTIES_WITH_SUBJECT = """<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Sample title</dc:title><dc:subject>Sample topic</dc:subject></cp:coreProperties>""";
+    private const string CORE_STORE = "{6C3C8BC8-F283-45AE-878A-BAB7291924A1}";
+    private const string CORE_NAMESPACES = "xmlns:ns0='http://purl.org/dc/elements/1.1/' xmlns:ns1='http://schemas.openxmlformats.org/package/2006/metadata/core-properties'";
+    private const string SUBJECT_XPATH = "/ns1:coreProperties[1]/ns0:subject[1]";
+    private const string SUBJECT_CONTROL = "Document subject";
+
+    private const string EXTENDED_NAMESPACE = "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties";
+    private const string EXTENDED_PROPERTIES = """<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Template>Normal.dotm</Template><Company>Sample company</Company><Pages>1</Pages><Application>Microsoft Office Word</Application></Properties>""";
+    private const string EXTENDED_STORE = "{6668398D-A668-4E3E-A5EB-62B293D839F1}";
+    private const string EXTENDED_NAMESPACES = "xmlns:ns0='http://schemas.openxmlformats.org/officeDocument/2006/extended-properties'";
+    private const string COMPANY_XPATH = "/ns0:Properties[1]/ns0:Company[1]";
+    private const string COMPANY_CONTROL = "Company";
 
     private const string DATE_TEXT = "30 November 2026";
 
@@ -140,6 +152,61 @@ public sealed class WordTemplateFillerTests
             Assert.That(TextOf(ControlNamed(document, TITLE_CONTROL)), Is.EqualTo("A new title"));
             Assert.That(TextOf(ControlNamed(document, TITLE_IN_TEXT_CONTROL)), Is.EqualTo("A new title"));
             Assert.That(document.MainDocumentPart!.Document!.Descendants<W.DataBinding>().Count(), Is.EqualTo(2));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [TestCase(false, Description = "Two content controls bound to two nodes of the core properties.")]
+    [TestCase(true, Description = "A DOCPROPERTY field of the title, and a content control bound to the subject.")]
+    public void ValuesInTheSameStoreKeepEachOther(bool titleByField)
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(ContentControls: !titleByField, PropertyFields: titleByField));
+        using var document = WordprocessingDocument.Open(stream, true);
+        var core = document.CoreFilePropertiesPart ?? document.AddCoreFilePropertiesPart();
+        using (var coreStream = core.GetStream(FileMode.Create, FileAccess.Write))
+            coreStream.Write(Encoding.UTF8.GetBytes(CORE_PROPERTIES_WITH_SUBJECT));
+
+        // The control of the subject follows the title, so that its value goes into the store last:
+        Append(document, BoundControlParagraph(SUBJECT_CONTROL, 94, new W.DataBinding { PrefixMappings = CORE_NAMESPACES, XPath = SUBJECT_XPATH, StoreItemId = CORE_STORE }, "Sample topic"));
+        Fill(document, Named(titleByField ? TITLE_PROPERTY : TITLE_CONTROL, TextFill("A new title")), Named(SUBJECT_CONTROL, TextFill("A new subject ä ß € ş 日本")));
+
+        XDocument coreXml;
+        using (var coreStream = core.GetStream(FileMode.Open, FileAccess.Read))
+            coreXml = XDocument.Load(coreStream);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(coreXml.Descendants(XName.Get("title", DUBLIN_CORE)).Single().Value, Is.EqualTo("A new title"), "The subject must not bring back the sample of the title.");
+            Assert.That(coreXml.Descendants(XName.Get("subject", DUBLIN_CORE)).Single().Value, Is.EqualTo("A new subject ä ß € ş 日本"));
+            Assert.That(TextOf(ControlNamed(document, SUBJECT_CONTROL)), Is.EqualTo("A new subject ä ß € ş 日本"));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ExtendedPropertiesKeepTheOrderOfTheirSchema()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions());
+        using var document = WordprocessingDocument.Open(stream, true);
+        var extended = document.AddExtendedFilePropertiesPart();
+        using (var extendedStream = extended.GetStream(FileMode.Create, FileAccess.Write))
+            extendedStream.Write(Encoding.UTF8.GetBytes(EXTENDED_PROPERTIES));
+
+        Append(document,
+            new W.Paragraph([new W.Run(new W.Text("Manager: ") { Space = SpaceProcessingModeValues.Preserve }), ..FieldOf(" DOCPROPERTY Manager ", "Sample manager")]),
+            BoundControlParagraph(COMPANY_CONTROL, 95, new W.DataBinding { PrefixMappings = EXTENDED_NAMESPACES, XPath = COMPANY_XPATH, StoreItemId = EXTENDED_STORE }, "Sample company"));
+        var unsupported = Fill(document, Named("Manager", TextFill("Ms. Example")), Named(COMPANY_CONTROL, TextFill("Example Ltd.")));
+
+        XDocument extendedXml;
+        using (var extendedStream = extended.GetStream(FileMode.Open, FileAccess.Read))
+            extendedXml = XDocument.Load(extendedStream);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupported, Is.Empty);
+            Assert.That(extendedXml.Root!.Elements().Select(element => element.Name.LocalName), Is.EqualTo(new[] { "Template", "Manager", "Company", "Pages", "Application" }));
+            Assert.That(extendedXml.Root!.Element(XName.Get("Manager", EXTENDED_NAMESPACE))!.Value, Is.EqualTo("Ms. Example"));
+            Assert.That(extendedXml.Root!.Element(XName.Get("Company", EXTENDED_NAMESPACE))!.Value, Is.EqualTo("Example Ltd."));
             Assert.That(ValidationErrorsOf(document), Is.Empty);
         }
     }
@@ -551,6 +618,30 @@ public sealed class WordTemplateFillerTests
         foreach (var paragraph in paragraphs)
             body.InsertBefore(paragraph, first);
     }
+
+    /// <summary>
+    /// Puts paragraphs at the end of the body, before the properties of its last section, in their order.
+    /// </summary>
+    private static void Append(WordprocessingDocument document, params W.Paragraph[] paragraphs)
+    {
+        var body = document.MainDocumentPart!.Document!.Body!;
+        var sectionProperties = body.GetFirstChild<W.SectionProperties>();
+        foreach (var paragraph in paragraphs)
+        {
+            if (sectionProperties is null)
+                body.Append(paragraph);
+            else
+                body.InsertBefore(paragraph, sectionProperties);
+        }
+    }
+
+    /// <summary>
+    /// Returns a paragraph with a content control of plain text which is bound to a node of a store.
+    /// </summary>
+    private static W.Paragraph BoundControlParagraph(string alias, int id, W.DataBinding binding, string sample) => new(
+        new W.SdtRun(
+            new W.SdtProperties(new W.SdtAlias { Val = alias }, new W.SdtId { Val = id }, binding, new W.SdtContentText()),
+            new W.SdtContentRun(new W.Run(new W.Text(sample) { Space = SpaceProcessingModeValues.Preserve }))));
 
     /// <summary>
     /// Returns a paragraph with a bookmark which starts before its sample and ends within a link, as Word leaves one
