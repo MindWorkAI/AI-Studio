@@ -25,6 +25,16 @@ internal sealed partial class WordTemplateOutlineReader
     private const int FINGERPRINT_LENGTH = 16;
 
     /// <summary>
+    /// How many characters a language tag of a template has at most, as the longest tags of BCP 47 have.
+    /// </summary>
+    private const int MAX_LANGUAGE_TAG_LENGTH = 35;
+
+    /// <summary>
+    /// How many characters a subtag of a language tag has at most, e.g., "de" or "Hant".
+    /// </summary>
+    private const int MAX_LANGUAGE_SUBTAG_LENGTH = 8;
+
+    /// <summary>
     /// Builds the outline and the map once the whole template is read: the slots of the frames, the labels, the IDs,
     /// the blocks, and the sections.
     /// </summary>
@@ -444,18 +454,27 @@ internal sealed partial class WordTemplateOutlineReader
     }
 
     /// <summary>
-    /// Returns the language the template states for its text: that of its default formatting, or of its settings.
+    /// Returns the language the template states for its text: that of its default paragraph style, of its default
+    /// formatting, or of its settings, whichever comes first as a language tag.
     /// </summary>
+    /// <remarks>
+    /// The language reaches the model which fills the template, also from a prepared template whose other texts
+    /// never do, so only a tag counts, e.g., "de-DE": anything else could carry instructions to the model.
+    /// </remarks>
     private string? LanguageOf()
     {
-        var styles = this.mainPart.StyleDefinitionsPart?.Styles;
-        var language = styles?.DocDefaults?.RunPropertiesDefault?.RunPropertiesBaseStyle?.Languages?.Val?.Value;
-        if (this.defaultParagraphStyleId is { } id && this.paragraphStyles.TryGetValue(id, out var style) && style.StyleRunProperties?.Languages?.Val?.Value is { Length: > 0 } ownLanguage)
-            language = ownLanguage;
-
-        language ??= this.mainPart.DocumentSettingsPart?.Settings?.GetFirstChild<W.ThemeFontLanguages>()?.Val?.Value;
-        return string.IsNullOrWhiteSpace(language) ? null : language;
+        var styleLanguage = this.defaultParagraphStyleId is { } id && this.paragraphStyles.TryGetValue(id, out var style) ? style.StyleRunProperties?.Languages?.Val?.Value : null;
+        var defaultLanguage = this.mainPart.StyleDefinitionsPart?.Styles?.DocDefaults?.RunPropertiesDefault?.RunPropertiesBaseStyle?.Languages?.Val?.Value;
+        var settingsLanguage = this.mainPart.DocumentSettingsPart?.Settings?.GetFirstChild<W.ThemeFontLanguages>()?.Val?.Value;
+        return new[] { styleLanguage, defaultLanguage, settingsLanguage }.FirstOrDefault(IsLanguageTag);
     }
+
+    /// <summary>
+    /// Tells whether a text has the form of a language tag: subtags of ASCII letters and digits, joined by hyphens.
+    /// </summary>
+    internal static bool IsLanguageTag(string? text) =>
+        text is { Length: > 0 and <= MAX_LANGUAGE_TAG_LENGTH }
+        && text.Split('-').All(subtag => subtag.Length is > 0 and <= MAX_LANGUAGE_SUBTAG_LENGTH && subtag.All(char.IsAsciiLetterOrDigit));
 
     /// <summary>
     /// What a block is, and the name of its style or content control.
