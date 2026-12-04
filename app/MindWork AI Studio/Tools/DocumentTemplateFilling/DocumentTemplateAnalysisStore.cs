@@ -77,6 +77,12 @@ internal static class DocumentTemplateAnalysisStore
         if (analysis is null || analysis.Version != WordTemplateOutline.VERSION)
             return null;
 
+        if (!IsWhole(analysis))
+        {
+            logger.LogWarning("The stored analysis of a document template lacks parts, so the template gets analyzed again.");
+            return null;
+        }
+
         if (analysis.Fingerprints.Count != fingerprints.Count || fingerprints.Any(pair => !analysis.Fingerprints.TryGetValue(pair.Key, out var stored) || stored != pair.Value))
         {
             logger.LogInformation("The stored analysis of a document template no longer fits the template, so the template gets analyzed again.");
@@ -177,6 +183,20 @@ internal static class DocumentTemplateAnalysisStore
             logger.LogInformation("Removed {Count} analyses of document templates which nobody used for {Days} days.", removed, UNUSED_DAYS);
 
         return removed;
+    }
+
+    /// <summary>
+    /// Whether a stored analysis holds all its parts.
+    /// </summary>
+    /// <remarks>
+    /// The JSON of a file which somebody changed by hand may hold null where the types allow none, e.g.,
+    /// <c>"fingerprints": null</c>, and an export would fail on it rather than analyze the template again.
+    /// </remarks>
+    private static bool IsWhole(DocumentTemplateAnalysis analysis)
+    {
+        // ReSharper disable RedundantAlwaysMatchSubpattern
+        return analysis is { Fingerprints: not null, Structure: { DocumentKind: not null, Slots: not null, Regions: not null, Placeholders: not null, Collections: not null } };
+        // ReSharper restore RedundantAlwaysMatchSubpattern
     }
 
     /// <summary>

@@ -198,6 +198,13 @@ public sealed class DocumentStructureAnalysisAnswerTests
     }
 
     [TestCase("Here is no JSON.", TestName = "No JSON at all")]
+    [TestCase("{}", TestName = "An empty object")]
+    [TestCase("""{"error": "I cannot analyze this template."}""", TestName = "An object of another kind")]
+    [TestCase("""{"document_kind": "letter", "regions": []}""", TestName = "No list of slots")]
+    [TestCase("""{"document_kind": "letter", "slots": []}""", TestName = "No list of regions")]
+    [TestCase("""{"slots": null, "regions": []}""", TestName = "Null as the list of slots")]
+    [TestCase("""{"slots": [null], "regions": []}""", TestName = "Null as a slot")]
+    [TestCase("""{"slots": [], "regions": [null]}""", TestName = "Null as a region")]
     [TestCase("""{"slots": [{"id": "S9", "role": "VALUE", "meaning": "x", "value_type": "TEXT"}], "regions": []}""", TestName = "A slot the outline does not have")]
     [TestCase("""{"slots": [{"id": "S1", "role": "VALUE", "meaning": "x", "value_type": "TEXT"}, {"id": "S1", "role": "FIXED", "meaning": "x", "value_type": "TEXT"}], "regions": []}""", TestName = "A slot named twice")]
     [TestCase("""{"slots": [{"id": "S1", "role": "IMPORTANT", "meaning": "x", "value_type": "TEXT"}], "regions": []}""", TestName = "An unknown role")]

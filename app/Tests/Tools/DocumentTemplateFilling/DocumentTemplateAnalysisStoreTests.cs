@@ -82,6 +82,34 @@ public sealed class DocumentTemplateAnalysisStoreTests
         Assert.That(await DocumentTemplateAnalysisStore.TryLoadAsync(this.dataDirectory, HASH, FINGERPRINTS, NOW, NullLogger.Instance, CancellationToken.None), Is.Null);
     }
 
+    [TestCase("\"fingerprints\"")]
+    [TestCase("\"structure\"")]
+    [TestCase("\"slots\"")]
+    [TestCase("\"regions\"")]
+    public async Task AnAnalysisWithNullForOneOfItsPartsIsNotUsed(string part)
+    {
+        await DocumentTemplateAnalysisStore.SaveAsync(this.dataDirectory, HASH, AnalysisUsedAt(NOW), NullLogger.Instance, CancellationToken.None);
+        var path = Path.Combine(this.dataDirectory, DocumentTemplateAnalysisStore.DIRECTORY, $"{HASH}.json");
+        var json = await File.ReadAllTextAsync(path);
+        var start = json.IndexOf($"{part}:", StringComparison.Ordinal);
+        Assert.That(start, Is.GreaterThanOrEqualTo(0), $"The file names {part}.");
+
+        // Replace the value of the part, an object or a list, by null:
+        var valueStart = json.IndexOfAny(['{', '['], start);
+        var depth = 0;
+        var valueEnd = valueStart;
+        do
+        {
+            depth += json[valueEnd] is '{' or '[' ? 1 : json[valueEnd] is '}' or ']' ? -1 : 0;
+            valueEnd++;
+        }
+        while (depth > 0);
+
+        await File.WriteAllTextAsync(path, string.Concat(json.AsSpan(0, valueStart), "null", json.AsSpan(valueEnd)));
+
+        Assert.That(await DocumentTemplateAnalysisStore.TryLoadAsync(this.dataDirectory, HASH, FINGERPRINTS, NOW, NullLogger.Instance, CancellationToken.None), Is.Null, "The template gets analyzed again rather than the export failing.");
+    }
+
     [Test]
     public async Task AUseKeepsTheDateOfTheLastUse()
     {

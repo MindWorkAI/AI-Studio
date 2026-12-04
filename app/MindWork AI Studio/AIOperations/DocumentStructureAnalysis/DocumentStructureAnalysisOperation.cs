@@ -207,8 +207,9 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
     /// Reads what a model answered about the outline of a Word template, and checks it against the outline.
     /// </summary>
     /// <remarks>
-    /// An answer counts only when every ID it names exists in the outline, no slot appears twice, every kind is
-    /// one of those the prompt offers, and the regions are ranges of blocks which neither overlap nor hold a value.
+    /// An answer counts only when it holds the lists of slots and regions, every ID it names exists in the outline, no
+    /// slot appears twice, every kind is one of those the prompt offers, and the regions are ranges of blocks which
+    /// neither overlap nor hold a value.
     /// Anything else is no usable answer, rather than a structure which would let an export overwrite the wrong
     /// part of a template. A slot the model left out counts as fixed text, which an export leaves as it is. What
     /// the outline itself knows wins over the model: a check box takes a check, and a list one of its entries.
@@ -237,12 +238,20 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
         if (reply is null)
             return DocumentStructureAnalysisResult.NotAnswered("The AI answered with an empty JSON object.");
 
+        // The schema of the prompt demands both lists; an answer without them, e.g., {} or an error which the model
+        // reports as JSON, analyzed nothing, and would otherwise count as a template with fixed text only:
+        if (reply.Slots is null || reply.Regions is null)
+            return DocumentStructureAnalysisResult.NotAnswered("The AI answered without the lists of slots and regions.");
+
+        if (reply.Slots.Contains(null) || reply.Regions.Contains(null))
+            return DocumentStructureAnalysisResult.NotAnswered("The AI answered with null instead of a slot or a region.");
+
         //
         // The slots:
         //
         var outlineSlots = outline.Slots.ToDictionary(slot => slot.Id, StringComparer.Ordinal);
         var meanings = new Dictionary<string, DocumentSlotMeaning>(StringComparer.Ordinal);
-        foreach (var slotAnswer in reply.Slots ?? [])
+        foreach (var slotAnswer in reply.Slots.OfType<DocumentSlotAnswer>())
         {
             var id = slotAnswer.Id?.Trim() ?? string.Empty;
             if (!outlineSlots.TryGetValue(id, out var slot))
@@ -269,7 +278,7 @@ public sealed class DocumentStructureAnalysisOperation(ILogger<DocumentStructure
         //
         var blockIndexes = outline.Blocks.Select((block, index) => new BlockIndex(block.Id, index)).ToDictionary(entry => entry.Id, entry => entry.Index, StringComparer.Ordinal);
         var regions = new List<IndexedRegion>();
-        foreach (var regionAnswer in reply.Regions ?? [])
+        foreach (var regionAnswer in reply.Regions.OfType<DocumentRegionAnswer>())
         {
             var firstId = regionAnswer.FirstBlock?.Trim() ?? string.Empty;
             var lastId = regionAnswer.LastBlock?.Trim() ?? string.Empty;
