@@ -347,6 +347,21 @@ public sealed class PlaceholderStructureTests
         }
     }
 
+    [TestCase("quote", "{{quote.number}}", "{{quote.validUntil}}", "{{total.net}}", "{{total.gross}}")]
+    [TestCase("invoice", "{{invoice.number}}", "{{order.number}}", "{{delivery.date}}", "{{total.gross}}")]
+    [TestCase("order", "{{order.number}}", "{{total.gross}}")]
+    [TestCase("invoice", "{{total.net}}", "{{total.gross}}")]
+    public void TheKindOfADocumentWithTotalsFollowsItsOwnPlaceholders(string kind, params string[] placeholders)
+    {
+        var result = PlaceholderStructure.Of(Read(new TestWordFormTemplateOptions(), body =>
+        {
+            foreach (var placeholder in placeholders)
+                body.InsertAt(Paragraph(placeholder), 0);
+        }));
+
+        Assert.That(result.Structure!.DocumentKind, Is.EqualTo(kind), "Quotes, orders, and invoices all have totals, and an invoice often names its order.");
+    }
+
     [Test]
     public void TheAnalysisOfAPartlyPreparedTemplateReadsNoSlotOfAPlaceholder()
     {

@@ -28,12 +28,17 @@ public static class PlaceholderStructure
     /// The kinds of documents, each with the prefixes of placeholders which tell it, the first which fits winning.
     /// Placeholders which AI Studio makes itself tell no kind, e.g., the heading of the current section.
     /// </summary>
+    /// <remarks>
+    /// Invoices, quotes, and orders all list items with totals, so those tell an invoice only when no placeholder of
+    /// a quote or an order does. An invoice often names the order and its delivery, so its own placeholders win.
+    /// </remarks>
     private static readonly DocumentKindRule[] DOCUMENT_KINDS =
     [
         new("minutes", ["minutes", "meeting", "agendaItem", "actionItem", "participant"]),
-        new("invoice", ["invoice", "lineItem", "total"]),
+        new("invoice", ["invoice"]),
         new("quote", ["quote"]),
         new("order", ["order", "delivery"]),
+        new("invoice", ["lineItem", "total"]),
         new("letter", ["letter", "recipient"]),
         new("report", ["report", "project", "section", "milestone", "risk", "revision"]),
         new("review", ["review"]),
