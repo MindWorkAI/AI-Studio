@@ -1,4 +1,5 @@
 using AIStudio.AIOperations.DocumentStructureAnalysis;
+using AIStudio.Settings;
 using AIStudio.Tests.Tools.Word;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Word;
@@ -82,6 +83,33 @@ public sealed class DocumentTemplateStructureServiceTests
             Assert.That(structure.Language, Is.EqualTo("en-US"), "The language is a language tag, which the answer checks instead.");
         }
     }
+
+    [Test]
+    public void DeletingAWordTemplateLetsItsAnalysisGo()
+    {
+        var deleted = TemplateOf("Letter.dotx");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(DocumentTemplateStructureService.LosesItsAnalysis(deleted, []), Is.True);
+            Assert.That(DocumentTemplateStructureService.LosesItsAnalysis(deleted, [TemplateOf("Report.dotx")]), Is.True, "Another file has an analysis of its own.");
+        }
+    }
+
+    [Test]
+    public void DeletingATemplateKeepsTheAnalysisWhichAnotherTemplateStillUses()
+    {
+        var deleted = TemplateOf("Letter.dotx");
+        var organization = TemplateOf("Letter.dotx") with { IsEnterpriseConfiguration = true };
+        Assert.That(DocumentTemplateStructureService.LosesItsAnalysis(deleted, [organization]), Is.False, "The template of the organization still uses the file.");
+    }
+
+    [Test]
+    public void DeletingAPowerPointTemplateForgetsNothing()
+    {
+        Assert.That(DocumentTemplateStructureService.LosesItsAnalysis(TemplateOf("Slides.potx"), []), Is.False, "No export analyzes a PowerPoint template.");
+    }
+
+    private static DocumentTemplate TemplateOf(string fileName) => new(1, Guid.NewGuid().ToString(), Path.GetFileNameWithoutExtension(fileName), Path.Combine(Path.GetTempPath(), "templates", fileName));
 
     private static WordTemplateOutline Read(TestWordFormTemplateOptions options)
     {

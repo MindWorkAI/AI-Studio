@@ -12,7 +12,8 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 /// <remarks>
 /// An analysis costs a request to a model, so AI Studio makes it once per template file and keeps it. It is a
 /// cache: a backup leaves it out, and whatever cannot be read is analyzed again. An analysis which nobody used for
-/// UNUSED_DAYS days goes, since templates come and go.
+/// UNUSED_DAYS days goes, since templates come and go: at every start of the app, see
+/// DocumentTemplateAnalysisCleanupService, and after every new analysis. Deleting a template forgets its analysis at once.
 /// </remarks>
 internal static class DocumentTemplateAnalysisStore
 {

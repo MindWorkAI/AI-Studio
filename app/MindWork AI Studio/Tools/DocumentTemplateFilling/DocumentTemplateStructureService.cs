@@ -2,6 +2,7 @@ using AIStudio.AIOperations;
 using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Word;
 
@@ -141,10 +142,11 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
     /// </summary>
     /// <param name="templatePath">The path of the template.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>Whether there was an analysis to forget; false as well when the file cannot be read.</returns>
+    /// <returns>Whether there was an analysis to forget; false as well when the file cannot be read or is gone.</returns>
     public async Task<bool> ForgetAsync(string templatePath, CancellationToken token)
     {
-        if (SettingsManager.DataDirectory is not { Length: > 0 } dataDirectory)
+        // The file of a template which is gone tells no analysis; the cleanup removes it once nobody used it for long:
+        if (SettingsManager.DataDirectory is not { Length: > 0 } dataDirectory || !File.Exists(templatePath))
             return false;
 
         try
@@ -157,6 +159,31 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
             return false;
         }
     }
+
+    /// <summary>
+    /// Forgets the stored analysis of a document template which the user deleted, unless another one still uses its file.
+    /// </summary>
+    /// <remarks>
+    /// The analysis belongs to the content of the file, not to the template, so a copy of the file with another path
+    /// loses it as well and gets analyzed again at its next export. Analyses of templates which go otherwise, e.g.,
+    /// with a configuration plugin, stay until nobody used them for DocumentTemplateAnalysisStore.UNUSED_DAYS days.
+    /// </remarks>
+    /// <param name="deleted">The document template which the user deleted.</param>
+    /// <param name="remaining">The document templates which stay.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>Whether there was an analysis to forget.</returns>
+    public async Task<bool> ForgetDeletedAsync(DocumentTemplate deleted, IEnumerable<DocumentTemplate> remaining, CancellationToken token) =>
+        LosesItsAnalysis(deleted, remaining) && await this.ForgetAsync(deleted.FilePath, token);
+
+    /// <summary>
+    /// Whether deleting a document template leaves its analysis of no use: it is a Word template, which an export
+    /// analyzes, and no other document template uses its file.
+    /// </summary>
+    /// <param name="deleted">The document template which the user deleted.</param>
+    /// <param name="remaining">The document templates which stay, those of an organization among them.</param>
+    /// <returns>Whether the analysis of its file may go.</returns>
+    internal static bool LosesItsAnalysis(DocumentTemplate deleted, IEnumerable<DocumentTemplate> remaining) =>
+        deleted.Serves(FileTypes.MS_WORD_TEMPLATE) && !remaining.Any(template => FilePathComparer.INSTANCE.Equals(template.FilePath, deleted.FilePath));
 
     /// <summary>
     /// Filters texts for prompt injections, in one request, and puts their filtered forms back.

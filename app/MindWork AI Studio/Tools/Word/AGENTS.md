@@ -195,8 +195,9 @@ What the slots and blocks mean, an AI task finds out: `DocumentStructureAnalysis
 `AIOperations/DocumentStructureAnalysis/`. `DocumentTemplateStructureService` in `Tools/DocumentTemplateFilling/`
 reads the outline through `WordDocumentFile.ReadOutlineAsync`, filters its texts for prompt injections, and runs
 the task once per template file. `DocumentTemplateAnalysisStore` keeps the result in the data folder, named after
-the SHA-256 of the file, until nobody used it for 90 days; "Analyze again" in the list of the document templates
-forgets it.
+the SHA-256 of the file, until nobody used it for 90 days, which every start of the app and every new analysis check
+(`DocumentTemplateAnalysisCleanupService`); "Analyze again" in the list of the document templates forgets it, and so
+does deleting the template, unless another one uses the same file (`ForgetDeletedAsync`).
 
 What goes where for an export, a second AI task decides: `DocumentTemplateFillingOperation` in
 `AIOperations/DocumentTemplateFilling/`. It reads only the slots which hold a value and the regions, never the blocks

@@ -187,6 +187,7 @@ public partial class DocumentTemplateManagement : MSGComponentBase
 
         this.SettingsManager.ConfigurationData.DocumentTemplates.Remove(documentTemplate);
         await this.SettingsManager.StoreSettings();
+        await this.StructureService.ForgetDeletedAsync(documentTemplate, this.SettingsManager.ConfigurationData.DocumentTemplates, CancellationToken.None);
 
         await this.MessageBus.SendMessage<bool>(this, Event.CONFIGURATION_CHANGED);
     }
