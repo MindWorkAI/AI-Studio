@@ -368,7 +368,7 @@ public static class DocumentExport
     /// <returns>The message for the user.</returns>
     internal static string UnwrittenMessageOf(string templateName, IReadOnlyList<string> places)
     {
-        var named = ListOf(places.Select(place => WordOutlineText.Shorten(place, MAX_NAMED_LENGTH) is { Length: > 0 } name ? string.Format(TB("'{0}'"), name) : TB("a place without a name")), places.Count);
+        var named = ListOf(places.Select(place => WordOutlineText.Shorten(place, MAX_NAMED_LENGTH) is { Length: > 0 } name ? string.Format(TB("'{0}'"), name) : TB("a field without a name")), places.Count);
         return places.Count is 1
             ? string.Format(TB("The AI chose a value which AI Studio cannot write into the document template '{0}': {1}"), templateName, named)
             : string.Format(TB("The AI chose {0} values which AI Studio cannot write into the document template '{1}': {2}"), places.Count, templateName, named);

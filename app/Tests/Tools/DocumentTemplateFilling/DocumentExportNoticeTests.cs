@@ -67,7 +67,7 @@ public sealed class DocumentExportNoticeTests
     {
         var message = DocumentExport.UnwrittenMessageOf(TEMPLATE, ["{{meeting.date}}", string.Empty, "A label of the template which goes on far beyond: ä ß € é ø ş ł ж 日本 한", "Reference"]);
 
-        Assert.That(message, Is.EqualTo("The AI chose 4 values which AI Studio cannot write into the document template 'Letter': '{{meeting.date}}', a place without a name, 'A label of the template which goes on f…', …"));
+        Assert.That(message, Is.EqualTo("The AI chose 4 values which AI Studio cannot write into the document template 'Letter': '{{meeting.date}}', a field without a name, 'A label of the template which goes on f…', …"));
     }
 
     [Test]

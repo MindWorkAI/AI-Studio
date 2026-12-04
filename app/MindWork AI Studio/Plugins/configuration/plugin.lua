@@ -1777,7 +1777,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataChatCompression.ContextWindowFullBehavior.AllowUserOverride"] = true
 
 -- Configure the AI task which analyzes Word templates before an export fills them. It runs once
--- per template file and finds out what the places and parts of the template mean, e.g., which
+-- per template file and finds out what the fields and parts of the template mean, e.g., which
 -- field takes the date of a letter and where its text goes. AI Studio keeps the result until the
 -- file changes.
 --
@@ -1797,10 +1797,10 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.MinimumProviderConfidence.AllowUserOverride"] = true
 
 -- Configure the AI task which fills a Word template when users export content into it, e.g.,
--- the answer of a chat. It fills the places of the template, such as the date or the subject of
+-- the answer of a chat. It fills the fields of the template, such as the date or the subject of
 -- a letter, and puts the content where the template expects it.
 --
--- Configure whether an export fills the places of a Word template. When false, an export only
+-- Configure whether an export fills the fields of a Word template. When false, an export only
 -- replaces the sample text of the body of the template with the content.
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.IsEnabled"] = true
 --
@@ -1816,13 +1816,13 @@ CONFIG["SETTINGS"] = {}
 -- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.MinimumProviderConfidence"] = "NONE"
 --
--- Configure what an export does with a place of the template which the AI did not fill:
+-- Configure what an export does with a field of the template which the AI did not fill:
 -- CLEAR empties it, KEEP_SAMPLE keeps the sample text of the template, and HIGHLIGHT_SAMPLE keeps
 -- the sample text, marked in yellow.
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields"] = "HIGHLIGHT_SAMPLE"
 --
 -- Configure whether the AI may write parts of the content anew so that they fit the template,
--- e.g., split a table into the places of the template or turn a bold line into a heading. It
+-- e.g., split a table into the fields of the template or turn a bold line into a heading. It
 -- changes only the form and keeps every statement. When false, the AI takes the content over
 -- word for word.
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent"] = true
@@ -2114,7 +2114,7 @@ CONFIG["PROFILES"] = {}
 --
 -- When users export an answer into a Word template, AI Studio keeps the styles, the page layout,
 -- the headers and footers, and the logos of the template. The AI tasks DataDocumentStructureAnalysis
--- and DataDocumentTemplateFilling, see above, fill its places and put the answer where the template
+-- and DataDocumentTemplateFilling, see above, fill its fields and put the answer where the template
 -- expects it; without them, the answer replaces the sample text of the template. The answer takes
 -- the styles Word knows by their built-in names, such as "heading 1", "List Paragraph", "Quote", or
 -- "Hyperlink", and tables take the style the template sets for new tables. A style the template
