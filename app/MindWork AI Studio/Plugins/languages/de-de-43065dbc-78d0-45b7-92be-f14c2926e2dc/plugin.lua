@@ -9294,6 +9294,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3655837348::INFORMAL"] = "S
 -- Files which AI Studio needs only for a moment and deletes again.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T366353671"] = "Dateien, die AI Studio nur kurz benötigt und anschließend wieder löscht."
 
+-- Results which AI Studio keeps to save work, such as what a model found out about the fields and parts of a document template. Without them, AI Studio does the work again when needed.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3676570373"] = "Ergebnisse, die AI Studio aufbewahrt, um sich Arbeit zu sparen, z. B. was ein Modell über die Platzhalter und Teile einer Dokumentvorlage herausgefunden hat. Ohne sie erledigt AI Studio diese Arbeit bei Bedarf erneut."
+
 -- What the AI received in your chats besides your messages, such as the content of attached files, the results of tools, and passages of your data sources. It is part of your chats.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3806894665"] = "Was die KI in Ihren Chats zusätzlich zu Ihren Nachrichten erhalten hat, z. B. den Inhalt angehängter Dateien, die Ergebnisse von Werkzeugen und Textstellen aus Ihren Datenquellen. Diese Inhalte sind Teil Ihrer Chats."
 
@@ -9311,9 +9314,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T4093107108"] = "Ihre API-Sc
 
 -- Your API keys, tokens, and passwords are not in these folders. AI Studio keeps them in the secure storage of your OS. After you restored your data on another computer, enter them there once more.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T4093107108::INFORMAL"] = "Deine API-Schlüssel, Token und Passwörter befinden sich nicht in diesen Ordnern. AI Studio bewahrt sie im sicheren Speicher deines Betriebssystems auf. Nachdem du deine Daten auf einem anderen Rechner wiederhergestellt hast, gib sie dort erneut ein."
-
--- Results which AI Studio keeps to save work, such as what a model found out about the places of a document template. Without them, AI Studio does the work again when needed.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T4126995895"] = "Ergebnisse, die AI Studio aufbewahrt, um sich Arbeit zu sparen, z. B. was ein Modell über die Platzhalter einer Dokumentvorlage herausgefunden hat. Ohne sie erledigt AI Studio diese Arbeit bei Bedarf erneut."
 
 -- Your chats in workspaces, along with their transcripts.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T509585668"] = "Ihre Chats in Arbeitsbereichen mit ihren Transkripten."
@@ -10857,8 +10857,8 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRU
 -- Optionally choose a model for analyzing templates. When left empty, the model selected in the chat or assistant you export from analyzes the template, or else the app-wide default provider.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T121360489::INFORMAL"] = "Optional kannst du ein Modell für die Analyse von Vorlagen auswählen. Bleibt das Feld leer, analysiert das Modell, das im Chat oder Assistenten ausgewählt ist, aus dem du exportierst, die Vorlage, sonst der appweite Standardanbieter."
 
--- Before an export fills a Word template for the first time, a model finds out what its places and parts mean, e.g., which field takes the date of a letter and where its text goes. AI Studio keeps the result until the template file changes.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T3442301134"] = "Bevor ein Export zum ersten Mal eine Word-Vorlage ausfüllt, ermittelt ein Modell, wofür ihre Platzhalter und Teile stehen, z. B. welches Feld das Datum eines Briefs aufnimmt und wohin sein Text gehört. AI Studio behält das Ergebnis, bis sich die Vorlagendatei ändert."
+-- Before an export fills a Word template for the first time, a model finds out what its fields and parts mean, e.g., which field takes the date of a letter and where its text goes. Placeholders which tell where the content goes, such as {{content}}, make this unnecessary. AI Studio keeps the result until the template file changes, until no export used it for 90 days, or until an update of AI Studio reads templates in a new way.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T3444326873"] = "Bevor ein Export zum ersten Mal eine Word-Vorlage ausfüllt, ermittelt ein Modell, wofür ihre Platzhalter und Teile stehen, z. B. welches Feld das Datum eines Briefs aufnimmt und wohin sein Text gehört. Platzhalter von AI Studio wie {{content}}, die sagen, wohin der Inhalt kommt, machen das überflüssig. AI Studio behält das Ergebnis, bis sich die Vorlagendatei ändert, bis 90 Tage lang kein Export sie genutzt hat oder bis ein Update von AI Studio Vorlagen auf eine neue Weise liest."
 
 -- AI Task: Document Structure Analysis
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T4084319324"] = "KI-Aufgabe: Analyse der Dokumentstruktur"
@@ -10866,20 +10866,14 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRU
 -- Use the model of the chat or assistant, otherwise the app default
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1098995098"] = "Modell des Chats oder Assistenten verwenden, sonst den App-Standard"
 
--- The content does not answer every place of a template, e.g., the reference number of a letter. Marked in yellow, you find such places quickly in Word.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1409467881"] = "Der Inhalt liefert nicht für jeden Platzhalter einer Vorlage einen Wert, z. B. für das Aktenzeichen eines Briefs. Gelb markiert finden Sie solche Platzhalter in Word schnell."
+-- The content does not answer every field of a template, e.g., the reference number of a letter. Marked in yellow, you find such fields quickly in Word.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1419499931"] = "Der Inhalt liefert nicht für jeden Platzhalter einer Vorlage einen Wert, z. B. für das Aktenzeichen eines Briefs. Gelb markiert finden Sie solche Platzhalter in Word schnell."
 
--- The content does not answer every place of a template, e.g., the reference number of a letter. Marked in yellow, you find such places quickly in Word.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1409467881::INFORMAL"] = "Der Inhalt liefert nicht für jeden Platzhalter einer Vorlage einen Wert, z. B. für das Aktenzeichen eines Briefs. Gelb markiert findest du solche Platzhalter in Word schnell."
-
--- Fill the places of Word templates?
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1467159534"] = "Platzhalter in Word-Vorlagen ausfüllen?"
+-- The content does not answer every field of a template, e.g., the reference number of a letter. Marked in yellow, you find such fields quickly in Word.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1419499931::INFORMAL"] = "Der Inhalt liefert nicht für jeden Platzhalter einer Vorlage einen Wert, z. B. für das Aktenzeichen eines Briefs. Gelb markiert findest du solche Platzhalter in Word schnell."
 
 -- The model takes the content over word for word
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1835107590"] = "Das Modell übernimmt den Inhalt wörtlich"
-
--- The model may, e.g., split a table into the places of the template or turn a bold line into a heading. It changes only the form and keeps every statement, name, number, and date.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1849557816"] = "Das Modell darf z. B. eine Tabelle auf die Platzhalter der Vorlage verteilen oder eine fette Zeile in eine Überschrift umwandeln. Es ändert nur die Form und behält jede Aussage, jeden Namen, jede Zahl und jedes Datum bei."
 
 -- AI Task: Filling Document Templates
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1902153481"] = "KI-Aufgabe: Dokumentvorlagen ausfüllen"
@@ -10890,14 +10884,14 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMP
 -- The model may rewrite parts of the content to fit the template
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T215842980"] = "Das Modell darf Teile des Inhalts umformen, damit sie zur Vorlage passen"
 
--- When content is exported into a Word template, a model fills the places of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T2249935013"] = "Wird ein Inhalt in eine Word-Vorlage exportiert, füllt ein Modell die Platzhalter der Vorlage aus, z. B. Datum und Betreff eines Briefs, und setzt den Inhalt dort ein, wo die Vorlage ihn erwartet. Ohne brauchbare Antwort des Modells ersetzt der Inhalt den Beispieltext der Vorlage."
+-- The model may, e.g., split a table into the fields of the template or turn a bold line into a heading. It changes only the form and keeps every statement, name, number, and date.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T2423488797"] = "Das Modell darf z. B. eine Tabelle auf die Platzhalter der Vorlage verteilen oder eine fette Zeile in eine Überschrift umwandeln. Es ändert nur die Form und behält jede Aussage, jeden Namen, jede Zahl und jedes Datum bei."
 
 -- The content only replaces the sample text of the template
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3026662832"] = "Der Inhalt ersetzt nur den Beispieltext der Vorlage"
 
--- A model fills the places of the template
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3712110636"] = "Ein Modell füllt die Platzhalter der Vorlage aus"
+-- Fields the model did not fill
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3371900599"] = "Platzhalter, die das Modell nicht ausgefüllt hat"
 
 -- Optionally choose a model for filling templates. When left empty, the model selected in the chat or assistant you export from fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3718189153"] = "Optional können Sie ein Modell für das Ausfüllen von Vorlagen auswählen. Bleibt das Feld leer, füllt das Modell, das im Chat oder Assistenten ausgewählt ist, aus dem Sie exportieren, die Vorlage aus, sonst der appweite Standardanbieter. Ein Modell, das den Inhalt nicht sehen darf, füllt die Vorlage nie aus."
@@ -10905,8 +10899,14 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMP
 -- Optionally choose a model for filling templates. When left empty, the model selected in the chat or assistant you export from fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3718189153::INFORMAL"] = "Optional kannst du ein Modell für das Ausfüllen von Vorlagen auswählen. Bleibt das Feld leer, füllt das Modell, das im Chat oder Assistenten ausgewählt ist, aus dem du exportierst, die Vorlage aus, sonst der appweite Standardanbieter. Ein Modell, das den Inhalt nicht sehen darf, füllt die Vorlage nie aus."
 
--- Places the model did not fill
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T787621548"] = "Platzhalter, die das Modell nicht ausgefüllt hat"
+-- A model fills the fields of the template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3827709301"] = "Ein Modell füllt die Platzhalter der Vorlage aus"
+
+-- Fill the fields of Word templates?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3835395757"] = "Platzhalter in Word-Vorlagen ausfüllen?"
+
+-- When content is exported into a Word template, a model fills the fields of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T4075426578"] = "Wird ein Inhalt in eine Word-Vorlage exportiert, füllt ein Modell die Platzhalter der Vorlage aus, z. B. Datum und Betreff eines Briefs, und setzt den Inhalt dort ein, wo die Vorlage ihn erwartet. Ohne brauchbare Antwort des Modells ersetzt der Inhalt den Beispieltext der Vorlage."
 
 -- Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKRETRIEVALCONTEXTVALIDATION::T1490986595"] = "Jede Validierung ist eine eigene Anfrage. Mehr gleichzeitige Validierungen bedeuten also entsprechend viele gleichzeitige Anfragen. Einige Anbieter begrenzen die Anzahl der Anfragen pro Minute. Wenn Sie unsicher sind, wählen Sie eine niedrige Einstellung zwischen 1 und 6 Validierungen."
@@ -21774,6 +21774,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1578278007::INFORMAL"] = "Kei
 -- The export succeeded.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1713926719"] = "Der Export war erfolgreich."
 
+-- a field without a name
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1797256854"] = "ein Platzhalter ohne Namen"
+
 -- The export failed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1895034475"] = "Der Export ist fehlgeschlagen."
 
@@ -21848,9 +21851,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619::INFORMAL"] = "Die 
 
 -- The AI is deciding what goes where in the document template...
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3818253471"] = "Die KI entscheidet, was in der Dokumentvorlage wohin gehört …"
-
--- a place without a name
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T4104135315"] = "ein Platzhalter ohne Namen"
 
 -- The AI chose a value which AI Studio cannot write into the document template '{0}': {1}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T448856732"] = "Die KI hat einen Wert gewählt, den AI Studio nicht in die Dokumentvorlage „{0}“ schreiben kann: {1}"
@@ -25938,8 +25938,8 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIO
 -- The template cannot take this placeholder there, e.g., a table of contents or a field of a table row on a slide.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T1181010118"] = "Die Vorlage kann diesen Platzhalter an dieser Stelle nicht aufnehmen, z. B. ein Inhaltsverzeichnis oder ein Feld einer Tabellenzeile auf einer Folie."
 
--- Another place of the same name takes the parts of the content already.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T1195032328"] = "Ein anderer Platzhalter mit demselben Namen nimmt die Teile des Inhalts bereits auf."
+-- Another placeholder of the same name takes the parts of the content already.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T129932022"] = "Ein anderer Platzhalter mit demselben Namen nimmt die Teile des Inhalts bereits auf."
 
 -- Another row holds the fields of the same kind of entry already.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T1715154145"] = "Eine andere Zeile enthält bereits die Felder für einen Eintrag derselben Art."
