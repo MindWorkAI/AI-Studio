@@ -326,6 +326,13 @@ public partial class AssistantBatchProcessing
                 var resultFilePath = Path.Join(resolvedOutputDirectory, this.CreateResultFileName(fileResult.FileName));
                 if (this.ResultFilesTemplatePath is { Length: > 0 } templatePath)
                 {
+                    // A result file replaces a file of the same name as a whole, so a template there would be lost:
+                    if (WordDocumentFile.IsTheTemplate(templatePath, resultFilePath))
+                    {
+                        this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("The result file would overwrite the template of the result files, so AI Studio did not write it."));
+                        return;
+                    }
+
                     //
                     // The source of the run knows only what the assistant demanded before the first file. What the
                     // tools of this file read tightened its own thread, and filling the template has to respect that:

@@ -101,7 +101,9 @@ numbers raised, rather than going to the foot of the page.
   save dialog, and the Batch Processing Assistant before its first document. `PackageSkeleton.XmlSizeOf` reads the size from the directory of the archive, without unpacking.
 - **Write only into the file the user chose.** Inside the Flatpak, the save dialog grants access to
   exactly that file. `StagedDocument` and `TargetFile` keep this rule; use them rather than a `FileStream`
-  of your own.
+  of your own. That file is never the template itself, which the document would replace as a whole:
+  `WordDocumentFile` refuses it (`IsTheTemplate`), and `DocumentExport` and the Batch Processing Assistant
+  tell the user before.
 - **The pages of the answer take the layout of the main section.** The main section holds the text of
   the template up to its last heading after the first page (`WordTemplatePages.MainSection`), i.e.,
   the layout of its chapters. Sections after it go with the sample text, e.g., pages of instructions

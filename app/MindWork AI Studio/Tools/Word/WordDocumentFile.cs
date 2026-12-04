@@ -38,6 +38,7 @@ internal static class WordDocumentFile
     /// <param name="placeholders">What filling the placeholders of a prepared template needs, see WordPlaceholderFallback; null to write the Markdown in place of the body of every template.</param>
     /// <returns>Whether the document was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
     /// <exception cref="DocumentTooLargeException">The XML of the template would not fit into the memory of this computer.</exception>
+    /// <exception cref="ArgumentException">The target is the file of the template itself, see IsTheTemplate.</exception>
     public static Task<bool> CreateAsync(string templatePath, string targetPath, string markdown, WordHeadingLevels headingLevels, ILogger logger, CancellationToken token, WordPlaceholderFallbackOptions? placeholders = null) =>
         CreateAsync(templatePath, targetPath, markdown, headingLevels, MaxTemplateXmlSize, logger, token, placeholders);
 
@@ -55,8 +56,11 @@ internal static class WordDocumentFile
     /// <param name="placeholders">What filling the placeholders of a prepared template needs, see WordPlaceholderFallback; null to write the Markdown in place of the body of every template.</param>
     /// <returns>Whether the document was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
     /// <exception cref="DocumentTooLargeException">The XML of the template is larger than maxXmlSize.</exception>
+    /// <exception cref="ArgumentException">The target is the file of the template itself, see IsTheTemplate.</exception>
     public static async Task<bool> CreateAsync(string templatePath, string targetPath, string markdown, WordHeadingLevels headingLevels, long maxXmlSize, ILogger logger, CancellationToken token, WordPlaceholderFallbackOptions? placeholders = null)
     {
+        RefuseTheTemplateAsTarget(templatePath, targetPath);
+
         // The Open XML SDK works synchronously, so it runs off the thread of the UI, and so does every step through a whole file:
         using var skeleton = await Task.Run(() =>
         {
@@ -91,8 +95,11 @@ internal static class WordDocumentFile
     /// <param name="token">The cancellation token.</param>
     /// <returns>How the export ended, with what the document lacks of the plan; TEMPLATE_CHANGED_MEANWHILE when nothing was written.</returns>
     /// <exception cref="DocumentTooLargeException">The XML of the template would not fit into the memory of this computer.</exception>
+    /// <exception cref="ArgumentException">The target is the file of the template itself, see IsTheTemplate.</exception>
     public static async Task<WordFillResult> CreateAsync(string templatePath, string targetPath, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger, CancellationToken token)
     {
+        RefuseTheTemplateAsTarget(templatePath, targetPath);
+
         // The Open XML SDK works synchronously, so it runs off the thread of the UI, and so does every step through a whole file:
         var maxXmlSize = MaxTemplateXmlSize;
         using var skeleton = await Task.Run(() =>
@@ -118,6 +125,27 @@ internal static class WordDocumentFile
 
         await document.WriteIntoAsync(targetPath, token);
         return result;
+    }
+
+    /// <summary>
+    /// Determines whether a target is the file of the template itself.
+    /// </summary>
+    /// <remarks>
+    /// The document replaces its target as a whole, so the template would be lost, e.g., when the user picks it in the
+    /// save dialog by mistake. FilePathComparer tells the paths apart as the file system does. Another path to the same
+    /// file, e.g., through a link or through the document portal of a Flatpak, stays unnoticed.
+    /// </remarks>
+    /// <param name="templatePath">The path of the template.</param>
+    /// <param name="targetPath">The path of the file the user chose.</param>
+    public static bool IsTheTemplate(string templatePath, string targetPath) => FilePathComparer.INSTANCE.Equals(templatePath, targetPath);
+
+    /// <summary>
+    /// Throws when the target is the file of the template itself, see IsTheTemplate. The callers tell the user before.
+    /// </summary>
+    private static void RefuseTheTemplateAsTarget(string templatePath, string targetPath)
+    {
+        if (IsTheTemplate(templatePath, targetPath))
+            throw new ArgumentException("The target is the file of the template itself, which the document would replace.", nameof(targetPath));
     }
 
     /// <summary>

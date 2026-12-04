@@ -1,3 +1,6 @@
+using System.Globalization;
+
+using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.OpenXml;
 using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.OpenXml;
@@ -108,18 +111,39 @@ public sealed class WordDocumentFileTests
     }
 
     [Test]
-    public async Task TheTemplateItselfMayBeTheChosenFile()
+    public async Task TheTemplateItselfIsNoTarget()
     {
         var templatePath = await this.CreateTemplateAsync();
+        var templateContent = await File.ReadAllBytesAsync(templatePath);
+        var stagedFiles = StagingFolder.Files();
+        var sameFile = Path.Join(this.templateFolder, "..", "templates", Path.GetFileName(templatePath));
 
-        var isWritten = await WordDocumentFile.CreateAsync(templatePath, templatePath, MARKDOWN, WordHeadingLevels.AS_THEY_ARE, NullLogger.Instance, CancellationToken.None);
-
-        using var document = WordprocessingDocument.Open(templatePath, false);
+        await Assert.ThrowsAsync<ArgumentException>(() => WordDocumentFile.CreateAsync(templatePath, sameFile, MARKDOWN, WordHeadingLevels.AS_THEY_ARE, NullLogger.Instance, CancellationToken.None));
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(isWritten, Is.True);
-            Assert.That(document.MainDocumentPart!.Document!.Body!.InnerText, Is.EqualTo("MarsClose to Earth."), "The template was read completely before it was written over.");
+            Assert.That(File.ReadAllBytes(templatePath), Is.EqualTo(templateContent), "The template stays as it is.");
+            Assert.That(StagingFolder.Files(), Is.EquivalentTo(stagedFiles), "No skeleton came about.");
         }
+    }
+
+    [Test]
+    public async Task TheTemplateItselfIsNoTargetOfAFilling()
+    {
+        var templatePath = await this.CreateTemplateAsync();
+        var templateContent = await File.ReadAllBytesAsync(templatePath);
+        var filling = new WordTemplateFilling(new(new Dictionary<string, WordSlotFill>(), new Dictionary<string, WordRegionFill>(), [], []), new Dictionary<string, string>(), UnfilledFieldsBehavior.KEEP_SAMPLE, CultureInfo.InvariantCulture);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => WordDocumentFile.CreateAsync(templatePath, templatePath, WordContent.Of(MARKDOWN), filling, WordHeadingLevels.AS_THEY_ARE, NullLogger.Instance, CancellationToken.None));
+        Assert.That(File.ReadAllBytes(templatePath), Is.EqualTo(templateContent), "The template stays as it is.");
+    }
+
+    [TestCase("template.dotx", true, TestName = "The same path names the template")]
+    [TestCase("../templates/template.dotx", true, TestName = "A path through the parent folder names the template")]
+    [TestCase("Mars.dotx", false, TestName = "Another file next to the template is no template")]
+    public void APathNamesTheTemplateWhenItNamesItsFile(string relativeTarget, bool isTheTemplate)
+    {
+        var templatePath = Path.Join(this.templateFolder, "template.dotx");
+        Assert.That(WordDocumentFile.IsTheTemplate(templatePath, Path.Join(this.templateFolder, relativeTarget)), Is.EqualTo(isTheTemplate));
     }
 
     private async Task<string> CreateTemplateAsync()

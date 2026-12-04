@@ -121,6 +121,14 @@ public static class DocumentExport
 
         LOGGER.LogInformation("The user chose the path '{SaveFilePath}' for the {ExportFormat} export.", response.SaveFilePath, format);
 
+        // The document replaces the chosen file as a whole, so the template itself would be lost:
+        if (documentTemplate is not null && WordDocumentFile.IsTheTemplate(documentTemplate.FilePath, response.SaveFilePath))
+        {
+            LOGGER.LogWarning("The user chose the file of the document template '{DocumentTemplateName}' itself as the target of the export.", documentTemplate.Name);
+            await MessageBus.INSTANCE.SendError(new(AppIcons.ERROR, string.Format(TA("The export would overwrite the file of the document template '{0}' itself. Please export again and choose another file."), documentTemplate.Name)));
+            return false;
+        }
+
         // Only Pandoc needs to be installed. The service reports a missing Pandoc to the user itself, so we only act on the outcome:
         if (documentTemplate is null && !(await pandocAvailability.EnsureAvailabilityAsync(showSuccessMessage: false, showDialog: true)).IsAvailable)
             return false;
