@@ -1,6 +1,7 @@
 using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.Settings;
 using AIStudio.Tests.Tools.Word;
+using AIStudio.Tools;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.TemplatePlaceholders;
 using AIStudio.Tools.Word;
@@ -456,6 +457,7 @@ public sealed class PlaceholderStructureTests
             Assert.That(result.Analysis.Structure.Regions, Is.Empty, "Only the placeholders take what an export brings.");
             Assert.That(result.Analysis.Fingerprints, Has.Count.EqualTo(result.Outline!.Slots.Count));
             Assert.That(result.HoldsPlaceholderOfTheContent, Is.EqualTo(withContent), "The messages of the export tell where the content goes without the AI task.");
+            Assert.That(result.FileHash, Is.EqualTo(await FileContentHash.ComputeAsync(templatePath, CancellationToken.None)), "A plan for the outline fills only the file which the outline came from.");
         }
     }
 

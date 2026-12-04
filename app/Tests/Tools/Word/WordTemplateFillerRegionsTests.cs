@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools;
 using AIStudio.Tools.Word;
 
 using DocumentFormat.OpenXml;
@@ -845,7 +846,7 @@ public sealed class WordTemplateFillerRegionsTests
     [Test]
     public async Task TheExportFillsTheTemplate()
     {
-        var template = this.TemplateWithFilling(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 2) with { Omitted = [1] });
+        var template = await this.TemplateWithFillingAsync(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 2) with { Omitted = [1] });
         var targetPath = Path.Join(this.testFolder, "Orbit.docx");
 
         var result = await WordDocumentFile.CreateAsync(template.Path, targetPath, WordContent.Of(CONTENT), template.Filling, MarkdownWordConverter.HeadingLevelsOf(CONTENT), NullLogger.Instance, CancellationToken.None);
@@ -864,7 +865,7 @@ public sealed class WordTemplateFillerRegionsTests
     [Test]
     public async Task AnExportWhoseTemplateChangedSinceItsAnalysisReplacesTheBody()
     {
-        var template = this.TemplateWithFilling(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 2) with { Omitted = [1] });
+        var template = await this.TemplateWithFillingAsync(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 2) with { Omitted = [1] });
         var filling = template.Filling with { Fingerprints = new Dictionary<string, string>() };
         var targetPath = Path.Join(this.testFolder, "Orbit.docx");
         var templateContent = await File.ReadAllBytesAsync(template.Path);
@@ -883,19 +884,54 @@ public sealed class WordTemplateFillerRegionsTests
         }
     }
 
+    [Test]
+    public async Task AnExportWhoseTemplateGotAParagraphSinceItsPlanReplacesTheBody()
+    {
+        var template = await this.TemplateWithFillingAsync(map => RegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), 0, 2) with { Omitted = [1] });
+        await using (var file = File.Open(template.Path, FileMode.Open, FileAccess.ReadWrite))
+        using (var changed = WordprocessingDocument.Open(file, true))
+        {
+            var heading = changed.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().First(paragraph => paragraph.InnerText == SAMPLE_CHAPTER);
+            heading.InsertAfterSelf(new W.Paragraph(new W.Run(new W.Text("A paragraph which somebody added meanwhile."))));
+        }
+
+        var targetPath = Path.Join(this.testFolder, "Orbit.docx");
+        var result = await WordDocumentFile.CreateAsync(template.Path, targetPath, WordContent.Of(CONTENT), template.Filling, MarkdownWordConverter.HeadingLevelsOf(CONTENT), NullLogger.Instance, CancellationToken.None);
+
+        using var document = WordprocessingDocument.Open(targetPath, false);
+        var text = document.MainDocumentPart!.Document!.Body!.InnerText;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FingerprintsOf(template.Path), Is.EqualTo(template.Filling.Fingerprints), "No slot changed, so only the file tells that the plan no longer fits.");
+            Assert.That(result.Outcome, Is.EqualTo(WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS));
+            Assert.That(text, Does.Contain("Phobos").And.Contain("Close to Earth").And.Not.Contain(SAMPLE_TEXT), "The content replaces the body, as without a plan, rather than a region one block off, which would keep the last sample paragraph.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
     /// <summary>
-    /// Writes the template of forms into the test folder and plans its filling.
+    /// Writes the template of forms into the test folder and plans its filling, for this very file.
     /// </summary>
-    private TemplateFile TemplateWithFilling(Func<WordTemplateMap, WordFillPlan> planOf)
+    private async Task<TemplateFile> TemplateWithFillingAsync(Func<WordTemplateMap, WordFillPlan> planOf)
     {
         var templatePath = Path.Join(this.testFolder, "Template.docx");
         using (var stream = Create())
-            File.WriteAllBytes(templatePath, stream.ToArray());
+            await File.WriteAllBytesAsync(templatePath, stream.ToArray());
 
-        using var file = File.Open(templatePath, FileMode.Open, FileAccess.ReadWrite);
+        var fileHash = await FileContentHash.ComputeAsync(templatePath, CancellationToken.None);
+        await using var file = File.Open(templatePath, FileMode.Open, FileAccess.ReadWrite);
         using var document = WordprocessingDocument.Open(file, true, new OpenSettings { AutoSave = false });
         var reading = WordTemplateOutlineReader.Read(document);
-        return new TemplateFile(templatePath, new WordTemplateFilling(planOf(reading.Map), reading.Map.Fingerprints, UnfilledFieldsBehavior.KEEP_SAMPLE, US_ENGLISH));
+        return new TemplateFile(templatePath, new WordTemplateFilling(planOf(reading.Map), reading.Map.Fingerprints, UnfilledFieldsBehavior.KEEP_SAMPLE, US_ENGLISH, fileHash));
+    }
+
+    /// <summary>
+    /// Reads the fingerprints of the slots of a template file.
+    /// </summary>
+    private static IReadOnlyDictionary<string, string> FingerprintsOf(string templatePath)
+    {
+        using var document = WordprocessingDocument.Open(templatePath, false);
+        return WordTemplateOutlineReader.Read(document).Map.Fingerprints;
     }
 
     [Test]

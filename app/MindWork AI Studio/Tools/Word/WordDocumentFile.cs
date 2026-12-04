@@ -79,12 +79,13 @@ internal static class WordDocumentFile
     /// Fills the skeleton of the template with the content as a plan says, and writes the document into the target.
     /// </summary>
     /// <remarks>
-    /// When the template no longer fits the analysis the plan was made for, or the content would go where AI Studio
-    /// cannot write, the content replaces the body of the template instead, as without a plan. That happens in a new
-    /// skeleton, since the SDK saves a document as it is when it closes. The outcome tells why, so that the caller
-    /// can tell the user. Throws as the overload without a plan does. A filled template lacks the blocks of the content
-    /// which the plan leaves out and the values which AI Studio cannot write, and the result names them, so that the
-    /// user hears about them as well.
+    /// When the template is no longer the file the plan was made for, or no longer fits its analysis, or the content
+    /// would go where AI Studio cannot write, the content replaces the body of the template instead, as without a plan.
+    /// That happens in a new skeleton, since the SDK saves a document as it is when it closes. The file is compared
+    /// after the first skeleton came about, so that a change in between ends up on the safe side. The outcome tells
+    /// why, so that the caller can tell the user. Throws as the overload without a plan does. A filled template lacks
+    /// the blocks of the content which the plan leaves out and the values which AI Studio cannot write, and the result
+    /// names them, so that the user hears about them as well.
     /// </remarks>
     /// <param name="templatePath">The path of the template, a .docx or a .dotx.</param>
     /// <param name="targetPath">The path of the file the user chose. It may exist; the save dialog asked about overwriting it.</param>
@@ -108,7 +109,17 @@ internal static class WordDocumentFile
             return PackageSkeleton.Create(templatePath, ".docx", logger, token);
         }, token);
         using var document = StagedDocument.Create(".docx", logger);
-        var result = await Task.Run(() => TryFill(skeleton, content, filling, headingLevels, logger), token);
+
+        // Somebody may have changed the template while the AI planned, e.g., added a paragraph before its sample text, which
+        // would move every region of the plan by a block although no slot changed:
+        WordFillResult result;
+        if (filling.FileHash is { } plannedHash && await FileContentHash.ComputeAsync(templatePath, token) != plannedHash)
+        {
+            logger.LogWarning("The Word template changed since the AI planned how to fill it, so AI Studio wrote the content in place of its body.");
+            result = WordFillResult.Of(WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS);
+        }
+        else
+            result = await Task.Run(() => TryFill(skeleton, content, filling, headingLevels, logger), token);
 
         bool isWritten;
         if (result.Outcome is WordFillOutcome.FILLED)

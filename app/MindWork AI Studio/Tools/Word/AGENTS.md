@@ -219,8 +219,10 @@ tell the user what the document lacks.
 
 `WordTemplateFiller.Fill` fills a template as a whole: the blocks of the content (`WordContent`) go into the regions
 and into the slots which take them, the values into the other slots. `WordDocumentFile.CreateAsync` with a
-`WordTemplateFilling` chooses between it and `WordDocumentWriter`: when the fingerprints of the file differ from those
-of the analysis, or the content would go where the filler cannot write, the content replaces the body instead, in a
+`WordTemplateFilling` chooses between it and `WordDocumentWriter`: when the file is no longer the one the AI task planned
+for (`WordTemplateFilling.FileHash`, from the same reading as the outline of the plan), e.g., since somebody added a
+paragraph before the sample text, which would move every region by a block, or the fingerprints of the file differ from
+those of the analysis, or the content would go where the filler cannot write, the content replaces the body instead, in a
 new skeleton, and the outcome of its result (`WordFillOutcome`) tells why, so that the user hears about it.
 
 An export fills a template only when it knows where its content comes from (`DocumentExportSource`): the restrictions

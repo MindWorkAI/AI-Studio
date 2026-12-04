@@ -114,7 +114,8 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
             if (!result.IsAnswered || result.Plan is not { } plan)
                 return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_USABLE_ANSWER, holdsPlaceholderOfTheContent);
 
-            var filling = new WordTemplateFilling(plan, templateAnalysis.Fingerprints, settings.UnfilledFields, DocumentTemplateFillingChecker.CultureOf(request));
+            // The plan fits the outline of the file as it was when AI Studio read it, see WordTemplateFilling.FileHash:
+            var filling = new WordTemplateFilling(plan, templateAnalysis.Fingerprints, settings.UnfilledFields, DocumentTemplateFillingChecker.CultureOf(request), analysis.FileHash);
             return new(filling, DocumentTemplateFillingIssue.NONE, holdsPlaceholderOfTheContent);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)

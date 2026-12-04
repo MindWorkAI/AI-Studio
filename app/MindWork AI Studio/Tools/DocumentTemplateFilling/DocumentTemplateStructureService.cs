@@ -77,7 +77,7 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
                 LastUsed = DateTimeOffset.UtcNow,
                 Fingerprints = fingerprints.ToDictionary(StringComparer.Ordinal),
                 Structure = prepared,
-            }, DocumentTemplateAnalysisIssue.NONE, placeholders.HoldsPlaceholderOfTheContent, IsPrepared: true);
+            }, DocumentTemplateAnalysisIssue.NONE, placeholders.HoldsPlaceholderOfTheContent, IsPrepared: true, FileHash: fileHash);
 
         // The analysis would see only the beginning of a long template, and the sample text of the rest would stay in
         // every document:
@@ -96,10 +96,10 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
         if (!string.IsNullOrWhiteSpace(dataDirectory) && await DocumentTemplateAnalysisStore.TryLoadAsync(dataDirectory, fileHash, fingerprints, DateTimeOffset.UtcNow, logger, token) is { } stored)
         {
             if (placeholders.Structure is null)
-                return new(outline, stored, DocumentTemplateAnalysisIssue.NONE);
+                return new(outline, stored, DocumentTemplateAnalysisIssue.NONE, FileHash: fileHash);
 
             if (PlaceholderStructure.Fits(stored.Structure, forAnalysis))
-                return new(outline, stored with { Structure = PlaceholderStructure.Merge(stored.Structure, placeholders.Structure, outline) }, DocumentTemplateAnalysisIssue.NONE);
+                return new(outline, stored with { Structure = PlaceholderStructure.Merge(stored.Structure, placeholders.Structure, outline) }, DocumentTemplateAnalysisIssue.NONE, FileHash: fileHash);
 
             logger.LogInformation("The stored analysis of the document template '{TemplatePath}' no longer fits its placeholders, so the AI analyzes it again.", templatePath);
         }
@@ -133,8 +133,8 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
         }
 
         return placeholders.Structure is { } ofTemplate
-            ? new(outline, analysis with { Structure = PlaceholderStructure.Merge(analysis.Structure, ofTemplate, outline) }, DocumentTemplateAnalysisIssue.NONE)
-            : new(outline, analysis, DocumentTemplateAnalysisIssue.NONE);
+            ? new(outline, analysis with { Structure = PlaceholderStructure.Merge(analysis.Structure, ofTemplate, outline) }, DocumentTemplateAnalysisIssue.NONE, FileHash: fileHash)
+            : new(outline, analysis, DocumentTemplateAnalysisIssue.NONE, FileHash: fileHash);
     }
 
     /// <summary>
