@@ -122,7 +122,8 @@ public sealed class ToolRegistry
     /// </summary>
     /// <remarks>
     /// The sources are asked in order, the code first, and whatever comes first wins a conflict:
-    /// an implementation key, the ID of a tool or a collection, or a function name taken already.
+    /// an implementation key, the ID of a tool or a collection, a function name, or a settings
+    /// owner taken already.
     /// A conflict is logged, never thrown, so one faulty source cannot take the tools of the others
     /// down with it; a source which throws is left out as a whole.<br/><br/>
     /// The implementations of all sources come first, then the definitions, then the collections,
@@ -164,9 +165,12 @@ public sealed class ToolRegistry
 
         //
         // Function names are checked across all sources together: two tools offering the same
-        // name would be indistinguishable to a model, no matter who defined them.
+        // name would be indistinguishable to a model, no matter who defined them. So are settings
+        // owners, each of which belongs to the source which named it first: a tool which named the
+        // owner of a tool from another source would read that tool's settings, its API key included.
         //
         var functionNames = new HashSet<string>(StringComparer.Ordinal);
+        var settingsOwners = new Dictionary<string, SourceRegistration>(StringComparer.Ordinal);
         foreach (var registration in registrations)
         {
             var sourceName = registration.Source.SourceName;
@@ -196,6 +200,14 @@ public sealed class ToolRegistry
                     continue;
                 }
 
+                var settingsOwnerId = ToolSettingsService.GetSettingsOwnerId(definition);
+                if (settingsOwners.TryGetValue(settingsOwnerId, out var ownerRegistration) && !ReferenceEquals(ownerRegistration, registration))
+                {
+                    this.logger.LogWarning("Skipping tool definition '{ToolId}' from source '{SourceName}' because settings owner '{SettingsOwnerId}' belongs to another source.", definition.Id, sourceName, settingsOwnerId);
+                    pending.DefinitionsById.Remove(definition.Id);
+                    continue;
+                }
+
                 if (!functionNames.Add(definition.Function.Name))
                 {
                     this.logger.LogWarning("Skipping tool definition '{ToolId}' because function name '{FunctionName}' is already registered.", definition.Id, definition.Function.Name);
@@ -204,6 +216,7 @@ public sealed class ToolRegistry
                 }
 
                 registration.ToolIds.Add(definition.Id);
+                settingsOwners.TryAdd(settingsOwnerId, registration);
             }
         }
 

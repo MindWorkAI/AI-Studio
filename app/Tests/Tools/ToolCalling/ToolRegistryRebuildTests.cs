@@ -141,6 +141,40 @@ public sealed class ToolRegistryRebuildTests : ToolRegistryTestBase
     }
 
     [Test]
+    public void NoToolOfAnotherSourceReadsTheSettingsOfAToolOfTheApp()
+    {
+        //
+        // Naming a tool of the app as its settings owner, the tool of the plugin would read the
+        // settings of that tool, its API key included. The plugin source comes first here, yet
+        // the registry asks the code first:
+        //
+        var pluginSource = new ChangeableToolSource { Contribution = Contribution(new TestTool(Definition(PLUGIN_TOOL_ID) with { SettingsOwnerId = TOOL_ID })) };
+        var registry = this.CreateRegistry([pluginSource, new CodeToolSource([new TestTool(Definition())], [])]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.GetDefinition(PLUGIN_TOOL_ID), Is.Null);
+            Assert.That(registry.GetDefinition(TOOL_ID), Is.Not.Null);
+        }
+    }
+
+    [Test]
+    public void TheToolsOfOneSourceShareASettingsOwner()
+    {
+        const string CONNECTION_ID = "plugin_connection";
+        var pluginSource = new ChangeableToolSource
+        {
+            Contribution = new(
+                [new TestTool(Definition(PLUGIN_TOOL_ID)), new TestTool(Definition(OTHER_PLUGIN_TOOL_ID))],
+                [Definition(PLUGIN_TOOL_ID) with { SettingsOwnerId = CONNECTION_ID }, Definition(OTHER_PLUGIN_TOOL_ID) with { SettingsOwnerId = CONNECTION_ID }],
+                []),
+        };
+
+        var registry = this.CreateRegistry([new CodeToolSource([new TestTool(Definition())], []), pluginSource]);
+        Assert.That(registry.GetAllDefinitions().Select(definition => definition.Id), Is.EquivalentTo(new[] { TOOL_ID, PLUGIN_TOOL_ID, OTHER_PLUGIN_TOOL_ID }));
+    }
+
+    [Test]
     public void ASourceWhichFailsCostsOnlyItsOwnTools()
     {
         var registry = this.CreateRegistry([new CodeToolSource([new TestTool(Definition())], []), new FailingToolSource()]);

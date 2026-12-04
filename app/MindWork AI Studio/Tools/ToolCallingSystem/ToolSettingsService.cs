@@ -7,14 +7,31 @@ namespace AIStudio.Tools.ToolCallingSystem;
 public sealed partial class ToolSettingsService(SettingsManager settingsManager, RustService rustService, ILogger<ToolSettingsService> logger)
 {
     /// <summary>
+    /// The ID under which the settings of a tool are kept: its settings owner, or its own ID when it names none.
+    /// </summary>
+    /// <remarks>
+    /// The one place which answers this. Reading, saving, the keyring, the keys an organization
+    /// uses, the export, and the restore all ask here, so tools which share an owner share every
+    /// one of their settings, and a tool without an owner keeps them where they always were:
+    /// "DataTools.Settings[toolId]" and "tool::toolId::fieldName" in the keyring.
+    /// </remarks>
+    public static string GetSettingsOwnerId(ToolDefinition definition) => string.IsNullOrWhiteSpace(definition.SettingsOwnerId) ? definition.Id : definition.SettingsOwnerId;
+
+    /// <summary>
     /// Builds the key under which an organization's configuration addresses one tool setting.
     /// </summary>
-    private static string ManagedSettingKey(string toolId, string fieldName) => $"{toolId}.{fieldName}";
+    /// <remarks>
+    /// The key is never split again, so a field name may hold dots of its own, such as
+    /// "tavily.apiKey" or "hr_db.password".
+    /// </remarks>
+    private static string ManagedSettingKey(string ownerId, string fieldName) => $"{ownerId}.{fieldName}";
 
     /// <summary>
     /// Reads the effective settings of one tool.
     /// </summary>
     /// <remarks>
+    /// The settings are read under the settings owner of the tool, see GetSettingsOwnerId, but only
+    /// the fields the tool declares itself: another tool of the same owner may know more.<br/><br/>
     /// Three sources, in this order: a value an organization locked wins over everything, then
     /// the value the user saved, then a default an organization pre-filled.<br/><br/>
     /// A secret knows only two of them. It comes from the operating system's keyring, where what
@@ -26,8 +43,9 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     /// </remarks>
     public async Task<Dictionary<string, string>> GetSettingsAsync(ToolDefinition definition)
     {
+        var ownerId = GetSettingsOwnerId(definition);
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        var storedValues = settingsManager.ConfigurationData.Tools.Settings.GetValueOrDefault(definition.Id);
+        var storedValues = settingsManager.ConfigurationData.Tools.Settings.GetValueOrDefault(ownerId);
         var lockedSettings = settingsManager.ConfigurationData.Tools.LockedToolSettings;
         var defaultSettings = settingsManager.ConfigurationData.Tools.DefaultToolSettings;
 
@@ -35,7 +53,7 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
         {
             var fieldName = property.Key;
             var fieldDefinition = property.Value;
-            var managedKey = ManagedSettingKey(definition.Id, fieldName);
+            var managedKey = ManagedSettingKey(ownerId, fieldName);
             if (fieldDefinition.Secret)
             {
                 //
@@ -46,13 +64,13 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
                 //
                 if (lockedSettings.TryGetValue(managedKey, out var lockedSecret))
                 {
-                    if (this.TryDecryptManagedSecret(definition.Id, fieldName, lockedSecret, out var managedSecret))
+                    if (this.TryDecryptManagedSecret(managedKey, lockedSecret, out var managedSecret))
                         values[fieldName] = managedSecret;
 
                     continue;
                 }
 
-                var response = await rustService.GetSecret(new ToolSettingsSecretId(definition.Id, fieldName), SecretStoreType.TOOL_SETTINGS, isTrying: true);
+                var response = await rustService.GetSecret(new ToolSettingsSecretId(ownerId, fieldName), SecretStoreType.TOOL_SETTINGS, isTrying: true);
                 if (response.Success)
                     values[fieldName] = await response.Secret.Decrypt(Program.ENCRYPTION);
 
@@ -114,38 +132,64 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
         };
     }
 
-    public async Task SaveSettingsAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> values)
+    public Task SaveSettingsAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> values) => this.SaveSettingsAsync([definition], values);
+
+    /// <summary>
+    /// Saves the settings of tools which share one settings owner, once for all of them.
+    /// </summary>
+    /// <remarks>
+    /// Every field any of the tools declares is written, the field of the first tool declaring it
+    /// deciding whether it is a secret, as in the settings dialog. A field nobody sent a value for is
+    /// written empty, and an empty secret is removed from the keyring.
+    /// </remarks>
+    /// <param name="definitions">The tools, all with the same settings owner, see GetSettingsOwnerId.</param>
+    /// <param name="values">The values of their fields, by field name.</param>
+    public async Task SaveSettingsAsync(IReadOnlyList<ToolDefinition> definitions, IReadOnlyDictionary<string, string> values)
     {
-        if (!settingsManager.ConfigurationData.Tools.Settings.TryGetValue(definition.Id, out var storedValues))
+        if (definitions.Count is 0)
+            return;
+
+        var ownerId = GetSettingsOwnerId(definitions[0]);
+        if (definitions.Any(definition => GetSettingsOwnerId(definition) != ownerId))
+            throw new ArgumentException("All tools whose settings are saved together must share one settings owner.", nameof(definitions));
+
+        if (!settingsManager.ConfigurationData.Tools.Settings.TryGetValue(ownerId, out var storedValues))
         {
             storedValues = new Dictionary<string, string>(StringComparer.Ordinal);
-            settingsManager.ConfigurationData.Tools.Settings[definition.Id] = storedValues;
+            settingsManager.ConfigurationData.Tools.Settings[ownerId] = storedValues;
         }
 
-        foreach (var property in definition.SettingsSchema.Properties)
+        var savedFieldNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var definition in definitions)
         {
-            var fieldName = property.Key;
-            var fieldDefinition = property.Value;
-            values.TryGetValue(fieldName, out var value);
-            value ??= string.Empty;
-
-            // A locked setting belongs to the organization; whatever the dialog sent for it is
-            // discarded rather than stored where it would never be read again:
-            if (this.IsFieldLocked(definition, fieldName))
-                continue;
-
-            if (fieldDefinition.Secret)
+            foreach (var property in definition.SettingsSchema.Properties)
             {
-                var secretId = new ToolSettingsSecretId(definition.Id, fieldName);
-                if (string.IsNullOrWhiteSpace(value))
-                    await rustService.DeleteSecret(secretId, SecretStoreType.TOOL_SETTINGS);
-                else
-                    await rustService.SetSecret(secretId, value, SecretStoreType.TOOL_SETTINGS);
+                var fieldName = property.Key;
+                var fieldDefinition = property.Value;
+                if (!savedFieldNames.Add(fieldName))
+                    continue;
 
-                continue;
+                values.TryGetValue(fieldName, out var value);
+                value ??= string.Empty;
+
+                // A locked setting belongs to the organization; whatever the dialog sent for it is
+                // discarded rather than stored where it would never be read again:
+                if (this.IsFieldLocked(definition, fieldName))
+                    continue;
+
+                if (fieldDefinition.Secret)
+                {
+                    var secretId = new ToolSettingsSecretId(ownerId, fieldName);
+                    if (string.IsNullOrWhiteSpace(value))
+                        await rustService.DeleteSecret(secretId, SecretStoreType.TOOL_SETTINGS);
+                    else
+                        await rustService.SetSecret(secretId, value, SecretStoreType.TOOL_SETTINGS);
+
+                    continue;
+                }
+
+                storedValues[fieldName] = value;
             }
-
-            storedValues[fieldName] = value;
         }
 
         await settingsManager.StoreSettings();
@@ -156,7 +200,7 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     /// Whether an organization fixed this setting, which makes it read-only for the user.
     /// </summary>
     public bool IsFieldLocked(ToolDefinition definition, string fieldName) =>
-        settingsManager.ConfigurationData.Tools.LockedToolSettings.ContainsKey(ManagedSettingKey(definition.Id, fieldName));
+        settingsManager.ConfigurationData.Tools.LockedToolSettings.ContainsKey(ManagedSettingKey(GetSettingsOwnerId(definition), fieldName));
 
     /// <summary>
     /// Decrypts a secret an organization deployed through a configuration plugin.
@@ -173,10 +217,9 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     /// unconfigured and say so. The alternative — searching with somebody else's key — would be
     /// worse than not searching.
     /// </remarks>
-    private bool TryDecryptManagedSecret(string toolId, string fieldName, string? encryptedSecret, out string secret)
+    private bool TryDecryptManagedSecret(string managedKey, string? encryptedSecret, out string secret)
     {
         secret = string.Empty;
-        var managedKey = ManagedSettingKey(toolId, fieldName);
         if (string.IsNullOrWhiteSpace(encryptedSecret))
             return false;
 
