@@ -40,7 +40,17 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
     /// Otherwise, the placeholders of a template take only values, e.g., a date or a name, and the rest of the template,
     /// e.g., its sample text, still needs the analysis, see PlaceholderStructure.ForAnalysis.
     /// </remarks>
-    public bool PlacesTheContent => this.Rows.Count > 0 || this.Placeholders.Any(group => group.Placeholder.Kind is TemplatePlaceholderKind.CONTENT);
+    public bool PlacesTheContent => this.Rows.Count > 0 || this.HoldsPlaceholderOfTheContent;
+
+    /// <summary>
+    /// Whether a placeholder outside the rows which repeat takes blocks of the content, e.g., <c>{{content}}</c>, so that
+    /// the content goes there also without the AI task, see WordPlaceholderFallback.PlanOf.
+    /// </summary>
+    /// <remarks>
+    /// Without such a placeholder, the content takes the place of the body when no plan of the AI task fills the
+    /// template, also in a template whose rows which repeat tell where the content goes.
+    /// </remarks>
+    public bool HoldsPlaceholderOfTheContent => this.Placeholders.Any(group => group.Placeholder.Kind is TemplatePlaceholderKind.CONTENT);
 
     /// <summary>
     /// Reads where the placeholders of a template can take what an export brings.

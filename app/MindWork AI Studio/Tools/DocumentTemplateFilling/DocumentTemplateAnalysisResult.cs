@@ -8,7 +8,8 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 /// <param name="Outline">The outline of the template, with its texts filtered for prompt injections, unless its placeholders of AI Studio tell where the content goes, so that none of its texts reaches a model; null when the template cannot be read.</param>
 /// <param name="Analysis">What the places and parts of the template mean; null when the template could not be analyzed.</param>
 /// <param name="Issue">Why the template could not be analyzed; NONE when it is.</param>
-public sealed record DocumentTemplateAnalysisResult(WordTemplateOutline? Outline, DocumentTemplateAnalysis? Analysis, DocumentTemplateAnalysisIssue Issue)
+/// <param name="HoldsPlaceholderOfTheContent">Whether a placeholder of AI Studio takes the content, e.g., <c>{{content}}</c>, so that the content goes there also when no plan of the AI task fills the template; such a template needs no analysis.</param>
+public sealed record DocumentTemplateAnalysisResult(WordTemplateOutline? Outline, DocumentTemplateAnalysis? Analysis, DocumentTemplateAnalysisIssue Issue, bool HoldsPlaceholderOfTheContent = false)
 {
     /// <summary>
     /// Whether the template is analyzed, so that an export can fill it.

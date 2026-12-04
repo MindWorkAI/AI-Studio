@@ -58,8 +58,9 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
     /// Works out what of the content goes where in a Word template.
     /// </summary>
     /// <remarks>
-    /// An error counts as no usable answer, so that every export writes the content in place of the sample text then,
-    /// and tells the user why, also each file of a batch run.
+    /// An error counts as no usable answer, so that every export writes the content as without the AI task then, and
+    /// tells the user why, also each file of a batch run. Where the content goes then, into the placeholder of the
+    /// content or in place of the sample text, the preparation tells as well.
     /// </remarks>
     /// <param name="templatePath">The path of the template.</param>
     /// <param name="content">The content to export.</param>
@@ -67,17 +68,19 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
     /// <param name="promptInjectionScope">The action of the export, which reports what the filter removed.</param>
     /// <param name="progress">Learns how far the preparation got; null for nobody.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>What goes where, or why the export cannot fill the template.</returns>
+    /// <returns>What goes where, or why the export cannot fill the template, and whether a placeholder takes the content.</returns>
     /// <exception cref="OperationCanceledException">The export was canceled.</exception>
     public async Task<DocumentTemplateFillingPreparation> PrepareAsync(string templatePath, WordContent content, DocumentExportSource source, PromptInjectionReportingScope promptInjectionScope, IProgress<DocumentTemplateFillingStep>? progress, CancellationToken token)
     {
+        var holdsPlaceholderOfTheContent = false;
         try
         {
             token.ThrowIfCancellationRequested();
             progress?.Report(DocumentTemplateFillingStep.READING_TEMPLATE);
             var analysis = await structureService.AnalyzeAsync(templatePath, source.ProviderId, promptInjectionScope, token, progress);
+            holdsPlaceholderOfTheContent = analysis.HoldsPlaceholderOfTheContent;
             if (!analysis.IsAnalyzed || analysis.Outline is not { } outline || analysis.Analysis is not { } templateAnalysis)
-                return DocumentTemplateFillingPreparation.Failed(IssueOf(analysis.Issue));
+                return DocumentTemplateFillingPreparation.Failed(IssueOf(analysis.Issue), holdsPlaceholderOfTheContent);
 
             progress?.Report(DocumentTemplateFillingStep.FILLING_TEMPLATE);
             var contentBlocks = await this.FilterAsync(content.Texts, source, promptInjectionScope);
@@ -85,19 +88,19 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
             var request = new DocumentTemplateFillingRequest(outline, templateAnalysis.Structure, contentBlocks, DateOnly.FromDateTime(DateTime.Now), I18N.I.Culture, source.Restrictions, settings.AdaptContent);
             var choice = providerResolver.Resolve(operation, request, DocumentTemplateFillingOperation.GetProviderSettings(settingsManager), GetProviderOptions(source.ProviderId, source.Restrictions, settingsManager));
             if (!choice.HasProvider)
-                return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_PROVIDER);
+                return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_PROVIDER, holdsPlaceholderOfTheContent);
 
             var result = await operation.RunAsync(request, new AIOperationContext(choice.Provider), token);
             if (!result.IsAnswered || result.Plan is not { } plan)
-                return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_USABLE_ANSWER);
+                return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_USABLE_ANSWER, holdsPlaceholderOfTheContent);
 
             var filling = new WordTemplateFilling(plan, templateAnalysis.Fingerprints, settings.UnfilledFields, DocumentTemplateFillingChecker.CultureOf(request));
-            return new(filling, DocumentTemplateFillingIssue.NONE);
+            return new(filling, DocumentTemplateFillingIssue.NONE, holdsPlaceholderOfTheContent);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
         {
             logger.LogError(exception, "Preparing to fill the document template '{TemplatePath}' failed.", templatePath);
-            return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_USABLE_ANSWER);
+            return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_USABLE_ANSWER, holdsPlaceholderOfTheContent);
         }
     }
 

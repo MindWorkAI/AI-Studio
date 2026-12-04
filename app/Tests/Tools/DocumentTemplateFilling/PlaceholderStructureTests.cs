@@ -249,8 +249,11 @@ public sealed class PlaceholderStructureTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(withContent.PlacesTheContent, Is.True);
+            Assert.That(withContent.HoldsPlaceholderOfTheContent, Is.True);
             Assert.That(withRowsOnly.PlacesTheContent, Is.True, "The entries of the rows are the content, e.g., the items of an invoice.");
+            Assert.That(withRowsOnly.HoldsPlaceholderOfTheContent, Is.False, "Without the AI task, the content takes the place of the body.");
             Assert.That(withValuesOnly.PlacesTheContent, Is.False, "The rest of the template still needs the analysis.");
+            Assert.That(withValuesOnly.HoldsPlaceholderOfTheContent, Is.False);
             Assert.That(withValuesOnly.Structure!.Placeholders.Single().Name, Is.EqualTo("date"), "The check of the template still shows the placeholders.");
             Assert.That(withoutPlaceholders.Structure, Is.Null);
             Assert.That(withoutPlaceholders.PlacesTheContent, Is.False);
@@ -350,6 +353,7 @@ public sealed class PlaceholderStructureTests
             Assert.That(result.Analysis!.Structure.Collections, Has.Count.EqualTo(1));
             Assert.That(result.Analysis.Structure.Regions, Is.Empty, "Only the placeholders take what an export brings.");
             Assert.That(result.Analysis.Fingerprints, Has.Count.EqualTo(result.Outline!.Slots.Count));
+            Assert.That(result.HoldsPlaceholderOfTheContent, Is.EqualTo(withContent), "The messages of the export tell where the content goes without the AI task.");
         }
     }
 

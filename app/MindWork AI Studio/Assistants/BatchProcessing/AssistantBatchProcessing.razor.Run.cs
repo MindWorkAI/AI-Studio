@@ -92,7 +92,8 @@ public partial class AssistantBatchProcessing
         if (issue is DocumentTemplateFillingIssue.NONE)
             return new ResultTemplateFilling(source, promptInjectionScope);
 
-        await this.MessageBus.SendWarning(new(AppIcons.DOCUMENT_TEMPLATE, DocumentExport.IssueMessageOf(issue, this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath))));
+        // A template whose placeholder takes the content needs no analysis, so it fails here only when it cannot be read:
+        await this.MessageBus.SendWarning(new(AppIcons.DOCUMENT_TEMPLATE, DocumentExport.IssueMessageOf(issue, this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath), false)));
         return null;
     }
 
@@ -376,7 +377,7 @@ public partial class AssistantBatchProcessing
     /// top heading level of the answer becomes the first heading level of the template, read from the answer alone,
     /// without the notice that AI generated it. The AI task which fills the template never sees that notice, so that
     /// the AI neither places it nor leaves it out; the writer puts it after the answer. When the AI task cannot fill
-    /// the template, the result file takes the answer in place of the sample text, and the row of the file notes it;
+    /// the template, the result file takes the answer as without it, and the row of the file notes it;
     /// so it does with the parts of the answer which the AI left out of a filled template and the values which AI Studio
     /// cannot write into it.
     /// </remarks>
@@ -392,7 +393,7 @@ public partial class AssistantBatchProcessing
             {
                 var result = await WordDocumentFile.CreateAsync(templatePath, resultFilePath, content, filling, headingLevels, this.Logger, token);
                 if (result.Outcome is not WordFillOutcome.FILLED and not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE)
-                    fileResult.Notice = this.NotFilledNotice;
+                    fileResult.Notice = this.NotFilledNoticeOf(preparation.HoldsPlaceholderOfTheContent);
 
                 // The AI may be wrong about a part of the answer it left out, and a value may not fit where the template
                 // wants it, so the row of the file names what the result file lacks:
@@ -404,14 +405,21 @@ public partial class AssistantBatchProcessing
             }
 
             this.Logger.LogWarning("The result file of '{FilePath}' does not fill the template: {Issue}", fileResult.FilePath, preparation.Issue);
-            fileResult.Notice = this.NotFilledNotice;
+            fileResult.Notice = this.NotFilledNoticeOf(preparation.HoldsPlaceholderOfTheContent);
         }
 
         var placeholders = new WordPlaceholderFallbackOptions(this.SettingsManager.ConfigurationData.DocumentTemplateFilling.UnfilledFields, Tools.PluginSystem.I18N.I.Culture, DateOnly.FromDateTime(DateTime.Now));
         return await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, headingLevels, this.Logger, token, placeholders);
     }
 
-    private string NotFilledNotice => T("The AI did not fill the template, so the answer takes the place of its sample text. The log of AI Studio tells why.");
+    /// <summary>
+    /// Tells in the row of a file that the AI task did not fill the template, and where the answer went instead: into the
+    /// placeholder of the content of a template which holds one, see WordPlaceholderFallback, or in place of the sample
+    /// text of any other.
+    /// </summary>
+    private string NotFilledNoticeOf(bool holdsPlaceholderOfTheContent) => holdsPlaceholderOfTheContent
+        ? T("The AI did not fill the template, so the whole answer goes into its placeholder of the content. The log of AI Studio tells why.")
+        : T("The AI did not fill the template, so the answer takes the place of its sample text. The log of AI Studio tells why.");
 
     private void FinishFileResult(BatchProcessingFileResult fileResult, BatchProcessingFileStatus status, string message, Exception? exception = null)
     {

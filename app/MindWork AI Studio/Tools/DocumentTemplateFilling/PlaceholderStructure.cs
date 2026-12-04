@@ -57,7 +57,7 @@ public static class PlaceholderStructure
     {
         var layout = WordPlaceholderLayout.Of(outline);
         if (!layout.HoldsPlaceholders)
-            return new PlaceholderStructureResult(null, layout.Issues, false);
+            return new PlaceholderStructureResult(null, layout.Issues, false, false);
 
         var placeholders = layout.Placeholders.Select(PlaceholderOf).ToList();
         var collections = layout.Rows.Select(row => new DocumentCollection { Id = row.Collection, Block = row.Block, Row = row.Row, Fields = row.Fields.Select(PlaceholderOf).ToList() }).ToList();
@@ -70,7 +70,7 @@ public static class PlaceholderStructure
             Collections = collections,
         };
 
-        return new PlaceholderStructureResult(structure, layout.Issues, layout.PlacesTheContent);
+        return new PlaceholderStructureResult(structure, layout.Issues, layout.PlacesTheContent, layout.HoldsPlaceholderOfTheContent);
     }
 
     /// <summary>

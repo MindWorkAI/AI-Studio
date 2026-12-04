@@ -229,7 +229,9 @@ template, see `DocumentExportSource.OfChat`. Every host of `ContentBlockComponen
 save dialog, `DocumentExport` runs the rest of the export apart from the window, so that the user may go on in another
 chat or assistant: the notification of the export (`FileExportProgress`) shows the steps of
 `DocumentTemplateFillingService.PrepareAsync` and lets the user cancel the export, which then writes nothing. When the
-AI task cannot fill the template, `DocumentExport` writes the content in place of the sample text and tells the user why. The Batch Processing Assistant has its template analyzed once, before its first
+AI task cannot fill the template, `DocumentExport` writes the content as without the AI task and tells the user why: into the
+placeholder of the content of a prepared template, see `WordPlaceholderFallback`, or else in place of the sample text
+(`DocumentTemplateFillingPreparation.HoldsPlaceholderOfTheContent`). The Batch Processing Assistant has its template analyzed once, before its first
 document (`DocumentTemplateFillingService.AnalyzeAheadAsync`), so that a template which cannot be analyzed costs
 nothing per document, and then fills each result file; a result file which the AI task could not fill says so in its
 row.

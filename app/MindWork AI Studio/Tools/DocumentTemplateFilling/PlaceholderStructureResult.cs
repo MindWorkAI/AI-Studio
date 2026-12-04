@@ -9,4 +9,5 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 /// <param name="Structure">What the placeholders of the template mean; null for a template without a placeholder AI Studio can fill.</param>
 /// <param name="Issues">The placeholders which AI Studio cannot fill, and why.</param>
 /// <param name="PlacesTheContent">Whether the placeholders tell where the content goes, so that the template needs no analysis; otherwise, the rest of a template with placeholders still needs it.</param>
-public sealed record PlaceholderStructureResult(DocumentStructure? Structure, IReadOnlyList<PlaceholderIssue> Issues, bool PlacesTheContent);
+/// <param name="HoldsPlaceholderOfTheContent">Whether a placeholder takes the content, e.g., <c>{{content}}</c>, so that the content goes there also when no plan of the AI task fills the template, see WordPlaceholderLayout.HoldsPlaceholderOfTheContent.</param>
+public sealed record PlaceholderStructureResult(DocumentStructure? Structure, IReadOnlyList<PlaceholderIssue> Issues, bool PlacesTheContent, bool HoldsPlaceholderOfTheContent);

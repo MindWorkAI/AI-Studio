@@ -1,7 +1,8 @@
 namespace AIStudio.Tools.DocumentTemplateFilling;
 
 /// <summary>
-/// Why an export cannot fill a document template, so that the content takes the place of its sample text instead.
+/// Why an export cannot fill a document template, so that it writes the content as without the AI task instead: into the
+/// placeholder of the content of a prepared template, or else in place of the sample text.
 /// </summary>
 public enum DocumentTemplateFillingIssue
 {

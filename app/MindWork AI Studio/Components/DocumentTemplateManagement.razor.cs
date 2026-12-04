@@ -165,7 +165,7 @@ public partial class DocumentTemplateManagement : MSGComponentBase
         var isForgotten = await this.StructureService.ForgetAsync(documentTemplate.FilePath, CancellationToken.None);
         var message = isForgotten
             ? string.Format(T("AI Studio analyzes the template '{0}' again at the next export into it."), documentTemplate.Name)
-            : string.Format(T("AI Studio has not analyzed the template '{0}' yet. It does so at the first export into it."), documentTemplate.Name);
+            : string.Format(T("AI Studio holds no analysis of the template '{0}'."), documentTemplate.Name);
 
         await this.MessageBus.SendInfo(new(AppIcons.DOCUMENT_STRUCTURE_ANALYSIS, message));
     }

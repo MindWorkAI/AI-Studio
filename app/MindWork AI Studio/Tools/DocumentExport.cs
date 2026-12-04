@@ -249,21 +249,23 @@ public static class DocumentExport
     private static async Task<bool> FillAndWriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, WordContent wordContent, string disclosure, string targetPath, DocumentExportFilling? filling, FileExportProgress progress, CancellationToken token)
     {
         WordTemplateFilling? templateFilling = null;
+        var holdsPlaceholderOfTheContent = false;
         string? whyNotFilled = null;
         if (filling is not null)
         {
             var preparation = await PrepareFillingAsync(documentTemplate, wordContent, filling, progress, token);
             token.ThrowIfCancellationRequested();
             if (preparation.Filling is null)
-                whyNotFilled = IssueMessageOf(preparation.Issue, documentTemplate.Name);
+                whyNotFilled = IssueMessageOf(preparation.Issue, documentTemplate.Name, preparation.HoldsPlaceholderOfTheContent);
 
             templateFilling = preparation.Filling;
+            holdsPlaceholderOfTheContent = preparation.HoldsPlaceholderOfTheContent;
 
             // While the document is written, the notification names no step:
             progress.Report(string.Empty);
         }
 
-        var isWritten = await WriteIntoTemplateAsync(documentTemplate, content, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), targetPath, filling is null ? null : wordContent, templateFilling, token);
+        var isWritten = await WriteIntoTemplateAsync(documentTemplate, content, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), targetPath, filling is null ? null : wordContent, templateFilling, holdsPlaceholderOfTheContent, token);
         if (isWritten && whyNotFilled is not null)
             await TellWhyNotFilledAsync(documentTemplate, whyNotFilled);
 
@@ -275,7 +277,7 @@ public static class DocumentExport
     /// </summary>
     /// <remarks>
     /// An error counts as no usable answer, see DocumentTemplateFillingService.PrepareAsync: the export writes the
-    /// content in place of the sample text then, and tells the user why.
+    /// content as without the AI task then, and tells the user why.
     /// </remarks>
     /// <returns>What the AI task worked out, also when the export cannot fill the template.</returns>
     /// <exception cref="OperationCanceledException">The user canceled the export.</exception>
@@ -293,7 +295,7 @@ public static class DocumentExport
     private static WordPlaceholderFallbackOptions PlaceholderOptions() => new(Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>().ConfigurationData.DocumentTemplateFilling.UnfilledFields, I18N.I.Culture, DateOnly.FromDateTime(DateTime.Now));
 
     /// <summary>
-    /// Tells the user that the export wrote the content in place of the sample text of a template, rather than filling it, and why.
+    /// Tells the user that the export wrote the content as without the AI task, rather than filling the template as it planned, and why.
     /// </summary>
     private static async Task TellWhyNotFilledAsync(DocumentTemplate documentTemplate, string message)
     {
@@ -304,17 +306,25 @@ public static class DocumentExport
     /// <summary>
     /// Tells why an export cannot fill a document template, and what it does instead.
     /// </summary>
+    /// <remarks>
+    /// Without a plan of the AI task, the content goes into the placeholder of the content of a template which holds one,
+    /// see WordPlaceholderFallback, and takes the place of the sample text of any other. Such a template needs no analysis,
+    /// so only the issues of the AI task which fills it concern it.
+    /// </remarks>
     /// <param name="issue">Why.</param>
     /// <param name="templateName">The name of the template.</param>
+    /// <param name="holdsPlaceholderOfTheContent">Whether a placeholder of AI Studio takes the content, see DocumentTemplateFillingPreparation.</param>
     /// <returns>The message for the user.</returns>
-    internal static string IssueMessageOf(DocumentTemplateFillingIssue issue, string templateName) => issue switch
+    internal static string IssueMessageOf(DocumentTemplateFillingIssue issue, string templateName, bool holdsPlaceholderOfTheContent) => issue switch
     {
         DocumentTemplateFillingIssue.TEMPLATE_UNREADABLE => string.Format(TB("AI Studio cannot read the places of the document template '{0}', so the content takes the place of its sample text instead."), templateName),
         DocumentTemplateFillingIssue.TEMPLATE_TOO_LONG => string.Format(I18N.I.Culture, TB("The document template '{0}' has more than {1} paragraphs and tables, too many for the AI to analyze it, so the content takes the place of its sample text instead. A placeholder of the content tells AI Studio where the content goes without an analysis."), templateName, WordTemplateOutlineReader.MAX_BLOCKS),
         DocumentTemplateFillingIssue.NO_PROVIDER_FOR_ANALYSIS => string.Format(TA("No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings."), templateName),
+        DocumentTemplateFillingIssue.NO_PROVIDER when holdsPlaceholderOfTheContent => string.Format(TA("No model may see this content and fill the document template '{0}', so the whole content goes into its placeholder of the content instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings."), templateName),
         DocumentTemplateFillingIssue.NO_PROVIDER => string.Format(TA("No model may see this content and fill the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings."), templateName),
         DocumentTemplateFillingIssue.NO_USABLE_ANALYSIS => string.Format(TB("The AI gave no usable analysis of the document template '{0}', so the content takes the place of its sample text instead."), templateName),
 
+        _ when holdsPlaceholderOfTheContent => string.Format(TB("The AI gave no usable answer about what goes where in the document template '{0}', so the whole content goes into its placeholder of the content instead."), templateName),
         _ => string.Format(TB("The AI gave no usable answer about what goes where in the document template '{0}', so the content takes the place of its sample text instead."), templateName),
     };
 
@@ -385,10 +395,23 @@ public static class DocumentExport
         return string.Join(", ", shown);
     }
 
-    private static string OutcomeMessageOf(WordFillOutcome outcome, string templateName) => outcome switch
+    /// <summary>
+    /// Tells why a filled document template lacks the plan of the AI task, and what the export wrote instead.
+    /// </summary>
+    /// <remarks>
+    /// Without the plan, the content goes into the placeholder of the content of a template which holds one, see
+    /// WordPlaceholderFallback, and takes the place of the sample text of any other.
+    /// </remarks>
+    /// <param name="outcome">Why, see WordFillResult.Outcome; anything but FILLED.</param>
+    /// <param name="templateName">The name of the template.</param>
+    /// <param name="holdsPlaceholderOfTheContent">Whether a placeholder of AI Studio takes the content, see DocumentTemplateFillingPreparation.</param>
+    /// <returns>The message for the user.</returns>
+    internal static string OutcomeMessageOf(WordFillOutcome outcome, string templateName, bool holdsPlaceholderOfTheContent) => outcome switch
     {
+        WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS when holdsPlaceholderOfTheContent => string.Format(TB("The document template '{0}' changed while AI Studio filled it, so the whole content goes into its placeholder of the content instead."), templateName),
         WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS => string.Format(TB("The document template '{0}' changed while AI Studio filled it, so the content takes the place of its sample text instead."), templateName),
 
+        _ when holdsPlaceholderOfTheContent => string.Format(TB("AI Studio cannot write the content where the AI placed it in the document template '{0}', so the whole content goes into its placeholder of the content instead."), templateName),
         _ => string.Format(TB("AI Studio cannot write the content where the AI placed it in the document template '{0}', so the content takes the place of its sample text instead."), templateName),
     };
 
@@ -399,7 +422,7 @@ public static class DocumentExport
     /// Only Word templates serve an export so far, cf. FileExportFormatExtensions.DocumentTemplateFilter,
     /// so the Word writer takes every template. Like PandocExport.ConvertAsync, this reports only whether
     /// the document was written, except that it tells the user when it could not fill the template as
-    /// the AI task planned, and wrote the content in place of the sample text instead, which parts of
+    /// the AI task planned, and wrote the content as without it instead, which parts of
     /// the content the AI left out of a filled template, and which values AI Studio cannot write into it.
     ///
     /// The top heading level of the answer becomes the first heading level of the template, or the
@@ -413,9 +436,10 @@ public static class DocumentExport
     /// <param name="targetPath">The file the user chose.</param>
     /// <param name="wordContent">The text to export, split into its blocks, as the AI task read it, with the notice apart; null without a plan.</param>
     /// <param name="filling">What goes where, see DocumentTemplateFillingService; null to write the text into the placeholder of the content of a prepared template, or in place of the sample text of any other, whose placeholders are filled before.</param>
+    /// <param name="holdsPlaceholderOfTheContent">Whether a placeholder of AI Studio takes the content, so that the content goes there when the plan cannot fill the template.</param>
     /// <param name="token">Tells that the user canceled the export.</param>
     /// <exception cref="OperationCanceledException">The user canceled the export; the target then holds nothing of it.</exception>
-    private static async Task<bool> WriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath, WordContent? wordContent, WordTemplateFilling? filling, CancellationToken token)
+    private static async Task<bool> WriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath, WordContent? wordContent, WordTemplateFilling? filling, bool holdsPlaceholderOfTheContent, CancellationToken token)
     {
         try
         {
@@ -437,7 +461,7 @@ public static class DocumentExport
             }
 
             if (result is { Outcome: not WordFillOutcome.FILLED and var notFilled })
-                await TellWhyNotFilledAsync(documentTemplate, OutcomeMessageOf(notFilled, documentTemplate.Name));
+                await TellWhyNotFilledAsync(documentTemplate, OutcomeMessageOf(notFilled, documentTemplate.Name, holdsPlaceholderOfTheContent));
 
             // The log names only how many, since the content may be confidential; the writer logged the places whose value the document lacks:
             if (wordContent is not null && result is not null)

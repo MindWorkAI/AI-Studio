@@ -13,6 +13,10 @@ public sealed class DocumentExportNoticeTests
 {
     private const string TEMPLATE = "Letter";
 
+    private const string IN_PLACE_OF_THE_SAMPLE = "so the content takes the place of its sample text instead.";
+
+    private const string INTO_THE_PLACEHOLDER = "so the whole content goes into its placeholder of the content instead.";
+
     private const string MARKDOWN = """
                                     Here is your letter:
 
@@ -87,9 +91,35 @@ public sealed class DocumentExportNoticeTests
     [Test]
     public void ATemplateTooLongForItsAnalysisNamesTheLimit()
     {
-        var message = DocumentExport.IssueMessageOf(DocumentTemplateFillingIssue.TEMPLATE_TOO_LONG, TEMPLATE);
+        var message = DocumentExport.IssueMessageOf(DocumentTemplateFillingIssue.TEMPLATE_TOO_LONG, TEMPLATE, false);
 
         Assert.That(message, Does.StartWith("The document template 'Letter' has more than 400 paragraphs and tables, too many for the AI to analyze it,"));
+    }
+
+    [TestCase(DocumentTemplateFillingIssue.NO_PROVIDER, false, IN_PLACE_OF_THE_SAMPLE)]
+    [TestCase(DocumentTemplateFillingIssue.NO_PROVIDER, true, INTO_THE_PLACEHOLDER)]
+    [TestCase(DocumentTemplateFillingIssue.NO_USABLE_ANSWER, false, IN_PLACE_OF_THE_SAMPLE)]
+    [TestCase(DocumentTemplateFillingIssue.NO_USABLE_ANSWER, true, INTO_THE_PLACEHOLDER)]
+    [TestCase(DocumentTemplateFillingIssue.TEMPLATE_UNREADABLE, false, IN_PLACE_OF_THE_SAMPLE)]
+    [TestCase(DocumentTemplateFillingIssue.NO_USABLE_ANALYSIS, false, IN_PLACE_OF_THE_SAMPLE)]
+    public void AnIssueTellsWhereTheContentGoesInstead(DocumentTemplateFillingIssue issue, bool holdsPlaceholderOfTheContent, string instead)
+    {
+        var message = DocumentExport.IssueMessageOf(issue, TEMPLATE, holdsPlaceholderOfTheContent);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(message, Does.Contain("'Letter'"));
+            Assert.That(message, Does.Contain(instead), "Without a plan of the AI task, a prepared template takes the content into its placeholder of the content.");
+        }
+    }
+
+    [TestCase(WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS, false, IN_PLACE_OF_THE_SAMPLE)]
+    [TestCase(WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS, true, INTO_THE_PLACEHOLDER)]
+    [TestCase(WordFillOutcome.TEMPLATE_NOT_SUPPORTED, false, IN_PLACE_OF_THE_SAMPLE)]
+    [TestCase(WordFillOutcome.TEMPLATE_NOT_SUPPORTED, true, INTO_THE_PLACEHOLDER)]
+    public void AnOutcomeTellsWhereTheContentGoesInstead(WordFillOutcome outcome, bool holdsPlaceholderOfTheContent, string instead)
+    {
+        Assert.That(DocumentExport.OutcomeMessageOf(outcome, TEMPLATE, holdsPlaceholderOfTheContent), Does.Contain(instead));
     }
 
     [Test]
