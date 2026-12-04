@@ -62,7 +62,9 @@ public abstract class ToolRegistryTestBase
 
     protected ToolRegistry CreateRegistry(params TestTool[] tools) => this.CreateRegistry([], tools);
 
-    protected ToolRegistry CreateRegistry(IReadOnlyList<IToolCollection> collections, params TestTool[] tools) => new(tools, [new CodeToolDefinitionSource(tools)], collections, this.SettingsManager, this.CreateToolSettingsService(), NullLogger<ToolRegistry>.Instance);
+    protected ToolRegistry CreateRegistry(IReadOnlyList<IToolCollection> collections, params TestTool[] tools) => this.CreateRegistry([new CodeToolSource(tools, collections)]);
+
+    protected ToolRegistry CreateRegistry(IEnumerable<IToolSource> sources) => new(sources, this.SettingsManager, this.CreateToolSettingsService(), NullLogger<ToolRegistry>.Instance);
 
     protected ToolSettingsService CreateToolSettingsService() => new(this.SettingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance);
 
