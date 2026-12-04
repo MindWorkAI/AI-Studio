@@ -345,7 +345,8 @@ Rules which are easy to break:
   DOCPROPERTY fields write the core and extended properties there as well. Two values in one store, each written
   as a copy of its own, would bring back the sample of the other one.
 - **Ranges keep covering what they marked.** A bookmark, e.g., the target of REF fields in the headers, gets its new
-  text between its start and its end. `WordParagraphText` writes the lines of a frame, a cell, a text box, or a
+  text between its start and its end, also one within a content control, whose fields then repeat what the control
+  shows. `WordParagraphText` writes the lines of a frame, a cell, a text box, or a
   bookmark around paragraphs line by line; marks which start a range stay before the text, those which end one
   follow it, and the end of a section moves to the last paragraph. A frame keeps lines left over, empty, for its
   height. A text box loses its copy in the older markup of shapes, which would still show the sample.

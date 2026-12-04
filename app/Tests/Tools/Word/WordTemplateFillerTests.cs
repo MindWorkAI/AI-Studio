@@ -49,6 +49,9 @@ public sealed class WordTemplateFillerTests
     private const string LINKED_BOOKMARK = "LinkedRecipient";
     private const string NEXT_BOOKMARK = "NextRecipient";
     private const string EMPTY_CONTROL = "Empty reference";
+    private const string MARKED_CONTROL = "Marked heading";
+    private const string MARKED_BOOKMARK = "MarkedHeading";
+    private const string MARKED_SAMPLE = "Sample heading";
     private const string ADDRESS_BOOKMARK = "AddressBlock";
     private const string CONTENT = "The text of the letter.";
 
@@ -575,6 +578,42 @@ public sealed class WordTemplateFillerTests
     }
 
     [Test]
+    public void ABookmarkWithinAFilledContentControlStaysAndItsFieldsShowTheNewText()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(ContentControls: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+        Append(document, MarkedControlParagraph(), new W.Paragraph(FieldOf($" REF {MARKED_BOOKMARK} \\h ", MARKED_SAMPLE).Prepend(new W.Run(new W.Text("See: ") { Space = SpaceProcessingModeValues.Preserve }))));
+
+        Fill(document, Named(MARKED_CONTROL, TextFill("New heading")));
+
+        var body = document.MainDocumentPart!.Document!.Body!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(ControlNamed(document, MARKED_CONTROL)), Is.EqualTo("New heading"));
+            Assert.That(TextWithin(document, MARKED_BOOKMARK), Is.EqualTo("New heading"), "The bookmark keeps covering the text of the control.");
+            Assert.That(FieldsOf(body).Single(field => field.Keyword is "REF").Result, Is.EqualTo("New heading"), "A REF field repeats the new text of the bookmark.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AClearedContentControlKeepsItsBookmark()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(ContentControls: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+        Append(document, MarkedControlParagraph());
+
+        FillWith(document, UnfilledFieldsBehavior.CLEAR, [slot => slot.Name == MARKED_CONTROL]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(ControlNamed(document, MARKED_CONTROL)), Is.Empty);
+            Assert.That(TextWithin(document, MARKED_BOOKMARK), Is.Empty, "The bookmark stays, so that fields which repeat it find it.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void UnfilledSamplesAreMarkedInYellow()
     {
         using var stream = Create(new TestWordFormTemplateOptions(LegacyFormFields: true, PropertiesTable: true));
@@ -704,6 +743,15 @@ public sealed class WordTemplateFillerTests
     private static W.Paragraph EmptyControlParagraph() => new(
         new W.Run(new W.Text("Reference: ") { Space = SpaceProcessingModeValues.Preserve }),
         new W.SdtRun(new W.SdtProperties(new W.SdtAlias { Val = EMPTY_CONTROL }, new W.SdtId { Val = 91 }, new W.SdtContentText())));
+
+    /// <summary>
+    /// Returns a paragraph with a content control of plain text whose sample a bookmark covers, e.g., for REF fields.
+    /// </summary>
+    private static W.Paragraph MarkedControlParagraph() => new(
+        new W.Run(new W.Text("Heading: ") { Space = SpaceProcessingModeValues.Preserve }),
+        new W.SdtRun(
+            new W.SdtProperties(new W.SdtAlias { Val = MARKED_CONTROL }, new W.SdtId { Val = 92 }, new W.SdtContentText()),
+            new W.SdtContentRun(new W.BookmarkStart { Name = MARKED_BOOKMARK, Id = "903" }, new W.Run(new W.Text(MARKED_SAMPLE)), new W.BookmarkEnd { Id = "903" })));
 
     private static IEnumerable<WordField> FieldsOf(OpenXmlElement part) => part.Descendants<W.Paragraph>().SelectMany(WordFields.Of);
 

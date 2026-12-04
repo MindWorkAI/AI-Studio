@@ -99,8 +99,9 @@ internal static partial class WordTemplateFiller
             }
 
             edits.Add(edit);
-            if (RepeatedTextOf(handle, fill, context) is { } text && handle.Slot.Name is { } name)
-                repeated[name] = text;
+            if (RepeatedTextOf(handle, fill, context) is { } text)
+                foreach (var name in RepeatedBookmarksOf(handle))
+                    repeated[name] = text;
         }
 
         // The placeholders of a paragraph whose text changed in a way they no longer fit run last; their IDs join the
@@ -192,15 +193,29 @@ internal static partial class WordTemplateFiller
     }
 
     /// <summary>
-    /// Returns the text which fields repeating a slot show: that of a bookmark, of a text form field, or the answer of an ASK field.
+    /// Returns the text which fields repeating a slot show: that of a bookmark, of a text form field, the answer of an
+    /// ASK field, or what a content control shows.
     /// </summary>
     private static string? RepeatedTextOf(WordSlotHandle handle, WordSlotFill fill, FillContext context) => handle.Slot.Kind switch
     {
         WordSlotKind.BOOKMARK => fill.Text,
         WordSlotKind.FORM_FIELD when handle.Fields is [{ FormData: { } data }] && data.GetFirstChild<W.TextInput>() is { } input => FormTextOf(input, fill, context),
         WordSlotKind.FIELD when handle.Slot.Type is "ASK" => fill.Text,
+        WordSlotKind.CONTENT_CONTROL when handle.Elements is [var control, ..] && control.GetFirstChild<W.SdtProperties>() is { } properties => ControlFillOf(properties, fill, context)?.Text,
 
         _ => null,
+    };
+
+    /// <summary>
+    /// Returns the names of the bookmarks which fields repeat when they repeat a slot: the name of the slot, or the
+    /// bookmarks within the content of its content controls, which keep covering it, see ReplaceContent.
+    /// </summary>
+    private static IEnumerable<string> RepeatedBookmarksOf(WordSlotHandle handle) => handle.Slot.Kind switch
+    {
+        WordSlotKind.CONTENT_CONTROL => BookmarksWithin(handle.Elements),
+        _ when handle.Slot.Name is { } name => [name],
+
+        _ => [],
     };
 
     /// <summary>
@@ -560,19 +575,29 @@ internal static partial class WordTemplateFiller
     /// Replaces what a content control shows with a text: the runs of a control within a paragraph, or the paragraphs
     /// of a control around paragraphs or a cell, of which the first one keeps its properties.
     /// </summary>
+    /// <remarks>
+    /// The marks of ranges within the control stay around the new text, e.g., a bookmark which REF fields in the headers
+    /// repeat: those which start a range before it, those which end one after it.
+    /// </remarks>
     private static void ReplaceContent(OpenXmlElement content, string text, W.RunProperties? look)
     {
+        var marks = content.Descendants().Where(WordParagraphText.MarksRange).ToList();
+        foreach (var mark in marks)
+            mark.Remove();
+
         switch (content)
         {
             case W.SdtContentRun:
                 content.RemoveAllChildren();
                 content.Append(WordSlotText.RunOf(text, look));
+                PutAround(content, marks);
                 break;
 
             case W.SdtContentBlock:
                 var paragraph = ParagraphOf(content.Elements<W.Paragraph>().FirstOrDefault(), text, look);
                 content.RemoveAllChildren();
                 content.Append(paragraph);
+                PutAround(paragraph, marks);
                 break;
 
             case W.SdtContentCell when content.GetFirstChild<W.TableCell>() is { } cell:
@@ -581,9 +606,39 @@ internal static partial class WordTemplateFiller
                     child.Remove();
 
                 cell.Append(cellParagraph);
+                PutAround(cellParagraph, marks);
                 break;
         }
     }
+
+    /// <summary>
+    /// Puts marks of ranges around what an element holds: those which start a range before it, after the properties of
+    /// a paragraph, and those which end one after it, each in their order.
+    /// </summary>
+    private static void PutAround(OpenXmlElement element, IReadOnlyList<OpenXmlElement> marks)
+    {
+        OpenXmlElement? lastStart = element.FirstChild is W.ParagraphProperties properties ? properties : null;
+        foreach (var mark in marks)
+        {
+            if (WordParagraphText.EndsRange(mark))
+                element.Append(mark);
+            else
+                lastStart = lastStart?.InsertAfterSelf(mark) ?? element.PrependChild(mark);
+        }
+    }
+
+    /// <summary>
+    /// Returns the names of the bookmarks which lie wholly within the content of content controls.
+    /// </summary>
+    private static IEnumerable<string> BookmarksWithin(IEnumerable<OpenXmlElement> controls) => controls
+        .Select(ContentOf)
+        .OfType<OpenXmlElement>()
+        .SelectMany(content =>
+        {
+            var ends = content.Descendants<W.BookmarkEnd>().Select(end => end.Id?.Value).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            return content.Descendants<W.BookmarkStart>().Where(start => start.Id?.Value is { } id && ends.Contains(id)).Select(start => start.Name?.Value);
+        })
+        .OfType<string>();
 
     /// <summary>
     /// Returns a paragraph with a text, with the properties of the paragraph it replaces.
