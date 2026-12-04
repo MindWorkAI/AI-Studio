@@ -298,7 +298,9 @@ Rules which are easy to break:
   The labels of columns come from a line of labels in a header which gives each column one label at most: headers
   of minutes, for example, also hold a line of labels of the fields of the meeting, several above one column, which
   often ends nearer to the text than the labels of the columns.
-- **Hidden text stays out of the outline,** because instructions to a model hide there, and so does every
+- **Hidden text stays out of the outline,** because instructions to a model hide there: text hidden by its own
+  properties, its character style, or the style of its paragraph, with the styles they are based on
+  (`WordOutlineText.IsHidden`), and text which tracked changes deleted or moved away. So does every
   field instruction but the kind of the field and its name. The texts of the outline still come from the
   template, so they pass the prompt injection filter before a model reads them.
 - **A shape counts once.** A text box of Word 2010 and later comes with a copy in the older markup (VML) for

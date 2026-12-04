@@ -149,7 +149,7 @@ internal sealed partial class WordTemplateOutlineReader
         var isFirstPage = true;
         for (var index = 0; index < blocks.Count; index++)
         {
-            if (index > 0 && StartsNewPage(blocks[index]))
+            if (index > 0 && (StartsNewPage(blocks[index]) || TextStartsOnNextPage(blocks[index])))
                 isFirstPage = false;
 
             sectionOfBlock[index] = section;
@@ -330,6 +330,24 @@ internal sealed partial class WordTemplateOutlineReader
     private static bool EndsSection(OpenXmlElement block) => block is W.Paragraph { ParagraphProperties.SectionProperties: not null };
 
     private static bool StartsNewPage(OpenXmlElement block) => block is W.Paragraph paragraph && paragraph.ParagraphProperties?.PageBreakBefore.IsOn is true;
+
+    /// <summary>
+    /// Determines whether the text of a block starts on the next page, because a page break comes before its first
+    /// visible text, e.g., the mark where Word broke the page when it saved the file.
+    /// </summary>
+    private static bool TextStartsOnNextPage(OpenXmlElement block)
+    {
+        var breaksPage = false;
+        foreach (var element in block.Descendants<OpenXmlElement>())
+        {
+            if (element is W.LastRenderedPageBreak || (element is W.Break { Type.Value: var type } && type == W.BreakValues.Page))
+                breaksPage = true;
+            else if (element is W.Text { Parent: W.Run run } text && !string.IsNullOrWhiteSpace(text.Text) && !WordOutlineText.IsHidden(run))
+                return breaksPage;
+        }
+
+        return false;
+    }
 
     private static bool EndsPage(OpenXmlElement block) => block.Descendants<W.LastRenderedPageBreak>().Any() || block.Descendants<W.Break>().Any(element => element.Type?.Value == W.BreakValues.Page);
 

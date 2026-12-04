@@ -357,6 +357,66 @@ public sealed class WordTemplateOutlineReaderTests
     }
 
     [Test]
+    public void TextHiddenByAStyleOrMovedAwayIsLeftOut()
+    {
+        var reading = ReadChanged(new TestWordFormTemplateOptions(), document =>
+        {
+            var styles = document.MainDocumentPart!.StyleDefinitionsPart!.Styles!;
+            styles.Append(
+                new W.Style(new W.StyleName { Val = "Hidden Remark" }, new W.StyleRunProperties(new W.Vanish())) { Type = W.StyleValues.Character, StyleId = "HiddenRemark" },
+                new W.Style(new W.StyleName { Val = "Hidden Base" }, new W.StyleRunProperties(new W.Vanish())) { Type = W.StyleValues.Paragraph, StyleId = "HiddenBase" },
+                new W.Style(new W.StyleName { Val = "Editorial Note" }, new W.BasedOn { Val = "HiddenBase" }) { Type = W.StyleValues.Paragraph, StyleId = "EditorialNote" });
+
+            var body = document.MainDocumentPart.Document!.Body!;
+            body.PrependChild(new W.Paragraph(new W.MoveFromRun(TextRun("Moved away.")), TextRun("Stays here.")));
+            body.PrependChild(new W.Paragraph(new W.ParagraphProperties(new W.ParagraphStyleId { Val = "EditorialNote" }), new W.Run(new W.RunProperties(new W.Vanish { Val = false }), new W.Text("Shown against its style."))));
+            body.PrependChild(new W.Paragraph(new W.ParagraphProperties(new W.ParagraphStyleId { Val = "EditorialNote" }), TextRun("Hidden by the style of its paragraph.")));
+            body.PrependChild(new W.Paragraph(TextRun("Visible sample text. "), new W.Run(new W.RunProperties(new W.RunStyle { Val = "HiddenRemark" }), new W.Text("Hidden by a character style."))));
+        });
+
+        var json = WordTemplateOutlineJson.Write(reading.Outline);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json, Does.Not.Contain("Hidden by"));
+            Assert.That(json, Does.Not.Contain("Moved away"));
+            Assert.That(reading.Outline.Blocks.Select(block => block.Preview).Take(4), Is.EqualTo(new[] { "Visible sample text.", null, "Shown against its style.", "Stays here." }));
+        }
+    }
+
+    [TestCase(false, false, true, false)]
+    [TestCase(true, false, false, false)]
+    [TestCase(true, true, false, false)]
+    [TestCase(false, true, true, false)]
+    public void ABlockWhoseTextStartsAPageBelongsToThatPage(bool breakBeforeText, bool hardBreak, bool secondOnFirstPage, bool thirdOnFirstPage)
+    {
+        OpenXmlElement PageBreak() => hardBreak ? new W.Break { Type = W.BreakValues.Page } : new W.LastRenderedPageBreak();
+        var reading = ReadChanged(new TestWordFormTemplateOptions(), document =>
+        {
+            var body = document.MainDocumentPart!.Document!.Body!;
+            body.PrependChild(new W.Paragraph(TextRun("The next page goes on.")));
+            body.PrependChild(breakBeforeText
+                ? new W.Paragraph(new W.Run(PageBreak(), new W.Text("The next page starts.")))
+                : new W.Paragraph(new W.Run(new W.Text("The first page ends."), PageBreak())));
+
+            body.PrependChild(new W.Paragraph(TextRun("The first page starts.")));
+        });
+
+        var blocks = reading.Outline.Blocks;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blocks[0].IsOnFirstPage, Is.True);
+            Assert.That(blocks[1].IsOnFirstPage, Is.EqualTo(secondOnFirstPage));
+            Assert.That(blocks[2].IsOnFirstPage, Is.EqualTo(thirdOnFirstPage));
+        }
+    }
+
+    [TestCase("ab😀cd", 4, "ab…")]
+    [TestCase("abc😀", 4, "abc…")]
+    [TestCase("😀😀😀", 4, "😀…")]
+    [TestCase("ab😀", 4, "ab😀")]
+    public void ShorteningKeepsCharactersBeyondTheBasicPlaneWhole(string text, int maxLength, string expected) => Assert.That(WordOutlineText.Shorten(text, maxLength), Is.EqualTo(expected));
+
+    [Test]
     public void TheOutlineListsTheBlocksAndSections()
     {
         var outline = Read(new TestWordFormTemplateOptions(NoteColumns: true)).Outline;
@@ -562,6 +622,8 @@ public sealed class WordTemplateOutlineReaderTests
     }
 
     private static WordOutlineSlot SlotNamed(IEnumerable<WordOutlineSlot> slots, string name) => slots.Single(slot => slot.Name == name);
+
+    private static W.Run TextRun(string text) => new(new W.Text(text) { Space = SpaceProcessingModeValues.Preserve });
 
     private static IEnumerable<OpenXmlElement> PartsOf(MainDocumentPart mainPart) =>
     [

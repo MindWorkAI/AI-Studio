@@ -1,6 +1,8 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 
 using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
 
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
@@ -10,12 +12,18 @@ namespace AIStudio.Tools.Word;
 /// Reads the text of a part of a Word document the way a reader sees it.
 /// </summary>
 /// <remarks>
-/// Hidden text, i.e., runs marked as vanished, is left out: nobody sees it in the template, so nothing a model reads
-/// should come from it, least of all instructions somebody hid there. So are the instructions of fields, deleted
-/// text, and the text of text boxes within the part, which float elsewhere on the page.
+/// Hidden text, i.e., runs marked as vanished, also through a style, is left out: nobody sees it in the template, so
+/// nothing a model reads should come from it, least of all instructions somebody hid there. So are the instructions of
+/// fields, text which tracked changes deleted or moved away, and the text of text boxes within the part, which float
+/// elsewhere on the page.
 /// </remarks>
 internal static class WordOutlineText
 {
+    /// <summary>
+    /// Which styles hide text, for each document whose runs were checked, as long as its DOM lives.
+    /// </summary>
+    private static readonly ConditionalWeakTable<W.Styles, HidingStyles> HIDING_STYLES = new();
+
     /// <summary>
     /// Returns the visible text of an element, its paragraphs separated by line breaks.
     /// </summary>
@@ -131,9 +139,31 @@ internal static class WordOutlineText
     }
 
     /// <summary>
-    /// Determines whether a run is hidden from the reader.
+    /// Determines whether a run is hidden from the reader: hidden text, or text which tracked changes deleted or moved away.
     /// </summary>
-    public static bool IsHidden(W.Run run) => run.RunProperties is { } properties && (properties.Vanish.IsOn || properties.SpecVanish.IsOn);
+    /// <remarks>
+    /// The nearest statement about hidden text wins: the properties of the run, then its character style, then the style
+    /// of its paragraph, each with the styles it is based on. The styles of a document are read once; those which AI
+    /// Studio adds while writing hide no text.
+    /// </remarks>
+    public static bool IsHidden(W.Run run)
+    {
+        if (run.Ancestors<OpenXmlElement>().Any(ancestor => ancestor is W.MoveFromRun or W.DeletedRun))
+            return true;
+
+        var properties = run.RunProperties;
+        if (properties is not null && (properties.SpecVanish.IsOn || properties.Vanish is not null))
+            return properties.SpecVanish.IsOn || properties.Vanish.IsOn;
+
+        if (StylesOf(run) is not { } styles)
+            return false;
+
+        if (properties?.RunStyle?.Val?.Value is { } characterStyle && styles.Hides(characterStyle) is { } hiddenByCharacterStyle)
+            return hiddenByCharacterStyle;
+
+        return (run.Ancestors<W.Paragraph>().FirstOrDefault()?.ParagraphProperties?.ParagraphStyleId?.Val?.Value ?? styles.DefaultParagraphStyle) is { } paragraphStyle
+            && styles.Hides(paragraphStyle) is true;
+    }
 
     /// <summary>
     /// Shortens a text for an outline, on one line.
@@ -147,7 +177,15 @@ internal static class WordOutlineText
         if (line.Length is 0)
             return null;
 
-        return line.Length <= maxLength ? line : $"{line[..(maxLength - 1)].TrimEnd()}…";
+        if (line.Length <= maxLength)
+            return line;
+
+        // A character beyond the basic plane, e.g., an emoji, takes two chars, which stay together:
+        var length = maxLength - 1;
+        if (length > 0 && char.IsHighSurrogate(line[length - 1]))
+            length--;
+
+        return $"{line[..length].TrimEnd()}…";
     }
 
     /// <summary>
@@ -192,6 +230,61 @@ internal static class WordOutlineText
                     text.Append('-');
                     break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Returns which styles of the document of an element hide text; null for an element outside a document.
+    /// </summary>
+    private static HidingStyles? StylesOf(OpenXmlElement element) =>
+        element.Ancestors<OpenXmlPartRootElement>().FirstOrDefault()?.OpenXmlPart?.OpenXmlPackage is WordprocessingDocument { MainDocumentPart.StyleDefinitionsPart.Styles: { } styles }
+            ? HIDING_STYLES.GetValue(styles, HidingStyles.Of)
+            : null;
+
+    /// <summary>
+    /// Which styles of a document hide text, and which paragraph style a paragraph without a style of its own takes.
+    /// </summary>
+    /// <param name="HidingByStyle">Whether a style hides text, by its ID, for every style which says so itself or through the styles it is based on.</param>
+    /// <param name="DefaultParagraphStyle">The ID of the default paragraph style; null for none.</param>
+    private sealed record HidingStyles(IReadOnlyDictionary<string, bool> HidingByStyle, string? DefaultParagraphStyle)
+    {
+        /// <summary>
+        /// Whether a style hides text; null when neither it nor a style it is based on says so.
+        /// </summary>
+        public bool? Hides(string styleId) => this.HidingByStyle.TryGetValue(styleId, out var hides) ? hides : null;
+
+        /// <summary>
+        /// Reads which styles hide text.
+        /// </summary>
+        public static HidingStyles Of(W.Styles styles)
+        {
+            var stylesById = new Dictionary<string, W.Style>(StringComparer.Ordinal);
+            foreach (var style in styles.Elements<W.Style>())
+                if (style.StyleId?.Value is { } id)
+                    stylesById.TryAdd(id, style);
+
+            var hidingByStyle = new Dictionary<string, bool>(StringComparer.Ordinal);
+            foreach (var id in stylesById.Keys)
+            {
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                var current = id;
+                while (seen.Add(current) && stylesById.TryGetValue(current, out var style))
+                {
+                    if (style.StyleRunProperties is { } properties && (properties.SpecVanish.IsOn || properties.Vanish is not null))
+                    {
+                        hidingByStyle[id] = properties.SpecVanish.IsOn || properties.Vanish.IsOn;
+                        break;
+                    }
+
+                    if (style.BasedOn?.Val?.Value is not { } basedOn)
+                        break;
+
+                    current = basedOn;
+                }
+            }
+
+            var defaultParagraphStyle = stylesById.Values.FirstOrDefault(style => style.StyleType is "paragraph" && style.Default?.Value is true)?.StyleId?.Value;
+            return new(hidingByStyle, defaultParagraphStyle);
         }
     }
 }
