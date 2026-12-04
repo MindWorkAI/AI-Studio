@@ -457,6 +457,11 @@ internal static class TestWordFormTemplate
             Cell("{{agendaItem.actions}}")),
         new W.TableRow(Cell(NEXT_MEETING_LABEL), Cell("{{meeting.nextDate}}")));
 
+    /// <summary>
+    /// Returns the row of the agenda table which repeats for each agenda item, see the option Placeholders.
+    /// </summary>
+    internal static W.TableRow AgendaRowOf(W.Body body) => body.Elements<W.Table>().Single(table => table.InnerText.Contains("agendaItem")).Elements<W.TableRow>().ElementAt(1);
+
     private static W.Table PropertiesTable() => new(
         new W.TableProperties(new W.TableWidth { Width = "0", Type = W.TableWidthUnitValues.Auto }),
         new W.TableGrid(new W.GridColumn { Width = "2500" }, new W.GridColumn { Width = "6855" }),

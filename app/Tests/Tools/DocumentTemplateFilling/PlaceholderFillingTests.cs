@@ -26,7 +26,9 @@ namespace AIStudio.Tests.Tools.DocumentTemplateFilling;
 [TestFixture]
 public sealed class PlaceholderFillingTests
 {
-    private const string MARKDOWN = "## Plan\n\nThe team agreed on the plan: ä ß € é ø ş ł ж 日本 한.\n\nHere are your minutes:";
+    private const string SENTENCE = "The team agreed on the plan: ä ß € é ø ş ł ж 日本 한.";
+
+    private const string MARKDOWN = $"## Plan\n\n{SENTENCE}\n\nHere are your minutes:";
 
     private static readonly CultureInfo US_ENGLISH = CultureInfo.GetCultureInfo("en-US");
     private static readonly DateOnly MEETING_DATE = new(2026, 12, 3);
@@ -74,6 +76,46 @@ public sealed class PlaceholderFillingTests
             Assert.That(firstCell.Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "Budget", "Plan", "The team agreed on the plan: ä ß € é ø ş ł ж 日本 한." }), "The blocks of the content become paragraphs of the cell.");
             Assert.That(table.InnerText, Does.Not.Contain("agendaItem"));
             Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ASecondFieldOfTheSameBlocksStaysAsTheCheckReportsIt()
+    {
+        using var stream = Fill(AgendaAnswer(), UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, body => AgendaRowOf(body).Elements<W.TableCell>().First().Append(Paragraph("{{agendaItem.content}}")));
+        using var document = WordprocessingDocument.Open(stream, false);
+        var table = AgendaTableOf(document);
+        var entries = table.Elements<W.TableRow>().Skip(1).Take(2).Select(row => row.Elements<W.TableCell>().First().Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText).ToList()).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table.InnerText.Split(SENTENCE).Length - 1, Is.EqualTo(1), "The blocks of an entry go into the first field only.");
+            Assert.That(entries, Has.All.Contains("{{agendaItem.content}}"), "The check reports the second field, which stays in every copy of the row.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AFieldOfAnotherCollectionStaysAsTheCheckReportsIt()
+    {
+        using var stream = Fill(AgendaAnswer(), UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, body => AgendaRowOf(body).Elements<W.TableCell>().Last().Append(Paragraph("{{actionItem.task}}")));
+        using var document = WordprocessingDocument.Open(stream, false);
+        var actions = AgendaTableOf(document).Elements<W.TableRow>().Skip(1).Take(2).Select(row => row.Elements<W.TableCell>().Last().Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText).ToList()).ToList();
+        Assert.That(actions, Is.EqualTo(new[] { new[] { "Ms. Example sends the plan", "{{actionItem.task}}" }, new[] { string.Empty, "{{actionItem.task}}" } }), "The fields of the collection of the row take the entry; the check reports the other one, which stays.");
+    }
+
+    [Test]
+    public void AFieldWhoseParagraphAValueChangedCountsAmongThePlacesTheDocumentLacks()
+    {
+        var answer = AgendaAnswer();
+        answer.Values!.Add(new FilledSlotAnswer { Slot = "meeting.location", Value = "{{agendaItem.presenter}}" });
+        var filled = Filled(answer, UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE, body => AgendaRowOf(body).Descendants<W.Paragraph>().First().PrependChild(new W.Run(new W.Text("{{meeting.location}} ") { Space = SpaceProcessingModeValues.Preserve })));
+        using var stream = filled.Stream;
+        using var document = WordprocessingDocument.Open(stream, false);
+        var titles = AgendaTableOf(document).Elements<W.TableRow>().Skip(1).Take(2).Select(row => row.Descendants<W.Paragraph>().First().InnerText).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(filled.Result.UnwrittenPlaces, Is.EqualTo(new[] { "{{agendaItem.title}}" }), "A value which looks like a field moved the fields of its paragraph.");
+            Assert.That(titles, Has.All.EqualTo("{{agendaItem.presenter}} {{agendaItem.title}}"), "The paragraph keeps its fields rather than filling the wrong one.");
         }
     }
 
@@ -280,7 +322,12 @@ public sealed class PlaceholderFillingTests
     /// Reads the prepared test template, checks the answer against it, and fills it as an export would, with the notice
     /// that AI generated the content when one is given.
     /// </summary>
-    private static MemoryStream Fill(DocumentTemplateFillingAnswer answer, UnfilledFieldsBehavior unfilledFields, Action<W.Body>? changeBody = null, string disclosure = "")
+    private static MemoryStream Fill(DocumentTemplateFillingAnswer answer, UnfilledFieldsBehavior unfilledFields, Action<W.Body>? changeBody = null, string disclosure = "") => Filled(answer, unfilledFields, changeBody, disclosure).Stream;
+
+    /// <summary>
+    /// Fills the prepared test template as Fill does, and returns what the result names besides.
+    /// </summary>
+    private static FilledTemplate Filled(DocumentTemplateFillingAnswer answer, UnfilledFieldsBehavior unfilledFields, Action<W.Body>? changeBody = null, string disclosure = "")
     {
         var stream = Create(new TestWordFormTemplateOptions(Placeholders: true));
         if (changeBody is not null)
@@ -304,11 +351,20 @@ public sealed class PlaceholderFillingTests
         }
 
         stream.Position = 0;
-        var outcome = WordTemplateFiller.Fill(stream, content, filling, MarkdownWordConverter.HeadingLevelsOf(MARKDOWN), NullLogger.Instance).Outcome;
-        Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+        var fillResult = WordTemplateFiller.Fill(stream, content, filling, MarkdownWordConverter.HeadingLevelsOf(MARKDOWN), NullLogger.Instance);
+        Assert.That(fillResult.Outcome, Is.EqualTo(WordFillOutcome.FILLED));
         stream.Position = 0;
-        return stream;
+        return new FilledTemplate(stream, fillResult);
     }
+
+    private static W.Table AgendaTableOf(WordprocessingDocument document) => document.MainDocumentPart!.Document!.Body!.Elements<W.Table>().Single(candidate => candidate.InnerText.StartsWith(AGENDA_TOPIC_LABEL, StringComparison.Ordinal));
+
+    private static W.Paragraph Paragraph(string text) => new(new W.Run(new W.Text(text) { Space = SpaceProcessingModeValues.Preserve }));
+
+    /// <summary>
+    /// A filled test template with the result of filling it.
+    /// </summary>
+    private sealed record FilledTemplate(MemoryStream Stream, WordFillResult Result);
 
     private static List<string> ValidationErrorsOf(WordprocessingDocument document) => new OpenXmlValidator(FileFormatVersions.Office2019)
         .Validate(document)

@@ -182,6 +182,27 @@ public sealed class PlaceholderStructureTests
     }
 
     [Test]
+    public void APlaceholderInATableWithinARowWhichRepeatsCountsTowardThatRow()
+    {
+        var result = PlaceholderStructure.Of(Read(changeBody: body =>
+        {
+            var agendaRow = AgendaRowOf(body);
+            agendaRow.Elements<W.TableCell>().Last().Append(TableOf(new W.TableRow(Cell("{{notes}}"), Cell("{{agendaItem.responsible}}"))), Paragraph(string.Empty));
+
+            // A table within a row which stays takes the content as any cell does:
+            agendaRow.Parent!.Elements<W.TableRow>().First().Elements<W.TableCell>().Last().Append(TableOf(new W.TableRow(Cell("{{summary}}"), Cell(string.Empty))), Paragraph(string.Empty));
+        }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Issues, Does.Contain(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, "notes", PlaceholderPlace.TABLE_ROW, 2)), "Its blocks would repeat with the row.");
+            Assert.That(result.Issues, Does.Contain(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, "agendaItem.responsible", PlaceholderPlace.TABLE_ROW, 2)), "The whole row would repeat around its table.");
+            Assert.That(result.Structure!.Placeholders.Select(placeholder => placeholder.Name), Does.Not.Contain("notes").And.Contain("summary"));
+            Assert.That(result.Structure.Collections.Single().Fields.Select(field => field.Name), Does.Not.Contain("agendaItem.responsible"));
+        }
+    }
+
+    [Test]
     public void ACollectionHasOneRow()
     {
         var result = PlaceholderStructure.Of(Read(changeBody: body =>
@@ -453,8 +474,6 @@ public sealed class PlaceholderStructureTests
         Slots = forAnalysis.Slots.Select(slot => new DocumentSlotMeaning { Id = slot.Id, Role = slot.Name == RECIPIENT_BOOKMARK ? DocumentSlotRole.VALUE : DocumentSlotRole.FIXED, ValueType = DocumentValueType.TEXT }).ToList(),
         Regions = [new DocumentRegion { Id = "R1", FirstBlock = regionBlock, LastBlock = regionBlock, Kind = DocumentRegionKind.FLOW, Meaning = "text of the letter" }],
     };
-
-    private static W.TableRow AgendaRowOf(W.Body body) => body.Elements<W.Table>().Single(table => table.InnerText.Contains("agendaItem")).Elements<W.TableRow>().ElementAt(1);
 
     private static W.Paragraph Paragraph(string text) => new(new W.Run(new W.Text(text) { Space = SpaceProcessingModeValues.Preserve }));
 

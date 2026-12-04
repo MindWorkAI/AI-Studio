@@ -11,8 +11,9 @@ namespace AIStudio.Tools.Word;
 /// body, so that it can become paragraphs, and only once for blocks. One which takes blocks may also stand in a text
 /// box of the body, which then holds the content; a table of contents may not. A placeholder which AI Studio makes as
 /// a field within a sentence may stand wherever a value may, see WordGeneratedPlaceholders, but neither it nor one
-/// which takes blocks in a row which repeats. The fields of a row which repeats for each entry stand in one row of a
-/// table of the body, and a row holds the fields of one collection only. A placeholder in a footnote or an endnote, or
+/// which takes blocks in a row which repeats, also not in a table within that row. The fields of a row which repeats
+/// for each entry stand in one row of a table of the body, not in a table within it, and a row holds the fields of one
+/// collection only. A placeholder in a footnote or an endnote, or
 /// in a row within a content control, e.g., one of Word's repeating sections, takes nothing. Every placeholder which
 /// breaks a rule goes into the issues, so that a check of the template can report it, and stays as it is.
 /// </para>
@@ -95,6 +96,14 @@ internal sealed record WordPlaceholderLayout(List<WordPlaceholderGroup> Placehol
 
             if (PlaceholderCatalog.CollectionOf(placeholder.Name) is { } collection)
             {
+                // A field in a table within a row would repeat the whole row around its table, e.g., with a row which
+                // names the columns of the inner table:
+                if (slot is { IsInInnerTable: true, TableRow: not null })
+                {
+                    issues.Add(new PlaceholderIssue(PlaceholderIssueKind.NOT_SUPPORTED, placeholder.Name, place, slot.TableRow));
+                    continue;
+                }
+
                 if (slot is not { TableRow: { } row, Block: { } block, IsInTextBox: false })
                 {
                     issues.Add(new PlaceholderIssue(PlaceholderIssueKind.OUTSIDE_ROW, placeholder.Name, place, slot.TableRow));

@@ -365,7 +365,7 @@ internal static class DocumentTemplateFillingChecker
             next += blocks.Count;
         }
 
-        return new WordCollectionFill(block, collection.Row, entries.Where(entry => entry.Count > 0).ToList());
+        return new WordCollectionFill(block, collection.Row, collection.Fields.SelectMany(field => field.SlotIds).ToList(), entries.Where(entry => entry.Count > 0).ToList());
     }
 
     /// <summary>

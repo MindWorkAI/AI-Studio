@@ -82,7 +82,9 @@ internal static partial class WordTemplateFiller
             edit();
 
         // The rows of collections repeat once their placeholders of no collection are filled, so that every copy shows them:
-        RepeatRows(collectionRows, content, rewritten, converter, headingLevels.TopLevel, body, WordSlotText.PlaceholderStyleIdsOf(mainPart), takesTheEnd: places.Count is 0);
+        var unwrittenFields = RepeatRows(collectionRows, content, rewritten, converter, headingLevels.TopLevel, body, WordSlotText.PlaceholderStyleIdsOf(mainPart), takesTheEnd: places.Count is 0);
+        if (unwrittenFields.Count > 0)
+            logger.LogWarning("The export left {Count} fields of rows of the Word template unfilled, because their paragraphs changed meanwhile: {Slots}", unwrittenFields.Count, string.Join(", ", unwrittenFields));
 
         // Without any place for blocks, e.g., in a form whose slots take values only, the notice ends the body. No block
         // of the content went anywhere then, so no footnote is referred to:
@@ -97,7 +99,7 @@ internal static partial class WordTemplateFiller
 
         // Only now does the document refer to everything it keeps:
         WordPackageCleanup.RemoveWhatOnlyTheBodyUsed(mainPart);
-        return new WordFillResult(WordFillOutcome.FILLED, filling.Plan.Omitted, unwritten.Select(id => PlaceNameOf(map.Slots[id].Slot)).ToList());
+        return new WordFillResult(WordFillOutcome.FILLED, filling.Plan.Omitted, unwritten.Concat(unwrittenFields).Select(id => PlaceNameOf(map.Slots[id].Slot)).ToList());
     }
 
     /// <summary>

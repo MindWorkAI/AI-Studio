@@ -177,6 +177,7 @@ internal sealed partial class WordTemplateOutlineReader
             IsInNote = pending.Context.IsInNote,
             IsInRowControl = pending.Context.IsInRowControl,
             TableRow = pending.Kind is WordSlotKind.PLACEHOLDER ? pending.Context.TableRow : null,
+            IsInInnerTable = pending.Context.IsInInnerTable,
         };
     }
 

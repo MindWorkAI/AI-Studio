@@ -215,7 +215,7 @@ internal sealed partial class WordTemplateOutlineReader
 
     private void VisitTable(W.Table table, WordOutlineContext context)
     {
-        var inTable = context with { IsInTable = true };
+        var inTable = context with { IsInTable = true, IsInInnerTable = context.IsInTable };
         var columns = table.GetFirstChild<W.TableGrid>()?.Elements<W.GridColumn>().Count() ?? 0;
         var takesCells = columns is > 1 and <= MAX_FORM_TABLE_COLUMNS && (!context.IsBody || context.IsBeforeFirstHeading);
         var rowNumber = 0;
@@ -231,7 +231,8 @@ internal sealed partial class WordTemplateOutlineReader
                 continue;
 
             rowNumber++;
-            inTable = inTable with { TableRow = context.IsBody && !context.IsInTable ? rowNumber : null };
+            // A table within a row repeats with it, so what it holds counts toward that row:
+            inTable = inTable with { TableRow = context.IsBody && !context.IsInTable ? rowNumber : context.TableRow };
             string? label = null;
             foreach (var child in row.ChildElements)
             {

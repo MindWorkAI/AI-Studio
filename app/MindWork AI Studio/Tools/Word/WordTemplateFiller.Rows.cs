@@ -14,9 +14,13 @@ internal static partial class WordTemplateFiller
     private const string WORD_2010_NAMESPACE = "http://schemas.microsoft.com/office/word/2010/wordml";
 
     /// <summary>
-    /// Returns the rows which repeat for each entry, as the plan names them.
+    /// Returns the rows which repeat for each entry, as the plan names them, with the fields of their collections.
     /// </summary>
-    /// <returns>The rows; null when the template lacks one of them.</returns>
+    /// <remarks>
+    /// The fields are found before anything changes, by their paragraph and their place among the placeholders of
+    /// collections in it, so that every copy of a row fills exactly the fields which the layout gives its collection.
+    /// </remarks>
+    /// <returns>The rows; null when the template lacks one of them or one of their fields.</returns>
     private static List<CollectionRow>? CollectionRowsOf(WordTemplateMap map, WordFillPlan plan)
     {
         var rows = new List<CollectionRow>();
@@ -25,11 +29,30 @@ internal static partial class WordTemplateFiller
             if (fill.Block < 0 || fill.Block >= map.Blocks.Count || map.Blocks[fill.Block] is not W.Table table || table.Elements<W.TableRow>().ElementAtOrDefault(fill.Row - 1) is not { } row)
                 return null;
 
-            rows.Add(new CollectionRow(table, row, fill));
+            var fields = new List<RowField>();
+            foreach (var slotId in fill.FieldSlots)
+            {
+                if (!map.Slots.TryGetValue(slotId, out var handle) || handle is not { Marker: { } marker, Elements: [W.Paragraph paragraph] } || !paragraph.Ancestors<W.TableRow>().Contains(row))
+                    return null;
+
+                var markers = CollectionMarkersOf(WordRunText.Of(paragraph).Text);
+                var position = markers.FindIndex(found => found.Start == marker.Start);
+                if (position < 0)
+                    return null;
+
+                fields.Add(new RowField(slotId, paragraph, position, markers.Count));
+            }
+
+            rows.Add(new CollectionRow(table, row, fill, fields));
         }
 
         return rows;
     }
+
+    /// <summary>
+    /// Finds the placeholders of collections in the plain text of the runs of a paragraph, see WordRunText.
+    /// </summary>
+    private static List<PlaceholderMarker> CollectionMarkersOf(string text) => PlaceholderMarkers.Find(text).Where(marker => marker.Placeholder is { } placeholder && PlaceholderCatalog.CollectionOf(placeholder.Name) is not null).ToList();
 
     /// <summary>
     /// Repeats each row of a collection for its entries: each entry fills a copy of the row, then the row goes, while
@@ -37,18 +60,44 @@ internal static partial class WordTemplateFiller
     /// </summary>
     /// <remarks>
     /// A copy keeps the properties, the formatting, and the fixed text of the row, e.g., "Responsible:" before a
-    /// field; its placeholders of the collection take the values of the entry, and a field which the entry leaves out
-    /// stays empty. Placeholders of no collection were filled before, in the row itself. A table without any row left
-    /// goes. Without another place for it, what ends the content follows the last table: the notice that AI generated
-    /// it and its footnotes.
+    /// field; the fields of the collection take the values of the entry, and a field which the entry leaves out
+    /// stays empty. Any other placeholder of a collection stays as it is, as the check of the template reports it,
+    /// e.g., a field of another collection or a second field of the same blocks. Placeholders of no collection were
+    /// filled before, in the row itself. A paragraph whose placeholders of collections changed meanwhile, e.g., by a
+    /// value which looks like one, keeps them, and its fields count among the places the document lacks. A table
+    /// without any row left goes. Without another place for it, what ends the content follows the last table: the
+    /// notice that AI generated it and its footnotes.
     /// </remarks>
-    private static void RepeatRows(IReadOnlyList<CollectionRow> rows, WordContent content, IReadOnlyList<string> rewritten, MarkdownWordConverter converter, int topHeadingLevel, W.Body body, IReadOnlySet<string> placeholderStyleIds, bool takesTheEnd)
+    /// <returns>The IDs of the slots of the fields which no copy of their row could take.</returns>
+    private static List<string> RepeatRows(IReadOnlyList<CollectionRow> rows, WordContent content, IReadOnlyList<string> rewritten, MarkdownWordConverter converter, int topHeadingLevel, W.Body body, IReadOnlySet<string> placeholderStyleIds, bool takesTheEnd)
     {
+        var unwritten = new List<string>();
         for (var index = 0; index < rows.Count; index++)
         {
             var table = rows[index].Table;
             var pattern = rows[index].Row;
             KeepOuterMarks(pattern);
+
+            // A copy holds the paragraphs of the row in the same order, so the place of a paragraph finds its copy:
+            var paragraphs = pattern.Descendants<W.Paragraph>().ToList();
+            var fields = new Dictionary<int, HashSet<int>>();
+            foreach (var field in rows[index].Fields)
+            {
+                var paragraphIndex = paragraphs.IndexOf(field.Paragraph);
+                if (paragraphIndex < 0 || CollectionMarkersOf(WordRunText.Of(field.Paragraph).Text).Count != field.Count)
+                {
+                    unwritten.Add(field.SlotId);
+                    continue;
+                }
+
+                if (!fields.TryGetValue(paragraphIndex, out var positions))
+                {
+                    positions = [];
+                    fields[paragraphIndex] = positions;
+                }
+
+                positions.Add(field.Position);
+            }
 
             OpenXmlElement anchor = pattern;
             foreach (var entry in rows[index].Collection.Entries)
@@ -56,7 +105,7 @@ internal static partial class WordTemplateFiller
                 var copy = CopyOf(pattern);
                 anchor.InsertAfterSelf(copy);
                 anchor = copy;
-                FillRow(copy, entry, content, rewritten, converter, topHeadingLevel, body, placeholderStyleIds);
+                FillRow(copy, fields, entry, content, rewritten, converter, topHeadingLevel, body, placeholderStyleIds);
             }
 
             pattern.Remove();
@@ -73,6 +122,8 @@ internal static partial class WordTemplateFiller
             if (!table.Elements<W.TableRow>().Any())
                 table.Remove();
         }
+
+        return unwritten;
     }
 
     /// <summary>
@@ -117,14 +168,25 @@ internal static partial class WordTemplateFiller
     }
 
     /// <summary>
-    /// Fills the placeholders of a collection in a copy of its row with the values of one entry.
+    /// Fills the fields of a collection in a copy of its row with the values of one entry.
     /// </summary>
-    private static void FillRow(W.TableRow row, IReadOnlyDictionary<string, WordSlotFill> entry, WordContent content, IReadOnlyList<string> rewritten, MarkdownWordConverter converter, int topHeadingLevel, W.Body body, IReadOnlySet<string> placeholderStyleIds)
+    /// <param name="row">The copy of the row.</param>
+    /// <param name="fieldsOfRow">Where the fields lie: by the place of their paragraph among those of the row, their places among the placeholders of collections in it.</param>
+    /// <param name="entry">The values of the fields of the entry, by the names of their placeholders.</param>
+    /// <param name="content">The content of the export, whose blocks a field may take.</param>
+    /// <param name="rewritten">The Markdown of the blocks which the AI wrote anew.</param>
+    /// <param name="converter">Turns the blocks into paragraphs of the template.</param>
+    /// <param name="topHeadingLevel">The top heading level of the content.</param>
+    /// <param name="body">The body of the document, for the width in which a field's text runs.</param>
+    /// <param name="placeholderStyleIds">The IDs of the styles which mark placeholder text, which a value does not take along.</param>
+    private static void FillRow(W.TableRow row, IReadOnlyDictionary<int, HashSet<int>> fieldsOfRow, IReadOnlyDictionary<string, WordSlotFill> entry, WordContent content, IReadOnlyList<string> rewritten, MarkdownWordConverter converter, int topHeadingLevel, W.Body body, IReadOnlySet<string> placeholderStyleIds)
     {
-        foreach (var paragraph in row.Descendants<W.Paragraph>().ToList())
+        var paragraphs = row.Descendants<W.Paragraph>().ToList();
+        foreach (var ofParagraph in fieldsOfRow)
         {
+            var paragraph = paragraphs[ofParagraph.Key];
             var text = WordRunText.Of(paragraph);
-            var fields = PlaceholderMarkers.Find(text.Text).Where(marker => marker.Placeholder is { } placeholder && PlaceholderCatalog.CollectionOf(placeholder.Name) is not null).ToList();
+            var fields = CollectionMarkersOf(text.Text).Where((_, position) => ofParagraph.Value.Contains(position)).ToList();
             if (fields.Count is 0)
                 continue;
 
@@ -156,7 +218,16 @@ internal static partial class WordTemplateFiller
     }
 
     /// <summary>
-    /// A row which repeats for each entry, in the table which holds it.
+    /// A row which repeats for each entry, in the table which holds it, with the fields of its collection.
     /// </summary>
-    private sealed record CollectionRow(W.Table Table, W.TableRow Row, WordCollectionFill Collection);
+    private sealed record CollectionRow(W.Table Table, W.TableRow Row, WordCollectionFill Collection, IReadOnlyList<RowField> Fields);
+
+    /// <summary>
+    /// A field of a collection in its row, as the template had it before anything changed.
+    /// </summary>
+    /// <param name="SlotId">The ID of the slot of the field.</param>
+    /// <param name="Paragraph">The paragraph of the row which holds the field.</param>
+    /// <param name="Position">The place of the field among the placeholders of collections in the paragraph, starting with 0.</param>
+    /// <param name="Count">How many placeholders of collections the paragraph held.</param>
+    private sealed record RowField(string SlotId, W.Paragraph Paragraph, int Position, int Count);
 }

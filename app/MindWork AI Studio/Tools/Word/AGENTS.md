@@ -287,7 +287,12 @@ Rules which are easy to break:
   formatting and its fixed text, a field which the entry leaves out stays empty, and the row itself goes; every other
   row of the table stays, e.g., one which names the columns or one with a sum (`WordTemplateFiller.Rows.cs`). The rows
   repeat last, so that a placeholder of no collection in the row shows its value in every copy. Unlike the table of
-  `WordTableRows`, nothing guesses which rows are samples.
+  `WordTableRows`, nothing guesses which rows are samples. A copy fills only the fields which the layout gives the
+  collection of its row (`WordCollectionFill.FieldSlots`), found before anything changes; every other placeholder of a
+  collection stays as the check reports it, e.g., a field of another collection or a second field of the same blocks,
+  which would write them twice. What lies in a table within the row counts toward the row, so that the check reports
+  a placeholder there which would repeat blocks or a table of contents with it, or a field which would repeat the row
+  around its table.
 - **The same file gives the same IDs.** The reader walks the body first, then the headers and footers in
   the order of the sections which show them. It never depends on the order of a hash set or on the culture
   of the computer. Each slot has a fingerprint; when they differ, a stored analysis no longer fits the file.

@@ -116,11 +116,19 @@ public sealed record WordOutlineSlot
     public bool IsInRowControl { get; set; }
 
     /// <summary>
-    /// The number of the row, starting with 1, of a table of the body which is no part of another table; null anywhere else.
+    /// The number of the row, starting with 1, of a table of the body which is no part of another table, also for a
+    /// place in a table within that row; null anywhere else.
     /// </summary>
     /// <remarks>
-    /// Only AI Studio needs it, to tell the rows which repeat for each entry of a collection of placeholders.
+    /// Only AI Studio needs it, to tell the rows which repeat for each entry of a collection of placeholders, and the
+    /// placeholders which would repeat with them.
     /// </remarks>
     [JsonIgnore]
     public int? TableRow { get; set; }
+
+    /// <summary>
+    /// Whether the place lies in a table within another table.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsInInnerTable { get; set; }
 }
