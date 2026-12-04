@@ -112,6 +112,23 @@ public sealed class WordTemplateOutlineReaderTests
     }
 
     [Test]
+    public void ABookmarkAroundParagraphsCoversOnlyTheParagraphsItHoldsAsAWhole()
+    {
+        var slots = Read(new TestWordFormTemplateOptions(EdgeBookmarks: true)).Outline.Slots;
+        var body = SlotNamed(slots, CLOSING_BOOKMARK);
+        var labeled = SlotNamed(slots, LABELED_BOOKMARK);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(body.Type, Is.EqualTo("paragraphs"));
+            Assert.That(body.Lines, Is.EqualTo(2), "An end at the start of a paragraph closes the paragraph before it.");
+            Assert.That(body.Sample, Is.EqualTo($"{FIRST_BODY_PARAGRAPH} / {SECOND_BODY_PARAGRAPH}"));
+            Assert.That(labeled.Type, Is.EqualTo("paragraphs"));
+            Assert.That(labeled.Sample, Is.EqualTo(TEXT_BELOW_THE_LABEL), "A start behind the text of a paragraph begins with the next one.");
+            Assert.That(slots.Select(slot => slot.Name), Has.None.EqualTo(PARTIAL_BOOKMARK), "A bookmark which starts within a text covers only a part of its paragraph.");
+        }
+    }
+
+    [Test]
     public void FieldsOfTheSamePropertyAreOneSlotAndReferencesRepeatABookmark()
     {
         var reading = Read(new TestWordFormTemplateOptions(Bookmarks: true, PropertyFields: true));

@@ -219,6 +219,45 @@ public sealed class WordTemplateFillerTests
     }
 
     [Test]
+    public void ABookmarkAroundParagraphsLeavesThoseItOnlyTouches()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(EdgeBookmarks: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+
+        var unsupported = Fill(document, Named(CLOSING_BOOKMARK, TextFill("New body.")), Named(LABELED_BOOKMARK, TextFill("New text.")));
+
+        var texts = ParagraphTextsOf(document);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupported, Is.Empty);
+            Assert.That(texts, Does.Contain(CLOSING), "The bookmark ends at the start of the closing, so the closing stays.");
+            Assert.That(texts, Does.Contain($"{BOOKMARK_LABEL} "), "The bookmark starts behind the label, so the label stays.");
+            Assert.That(texts, Has.None.EqualTo(SECOND_BODY_PARAGRAPH).And.None.EqualTo(TEXT_BELOW_THE_LABEL));
+            Assert.That(TextWithin(document, CLOSING_BOOKMARK), Is.EqualTo("New body."));
+            Assert.That(TextWithin(document, LABELED_BOOKMARK), Is.EqualTo("New text."));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ClearingABookmarkAroundParagraphsLeavesThoseItOnlyTouches()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(EdgeBookmarks: true));
+        using var document = WordprocessingDocument.Open(stream, true);
+
+        FillWith(document, UnfilledFieldsBehavior.CLEAR, [slot => slot.Name == CLOSING_BOOKMARK, slot => slot.Name == LABELED_BOOKMARK]);
+
+        var texts = ParagraphTextsOf(document);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(texts, Does.Contain(CLOSING));
+            Assert.That(texts, Does.Contain($"{BOOKMARK_LABEL} "));
+            Assert.That(texts, Has.None.EqualTo(FIRST_BODY_PARAGRAPH).And.None.EqualTo(TEXT_BELOW_THE_LABEL));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void AFrameTakesFurtherLinesAtItsPosition()
     {
         using var stream = Create(new TestWordFormTemplateOptions(FramedFields: true));
@@ -417,6 +456,8 @@ public sealed class WordTemplateFillerTests
         var last = end.Ancestors<W.Paragraph>().First();
         return body.Elements<W.Paragraph>().SkipWhile(paragraph => paragraph != first).TakeWhile(paragraph => paragraph != last).Append(last).ToList();
     }
+
+    private static List<string> ParagraphTextsOf(WordprocessingDocument document) => document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText).ToList();
 
     private static W.SdtProperties PropertiesOf(OpenXmlElement control) => control.GetFirstChild<W.SdtProperties>()!;
 

@@ -36,7 +36,9 @@ namespace AIStudio.Tests.Tools.Word;
 /// <param name="ReportPages">Whether the template holds the pages a report keeps besides its chapters: a page kept free
 /// after the first one, of empty paragraphs whose last one breaks the page, a table of contents in a content control
 /// before the sample chapter, and at the end a list of figures and an index, each a field whose result Word generates.</param>
-internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false, bool RowsTable = false, bool RowsTableHeader = false, bool FieldLabelRow = false, bool Placeholders = false, bool ReportPages = false)
+/// <param name="EdgeBookmarks">Whether bookmarks around paragraphs only touch a paragraph at their edges: one ends at the
+/// start of the closing of a letter, as Word writes it, one starts behind a label, and one starts within a text.</param>
+internal sealed record TestWordFormTemplateOptions(bool LegacyFormFields = false, bool FramedFields = false, bool HeaderLabels = false, bool Bookmarks = false, bool PropertyFields = false, bool PropertiesTable = false, bool ContentControls = false, bool TextBox = false, bool HiddenText = false, bool NoteColumns = false, bool RowsTable = false, bool RowsTableHeader = false, bool FieldLabelRow = false, bool Placeholders = false, bool ReportPages = false, bool EdgeBookmarks = false)
 {
     /// <summary>
     /// A template which holds everything at once, but sample entries as paragraphs rather than in a table.

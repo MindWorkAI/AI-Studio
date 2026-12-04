@@ -544,7 +544,7 @@ internal sealed partial class WordTemplateOutlineReader
                     break;
             }
 
-            if (paragraphs[^1] != endParagraph || paragraphs.Any(covered => PlaceholderMarkers.HasAny(WordOutlineText.OfParagraph(covered))))
+            if (paragraphs[^1] != endParagraph || !TrimToWholeParagraphs(paragraphs, start, end) ||paragraphs.Any(covered => PlaceholderMarkers.HasAny(WordOutlineText.OfParagraph(covered))))
                 continue;
 
             var covered = this.Add(new WordPendingSlot
@@ -564,6 +564,39 @@ internal sealed partial class WordTemplateOutlineReader
             covered.Paragraphs.AddRange(paragraphs);
             this.coveredParagraphs.UnionWith(paragraphs);
         }
+    }
+
+    /// <summary>
+    /// Leaves only the paragraphs which a bookmark around several paragraphs covers as a whole.
+    /// </summary>
+    /// <remarks>
+    /// Word ends a bookmark around whole paragraphs at the start of the paragraph after them, e.g., before the closing
+    /// of a letter, and a bookmark may start behind the text of a paragraph. Such a paragraph is no part of the
+    /// bookmark, and filling the bookmark must not take it along. A bookmark which starts or ends between the texts of a
+    /// paragraph covers only a part of it, so it is no place of paragraphs at all.
+    /// </remarks>
+    /// <param name="paragraphs">The paragraphs from the one with the start to the one with the end; the method removes those the bookmark only touches.</param>
+    /// <param name="start">The start of the bookmark.</param>
+    /// <param name="end">The end of the bookmark.</param>
+    /// <returns>Whether at least one paragraph is covered as a whole, and no other one only in part.</returns>
+    private static bool TrimToWholeParagraphs(List<W.Paragraph> paragraphs, W.BookmarkStart start, W.BookmarkEnd end)
+    {
+        var first = paragraphs[0];
+        var last = paragraphs[^1];
+        var hasTextBeforeStart = !string.IsNullOrWhiteSpace(WordOutlineText.Between(first, null, start));
+        var hasTextAfterStart = !string.IsNullOrWhiteSpace(WordOutlineText.Between(first, start, null));
+        var hasTextBeforeEnd = !string.IsNullOrWhiteSpace(WordOutlineText.Between(last, null, end));
+        var hasTextAfterEnd = !string.IsNullOrWhiteSpace(WordOutlineText.Between(last, end, null));
+        if (hasTextBeforeStart && hasTextAfterStart || hasTextBeforeEnd && hasTextAfterEnd)
+            return false;
+
+        if (!hasTextBeforeEnd)
+            paragraphs.RemoveAt(paragraphs.Count - 1);
+
+        if (hasTextBeforeStart && paragraphs.Count > 0)
+            paragraphs.RemoveAt(0);
+
+        return paragraphs.Count > 0;
     }
 
     /// <summary>

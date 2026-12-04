@@ -161,6 +161,28 @@ public sealed class WordTemplateFillerRegionsTests
     }
 
     [Test]
+    public void ABookmarkWhichTakesTheContentLeavesTheParagraphsItOnlyTouches()
+    {
+        using var stream = Create(new TestWordFormTemplateOptions(EdgeBookmarks: true));
+
+        var outcome = Fill(stream, $"{FIRST_NEW_PARAGRAPH}\n\n{SECOND_NEW_PARAGRAPH}", (_, outline) => SlotPlan(
+            new SlotContent(outline.Slots.Single(slot => slot.Name == CLOSING_BOOKMARK).Id, [0]),
+            new SlotContent(outline.Slots.Single(slot => slot.Name == LABELED_BOOKMARK).Id, [1])));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var texts = document.MainDocumentPart!.Document!.Body!.Elements<W.Paragraph>().Select(paragraph => paragraph.InnerText).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(texts, Does.Contain(CLOSING).And.Contain($"{BOOKMARK_LABEL} "));
+            Assert.That(texts, Has.None.EqualTo(SECOND_BODY_PARAGRAPH).And.None.EqualTo(TEXT_BELOW_THE_LABEL));
+            Assert.That(TextWithin(document, CLOSING_BOOKMARK), Is.EqualTo(FIRST_NEW_PARAGRAPH));
+            Assert.That(BookmarkIssuesOf(document), Is.Empty);
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void ANoteOfTextWhichStaysStays()
     {
         using var stream = Create();

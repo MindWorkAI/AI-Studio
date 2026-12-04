@@ -55,6 +55,16 @@ internal static class TestWordFormTemplate
     public const string FIRST_LETTER_PARAGRAPH = "First sample paragraph of the letter.";
     public const string SECOND_LETTER_PARAGRAPH = "Second sample paragraph of the letter.";
 
+    public const string CLOSING_BOOKMARK = "BodyOfTheLetter";
+    public const string FIRST_BODY_PARAGRAPH = "First sample paragraph of the body.";
+    public const string SECOND_BODY_PARAGRAPH = "Second sample paragraph of the body.";
+    public const string CLOSING = "Kind regards";
+    public const string LABELED_BOOKMARK = "TextBelowTheLabel";
+    public const string BOOKMARK_LABEL = "Concerning:";
+    public const string TEXT_BELOW_THE_LABEL = "Sample text below the label.";
+    public const string PARTIAL_BOOKMARK = "PartOfAParagraph";
+    public const string TEXT_BEFORE_THE_MARK = "Text before the mark, ";
+
     public const string TITLE_PROPERTY = "Title";
     public const string SAMPLE_TITLE = "Sample title";
     public const string CHECKED_BY_PROPERTY = "Checked by";
@@ -260,6 +270,9 @@ internal static class TestWordFormTemplate
             if (options.Bookmarks)
                 body.Append(Bookmarks());
 
+            if (options.EdgeBookmarks)
+                body.Append(EdgeBookmarks());
+
             if (options.PropertyFields)
             {
                 body.Append(Paragraph(null, [..FieldOf($" DOCPROPERTY {TITLE_PROPERTY} \\* MERGEFORMAT ", SAMPLE_TITLE), Run(" / "), ..FieldOf($" DOCPROPERTY \"{CHECKED_BY_PROPERTY}\" \\* MERGEFORMAT ", SAMPLE_CHECKER)]));
@@ -399,6 +412,20 @@ internal static class TestWordFormTemplate
         yield return new W.Paragraph(new W.BookmarkStart { Name = LETTER_BOOKMARK, Id = "12" }, Run(FIRST_LETTER_PARAGRAPH));
         yield return new W.Paragraph(Run(SECOND_LETTER_PARAGRAPH), new W.BookmarkEnd { Id = "12" });
         yield return new W.Paragraph(new W.BookmarkStart { Name = "_GoBack", Id = "13" }, new W.BookmarkEnd { Id = "13" }, Run("Text where the cursor was."));
+    }
+
+    /// <summary>
+    /// Bookmarks around paragraphs which only touch a paragraph at their edges, see TestWordFormTemplateOptions.EdgeBookmarks.
+    /// </summary>
+    private static IEnumerable<OpenXmlElement> EdgeBookmarks()
+    {
+        yield return new W.Paragraph(new W.BookmarkStart { Name = CLOSING_BOOKMARK, Id = "41" }, Run(FIRST_BODY_PARAGRAPH));
+        yield return new W.Paragraph(Run(SECOND_BODY_PARAGRAPH));
+        yield return new W.Paragraph(new W.BookmarkEnd { Id = "41" }, Run(CLOSING));
+        yield return new W.Paragraph(Run($"{BOOKMARK_LABEL} "), new W.BookmarkStart { Name = LABELED_BOOKMARK, Id = "42" });
+        yield return new W.Paragraph(Run(TEXT_BELOW_THE_LABEL), new W.BookmarkEnd { Id = "42" });
+        yield return new W.Paragraph(Run(TEXT_BEFORE_THE_MARK), new W.BookmarkStart { Name = PARTIAL_BOOKMARK, Id = "43" }, Run("text within the mark."));
+        yield return new W.Paragraph(Run("The last paragraph of the mark."), new W.BookmarkEnd { Id = "43" });
     }
 
     /// <summary>
