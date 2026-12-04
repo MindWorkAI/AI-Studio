@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AIStudio.AIOperations.DocumentTemplateFilling;
 
 /// <summary>
@@ -11,8 +13,10 @@ public sealed record FilledSlotAnswer
     public string? Slot { get; set; }
 
     /// <summary>
-    /// The value: text, a date as YYYY-MM-DD, an entry of the list, or true or false for a check box.
+    /// The value: text, a date as YYYY-MM-DD, an entry of the list, or true or false for a check box; a model may
+    /// write a check or a number without quotes, too.
     /// </summary>
+    [JsonConverter(typeof(ModelAnswerTextConverter))]
     public string? Value { get; set; }
 
     /// <summary>

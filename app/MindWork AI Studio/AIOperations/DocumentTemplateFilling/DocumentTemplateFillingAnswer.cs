@@ -5,7 +5,8 @@ namespace AIStudio.AIOperations.DocumentTemplateFilling;
 /// </summary>
 /// <remarks>
 /// Every value may be missing from the answer, and the kinds stay text, so that DocumentTemplateFillingChecker can
-/// say what the model got wrong instead of failing on the first unknown word.
+/// say what the model got wrong instead of failing on the first unknown word. A list may hold null, whatever its type
+/// says, which the checker refuses.
 /// </remarks>
 public sealed record DocumentTemplateFillingAnswer
 {

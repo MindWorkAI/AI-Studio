@@ -93,6 +93,8 @@ internal static class DocumentTemplateFillingChecker
         var targets = SlotTargetsOf(request.Structure, outlineSlots);
         var placements = new ContentPlacements(request.ContentBlocks.Count);
         var culture = CultureOf(request);
+        if (ListWithNullOf(reply) is { } listWithNull)
+            return DocumentTemplateFillingResult.NotAnswered($"The AI wrote null among the {listWithNull}.");
 
         //
         // The blocks written anew, which the slots and regions name like those of the content:
@@ -248,6 +250,27 @@ internal static class DocumentTemplateFillingChecker
                || structure.Placeholders.Any(placeholder => !placeholder.IsGenerated && placeholder.ValueType is DocumentValueType.CONTENT)
                || structure.Collections.Any(collection => collection.Fields.Any(field => field.ValueType is DocumentValueType.CONTENT));
     }
+
+    /// <summary>
+    /// Names the list of an answer which holds null, e.g., in place of a value which the model skipped: JSON allows
+    /// that, whatever the types of the answer say.
+    /// </summary>
+    /// <returns>The name of the list; null when none holds null.</returns>
+    private static string? ListWithNullOf(DocumentTemplateFillingAnswer reply)
+    {
+        if (HoldsNull(reply.Values))
+            return "values";
+
+        if (HoldsNull(reply.Regions))
+            return "regions";
+
+        if (HoldsNull(reply.Omitted))
+            return "blocks left out";
+
+        return HoldsNull(reply.Rewritten) ? "blocks written anew" : null;
+    }
+
+    private static bool HoldsNull(IEnumerable<object?>? list) => list?.Contains(null) is true;
 
     /// <summary>
     /// Whether a plan puts content where a template takes blocks: a block of the content or one written anew, or, when

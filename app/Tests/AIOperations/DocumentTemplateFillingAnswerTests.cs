@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 
+using AIStudio.AIOperations;
 using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.DocumentTemplateFilling;
 using AIStudio.Chat;
@@ -394,6 +395,48 @@ public sealed class DocumentTemplateFillingAnswerTests
     public void BrokenJsonIsNoAnswer()
     {
         var result = DocumentTemplateFillingOperation.ReadAnswer("""{"values": [{"slot": "S1", """, Request());
+
+        Assert.That(result.Reason, Does.Contain("invalid or unexpected JSON"));
+    }
+
+    [TestCase("""{"values": [null], "regions": [], "omitted": []}""", "values")]
+    [TestCase("""{"values": [], "regions": [null], "omitted": []}""", "regions")]
+    [TestCase("""{"values": [], "regions": [], "omitted": [null]}""", "blocks left out")]
+    [TestCase("""{"values": [], "regions": [], "omitted": [], "rewritten": [null]}""", "blocks written anew")]
+    public void NullInAListOfTheAnswerIsNoAnswer(string answer, string list)
+    {
+        var result = DocumentTemplateFillingOperation.ReadAnswer(answer, Request());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsAnswered, Is.False);
+            Assert.That(result.Reason, Is.EqualTo($"The AI wrote null among the {list}."));
+        }
+    }
+
+    [TestCase("true", true)]
+    [TestCase("false", false)]
+    public void ACheckAndANumberWithoutQuotesAreRead(string check, bool isChecked)
+    {
+        var answer = JsonSerializer.Serialize(FittingAnswer(), AIOperationsJson.OPTIONS).Replace("\"value\":\"yes\"", $"\"value\":{check}").Replace("\"value\":\"42\"", "\"value\":42");
+        Assert.That(answer, Does.Contain($"\"value\":{check}").And.Contain("\"value\":42"), "The answer writes both values without quotes.");
+
+        var result = DocumentTemplateFillingOperation.ReadAnswer(answer, Request());
+
+        Assert.That(result.IsAnswered, Is.True, result.Reason);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Plan!.Slots[URGENT].IsChecked, Is.EqualTo(isChecked));
+            Assert.That(result.Plan.Slots[AMOUNT].Text, Is.EqualTo("42"), "The number keeps the digits the model wrote.");
+        }
+    }
+
+    [Test]
+    public void AnObjectAsAValueIsNoAnswer()
+    {
+        var answer = JsonSerializer.Serialize(FittingAnswer(), AIOperationsJson.OPTIONS).Replace("\"value\":\"42\"", "\"value\":{\"amount\":42}");
+
+        var result = DocumentTemplateFillingOperation.ReadAnswer(answer, Request());
 
         Assert.That(result.Reason, Does.Contain("invalid or unexpected JSON"));
     }

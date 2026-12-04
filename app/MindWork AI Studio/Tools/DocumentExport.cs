@@ -230,24 +230,16 @@ public static class DocumentExport
     /// Has the AI task work out what goes where in the template, and shows its steps in the notification of the export.
     /// </summary>
     /// <remarks>
-    /// An error counts as no usable answer: the export writes the content in place of the sample text then, and tells
-    /// the user why.
+    /// An error counts as no usable answer, see DocumentTemplateFillingService.PrepareAsync: the export writes the
+    /// content in place of the sample text then, and tells the user why.
     /// </remarks>
     /// <returns>What the AI task worked out, also when the export cannot fill the template.</returns>
     /// <exception cref="OperationCanceledException">The user canceled the export.</exception>
     private static async Task<DocumentTemplateFillingPreparation> PrepareFillingAsync(DocumentTemplate documentTemplate, WordContent content, DocumentExportFilling filling, FileExportProgress progress, CancellationToken token)
     {
-        try
-        {
-            // The user hears once, when the AI task is done, what the prompt injection filter removed:
-            await using var promptInjectionScope = filling.GuardService.BeginAction();
-            return await filling.FillingService.PrepareAsync(documentTemplate.FilePath, content, filling.Source, promptInjectionScope, new DocumentExportStepProgress(progress), token);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
-        {
-            LOGGER.LogError(exception, "Preparing to fill the document template '{DocumentTemplateName}' failed.", documentTemplate.Name);
-            return DocumentTemplateFillingPreparation.Failed(DocumentTemplateFillingIssue.NO_USABLE_ANSWER);
-        }
+        // The user hears once, when the AI task is done, what the prompt injection filter removed:
+        await using var promptInjectionScope = filling.GuardService.BeginAction();
+        return await filling.FillingService.PrepareAsync(documentTemplate.FilePath, content, filling.Source, promptInjectionScope, new DocumentExportStepProgress(progress), token);
     }
 
     /// <summary>

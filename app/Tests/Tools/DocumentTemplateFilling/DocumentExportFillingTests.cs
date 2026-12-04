@@ -3,6 +3,7 @@ using AIStudio.Settings;
 using AIStudio.Tools;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.Word;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -28,7 +29,7 @@ public sealed class DocumentExportFillingTests
 
         // Choosing whether to fill needs neither the runtime nor a model:
         this.guardService = new PromptInjectionGuardService(null!, this.settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
-        this.fillingService = new DocumentTemplateFillingService(this.settingsManager, null!, null!, null!, this.guardService);
+        this.fillingService = new DocumentTemplateFillingService(this.settingsManager, null!, null!, null!, this.guardService, NullLogger<DocumentTemplateFillingService>.Instance);
     }
 
     [Test]
@@ -56,5 +57,31 @@ public sealed class DocumentExportFillingTests
         this.settingsManager.ConfigurationData.DocumentTemplateFilling.IsEnabled = false;
 
         Assert.That(DocumentExportFilling.Of(SOURCE, this.fillingService, this.guardService, this.settingsManager), Is.Null);
+    }
+
+    [Test]
+    public async Task AnErrorWhilePreparingIsNoUsableAnswer()
+    {
+        // Without the service which analyzes templates, preparing fails, as any error would, e.g., of a provider:
+        await using var scope = this.guardService.BeginAction();
+        var preparation = await this.fillingService.PrepareAsync("Letter ä ß € é ø ş ł ж 日本 한.docx", WordContent.Of("Text."), SOURCE, scope, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preparation.Filling, Is.Null);
+            Assert.That(preparation.Issue, Is.EqualTo(DocumentTemplateFillingIssue.NO_USABLE_ANSWER), "Every export writes the content in place of the sample text then, also each file of a batch run.");
+        }
+    }
+
+    [Test]
+    public void ACanceledPreparationStaysCanceled()
+    {
+        var canceled = new CancellationToken(true);
+
+        Assert.That(async () =>
+        {
+            await using var scope = this.guardService.BeginAction();
+            await this.fillingService.PrepareAsync("Letter.docx", WordContent.Of("Text."), SOURCE, scope, null, canceled);
+        }, Throws.InstanceOf<OperationCanceledException>());
     }
 }
