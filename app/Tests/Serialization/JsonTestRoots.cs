@@ -64,7 +64,7 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(IReadOnlyList<string>), SqliteProvenanceStoreClientImplementation.JSON_OPTIONS));
         yield return Case(new(typeof(List<string>), SqliteProvenanceStoreClientImplementation.JSON_OPTIONS));
 
-        // The preparations of the BeyondFacts Lab, their forms, materials, work states, results, research on topics and on people, the selection of people, and the preparation selected last:
+        // The preparations of the BeyondFacts Lab, their forms, materials, work states, results, research on topics and on people, the selection of people, the stories, and the preparation selected last:
         yield return Case(new(typeof(BflProject), BeyondFactsLabJson.PERSISTENCE));
         yield return Case(new(typeof(BflStepFormData), BeyondFactsLabJson.PERSISTENCE));
         yield return Case(new(typeof(BflMaterial), BeyondFactsLabJson.PERSISTENCE));
@@ -73,6 +73,7 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(BflResearch), BeyondFactsLabJson.PERSISTENCE));
         yield return Case(new(typeof(BflPersonResearch), BeyondFactsLabJson.PERSISTENCE));
         yield return Case(new(typeof(BflParticipantSelection), BeyondFactsLabJson.PERSISTENCE));
+        yield return Case(new(typeof(BflStoryCollection), BeyondFactsLabJson.PERSISTENCE));
         yield return Case(new(typeof(Guid?), BeyondFactsLabJson.PERSISTENCE), "selected preparation");
 
         // The value deck of the BeyondFacts Lab, which comes with the app and is read like its files:
