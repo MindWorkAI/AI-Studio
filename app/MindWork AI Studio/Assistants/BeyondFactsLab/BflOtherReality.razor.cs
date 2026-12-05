@@ -140,9 +140,10 @@ public partial class BflOtherReality : MSGComponentBase
     private string SearchTopic => BflPromptComposer.StorySearchTopicOf(this.Forms);
 
     /// <summary>
-    /// Gets what the window says about what a scene receives, and what never reaches a story.
+    /// Gets what the window says about what a scene and the suggestion of a perspective receive, see
+    /// BflPromptComposer.ComposeScene and ComposePerspectiveSuggestion, and what never reaches a story.
     /// </summary>
-    private string ScenePrivacyText => string.Format(Culture, TA("For a scene, the model receives the perspective and the topics of the event and of your contribution. What you wrote under '{0}', your material, and your conversations never reach a story."), BflFormSection.WHAT_TOUCHES_ME.Title);
+    private string ScenePrivacyText => string.Format(Culture, TA("For a scene, the model receives the perspective, the topic of the event, and the topic and the short description of your contribution. To suggest a perspective, it also receives your notes on other perspectives and the perspectives of your earlier stories. What you wrote under '{0}', your material, and your conversations never reach a story."), BflFormSection.WHAT_TOUCHES_ME.Title);
 
     /// <summary>
     /// Gets what the window says about what the search for a text sends to the web.
