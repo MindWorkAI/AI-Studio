@@ -1,15 +1,15 @@
 @inherits MSGComponentBase
 
-@* What left AI Studio for a research: *@
+@* What left AI Studio for a search: *@
 <MudText Typo="Typo.subtitle2">@T("Queries sent to the web search")</MudText>
-@if (this.Research.SearchQueries.Count is 0)
+@if (this.SearchQueries.Count is 0)
 {
     <MudText Typo="Typo.body2" Class="mb-2">@T("None")</MudText>
 }
 else
 {
     <ul class="ml-4 mb-2">
-        @foreach (var query in this.Research.SearchQueries)
+        @foreach (var query in this.SearchQueries)
         {
             <li><MudText Typo="Typo.body2">@query</MudText></li>
         }
@@ -17,14 +17,14 @@ else
 }
 
 <MudText Typo="Typo.subtitle2">@T("Web pages opened")</MudText>
-@if (this.Research.Pages.Count is 0)
+@if (this.Pages.Count is 0)
 {
     <MudText Typo="Typo.body2" Class="mb-2">@T("None")</MudText>
 }
 else
 {
     <ul class="ml-4 mb-2">
-        @foreach (var webPage in this.Research.Pages)
+        @foreach (var webPage in this.Pages)
         {
             <li><MudLink Href="@webPage.Url" Target="_blank" Typo="Typo.body2">@webPage.Title</MudLink></li>
         }

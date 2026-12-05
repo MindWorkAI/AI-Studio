@@ -19,6 +19,11 @@ public partial class BeyondFactsLabAssistant
     private BflStep activeStep = BflStep.FRAMEWORK;
 
     /// <summary>
+    /// The conversation of the step shown, into which a window of the step sends messages of the person.
+    /// </summary>
+    private BflChat? stepChat;
+
+    /// <summary>
     /// Gets the position of the step shown in the stepper, which lists the steps in the order of their values.
     /// </summary>
     private int ActiveStepIndex => (int)this.activeStep;
@@ -62,6 +67,14 @@ public partial class BeyondFactsLabAssistant
         this.ReplaceProject(project);
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Sends a message of the person into the conversation of the step shown, such as from the window "Another
+    /// reality".
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <returns>True when the conversation took the message; false when it cannot take one right now.</returns>
+    private Task<bool> SendToStepChatAsync(string message) => this.stepChat?.SendMessageAsync(message) ?? Task.FromResult(false);
 
     /// <summary>
     /// Starts the research once the person confirmed the event details, on every topic without one and on every topic
