@@ -1570,6 +1570,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1266652
 -- In the last step, let the lab create your materials from your confirmed work states: a reflection folder, a position paper, a conversation guide, questions and answers, and your open points. You check, edit, and confirm each of them, and then export it as a document.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1266652635::INFORMAL"] = "In the last step, let the lab create your materials from your confirmed work states: a reflection folder, a position paper, a conversation guide, questions and answers, and your open points. You check, edit, and confirm each of them, and then export it as a document."
 
+-- Another reality
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1318333588"] = "Another reality"
+
 -- In the step '{0}', the lab simulates generic counterparts and gives you feedback after every answer. Under 'Simulation', you can instead let it simulate participants whom it researched in depth: one person, a panel discussion with up to three, or a press conference with up to five people. The lab lets them argue only with the positions their research documents, invents no quotes, and marks each of their contributions as a simulation. Such a simulation runs until you end it with 'End and evaluate the exercise'; then you get feedback on the whole exercise, and with 'Pause' you get brief feedback in between. The research on each person takes room in the context of the model, and the lab tells you how much.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1320373512"] = "In the step '{0}', the lab simulates generic counterparts and gives you feedback after every answer. Under 'Simulation', you can instead let it simulate participants whom it researched in depth: one person, a panel discussion with up to three, or a press conference with up to five people. The lab lets them argue only with the positions their research documents, invents no quotes, and marks each of their contributions as a simulation. Such a simulation runs until you end it with 'End and evaluate the exercise'; then you get feedback on the whole exercise, and with 'Pause' you get brief feedback in between. The research on each person takes room in the context of the model, and the lab tells you how much."
 
@@ -1636,6 +1639,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T2980837
 -- What the lab does not do
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T2988041082"] = "What the lab does not do"
 
+-- In the step '{0}', the window 'Another reality' lets you read a short story from a perspective you have considered little so far. If the web search is set up in AI Studio, the lab looks for a published text from this perspective and summarizes it in its own words; it keeps the summary only when it opened the page of the text itself. Otherwise, it writes a fictional, AI-generated scene. Each story says what it is, and none shows what the people affected actually think. You can think about a story in the conversation of the step, continue without one, or skip the window.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3060884576"] = "In the step '{0}', the window 'Another reality' lets you read a short story from a perspective you have considered little so far. If the web search is set up in AI Studio, the lab looks for a published text from this perspective and summarizes it in its own words; it keeps the summary only when it opened the page of the text itself. Otherwise, it writes a fictional, AI-generated scene. Each story says what it is, and none shows what the people affected actually think. You can think about a story in the conversation of the step, continue without one, or skip the window."
+
+-- In the step '{0}', the window 'Another reality' lets you read a short story from a perspective you have considered little so far. If the web search is set up in AI Studio, the lab looks for a published text from this perspective and summarizes it in its own words; it keeps the summary only when it opened the page of the text itself. Otherwise, it writes a fictional, AI-generated scene. Each story says what it is, and none shows what the people affected actually think. You can think about a story in the conversation of the step, continue without one, or skip the window.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3060884576::INFORMAL"] = "In the step '{0}', the window 'Another reality' lets you read a short story from a perspective you have considered little so far. If the web search is set up in AI Studio, the lab looks for a published text from this perspective and summarizes it in its own words; it keeps the summary only when it opened the page of the text itself. Otherwise, it writes a fictional, AI-generated scene. Each story says what it is, and none shows what the people affected actually think. You can think about a story in the conversation of the step, continue without one, or skip the window."
+
 -- In the step '{0}', you can sort twelve values in three rounds by how important they are to you for this occasion, add values of your own, and choose two or three to look at more closely. The conversation of the step knows your card sort and builds on it; the later steps learn what you take from it through its confirmed work state. The card sort is voluntary and no validated test of values or personality.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3258811819"] = "In the step '{0}', you can sort twelve values in three rounds by how important they are to you for this occasion, add values of your own, and choose two or three to look at more closely. The conversation of the step knows your card sort and builds on it; the later steps learn what you take from it through its confirmed work state. The card sort is voluntary and no validated test of values or personality."
 
@@ -1644,6 +1653,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3258811
 
 -- Simulated participants
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3371128229"] = "Simulated participants"
+
+-- The research agents receive only the public details about the event, which the form marks with a symbol. The search for a story in the window 'Another reality' receives only the perspective you enter there and, for a public event, its topic. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3475001490"] = "The research agents receive only the public details about the event, which the form marks with a symbol. The search for a story in the window 'Another reality' receives only the perspective you enter there and, for a public event, its topic. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event."
+
+-- The research agents receive only the public details about the event, which the form marks with a symbol. The search for a story in the window 'Another reality' receives only the perspective you enter there and, for a public event, its topic. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3475001490::INFORMAL"] = "The research agents receive only the public details about the event, which the form marks with a symbol. The search for a story in the window 'Another reality' receives only the perspective you enter there and, for a public event, its topic. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event."
 
 -- How to proceed
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3627201124"] = "How to proceed"
@@ -1686,12 +1701,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T4050768
 
 -- Counterarguments are presented fairly.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T4133199796"] = "Counterarguments are presented fairly."
-
--- The research agents receive only the public details about the event, which the form marks with a symbol. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T4196036922"] = "The research agents receive only the public details about the event, which the form marks with a symbol. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event."
-
--- The research agents receive only the public details about the event, which the form marks with a symbol. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T4196036922::INFORMAL"] = "The research agents receive only the public details about the event, which the form marks with a symbol. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event."
 
 -- The strategy fits your real speaking time and focuses on a few key messages.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T571189717"] = "The strategy fits your real speaking time and focuses on a few key messages."
@@ -1873,6 +1882,114 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLONBOARDING::T180931232
 -- Please select a provider.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLONBOARDING::T1809312323::INFORMAL"] = "Please select a provider."
 
+-- Continue without a story
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1006112134"] = "Continue without a story"
+
+-- AI Studio could not delete the story. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1242753237"] = "AI Studio could not delete the story. Please try again."
+
+-- AI Studio could not delete the story. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1242753237::INFORMAL"] = "AI Studio could not delete the story. Please try again."
+
+-- Stop
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1266644741"] = "Stop"
+
+-- Another reality
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1318333588"] = "Another reality"
+
+-- The message did not reach the conversation. Wait until the conversation has answered, and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1358816678"] = "The message did not reach the conversation. Wait until the conversation has answered, and try again."
+
+-- The message did not reach the conversation. Wait until the conversation has answered, and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1358816678::INFORMAL"] = "The message did not reach the conversation. Wait until the conversation has answered, and try again."
+
+-- AI Studio could not store the perspective. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1380722648"] = "AI Studio could not store the perspective. Please try again."
+
+-- AI Studio could not store the perspective. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1380722648::INFORMAL"] = "AI Studio could not store the perspective. Please try again."
+
+-- Delete
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1469573738"] = "Delete"
+
+-- Read a short story from the perspective of people whom you have considered little so far, and think about what matters to them and where values collide. The lab looks for a published text from this perspective, such as a report or an essay, and summarizes it. If it finds none whose source it can check, it writes a fictional scene. Every story shows which of the two it is.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1470913405"] = "Read a short story from the perspective of people whom you have considered little so far, and think about what matters to them and where values collide. The lab looks for a published text from this perspective, such as a report or an essay, and summarizes it. If it finds none whose source it can check, it writes a fictional scene. Every story shows which of the two it is."
+
+-- Read a short story from the perspective of people whom you have considered little so far, and think about what matters to them and where values collide. The lab looks for a published text from this perspective, such as a report or an essay, and summarizes it. If it finds none whose source it can check, it writes a fictional scene. Every story shows which of the two it is.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1470913405::INFORMAL"] = "Read a short story from the perspective of people whom you have considered little so far, and think about what matters to them and where values collide. The lab looks for a published text from this perspective, such as a report or an essay, and summarizes it. If it finds none whose source it can check, it writes a fictional scene. Every story shows which of the two it is."
+
+-- Delete the story from the perspective '{0}'? The lab cannot bring it back.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1790622115"] = "Delete the story from the perspective '{0}'? The lab cannot bring it back."
+
+-- Delete the story from the perspective '{0}'? The lab cannot bring it back.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1790622115::INFORMAL"] = "Delete the story from the perspective '{0}'? The lab cannot bring it back."
+
+-- To find a published text, the lab sends only the perspective to a web search.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1984161851"] = "To find a published text, the lab sends only the perspective to a web search."
+
+-- To find a published text, the lab sends only the perspective to a web search.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1984161851::INFORMAL"] = "To find a published text, the lab sends only the perspective to a web search."
+
+-- Stories read: {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T2827553102"] = "Stories read: {0}"
+
+-- Read a story
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T295819355"] = "Read a story"
+
+-- AI Studio cannot open the stories of this preparation. Their file may be damaged, or a newer version of AI Studio stored it. AI Studio leaves the file unchanged.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T298321595"] = "AI Studio cannot open the stories of this preparation. Their file may be damaged, or a newer version of AI Studio stored it. AI Studio leaves the file unchanged."
+
+-- Skip
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3247949794"] = "Skip"
+
+-- Told on {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3274391435"] = "Told on {0}"
+
+-- Think about it in the conversation
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3472901456"] = "Think about it in the conversation"
+
+-- Another perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3509723958"] = "Another perspective"
+
+-- Perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3741716405"] = "Perspective"
+
+-- I have read the story from the perspective '{0}' and would like to think about it.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3887937539"] = "I have read the story from the perspective '{0}' and would like to think about it."
+
+-- Delete story
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4040575083"] = "Delete story"
+
+-- Whose everyday life would you like to understand better? For example: relatives who care for a parent in the countryside. You can also let the lab suggest a perspective.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4063983519"] = "Whose everyday life would you like to understand better? For example: relatives who care for a parent in the countryside. You can also let the lab suggest a perspective."
+
+-- Whose everyday life would you like to understand better? For example: relatives who care for a parent in the countryside. You can also let the lab suggest a perspective.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4063983519::INFORMAL"] = "Whose everyday life would you like to understand better? For example: relatives who care for a parent in the countryside. You can also let the lab suggest a perspective."
+
+-- For a scene, the model receives the perspective, the topic of the event, and the topic and the short description of your contribution. To suggest a perspective, it also receives your notes on other perspectives and the perspectives of your earlier stories. What you wrote under '{0}', your material, and your conversations never reach a story.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4139509148"] = "For a scene, the model receives the perspective, the topic of the event, and the topic and the short description of your contribution. To suggest a perspective, it also receives your notes on other perspectives and the perspectives of your earlier stories. What you wrote under '{0}', your material, and your conversations never reach a story."
+
+-- For a scene, the model receives the perspective, the topic of the event, and the topic and the short description of your contribution. To suggest a perspective, it also receives your notes on other perspectives and the perspectives of your earlier stories. What you wrote under '{0}', your material, and your conversations never reach a story.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4139509148::INFORMAL"] = "For a scene, the model receives the perspective, the topic of the event, and the topic and the short description of your contribution. To suggest a perspective, it also receives your notes on other perspectives and the perspectives of your earlier stories. What you wrote under '{0}', your material, and your conversations never reach a story."
+
+-- The lab cannot search the web with the selected provider and your tool settings. Therefore, it writes a fictional scene, and nothing goes to the web.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4151560824"] = "The lab cannot search the web with the selected provider and your tool settings. Therefore, it writes a fictional scene, and nothing goes to the web."
+
+-- The lab cannot search the web with the selected provider and your tool settings. Therefore, it writes a fictional scene, and nothing goes to the web.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4151560824::INFORMAL"] = "The lab cannot search the web with the selected provider and your tool settings. Therefore, it writes a fictional scene, and nothing goes to the web."
+
+-- To find a published text, the lab sends only the perspective and the topic of the event to a web search, the topic as '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4266850740"] = "To find a published text, the lab sends only the perspective and the topic of the event to a web search, the topic as '{0}'."
+
+-- To find a published text, the lab sends only the perspective and the topic of the event to a web search, the topic as '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4266850740::INFORMAL"] = "To find a published text, the lab sends only the perspective and the topic of the event to a web search, the topic as '{0}'."
+
+-- I would like to think about the perspective '{0}' without a story.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T525283405"] = "I would like to think about the perspective '{0}' without a story."
+
+-- I would like to continue without a story.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T841576398"] = "I would like to continue without a story."
+
 -- Not researched yet
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLPERSONRESEARCHPANEL::T1044513948"] = "Not researched yet"
 
@@ -2011,6 +2128,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T108
 -- The details of this step changed after this confirmation.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T116735836"] = "The details of this step changed after this confirmation."
 
+-- found no text from this perspective whose source the lab could check
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1185701753"] = "found no text from this perspective whose source the lab could check"
+
+-- Stories from other perspectives
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1286475807"] = "Stories from other perspectives"
+
 -- Appendix: the conversations
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1392283909"] = "Appendix: the conversations"
 
@@ -2019,6 +2142,18 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T149
 
 -- No confirmed work state names open questions.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1524103624"] = "No confirmed work state names open questions."
+
+-- Source
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1642243064"] = "Source"
+
+-- Summaries of published texts
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1664887854"] = "Summaries of published texts"
+
+-- The stories themselves are left out, as they may contain personal disclosures.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T2315738013"] = "The stories themselves are left out, as they may contain personal disclosures."
+
+-- Web search
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T2639386875"] = "Web search"
 
 -- Open questions
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T2962485044"] = "Open questions"
@@ -2032,11 +2167,17 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T304
 -- No material was added.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3104633786"] = "No material was added."
 
+-- Fictional, AI-generated scenes
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3294141917"] = "Fictional, AI-generated scenes"
+
 -- Lab
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3303746196"] = "Lab"
 
 -- Material
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3419754368"] = "Material"
+
+-- Perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3741716405"] = "Perspective"
 
 -- Recording
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3881628172"] = "Recording"
@@ -2052,6 +2193,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T416
 
 -- An earlier step changed after this confirmation.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T4271561391"] = "An earlier step changed after this confirmation."
+
+-- AI Studio could not read the stories.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T992183627"] = "AI Studio could not read the stories."
 
 -- The tool 'Web Search' is not set up yet. Therefore, the lab cannot research the event on the web. To let the lab research, set the tool up in the tool settings.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESEARCHAVAILABILITY::T1533623659"] = "The tool 'Web Search' is not set up yet. Therefore, the lab cannot research the event on the web. To let the lab research, set the tool up in the tool settings."
@@ -2296,6 +2440,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTKINDEXTENSIONS::
 -- The lab writes this material
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T1161855660"] = "The lab writes this material"
 
+-- No, the folder leaves out your personal involvement, the stories, and, in the appendix, the conversation of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T1246743752"] = "No, the folder leaves out your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"
+
+-- No, the folder leaves out your personal involvement, the stories, and, in the appendix, the conversation of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T1246743752::INFORMAL"] = "No, the folder leaves out your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"
+
 -- Stop
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T1266644741"] = "Stop"
 
@@ -2347,12 +2497,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2174778813"]
 -- These steps have no confirmed work state yet: {0}. The materials use only what you confirmed and name what is still open.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2174778813::INFORMAL"] = "These steps have no confirmed work state yet: {0}. The materials use only what you confirmed and name what is still open."
 
--- No, the folder leaves out your personal involvement and, in the appendix, the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T219251710"] = "No, the folder leaves out your personal involvement and, in the appendix, the conversation of '{0}'"
-
--- No, the folder leaves out your personal involvement and, in the appendix, the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T219251710::INFORMAL"] = "No, the folder leaves out your personal involvement and, in the appendix, the conversation of '{0}'"
-
 -- Discard draft
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2273967454"] = "Discard draft"
 
@@ -2376,12 +2520,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2679230892"]
 
 -- Confirm
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2709768687"] = "Confirm"
-
--- Yes, the folder holds your personal involvement and, in the appendix, the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2791825400"] = "Yes, the folder holds your personal involvement and, in the appendix, the conversation of '{0}'"
-
--- Yes, the folder holds your personal involvement and, in the appendix, the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2791825400::INFORMAL"] = "Yes, the folder holds your personal involvement and, in the appendix, the conversation of '{0}'"
 
 -- A work state changed since you confirmed this material. Please create it anew, or check whether it still fits.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2881263992"] = "A work state changed since you confirmed this material. Please create it anew, or check whether it still fits."
@@ -2428,6 +2566,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T661725016::I
 -- Outdated
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T724820205"] = "Outdated"
 
+-- Yes, the folder holds your personal involvement, the stories, and, in the appendix, the conversation of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T907602778"] = "Yes, the folder holds your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"
+
+-- Yes, the folder holds your personal involvement, the stories, and, in the appendix, the conversation of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T907602778::INFORMAL"] = "Yes, the folder holds your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"
+
 -- Show preview
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T934952176"] = "Show preview"
 
@@ -2461,29 +2605,23 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T14465551
 -- Shared session
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T1494358904"] = "Shared session"
 
--- No, the file leaves out your personal involvement and the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T1859480999"] = "No, the file leaves out your personal involvement and the conversation of '{0}'"
-
--- No, the file leaves out your personal involvement and the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T1859480999::INFORMAL"] = "No, the file leaves out your personal involvement and the conversation of '{0}'"
-
 -- What AI Studio replaced ({0})
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2050374220"] = "What AI Studio replaced ({0})"
 
 -- Share with the research team
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2202378897"] = "Share with the research team"
 
--- Yes, the file holds your personal involvement and the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2300527633"] = "Yes, the file holds your personal involvement and the conversation of '{0}'"
-
--- Yes, the file holds your personal involvement and the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2300527633::INFORMAL"] = "Yes, the file holds your personal involvement and the conversation of '{0}'"
-
 -- Placeholder
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2307342650"] = "Placeholder"
 
 -- Send it
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2402701656"] = "Send it"
+
+-- Yes, the file holds your personal involvement, the conversation, and the stories of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2531055953"] = "Yes, the file holds your personal involvement, the conversation, and the stories of '{0}'"
+
+-- Yes, the file holds your personal involvement, the conversation, and the stories of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2531055953::INFORMAL"] = "Yes, the file holds your personal involvement, the conversation, and the stories of '{0}'"
 
 -- Further terms, one per line
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T275020693"] = "Further terms, one per line"
@@ -2572,6 +2710,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T89217506
 -- Your mail program sends the mail from your own address, so the research team sees who sends it. AI Studio anonymizes only the content of the file. The research institution stores your pseudonymized data so that nobody can link it to you or to your sender address.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T892175069::INFORMAL"] = "Your mail program sends the mail from your own address, so the research team sees who sends it. AI Studio anonymizes only the content of the file. The research institution stores your pseudonymized data so that nobody can link it to you or to your sender address."
 
+-- No, the file leaves out your personal involvement, the conversation, and the stories of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T951470935"] = "No, the file leaves out your personal involvement, the conversation, and the stories of '{0}'"
+
+-- No, the file leaves out your personal involvement, the conversation, and the stories of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T951470935::INFORMAL"] = "No, the file leaves out your personal involvement, the conversation, and the stories of '{0}'"
+
 -- Create preview anew
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T953794800"] = "Create preview anew"
 
@@ -2593,11 +2737,23 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T10
 -- Card sort
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T116016553"] = "Card sort"
 
+-- found no text from this perspective whose source the lab could check
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1185701753"] = "found no text from this perspective whose source the lab could check"
+
+-- Stories from other perspectives
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1286475807"] = "Stories from other perspectives"
+
 -- No conversation.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1296316689"] = "No conversation."
 
 -- Research on the web
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1322369504"] = "Research on the web"
+
+-- Source
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1642243064"] = "Source"
+
+-- Summaries of published texts
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1664887854"] = "Summaries of published texts"
 
 -- Shared on
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1703957189"] = "Shared on"
@@ -2608,8 +2764,14 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T18
 -- left out
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1940843988"] = "left out"
 
+-- The stories themselves are left out, as they may contain personal disclosures.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T2315738013"] = "The stories themselves are left out, as they may contain personal disclosures."
+
 -- Details
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T247611973"] = "Details"
+
+-- Web search
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T2639386875"] = "Web search"
 
 -- Conversation
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T2640583206"] = "Conversation"
@@ -2635,6 +2797,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T32
 -- Person
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3278826400"] = "Person"
 
+-- Fictional, AI-generated scenes
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3294141917"] = "Fictional, AI-generated scenes"
+
 -- Lab
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3303746196"] = "Lab"
 
@@ -2656,6 +2821,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T36
 -- BeyondFacts Lab: a shared session
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3731741448"] = "BeyondFacts Lab: a shared session"
 
+-- Perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3741716405"] = "Perspective"
+
 -- To look at more closely
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3757621498"] = "To look at more closely"
 
@@ -2673,6 +2841,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T72
 
 -- None
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T810547195"] = "None"
+
+-- AI Studio could not read the stories.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T992183627"] = "AI Studio could not read the stories."
 
 -- Choose the person:
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSIMULATIONCHOICE::T1010486410"] = "Choose the person:"
@@ -2874,6 +3045,87 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTEPFORM::T3011046288:
 
 -- Public detail: the research of the lab receives it
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTEPFORM::T3459633363"] = "Public detail: the research of the lab receives it"
+
+-- The lab searches the web for a published text from this perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYACTIVITYEXTENSIONS::T2869638651"] = "The lab searches the web for a published text from this perspective"
+
+-- The lab writes a fictional scene from this perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYACTIVITYEXTENSIONS::T3089102565"] = "The lab writes a fictional scene from this perspective"
+
+-- The lab suggests a perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYACTIVITYEXTENSIONS::T444944527"] = "The lab suggests a perspective"
+
+-- Fictional, AI-generated scene
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYKINDEXTENSIONS::T1598179516"] = "Fictional, AI-generated scene"
+
+-- Summary of a published text
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYKINDEXTENSIONS::T787630324"] = "Summary of a published text"
+
+-- The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T1150375027"] = "The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again."
+
+-- The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T1150375027::INFORMAL"] = "The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again."
+
+-- The lab cannot write a scene from the perspective '{0}'. Please choose another perspective.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T189160163"] = "The lab cannot write a scene from the perspective '{0}'. Please choose another perspective."
+
+-- The lab cannot write a scene from the perspective '{0}'. Please choose another perspective.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T189160163::INFORMAL"] = "The lab cannot write a scene from the perspective '{0}'. Please choose another perspective."
+
+-- This version of AI Studio cannot open the stories of this preparation. They stay as they are.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T2274507310"] = "This version of AI Studio cannot open the stories of this preparation. They stay as they are."
+
+-- The lab could not suggest a perspective. Please try again, or enter one yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T2524741603"] = "The lab could not suggest a perspective. Please try again, or enter one yourself."
+
+-- The lab could not suggest a perspective. Please try again, or enter one yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T2524741603::INFORMAL"] = "The lab could not suggest a perspective. Please try again, or enter one yourself."
+
+-- AI Studio could not finish the story or the perspective. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T3004370137"] = "AI Studio could not finish the story or the perspective. Please try again."
+
+-- AI Studio could not finish the story or the perspective. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T3004370137::INFORMAL"] = "AI Studio could not finish the story or the perspective. Please try again."
+
+-- This scene is made up. It shows a possible view and is no report about real people. Check your assumptions with people who are actually affected.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T1517929130"] = "This scene is made up. It shows a possible view and is no report about real people. Check your assumptions with people who are actually affected."
+
+-- This scene is made up. It shows a possible view and is no report about real people. Check your assumptions with people who are actually affected.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T1517929130::INFORMAL"] = "This scene is made up. It shows a possible view and is no report about real people. Check your assumptions with people who are actually affected."
+
+-- The web search received the perspective '{0}' only.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T1519449354"] = "The web search received the perspective '{0}' only."
+
+-- The web search received the perspective '{0}' and the topic of the event '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T1812549816"] = "The web search received the perspective '{0}' and the topic of the event '{1}'."
+
+-- The web search found no text from this perspective whose source the lab could check. Therefore, the lab wrote a fictional scene.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T1815009807"] = "The web search found no text from this perspective whose source the lab could check. Therefore, the lab wrote a fictional scene."
+
+-- Summary of a text by {0}: {1}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T2220813030"] = "Summary of a text by {0}: {1}"
+
+-- Source checked
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T2495138993"] = "Source checked"
+
+-- The address of this page came from the web search, and the lab read the page itself. Open the text to judge it yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T257974949"] = "The address of this page came from the web search, and the lab read the page itself. Open the text to judge it yourself."
+
+-- The address of this page came from the web search, and the lab read the page itself. Open the text to judge it yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T257974949::INFORMAL"] = "The address of this page came from the web search, and the lab read the page itself. Open the text to judge it yourself."
+
+-- This is a summary in the words of the lab, not the text itself. Read the text to judge it yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T2733881264"] = "This is a summary in the words of the lab, not the text itself. Read the text to judge it yourself."
+
+-- This is a summary in the words of the lab, not the text itself. Read the text to judge it yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T2733881264::INFORMAL"] = "This is a summary in the words of the lab, not the text itself. Read the text to judge it yourself."
+
+-- Open the text
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T2871247969"] = "Open the text"
+
+-- Quotation from the text: '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T3021039797"] = "Quotation from the text: '{0}'"
 
 -- {0} of at most {1} values chosen.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLVALUECARDSORT::T2016759665"] = "{0} of at most {1} values chosen."
