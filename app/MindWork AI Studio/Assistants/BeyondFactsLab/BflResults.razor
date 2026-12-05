@@ -140,8 +140,8 @@
                                        Color="Color.Primary"
                                        Disabled="@this.IsBusy(kind)"
                                        Label="@T("Include personal disclosures?")"
-                                       LabelOn="@(string.Format(Culture, TA("Yes, the folder holds your personal involvement and, in the appendix, the conversation of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"
-                                       LabelOff="@(string.Format(Culture, TA("No, the folder leaves out your personal involvement and, in the appendix, the conversation of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"/>
+                                       LabelOn="@(string.Format(Culture, TA("Yes, the folder holds your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"
+                                       LabelOff="@(string.Format(Culture, TA("No, the folder leaves out your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"/>
                         <MudTextSwitch @bind-Value="@this.includeConversations"
                                        Color="Color.Primary"
                                        Disabled="@this.IsBusy(kind)"

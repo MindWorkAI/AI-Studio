@@ -44,8 +44,8 @@
                 <MudTextSwitch @bind-Value="@this.includePersonalDisclosures"
                                Color="Color.Primary"
                                Label="@T("Include personal disclosures?")"
-                               LabelOn="@(string.Format(Culture, TA("Yes, the file holds your personal involvement and the conversation of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"
-                               LabelOff="@(string.Format(Culture, TA("No, the file leaves out your personal involvement and the conversation of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"/>
+                               LabelOn="@(string.Format(Culture, TA("Yes, the file holds your personal involvement, the conversation, and the stories of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"
+                               LabelOff="@(string.Format(Culture, TA("No, the file leaves out your personal involvement, the conversation, and the stories of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"/>
                 <MudButton Variant="@(this.preview is null ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" StartIcon="@AppIcons.PREVIEW" OnClick="@this.CreatePreviewAsync">
                     @(this.preview is null ? T("Create preview") : T("Create preview anew"))
                 </MudButton>
