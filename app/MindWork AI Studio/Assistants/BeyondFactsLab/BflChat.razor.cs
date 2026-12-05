@@ -64,6 +64,11 @@ public partial class BflChat : MSGComponentBase
     private ILogger<BflChat> Logger { get; init; } = null!;
 
     /// <summary>
+    /// The embedded chat shown, through which the lab sends a message of the person, see SendMessageAsync.
+    /// </summary>
+    private EmbeddedChat? chat;
+
+    /// <summary>
     /// Readies a request of the chat shown, with the provider chosen; made anew whenever either changes.
     /// </summary>
     private Func<ChatThread, Task<EmbeddedChatPreparation>> prepareAsync = _ => Task.FromResult(EmbeddedChatPreparation.REFUSED);
@@ -120,6 +125,14 @@ public partial class BflChat : MSGComponentBase
     private EmbeddedChatQuickMessage? QuickMessage => this.Location is BflStepThreadLocation { Step: BflStep.TEST_SITUATION }
         ? new(T("End and evaluate the exercise"), AppIcons.END_EXERCISE, T("I would like to end the exercise now and get its evaluation."), TA("This button ends the exercise, and the lab evaluates it. While the lab simulates people, it gives feedback only then; write 'Pause' to get brief feedback in between."))
         : null;
+
+    /// <summary>
+    /// Sends a message of the person into the chat shown, as if they had written it, e.g., from a button beside the
+    /// chat; see EmbeddedChat.SendMessageAsync.
+    /// </summary>
+    /// <param name="message">The text of the message.</param>
+    /// <returns>True when the chat sent the message; false when it cannot send right now.</returns>
+    public Task<bool> SendMessageAsync(string message) => this.chat?.SendMessageAsync(message) ?? Task.FromResult(false);
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()

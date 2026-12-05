@@ -536,18 +536,35 @@ public partial class EmbeddedChat : MSGComponentBase
     }
 
     /// <summary>
+    /// Sends a message as if the user had written it, e.g., from a button of the assistant beside the chat. What the
+    /// user typed meanwhile stays in the field.
+    /// </summary>
+    /// <remarks>
+    /// The message goes out like one the user typed: it may open the conversation, and before it goes out, the chat
+    /// checks the context window of the model, see ConfirmContextWindowAsync.
+    /// </remarks>
+    /// <param name="message">The text of the message.</param>
+    /// <returns>True when the chat sent the message; false when it cannot send right now, e.g., while it answers or
+    /// without a provider which may answer, or when the user did not want to send it.</returns>
+    public async Task<bool> SendMessageAsync(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message) || !this.CanSend)
+            return false;
+
+        if (!await this.ConfirmContextWindowAsync(message) || !this.CanSend)
+            return false;
+
+        return await this.ChatService.SendAsync(this.ChatId, this.RequestOf(new ContentText { Text = message }));
+    }
+
+    /// <summary>
     /// Sends the message of the button, see QuickMessage, as if the user had written it. What the user typed meanwhile
     /// stays in the field.
     /// </summary>
     private async Task SendQuickMessageAsync()
     {
-        if (this.QuickMessage is not { } quickMessage || !this.CanSend)
-            return;
-
-        if (!await this.ConfirmContextWindowAsync(quickMessage.Message) || !this.CanSend)
-            return;
-
-        await this.ChatService.SendAsync(this.ChatId, this.RequestOf(new ContentText { Text = quickMessage.Message }));
+        if (this.QuickMessage is { } quickMessage)
+            await this.SendMessageAsync(quickMessage.Message);
     }
 
     /// <summary>
