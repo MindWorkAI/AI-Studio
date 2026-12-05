@@ -156,6 +156,12 @@
                                                              Provider="@this.providerSettings"
                                                              Class="mt-3"/>
                                     }
+
+                                    <BflFieldSuggestions Location="@(new BflStepThreadLocation(project.ProjectId, step))"
+                                                         WorkStates="@this.workStates"
+                                                         Form="@form"
+                                                         FormChanged="@(() => this.SaveFormAsync(step))"
+                                                         WorkStateStored="@this.ProjectStoredAsync"/>
                                 }
                                 else
                                 {
@@ -178,7 +184,6 @@
                                 <BflWorkStatePanel Location="@(new BflStepThreadLocation(project.ProjectId, this.activeStep))"
                                                    WorkStates="@this.workStates"
                                                    Forms="@this.forms"
-                                                   FormChanged="@(() => this.SaveFormAsync(this.activeStep))"
                                                    WorkStateStored="@this.ProjectStoredAsync"
                                                    WorkStateConfirmed="@this.WorkStateConfirmedAsync"
                                                    Provider="@this.providerSettings"

@@ -69,8 +69,8 @@ public partial class BeyondFactsLabAssistant
     /// time, the lab offers to share the preparation with its research team instead.
     /// </summary>
     /// <remarks>
-    /// Nothing starts for an event which is not public, nor while the work state suggests whether the event is public
-    /// and the person has not decided yet; the person hears why. Taking over the suggestion changes the details, so
+    /// Nothing starts for an event which is not public, nor while the lab suggests whether the event is public and the
+    /// person has not decided yet; the person hears why. Taking over the suggestion changes the details, so
     /// that the person confirms the work state again, and the research starts then if the event is public.
     /// </remarks>
     /// <param name="step">The step whose work state the person confirmed.</param>
@@ -93,7 +93,7 @@ public partial class BeyondFactsLabAssistant
 
         if (BflEventVisibility.IsSuggestionPending(this.workStates, this.forms))
         {
-            await this.MessageBus.SendInfo(new(AppIcons.WEB_RESEARCH, string.Format(TA("The lab has not started the research on the web yet. First, decide on the suggestion below the work state whether the event is public. Afterward, you can start the research in the step '{0}'."), BflStep.STRATEGY.Title)));
+            await this.MessageBus.SendInfo(new(AppIcons.WEB_RESEARCH, string.Format(TA("The lab has not started the research on the web yet. First, decide on the suggestion below the form 'Your details' whether the event is public. Afterward, you can start the research in the step '{0}'."), BflStep.STRATEGY.Title)));
             return;
         }
 

@@ -1,0 +1,24 @@
+@inherits MSGComponentBase
+
+@if (this.Suggestions.Count > 0)
+{
+    <MudText Typo="Typo.h6" Class="mt-4 mb-1">@TA("Suggestions for your details")</MudText>
+    <MudJustifiedText Typo="Typo.body2" Class="mb-3">@TA("The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then.")</MudJustifiedText>
+    <MudStack Spacing="2">
+        @foreach (var suggestion in this.Suggestions)
+        {
+            <MudPaper @key="suggestion.Field.Id" Outlined="true" Class="pa-3">
+                <MudText Typo="Typo.subtitle2">@suggestion.Field.Label</MudText>
+                <MudText Typo="Typo.body2" Style="white-space: pre-wrap;">@suggestion.Text</MudText>
+                <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap" Class="mt-2">
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AppIcons.CONFIRM" OnClick="@(() => this.TakeOverAsync(suggestion))" Disabled="@this.IsBusy">@T("Take over")</MudButton>
+                    <MudButton Size="Size.Small" StartIcon="@AppIcons.CLOSE" OnClick="@(() => this.DismissAsync(suggestion))" Disabled="@this.IsBusy">@T("Dismiss")</MudButton>
+                </MudStack>
+            </MudPaper>
+        }
+    </MudStack>
+    @if (this.Suggestions.Count > 1)
+    {
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.CONFIRM" OnClick="@this.TakeOverAllAsync" Disabled="@this.IsBusy" Class="mt-3">@T("Take over all")</MudButton>
+    }
+}
