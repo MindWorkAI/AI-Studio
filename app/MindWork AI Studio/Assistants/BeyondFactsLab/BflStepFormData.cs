@@ -73,18 +73,34 @@ public sealed class BflStepFormData
     /// Gets the options chosen in a field with several choices.
     /// </summary>
     /// <param name="fieldId">The ID of the field.</param>
-    public IReadOnlySet<string> GetChoices(string fieldId) => this.Get(fieldId).Split(OPTION_SEPARATOR, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
+    public IReadOnlySet<string> GetChoices(string fieldId) => ChoicesOf(this.Get(fieldId));
 
     /// <summary>
     /// Sets the options chosen in a field with several choices.
     /// </summary>
     /// <param name="field">The field.</param>
     /// <param name="optionIds">The IDs of the chosen options.</param>
-    public void SetChoices(BflFieldDefinition field, IEnumerable<string> optionIds)
+    public void SetChoices(BflFieldDefinition field, IEnumerable<string> optionIds) => this.Set(field.Id, ValueOfChoices(field, optionIds));
+
+    /// <summary>
+    /// Gets the options chosen in the value of a field with several choices, as the form stores it.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The IDs of the chosen options.</returns>
+    public static IReadOnlySet<string> ChoicesOf(string value) => value.Split(OPTION_SEPARATOR, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Gets the value as the form stores it for options chosen in a field with several choices, e.g., for a
+    /// suggestion.
+    /// </summary>
+    /// <param name="field">The field.</param>
+    /// <param name="optionIds">The IDs of the chosen options; one the field does not know is left out.</param>
+    /// <returns>The value, empty when no option is chosen.</returns>
+    public static string ValueOfChoices(BflFieldDefinition field, IEnumerable<string> optionIds)
     {
         var chosen = optionIds.ToHashSet(StringComparer.Ordinal);
 
         // Stored in the order of the options, so that the same choice always gives the same value:
-        this.Set(field.Id, string.Join(OPTION_SEPARATOR, field.Options.Select(option => option.Id).Where(chosen.Contains)));
+        return string.Join(OPTION_SEPARATOR, field.Options.Select(option => option.Id).Where(chosen.Contains));
     }
 }

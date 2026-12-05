@@ -461,6 +461,9 @@ public static class AppIcons
     /// <summary>Exports settings as a section for an enterprise configuration.</summary>
     public const string EXPORT_CONFIGURATION = LucideIcons.FILE_OUTPUT;
 
+    /// <summary>Lets the AI look through material for values of empty fields, which the user takes over, such as the details of the BeyondFacts Lab.</summary>
+    public const string FIELD_SUGGESTION_FROM_MATERIAL = LucideIcons.TEXT_SEARCH;
+
     /// <summary>Marks a single file, such as a file path field.</summary>
     public const string FILE = LucideIcons.FILE;
 

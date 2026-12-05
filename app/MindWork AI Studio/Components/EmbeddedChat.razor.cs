@@ -176,6 +176,17 @@ public partial class EmbeddedChat : MSGComponentBase
     public string? StartRequest { get; set; }
 
     /// <summary>
+    /// Gets or sets what happens when the user lets the model open the conversation, see StartRequest, e.g., work of
+    /// the parent which goes along with the first answer.
+    /// </summary>
+    /// <remarks>
+    /// Raised while the request goes out, so the first answer does not wait for it; not raised when the chat cannot
+    /// send.
+    /// </remarks>
+    [Parameter]
+    public EventCallback Started { get; set; }
+
+    /// <summary>
     /// Gets or sets a heading above the chat, or nothing where the place of the chat names it already.
     /// </summary>
     [Parameter]
@@ -707,8 +718,12 @@ public partial class EmbeddedChat : MSGComponentBase
     /// </summary>
     private async Task StartAsync()
     {
-        if (this.CanSend && !string.IsNullOrWhiteSpace(this.StartRequest))
-            await this.ChatService.SendAsync(this.ChatId, this.RequestOf(new ContentText { Text = this.StartRequest }) with { IsHidden = true });
+        if (!this.CanSend || string.IsNullOrWhiteSpace(this.StartRequest))
+            return;
+
+        var sending = this.ChatService.SendAsync(this.ChatId, this.RequestOf(new ContentText { Text = this.StartRequest }) with { IsHidden = true });
+        await this.Started.InvokeAsync();
+        await sending;
     }
 
     /// <summary>

@@ -247,6 +247,7 @@ internal sealed class Program
         builder.Services.AddSingleton<BeyondFactsLabStore>();
         builder.Services.AddSingleton<BflConversationService>();
         builder.Services.AddSingleton<BflWorkStateGenerator>();
+        builder.Services.AddSingleton<BflFieldSuggestionGenerator>();
         builder.Services.AddSingleton<BflResultGenerator>();
         builder.Services.AddSingleton<BflResearchRunner>();
         builder.Services.AddSingleton<BflMaterialService>();
