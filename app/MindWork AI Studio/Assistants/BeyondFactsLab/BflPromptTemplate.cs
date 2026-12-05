@@ -65,6 +65,12 @@ public static partial class BflPromptTemplate
     public const string FIELDS = "FIELDS";
 
     /// <summary>
+    /// The list of the empty fields of the form for which the model may suggest values, without any instruction around
+    /// it, e.g., for the suggestions from the material.
+    /// </summary>
+    public const string FIELD_LIST = "FIELD_LIST";
+
+    /// <summary>
     /// The steps without a confirmed work state, whose topics a result must not fill with guesses.
     /// </summary>
     public const string MISSING_WORK_STATES = "MISSING_WORK_STATES";

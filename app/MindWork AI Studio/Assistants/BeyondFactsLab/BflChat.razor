@@ -9,6 +9,7 @@
               ProviderIssue="@this.ProviderIssue"
               Heading="@(this.ShowHeading ? T("Conversation") : null)"
               StartRequest="@BflConversationService.OpeningRequestFor(this.Location)"
+              Started="@this.SuggestFromMaterial"
               Introduction="@this.Introduction"
               ExportFileName="@this.ExportFileName"
               AllowsReset="true"

@@ -117,6 +117,19 @@ public static class BflPromptComposer
     }).ReplaceLineEndings(LINE_BREAK.ToString()).Trim();
 
     /// <summary>
+    /// Puts together the request which lets the model suggest values for the empty fields of a step from the material.
+    /// </summary>
+    /// <param name="template">The request with its placeholders, see BflPromptLibrary.FIELD_SUGGESTIONS_PATH.</param>
+    /// <param name="step">The step whose form gets the suggestions.</param>
+    /// <param name="form">The form of the step, whose empty fields may get suggestions.</param>
+    /// <returns>The request.</returns>
+    /// <exception cref="FormatException">The request has a placeholder without a value.</exception>
+    public static string ComposeFieldSuggestionRequest(string template, BflStep step, BflStepFormData form) => BflPromptTemplate.Fill(template, new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [BflPromptTemplate.FIELD_LIST] = FieldList(BflMarkdownSections.SuggestableFields(step, form))
+    }).ReplaceLineEndings(LINE_BREAK.ToString()).Trim();
+
+    /// <summary>
     /// Puts together the request which lets the model write a result, at the end of a hidden copy of the conversation
     /// of the last step.
     /// </summary>
@@ -469,6 +482,17 @@ public static class BflPromptComposer
         text.Append("Die folgenden Felder im Formular „Ihre Angaben“ dieses Schritts sind noch leer. Ergibt sich der Wert eines Felds eindeutig aus dem Gespräch, den Angaben oder dem Material, schreibe ihn nach den Abschnitten unter eine eigene Überschrift, etwa „## [")
             .Append(BflMarkdownSections.FIELD_PREFIX).Append(fields[0].Id).Append("] ").Append(fields[0].Label).Append("“. Lass jedes Feld weg, für das es keinen eindeutigen Wert gibt, und rate nie. Die Person übernimmt jeden Vorschlag selbst.").Append(LINE_BREAK).Append(LINE_BREAK);
 
+        return text.Append(FieldList(fields)).ToString();
+    }
+
+    /// <summary>
+    /// Lists fields for which the model may suggest values, each with the key of its heading and the values it takes.
+    /// </summary>
+    /// <param name="fields">The fields, see BflMarkdownSections.SuggestableFields.</param>
+    /// <returns>One line per field; empty without any field.</returns>
+    private static string FieldList(IReadOnlyList<BflFieldDefinition> fields)
+    {
+        var text = new StringBuilder();
         foreach (var field in fields)
         {
             var kind = field.Kind switch

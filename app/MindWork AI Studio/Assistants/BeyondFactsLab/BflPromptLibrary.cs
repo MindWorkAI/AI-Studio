@@ -41,6 +41,12 @@ public static class BflPromptLibrary
     public const string WORK_STATE_PATH = FOLDER + "/Prompts/work-state.md";
 
     /// <summary>
+    /// The request which lets the model suggest values for the empty fields of a step from the material, see
+    /// BflFieldSuggestionGenerator.
+    /// </summary>
+    public const string FIELD_SUGGESTIONS_PATH = FOLDER + "/Prompts/field-suggestions.md";
+
+    /// <summary>
     /// The folder of the requests which let the model write a result, one for each kind a model writes.
     /// </summary>
     private const string RESULTS_FOLDER = FOLDER + "/Prompts/results/";
@@ -131,6 +137,12 @@ public static class BflPromptLibrary
     private static readonly FrozenSet<string> WORK_STATE_PLACEHOLDERS = FrozenSet.Create(StringComparer.Ordinal,
         BflPromptTemplate.SECTIONS,
         BflPromptTemplate.FIELDS);
+
+    /// <summary>
+    /// The placeholders BflPromptComposer fills in the request for suggestions from the material.
+    /// </summary>
+    private static readonly FrozenSet<string> FIELD_SUGGESTIONS_PLACEHOLDERS = FrozenSet.Create(StringComparer.Ordinal,
+        BflPromptTemplate.FIELD_LIST);
 
     /// <summary>
     /// The placeholders BflPromptComposer fills in the request for a result.
@@ -236,6 +248,7 @@ public static class BflPromptLibrary
         KNOWLEDGE_PATH,
         ONBOARDING_PATH,
         WORK_STATE_PATH,
+        FIELD_SUGGESTIONS_PATH,
         ..BflResultKind.All.Where(kind => kind.IsWrittenByModel).Select(ResultPath),
         RESEARCH_PATH,
         ..BflResearchTopic.All.Select(ResearchTopicPath),
@@ -262,7 +275,7 @@ public static class BflPromptLibrary
     /// </summary>
     /// <remarks>
     /// BflPromptComposer fills placeholders in the core, in the prompt of the onboarding, in the requests for a work
-    /// state and for a result, in the prompts of the research agents on topics and on people, and in the prompt which
+    /// state, for suggestions from the material, and for a result, in the prompts of the research agents on topics and on people, and in the prompt which
     /// suggests whom to research only. It inserts every other file as a value, whose placeholders it leaves as they
     /// are, so that they would reach the model as text.
     /// </remarks>
@@ -272,6 +285,7 @@ public static class BflPromptLibrary
         CORE_PATH => CORE_PLACEHOLDERS,
         ONBOARDING_PATH => ONBOARDING_PLACEHOLDERS,
         WORK_STATE_PATH => WORK_STATE_PLACEHOLDERS,
+        FIELD_SUGGESTIONS_PATH => FIELD_SUGGESTIONS_PLACEHOLDERS,
         RESEARCH_PATH => RESEARCH_PLACEHOLDERS,
         PERSON_RESEARCH_PATH => PERSON_RESEARCH_PLACEHOLDERS,
         PARTICIPANT_SELECTION_PATH => PARTICIPANT_SELECTION_PLACEHOLDERS,

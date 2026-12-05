@@ -161,7 +161,9 @@
                                                          WorkStates="@this.workStates"
                                                          Form="@form"
                                                          FormChanged="@(() => this.SaveFormAsync(step))"
-                                                         WorkStateStored="@this.ProjectStoredAsync"/>
+                                                         WorkStateStored="@this.ProjectStoredAsync"
+                                                         Provider="@this.providerSettings"
+                                                         ProviderIssue="@this.ValidateProvider(this.providerSettings)"/>
                                 }
                                 else
                                 {

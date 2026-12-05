@@ -103,7 +103,8 @@ public partial class BeyondFactsLabAssistant
     }
 
     /// <summary>
-    /// Reads the work states of the preparation shown again once the generator started, ended, or stored a draft.
+    /// Reads the work states of the preparation shown again once the work state or the suggestions from the material
+    /// started, ended, or stored something, e.g., a draft or suggestions.
     /// </summary>
     /// <param name="location">The step whose work state changed.</param>
     private Task OnWorkStateChangedAsync(BflStepThreadLocation location)

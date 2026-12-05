@@ -1,5 +1,14 @@
 @inherits MSGComponentBase
 
+@if (this.IsSuggesting)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mt-4 mb-1"/>
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+        <MudText Typo="Typo.caption">@TA("The lab looks through the material for values of your details")</MudText>
+        <MudButton Size="Size.Small" StartIcon="@AppIcons.STOP" OnClick="@this.CancelAsync">@T("Stop")</MudButton>
+    </MudStack>
+}
+
 @if (this.Suggestions.Count > 0)
 {
     <MudText Typo="Typo.h6" Class="mt-4 mb-1">@TA("Suggestions for your details")</MudText>
@@ -17,8 +26,20 @@
             </MudPaper>
         }
     </MudStack>
-    @if (this.Suggestions.Count > 1)
-    {
-        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.CONFIRM" OnClick="@this.TakeOverAllAsync" Disabled="@this.IsBusy" Class="mt-3">@T("Take over all")</MudButton>
-    }
+}
+
+@if (this.Suggestions.Count > 1 || this.Location.Step.SuggestsFromMaterial)
+{
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap" Class="mt-3">
+        @if (this.Suggestions.Count > 1)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.CONFIRM" OnClick="@this.TakeOverAllAsync" Disabled="@this.IsBusy">@T("Take over all")</MudButton>
+        }
+        @if (this.Location.Step.SuggestsFromMaterial)
+        {
+            <MudTooltip Text="@this.SuggestionHint">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.FIELD_SUGGESTION_FROM_MATERIAL" OnClick="@this.SuggestFromMaterial" Disabled="@(!this.CanSuggest)">@T("Suggest from the material")</MudButton>
+            </MudTooltip>
+        }
+    </MudStack>
 }
