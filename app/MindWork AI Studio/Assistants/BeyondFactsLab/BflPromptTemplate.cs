@@ -126,6 +126,28 @@ public static partial class BflPromptTemplate
     public const string SELECTION_SIZE = "SELECTION_SIZE";
 
     /// <summary>
+    /// The perspective from which the person wants to read a story, see BflStory.
+    /// </summary>
+    public const string PERSPECTIVE = "PERSPECTIVE";
+
+    /// <summary>
+    /// What a scene or the suggestion of a perspective knows about the appearance: the topics of the event and of the
+    /// contribution, and the short description of the contribution.
+    /// </summary>
+    public const string STORY_CONTEXT = "STORY_CONTEXT";
+
+    /// <summary>
+    /// The perspectives of the stories the person read so far, and their own notes about other perspectives, which a
+    /// suggested perspective differs from.
+    /// </summary>
+    public const string EARLIER_PERSPECTIVES = "EARLIER_PERSPECTIVES";
+
+    /// <summary>
+    /// The topic of the event, which the search for literature receives only while the event is public.
+    /// </summary>
+    public const string EVENT_TOPIC = "EVENT_TOPIC";
+
+    /// <summary>
     /// Fills every placeholder of a template.
     /// </summary>
     /// <param name="template">The template.</param>
