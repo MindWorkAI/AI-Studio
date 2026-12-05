@@ -149,6 +149,24 @@ public sealed class BflPromptLibraryTests
     }
 
     [Test]
+    public async Task EveryRequestForAWorkStateOrAResultNamesTheSectionWhichSetsTheLanguage()
+    {
+        // A result comes about in the step "Results and materials", whose conversation may still be empty, so "the
+        // language of the conversation" would leave the model with the German request alone:
+        List<string> paths = [BflPromptLibrary.WORK_STATE_PATH, .. BflResultKind.All.Where(kind => kind.IsWrittenByModel).Select(BflPromptLibrary.ResultPath)];
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var path in paths)
+            {
+                var request = await BflPromptLibrary.ReadAsync(path);
+                Assert.That(request, Does.Contain("„Sprache und Anrede“"), path);
+                Assert.That(request, Does.Not.Contain("Sprache des Gesprächs"), path);
+            }
+        }
+    }
+
+    [Test]
     public async Task ThePromptOfTheOnboardingStaysShort()
     {
         var onboarding = await BflPromptLibrary.ReadAsync(BflPromptLibrary.ONBOARDING_PATH);

@@ -19,5 +19,5 @@ Schreibe jetzt den Gesprächsleitfaden der Person: was sie bei ihrem Auftritt sa
 # Form
 
 - Beginne mit einer Überschrift erster Ebene, die den Leitfaden benennt, und gliedere die Teile mit Überschriften zweiter Ebene.
-- Schreibe die Formulierungen in der ersten Person, so wie die Person sie sagen würde, ohne Anrede an die Person und in der Sprache des Gesprächs.
+- Schreibe die Formulierungen in der ersten Person, so wie die Person sie sagen würde, ohne Anrede an die Person und in der Sprache, die der Abschnitt „Sprache und Anrede“ festlegt.
 - Antworte nur mit dem Leitfaden in Markdown, ohne Einleitung und ohne Nachsatz, und setze ihn nicht in einen Codeblock.
