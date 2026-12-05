@@ -530,6 +530,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportChatTemplate"] = false
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportERIDataSource"] = false
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportDocumentAnalysisPolicy"] = false
+-- CONFIG["SETTINGS"]["DataApp.AllowUserToImportDocumentTemplate"] = false
 
 -- Configure the user permission to import plugin archives from disk.
 -- When set to false, the import button on the plugins page stays visible but is disabled.
@@ -716,17 +717,18 @@ CONFIG["SETTINGS"] = {}
 -- can create a PowerPoint file from the result. Without a template, the assistant plans an
 -- outline only.
 --
--- The simplest way is to ship the template with this plugin: put the file next to this
--- plugin.lua, or into a folder below it, and give its path relative to this plugin.lua. The
--- path must stay inside the plugin directory, i.e., no '..' segments and no links pointing
--- out of it. When the file is missing or the path is rejected, AI Studio logs a warning, and
--- this plugin does not manage the template: users keep the one they chose, or have none.
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "Corporate.potx"
+-- Users choose the template from the PowerPoint templates among their document templates, see
+-- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
+-- give its Id here. This is always a default which users can change, in the settings as well as
+-- in the assistant, so this setting cannot be locked and needs no AllowUserOverride. An Id which
+-- names no PowerPoint template counts as no template. Requires AI Studio v26.11.2 or newer.
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedDocumentTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
--- An absolute path works as well. It must be readable on every machine, e.g., on a network
--- share or in a folder your software distribution fills; for Flatpak installations, it must
--- be readable inside the sandbox.
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "C:\\Templates\\Corporate.potx"
+-- AI Studio v26.10.1 and v26.11.1 took the path of the file instead, and ignore the Id above.
+-- Until May 2027, AI Studio still reads this path when the Id above is not set: it then uses the
+-- document template of this plugin with the same file, or adds one named after the file. Set both
+-- while your devices run different versions, then the Id only:
+-- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "Corporate.potx"
 --
 -- Configure the footer text for every slide whose layout has a footer, e.g., the name of
 -- the organization. Leave it empty for no footer.
@@ -806,9 +808,8 @@ CONFIG["SETTINGS"] = {}
 --     [4] = "EDIT",
 -- }
 --
--- Allow users to choose another template or change the defaults locally.
+-- Allow users to change the defaults locally.
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectOptions.AllowUserOverride"] = true
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFooterText.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedMaxBulletPointsPerSlide.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedKeepEmptyPicturePlaceholders.AllowUserOverride"] = true
@@ -857,10 +858,21 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataBatchProcessing.OutputMode"] = "INDIVIDUAL_FILES"
 --
 -- Configure the file format of the individual result files. Used only when the output
--- mode is INDIVIDUAL_FILES. Everything except MARKDOWN is converted by Pandoc, which
--- AI Studio installs on demand.
+-- mode is INDIVIDUAL_FILES. Pandoc, which AI Studio installs on demand, writes every format
+-- except MARKDOWN, and MICROSOFT_WORD only when no Word template is configured, see below.
 -- Allowed values are: MICROSOFT_WORD, OPEN_DOCUMENT_TEXT, LATEX, MARKDOWN, HTML
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFileFormat"] = "MARKDOWN"
+--
+-- Configure the Word template (.docx, .dotx) the result files are written into, when their
+-- format is MICROSOFT_WORD. The result files then keep the styles, the page layout, the headers
+-- and footers, and the logos of the template, and AI Studio writes them without Pandoc. Leave it
+-- empty for no template. Requires AI Studio v26.11.2 or newer; older versions ignore it.
+--
+-- Users choose the template from the Word templates among their document templates, see
+-- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
+-- give its Id here. This is always a default which users can change, so this setting cannot be
+-- locked and needs no AllowUserOverride. An Id which names no Word template counts as no template.
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultDocumentTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvFileName"] = "batch-results.csv"
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultColumnHeader"] = "Result"
@@ -1764,6 +1776,66 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataChatCompression.MaxSummaryTokens.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChatCompression.ContextWindowFullBehavior.AllowUserOverride"] = true
 
+-- Configure the AI task which analyzes Word templates before an export fills them. It runs once
+-- per template file and finds out what the fields and parts of the template mean, e.g., which
+-- field takes the date of a letter and where its text goes. AI Studio keeps the result until the
+-- file changes, until no export used it for 90 days, or until an update of AI Studio reads
+-- templates in a new way. Placeholders which tell where the content goes, such as {{content}},
+-- make the analysis unnecessary.
+--
+-- Configure a dedicated provider which analyzes the templates.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
+-- provider selected in the chat or assistant of the content to export analyzes the template, or
+-- else the app-wide default.
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of every provider which analyzes a template, also of those
+-- AI Studio falls back to. Templates may be confidential themselves.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.MinimumProviderConfidence.AllowUserOverride"] = true
+
+-- Configure the AI task which fills a Word template when users export content into it, e.g.,
+-- the answer of a chat. It fills the fields of the template, such as the date or the subject of
+-- a letter, and puts the content where the template expects it.
+--
+-- Configure whether an export fills the fields of a Word template. When false, an export only
+-- replaces the sample text of the body of the template with the content.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.IsEnabled"] = true
+--
+-- Configure a dedicated provider which fills the templates.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
+-- provider selected in the chat or assistant of the content fills the template, or else the
+-- app-wide default. A provider
+-- which must not see the content never fills the template.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of every provider which fills a template, also of those
+-- AI Studio falls back to.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure what an export does with a field of the template which the AI did not fill:
+-- CLEAR empties it, KEEP_SAMPLE keeps the sample text of the template, and HIGHLIGHT_SAMPLE keeps
+-- the sample text, marked in yellow.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields"] = "HIGHLIGHT_SAMPLE"
+--
+-- Configure whether the AI may write parts of the content anew so that they fit the template,
+-- e.g., split a table into the fields of the template or turn a bold line into a heading. It
+-- changes only the form and keeps every statement. When false, the AI takes the content over
+-- word for word.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent"] = true
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.IsEnabled.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.MinimumProviderConfidence.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent.AllowUserOverride"] = true
+
 -- Example chat templates for this configuration:
 CONFIG["CHAT_TEMPLATES"] = {}
 
@@ -2036,3 +2108,58 @@ CONFIG["PROFILES"] = {}
 --     ["NeedToKnow"] = "I like to cook in my free time. My favorite meal is ...",
 --     ["Actions"] = "Please always ensure the portion size is ..."
 -- }
+
+-- Document templates for this configuration, which users can choose for the documents they create.
+-- A document template is a Word document or template (.docx, .dotx), which users can choose when they
+-- export to Word, or a PowerPoint presentation or template (.pptx, .potx), which users can choose in
+-- the Slide Assistant. Users see these templates in the settings, but cannot change or delete them.
+--
+-- When users export an answer into a Word template, AI Studio keeps the styles, the page layout,
+-- the headers and footers, and the logos of the template. The AI tasks DataDocumentStructureAnalysis
+-- and DataDocumentTemplateFilling, see above, fill its fields and put the answer where the template
+-- expects it; without them, the answer replaces the sample text of the template. The answer takes
+-- the styles Word knows by their built-in names, such as "heading 1", "List Paragraph", "Quote", or
+-- "Hyperlink", and tables take the style the template sets for new tables. A style the template
+-- lacks gets a plain definition.
+--
+-- To preselect one of these PowerPoint templates in the Slide Assistant, set
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedDocumentTemplate"] to its Id, see above. To do so
+-- with one of these Word templates for the result files of the Batch Processing Assistant, set
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultDocumentTemplate"] to its Id, see above as well.
+--
+-- The simplest way is to ship the template with this plugin: put the file next to this
+-- plugin.lua, or into a folder below it, and give its path relative to this plugin.lua. The
+-- path must stay inside the plugin directory, i.e., no '..' segments and no links pointing
+-- out of it. When the file is missing or the path is rejected, AI Studio logs a warning and
+-- leaves the document template out.
+--
+-- An absolute path works as well. It must be readable on every machine, e.g., on a network
+-- share or in a folder your software distribution fills; for Flatpak installations, it must
+-- be readable inside the sandbox. AI Studio does not check such a file when it reads this
+-- plugin; the settings show a warning to users who cannot reach it.
+--
+-- A path is absolute only on the systems which read it so. macOS and Linux read a path of
+-- Windows such as "S:\\Templates\\Letter.dotx" as one relative to this plugin, which does not
+-- hold such a file, and Windows takes a path such as "/Volumes/Templates/Letter.dotx", which
+-- names no drive, for one outside of this plugin. Either way, AI Studio leaves the document
+-- template out. When the computers of your organization run different systems, ship the
+-- template with this plugin, or give each system a configuration of its own.
+CONFIG["DOCUMENT_TEMPLATES"] = {}
+
+-- A document template shipped with this plugin:
+-- CONFIG["DOCUMENT_TEMPLATES"][#CONFIG["DOCUMENT_TEMPLATES"]+1] = {
+--     ["Id"] = "00000000-0000-0000-0000-000000000000",
+--     ["Name"] = "<user-friendly name of the document template>",
+--     ["FilePath"] = "templates/Report.dotx"
+-- }
+
+-- A document template at an absolute path, here on Windows:
+-- CONFIG["DOCUMENT_TEMPLATES"][#CONFIG["DOCUMENT_TEMPLATES"]+1] = {
+--     ["Id"] = "00000000-0000-0000-0000-000000000000",
+--     ["Name"] = "<user-friendly name of the document template>",
+--     ["FilePath"] = "S:\\Templates\\Letter.dotx"
+-- }
+--
+-- The same on macOS, e.g., on a mounted network share, or on Linux:
+--     ["FilePath"] = "/Volumes/Templates/Letter.dotx"
+--     ["FilePath"] = "/mnt/templates/Letter.dotx"

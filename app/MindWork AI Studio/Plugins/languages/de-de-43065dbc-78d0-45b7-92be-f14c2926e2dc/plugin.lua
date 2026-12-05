@@ -498,12 +498,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Failed
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1434043348"] = "Fehlgeschlagen"
 
--- Choose the format of the result files. Everything except Markdown is converted by Pandoc, which AI Studio offers to install when it is missing.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1457759640"] = "Wählen Sie das Format der Ergebnisdateien. Alle Formate außer Markdown werden von Pandoc konvertiert, dessen Installation AI Studio anbietet, falls es nicht vorhanden ist."
-
--- Choose the format of the result files. Everything except Markdown is converted by Pandoc, which AI Studio offers to install when it is missing.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1457759640::INFORMAL"] = "Wähle das Format der Ergebnisdateien. Alle Formate außer Markdown werden von Pandoc konvertiert, dessen Installation AI Studio anbietet, falls es nicht vorhanden ist."
-
 -- Please select the file which contains your instructions.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1462027716"] = "Bitte wählen Sie die Datei aus, die Ihre Anweisungen enthält."
 
@@ -534,6 +528,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- The configured default policy no longer exists. Please select another document analysis policy.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T169666151::INFORMAL"] = "Das konfigurierte Standardregelwerk existiert nicht mehr. Bitte wähle ein anderes Regelwerk für die Dokumentenanalyse aus."
 
+-- Template
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1704356651"] = "Vorlage"
+
 -- Waiting {0} seconds before starting the next file.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1708373046"] = "Die nächste Datei startet in {0} Sekunden."
 
@@ -552,6 +549,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Please provide a file name without a path, e.g., my-results.csv
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T189587595::INFORMAL"] = "Bitte gib einen Dateinamen ohne Pfad an, z. B. meine-ergebnisse.csv"
 
+-- The AI did not fill the template, so the whole answer goes into its placeholder of the content. The log of AI Studio tells why.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1898110144"] = "Die KI hat die Vorlage nicht ausgefüllt, daher kommt die gesamte Antwort in ihren Platzhalter der Art „Inhalt“. Den Grund nennt das Protokoll von AI Studio."
+
 -- Hidden files and folders
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1902969218"] = "Versteckte Dateien und Ordner"
 
@@ -560,6 +560,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- Select the folder containing your documents
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1926838679::INFORMAL"] = "Wähle den Ordner mit den Dokumenten aus"
+
+-- The result file would overwrite the template of the result files, so AI Studio did not write it.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1983201896"] = "Die Ergebnisdatei würde die Vorlage der Ergebnisdateien überschreiben, daher hat AI Studio sie nicht geschrieben."
 
 -- Files to include
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T2000156297"] = "Einbezogene Dateien"
@@ -690,6 +693,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- The selected model cannot read images, so the {0} images among the selected files will fail. All other files are processed as usual.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T324865195"] = "Das ausgewählte Modell kann keine Bilder lesen, daher schlägt die Verarbeitung der {0} Bilder unter den ausgewählten Dateien fehl. Alle anderen Dateien werden wie gewohnt verarbeitet."
 
+-- Please choose a template of this format ({0}).
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3262517652"] = "Bitte wählen Sie eine Vorlage in diesem Format ({0})."
+
+-- Please choose a template of this format ({0}).
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3262517652::INFORMAL"] = "Bitte wähle eine Vorlage in diesem Format ({0})."
+
 -- Please select the folder that contains the documents you want to process.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T33077198"] = "Bitte wählen Sie den Ordner aus, der die zu verarbeitenden Dokumente enthält."
 
@@ -746,6 +755,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- {0} of {1} files processed
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3648144402"] = "{0} von {1} Dateien verarbeitet"
+
+-- Choose the format of the result files. Pandoc writes all of them except Markdown, and Word files only without a template. AI Studio offers to install Pandoc when it is missing.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3654379631"] = "Wählen Sie das Format der Ergebnisdateien. Pandoc schreibt alle Formate außer Markdown, Word-Dateien aber nur ohne Vorlage. AI Studio bietet an, Pandoc zu installieren, wenn es fehlt."
+
+-- Choose the format of the result files. Pandoc writes all of them except Markdown, and Word files only without a template. AI Studio offers to install Pandoc when it is missing.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3654379631::INFORMAL"] = "Wähle das Format der Ergebnisdateien. Pandoc schreibt alle Formate außer Markdown, Word-Dateien aber nur ohne Vorlage. AI Studio bietet an, Pandoc zu installieren, wenn es fehlt."
 
 -- Time
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3756319748"] = "Zeit"
@@ -828,14 +843,26 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Start batch processing
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T50133258"] = "Stapelverarbeitung starten"
 
+-- The template changed while the result file was written into it, e.g., because Word saved it.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T529355564"] = "Die Vorlage hat sich geändert, während AI Studio die Ergebnisdatei hineinschrieb, z. B. weil Word sie gespeichert hat."
+
 -- Was not able to read the results table of the previous run. Its completed documents cannot be restored and will be processed again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T544244392"] = "Die Ergebnistabelle des vorherigen Durchlaufs konnte nicht gelesen werden. Die bereits abgeschlossenen Dokumente können nicht wiederhergestellt werden und werden erneut verarbeitet."
+
+-- The AI did not fill the template, so the answer takes the place of its sample text. The log of AI Studio tells why.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T604651737"] = "Die KI hat die Vorlage nicht ausgefüllt, daher ersetzt die Antwort ihren Beispieltext. Den Grund nennt das Protokoll von AI Studio."
 
 -- Yes, process files in subfolders as well
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T618448696"] = "Ja, auch Dateien in Unterordnern verarbeiten"
 
 -- Status
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T6222351"] = "Status"
+
+-- The template of the result files cannot be found. Please check the template, or write the result files without one.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T650109592"] = "Die Vorlage der Ergebnisdateien kann nicht gefunden werden. Bitte überprüfen Sie die Vorlage oder erstellen Sie die Ergebnisdateien ohne Vorlage."
+
+-- The template of the result files cannot be found. Please check the template, or write the result files without one.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T650109592::INFORMAL"] = "Die Vorlage der Ergebnisdateien kann nicht gefunden werden. Bitte überprüfe die Vorlage oder erstelle die Ergebnisdateien ohne Vorlage."
 
 -- File
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T723007075"] = "Datei"
@@ -848,6 +875,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- A separate output folder is excluded from document discovery. This includes the default 'ai-results' folder, so results from an earlier run are not processed again. If the input folder itself is used for output, known batch result files are excluded instead.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T822136905"] = "Ein separater Ausgabeordner wird bei der Dokumentensuche ausgeschlossen. Dazu gehört der Standardordner „ai-results“, damit Ergebnisse eines früheren Durchlaufs nicht erneut verarbeitet werden. Wenn der Eingabeordner selbst als Ausgabe verwendet wird, werden stattdessen bekannte Batch-Ergebnisdateien ausgeschlossen."
+
+-- Without its pictures, the template of the result files takes {0} MB. With the memory of this computer, AI Studio can write into templates of up to {1} MB. Please choose another template or write the result files without one.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T841679630"] = "Ohne ihre Bilder belegt die Vorlage der Ergebnisdateien {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio in Vorlagen mit bis zu {1} MB schreiben. Bitte wählen Sie eine andere Vorlage oder erstellen Sie die Ergebnisdateien ohne Vorlage."
+
+-- Without its pictures, the template of the result files takes {0} MB. With the memory of this computer, AI Studio can write into templates of up to {1} MB. Please choose another template or write the result files without one.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T841679630::INFORMAL"] = "Ohne ihre Bilder belegt die Vorlage der Ergebnisdateien {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio in Vorlagen mit bis zu {1} MB schreiben. Bitte wähle eine andere Vorlage oder erstelle die Ergebnisdateien ohne Vorlage."
 
 -- Include hidden files and folders?
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T85084423"] = "Versteckte Dateien und Ordner einbeziehen?"
@@ -6678,12 +6711,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T144139589"
 -- The template has no layouts with room for content.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1443064107"] = "Die Vorlage enthält keine Layouts mit Platz für Inhalte."
 
--- The PowerPoint template of your organization is not available right now, e.g., because its network drive cannot be reached. Until it is, the assistant plans an outline only.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1473992941"] = "Die PowerPoint-Vorlage Ihrer Organisation ist gerade nicht verfügbar, z. B. weil ihr Netzlaufwerk nicht erreichbar ist. Bis sie wieder verfügbar ist, plant der Assistent nur eine Gliederung."
-
--- The PowerPoint template of your organization is not available right now, e.g., because its network drive cannot be reached. Until it is, the assistant plans an outline only.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1473992941::INFORMAL"] = "Die PowerPoint-Vorlage deiner Organisation ist gerade nicht verfügbar, z. B. weil ihr Netzlaufwerk nicht erreichbar ist. Bis sie wieder verfügbar ist, plant der Assistent nur eine Gliederung."
-
 -- Occasion of the presentation
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1500915876"] = "Anlass der Präsentation"
 
@@ -6717,6 +6744,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1883918574
 -- These files are already attached as pictures for the slides and were removed from the documents: {0}
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1915311879"] = "Diese Dateien sind bereits als Bilder für die Folien angehängt und wurden aus den Dokumenten entfernt: {0}"
 
+-- The template file cannot be found.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1941431282"] = "Die Vorlagendatei kann nicht gefunden werden."
+
 -- Please provide a text or at least one valid document or image.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2013746884"] = "Bitte geben Sie einen Text oder mindestens ein gültiges Dokument oder Bild an."
 
@@ -6746,6 +6776,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2384026372
 
 -- (Optional) Important Aspects
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T24391765"] = "(Optional) Wichtige Aspekte"
+
+-- Choose one of your PowerPoint templates (.pptx, .potx) whose layouts the slides should use. You add your templates with the button next to the list or in the app settings. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T244737996"] = "Wählen Sie eine Ihrer PowerPoint-Vorlagen (.pptx, .potx), deren Layouts die Folien verwenden sollen. Ihre Vorlagen fügen Sie über die Schaltfläche neben der Liste oder in den App-Einstellungen hinzu. Das LLM plant dann jede Folie für eines dieser Layouts, und Sie können eine PowerPoint-Datei (.pptx) im Design Ihrer Vorlage erstellen. Diese Datei öffnen auch andere Programme wie LibreOffice Impress. OpenDocument-Präsentationen (.odp, .otp) lassen sich noch nicht als Vorlage verwenden. Ohne Vorlage erhalten Sie eine Gliederung, die Sie kopieren oder exportieren können."
+
+-- Choose one of your PowerPoint templates (.pptx, .potx) whose layouts the slides should use. You add your templates with the button next to the list or in the app settings. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T244737996::INFORMAL"] = "Wähle eine deiner PowerPoint-Vorlagen (.pptx, .potx), deren Layouts die Folien verwenden sollen. Deine Vorlagen fügst du über die Schaltfläche neben der Liste oder in den App-Einstellungen hinzu. Das LLM plant dann jede Folie für eines dieser Layouts, und du kannst eine PowerPoint-Datei (.pptx) im Design deiner Vorlage erstellen. Diese Datei öffnen auch andere Programme wie LibreOffice Impress. OpenDocument-Präsentationen (.odp, .otp) lassen sich noch nicht als Vorlage verwenden. Ohne Vorlage erhältst du eine Gliederung, die du kopieren oder exportieren kannst."
 
 -- The folder holds no PNG or JPEG pictures.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2452478824"] = "Der Ordner enthält keine PNG- oder JPEG-Bilder."
@@ -6804,9 +6840,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2823798965
 -- Pictures for the slides
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2882839332"] = "Bilder für die Folien"
 
--- Use no template
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2967784903"] = "Keine Vorlage verwenden"
-
 -- Please enter a title for the presentation. This will help the LLM to select more relevant content.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3013824309"] = "Bitte geben Sie einen Titel für die Präsentation ein. Dies hilft dem LLM, relevantere Inhalte auszuwählen."
 
@@ -6843,12 +6876,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3306802135
 -- Advanced Options
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3393521529"] = "Erweiterte Optionen"
 
--- Choose a PowerPoint presentation or template (.pptx, .potx) whose layouts the slides should use. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3447420430"] = "Wählen Sie eine PowerPoint-Präsentation oder -Vorlage (.pptx, .potx), deren Layouts die Folien verwenden sollen. Das LLM plant dann jede Folie für eines dieser Layouts, und Sie können eine PowerPoint-Datei (.pptx) im Design Ihrer Vorlage erstellen. Diese Datei öffnen auch andere Programme wie LibreOffice Impress. OpenDocument-Präsentationen (.odp, .otp) lassen sich noch nicht als Vorlage verwenden. Ohne Vorlage erhalten Sie eine Gliederung, die Sie kopieren oder exportieren können."
-
--- Choose a PowerPoint presentation or template (.pptx, .potx) whose layouts the slides should use. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3447420430::INFORMAL"] = "Wähle eine PowerPoint-Präsentation oder -Vorlage (.pptx, .potx), deren Layouts die Folien verwenden sollen. Das LLM plant dann jede Folie für eines dieser Layouts, und du kannst eine PowerPoint-Datei (.pptx) im Design deiner Vorlage erstellen. Diese Datei öffnen auch andere Programme wie LibreOffice Impress. OpenDocument-Präsentationen (.odp, .otp) lassen sich noch nicht als Vorlage verwenden. Ohne Vorlage erhältst du eine Gliederung, die du kopieren oder exportieren kannst."
-
 -- Please specify the audience for the planned presentation. This will help the LLM to create a presentation that fits your needs. You can specify the audience profile, the age group, organizational level, and the expertise. You don't have to specify all of these parameters, for example you might only want to specify the audience profile and leave the other parameters at their default values.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3465256803"] = "Bitte geben Sie die Zielgruppe für die geplante Präsentation an. So kann das LLM eine Präsentation erstellen, die zu Ihren Anforderungen passt. Sie können das Profil der Zielgruppe, die Altersgruppe, die Organisationsebene und die Fachkenntnisse angeben. Sie müssen nicht alle diese Parameter festlegen; Sie können zum Beispiel nur das Profil der Zielgruppe angeben und die anderen Parameter bei ihren Standardwerten belassen."
 
@@ -6876,20 +6903,17 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3649769130
 -- Attach documents
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3666048746"] = "Dokumente anhängen"
 
--- Select a PowerPoint template
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3690748035"] = "PowerPoint-Vorlage auswählen"
-
 -- For each planning, the LLM gets a random {0} of them.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T382757370"] = "Bei jeder Planung erhält das LLM zufällig {0} davon."
+
+-- These placeholders of the template got no value, so AI Studio removed them from the slides: {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3847685047"] = "Diese Platzhalter der Vorlage haben keinen Wert erhalten, darum hat AI Studio sie aus den Folien entfernt: {0}"
 
 -- Custom target language
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3848935911"] = "Benutzerdefinierte Zielsprache"
 
 -- Create PowerPoint file
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3852632268"] = "PowerPoint-Datei erstellen"
-
--- The template file does not exist.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3882045083"] = "Die Vorlagendatei existiert nicht."
 
 -- Presentation title
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3893271035"] = "Präsentationstitel"
@@ -6998,6 +7022,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T21432
 
 -- When a new slide has no picture for a picture placeholder of its layout, it leaves the placeholder out, as every other placeholder without content. Keep these placeholders to insert pictures of your own later: PowerPoint shows them while you edit and hides them in the slide show.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T2143216044::INFORMAL"] = "Wenn für einen Bildplatzhalter im Layout einer neuen Folie kein Bild vorhanden ist, wird er – wie jeder andere leere Platzhalter auch – weggelassen. Behalte diese Platzhalter bei, um später eigene Bilder einzufügen: PowerPoint zeigt sie beim Bearbeiten an und blendet sie in der Bildschirmpräsentation aus."
+
+-- Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read PowerPoint templates of up to {1} MB. Please choose another template.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T3557034632"] = "Ohne ihre Bilder belegt diese Vorlage {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio PowerPoint-Vorlagen mit bis zu {1} MB lesen. Bitte wählen Sie eine andere Vorlage."
+
+-- Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read PowerPoint templates of up to {1} MB. Please choose another template.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T3557034632::INFORMAL"] = "Ohne ihre Bilder belegt diese Vorlage {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio PowerPoint-Vorlagen mit bis zu {1} MB lesen. Bitte wähle eine andere Vorlage."
 
 -- Choose a folder with pictures and icons, e.g., the picture library of your organization. The LLM reads only their names, never the pictures themselves, and uses a picture where its name fits a slide; it does not have to use any. So clear names such as “rocket-launch.jpg” help. Only PNG and JPEG pictures count: many icons come as SVG, which the assistant leaves out. A picture whose name, or the name of one of its folders, the chosen folder included, starts with “icon” is an icon. An icon may appear on several slides and goes into picture placeholders of any size, except those which cover half the slide or more, as a background picture does. From a folder with more than {0} pictures, the LLM gets a random {0} of them for each planning.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T4122949257"] = "Wählen Sie einen Ordner mit Bildern und Icons, z. B. die Bildbibliothek Ihrer Organisation. Das LLM liest nur ihre Namen, nie die Bilder selbst, und verwendet ein Bild dort, wo sein Name zu einer Folie passt; es muss keines verwenden. Aussagekräftige Namen wie „rocket-launch.jpg“ helfen daher. Es zählen nur PNG- und JPEG-Bilder: Viele Icons liegen als SVG vor, die der Assistent auslässt. Ein Bild, dessen Name oder der Name eines seiner Ordner, den gewählten Ordner eingeschlossen, mit „icon“ beginnt, ist ein Icon. Ein Icon darf auf mehreren Folien vorkommen und kommt in Bildplatzhalter jeder Größe, außer in solche, die die halbe Folie oder mehr bedecken, wie es ein Hintergrundbild tut. Aus einem Ordner mit mehr als {0} Bildern erhält das LLM bei jeder Planung zufällig {0} davon."
@@ -9264,6 +9294,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3655837348::INFORMAL"] = "S
 -- Files which AI Studio needs only for a moment and deletes again.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T366353671"] = "Dateien, die AI Studio nur kurz benötigt und anschließend wieder löscht."
 
+-- Results which AI Studio keeps to save work, such as what a model found out about the fields and parts of a document template. Without them, AI Studio does the work again when needed.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3676570373"] = "Ergebnisse, die AI Studio aufbewahrt, um sich Arbeit zu sparen, z. B. was ein Modell über die Platzhalter und Teile einer Dokumentvorlage herausgefunden hat. Ohne sie erledigt AI Studio diese Arbeit bei Bedarf erneut."
+
 -- What the AI received in your chats besides your messages, such as the content of attached files, the results of tools, and passages of your data sources. It is part of your chats.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3806894665"] = "Was die KI in Ihren Chats zusätzlich zu Ihren Nachrichten erhalten hat, z. B. den Inhalt angehängter Dateien, die Ergebnisse von Werkzeugen und Textstellen aus Ihren Datenquellen. Diese Inhalte sind Teil Ihrer Chats."
 
@@ -9846,6 +9879,99 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DIRECTCHATLAUNCHERSETTINGSACTION::T244391
 -- Change what this tile opens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DIRECTCHATLAUNCHERSETTINGSACTION::T4272203100"] = "Ändern, was diese Kachel öffnet"
 
+-- Export without template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTFORMATMENUITEMS::T2233581051"] = "Ohne Vorlage exportieren"
+
+-- Manage your templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTFORMATMENUITEMS::T3058934130"] = "Verwalten Sie Ihre Vorlagen"
+
+-- Manage your templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTFORMATMENUITEMS::T3058934130::INFORMAL"] = "Verwalte deine Vorlagen"
+
+-- Import Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEADDBUTTONS::T1030289141"] = "Dokumentvorlage importieren"
+
+-- Add Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEADDBUTTONS::T1147436565"] = "Dokumentvorlage hinzufügen"
+
+-- Delete
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1469573738"] = "Löschen"
+
+-- Placeholders of the Document Template '{0}'
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1571563628"] = "Platzhalter der Dokumentvorlage „{0}“"
+
+-- View
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1582017048"] = "Anzeigen"
+
+-- The template file cannot be found.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1941431282"] = "Die Vorlagendatei kann nicht gefunden werden."
+
+-- AI Studio analyzes the template '{0}' again at the next export into it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2127960611"] = "AI Studio analysiert die Vorlage „{0}“ beim nächsten Export in diese Vorlage erneut."
+
+-- Delete Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2234428159"] = "Dokumentvorlage löschen"
+
+-- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2410363932"] = "Fügen Sie hier Ihre Vorlagen hinzu, z. B. die Word- und PowerPoint-Vorlagen Ihrer Organisation. Wenn Sie ein Ergebnis nach Word exportieren, können Sie eine Ihrer Word-Vorlagen auswählen, und der Folien-Assistent bietet Ihre PowerPoint-Vorlagen an."
+
+-- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2410363932::INFORMAL"] = "Füge hier deine Vorlagen hinzu, z. B. die Word- und PowerPoint-Vorlagen deiner Organisation. Wenn du ein Ergebnis nach Word exportierst, kannst du eine deiner Word-Vorlagen auswählen, und der Folien-Assistent bietet deine PowerPoint-Vorlagen an."
+
+-- AI Studio holds no analysis of the template '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2665085202"] = "AI Studio hat keine Analyse der Vorlage „{0}“."
+
+-- Edit Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2775745796"] = "Dokumentvorlage bearbeiten"
+
+-- View Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2970456417"] = "Dokumentvorlage anzeigen"
+
+-- Edit
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3267849393"] = "Bearbeiten"
+
+-- Type
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3512062061"] = "Typ"
+
+-- Actions
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3865031940"] = "Aktionen"
+
+-- Placeholders for document templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3877561906"] = "Platzhalter für Dokumentvorlagen"
+
+-- This document template is managed by your organization.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T4151867878"] = "Diese Dokumentvorlage wird von Ihrer Organisation verwaltet."
+
+-- This document template is managed by your organization.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T4151867878::INFORMAL"] = "Diese Dokumentvorlage wird von deiner Organisation verwaltet."
+
+-- Analyze again
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T4269873947"] = "Erneut analysieren"
+
+-- Document Template Name
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T440622073"] = "Name der Dokumentvorlage"
+
+-- Are you sure you want to delete the document template '{0}'?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T709706475"] = "Sind Sie sicher, dass Sie die Dokumentvorlage „{0}“ löschen möchten?"
+
+-- Are you sure you want to delete the document template '{0}'?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T709706475::INFORMAL"] = "Bist du sicher, dass du die Dokumentvorlage „{0}“ löschen möchtest?"
+
+-- File
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T723007075"] = "Datei"
+
+-- No document templates configured yet.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T812166016"] = "Noch keine Dokumentvorlagen konfiguriert."
+
+-- Check placeholders
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T938073675"] = "Platzhalter prüfen"
+
+-- Manage your templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130"] = "Verwalten Sie Ihre Vorlagen"
+
+-- Manage your templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130::INFORMAL"] = "Verwalte deine Vorlagen"
+
 -- Sections left unchanged because the AI model gave no usable answer for them: {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T1474806928"] = "Abschnitte, die unverändert blieben, weil das KI-Modell dafür keine verwertbare Antwort geliefert hat: {0}"
 
@@ -10010,6 +10136,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEEXCLUSIONEDITOR::T913168756"] = "Stan
 
 -- Saving '{0}'...
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEEXPORTRUNNINGMESSAGE::T1063135893"] = "„{0}“ wird gespeichert …"
+
+-- Cancel
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEEXPORTRUNNINGMESSAGE::T900713019"] = "Abbrechen"
 
 -- Exclude folders ending in build, such as build or app-build
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNHELP::T1241240542"] = "Ordner ausschließen, die auf „build“ enden, z. B. „build“ oder „app-build“"
@@ -10719,6 +10848,66 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDATASOURCESE
 -- Preselect data source selection options?
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDATASOURCESELECTION::T991598424"] = "Datenquellen-Auswahloptionen vorauswählen?"
 
+-- Use the model of the chat or assistant, otherwise the app default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T1098995098"] = "Modell des Chats oder Assistenten verwenden, sonst den App-Standard"
+
+-- Optionally choose a model for analyzing templates. When left empty, the model selected in the chat or assistant you export from analyzes the template, or else the app-wide default provider.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T121360489"] = "Optional können Sie ein Modell für die Analyse von Vorlagen auswählen. Bleibt das Feld leer, analysiert das Modell, das im Chat oder Assistenten ausgewählt ist, aus dem Sie exportieren, die Vorlage, sonst der appweite Standardanbieter."
+
+-- Optionally choose a model for analyzing templates. When left empty, the model selected in the chat or assistant you export from analyzes the template, or else the app-wide default provider.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T121360489::INFORMAL"] = "Optional kannst du ein Modell für die Analyse von Vorlagen auswählen. Bleibt das Feld leer, analysiert das Modell, das im Chat oder Assistenten ausgewählt ist, aus dem du exportierst, die Vorlage, sonst der appweite Standardanbieter."
+
+-- Before an export fills a Word template for the first time, a model finds out what its fields and parts mean, e.g., which field takes the date of a letter and where its text goes. Placeholders which tell where the content goes, such as {{content}}, make this unnecessary. AI Studio keeps the result until the template file changes, until no export used it for 90 days, or until an update of AI Studio reads templates in a new way.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T3444326873"] = "Bevor ein Export zum ersten Mal eine Word-Vorlage ausfüllt, ermittelt ein Modell, wofür ihre Platzhalter und Teile stehen, z. B. welches Feld das Datum eines Briefs aufnimmt und wohin sein Text gehört. Platzhalter von AI Studio wie {{content}}, die sagen, wohin der Inhalt kommt, machen das überflüssig. AI Studio behält das Ergebnis, bis sich die Vorlagendatei ändert, bis 90 Tage lang kein Export sie genutzt hat oder bis ein Update von AI Studio Vorlagen auf eine neue Weise liest."
+
+-- AI Task: Document Structure Analysis
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T4084319324"] = "KI-Aufgabe: Analyse der Dokumentstruktur"
+
+-- Use the model of the chat or assistant, otherwise the app default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1098995098"] = "Modell des Chats oder Assistenten verwenden, sonst den App-Standard"
+
+-- The content does not answer every field of a template, e.g., the reference number of a letter. Marked in yellow, you find such fields quickly in Word.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1419499931"] = "Der Inhalt liefert nicht für jeden Platzhalter einer Vorlage einen Wert, z. B. für das Aktenzeichen eines Briefs. Gelb markiert finden Sie solche Platzhalter in Word schnell."
+
+-- The content does not answer every field of a template, e.g., the reference number of a letter. Marked in yellow, you find such fields quickly in Word.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1419499931::INFORMAL"] = "Der Inhalt liefert nicht für jeden Platzhalter einer Vorlage einen Wert, z. B. für das Aktenzeichen eines Briefs. Gelb markiert findest du solche Platzhalter in Word schnell."
+
+-- The model takes the content over word for word
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1835107590"] = "Das Modell übernimmt den Inhalt wörtlich"
+
+-- AI Task: Filling Document Templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1902153481"] = "KI-Aufgabe: Dokumentvorlagen ausfüllen"
+
+-- Adapt the content to the template?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1931391290"] = "Inhalt an die Vorlage anpassen?"
+
+-- The model may rewrite parts of the content to fit the template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T215842980"] = "Das Modell darf Teile des Inhalts umformen, damit sie zur Vorlage passen"
+
+-- The model may, e.g., split a table into the fields of the template or turn a bold line into a heading. It changes only the form and keeps every statement, name, number, and date.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T2423488797"] = "Das Modell darf z. B. eine Tabelle auf die Platzhalter der Vorlage verteilen oder eine fette Zeile in eine Überschrift umwandeln. Es ändert nur die Form und behält jede Aussage, jeden Namen, jede Zahl und jedes Datum bei."
+
+-- The content only replaces the sample text of the template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3026662832"] = "Der Inhalt ersetzt nur den Beispieltext der Vorlage"
+
+-- Fields the model did not fill
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3371900599"] = "Platzhalter, die das Modell nicht ausgefüllt hat"
+
+-- Optionally choose a model for filling templates. When left empty, the model selected in the chat or assistant you export from fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3718189153"] = "Optional können Sie ein Modell für das Ausfüllen von Vorlagen auswählen. Bleibt das Feld leer, füllt das Modell, das im Chat oder Assistenten ausgewählt ist, aus dem Sie exportieren, die Vorlage aus, sonst der appweite Standardanbieter. Ein Modell, das den Inhalt nicht sehen darf, füllt die Vorlage nie aus."
+
+-- Optionally choose a model for filling templates. When left empty, the model selected in the chat or assistant you export from fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3718189153::INFORMAL"] = "Optional kannst du ein Modell für das Ausfüllen von Vorlagen auswählen. Bleibt das Feld leer, füllt das Modell, das im Chat oder Assistenten ausgewählt ist, aus dem du exportierst, die Vorlage aus, sonst der appweite Standardanbieter. Ein Modell, das den Inhalt nicht sehen darf, füllt die Vorlage nie aus."
+
+-- A model fills the fields of the template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3827709301"] = "Ein Modell füllt die Platzhalter der Vorlage aus"
+
+-- Fill the fields of Word templates?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3835395757"] = "Platzhalter in Word-Vorlagen ausfüllen?"
+
+-- When content is exported into a Word template, a model fills the fields of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T4075426578"] = "Wird ein Inhalt in eine Word-Vorlage exportiert, füllt ein Modell die Platzhalter der Vorlage aus, z. B. Datum und Betreff eines Briefs, und setzt den Inhalt dort ein, wo die Vorlage ihn erwartet. Ohne brauchbare Antwort des Modells ersetzt der Inhalt den Beispieltext der Vorlage."
+
 -- Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKRETRIEVALCONTEXTVALIDATION::T1490986595"] = "Jede Validierung ist eine eigene Anfrage. Mehr gleichzeitige Validierungen bedeuten also entsprechend viele gleichzeitige Anfragen. Einige Anbieter begrenzen die Anzahl der Anfragen pro Minute. Wenn Sie unsicher sind, wählen Sie eine niedrige Einstellung zwischen 1 und 6 Validierungen."
 
@@ -11223,6 +11412,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELCONFIDENCE::T90023
 -- Configure Data Sources
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELDATASOURCES::T476193103"] = "Datenquellen konfigurieren"
 
+-- Configure Document Templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELDOCUMENTTEMPLATES::T1943847043"] = "Dokumentvorlagen konfigurieren"
+
 -- Embedding Result
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELEMBEDDINGS::T1387042335"] = "Einbettungsergebnis"
 
@@ -11627,6 +11819,66 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T2556408625"] = "Die {0} Tex
 
 -- Show the passage the AI received from this source
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T3350418006"] = "Die Textstelle anzeigen, die die KI aus dieser Quelle erhalten hat"
+
+-- Kind
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1073024099"] = "Art"
+
+-- A placeholder of the kind Content stands alone in its paragraph, its table cell, or its text box, since the parts of the content take its place. The fields of a table row, such as {{agendaItem.title}}, stand together in one row of a table in a Word template: AI Studio repeats this row for each entry, with its formatting and its fixed text, while all other rows of the table stay, e.g., a header row or a row of totals.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T123829280"] = "Ein Platzhalter der Art „Inhalt“ steht allein in seinem Absatz, seiner Tabellenzelle oder seinem Textfeld, weil die Teile des Inhalts an seine Stelle treten. Die Felder einer Tabellenzeile, etwa {{agendaItem.title}}, stehen gemeinsam in einer Zeile einer Tabelle in einer Word-Vorlage: AI Studio wiederholt diese Zeile für jeden Eintrag mitsamt ihrer Formatierung und ihrem festen Text, während alle anderen Zeilen der Tabelle erhalten bleiben, etwa eine Kopfzeile oder eine Summenzeile."
+
+-- Kinds of values
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1746572297"] = "Arten von Werten"
+
+-- AI Studio leaves a name which it does not know as it is, so that you notice a typing error.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1822014431"] = "AI Studio lässt einen Namen, den es nicht kennt, unverändert, damit Ihnen ein Tippfehler auffällt."
+
+-- AI Studio leaves a name which it does not know as it is, so that you notice a typing error.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1822014431::INFORMAL"] = "AI Studio lässt einen Namen, den es nicht kennt, unverändert, damit dir ein Tippfehler auffällt."
+
+-- Examples
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1871132598"] = "Beispiele"
+
+-- In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows, the table of contents, and the headings of the current chapter and section work only in Word. A slide shows no placeholder for which the content gives no value.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1999763674"] = "In PowerPoint-Vorlagen funktionieren Platzhalter in den Textfeldern des Folienmasters und der Folienlayouts, auf den Folien der Vorlage sowie in der Fußzeile, die Sie im Folien-Assistenten eingeben. Felder von Tabellenzeilen, das Inhaltsverzeichnis und die Überschriften des aktuellen Kapitels und Abschnitts funktionieren nur in Word. Einen Platzhalter, für den der Inhalt keinen Wert liefert, zeigt eine Folie nicht an."
+
+-- In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows, the table of contents, and the headings of the current chapter and section work only in Word. A slide shows no placeholder for which the content gives no value.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1999763674::INFORMAL"] = "In PowerPoint-Vorlagen funktionieren Platzhalter in den Textfeldern des Folienmasters und der Folienlayouts, auf den Folien der Vorlage sowie in der Fußzeile, die du im Folien-Assistenten eingibst. Felder von Tabellenzeilen, das Inhaltsverzeichnis und die Überschriften des aktuellen Kapitels und Abschnitts funktionieren nur in Word. Einen Platzhalter, für den der Inhalt keinen Wert liefert, zeigt eine Folie nicht an."
+
+-- No placeholder matches the search.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2128697491"] = "Kein Platzhalter passt zur Suche."
+
+-- Placeholder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2307342650"] = "Platzhalter"
+
+-- Search by name or description
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2462650736"] = "Nach Name oder Beschreibung suchen"
+
+-- In a Word template, a placeholder of the kind Content, such as {{content}}, or the fields of a table row tell where the content goes, and AI Studio needs no analysis of the template. Without them, the AI analyzes the rest of the template once, as it does for a template without placeholders, and replaces its sample text with the content, while AI Studio fills the placeholders, e.g., the date in a header.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2687785891"] = "In einer Word-Vorlage sagen ein Platzhalter der Art „Inhalt“ wie {{content}} oder die Felder einer Tabellenzeile, wohin der Inhalt kommt, und AI Studio muss die Vorlage nicht analysieren. Fehlen sie, analysiert die KI den Rest der Vorlage einmal, wie bei einer Vorlage ohne Platzhalter, und ersetzt ihren Beispieltext durch den Inhalt, während AI Studio die Platzhalter füllt, z. B. das Datum in einer Kopfzeile."
+
+-- All placeholders
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2820051982"] = "Alle Platzhalter"
+
+-- Meaning
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2840411108"] = "Bedeutung"
+
+-- Placeholders of AI Studio
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2896335404"] = "Platzhalter von AI Studio"
+
+-- Copies the example to the clipboard
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2927054007"] = "Kopiert das Beispiel in die Zwischenablage"
+
+-- Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3298674144"] = "Schreiben Sie Platzhalter wie {{meeting.date}} in Ihre Word- und PowerPoint-Vorlagen, damit die KI weiß, was wohin gehört: Sie füllt jeden Platzhalter mit den passenden Informationen aus dem Inhalt und lässt alles andere so, wie es in Ihrer Vorlage festgelegt ist. Groß- und Kleinschreibung spielt keine Rolle, und Leerzeichen innerhalb der geschweiften Klammern sind erlaubt, z. B. {{ Meeting.Date }}."
+
+-- Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3298674144::INFORMAL"] = "Schreib Platzhalter wie {{meeting.date}} in deine Word- und PowerPoint-Vorlagen, damit die KI weiß, was wohin gehört: Sie füllt jeden Platzhalter mit den passenden Informationen aus dem Inhalt und lässt alles andere so, wie es in deiner Vorlage festgelegt ist. Groß- und Kleinschreibung spielt keine Rolle, und Leerzeichen innerhalb der geschweiften Klammern sind erlaubt, z. B. {{ Meeting.Date }}."
+
+-- Table row
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3838768003"] = "Tabellenzeile"
+
+-- Copies the placeholder to the clipboard
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERNAME::T2001421482"] = "Kopiert den Platzhalter in die Zwischenablage"
 
 -- Copy {0} to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEXTINFOLINE::T2206391442"] = "{0} in die Zwischenablage kopieren"
@@ -12873,6 +13125,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T121235760"
 -- {0} profiles
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T1238255445"] = "{0} Profile"
 
+-- {0} document templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T1558243005"] = "{0} Dokumentvorlagen"
+
 -- No
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T1642511898"] = "Nein"
 
@@ -12905,6 +13160,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T264970454"
 
 -- {0} transcription provider
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T2681055470"] = "{0} Anbieter für Transkriptionen"
+
+-- {0} document template
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T3047286812"] = "{0} Dokumentvorlage"
 
 -- {0} chat templates
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T3235448458"] = "{0} Chat-Vorlagen"
@@ -14478,6 +14736,111 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T652739927"] = "Dies is
 -- This is the content we loaded from your file — including headings, lists, and formatting. Use this to verify your file loads as expected.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T652739927::INFORMAL"] = "Dies ist der Inhalt, den wir aus deiner Datei geladen haben – einschließlich Überschriften, Listen und Formatierung. Verwende dies, um zu überprüfen, ob deine Datei wie erwartet geladen wird."
 
+-- Please select a template file.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T11274556"] = "Bitte wählen Sie eine Vorlagendatei aus."
+
+-- Please select a template file.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T11274556::INFORMAL"] = "Bitte wähle eine Vorlagendatei aus."
+
+-- Select a document template
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1401531591"] = "Dokumentvorlage auswählen"
+
+-- The name of the document template is mandatory, and each document template must have a unique name.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1713124420"] = "Der Name der Dokumentvorlage ist erforderlich, und jede Dokumentvorlage muss einen eindeutigen Namen haben."
+
+-- Please enter a name for the document template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1836649566"] = "Bitte geben Sie einen Namen für die Dokumentvorlage ein."
+
+-- Please enter a name for the document template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1836649566::INFORMAL"] = "Bitte gib einen Namen für die Dokumentvorlage ein."
+
+-- Update
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1847791252"] = "Aktualisieren"
+
+-- The template file cannot be found.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1941431282"] = "Die Vorlagendatei kann nicht gefunden werden."
+
+-- The selected file is not a supported document template. Supported file types are: {0}.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2126713993"] = "Die ausgewählte Datei ist keine unterstützte Dokumentvorlage. Unterstützte Dateitypen sind: {0}."
+
+-- Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2373578504"] = "Fügen Sie eine Vorlage hinzu, z. B. eine Word- oder PowerPoint-Vorlage Ihrer Organisation. AI Studio merkt sich den Speicherort der Datei, sodass eine neue Version der Vorlage sofort wirksam wird."
+
+-- Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2373578504::INFORMAL"] = "Füge eine Vorlage hinzu, z. B. eine Word- oder PowerPoint-Vorlage deiner Organisation. AI Studio merkt sich den Speicherort der Datei, sodass eine neue Version der Vorlage sofort wirksam wird."
+
+-- Add
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2646845972"] = "Hinzufügen"
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T3448155331"] = "Schließen"
+
+-- Template file
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T3609077655"] = "Vorlagendatei"
+
+-- The name of the document template must not exceed 40 characters.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T3860954064"] = "Der Name der Dokumentvorlage darf nicht länger als 40 Zeichen sein."
+
+-- Document Template Name
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T440622073"] = "Name der Dokumentvorlage"
+
+-- The name of the document template must be unique; the chosen name is already in use.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T87757024"] = "Der Name der Dokumentvorlage muss eindeutig sein; der gewählte Name wird bereits verwendet."
+
+-- Cancel
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T900713019"] = "Abbrechen"
+
+-- Kind
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1073024099"] = "Art"
+
+-- Reason
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1093747001"] = "Grund"
+
+-- These placeholders stay in the template as they are. Correct them in Word or PowerPoint, then check the template again.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1417541368"] = "Diese Platzhalter bleiben in der Vorlage unverändert. Korrigieren Sie sie in Word oder PowerPoint und prüfen Sie die Vorlage dann erneut."
+
+-- These placeholders stay in the template as they are. Correct them in Word or PowerPoint, then check the template again.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1417541368::INFORMAL"] = "Diese Platzhalter bleiben in der Vorlage unverändert. Korrigiere sie in Word oder PowerPoint und prüfe die Vorlage dann erneut."
+
+-- Placeholder
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2307342650"] = "Platzhalter"
+
+-- No placeholder of this template tells where the content goes, such as {{content}} or the fields of a table row. The AI therefore analyzes the rest of the template once and replaces its sample text with the content, while AI Studio fills the placeholders.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2326259833"] = "Kein Platzhalter dieser Vorlage sagt, wohin der Inhalt kommt, wie es {{content}} oder die Felder einer Tabellenzeile tun. Daher analysiert die KI den Rest der Vorlage einmal und ersetzt ihren Beispieltext durch den Inhalt, während AI Studio die Platzhalter füllt."
+
+-- AI Studio reads the placeholders of the template...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2328475789"] = "AI Studio liest die Platzhalter der Vorlage …"
+
+-- Place
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2597472412"] = "Ort"
+
+-- AI Studio cannot read the file of this template. It may have been moved, renamed, or deleted, or it is damaged.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2669220754"] = "AI Studio kann die Vorlagendatei nicht lesen. Sie wurde möglicherweise verschoben, umbenannt oder gelöscht oder ist beschädigt."
+
+-- AI Studio can fill every placeholder of this template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2745860159"] = "AI Studio kann alle Platzhalter in dieser Vorlage ausfüllen."
+
+-- A placeholder of the kind Content or the fields of a table row tell where the content goes. AI Studio therefore needs no analysis of this template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T3413123422"] = "Ein Platzhalter der Art „Inhalt“ oder die Felder einer Tabellenzeile sagen, wohin der Inhalt kommt. AI Studio muss diese Vorlage daher nicht analysieren."
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T3448155331"] = "Schließen"
+
+-- Placeholders which AI Studio fills
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T3509718460"] = "Platzhalter, die AI Studio ausfüllt"
+
+-- This template holds no placeholder of AI Studio. Placeholders such as {{date}} tell the AI what goes where; the question mark next to your document templates shows all of them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T431076474"] = "Diese Vorlage enthält keinen Platzhalter von AI Studio. Platzhalter wie {{date}} geben der KI vor, was wohin gehört. Über das Fragezeichen neben Ihren Dokumentvorlagen können Sie sich alle Platzhalter anzeigen lassen."
+
+-- This template holds no placeholder of AI Studio. Placeholders such as {{date}} tell the AI what goes where; the question mark next to your document templates shows all of them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T431076474::INFORMAL"] = "Diese Vorlage enthält keinen Platzhalter von AI Studio. Platzhalter wie {{date}} geben der KI vor, was wohin gehört. Über das Fragezeichen neben deinen Dokumentvorlagen kannst du dir alle Platzhalter anzeigen lassen."
+
+-- Placeholders which AI Studio cannot fill
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T584936562"] = "Platzhalter, die AI Studio nicht ausfüllen kann"
+
+-- Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read templates of up to {1} MB.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T90192969"] = "Ohne ihre Bilder belegt diese Vorlage {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio Vorlagen mit bis zu {1} MB lesen."
+
 -- Embedding Name
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGMETHODDIALOG::T1427271797"] = "Name der Einbettung"
 
@@ -15123,6 +15486,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1238255445"] = "{0} Pro
 -- Install plugin
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1525735539"] = "Plugin installieren"
 
+-- {0} document templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1558243005"] = "{0} Dokumentvorlagen"
+
 -- Version
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1573770551"] = "Version"
 
@@ -15188,6 +15554,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T266367750"] = "Name"
 
 -- {0} setting it takes control of
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T2868009192"] = "{0} Einstellung, die es übernimmt"
+
+-- {0} document template
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T3047286812"] = "{0} Dokumentvorlage"
 
 -- {0} settings it takes control of
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T3190775003"] = "{0} Einstellungen, die es übernimmt"
@@ -16320,6 +16689,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T22
 -- Hidden files and folders are included
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2288334048"] = "Versteckte Dateien und Ordner werden einbezogen"
 
+-- New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your document templates, which you add in the app settings. Choose no template to let Pandoc write the result files.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2300958273"] = "AI Studio schreibt neue Ergebnisdateien in diese Vorlage, sodass sie deren Formatvorlagen, Seitenlayout, Kopf- und Fußzeilen und Logos behalten. Die Liste bietet die Vorlagen dieses Formats unter Ihren Dokumentvorlagen an, die Sie in den App-Einstellungen hinzufügen. Wählen Sie „Keine Vorlage“, damit Pandoc die Ergebnisdateien schreibt."
+
+-- New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your document templates, which you add in the app settings. Choose no template to let Pandoc write the result files.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2300958273::INFORMAL"] = "AI Studio schreibt neue Ergebnisdateien in diese Vorlage, sodass sie deren Formatvorlagen, Seitenlayout, Kopf- und Fußzeilen und Logos behalten. Die Liste bietet die Vorlagen dieses Formats unter deinen Dokumentvorlagen an, die du in den App-Einstellungen hinzufügst. Wähle „Keine Vorlage“, damit Pandoc die Ergebnisdateien schreibt."
+
 -- Separate multiple file patterns with a semicolon, e.g., *.pdf;*.docx. The standard patterns include all supported audio and video formats as well as images in JPG, PNG, WebP, GIF, BMP, and TIFF format.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T232588799"] = "Trennen Sie mehrere Dateimuster durch ein Semikolon, z. B. *.pdf;*.docx. Die Standardmuster umfassen alle unterstützten Audio- und Videoformate sowie Bilder im JPG-, PNG-, WebP-, GIF-, BMP- und TIFF-Format."
 
@@ -16350,12 +16725,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T26
 -- Default column separator
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2745158463"] = "Standard-Spaltentrennzeichen"
 
--- Choose the format of new result files. Everything except Markdown is converted by Pandoc.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2760965660"] = "Wählen Sie das Format neuer Ergebnisdateien. Alles außer Markdown wird von Pandoc konvertiert."
-
--- Choose the format of new result files. Everything except Markdown is converted by Pandoc.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2760965660::INFORMAL"] = "Wähle das Format neuer Ergebnisdateien. Alles außer Markdown wird von Pandoc konvertiert."
-
 -- Preselect batch processing options?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2849251744"] = "Optionen für die Stapelverarbeitung vorauswählen?"
 
@@ -16367,6 +16736,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T29
 
 -- Only the selected folder is processed
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2958253681"] = "Nur der ausgewählte Ordner wird verarbeitet"
+
+-- Choose the format of new result files. Pandoc writes all of them except Markdown, and Word files only without a template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3055422781"] = "Wählen Sie das Format neuer Ergebnisdateien. Pandoc schreibt alle Formate außer Markdown, Word-Dateien aber nur ohne Vorlage."
+
+-- Choose the format of new result files. Pandoc writes all of them except Markdown, and Word files only without a template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3055422781::INFORMAL"] = "Wähle das Format neuer Ergebnisdateien. Pandoc schreibt alle Formate außer Markdown, Word-Dateien aber nur ohne Vorlage."
 
 -- Include subfolders by default?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3106330739"] = "Unterordner standardmäßig einbeziehen?"
@@ -16391,6 +16766,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T34
 
 -- Processing pace
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3428873429"] = "Verarbeitungsgeschwindigkeit"
+
+-- Default template
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3430473180"] = "Standardvorlage"
 
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3448155331"] = "Schließen"
@@ -16775,6 +17153,15 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDATASOURCES::T344815
 
 -- Configured Data Sources
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDATASOURCES::T543942217"] = "Konfigurierte Datenquellen"
+
+-- Your Document Templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDOCUMENTTEMPLATES::T1167516740"] = "Ihre Dokumentvorlagen"
+
+-- Your Document Templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDOCUMENTTEMPLATES::T1167516740::INFORMAL"] = "Deine Dokumentvorlagen"
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDOCUMENTTEMPLATES::T3448155331"] = "Schließen"
 
 -- When enabled, you can preselect some ERI server options.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGERISERVER::T1280666275"] = "Wenn diese Option aktiviert ist, können Sie einige ERI-Serveroptionen vorauswählen."
@@ -17391,12 +17778,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T25714
 -- Preselect the audience age group
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T2645589441"] = "Altersgruppe der Zielgruppe vorauswählen"
 
--- The slides use the layouts of this PowerPoint presentation or template (.pptx, .potx), and you can create a PowerPoint file (.pptx) from the result. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Leave it empty to plan an outline only.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T2931578847"] = "Die Folien verwenden die Layouts dieser PowerPoint-Präsentation oder -Vorlage (.pptx, .potx), und Sie können aus dem Ergebnis eine PowerPoint-Datei (.pptx) erstellen. OpenDocument-Präsentationen (.odp, .otp) lassen sich noch nicht als Vorlage verwenden. Lassen Sie das Feld leer, um nur eine Gliederung zu planen."
-
--- The slides use the layouts of this PowerPoint presentation or template (.pptx, .potx), and you can create a PowerPoint file (.pptx) from the result. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Leave it empty to plan an outline only.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T2931578847::INFORMAL"] = "Die Folien verwenden die Layouts dieser PowerPoint-Präsentation oder -Vorlage (.pptx, .potx), und du kannst aus dem Ergebnis eine PowerPoint-Datei (.pptx) erstellen. OpenDocument-Präsentationen (.odp, .otp) lassen sich noch nicht als Vorlage verwenden. Lass das Feld leer, um nur eine Gliederung zu planen."
-
 -- Preselect a readable template above to choose its layouts for kinds of slides.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3212897766"] = "Wählen Sie oben eine lesbare Vorlage aus, um ihre Layouts für Folienarten vorauszuwählen."
 
@@ -17421,6 +17802,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T33446
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3448155331"] = "Schließen"
 
+-- The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your document templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3454918828"] = "Die Folien verwenden die Layouts dieser PowerPoint-Vorlage, und Sie können aus dem Ergebnis eine PowerPoint-Datei (.pptx) erstellen. Die Liste bietet die PowerPoint-Präsentationen und -Vorlagen (.pptx, .potx) unter Ihren Dokumentvorlagen an, die Sie in den App-Einstellungen hinzufügen. OpenDocument-Präsentationen (.odp, .otp) lassen sich noch nicht als Vorlage verwenden. Wählen Sie „Keine Vorlage“, um nur eine Gliederung zu planen."
+
+-- The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your document templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3454918828::INFORMAL"] = "Die Folien verwenden die Layouts dieser PowerPoint-Vorlage, und du kannst aus dem Ergebnis eine PowerPoint-Datei (.pptx) erstellen. Die Liste bietet die PowerPoint-Präsentationen und -Vorlagen (.pptx, .potx) unter deinen Dokumentvorlagen an, die du in den App-Einstellungen hinzufügst. OpenDocument-Präsentationen (.odp, .otp) lassen sich noch nicht als Vorlage verwenden. Wähle „Keine Vorlage“, um nur eine Gliederung zu planen."
+
 -- PowerPoint template
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3472250354"] = "PowerPoint-Vorlage"
 
@@ -17429,9 +17816,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T35064
 
 -- Visual elements
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T366689306"] = "Visuelle Elemente"
-
--- Select a PowerPoint template
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3690748035"] = "PowerPoint-Vorlage auswählen"
 
 -- Preselect important aspects
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3705987833"] = "Wichtige Aspekte vorauswählen"
@@ -19929,14 +20313,14 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1242911840"] = "Ideen, Fachwissen
 -- Thank you very much, Kerstin, for creating the Wiki, for advising us on ERI with real use cases, and for your work on version 2 of the ERI protocol.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1367356224"] = "Vielen herzlichen Dank, Kerstin, für die Erstellung des Wikis, deine Beratung zu ERI anhand realer Anwendungsfälle und deine Arbeit an Version 2 des ERI-Protokolls."
 
--- Thank you, Sabrina, for bringing file attachments to the chat, for the Slide Assistant and the SWOT Analysis Assistant, for the protection against prompt injection, and for translating, checking, and improving whole documents.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1425196484"] = "Vielen Dank, Sabrina, dass du den Chat um Dateianhänge erweitert, den Folien-Assistenten und den SWOT-Analyse-Assistenten entwickelt, den Schutz vor Prompt-Injection eingebaut und das Übersetzen, Prüfen und Verbessern ganzer Dokumente möglich gemacht hast."
-
 -- Thank you for being the first to contribute a one-time donation.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1470916504"] = "Vielen Dank, dass du die erste einmalige Spende geleistet hast."
 
 -- Thank you, Peer, for your courage in being the second person to support the project financially.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1714878838"] = "Vielen Dank, Peer, für deinen Mut, als zweite Person das Projekt finanziell zu unterstützen."
+
+-- Thank you, Sabrina, for bringing file attachments to the chat, for the Slide Assistant and the SWOT Analysis Assistant, for the protection against prompt injection, for translating, checking, and improving whole documents, and for the export into Word templates.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1852459341"] = "Vielen Dank, Sabrina, für die Dateianhänge im Chat, den Folien-Assistenten und den SWOT-Analyse-Assistenten, den Schutz vor Prompt-Injection, das Übersetzen, Prüfen und Verbessern ganzer Dokumente sowie den Export in Word-Vorlagen."
 
 -- Individual Contributors
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1874835680"] = "Einzelspender"
@@ -20514,6 +20898,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2537778562
 -- Not yet specified
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2566503670"] = "Noch nicht angegeben"
 
+-- No template
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2655535264"] = "Keine Vorlage"
+
 -- No minimum confidence level chosen
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2828607242"] = "Kein Mindestvertrauensniveau ausgewählt"
 
@@ -20534,6 +20921,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3061414822
 
 -- Check every hour
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3137986690"] = "Jede Stunde überprüfen"
+
+-- Keep the sample text
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T314851818"] = "Beispieltext behalten"
+
+-- Leave the field empty
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3329363834"] = "Platzhalter leer lassen"
 
 -- Compress automatically and replace the earlier messages
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T340081694"] = "Automatisch komprimieren und die bisherigen Nachrichten ersetzen"
@@ -20579,6 +20972,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T453866521"
 
 -- Chat
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T578410699"] = "Chat"
+
+-- Mark the sample text in yellow
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T616768063"] = "Beispieltext gelb markieren"
 
 -- Reset the assistant, so that it starts anew next time
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T715634053"] = "Setze den Assistenten zurück, damit er beim nächsten Mal von vorn beginnt"
@@ -21357,6 +21753,117 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREPAIR::T857336889"] = "Der Index de
 -- The index of the data source '{0}' cannot be read anymore. Repairing it means building the index from scratch: everything indexed so far is thrown away, and every document of this data source is sent to your embedding provider once more. With a cloud provider, this costs money, and with a large data source it takes a while. Do you want to repair this data source now?
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREPAIR::T857336889::INFORMAL"] = "Der Index der Datenquelle „{0}“ kann nicht mehr gelesen werden. Bei einer Reparatur wird der Index vollständig neu erstellt: Alle bisher indexierten Daten werden verworfen und jedes Dokument dieser Datenquelle erneut an deinen Einbettungsanbieter gesendet. Bei einem Cloud-Anbieter entstehen dadurch Kosten, und bei einer großen Datenquelle kann dies einige Zeit dauern. Möchtest du diese Datenquelle jetzt reparieren?"
 
+-- '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1183113293"] = "„{0}“"
+
+-- The export would overwrite the file of the document template '{0}' itself. Please export again and choose another file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1326212050"] = "Der Export würde die Datei der Dokumentvorlage „{0}“ selbst überschreiben. Bitte exportieren Sie erneut und wählen Sie eine andere Datei."
+
+-- The export would overwrite the file of the document template '{0}' itself. Please export again and choose another file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1326212050::INFORMAL"] = "Der Export würde die Datei der Dokumentvorlage „{0}“ selbst überschreiben. Bitte exportiere erneut und wähle eine andere Datei."
+
+-- AI Studio cannot read the places of the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1356496134"] = "AI Studio kann die Platzhalter der Dokumentvorlage „{0}“ nicht lesen, daher ersetzt der Inhalt ihren Beispieltext."
+
+-- No model may see this content and fill the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1578278007"] = "Kein Modell darf diesen Inhalt sehen und die Dokumentvorlage „{0}“ ausfüllen, daher ersetzt der Inhalt ihren Beispieltext. Bitte überprüfen Sie in den Einstellungen das Mindestvertrauensniveau und das Modell der KI-Aufgabe, die Dokumentvorlagen ausfüllt."
+
+-- No model may see this content and fill the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1578278007::INFORMAL"] = "Kein Modell darf diesen Inhalt sehen und die Dokumentvorlage „{0}“ ausfüllen, daher ersetzt der Inhalt ihren Beispieltext. Bitte überprüfe in den Einstellungen das Mindestvertrauensniveau und das Modell der KI-Aufgabe, die Dokumentvorlagen ausfüllt."
+
+-- The export succeeded.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1713926719"] = "Der Export war erfolgreich."
+
+-- a field without a name
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1797256854"] = "ein Platzhalter ohne Namen"
+
+-- The export failed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1895034475"] = "Der Export ist fehlgeschlagen."
+
+-- No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1926432378"] = "Kein Modell darf die Dokumentvorlage „{0}“ analysieren, daher ersetzt der Inhalt ihren Beispieltext. Bitte überprüfen Sie in den Einstellungen das Mindestvertrauensniveau und das Modell der KI-Aufgabe, die Dokumentvorlagen analysiert."
+
+-- No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1926432378::INFORMAL"] = "Kein Modell darf die Dokumentvorlage „{0}“ analysieren, daher ersetzt der Inhalt ihren Beispieltext. Bitte überprüfe in den Einstellungen das Mindestvertrauensniveau und das Modell der KI-Aufgabe, die Dokumentvorlagen analysiert."
+
+-- Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1929227007"] = "Ohne ihre Bilder belegt die Dokumentvorlage „{0}“ {1} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio in Vorlagen mit bis zu {2} MB schreiben. Bitte wählen Sie eine andere Vorlage oder exportieren Sie ohne Vorlage."
+
+-- Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1929227007::INFORMAL"] = "Ohne ihre Bilder belegt die Dokumentvorlage „{0}“ {1} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio in Vorlagen mit bis zu {2} MB schreiben. Bitte wähle eine andere Vorlage oder exportiere ohne Vorlage."
+
+-- AI Studio cannot write the content where the AI placed it in the document template '{0}', so the whole content goes into its placeholder of the content instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2082501229"] = "AI Studio kann den Inhalt nicht dorthin in die Dokumentvorlage „{0}“ schreiben, wo die KI ihn platziert hat, daher kommt der gesamte Inhalt in ihren Platzhalter der Art „Inhalt“."
+
+-- The AI gave no usable analysis of the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2315577359"] = "Die KI hat keine brauchbare Analyse der Dokumentvorlage „{0}“ geliefert, daher ersetzt der Inhalt ihren Beispieltext."
+
+-- The AI gave no usable answer about what goes where in the document template '{0}', so the whole content goes into its placeholder of the content instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T241639652"] = "Die KI hat keine brauchbare Antwort gegeben, was in der Dokumentvorlage „{0}“ wohin gehört, daher kommt der gesamte Inhalt in ihren Platzhalter der Art „Inhalt“."
+
+-- The AI left one part of the content out of the document template '{0}': {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2531826285"] = "Die KI hat einen Teil des Inhalts aus der Dokumentvorlage „{0}“ weggelassen: {1}"
+
+-- The document template '{0}' changed while AI Studio filled it, so the whole content goes into its placeholder of the content instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2628290150"] = "Die Dokumentvorlage „{0}“ hat sich geändert, während AI Studio sie ausfüllte, daher kommt der gesamte Inhalt in ihren Platzhalter der Art „Inhalt“."
+
+-- No model may see this content and fill the document template '{0}', so the whole content goes into its placeholder of the content instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2638764874"] = "Kein Modell darf diesen Inhalt sehen und die Dokumentvorlage „{0}“ ausfüllen, daher kommt der gesamte Inhalt in ihren Platzhalter der Art „Inhalt“. Bitte überprüfen Sie in den Einstellungen das Mindestvertrauensniveau und das Modell der KI-Aufgabe, die Dokumentvorlagen ausfüllt."
+
+-- No model may see this content and fill the document template '{0}', so the whole content goes into its placeholder of the content instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2638764874::INFORMAL"] = "Kein Modell darf diesen Inhalt sehen und die Dokumentvorlage „{0}“ ausfüllen, daher kommt der gesamte Inhalt in ihren Platzhalter der Art „Inhalt“. Bitte überprüfe in den Einstellungen das Mindestvertrauensniveau und das Modell der KI-Aufgabe, die Dokumentvorlagen ausfüllt."
+
+-- AI Studio cannot read the text of this content, e.g., because it nests lists or quotes too deeply, so it cannot write the text into the document template '{0}'. Please export it without a template.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2648505909"] = "AI Studio kann den Text dieses Inhalts nicht lesen, z. B. weil Listen oder Zitate darin zu tief verschachtelt sind, und kann den Text daher nicht in die Dokumentvorlage „{0}“ schreiben. Bitte exportieren Sie ihn ohne Vorlage."
+
+-- AI Studio cannot read the text of this content, e.g., because it nests lists or quotes too deeply, so it cannot write the text into the document template '{0}'. Please export it without a template.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2648505909::INFORMAL"] = "AI Studio kann den Text dieses Inhalts nicht lesen, z. B. weil Listen oder Zitate darin zu tief verschachtelt sind, und kann den Text daher nicht in die Dokumentvorlage „{0}“ schreiben. Bitte exportiere ihn ohne Vorlage."
+
+-- The document template '{0}' has more than {1} paragraphs and tables, too many for the AI to analyze it, so the content takes the place of its sample text instead. A placeholder of the content tells AI Studio where the content goes without an analysis.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2998232453"] = "Die Dokumentvorlage „{0}“ hat mehr als {1} Absätze und Tabellen, zu viele für eine Analyse durch die KI, daher ersetzt der Inhalt ihren Beispieltext. Ein Platzhalter der Art „Inhalt“ sagt AI Studio auch ohne Analyse, wohin der Inhalt kommt."
+
+-- The AI is analyzing the document template. This happens once per template...
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3312481094"] = "Die KI analysiert die Dokumentvorlage. Das geschieht einmal je Vorlage …"
+
+-- The AI chose {0} values which AI Studio cannot write into the document template '{1}': {2}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3313941356"] = "Die KI hat {0} Werte gewählt, die AI Studio nicht in die Dokumentvorlage „{1}“ schreiben kann: {2}"
+
+-- The document template '{0}' changed while AI Studio filled it, so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3560819861"] = "Die Dokumentvorlage „{0}“ hat sich geändert, während AI Studio sie ausfüllte, daher ersetzt der Inhalt ihren Beispieltext."
+
+-- Only text messages can be exported.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3576815370"] = "Nur Textnachrichten können exportiert werden."
+
+-- The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3584392165"] = "Der Export in die Dokumentvorlage „{0}“ ist fehlgeschlagen. Bitte überprüfen Sie, ob die Vorlage lesbar ist und die Zieldatei nicht in einem anderen Programm geöffnet ist."
+
+-- The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3584392165::INFORMAL"] = "Der Export in die Dokumentvorlage „{0}“ ist fehlgeschlagen. Bitte überprüfe, ob die Vorlage lesbar ist und die Zieldatei nicht in einem anderen Programm geöffnet ist."
+
+-- The AI left {0} parts of the content out of the document template '{1}': {2}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3589324794"] = "Die KI hat {0} Teile des Inhalts aus der Dokumentvorlage „{1}“ weggelassen: {2}"
+
+-- The file of the document template '{0}' cannot be found. Please check the template in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619"] = "Die Datei der Dokumentvorlage „{0}“ kann nicht gefunden werden. Bitte überprüfen Sie die Vorlage in den Einstellungen."
+
+-- The file of the document template '{0}' cannot be found. Please check the template in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619::INFORMAL"] = "Die Datei der Dokumentvorlage „{0}“ kann nicht gefunden werden. Bitte überprüfe die Vorlage in den Einstellungen."
+
+-- The AI is deciding what goes where in the document template...
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3818253471"] = "Die KI entscheidet, was in der Dokumentvorlage wohin gehört …"
+
+-- The AI chose a value which AI Studio cannot write into the document template '{0}': {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T448856732"] = "Die KI hat einen Wert gewählt, den AI Studio nicht in die Dokumentvorlage „{0}“ schreiben kann: {1}"
+
+-- AI Studio cannot write the content where the AI placed it in the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T49602686"] = "AI Studio kann den Inhalt nicht dorthin in die Dokumentvorlage „{0}“ schreiben, wo die KI ihn platziert hat, daher ersetzt der Inhalt ihren Beispieltext."
+
+-- AI Studio is reading the document template...
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T74610319"] = "AI Studio liest die Dokumentvorlage …"
+
+-- The AI gave no usable answer about what goes where in the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T751232571"] = "Die KI hat keine brauchbare Antwort gegeben, was in der Dokumentvorlage „{0}“ wohin gehört, daher ersetzt der Inhalt ihren Beispieltext."
+
 -- Document
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::DOCUMENTSEGMENTFORMATS::T4165204724"] = "Dokument"
 
@@ -21380,6 +21887,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T39
 
 -- Charts, SmartArt, comments, the alternative texts of pictures, and the properties of the document, such as its title, stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check text boxes and table cells of a fixed size.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T3987467163::INFORMAL"] = "Diagramme, SmartArt, Kommentare, die Alternativtexte von Bildern sowie die Eigenschaften des Dokuments, z. B. dessen Titel, bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfe daher Textfelder und Tabellenzellen mit fester Größe."
+
+-- Unknown template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTTEMPLATEEXTENSIONS::T2426101481"] = "Unbekannte Vorlage"
+
+-- PowerPoint template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTTEMPLATEEXTENSIONS::T3472250354"] = "PowerPoint-Vorlage"
+
+-- Word template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTTEMPLATEEXTENSIONS::T3743897861"] = "Word-Vorlage"
 
 -- Please drop a file, not a folder.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DROPPEDFILE::T1472251601"] = "Bitte legen Sie eine Datei ab, keinen Ordner."
@@ -21971,15 +22487,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::PANDOC::T695293525"] = "AI Studio konnte die n
 
 -- AI Studio couldn't install Pandoc.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PANDOC::T932858631"] = "AI Studio konnte Pandoc nicht installieren."
-
--- The export succeeded.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::PANDOCEXPORT::T1713926719"] = "Der Export war erfolgreich."
-
--- The export failed.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::PANDOCEXPORT::T1895034475"] = "Der Export ist fehlgeschlagen."
-
--- Only text messages can be exported.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::PANDOCEXPORT::T3576815370"] = "Nur Textnachrichten können exportiert werden."
 
 -- The export succeeded.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLAINFILEEXPORT::T1713926719"] = "Der Export war erfolgreich."
@@ -22622,6 +23129,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATION::T3331620576
 
 -- Document Analysis Policy
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T16338172"] = "Regelwerk für die Dokumentenanalyse"
+
+-- Document Template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T2404156870"] = "Dokumentvorlage"
 
 -- Chat Template
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T2515475479"] = "Chat-Vorlage"
@@ -23877,6 +24387,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T3507473059"] = "Medien"
 -- Certificate bundle
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T3543954504"] = "Zertifikatsbündel"
 
+-- Document template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T3742750438"] = "Dokumentvorlage"
+
 -- Source like prefix
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T378481461"] = "Quellcodeähnliches Präfix"
 
@@ -24878,6 +25391,633 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCEEXTENSIONS::T4261248356"] = "Von der KI 
 
 -- Sources used by tools
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCEEXTENSIONS::T535360212"] = "Quellen, die von Werkzeugen verwendet werden"
+
+-- Account number as its country writes it, e.g., CLABE (MX), CBU or CVU (AR), or CCI (PE)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1058719092"] = "Kontonummer in der im jeweiligen Land üblichen Schreibweise, z. B. CLABE (MX), CBU oder CVU (AR) oder CCI (PE)"
+
+-- Number in a commercial or company register, e.g., of Companies House or a corporate number (JP)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1061003932"] = "Nummer im Handels- oder Unternehmensregister, z. B. bei Companies House, oder eine Corporate Number (JP)"
+
+-- Name, student ID, degree program, degree, and semester of a student
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1105653244"] = "Name, Matrikelnummer, Studiengang, Abschluss und Fachsemester einer studierenden Person"
+
+-- National tax number, e.g., Steuernummer (DE), EIN (US), ABN (AU), business number (CA), or unified social credit code (CN)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1124128066"] = "Nationale Steuernummer, z. B. Steuernummer (DE), EIN (US), ABN (AU), Business Number (CA) oder Unified Social Credit Code (CN)"
+
+-- List of references or sources
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1131141911"] = "Literatur- oder Quellenverzeichnis"
+
+-- Person who carries out the experiment, person responsible, and witness
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1167704240"] = "Person, die das Experiment durchführt, verantwortliche Person und Zeugin oder Zeuge"
+
+-- Hypothesis of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1193467778"] = "Hypothese des Experiments"
+
+-- Start and end of a business trip
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1208648834"] = "Beginn und Ende einer Dienstreise"
+
+-- Medical history, findings, diagnoses, and procedures
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1242749110"] = "Anamnese, Befunde, Diagnosen und Eingriffe"
+
+-- Description, probability, impact, and mitigation of a risk
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1310777343"] = "Beschreibung, Wahrscheinlichkeit, Auswirkung und Gegenmaßnahmen eines Risikos"
+
+-- Examiners of a thesis
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1315420457"] = "Gutachter oder Prüfer einer Abschlussarbeit"
+
+-- Objective, setup, and materials and devices of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1365748911"] = "Zielsetzung, Aufbau sowie Materialien und Geräte des Experiments"
+
+-- Date of the message of the recipient which the document answers
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1365946173"] = "Datum der Nachricht des Empfängers, auf die das Dokument antwortet"
+
+-- Postal address of the patient
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1366157985"] = "Postanschrift des Patienten"
+
+-- Name of the applicant
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T138260334"] = "Name der antragstellenden Person"
+
+-- Contact details as one block
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1384841058"] = "Kontaktdaten als ein Block"
+
+-- General
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1432485131"] = "Allgemein"
+
+-- Number, description, responsible person, and status of a task
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1439064293"] = "Nummer, Beschreibung, zuständige Person und Status einer Aufgabe"
+
+-- Place, room, or link of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1474867277"] = "Ort, Raum oder Link der Sitzung"
+
+-- Allergies
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1497829143"] = "Allergien"
+
+-- A table of minutes in a Word template, line by line, with | between its cells: a header row and one row whose left cell holds the title and the text of an agenda item, each in a paragraph of its own. AI Studio repeats this row for each agenda item and keeps the header row.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1542217587"] = "Eine Protokolltabelle in einer Word-Vorlage, zeilenweise mit | zwischen den Zellen: eine Kopfzeile und eine Zeile, deren linke Zelle den Titel und den Text eines Tagesordnungspunkts enthält, jeweils in einem eigenen Absatz. AI Studio wiederholt diese Zeile für jeden Tagesordnungspunkt und behält die Kopfzeile bei."
+
+-- Quantity, unit price, tax rate, and amount of an item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1545023492"] = "Menge, Einzelpreis, Steuersatz und Betrag eines Postens"
+
+-- Costs of a business trip
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1563171896"] = "Kosten einer Dienstreise"
+
+-- Chapters whose headings the template gives: introduction, methods, results, and discussion
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1588904966"] = "Kapitel, deren Überschriften die Vorlage vorgibt: Einleitung, Methoden, Ergebnisse und Diskussion"
+
+-- Chair and minute taker
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T160806382"] = "Sitzungsleitung und Protokollführung"
+
+-- Type of the bank account, e.g., checking or savings
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1625788302"] = "Art des Bankkontos, z. B. Girokonto oder Sparkonto"
+
+-- Therapy, medication, laboratory results, and recommended further procedure
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1635913959"] = "Therapie, Medikation, Laborwerte und empfohlenes weiteres Vorgehen"
+
+-- Date of birth of the patient
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1697671706"] = "Geburtsdatum des Patienten"
+
+-- Participants: {{meeting.participants}}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1724215150"] = "Teilnehmende: {{meeting.participants}}"
+
+-- Person who signs the document, with role
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1749615594"] = "Person, die das Dokument unterzeichnet, und ihre Funktion"
+
+-- Postal address of the recipient, as on an envelope
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1759319053"] = "Postanschrift des Empfängers, wie auf einem Briefumschlag"
+
+-- Item                   | Tasks {{agendaItem.title}}   | {{agendaItem.actions}} {{agendaItem.content}} |
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1853194485"] = "Punkt                  | Aufgaben\n{{agendaItem.title}}   | {{agendaItem.actions}}\n{{agendaItem.content}} |"
+
+-- Grade and examiner of an exam
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1900431283"] = "Note und Prüfer einer Prüfung"
+
+-- Name, number, and laboratory of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1921356388"] = "Name, Nummer und Labor des Experiments"
+
+-- Date of the quote and date until which it is valid
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1961010840"] = "Datum des Angebots und Datum, bis zu dem es gilt"
+
+-- Releasability marking, copy number, and issuing office of a classified document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T197151045"] = "Freigabevermerk, Ausfertigungsnummer und herausgebende Stelle einer Verschlusssache"
+
+-- Subject line, e.g., of a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1973184821"] = "Betreffzeile, z. B. eines Briefes"
+
+-- Milestones, risks, and the history of revisions, each as one block
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1983853199"] = "Meilensteine, Risiken und Änderungshistorie, jeweils als ein Block"
+
+-- Headings of the current chapter and section, e.g., in a header: Word shows them on every page
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2029371800"] = "Überschriften des aktuellen Kapitels und Abschnitts, z. B. in einer Kopfzeile: Word zeigt sie auf jeder Seite an"
+
+-- A list within a sentence separates its entries with commas. Alone in its paragraph, it shows one entry per line.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2063561805"] = "Eine Liste innerhalb eines Satzes trennt ihre Einträge durch Kommas. Steht sie allein in einem Absatz, wird jeder Eintrag in einer eigenen Zeile angezeigt."
+
+-- Postal address of the applicant
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2073801294"] = "Postanschrift der antragstellenden Person"
+
+-- Date of the invoice
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2145213826"] = "Rechnungsdatum"
+
+-- Patient with number, health insurer, insurance number, and case number
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2212698068"] = "Patient mit Patientennummer, Krankenkasse, Versichertennummer und Fallnummer"
+
+-- A text box in the slide master of a PowerPoint template: every slide shows the name of the project and the date. The footer which you write in the Slide Assistant takes placeholders as well.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2227473509"] = "Ein Textfeld im Folienmaster einer PowerPoint-Vorlage: Auf jeder Folie werden der Projektname und das Datum angezeigt. Auch für die Fußzeile, die Sie im Folien-Assistenten eingeben, können Sie Platzhalter verwenden."
+
+-- A text box in the slide master of a PowerPoint template: every slide shows the name of the project and the date. The footer which you write in the Slide Assistant takes placeholders as well.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2227473509::INFORMAL"] = "Ein Textfeld im Folienmaster einer PowerPoint-Vorlage: Auf jeder Folie werden der Projektname und das Datum angezeigt. Auch für die Fußzeile, die du im Folien-Assistenten eingibst, kannst du Platzhalter verwenden."
+
+-- Several placeholders within one sentence: AI Studio writes the date and the times in the language of the document, and the words around them stay.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2238917826"] = "Mehrere Platzhalter innerhalb eines Satzes: AI Studio gibt das Datum und die Uhrzeiten in der Sprache des Dokuments aus; die umgebenden Wörter bleiben unverändert."
+
+-- Holder or beneficiary of the bank account
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2259695154"] = "Kontoinhaber oder Begünstigter des Bankkontos"
+
+-- Title, kind, and supervisor of a thesis
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2261839284"] = "Titel, Art und Betreuungsperson einer Abschlussarbeit"
+
+-- Postal address of the organization
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2273289095"] = "Postanschrift der Organisation"
+
+-- Who is responsible for the tasks of an agenda item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2280873148"] = "Wer für die Aufgaben eines Tagesordnungspunkts verantwortlich ist"
+
+-- Ward, physician in charge, referring physician, and when the patient comes back
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2283346255"] = "Station, behandelnder und überweisender Arzt sowie Termin der Wiedervorstellung"
+
+-- Results, deviations from the plan, and notes on safety
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2283620952"] = "Ergebnisse, Abweichungen vom Plan und Sicherheitshinweise"
+
+-- Date of the meeting or event
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2284138409"] = "Datum der Sitzung oder Veranstaltung"
+
+-- Date of an exam
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2313122804"] = "Prüfungsdatum"
+
+-- Alias for instant payments, e.g., PIX key (BR), UPI ID (IN), PayNow (SG), or alias CBU (AR)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2341445068"] = "Alias für Sofortzahlungen, z. B. PIX-Schlüssel (BR), UPI-ID (IN), PayNow (SG) oder CBU-Alias (AR)"
+
+-- Name and status of a milestone
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2353374141"] = "Name und Status eines Meilensteins"
+
+-- Courts and contracts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2392725175"] = "Gerichte und Verträge"
+
+-- Court with its chamber or division
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2409262960"] = "Gericht mit seiner Kammer oder seinem Senat"
+
+-- Recommendation of a review, e.g., accept
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2412450514"] = "Empfehlung eines Gutachtens, z. B. „annehmen“"
+
+-- Date of the hearing
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2446319281"] = "Termin der mündlichen Verhandlung"
+
+-- Meetings and minutes
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2492829019"] = "Sitzungen und Protokolle"
+
+-- Date by which the payment is due
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2511238308"] = "Datum, bis zu dem die Zahlung fällig ist"
+
+-- Email address of the recipient
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2550225144"] = "E-Mail-Adresse des Empfängers"
+
+-- Medicine
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2556266301"] = "Medizin"
+
+-- Date of a revision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2581274482"] = "Datum einer Überarbeitung"
+
+-- Letters and contacts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T258787568"] = "Briefe und Kontakte"
+
+-- Participants, absentees, and guests
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2620552247"] = "Teilnehmende, Abwesende und Gäste"
+
+-- Decisions, tasks, and notes of an agenda item, often empty
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2649787974"] = "Beschlüsse, Aufgaben und Hinweise zu einem Tagesordnungspunkt, oft leer"
+
+-- When the tasks of an agenda item are due
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2656207759"] = "Bis wann die Aufgaben eines Tagesordnungspunkts erledigt sein sollen"
+
+-- Date of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2704971144"] = "Datum des Experiments"
+
+-- Facts, motions, and evidence of a case
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2710611595"] = "Sachverhalt, Anträge und Beweismittel eines Verfahrens"
+
+-- When a task is due
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2732527275"] = "Bis wann eine Aufgabe erledigt sein soll"
+
+-- Payment reference
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2739663784"] = "Verwendungszweck"
+
+-- Date of a milestone
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2804104019"] = "Datum eines Meilensteins"
+
+-- Topic, kind, and number of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T284222687"] = "Thema, Art und Nummer der Sitzung"
+
+-- Number of the invoice and date or period of the service
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2886409347"] = "Rechnungsnummer und Datum oder Zeitraum der Leistung"
+
+-- Laboratory and experiments
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2894570385"] = "Labor und Experimente"
+
+-- Parties of a case and their counsel
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2897438755"] = "Parteien eines Verfahrens und ihre Bevollmächtigten"
+
+-- Judges, witnesses, and experts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2909378936"] = "Richter, Zeugen und Sachverständige"
+
+-- Postal address of the bank, e.g., for international transfers
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2929121219"] = "Postanschrift der Bank, z. B. für Auslandsüberweisungen"
+
+-- Summary, strengths, weaknesses, and comments of a review
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T295611819"] = "Zusammenfassung, Stärken, Schwächen und Anmerkungen eines Gutachtens"
+
+-- Docket number, title, subject, and amount in dispute of a case
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2990172978"] = "Aktenzeichen, Bezeichnung, Gegenstand und Streitwert eines Verfahrens"
+
+-- Admission and discharge
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2999522347"] = "Aufnahme und Entlassung"
+
+-- Date of the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3017624590"] = "Datum des Dokuments"
+
+-- Notes and remarks
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3031931558"] = "Notizen und Anmerkungen"
+
+-- Bank details as one block, as the content writes them: the most robust choice in every country
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T303460660"] = "Bankverbindung als ein Block, so wie der Inhalt sie schreibt: in jedem Land die robusteste Wahl"
+
+-- Title, number, term, lecturer, and credits of a course
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3041238262"] = "Titel, Nummer, Semester, Dozent und Leistungspunkte einer Lehrveranstaltung"
+
+-- Subject matter and clauses of a contract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3081104095"] = "Vertragsgegenstand und Vertragsklauseln"
+
+-- University, faculty, and chair or institute
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3109160005"] = "Hochschule, Fakultät und Lehrstuhl oder Institut"
+
+-- Date of the invitation and of the next meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3113585463"] = "Datum der Einladung und der nächsten Sitzung"
+
+-- Salutation and closing of a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3116466559"] = "Anrede und Grußformel eines Briefes"
+
+-- Authority with its department and the officer in charge
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3139731075"] = "Behörde mit ihrem Referat und der zuständigen Sachbearbeitung"
+
+-- Organization and payment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3146017649"] = "Organisation und Zahlung"
+
+-- File or case number under which the organization files the matter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3153277533"] = "Akten- oder Geschäftszeichen, unter dem die Organisation den Vorgang führt"
+
+-- Item                     | Quantity              | Price                  | Amount {{lineItem.description}} | {{lineItem.quantity}} | {{lineItem.unitPrice}} | {{lineItem.amount}} Net                      |                       |                        | {{total.net}} Tax                      |                       |                        | {{total.tax}} Total                    |                       |                        | {{total.gross}}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3162663864"] = "Position                 | Menge                 | Preis                  | Betrag\n{{lineItem.description}} | {{lineItem.quantity}} | {{lineItem.unitPrice}} | {{lineItem.amount}}\nNetto                    |                       |                        | {{total.net}}\nSteuer                   |                       |                        | {{total.tax}}\nGesamt                   |                       |                        | {{total.gross}}"
+
+-- Delivery address
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3174374221"] = "Lieferanschrift"
+
+-- Ruling and reasoning of an administrative decision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3179328037"] = "Entscheidung und Begründung eines Bescheids"
+
+-- Postal address of the sender
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T31894817"] = "Postanschrift des Absenders"
+
+-- Laboratory notebook and page
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3222619863"] = "Laborbuch und Seite"
+
+-- Classification or confidentiality, e.g., internal
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T322467143"] = "Einstufung oder Vertraulichkeit, z. B. intern"
+
+-- Reasoning and operative part of a decision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3237714988"] = "Begründung und Tenor einer Entscheidung"
+
+-- How the total is calculated
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3282531712"] = "Wie sich der Gesamtbetrag berechnet"
+
+-- What was reported and discussed in the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T332280452"] = "Was in der Sitzung berichtet und besprochen wurde"
+
+-- References of the sender and of the recipient, e.g., in a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3334050960"] = "Bezugszeichen des Absenders und des Empfängers, z. B. in einem Brief"
+
+-- Number of the quote
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3335357310"] = "Nummer des Angebots"
+
+-- Name, organization, role, and attendance of a participant
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3339736512"] = "Name, Organisation, Rolle und Anwesenheit einer teilnehmenden Person"
+
+-- Samples of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3359179025"] = "Proben des Experiments"
+
+-- Tasks as one list
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3369913653"] = "Aufgaben in einer Liste"
+
+-- Number of the minutes
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3405528671"] = "Nummer des Protokolls"
+
+-- Name, acronym, and number of the project
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3422811224"] = "Name, Akronym und Nummer des Projekts"
+
+-- Date of an application
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3436731567"] = "Datum eines Antrags"
+
+-- Bank and branch
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3455215914"] = "Bank und Filiale"
+
+-- Reports, projects, and science
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3499023985"] = "Berichte, Projekte und Wissenschaft"
+
+-- Version, author, and changes of a revision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3525342095"] = "Version, Autor und Änderungen einer Überarbeitung"
+
+-- Number and period of a report
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3527102182"] = "Nummer und Zeitraum eines Berichts"
+
+-- Contact person with email address, phone number, and department
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3596055364"] = "Ansprechperson mit E-Mail-Adresse, Telefonnummer und Abteilung"
+
+-- Email address and phone number of the sender
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3603385328"] = "E-Mail-Adresse und Telefonnummer des Absenders"
+
+-- Terms of payment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T368774891"] = "Zahlungsbedingungen"
+
+-- Items as one block
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3716102568"] = "Posten als ein Block"
+
+-- VAT or GST registration, e.g., VAT ID (EU), VAT number (UK), GSTIN (IN), GST/HST number (CA), or registration number starting with T (JP)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3717853849"] = "Umsatzsteuer-Kennung, z. B. USt-IdNr. (EU), VAT Number (UK), GSTIN (IN), GST/HST-Nummer (CA) oder die Registrierungsnummer mit T am Anfang (JP)"
+
+-- Title and subtitle of the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3727610079"] = "Titel und Untertitel des Dokuments"
+
+-- Quotes, orders, and invoices
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3807516694"] = "Angebote, Bestellungen und Rechnungen"
+
+-- Start, end, and date of signing of a contract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T381524811"] = "Beginn, Ende und Datum der Unterzeichnung eines Vertrags"
+
+-- Sender with role, organization, and department
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3823391706"] = "Absender mit Funktion, Organisation und Abteilung"
+
+-- Summary and abstract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T385075788"] = "Zusammenfassung und Abstract"
+
+-- Recipient with organization and department
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3916533136"] = "Empfänger mit Organisation und Abteilung"
+
+-- Person who prepared the document and answers for it, besides the other authors
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3979974735"] = "Person, die das Dokument erstellt hat und es neben den weiteren Autorinnen und Autoren verantwortet"
+
+-- Legal basis and fee of an administrative decision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4001119533"] = "Rechtsgrundlage und Gebühr eines Bescheids"
+
+-- Start and end of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4043562966"] = "Beginn und Ende der Sitzung"
+
+-- Keywords
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4050491253"] = "Schlagwörter"
+
+-- People who travel
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4055647574"] = "Reisende"
+
+-- IBAN and BIC, which is also called SWIFT code
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4060352991"] = "IBAN und BIC, auch SWIFT-Code genannt"
+
+-- Submission and defense of a thesis
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4063448834"] = "Abgabe und Verteidigung einer Abschlussarbeit"
+
+-- Deadline which the document sets
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4065352785"] = "Frist, die das Dokument setzt"
+
+-- VAT ID of the customer, e.g., for the reverse charge in the EU
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4085022797"] = "USt-IdNr. des Kunden, z. B. für das Reverse-Charge-Verfahren in der EU"
+
+-- National code of the bank, e.g., ABA routing number (US), sort code (UK), institution and transit number (CA), BSB (AU), IFSC (IN), CNAPS code (CN), bank and branch code (JP), or Bankleitzahl (DE)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4095903650"] = "Nationale Bankleitzahl, z. B. ABA Routing Number (US), Sort Code (UK), Institution and Transit Number (CA), BSB (AU), IFSC (IN), CNAPS-Code (CN), Bank- und Filialcode (JP) oder Bankleitzahl (DE)"
+
+-- Further chapters whose headings the template gives: conclusion, outlook, acknowledgements, and appendix
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4103673328"] = "Weitere Kapitel, deren Überschriften die Vorlage vorgibt: Fazit, Ausblick, Danksagung und Anhang"
+
+-- The prompt text of a placeholder in a slide layout of PowerPoint, which shows until somebody types: when it is exactly one placeholder of AI Studio, the AI learns what this field of the layout is meant for.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4133960938"] = "Der Hinweistext eines Platzhalters in einem Folienlayout von PowerPoint, den PowerPoint zeigt, bis jemand etwas eingibt: Besteht er aus genau einem Platzhalter von AI Studio, erfährt die KI, wofür dieses Feld des Layouts gedacht ist."
+
+-- Main content: everything which no other placeholder takes. Without the AI, the whole content goes here.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4155400169"] = "Hauptinhalt: alles, was von keinem anderen Platzhalter übernommen wird. Ohne KI wird der gesamte Inhalt hier eingefügt."
+
+-- Currency of the amounts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4164671557"] = "Währung der Beträge"
+
+-- Security and public administration
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4170235631"] = "Sicherheit und öffentliche Verwaltung"
+
+-- Agenda
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4191600949"] = "Tagesordnung"
+
+-- Parties of a contract, one per line
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4198279980"] = "Vertragsparteien, jeweils eine pro Zeile"
+
+-- Destination and purpose of a business trip
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4210519867"] = "Ziel und Zweck einer Dienstreise"
+
+-- A letter, one paragraph per line: the address of the recipient takes as many lines as it has, place and date share a line, and {{content}} stands alone in its paragraph, where the text of the letter goes.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4221030534"] = "Ein Brief, ein Absatz pro Zeile: Die Empfängeradresse umfasst so viele Zeilen wie nötig, Ort und Datum stehen in derselben Zeile, und {{content}} steht allein in einem Absatz, in den der Brieftext eingefügt wird."
+
+-- Number of an application
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T426754886"] = "Nummer eines Antrags"
+
+-- Meeting on {{meeting.date}} from {{meeting.start}} to {{meeting.end}}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4269335470"] = "Sitzung am {{meeting.date}} von {{meeting.start}} bis {{meeting.end}} Uhr"
+
+-- Version and status, e.g., draft
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4269788713"] = "Version und Status, z. B. Entwurf"
+
+-- Position, description, and unit of an item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4277223212"] = "Position, Beschreibung und Einheit eines Postens"
+
+-- Start and end of the project
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T466497970"] = "Beginn und Ende des Projekts"
+
+-- Number of the order and of the customer
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T503233541"] = "Bestell- und Kundennummer"
+
+-- What was reported and discussed about an agenda item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T515077758"] = "Was zu einem Tagesordnungspunkt berichtet und besprochen wurde"
+
+-- Number, title, period of notice, remuneration, and place of signing of a contract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T578782401"] = "Nummer, Titel, Kündigungsfrist, Vergütung und Ort der Vertragsunterzeichnung"
+
+-- Name and website of the organization which issues the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T581197338"] = "Name und Website der Organisation, die das Dokument ausstellt"
+
+-- Further recipients and attachments
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T600627308"] = "Weitere Empfänger und Anlagen"
+
+-- Authors, reviewers, and the people who approve the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T725850983"] = "Autorinnen und Autoren, Prüferinnen und Prüfer sowie die Personen, die das Dokument genehmigen"
+
+-- Client with number, attorney, and law firm
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T740183702"] = "Mandant mit Nummer, Rechtsanwalt und Kanzlei"
+
+-- Number, title, and presenter of an agenda item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T742515004"] = "Nummer, Titel und vortragende Person eines Tagesordnungspunkts"
+
+-- Procedure, parameters, and observations of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T750406903"] = "Durchführung, Parameter und Beobachtungen des Experiments"
+
+-- Place where the document is written, e.g., before the date of a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T751712260"] = "Ort, an dem das Dokument verfasst wird, z. B. vor dem Datum eines Briefes"
+
+-- Universities and teaching
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T771473435"] = "Hochschulen und Lehre"
+
+-- Decisions of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T780178999"] = "Beschlüsse der Sitzung"
+
+-- Business trips
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T785904375"] = "Dienstreisen"
+
+-- Table of contents, which AI Studio inserts as a field of Word
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T789625343"] = "Inhaltsverzeichnis, das AI Studio als Word-Feld einfügt"
+
+-- Net total, taxes, tax rate, gross total, and discount
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T857145604"] = "Nettosumme, Steuern, Steuersatz, Bruttosumme und Rabatt"
+
+-- A table of an invoice in a Word template: AI Studio repeats the row of the items for each item, keeps the header row, and fills the rows of the totals below.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T871878368"] = "Eine Rechnungstabelle in einer Word-Vorlage: AI Studio wiederholt die Positionszeile für jede Position, behält die Kopfzeile bei und füllt die darunterliegenden Summenzeilen aus."
+
+-- Grant number, funder, and lead of the project
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T908574298"] = "Förderkennzeichen, Fördergeber und Leitung des Projekts"
+
+-- Date of the order and of the delivery
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T988574186"] = "Datum der Bestellung und der Lieferung"
+
+-- Unknown place
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T1278534514"] = "Unbekannter Ort"
+
+-- Text box
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T2144992647"] = "Textfeld"
+
+-- Text of the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T248301081"] = "Text des Dokuments"
+
+-- Footnote or endnote
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T273359587"] = "Fußnote oder Endnote"
+
+-- Header or footer
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T2862286436"] = "Kopf- oder Fußzeile"
+
+-- Table, row {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3179798447"] = "Tabelle, Zeile {0}"
+
+-- Table
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3607948159"] = "Tabelle"
+
+-- Slide layout
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3613808460"] = "Folienlayout"
+
+-- Slide {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3921179924"] = "Folie {0}"
+
+-- Slide
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T4291281030"] = "Folie"
+
+-- Slide master
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T777019536"] = "Folienmaster"
+
+-- Table row within a content control
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T923305369"] = "Tabellenzeile in einem Inhaltssteuerelement"
+
+-- Slide layout '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T953802814"] = "Folienlayout „{0}“"
+
+-- The template cannot take this placeholder there, e.g., a table of contents or a field of a table row on a slide.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T1181010118"] = "Die Vorlage kann diesen Platzhalter an dieser Stelle nicht aufnehmen, z. B. ein Inhaltsverzeichnis oder ein Feld einer Tabellenzeile auf einer Folie."
+
+-- Another placeholder of the same name takes the parts of the content already.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T129932022"] = "Ein anderer Platzhalter mit demselben Namen nimmt die Teile des Inhalts bereits auf."
+
+-- Another row holds the fields of the same kind of entry already.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T1715154145"] = "Eine andere Zeile enthält bereits die Felder für einen Eintrag derselben Art."
+
+-- This looks like a placeholder but is none, so AI Studio leaves it as it is. A name consists of the letters A to Z and digits, starts with a letter, and separates its parts with dots, e.g., meeting.date.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T2011280877"] = "Das sieht aus wie ein Platzhalter, ist aber keiner, daher lässt AI Studio den Text unverändert. Ein Name besteht aus den Buchstaben A bis Z und Ziffern, beginnt mit einem Buchstaben und trennt die einzelnen Teile mit Punkten, z. B. meeting.date."
+
+-- AI Studio knows no placeholder of this name, e.g., because of a typing error.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T2062625742"] = "AI Studio kennt keinen Platzhalter mit diesem Namen, z. B. aufgrund eines Tippfehlers."
+
+-- The row holds fields of another kind of entry already, e.g., of agenda items and of tasks.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T2251052711"] = "Die Zeile enthält bereits Felder einer anderen Art von Eintrag, z. B. von Tagesordnungspunkten und von Aufgaben."
+
+-- The placeholder has to stand alone in its paragraph, or alone in the prompt text of a slide layout.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T3164669542"] = "Der Platzhalter muss allein in seinem Absatz stehen oder allein im Hinweistext eines Folienlayouts."
+
+-- AI Studio cannot fill this placeholder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T3403077170"] = "AI Studio kann diesen Platzhalter nicht ausfüllen."
+
+-- The placeholder is a field of a table row, so it has to stand in a row of a table in the text of the document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T35479502"] = "Der Platzhalter ist ein Feld einer Tabellenzeile und muss daher in einer Zeile einer Tabelle im Text des Dokuments stehen."
+
+-- The placeholder is no plain text, e.g., it lies across a link, a line break, a tracked change, or a field.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T569504004"] = "Der Platzhalter ist kein reiner Text, z. B. weil er sich über einen Link, einen Zeilenumbruch, eine nachverfolgte Änderung oder ein Feld erstreckt."
+
+-- The placeholder takes parts of the content or makes a table of contents, so it has to stand in the text of the document, not in a header or a footer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T830075095"] = "Der Platzhalter übernimmt Teile des Inhalts oder erstellt ein Inhaltsverzeichnis. Daher muss er im Text des Dokuments stehen, nicht in einer Kopf- oder Fußzeile."
+
+-- Text
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1041509726"] = "Text"
+
+-- AI Studio makes it itself, without the AI, e.g., the table of contents of a Word document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1523567510"] = "AI Studio erzeugt den Wert selbst, ohne KI, z. B. das Inhaltsverzeichnis eines Word-Dokuments."
+
+-- Automatic
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1634363268"] = "Automatisch"
+
+-- Number
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1642719936"] = "Zahl"
+
+-- Lines
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2316959964"] = "Zeilen"
+
+-- List
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2368288673"] = "Liste"
+
+-- One line, e.g., a subject.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2630957418"] = "Eine Zeile, z. B. ein Betreff."
+
+-- Entries such as names: within a sentence separated by commas, alone in a paragraph one per line.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2956614765"] = "Einträge wie Namen werden innerhalb eines Satzes durch Kommas getrennt; stehen sie allein in einem Absatz, jeweils einer pro Zeile."
+
+-- Content
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3244793698"] = "Inhalt"
+
+-- A time of day, written in the language of the document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T335306028"] = "Eine Uhrzeit, geschrieben in der Sprache des Dokuments."
+
+-- Unknown
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3424652889"] = "Unbekannt"
+
+-- Several lines, e.g., a postal address.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3531274690"] = "Mehrere Zeilen, z. B. eine Postanschrift."
+
+-- Time
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3756319748"] = "Uhrzeit"
+
+-- A date, written in the language of the document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3808335280"] = "Ein Datum, geschrieben in der Sprache des Dokuments."
+
+-- A number or an amount, as the content writes it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3952316806"] = "Eine Zahl oder ein Betrag, wie im Inhalt angegeben."
+
+-- Parts of the content, taken over word for word. The placeholder stands alone in its paragraph, its table cell, or its text box.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T865265894"] = "Teile des Inhalts, wörtlich übernommen. Der Platzhalter steht allein in seinem Absatz, seiner Tabellenzelle oder seinem Textfeld."
+
+-- Date
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T995259257"] = "Datum"
 
 -- The provider '{0}' returned an invalid tool calling response. Check the provider's tool calling configuration and see the logs for details.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::HARNESS::TOOLCALLINGMESSAGES::T2768311456"] = "Der Anbieter „{0}“ hat eine ungültige Antwort für Werkzeug-Aufrufe zurückgegeben. Überprüfen Sie die Werkzeug-Aufruf-Konfiguration des Anbieters und sehen Sie für weitere Details in den Protokollen nach."

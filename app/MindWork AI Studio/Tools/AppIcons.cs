@@ -527,6 +527,18 @@ public static class AppIcons
     /// <summary>Formats the selected text in italics.</summary>
     public const string FORMAT_ITALIC = LucideIcons.ITALIC;
 
+    /// <summary>Marks a document template, such as a Word or PowerPoint template of the user or of the organization, or the settings which list them.</summary>
+    public const string DOCUMENT_TEMPLATE = LucideIcons.LAYOUT_TEMPLATE;
+
+    /// <summary>Marks the AI task which finds out what the places and parts of a document template mean, or its settings.</summary>
+    public const string DOCUMENT_STRUCTURE_ANALYSIS = LucideIcons.SCAN_TEXT;
+
+    /// <summary>Marks the AI task which fills the places and parts of a document template with the content of an export, or its settings.</summary>
+    public const string DOCUMENT_TEMPLATE_FILLING = LucideIcons.FILE_PEN_LINE;
+
+    /// <summary>Checks which placeholders of AI Studio, such as {{date}}, a document template holds, and which of them AI Studio cannot fill.</summary>
+    public const string DOCUMENT_TEMPLATE_PLACEHOLDERS = LucideIcons.BRACES;
+
     /// <summary>Shows a dialog or an editor in fullscreen.</summary>
     public const string FULLSCREEN = LucideIcons.MAXIMIZE;
 

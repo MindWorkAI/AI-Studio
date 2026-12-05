@@ -178,7 +178,7 @@ public sealed class DataV6
 
     public DataEMail EMail { get; set; } = new();
 
-    public DataSlideBuilder SlideBuilder { get; set; } = new();
+    public DataSlideBuilderV6 SlideBuilder { get; set; } = new();
 
     public DataAssistantBuilder AssistantBuilder { get; set; } = new();
 

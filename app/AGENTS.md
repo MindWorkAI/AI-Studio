@@ -187,6 +187,30 @@ presentation with the Open XML SDK (`DocumentFormat.OpenXml`), in `app/MindWork 
 **Area guide:** `app/MindWork AI Studio/Tools/PowerPoint/AGENTS.md`, with how a presentation comes about
 and the rules which are easy to break.
 
+## Word templates
+
+An answer exported into a Word template is written with the Open XML SDK as well, in
+`app/MindWork AI Studio/Tools/Word/`; without a template, Pandoc writes it. Both kinds of Office documents
+come about along a `PackageSkeleton` of their template, in a `StagedDocument` which `TargetFile` streams into the
+file the user chose, all from `app/MindWork AI Studio/Tools/OpenXml/`.
+
+Word and PowerPoint templates are document templates (`Settings/DocumentTemplate.cs`), which users keep in the
+app settings: the export menus of documents list the Word templates, the Slide Assistant the PowerPoint
+ones. Every export menu which offers the document formats, such as that of a chat answer or of a result of
+the BeyondFacts Lab, takes them from `DocumentFormatMenuItems`, so that each one lists the templates. Which templates of a kind a place offers, and how it shows them, comes from `DocumentTemplateExtensions`;
+a selection of them is `DocumentTemplateSelection`. A setting or an assistant keeps the ID of the chosen document
+template, never the path of its file, and finds the template with `FindServing`. A new kind of template joins
+`FileTypes.DOCUMENT_TEMPLATE` once something uses it.
+
+An AI task fills a Word template during an export, and it sends the content to a model. So an export tells where its
+content comes from, as a `DocumentExportSource` with the restrictions of its chat or assistant and the provider selected
+there right now, e.g., through `ExportSourceFunc` of `ContentBlockComponent`. A host which cannot tell passes none; the export
+then sends the content nowhere and writes it as without the AI task: into the placeholder of the content of a prepared
+template, or else in place of the sample text.
+
+**Area guide:** `app/MindWork AI Studio/Tools/Word/AGENTS.md`, with how a document comes about and the
+rules which are easy to break.
+
 ## Document Segments
 
 An assistant which works on a whole document, such as the Translation assistant with "Translate document",

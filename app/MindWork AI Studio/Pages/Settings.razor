@@ -29,6 +29,8 @@
                 <SettingsPanelDataSources/>
             }
 
+            <SettingsPanelDocumentTemplates/>
+
             @if (PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager))
             {
                 <SettingsPanelAITaskDataSourceSelection AvailableLLMProvidersFunc="@(() => this.availableLLMProviders)"/>
@@ -36,6 +38,8 @@
             }
 
             <SettingsPanelAITaskChatCompression AvailableLLMProvidersFunc="@(() => this.availableLLMProviders)"/>
+            <SettingsPanelAITaskDocumentStructureAnalysis AvailableLLMProvidersFunc="@(() => this.availableLLMProviders)"/>
+            <SettingsPanelAITaskDocumentTemplateFilling AvailableLLMProvidersFunc="@(() => this.availableLLMProviders)"/>
             <SettingsPanelAITaskContentCleaner AvailableLLMProvidersFunc="@(() => this.availableLLMProviders)"/>
             <SettingsPanelAITaskAssistantAudit AvailableLLMProvidersFunc="@(() => this.availableLLMProviders)"/>
 

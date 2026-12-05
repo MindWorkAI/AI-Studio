@@ -123,10 +123,7 @@
                                      Color="Color.Primary"
                                      MaxHeight="@MenuDefaults.MAX_HEIGHT"
                                      Disabled="@this.IsBusy(kind)">
-                                @foreach (var format in FileExportFormat.DocumentFormats)
-                                {
-                                    <MudMenuItem @key="format" OnClick="@(() => this.ExportAsync(kind, confirmed, format))" Icon="@format.Icon" Label="@format.Name"/>
-                                }
+                                <DocumentFormatMenuItems OnExport="@(choice => this.ExportAsync(kind, confirmed, choice.Format, choice.DocumentTemplate))"/>
                                 <MudDivider/>
                                 @foreach (var format in FileExportFormat.TextFormats)
                                 {

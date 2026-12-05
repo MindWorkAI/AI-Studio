@@ -1,6 +1,8 @@
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ConversationSummary;
 using AIStudio.AIOperations.DataSourceChoice;
+using AIStudio.AIOperations.DocumentStructureAnalysis;
+using AIStudio.AIOperations.DocumentTemplateFilling;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.AIOperations.TextContentCleaning;
@@ -17,6 +19,7 @@ using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
@@ -273,10 +276,15 @@ internal sealed class Program
         builder.Services.AddSingleton<RetrievalContextValidationOperation>();
         builder.Services.AddSingleton<PluginAuditOperation>();
         builder.Services.AddSingleton<ConversationSummaryOperation>();
+        builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
+        builder.Services.AddSingleton<DocumentTemplateFillingOperation>();
+        builder.Services.AddSingleton<DocumentTemplateStructureService>();
+        builder.Services.AddSingleton<DocumentTemplateFillingService>();
         builder.Services.AddTransient<AssistantPluginAuditService>();
         builder.Services.AddHostedService<UpdateService>();
         builder.Services.AddHostedService<TemporaryChatService>();
         builder.Services.AddHostedService<ProvenanceCleanupService>();
+        builder.Services.AddHostedService<DocumentTemplateAnalysisCleanupService>();
         builder.Services.AddHostedService<DataRestoreFollowUpService>();
 
         // Compatibility shim, see documentation/compatibility-shims/2026-10-relative-data-paths.md. Remove after 2027-04-14:

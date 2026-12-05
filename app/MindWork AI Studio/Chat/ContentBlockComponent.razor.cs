@@ -1,5 +1,8 @@
 using AIStudio.Components;
 using AIStudio.Dialogs;
+using AIStudio.Settings;
+using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using Microsoft.AspNetCore.Components;
@@ -139,6 +142,18 @@ public partial class ContentBlockComponent : MSGComponentBase
     [Parameter]
     public IReadOnlyList<Tools.Components> SendToDestinations { get; set; } = [];
 
+    /// <summary>
+    /// Tells where the content of this block comes from, so that an export into a Word template lets the AI task fill
+    /// the template, see DocumentExportSource.
+    /// </summary>
+    /// <remarks>
+    /// Asked at the time of the export, since the restrictions of a chat grow with it. Null for a block whose source
+    /// nobody knows: its export writes the content in place of the sample text of the template, without sending it
+    /// anywhere.
+    /// </remarks>
+    [Parameter]
+    public Func<DocumentExportSource>? ExportSourceFunc { get; set; }
+
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
 
@@ -156,6 +171,12 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Inject]
     private PandocAvailabilityService PandocAvailability { get; init; } = null!;
+
+    [Inject]
+    private DocumentTemplateFillingService DocumentTemplateFilling { get; init; } = null!;
+
+    [Inject]
+    private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
     private bool HideContent { get; set; }
     private bool hasRenderHash;
@@ -649,7 +670,9 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <summary>
     /// Exports the entire message, ending with the notice that AI generated it when that is switched on.
     /// </summary>
-    private async Task ExportDocument(FileExportFormat format)
+    /// <param name="format">The format to write.</param>
+    /// <param name="documentTemplate">The template to export into; null to write the document without one.</param>
+    private async Task ExportDocument(FileExportFormat format, DocumentTemplate? documentTemplate = null)
     {
         try
         {
@@ -659,7 +682,12 @@ public partial class ContentBlockComponent : MSGComponentBase
             //
             var disclosureService = this.GetsAIGeneratedContentDisclosure ? this.DisclosureService : null;
             if (format.UsesPandoc)
-                await PandocExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName);
+            {
+                // Only what a model wrote passes the prompt injection filter:
+                var source = this.ExportSourceFunc?.Invoke() is { } host ? host with { IsWrittenByModel = this.Role is ChatRole.AI } : null;
+                var filling = DocumentExportFilling.Of(source, this.DocumentTemplateFilling, this.PromptInjectionGuard, this.SettingsManager);
+                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName, documentTemplate, filling);
+            }
             else if (this.Content.TryGetExportMarkdown(out var markdown))
                 await PlainFileExport.ToFile(this.RustService, this.EffectiveExportTitle, format, disclosureService?.AddDisclosureToMarkdown(markdown) ?? markdown, this.ExportFileName);
         }

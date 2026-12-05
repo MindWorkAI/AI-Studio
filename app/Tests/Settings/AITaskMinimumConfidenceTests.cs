@@ -62,6 +62,24 @@ public sealed class AITaskMinimumConfidenceTests
         Assert.That(AIStudio.Tools.ComponentsExtensions.MinimumConfidence(AIStudio.Tools.Components.AI_TASK_CHAT_COMPRESSION, settingsManager), Is.EqualTo(ConfidenceLevel.HIGH), "The chat compression has no preselection switch, so nothing may turn its minimum off.");
     }
 
+    [Test]
+    public void TheDocumentStructureAnalysisAlwaysAppliesItsMinimum()
+    {
+        var settingsManager = CreateSettingsManager();
+        settingsManager.ConfigurationData.DocumentStructureAnalysis.MinimumProviderConfidence = ConfidenceLevel.HIGH;
+
+        Assert.That(AIStudio.Tools.ComponentsExtensions.MinimumConfidence(AIStudio.Tools.Components.AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS, settingsManager), Is.EqualTo(ConfidenceLevel.HIGH), "The analysis of templates has no preselection switch, so nothing may turn its minimum off.");
+    }
+
+    [Test]
+    public void TheDocumentTemplateFillingAlwaysAppliesItsMinimum()
+    {
+        var settingsManager = CreateSettingsManager();
+        settingsManager.ConfigurationData.DocumentTemplateFilling.MinimumProviderConfidence = ConfidenceLevel.HIGH;
+
+        Assert.That(AIStudio.Tools.ComponentsExtensions.MinimumConfidence(AIStudio.Tools.Components.AI_TASK_DOCUMENT_TEMPLATE_FILLING, settingsManager), Is.EqualTo(ConfidenceLevel.HIGH), "The filling of templates has no preselection switch, so nothing may turn its minimum off.");
+    }
+
     private static void AssertMinimumFollowsPreselection(SettingsManager settingsManager, AIStudio.Tools.Components component, Action<bool> setPreselection)
     {
         setPreselection(false);

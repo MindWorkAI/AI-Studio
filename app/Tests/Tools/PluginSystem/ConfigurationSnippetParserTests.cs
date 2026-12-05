@@ -58,6 +58,7 @@ public sealed class ConfigurationSnippetParserTests
         PluginConfigurationObjectType.CHAT_TEMPLATE,
         PluginConfigurationObjectType.DATA_SOURCE,
         PluginConfigurationObjectType.DOCUMENT_ANALYSIS_POLICY,
+        PluginConfigurationObjectType.DOCUMENT_TEMPLATE,
     ];
 
     [TestCaseSource(nameof(EXPORTABLE_TYPES))]
@@ -251,6 +252,8 @@ public sealed class ConfigurationSnippetParserTests
             PreselectedProvider = Guid.NewGuid().ToString(),
             HidePolicyDefinition = true,
         }.ExportAsConfigurationSection(),
+
+        PluginConfigurationObjectType.DOCUMENT_TEMPLATE => new DocumentTemplate(1, Guid.NewGuid().ToString(), QUOTED_TEXT, WINDOWS_PATH).ExportAsConfigurationSection(),
 
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "This test knows no export for this type."),
     };
