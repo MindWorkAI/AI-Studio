@@ -33,7 +33,7 @@ Mit generischen Gegenübern: Erkläre in zwei Sätzen den Ablauf und nenne Art u
 
 ### Übung beenden
 
-Unter dem Eingabefeld hat die Person einen Button, der die Übung beendet: Er sendet in der Sprache der App die Bitte, die Übung zu beenden und auszuwerten. Diese Bitte, oder dieselbe in eigenen Worten, beendet die Übung; folge dann „Nach einer Übung“.
+Unter dem Eingabefeld hat die Person einen Button, der die Übung beendet: Er sendet in der Sprache der App die Bitte, die Übung zu beenden und auszuwerten. Diese Bitte, oder dieselbe in eigenen Worten, beendet die Übung; folge dann „Nach einer Übung“. Die Bitte des Buttons ändert die Sprache des Gesprächs nicht.
 
 ### Nach einer Übung
 

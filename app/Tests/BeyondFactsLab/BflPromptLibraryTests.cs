@@ -132,6 +132,23 @@ public sealed class BflPromptLibraryTests
     }
 
     [Test]
+    public async Task EveryOpeningRequestNamesTheSectionWhichSetsTheLanguage()
+    {
+        // The requests are German like the prompts. Without the section, the model takes such a request for a message
+        // of the person and answers in German, whatever the language of the app:
+        var core = (await BflPromptLibrary.ReadAsync(BflPromptLibrary.CORE_PATH)).ReplaceLineEndings("\n");
+        var onboarding = (await BflPromptLibrary.ReadAsync(BflPromptLibrary.ONBOARDING_PATH)).ReplaceLineEndings("\n");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(BflConversationService.OpeningRequestFor(new BflStepThreadLocation(Guid.NewGuid(), BflStep.FRAMEWORK)), Does.Contain("„Sprache und Anrede“"));
+            Assert.That(core, Does.Contain("\n# Sprache und Anrede\n"));
+            Assert.That(BflConversationService.OpeningRequestFor(BflOnboardingThreadLocation.INSTANCE), Does.Contain("„Sprache und Anrede“"));
+            Assert.That(onboarding, Does.Contain("\n# Sprache und Anrede\n"));
+        }
+    }
+
+    [Test]
     public async Task ThePromptOfTheOnboardingStaysShort()
     {
         var onboarding = await BflPromptLibrary.ReadAsync(BflPromptLibrary.ONBOARDING_PATH);

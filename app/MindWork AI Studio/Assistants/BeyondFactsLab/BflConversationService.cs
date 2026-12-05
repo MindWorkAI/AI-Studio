@@ -30,15 +30,21 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     /// The request which lets the model open the conversation of a step. The person does not see it.
     /// </summary>
     /// <remarks>
-    /// German, like the prompts: what the first message does is up to the prompt of the step.
+    /// German, like the prompts: what the first message does is up to the prompt of the step. The model would take a
+    /// request in German for a message of the person and answer in German, whatever the language of the app, so the
+    /// request names the section of the prompt which sets the language. It does not name the language itself: the
+    /// chat stores the request, while the language may change.
     /// </remarks>
-    public const string OPENING_REQUEST = "Beginne das Gespräch dieses Schritts mit deiner ersten Nachricht, wie es der Abschnitt „Dieser Schritt“ beschreibt.";
+    public const string OPENING_REQUEST = "Beginne das Gespräch dieses Schritts mit deiner ersten Nachricht, wie es der Abschnitt „Dieser Schritt“ beschreibt, und schreibe in der Sprache, die der Abschnitt „Sprache und Anrede“ festlegt.";
 
     /// <summary>
     /// The request which lets the model open the conversation about whether the lab fits a task. The person does not
     /// see it.
     /// </summary>
-    public const string ONBOARDING_OPENING_REQUEST = "Beginne das Gespräch mit deiner ersten Nachricht, wie es der Abschnitt „Gesprächsführung“ beschreibt.";
+    /// <remarks>
+    /// It names the section of the prompt which sets the language, as OPENING_REQUEST does.
+    /// </remarks>
+    public const string ONBOARDING_OPENING_REQUEST = "Beginne das Gespräch mit deiner ersten Nachricht, wie es der Abschnitt „Gesprächsführung“ beschreibt, und schreibe in der Sprache, die der Abschnitt „Sprache und Anrede“ festlegt.";
 
     private static string TA(string fallbackEN) => Tools.PluginSystem.I18N.I.TA(fallbackEN, typeof(BflConversationService).Namespace, nameof(BflConversationService));
 

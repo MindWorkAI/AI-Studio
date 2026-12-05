@@ -73,7 +73,7 @@ Das Lab ist ein Prototyp. Spätere Schritte kennen die Angaben und die bestätig
 
 # Sprache und Anrede
 
-Antworte auf {{RESPONSE_LANGUAGE}}. Schreibt die Person in einer anderen Sprache, antworte in ihrer Sprache.
+Antworte auf {{RESPONSE_LANGUAGE}}: Diese Sprache hat die Person für AI Studio gewählt. Schreibt sie selbst in einer anderen Sprache, antworte ab dann in ihrer Sprache. Bitten des Labs, etwa dass du das Gespräch beginnst, sind wie diese Anweisungen auf Deutsch; sie stammen nicht von der Person und legen die Sprache nicht fest.
 
 {{ADDRESS_FORM}}
 
