@@ -198,6 +198,41 @@ public sealed class BflPromptComposerTests
     }
 
     [Test]
+    public void TheSuggestionsWhichWaitBelowTheFormOfTheStepAreListedApartFromTheDetails()
+    {
+        var framework = new BflStepFormData();
+        framework.Set(BflFieldCatalog.FORMAT, "Podiumsdiskussion");
+        var forms = new Dictionary<BflStep, BflStepFormData> { [BflStep.FRAMEWORK] = framework };
+        var workStates = new Dictionary<BflStep, BflWorkState>
+        {
+            [BflStep.FRAMEWORK] = new() { FieldSuggestions = { [BflFieldCatalog.AUDIENCE] = "Schüler*innen", [BflFieldCatalog.OTHER_PARTICIPANTS] = "Person A\nPerson B", [BflFieldCatalog.FORMAT] = "Interview" } },
+            [BflStep.KNOWLEDGE] = new() { FieldSuggestions = { [BflFieldCatalog.CORE_THESES] = "These aus einem anderen Schritt" } },
+        };
+
+        var prompt = BflPromptComposer.Compose(PARTS, BflStep.FRAMEWORK, forms, [], "Deutsch", workStates);
+        var missing = prompt[prompt.IndexOf("Diese wichtigen Angaben fehlen noch", StringComparison.Ordinal)..];
+        var audience = BflFieldCatalog.FIELDS.Single(field => field.Id == BflFieldCatalog.AUDIENCE).Label;
+        var participants = BflFieldCatalog.FIELDS.Single(field => field.Id == BflFieldCatalog.OTHER_PARTICIPANTS).Label;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(missing, Does.Contain("wartet ein Vorschlag des Labs"));
+            Assert.That(missing, Does.Contain($"- {audience}: Schüler*innen"));
+            Assert.That(missing, Does.Contain($"- {participants}: Person A\n  Person B"), "A suggestion with several lines stays one item of the list.");
+            Assert.That(missing, Does.Not.Contain("Interview"), "A field which holds a value has no open suggestion.");
+            Assert.That(missing, Does.Not.Contain("These aus einem anderen Schritt"), "Only the suggestions of the step the chat belongs to wait below its form.");
+        }
+    }
+
+    [Test]
+    public void WithoutOpenSuggestionsTheMissingDetailsSayNothingAboutThem()
+    {
+        var prompt = BflPromptComposer.Compose(PARTS, BflStep.FRAMEWORK, new Dictionary<BflStep, BflStepFormData>(), [], "Deutsch", new Dictionary<BflStep, BflWorkState> { [BflStep.FRAMEWORK] = new() });
+
+        Assert.That(prompt, Does.Not.Contain("Vorschlag des Labs"));
+    }
+
+    [Test]
     public void TheDetailsShowTheLabelsAndTheChosenOptions()
     {
         var framework = new BflStepFormData();

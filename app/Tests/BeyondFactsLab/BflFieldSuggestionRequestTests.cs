@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 using AIStudio.Assistants.BeyondFactsLab;
 
 namespace AIStudio.Tests.BeyondFactsLab;
@@ -59,6 +61,20 @@ public sealed class BflFieldSuggestionRequestTests
         {
             Assert.That(BflPromptLibrary.AllPaths, Does.Contain(BflPromptLibrary.FIELD_SUGGESTIONS_PATH));
             Assert.That(BflPromptLibrary.PlaceholdersOf(BflPromptLibrary.FIELD_SUGGESTIONS_PATH), Is.EquivalentTo(new[] { BflPromptTemplate.FIELD_LIST }));
+        }
+    }
+
+    [Test]
+    public async Task EveryFieldTheBuiltInRequestNamesExists()
+    {
+        var template = await BflPromptLibrary.ReadBuiltInAsync(BflPromptLibrary.FIELD_SUGGESTIONS_PATH);
+        var named = Regex.Matches(template, @"\[FIELD:(?<id>[a-z_]+)\]").Select(match => match.Groups["id"].Value).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(named, Is.Not.Empty);
+            foreach (var id in named)
+                Assert.That(BflFieldCatalog.FIELDS.Any(field => field.Id == id && field.Step.SuggestsFromMaterial), Is.True, id);
         }
     }
 
