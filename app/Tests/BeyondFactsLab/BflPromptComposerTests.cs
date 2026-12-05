@@ -130,7 +130,7 @@ public sealed class BflPromptComposerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(prompt, Does.Not.Contain("{{"));
-            Assert.That(prompt, Does.Contain("Antworte auf Deutsch."));
+            Assert.That(prompt, Does.Contain("Antworte auf Deutsch:"));
             Assert.That(prompt, Does.Not.Contain(WithLf(knowledge)[..200]), "The onboarding stays short, so it leaves out the guide.");
         }
     }
