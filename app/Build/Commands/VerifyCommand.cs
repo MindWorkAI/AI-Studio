@@ -87,7 +87,9 @@ public sealed class VerifyCommand
     /// Debug builds and the tests are not trimmed, so only a published build shows that the trimmer
     /// removed code which System.Text.Json reaches by reflection. Then AI Studio can neither load nor
     /// save, e.g., its chats, while everything looks fine during development. The same holds for
-    /// AngouriMath, which the Mathematics tools compute with.
+    /// AngouriMath, which the Mathematics tools compute with. Being a release build, the smoke test also
+    /// reads the files which come with the app from the files embedded into it, as a release does, while
+    /// debug builds and the tests read them from the disk.
     /// </remarks>
     /// <returns>The exit code of the publishing, when that failed; otherwise the one of the smoke test.</returns>
     private static async Task<int> RunTrimSmokeTestAsync()
