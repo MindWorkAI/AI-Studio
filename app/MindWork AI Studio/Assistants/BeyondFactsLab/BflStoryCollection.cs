@@ -23,7 +23,8 @@ public sealed class BflStoryCollection
     public int SchemaVersion { get; set; } = CURRENT_SCHEMA_VERSION;
 
     /// <summary>
-    /// Gets or sets the perspective which the person entered in the window and for which no story was told yet.
+    /// Gets or sets the perspective in the field of the window: the one the person entered, the one the lab suggested,
+    /// or the one of the last story, until the person changes it.
     /// </summary>
     public string PerspectiveDraft { get; set; } = string.Empty;
 
