@@ -45,6 +45,11 @@ public sealed class AssistantPluginGenerationService(ToolRegistry toolRegistry, 
         new("Translation example", "Plugins/assistants/examples/translation/plugin.lua", IsRequired: false),
     ];
 
+    /// <summary>
+    /// Gets every file which this service reads from the app, e.g., to check that a release comes with all of them.
+    /// </summary>
+    internal static IReadOnlyList<string> AllPaths => [LUA_RESPONSE_SCHEMA_PATH, ..ASSISTANT_CONTEXT_FILES.Select(file => file.RelativePath)];
+
     public async Task<AssistantPluginDraftGenerationResult> GenerateAssistantDraftAsync(AssistantPluginDraftGenerationRequest request, ProviderSettings provider, CancellationToken token = default)
     {
         if (string.IsNullOrWhiteSpace(request.AssistantDescription))

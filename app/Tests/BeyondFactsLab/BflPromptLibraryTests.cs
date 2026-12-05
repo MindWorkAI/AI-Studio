@@ -1,5 +1,6 @@
 using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools;
 
 namespace AIStudio.Tests.BeyondFactsLab;
 
@@ -8,7 +9,8 @@ namespace AIStudio.Tests.BeyondFactsLab;
 /// </summary>
 /// <remarks>
 /// The tests run a development build, which reads the prompts from its output folder: the project file copies every
-/// embedded file there as well.
+/// embedded file there as well. A release reads them from the files embedded into the app instead, which
+/// TheReleaseReadsTheSamePrompts checks.
 /// </remarks>
 [TestFixture]
 public sealed class BflPromptLibraryTests
@@ -39,6 +41,13 @@ public sealed class BflPromptLibraryTests
     {
         foreach (var path in BflPromptLibrary.AllPaths)
             Assert.That(await BflPromptLibrary.ReadAsync(path), Is.Not.Empty, path);
+    }
+
+    [Test]
+    public async Task TheReleaseReadsTheSamePrompts()
+    {
+        foreach (var path in BflPromptLibrary.AllPaths)
+            Assert.That(await AppResources.ReadEmbeddedTextAsync(path), Is.EqualTo(await BflPromptLibrary.ReadBuiltInAsync(path)), path);
     }
 
     [Test]

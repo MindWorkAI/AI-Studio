@@ -13,6 +13,10 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// Lara Wüster (TUM) chose the values after the Personal Values Card Sort by Miller et al. (2001). The deck comes with
 /// the app as one JSON file per language, below Assistants/BeyondFactsLab/Values; a development build reads it from
 /// the disk, see AppResources. Every language has the same values in the same rounds, under the same IDs.
+///
+/// A hyphen separates the language in the name of a file, as in "values-de.json". The build takes a name such as
+/// "values.de.json" for a resource of that culture and moves the file into a satellite assembly, so a release could
+/// not read it.
 /// </remarks>
 public sealed class BflValueDeck
 {
@@ -108,7 +112,7 @@ public sealed class BflValueDeck
     public static string PathOf(CultureInfo culture)
     {
         var language = LANGUAGES.Contains(culture.TwoLetterISOLanguageName) ? culture.TwoLetterISOLanguageName : FALLBACK_LANGUAGE;
-        return $"{FOLDER}/values.{language}.json";
+        return $"{FOLDER}/values-{language}.json";
     }
 
     /// <summary>
