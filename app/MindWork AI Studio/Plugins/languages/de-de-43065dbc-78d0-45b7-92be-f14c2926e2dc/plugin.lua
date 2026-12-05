@@ -984,6 +984,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::
 -- Copy preparation ID
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T2344012850"] = "Vorbereitungs-ID kopieren"
 
+-- The lab has not started the research on the web yet. First, decide on the suggestion below the form 'Your details' whether the event is public. Afterward, you can start the research in the step '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T2464515258"] = "Das Lab hat die Recherche im Web noch nicht gestartet. Übernehmen oder verwerfen Sie zuerst den Vorschlag unter dem Formular „Ihre Angaben“, ob die Veranstaltung öffentlich ist. Danach können Sie die Recherche im Schritt „{0}“ starten."
+
+-- The lab has not started the research on the web yet. First, decide on the suggestion below the form 'Your details' whether the event is public. Afterward, you can start the research in the step '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T2464515258::INFORMAL"] = "Das Lab hat die Recherche im Web noch nicht gestartet. Übernimm oder verwirf zuerst den Vorschlag unter dem Formular „Deine Angaben“, ob die Veranstaltung öffentlich ist. Danach kannst du die Recherche im Schritt „{0}“ starten."
+
 -- The model of this provider reads at most {0} tokens at once. The lab needs at least {1}, because its guide alone takes about 20,000. Please select another provider.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T2481344122"] = "Das Modell dieses Anbieters verarbeitet höchstens {0} Token auf einmal. Das Lab braucht mindestens {1}, weil allein sein Leitfaden etwa 20.000 Token umfasst. Bitte wählen Sie einen anderen Anbieter aus."
 
@@ -1097,12 +1103,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::
 
 -- New preparation
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T851005164"] = "Neue Vorbereitung"
-
--- The lab has not started the research on the web yet. First, decide on the suggestion below the work state whether the event is public. Afterward, you can start the research in the step '{0}'.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T916994259"] = "Das Lab hat die Recherche im Web noch nicht gestartet. Übernehmen oder verwerfen Sie zuerst den Vorschlag unter dem Arbeitsstand, ob die Veranstaltung öffentlich ist. Danach können Sie die Recherche im Schritt „{0}“ starten."
-
--- The lab has not started the research on the web yet. First, decide on the suggestion below the work state whether the event is public. Afterward, you can start the research in the step '{0}'.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T916994259::INFORMAL"] = "Das Lab hat die Recherche im Web noch nicht gestartet. Übernimm oder verwirf zuerst den Vorschlag unter dem Arbeitsstand, ob die Veranstaltung öffentlich ist. Danach kannst du die Recherche im Schritt „{0}“ starten."
 
 -- Your organization has set these guidelines for public appearances. The conversations of the steps know them as well, and the material '{0}' ends with them.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T951943350"] = "Ihre Organisation hat diese Vorgaben für öffentliche Auftritte festgelegt. Auch die Gespräche der Schritte kennen sie, und das Material „{0}“ endet mit ihnen."
@@ -1241,6 +1241,81 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLCONVERSATIONSERVICE::T
 
 -- The event is not public. Therefore, the lab does not research it on the web.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLEVENTVISIBILITY::T2308862256"] = "Die Veranstaltung ist nicht öffentlich. Daher recherchiert das Lab nicht im Web zu ihr."
+
+-- The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T1150375027"] = "Die Datei „{0}“ im Testordner des BeyondFacts Labs enthält den Platzhalter „{1}“, den das Lab in dieser Datei nicht ausfüllt. Bitte korrigieren Sie die Datei und versuchen Sie es erneut."
+
+-- The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T1150375027::INFORMAL"] = "Die Datei „{0}“ im Testordner des BeyondFacts Labs enthält den Platzhalter „{1}“, den das Lab in dieser Datei nicht ausfüllt. Bitte korrigiere die Datei und versuche es erneut."
+
+-- The lab found nothing in the material for the empty fields of your details in the step '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T1245794317"] = "Das Lab hat im Material nichts für die leeren Felder Ihrer Angaben im Schritt „{0}“ gefunden."
+
+-- The lab found nothing in the material for the empty fields of your details in the step '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T1245794317::INFORMAL"] = "Das Lab hat im Material nichts für die leeren Felder deiner Angaben im Schritt „{0}“ gefunden."
+
+-- AI Studio could not suggest values from the material. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T872488110"] = "AI Studio konnte keine Werte aus dem Material vorschlagen. Bitte versuchen Sie es erneut."
+
+-- AI Studio could not suggest values from the material. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T872488110::INFORMAL"] = "AI Studio konnte keine Werte aus dem Material vorschlagen. Bitte versuche es erneut."
+
+-- Stop
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T1266644741"] = "Stoppen"
+
+-- The lab looks through your material for values of the empty fields of your details. You take over what fits.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T278373961"] = "Das Lab durchsucht Ihr Material nach Werten für die leeren Felder Ihrer Angaben. Sie übernehmen, was passt."
+
+-- The lab looks through your material for values of the empty fields of your details. You take over what fits.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T278373961::INFORMAL"] = "Das Lab durchsucht dein Material nach Werten für die leeren Felder deiner Angaben. Du übernimmst, was passt."
+
+-- The lab looks through the material for values of your details
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T2925947403"] = "Das Lab durchsucht das Material nach Werten für Ihre Angaben"
+
+-- The lab looks through the material for values of your details
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T2925947403::INFORMAL"] = "Das Lab durchsucht das Material nach Werten für deine Angaben"
+
+-- Add material first, such as an invitation or a paper, which the lab can look through.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3059075093"] = "Fügen Sie zuerst Material hinzu, etwa eine Einladung oder ein Paper, das das Lab durchsuchen kann."
+
+-- Add material first, such as an invitation or a paper, which the lab can look through.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3059075093::INFORMAL"] = "Füge zuerst Material hinzu, etwa eine Einladung oder ein Paper, das das Lab durchsuchen kann."
+
+-- Take over all
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3088018659"] = "Alle übernehmen"
+
+-- Suggestions for your details
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3210808530"] = "Vorschläge für Ihre Angaben"
+
+-- Suggestions for your details
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3210808530::INFORMAL"] = "Vorschläge für deine Angaben"
+
+-- The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3706312341"] = "Das Lab hat Werte für leere Felder in Ihren Angaben gefunden. Übernehmen Sie, was passt; bis dahin bleiben Ihre Angaben unverändert."
+
+-- The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3706312341::INFORMAL"] = "Das Lab hat Werte für leere Felder in deinen Angaben gefunden. Übernimm, was passt; bis dahin bleiben deine Angaben unverändert."
+
+-- Take over
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3967633552"] = "Übernehmen"
+
+-- AI Studio could not save the suggestions. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T457464275"] = "AI Studio konnte die Vorschläge nicht speichern. Bitte versuchen Sie es erneut."
+
+-- AI Studio could not save the suggestions. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T457464275::INFORMAL"] = "AI Studio konnte die Vorschläge nicht speichern. Bitte versuche es erneut."
+
+-- Your details have no empty field for which the lab could suggest a value.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T529300559"] = "In Ihren Angaben gibt es kein leeres Feld, für das das Lab einen Wert vorschlagen könnte."
+
+-- Your details have no empty field for which the lab could suggest a value.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T529300559::INFORMAL"] = "In deinen Angaben gibt es kein leeres Feld, für das das Lab einen Wert vorschlagen könnte."
+
+-- Dismiss
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T643372531"] = "Verwerfen"
+
+-- Suggest from the material
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T783334337"] = "Aus dem Material vorschlagen"
 
 -- In your own words, with the suggestions below, or still open: the chat sharpens your goals and roles with you.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDTEXTS::T1063404761"] = "Ob in eigenen Worten, mit den Vorschlägen unten oder noch ganz offen: Im Chat schärfen Sie gemeinsam mit der KI Ihre Ziele und Rollen."
@@ -1512,17 +1587,17 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1509612
 -- You keep the decision about which position you take.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1509612483::INFORMAL"] = "Du behältst die Entscheidung darüber, welche Position du vertrittst."
 
+-- Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know. When the lab starts the conversation of one of the first three steps, it also looks through your material for values of empty fields of 'Your details'. You find them as suggestions below the form and take over what fits.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T160322340"] = "Lassen Sie das Lab das Gespräch eines Schritts beginnen, oder schreiben Sie zuerst und sagen Sie, wobei Sie Unterstützung möchten, etwa bei Ihren Rollen, Ihrer Strategie oder mit einer Runde kritischer Fragen. Sie können jederzeit „Ich weiß es nicht“ antworten. Beginnt das Lab das Gespräch eines der ersten drei Schritte, durchsucht es außerdem Ihr Material nach Werten für leere Felder in „Ihre Angaben“. Sie finden sie als Vorschläge unter dem Formular und übernehmen, was passt."
+
+-- Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know. When the lab starts the conversation of one of the first three steps, it also looks through your material for values of empty fields of 'Your details'. You find them as suggestions below the form and take over what fits.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T160322340::INFORMAL"] = "Lass das Lab das Gespräch eines Schritts beginnen, oder schreib zuerst und sag, wobei du Unterstützung möchtest, etwa bei deinen Rollen, deiner Strategie oder mit einer Runde kritischer Fragen. Du kannst jederzeit „Ich weiß es nicht“ antworten. Beginnt das Lab das Gespräch eines der ersten drei Schritte, durchsucht es außerdem dein Material nach Werten für leere Felder in „Deine Angaben“. Du findest sie als Vorschläge unter dem Formular und übernimmst, was passt."
+
 -- Plan about 30 to 60 minutes for a preparation. You can pause at any time: AI Studio saves your details and conversations, and you continue where you left off.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1637266933"] = "Planen Sie für eine Vorbereitung etwa 30 bis 60 Minuten ein. Sie können jederzeit unterbrechen: AI Studio speichert Ihre Angaben und Gespräche, und Sie machen später dort weiter, wo Sie aufgehört haben."
 
 -- Plan about 30 to 60 minutes for a preparation. You can pause at any time: AI Studio saves your details and conversations, and you continue where you left off.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1637266933::INFORMAL"] = "Plane für eine Vorbereitung etwa 30 bis 60 Minuten ein. Du kannst jederzeit unterbrechen: AI Studio speichert deine Angaben und Gespräche, und du machst später dort weiter, wo du aufgehört hast."
-
--- Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1776665173"] = "Lassen Sie das Lab das Gespräch eines Schritts beginnen, oder schreiben Sie zuerst und sagen Sie, wobei Sie Unterstützung möchten, etwa bei Ihren Rollen, Ihrer Strategie oder mit einer Runde kritischer Fragen. Sie können jederzeit „Ich weiß es nicht“ antworten."
-
--- Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1776665173::INFORMAL"] = "Lass das Lab das Gespräch eines Schritts beginnen, oder schreib zuerst und sag, wobei du Unterstützung möchtest, etwa bei deinen Rollen, deiner Strategie oder mit einer Runde kritischer Fragen. Du kannst jederzeit „Ich weiß es nicht“ antworten."
 
 -- Value card sort
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T194927200"] = "Werte-Sortierung"
@@ -1593,12 +1668,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3771709
 -- Your organization has set guidelines for public appearances, which you find above your preparations. The conversations of the steps know them as information, and the material '{0}' ends with them. They add to the rules of the lab: where they contradict them, the rules of the lab apply, and the conversation points that out. Sharing with the research team leaves them out, since they would reveal your organization.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3771709114::INFORMAL"] = "Deine Organisation hat Vorgaben für öffentliche Auftritte festgelegt, die du über deinen Vorbereitungen findest. Die Gespräche der Schritte kennen sie zur Information, und das Material „{0}“ endet mit ihnen. Sie ergänzen die Regeln des Labs: Widersprechen sie ihnen, gelten die Regeln des Labs, und das Gespräch weist darauf hin. Das Teilen mit dem Forschungsteam lässt sie weg, da sie deine Organisation verraten würden."
 
--- Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you take over one by one.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3813171730"] = "Ist ein Schritt weitgehend geklärt, lassen Sie das Lab unter dem Gespräch seinen Arbeitsstand erstellen. Sie prüfen und bearbeiten ihn, und sobald Sie ihn bestätigen, bauen die späteren Schritte darauf auf. Außerdem schlägt das Lab Werte für leere Felder in „Ihre Angaben“ vor, die Sie einzeln übernehmen."
-
--- Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you take over one by one.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3813171730::INFORMAL"] = "Ist ein Schritt weitgehend geklärt, lass das Lab unter dem Gespräch seinen Arbeitsstand erstellen. Du prüfst und bearbeitest ihn, und sobald du ihn bestätigst, bauen die späteren Schritte darauf auf. Außerdem schlägt das Lab Werte für leere Felder in „Deine Angaben“ vor, die du einzeln übernimmst."
-
 -- Uncertainties and the limits of your expertise stay visible.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3849094383"] = "Unsicherheiten und die Grenzen Ihrer Expertise bleiben sichtbar."
 
@@ -1652,6 +1721,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T8042161
 
 -- The lab is a tool for reflection and training for researchers and science communicators. It helps you prepare a challenging public appearance, such as a talk, a panel discussion, an interview, or a hearing: not only its content, but also its strategy and its ethics. You clarify your goals and your roles, make scientific uncertainties and assumptions about values visible, reflect on framing, and practice critical questions.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T804216196::INFORMAL"] = "Das Lab ist ein Reflexions- und Trainingswerkzeug für Forschende und alle, die Wissenschaft kommunizieren. Es hilft dir, einen herausfordernden öffentlichen Auftritt vorzubereiten, etwa einen Vortrag, eine Podiumsdiskussion, ein Interview oder eine Anhörung: nicht nur inhaltlich, sondern auch strategisch und ethisch. Du klärst deine Ziele und deine Rollen, machst wissenschaftliche Unsicherheiten und Wertannahmen sichtbar, reflektierst das Framing und übst den Umgang mit kritischen Fragen."
+
+-- Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you find below the form as well.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T965372705"] = "Ist ein Schritt weitgehend geklärt, lassen Sie das Lab unter dem Gespräch seinen Arbeitsstand erstellen. Sie prüfen und bearbeiten ihn, und sobald Sie ihn bestätigen, bauen die späteren Schritte darauf auf. Außerdem schlägt das Lab Werte für leere Felder in „Ihre Angaben“ vor, die Sie ebenfalls unter dem Formular finden."
+
+-- Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you find below the form as well.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T965372705::INFORMAL"] = "Ist ein Schritt weitgehend geklärt, lass das Lab unter dem Gespräch seinen Arbeitsstand erstellen. Du prüfst und bearbeitest ihn, und sobald du ihn bestätigst, bauen die späteren Schritte darauf auf. Außerdem schlägt das Lab Werte für leere Felder in „Deine Angaben“ vor, die du ebenfalls unter dem Formular findest."
 
 -- Image of {0} × {1} pixels, added on {2}
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T1012777859"] = "Bild mit {0} × {1} Pixeln, hinzugefügt am {2}"
@@ -2928,6 +3003,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T25844
 -- Confirm
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T2709768687"] = "Bestätigen"
 
+-- The lab suggests values for empty fields of your details. You find the suggestions below the form 'Your details', where you take them over.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T2861944777"] = "Das Lab schlägt Werte für leere Felder Ihrer Angaben vor. Sie finden die Vorschläge unter dem Formular „Ihre Angaben“, wo Sie sie übernehmen."
+
+-- The lab suggests values for empty fields of your details. You find the suggestions below the form 'Your details', where you take them over.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T2861944777::INFORMAL"] = "Das Lab schlägt Werte für leere Felder deiner Angaben vor. Du findest die Vorschläge unter dem Formular „Deine Angaben“, wo du sie übernimmst."
+
 -- You confirmed this work state on {0}. The lab builds on it in the later steps.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T2988765196"] = "Sie haben diesen Arbeitsstand am {0} bestätigt. Das Lab baut in den späteren Schritten darauf auf."
 
@@ -2940,26 +3021,11 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T30774
 -- The work state of an earlier step changed since you confirmed this one. Please check whether it still fits, and confirm it again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3077450290::INFORMAL"] = "Seit du diesen Arbeitsstand bestätigt hast, hat sich der Arbeitsstand eines früheren Schritts geändert. Bitte prüfe, ob dieser hier noch passt, und bestätige ihn erneut."
 
--- Suggestions for your details
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3210808530"] = "Vorschläge für Ihre Angaben"
-
--- Suggestions for your details
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3210808530::INFORMAL"] = "Vorschläge für deine Angaben"
-
 -- Edit
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3267849393"] = "Bearbeiten"
 
 -- Create anew
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3560413436"] = "Neu erstellen"
-
--- The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3706312341"] = "Das Lab hat Werte für leere Felder in Ihren Angaben gefunden. Übernehmen Sie, was passt; bis dahin bleiben Ihre Angaben unverändert."
-
--- The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3706312341::INFORMAL"] = "Das Lab hat Werte für leere Felder in deinen Angaben gefunden. Übernimm, was passt; bis dahin bleiben deine Angaben unverändert."
-
--- Take over
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3967633552"] = "Übernehmen"
 
 -- AI Studio could not save the work state. Please try again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T4108327582"] = "AI Studio konnte den Arbeitsstand nicht speichern. Bitte versuchen Sie es erneut."
@@ -2975,9 +3041,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T52508
 
 -- AI Studio cannot open the work state of this step. Its file may be damaged, or a newer version of AI Studio stored it. AI Studio leaves the file unchanged.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T525089541::INFORMAL"] = "AI Studio kann den Arbeitsstand dieses Schritts nicht öffnen. Die Datei ist möglicherweise beschädigt oder wurde mit einer neueren Version von AI Studio gespeichert. AI Studio lässt die Datei unverändert."
-
--- Dismiss
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T643372531"] = "Verwerfen"
 
 -- Work state confirmed by you
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T721492302"] = "Von Ihnen bestätigter Arbeitsstand"
