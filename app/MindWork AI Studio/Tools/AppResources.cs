@@ -15,6 +15,9 @@ namespace AIStudio.Tools;
 /// </remarks>
 public static class AppResources
 {
+    // Lazy, so that reading a file does not depend on the start of the app having assigned the logger factory:
+    private static readonly Lazy<ILogger> LOGGER = new(() => Program.LOGGER_FACTORY.CreateLogger(nameof(AppResources)));
+
     /// <summary>
     /// Gets a file provider for a folder of the app.
     /// </summary>
@@ -66,15 +69,42 @@ public static class AppResources
     /// <param name="relativePath">The file, relative to the project folder, e.g., "Assistants/PromptOptimizer/prompting_guideline.md".</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The text, or an empty string when the app has no such file.</returns>
-    internal static async Task<string> ReadEmbeddedTextAsync(string relativePath, CancellationToken token = default)
+    internal static Task<string> ReadEmbeddedTextAsync(string relativePath, CancellationToken token = default) => ReadEmbeddedTextAsync(Assembly.GetAssembly(typeof(Program))!, relativePath, token);
+
+    /// <summary>
+    /// Reads a text file from the files embedded into an assembly.
+    /// </summary>
+    /// <param name="assembly">The assembly: the app, or one a test makes up.</param>
+    /// <param name="relativePath">The file, relative to the project folder of the assembly.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The text, or an empty string when the assembly has no such file.</returns>
+    internal static async Task<string> ReadEmbeddedTextAsync(Assembly assembly, string relativePath, CancellationToken token = default)
     {
-        var file = EmbeddedFiles().GetFileInfo(Normalize(relativePath));
+        var path = Normalize(relativePath);
+        var file = new ManifestEmbeddedFileProvider(assembly).GetFileInfo(path);
         if (!file.Exists || file.IsDirectory)
             return string.Empty;
 
-        await using var stream = file.CreateReadStream();
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        return await reader.ReadToEndAsync(token);
+        Stream stream;
+        try
+        {
+            stream = file.CreateReadStream();
+        }
+        catch (InvalidOperationException exception)
+        {
+            //
+            // The manifest names the file, but the assembly does not carry it, e.g., because the build moved it into a
+            // satellite assembly. Like a missing file, it gives an empty text, which the callers report as such:
+            //
+            LOGGER.Value.LogError(exception, "The app lacks the file '{Path}', although its manifest names it.", path);
+            return string.Empty;
+        }
+
+        await using (stream)
+        {
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            return await reader.ReadToEndAsync(token);
+        }
     }
 
     /// <summary>
