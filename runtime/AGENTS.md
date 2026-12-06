@@ -127,7 +127,9 @@ Therefore:
   everywhere, since they cover the files, not their addresses.
 - `requireSignedVersion` rejects every update whose signature does not name its version, so that a
   manipulated source cannot offer an old release as a new one. Tauri CLI 2.12.6 and newer write the version
-  into the signature; never lower `TAURI_CLI_VERSION` of the pipeline below that.
+  into the signature; never lower `TAURI_CLI_VERSION` of the pipeline below that. The step "Validate
+  latest.json" of the pipeline stops a release whose signatures name no version or another one. A file
+  signed by hand, e.g., in an emergency without the pipeline, needs `cargo tauri signer sign --app-version`.
 - Ask the sources through `update_sources.rs`, never through `app_handle.updater()`: the plugin gives up on
   the first source which answers with something other than JSON, such as the page of a proxy, and it waits
   without a time limit.
