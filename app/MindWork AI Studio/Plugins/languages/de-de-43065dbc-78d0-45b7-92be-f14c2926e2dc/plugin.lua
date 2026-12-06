@@ -19038,6 +19038,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::WORKSPACESELECTIONDIALOG::T900713019"] = "Ab
 -- Reason
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1093747001"] = "Begründung"
 
+-- AI Studio could not install the update. Please try again later.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1221207127"] = "AI Studio konnte das Update nicht installieren. Bitte versuchen Sie es später erneut."
+
+-- AI Studio could not install the update. Please try again later.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1221207127::INFORMAL"] = "AI Studio konnte das Update nicht installieren. Bitte versuche es später erneut."
+
 -- Some embeddings failed: {0} could not be indexed.
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1221577116"] = "Einige Einbettungen sind fehlgeschlagen: {0} konnten nicht indexiert werden."
 
@@ -19980,6 +19986,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2196053547"] = "Das Crate „reg
 -- OK
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2246359087"] = "OK"
 
+-- Browse a mirror of AI Studio's source code on our own Gitea server.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2259037438"] = "Sehen Sie sich den gespiegelten Quellcode von AI Studio auf unserem eigenen Gitea-Server an."
+
+-- Browse a mirror of AI Studio's source code on our own Gitea server.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2259037438::INFORMAL"] = "Sieh dir den gespiegelten Quellcode von AI Studio auf unserem eigenen Gitea-Server an."
+
 -- Configuration server:
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2272122662"] = "Konfigurationsserver:"
 
@@ -20426,6 +20438,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T768480635"] = "Arbeitsverzeichni
 
 -- Copies the config ID to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T788846912"] = "Kopiert die Konfigurations-ID in die Zwischenablage"
+
+-- Browse a mirror of AI Studio's source code on GitLab.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T818534106"] = "Sehen Sie sich den gespiegelten Quellcode von AI Studio auf GitLab an."
+
+-- Browse a mirror of AI Studio's source code on GitLab.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T818534106::INFORMAL"] = "Sieh dir den gespiegelten Quellcode von AI Studio auf GitLab an."
 
 -- installed by AI Studio
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T833849470"] = "installiert von AI Studio"
@@ -25658,12 +25676,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T1064148123"] = "Die 
 
 -- Failed to check for updates. Please try again later.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T1064148123::INFORMAL"] = "Die Suche nach Updates ist fehlgeschlagen. Bitte versuche es später erneut."
-
--- Failed to install update automatically. Please try again manually.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T3709709946"] = "Fehler bei der automatischen Installation des Updates. Bitte versuchen Sie es manuell erneut."
-
--- Failed to install update automatically. Please try again manually.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T3709709946::INFORMAL"] = "Fehler bei der automatischen Installation des Updates. Bitte versuche es manuell erneut."
 
 -- Text
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCECODELANGUAGES::T1041509726"] = "Text"

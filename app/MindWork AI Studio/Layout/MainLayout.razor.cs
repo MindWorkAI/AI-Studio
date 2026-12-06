@@ -259,10 +259,7 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
             switch (triggeredEvent)
             {
                 case Event.INSTALL_UPDATE:
-                    if (!this.UpdatePolicy.AllowsInstallations)
-                        break;
-                    this.performingUpdate = true;
-                    this.StateHasChanged();
+                    await this.InstallUpdate();
                     break;
                 
                 case Event.UPDATE_AVAILABLE:
@@ -613,12 +610,37 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         if (dialogResult is null || dialogResult.Canceled)
             return;
 
+        await this.InstallUpdate();
+    }
+
+    /// <summary>
+    /// Installs the available update, while a notice hides the app.
+    /// </summary>
+    /// <remarks>
+    /// On success, the runtime stops this server before it installs the update, and then restarts the app, so the
+    /// notice stays until the end. When the runtime answers, it did not install the update, and the app keeps running.
+    /// </remarks>
+    private async Task InstallUpdate()
+    {
         if (!this.UpdatePolicy.AllowsInstallations)
             return;
-        
+
         this.performingUpdate = true;
         this.StateHasChanged();
-        await this.RustService.InstallUpdate();
+
+        try
+        {
+            await this.RustService.InstallUpdate();
+        }
+        catch (Exception e)
+        {
+            this.Logger.LogError(e, "Failed to ask the runtime to install the update.");
+        }
+
+        this.Logger.LogWarning("The runtime did not install the update.");
+        this.performingUpdate = false;
+        this.StateHasChanged();
+        await this.MessageBus.SendError(new(AppIcons.ERROR, TA("AI Studio could not install the update. Please try again later.")));
     }
     
     private async ValueTask OnLocationChanging(LocationChangingContext context)
