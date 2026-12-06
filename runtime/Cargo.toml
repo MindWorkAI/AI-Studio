@@ -1,6 +1,6 @@
 [package]
 name = "mindwork-ai-studio"
-version = "26.10.1"
+version = "26.11.1"
 edition = "2024"
 
 # The minor version of our toolchain, which line 6 of metadata.txt names. Every build of AI Studio uses that

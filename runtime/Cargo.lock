@@ -4321,7 +4321,7 @@ checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
 
 [[package]]
 name = "mindwork-ai-studio"
-version = "26.10.1"
+version = "26.11.1"
 dependencies = [
  "aes 0.9.4",
  "aho-corasick",
