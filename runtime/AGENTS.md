@@ -146,7 +146,9 @@ Therefore:
   organizations often hold back a large download until their virus scanner has checked all of it. Bound
   the check with `UpdaterBuilder::timeout`, which the plugin does not hand on to the download, and never
   put a short read timeout into `configure_client`, whose settings apply to the download as well. The app
-  waits for the installation without a time limit, since giving up would end the download as well.
+  waits for the installation without a time limit, since giving up would end the download as well. For a
+  check, it waits 95 seconds, enough for three sources: the test `the_app_waits_until_every_source_had_its_time`
+  fails when a further source needs a longer wait, which `RustService.CheckForUpdate` then has to grant.
 
 **Every build uses the Rust toolchain of `metadata.txt`.** Line 6 names it for the pipeline, the cloud
 sessions, and, since MindWorkAI/Flatpak#41, the Flatpak as well, which installs that toolchain instead of

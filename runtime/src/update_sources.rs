@@ -305,4 +305,19 @@ mod tests {
         assert!(updater_config.require_signed_version);
         assert_eq!(sources, ["github.com", "updates.mindworkai.org", "gitlab.com"]);
     }
+
+    #[test]
+    fn the_app_waits_until_every_source_had_its_time() {
+        // RustService.CheckForUpdate of the .NET app waits this long for the answer of the runtime:
+        const APP_WAITS_FOR_CHECK: Duration = Duration::from_secs(95);
+
+        let tauri_config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let updater_config: tauri_plugin_updater::Config = serde_json::from_value(tauri_config["plugins"]["updater"].clone()).unwrap();
+        let longest_check = CHECK_TIMEOUT * u32::try_from(updater_config.endpoints.len()).unwrap();
+
+        assert!(
+            longest_check < APP_WAITS_FOR_CHECK,
+            "The app gives up before the last source had its time. Raise the timeout in RustService.CheckForUpdate along with this test.",
+        );
+    }
 }

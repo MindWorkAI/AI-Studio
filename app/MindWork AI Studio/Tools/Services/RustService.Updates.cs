@@ -8,7 +8,9 @@ public sealed partial class RustService
     {
         try
         {
-            var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            // The runtime asks up to three update sources, for at most 30 seconds each, before it answers.
+            // This stays below the 100 seconds after which the client gives up anyway:
+            var cts = new CancellationTokenSource(TimeSpan.FromSeconds(95));
             var response = await this.http.GetFromJsonAsync<UpdateResponse>("/updates/check", JSON_OPTIONS, cts.Token);
             
             if (response == default)
