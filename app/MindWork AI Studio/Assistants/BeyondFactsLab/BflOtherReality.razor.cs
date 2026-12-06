@@ -18,7 +18,8 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// The stories come from BflStoryTeller, so that a search goes on while the person looks elsewhere; the window reads the
 /// stories again whenever the teller says they changed. Every button which leads into the conversation sends a visible
 /// message of the person there, so that the conversation knows what happened. The window is optional: it starts closed,
-/// and the person may skip it.
+/// and the person may skip it. Whoever opens it while the field is empty gets a suggested perspective right away, and
+/// "Another perspective" closes the stories, so that the new perspective in the field catches the eye.
 /// </remarks>
 public partial class BflOtherReality : MSGComponentBase
 {
@@ -217,10 +218,17 @@ public partial class BflOtherReality : MSGComponentBase
         }
     }
 
+    /// <summary>
+    /// Lets the lab suggest a perspective, and closes the stories meanwhile, so that the person sees the new perspective
+    /// in the field instead of the story they just read.
+    /// </summary>
     private void SuggestPerspective()
     {
-        if (this.CanAsk)
-            this.Teller.StartPerspectiveSuggestion(this.ProjectId, this.Provider);
+        if (!this.CanAsk)
+            return;
+
+        this.expandedStoryId = null;
+        this.Teller.StartPerspectiveSuggestion(this.ProjectId, this.Provider);
     }
 
     private void ReadStory()
@@ -248,7 +256,17 @@ public partial class BflOtherReality : MSGComponentBase
 
     private void Skip() => this.isExpanded = false;
 
-    private void SetWindowExpanded(bool expanded) => this.isExpanded = expanded;
+    /// <summary>
+    /// Opens or closes the window. Opened while the field is empty, the window lets the lab suggest a perspective right
+    /// away, so that the person has something to start from; once the field holds one, opening asks for nothing.
+    /// </summary>
+    /// <param name="expanded">Whether the window is open now.</param>
+    private void SetWindowExpanded(bool expanded)
+    {
+        this.isExpanded = expanded;
+        if (expanded && this.perspective.Trim().Length is 0)
+            this.SuggestPerspective();
+    }
 
     /// <summary>
     /// Lets the conversation of the step think about a story with the person.
