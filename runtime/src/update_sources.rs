@@ -286,11 +286,12 @@ mod tests {
     }
 
     #[test]
-    fn the_configuration_requires_signed_versions_and_starts_with_github() {
+    fn the_configuration_requires_signed_versions_and_names_the_sources_in_their_order() {
         let tauri_config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let updater_config: tauri_plugin_updater::Config = serde_json::from_value(tauri_config["plugins"]["updater"].clone()).unwrap();
+        let sources: Vec<String> = updater_config.endpoints.into_iter().map(|url| UpdateSource(url).to_string()).collect();
 
         assert!(updater_config.require_signed_version);
-        assert_eq!(updater_config.endpoints[0].as_str(), "https://github.com/MindWorkAI/AI-Studio/releases/latest/download/latest.json");
+        assert_eq!(sources, ["github.com", "updates.mindworkai.org", "gitlab.com"]);
     }
 }
