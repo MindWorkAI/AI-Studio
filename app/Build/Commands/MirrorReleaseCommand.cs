@@ -1,5 +1,3 @@
-using Build.Tools;
-
 namespace Build.Commands;
 
 /// <summary>
@@ -19,25 +17,38 @@ public sealed class MirrorReleaseCommand
     public static Command CreateCommand()
     {
         var from = new Option<string>("--from") { Description = "A folder with the files of the release, named as on its release page on GitHub, latest.json included. Without it, the command downloads the latest promoted release from GitHub" };
-        var command = new Command("mirror-release", "Fetch the latest promoted release, or one from a folder, and check that the update mirrors can serve it") { from };
-        command.SetAction((parseResult, _) => new MirrorReleaseCommand().MirrorRelease(parseResult.GetValue(from)));
+        var dryRun = new Option<bool>("--dry-run") { Description = "Check the release and the access to the mirrors, and show what the command would upload and remove, without changing anything" };
+        var command = new Command("mirror-release", $"Mirror the latest promoted release, or one from a folder, to {UpdatesServerMirror.NAME}. Run it once a release is promoted") { from, dryRun };
+        command.SetAction((parseResult, _) => new MirrorReleaseCommand().MirrorRelease(parseResult.GetValue(from), parseResult.GetValue(dryRun)));
         return command;
     }
 
-    public async Task<int> MirrorRelease(string? fromFolder)
+    public async Task<int> MirrorRelease(string? fromFolder, bool dryRun)
     {
         if (!Environment.IsWorkingDirectoryValid())
             return 1;
 
         Console.WriteLine("==============================");
-        Console.WriteLine("- Mirroring a release of AI Studio ...");
+        Console.WriteLine($"- {(dryRun ? "Dry run: checking" : "Mirroring")} a release of AI Studio ...");
+
+        //
+        // What the command needs on this computer is checked first, since the download from GitHub takes minutes:
+        //
+        if (!await UpdatesServerMirror.IsRsyncReadyAsync())
+            return 1;
 
         var release = fromFolder is null ? await ReleaseCollector.FromGitHubAsync() : await ReleaseCollector.FromFolderAsync(fromFolder);
         if (release is null)
             return 1;
 
+        var serverOutcome = await UpdatesServerMirror.MirrorAsync(release, dryRun);
+
         Console.WriteLine("==============================");
-        Console.WriteLine($"- {release.Version.Tag} is ready for the mirrors: {release.Files.Count} files and {UpdateManifest.FILE_NAME}, {ByteSizes.Describe(release.TotalSize)}, in '{release.Directory}'.");
-        return 0;
+        Console.WriteLine($"- {(dryRun ? "Dry run for" : "Mirrored")} {release.Version.Tag}:");
+        Console.WriteLine($"   - {UpdatesServerMirror.NAME}: {serverOutcome.Description}");
+        if (release.IsDownloaded)
+            Console.WriteLine($"- The downloads stay in '{release.Directory}' for the next run.");
+
+        return serverOutcome.IsSuccess ? 0 : 1;
     }
 }
