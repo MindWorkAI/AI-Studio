@@ -46,8 +46,7 @@ public sealed partial class RustService
     {
         try
         {
-            var cts = new CancellationTokenSource();
-            await this.http.GetAsync("/updates/install", cts.Token);
+            await this.updateInstallationHttp.GetAsync("/updates/install");
         }
         catch (Exception e)
         {

@@ -90,6 +90,15 @@ blocking handler can hold up the whole app. Therefore:
 - `runtime_api::test_support::assert_runtime_stays_free` tests a handler which waits for a lock. Run
   such a test with `#[tokio::test(flavor = "multi_thread", worker_threads = 1)]`.
 
+**A handler ends when the app gives up on its request.** Once a client of `RustService` cancels a request,
+e.g., because its timeout expired, hyper drops the future of the handler at its next `.await`, whatever it
+was doing. Therefore:
+
+- The default client of `RustService` gives up after 100 seconds. Keep the work of a handler well below
+  that, or give its call a client of its own with a timeout that covers the work, as
+  `updateInstallationHttp` does for `install_update`, which downloads the update.
+- Work which has to go on after the app stopped waiting runs in `tokio::spawn`.
+
 **The runtime writes no temporary files of its own into the temporary folder of the system,** whose memory
 it would take on many Linux systems, and always in a Flatpak. The .NET app keeps its temporary files in `tmp/`
 below the data directory (`TemporaryFiles`) and hands the runtime the paths, e.g., for the output of a media
@@ -136,7 +145,8 @@ Therefore:
 - A check may take 30 seconds at each source, but a download may stay silent for 10 minutes: proxies of
   organizations often hold back a large download until their virus scanner has checked all of it. Bound
   the check with `UpdaterBuilder::timeout`, which the plugin does not hand on to the download, and never
-  put a short read timeout into `configure_client`, whose settings apply to the download as well.
+  put a short read timeout into `configure_client`, whose settings apply to the download as well. The app
+  waits for the installation without a time limit, since giving up would end the download as well.
 
 **Every build uses the Rust toolchain of `metadata.txt`.** Line 6 names it for the pipeline, the cloud
 sessions, and, since MindWorkAI/Flatpak#41, the Flatpak as well, which installs that toolchain instead of
