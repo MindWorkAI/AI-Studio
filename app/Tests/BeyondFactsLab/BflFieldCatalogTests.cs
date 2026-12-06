@@ -103,6 +103,18 @@ public sealed class BflFieldCatalogTests
     }
 
     [Test]
+    public void OnlyTheSectionAboutWhatMovesOthersHoldsTheWindowAnotherReality()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Enum.GetValues<BflFormSection>().Where(section => section.HasOtherReality), Is.EqualTo(new[] { BflFormSection.WHAT_MOVES_OTHERS }));
+
+            // The window tells stories about the values and perspectives of the person, so it belongs to that step only:
+            Assert.That(BflFieldCatalog.FIELDS.Where(field => field.Section.HasOtherReality).Select(field => field.Step).Distinct(), Is.EqualTo(new[] { BflStep.VALUES_AND_PERSPECTIVES }));
+        }
+    }
+
+    [Test]
     public void EveryStepHasAFormWithATitleAndADescription()
     {
         using (Assert.EnterMultipleScope())

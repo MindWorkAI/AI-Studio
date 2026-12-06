@@ -146,7 +146,16 @@
                                 @if (this.forms.TryGetValue(this.activeStep, out var form))
                                 {
                                     var step = this.activeStep;
-                                    <BflStepForm Step="@step" Form="@form" FormChanged="@(() => this.SaveFormAsync(step))"/>
+                                    <BflStepForm Step="@step" Form="@form" FormChanged="@(() => this.SaveFormAsync(step))">
+                                        <OtherReality>
+                                            <BflOtherReality ProjectId="@project.ProjectId"
+                                                             Forms="@this.forms"
+                                                             Provider="@this.providerSettings"
+                                                             ProviderIssue="@this.ValidateProvider(this.providerSettings)"
+                                                             SendMessageAsync="@this.SendToStepChatAsync"
+                                                             StoriesStored="@this.StoriesStoredAsync"/>
+                                        </OtherReality>
+                                    </BflStepForm>
                                     @if (step is BflStep.TEST_SITUATION)
                                     {
                                         <BflSimulationChoice ProjectId="@project.ProjectId"
@@ -181,7 +190,7 @@
                                                       ProviderIssue="@this.ValidateProvider(this.providerSettings)"/>
                                 }
 
-                                <BflChat Location="@(new BflStepThreadLocation(project.ProjectId, this.activeStep))" Provider="@this.providerSettings" ProviderIssue="@this.ValidateProvider(this.providerSettings)" DetailsVersion="@this.ChatDetailsVersion"/>
+                                <BflChat @ref="@this.stepChat" Location="@(new BflStepThreadLocation(project.ProjectId, this.activeStep))" Provider="@this.providerSettings" ProviderIssue="@this.ValidateProvider(this.providerSettings)" DetailsVersion="@this.ChatDetailsVersion"/>
 
                                 <BflWorkStatePanel Location="@(new BflStepThreadLocation(project.ProjectId, this.activeStep))"
                                                    WorkStates="@this.workStates"

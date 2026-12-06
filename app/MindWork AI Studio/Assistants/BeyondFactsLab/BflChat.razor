@@ -1,6 +1,7 @@
 @inherits MSGComponentBase
 
-<EmbeddedChat Store="@this.ConversationService.StoreOf(this.Location)"
+<EmbeddedChat @ref="@this.chat"
+              Store="@this.ConversationService.StoreOf(this.Location)"
               Component="@Components.BEYOND_FACTS_LAB_ASSISTANT"
               ChatId="@this.Location.ChatId"
               CreateThread="@this.CreateThread"

@@ -19,17 +19,32 @@ public partial class BeyondFactsLabAssistant
     private BflStep activeStep = BflStep.FRAMEWORK;
 
     /// <summary>
+    /// The conversation of the step shown, into which a window of the step sends messages of the person.
+    /// </summary>
+    private BflChat? stepChat;
+
+    /// <summary>
     /// Gets the position of the step shown in the stepper, which lists the steps in the order of their values.
     /// </summary>
     private int ActiveStepIndex => (int)this.activeStep;
 
     /// <summary>
-    /// Gets a number which changes whenever the person chooses others to simulate in the step "Test situation", whose
-    /// research the prompt of its conversation carries, so that the conversation counts its tokens anew.
+    /// Changes whenever the window "Another reality" stored a story or a perspective, or deleted a story.
     /// </summary>
-    private int ChatDetailsVersion => this.activeStep is BflStep.TEST_SITUATION && this.forms.GetValueOrDefault(BflStep.TEST_SITUATION)?.Simulation is { } simulation
-        ? HashCode.Combine(simulation.Mode, string.Join('\n', simulation.People))
-        : 0;
+    private int storiesVersion;
+
+    /// <summary>
+    /// Gets a number which changes whenever a detail changes which takes much room in the prompt of the conversation,
+    /// so that the conversation counts its tokens anew: whom the person chose to simulate in the step "Test situation",
+    /// whose research the prompt carries, or the stories in the step "Values and perspectives".
+    /// </summary>
+    private int ChatDetailsVersion => this.activeStep switch
+    {
+        BflStep.TEST_SITUATION when this.forms.GetValueOrDefault(BflStep.TEST_SITUATION)?.Simulation is { } simulation => HashCode.Combine(simulation.Mode, string.Join('\n', simulation.People)),
+        BflStep.VALUES_AND_PERSPECTIVES => this.storiesVersion,
+
+        _ => 0,
+    };
 
     /// <summary>
     /// Shows a preparation with its forms, at the step the person looked at last.
@@ -62,6 +77,25 @@ public partial class BeyondFactsLabAssistant
         this.ReplaceProject(project);
         return Task.CompletedTask;
     }
+
+    /// <summary>
+    /// Shows the new time of change of a preparation after the window "Another reality" changed its stories, and lets
+    /// the conversation of the step count its tokens anew, since its prompt carries the stories.
+    /// </summary>
+    /// <param name="project">The preparation with its new time of change.</param>
+    private Task StoriesStoredAsync(BflProject project)
+    {
+        this.storiesVersion++;
+        return this.ProjectStoredAsync(project);
+    }
+
+    /// <summary>
+    /// Sends a message of the person into the conversation of the step shown, such as from the window "Another
+    /// reality".
+    /// </summary>
+    /// <param name="message">The message.</param>
+    /// <returns>True when the conversation took the message; false when it cannot take one right now.</returns>
+    private Task<bool> SendToStepChatAsync(string message) => this.stepChat?.SendMessageAsync(message) ?? Task.FromResult(false);
 
     /// <summary>
     /// Starts the research once the person confirmed the event details, on every topic without one and on every topic

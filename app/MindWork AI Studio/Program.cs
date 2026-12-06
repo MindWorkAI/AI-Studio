@@ -250,6 +250,7 @@ internal sealed class Program
         builder.Services.AddSingleton<BflFieldSuggestionGenerator>();
         builder.Services.AddSingleton<BflResultGenerator>();
         builder.Services.AddSingleton<BflResearchRunner>();
+        builder.Services.AddSingleton<BflStoryTeller>();
         builder.Services.AddSingleton<BflMaterialService>();
         builder.Services.AddSingleton<ModelComparisonStore>();
         builder.Services.AddSingleton<ModelComparisonSeriesJudge>();

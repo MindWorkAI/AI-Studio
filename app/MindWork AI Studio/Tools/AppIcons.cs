@@ -44,6 +44,9 @@ public static class AppIcons
     /// <summary>Marks what anonymizing replaced, such as the names in a session shared from the BeyondFacts Lab.</summary>
     public const string ANONYMIZED = LucideIcons.VENETIAN_MASK;
 
+    /// <summary>Lets the AI suggest another perspective, such as in the window "Another reality" of the BeyondFacts Lab.</summary>
+    public const string ANOTHER_PERSPECTIVE = LucideIcons.SHUFFLE;
+
     /// <summary>Marks the streamed answer of an AI, such as when generating or reading it fails.</summary>
     public const string ANSWER_STREAM = LucideIcons.ACTIVITY;
 
@@ -299,6 +302,9 @@ public static class AppIcons
     /// <summary>Sets the context window of a model in tokens.</summary>
     public const string CONTEXT_WINDOW = LucideIcons.RULER;
 
+    /// <summary>Goes on in the conversation without what a window offers, such as without a story of the BeyondFacts Lab.</summary>
+    public const string CONTINUE_IN_CONVERSATION = LucideIcons.MESSAGE_SQUARE_MORE;
+
     /// <summary>Stands for contributions to moderation, design, the wiki, and documentation.</summary>
     public const string CONTRIBUTION_DESIGN_AND_DOCS = LucideIcons.PEN_TOOL;
 
@@ -460,6 +466,9 @@ public static class AppIcons
 
     /// <summary>Exports settings as a section for an enterprise configuration.</summary>
     public const string EXPORT_CONFIGURATION = LucideIcons.FILE_OUTPUT;
+
+    /// <summary>Marks a fictional scene which the AI wrote, such as a story of the BeyondFacts Lab.</summary>
+    public const string FICTIONAL_SCENE = LucideIcons.FEATHER;
 
     /// <summary>Lets the AI look through material for values of empty fields, which the user takes over, such as the details of the BeyondFacts Lab.</summary>
     public const string FIELD_SUGGESTION_FROM_MATERIAL = LucideIcons.TEXT_SEARCH;
@@ -673,6 +682,9 @@ public static class AppIcons
 
     /// <summary>Stands for a list of points, such as bullet points, an agenda's content list, or the list component of an assistant plugin.</summary>
     public const string LIST = LucideIcons.LIST;
+
+    /// <summary>Marks the summary of a published text which the AI found on the web, such as a story of the BeyondFacts Lab.</summary>
+    public const string LITERATURE = LucideIcons.BOOK_TEXT;
 
     /// <summary>Stands for an LLM provider, such as configuring providers or selecting one.</summary>
     public const string LLM_PROVIDER = LucideIcons.CPU_AI;
@@ -932,6 +944,9 @@ public static class AppIcons
     /// <summary>Stands for the quick start guide.</summary>
     public const string QUICK_START = LucideIcons.ROCKET;
 
+    /// <summary>Lets the AI tell a story from a perspective, such as in the window "Another reality" of the BeyondFacts Lab.</summary>
+    public const string READ_STORY = LucideIcons.BOOK_OPEN;
+
     /// <summary>Marks the tool that reads a web page.</summary>
     public const string READ_WEB_PAGE = LucideIcons.NEWSPAPER;
 
@@ -943,6 +958,9 @@ public static class AppIcons
 
     /// <summary>Creates a new version with a different design.</summary>
     public const string REDESIGN = LucideIcons.PAINTBRUSH;
+
+    /// <summary>Sends a message into the conversation to think about something, such as about a story of the BeyondFacts Lab.</summary>
+    public const string REFLECT_IN_CONVERSATION = LucideIcons.MESSAGES_SQUARE;
 
     /// <summary>Creates the reflection folder of the BeyondFacts Lab, which collects the confirmed work word for word.</summary>
     public const string REFLECTION_FOLDER = LucideIcons.FOLDER_ARCHIVE;
@@ -1093,6 +1111,9 @@ public static class AppIcons
 
     /// <summary>Shows the sidebar, such as the workspaces.</summary>
     public const string SHOW_SIDEBAR = LucideIcons.PANEL_LEFT_OPEN;
+
+    /// <summary>Skips something optional and closes it, such as the window "Another reality" of the BeyondFacts Lab.</summary>
+    public const string SKIP = LucideIcons.CHEVRONS_RIGHT;
 
     /// <summary>Marks files that are skipped for good, such as files whose embedding failed permanently.</summary>
     public const string SKIPPED = LucideIcons.SKIP_FORWARD;
@@ -1252,6 +1273,9 @@ public static class AppIcons
 
     /// <summary>Marks the vector database of AI Studio.</summary>
     public const string VECTOR_STORE = LucideIcons.DATABASE;
+
+    /// <summary>Marks a source whose address and page AI Studio checked, such as the text of a story of the BeyondFacts Lab.</summary>
+    public const string VERIFIED_SOURCE = LucideIcons.BADGE_CHECK;
 
     /// <summary>Marks the version of an item, such as of a plugin.</summary>
     public const string VERSION = LucideIcons.GIT_COMMIT_HORIZONTAL;
