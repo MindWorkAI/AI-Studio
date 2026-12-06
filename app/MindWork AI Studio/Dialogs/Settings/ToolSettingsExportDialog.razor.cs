@@ -60,7 +60,7 @@ public partial class ToolSettingsExportDialog : SettingsDialogBase
     /// </summary>
     private IEnumerable<ToolField> SelectedFields => this.areas
         .Where(area => this.selectedAreaIds.Contains(area.Id))
-        .SelectMany(area => area.Area.FieldNames.Select(fieldName => new ToolField(area.Tool.Definition.Id, fieldName)))
+        .SelectMany(area => area.Area.FieldNames.Select(fieldName => new ToolField(ToolSettingsService.GetSettingsOwnerId(area.Tool.Definition), fieldName)))
         .Distinct();
 
     private bool WarnAboutEmptyLockedSettings => this.mode is ToolSettingsExportMode.LOCKED && this.EmptySelectedFieldCount > 0;
@@ -91,18 +91,19 @@ public partial class ToolSettingsExportDialog : SettingsDialogBase
             // administrator exports.
             foreach (var tool in this.item.Tools)
             {
+                var ownerId = ToolSettingsService.GetSettingsOwnerId(tool.Definition);
                 var values = await this.ToolSettingsService.GetSettingsAsync(tool.Definition);
                 var properties = tool.Definition.SettingsSchema.Properties;
                 this.configuredSecretFields.UnionWith(properties
                     .Where(property => property.Value.Secret && values.TryGetValue(property.Key, out var value) && !string.IsNullOrWhiteSpace(value))
-                    .Select(property => new ToolField(tool.Definition.Id, property.Key)));
+                    .Select(property => new ToolField(ownerId, property.Key)));
 
                 // A field the export writes as an empty value: it has to be present, because a
                 // missing one is skipped rather than exported, and it has to be a non-secret,
                 // because an empty secret is skipped as well.
                 this.emptyFields.UnionWith(properties
                     .Where(property => !property.Value.Secret && values.TryGetValue(property.Key, out var value) && string.IsNullOrWhiteSpace(value))
-                    .Select(property => new ToolField(tool.Definition.Id, property.Key)));
+                    .Select(property => new ToolField(ownerId, property.Key)));
             }
         }
         catch (Exception e)
@@ -207,7 +208,10 @@ public partial class ToolSettingsExportDialog : SettingsDialogBase
     }
 
     /// <summary>
-    /// One settings field of one tool. A collection may hold two tools whose fields share a name.
+    /// One settings field, as it is stored. A collection may hold two tools whose fields share a
+    /// name, and these are two fields unless both tools keep their settings with the same owner.
     /// </summary>
-    private readonly record struct ToolField(string ToolId, string FieldName);
+    /// <param name="SettingsOwnerId">The ID under which the tool keeps its settings, see ToolSettingsService.GetSettingsOwnerId.</param>
+    /// <param name="FieldName">The setting, as the schema of the tool names it.</param>
+    private readonly record struct ToolField(string SettingsOwnerId, string FieldName);
 }

@@ -211,7 +211,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
     {
         var computationService = new MathComputationService(NullLogger<MathComputationService>.Instance);
         IToolImplementation[] tools = [new CalculateTool(this.SettingsManager, computationService), new ComputeSymbolicallyTool(this.SettingsManager, computationService)];
-        var registry = new ToolRegistry(tools, [new CodeToolDefinitionSource(tools)], [new MathematicsToolCollection()], this.SettingsManager, this.CreateToolSettingsService(), NullLogger<ToolRegistry>.Instance);
+        var registry = this.CreateRegistry([new CodeToolSource(tools, [new MathematicsToolCollection()])]);
 
         var withoutPreview = await registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT);
         this.SettingsManager.ConfigurationData.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_MATHEMATICS_2026);

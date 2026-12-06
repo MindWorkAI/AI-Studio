@@ -26,6 +26,19 @@ public sealed record ToolDefinition
 
     public ToolSettingsSchema SettingsSchema { get; init; } = new();
 
+    /// <summary>
+    /// The ID under which the settings of this tool are kept, or empty to keep them under the tool's own ID.
+    /// </summary>
+    /// <remarks>
+    /// Tools which reach the same service, such as the tools of one connection of a plugin, share
+    /// their settings by naming the same owner: the user enters an address or a password once, and
+    /// an organization addresses it once, as "ownerId.fieldName". Read it through
+    /// ToolSettingsService.GetSettingsOwnerId, which stands in the tool's own ID for an empty one.<br/><br/>
+    /// Only tools of one source may share an owner, see ToolRegistry: otherwise a plugin could read
+    /// the API key of a tool of the app by naming that tool as its owner.
+    /// </remarks>
+    public string SettingsOwnerId { get; init; } = string.Empty;
+
     public string SystemPromptInstructions { get; init; } = string.Empty;
 
     /// <summary>

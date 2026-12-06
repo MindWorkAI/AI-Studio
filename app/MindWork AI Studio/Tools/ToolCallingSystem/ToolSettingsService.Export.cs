@@ -105,7 +105,7 @@ public sealed partial class ToolSettingsService
             if (!values.TryGetValue(fieldName, out var value))
                 continue;
 
-            var key = ManagedSettingKey(definition.Id, fieldName);
+            var key = ManagedSettingKey(GetSettingsOwnerId(definition), fieldName);
             if (definition.SettingsSchema.Properties[fieldName].Secret)
             {
                 if (!options.IncludeSecrets || string.IsNullOrWhiteSpace(value))

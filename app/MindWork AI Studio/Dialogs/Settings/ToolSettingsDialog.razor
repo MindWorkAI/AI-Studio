@@ -37,26 +37,26 @@
                 <MudAlert Severity="Severity.Warning" Class="mb-4">@warning</MudAlert>
             }
 
-            @foreach (var toolSection in this.sections)
+            @foreach (var ownerSection in this.sections)
             {
-                var visibleGroups = BuildVisibleFieldGroups(toolSection);
-                @if (this.ShowsToolHeaders && visibleGroups.Count > 0)
+                var visibleGroups = BuildVisibleFieldGroups(ownerSection);
+                @if (this.ShowsSectionHeaders && visibleGroups.Count > 0)
                 {
                     <MudText Typo="Typo.subtitle1" Class="d-flex align-center mb-2">
-                        <MudIcon Icon="@toolSection.Implementation.Icon" Class="mr-2" />
-                        @toolSection.Implementation.GetDisplayName()
+                        <MudIcon Icon="@ownerSection.Tools[0].Implementation.Icon" Class="mr-2" />
+                        @GetSectionName(ownerSection)
                     </MudText>
                 }
 
                 @foreach (var group in visibleGroups)
                 {
                     <MudPaper Class="pa-3 mb-4 border-dashed border rounded-lg">
-                    @if (ShowsGroupHeader(toolSection, group))
+                    @if (ShowsGroupHeader(ownerSection, group))
                     {
                         <MudStack Row="@true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Class="mb-3">
-                            <MudText Typo="Typo.subtitle2">@this.GetGroupLabel(toolSection, group.Key)</MudText>
+                            <MudText Typo="Typo.subtitle2">@this.GetGroupLabel(group)</MudText>
                             <MudStack Row="@true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                                @foreach (var link in GetGroupLinks(toolSection, group.Key))
+                                @foreach (var link in GetGroupLinks(group))
                                 {
                                     <MudButton Variant="Variant.Filled" Size="Size.Small" StartIcon="@link.Icon" Href="@link.Url" Target="_blank">
                                         @link.Label
@@ -65,15 +65,13 @@
                             </MudStack>
                         </MudStack>
                     }
-                    @foreach (var property in group.Fields)
+                    @foreach (var field in group.Fields)
                     {
-                        var fieldName = property.Key;
-                        var field = property.Value;
-                        var fieldOptions = field.GetOptions();
+                        var fieldOptions = field.Definition.GetOptions();
                         if (fieldOptions.Count > 0)
                         {
-                            <MudSelect T="string" Label="@GetFieldLabel(toolSection, fieldName, field)" Value="@GetValue(toolSection, fieldName)" ValueChanged="@(value => this.UpdateValue(toolSection, fieldName, value))" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="@this.GetFieldDescription(toolSection, fieldName, field)" Placeholder="@GetFieldPlaceholder(toolSection, fieldName, field)" Class="mb-3" Disabled="@this.IsFieldDisabled(toolSection, fieldName)">
-                                @if (!toolSection.Definition.SettingsSchema.Required.Contains(fieldName))
+                            <MudSelect T="string" Label="@GetFieldLabel(field)" Value="@GetValue(ownerSection, field.Name)" ValueChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="@this.GetFieldDescription(field)" Placeholder="@GetFieldPlaceholder(ownerSection, field)" Class="mb-3" Disabled="@this.IsFieldDisabled(field)">
+                                @if (!IsFieldRequired(ownerSection, field))
                                 {
                                     <MudSelectItem T="string" Value="@string.Empty">@T("Not set")</MudSelectItem>
                                 }
@@ -85,7 +83,7 @@
                         }
                         else
                         {
-                            <MudTextField T="string" Label="@GetFieldLabel(toolSection, fieldName, field)" Value="@GetValue(toolSection, fieldName)" ValueChanged="@(value => this.UpdateValue(toolSection, fieldName, value))" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" HelperText="@this.GetFieldDescription(toolSection, fieldName, field)" Placeholder="@GetFieldPlaceholder(toolSection, fieldName, field)" InputType="@(field.Secret ? InputType.Password : InputType.Text)" Disabled="@this.IsFieldDisabled(toolSection, fieldName)" Validation="@GetFieldValidation(field)" DebounceInterval="@GetFieldDebounceInterval(field)" />
+                            <MudTextField T="string" Label="@GetFieldLabel(field)" Value="@GetValue(ownerSection, field.Name)" ValueChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-3" HelperText="@this.GetFieldDescription(field)" Placeholder="@GetFieldPlaceholder(ownerSection, field)" InputType="@(field.Definition.Secret ? InputType.Password : InputType.Text)" Disabled="@this.IsFieldDisabled(field)" Validation="@GetFieldValidation(field.Definition)" DebounceInterval="@GetFieldDebounceInterval(field.Definition)" />
                         }
                     }
                     </MudPaper>
