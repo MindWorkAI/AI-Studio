@@ -18,7 +18,7 @@ use tauri::path::PathResolver;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{WebviewWindow, WebviewWindowBuilder};
 use tauri::PhysicalPosition;
-use tauri_plugin_updater::{UpdaterExt, Update};
+use tauri_plugin_updater::Update;
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::broadcast;
 use tokio::time;
@@ -38,6 +38,7 @@ use crate::global_shortcuts::{RegisterShortcutRequest, ShortcutResponse};
 #[cfg(debug_assertions)]
 use crate::dotnet::create_startup_env_file;
 use crate::tokenizer::set_default_tokenizer_path;
+use crate::update_sources::{check_sources, configured_sources, SourcesAnswer};
 
 #[cfg(target_os = "linux")]
 use webkit2gtk::glib::Cast;
@@ -920,21 +921,9 @@ pub async fn check_for_update() -> Json<CheckUpdateResponse> {
             }
         }
     };
-    let response = match app_handle.updater() {
-        Ok(updater) => updater.check().await,
-        Err(e) => {
-            warn!(Source = "Updater"; "Failed to get updater instance: {e}");
-            return Json(CheckUpdateResponse {
-                update_is_available: false,
-                error: true,
-                new_version: String::from(""),
-                changelog: String::from(""),
-            });
-        }
-    };
-
-    match response {
-        Ok(Some(update)) => {
+    let sources = configured_sources(&app_handle);
+    match check_sources(&app_handle, &sources).await {
+        SourcesAnswer::Found(update) => {
             let body_len = update.body.as_ref().map_or(0, |body| body.len());
             let date = update.date;
             let new_version = update.version.clone();
@@ -948,7 +937,7 @@ pub async fn check_for_update() -> Json<CheckUpdateResponse> {
                 changelog,
             })
         }
-        Ok(None) => {
+        SourcesAnswer::UpToDate => {
             info!(Source = "Tauri"; "Updater: app is already up to date");
             Json(CheckUpdateResponse {
                 update_is_available: false,
@@ -957,8 +946,8 @@ pub async fn check_for_update() -> Json<CheckUpdateResponse> {
                 changelog: String::from(""),
             })
         }
-        Err(e) => {
-            warn!(Source = "Tauri"; "Updater: failed to update: {e}");
+        SourcesAnswer::AllFailed => {
+            warn!(Source = "Tauri"; "Updater: none of the {} update sources gave a valid answer", sources.len());
             Json(CheckUpdateResponse {
                 update_is_available: false,
                 error: true,
