@@ -17,7 +17,8 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// <remarks>
 /// The stories come from BflStoryTeller, so that a search goes on while the person looks elsewhere; the window reads the
 /// stories again whenever the teller says they changed. Every button which leads into the conversation sends a visible
-/// message of the person there, so that the conversation knows what happened. The window is optional: it starts closed,
+/// message of the person there, so that the conversation knows what happened, and the page scrolls down to that message,
+/// see EmbeddedChat.SendMessageAsync. The window is optional: it starts closed,
 /// and the person may skip it. Whoever opens it while the field is empty gets a suggested perspective right away, and
 /// "Another perspective" closes the stories, so that the new perspective in the field catches the eye.
 /// </remarks>
@@ -243,6 +244,11 @@ public partial class BflOtherReality : MSGComponentBase
     /// Closes the window and lets the conversation go on without a story, about the perspective in the field if there
     /// is one.
     /// </summary>
+    /// <remarks>
+    /// The window closes right away, not once the answer is complete: the conversation scrolls the message to the top
+    /// of the page, and a window closing above it later would move the answer while the person reads it. When the
+    /// message does not go in, the window opens again.
+    /// </remarks>
     private async Task ContinueWithoutStoryAsync()
     {
         var chosen = this.perspective.Trim();
@@ -250,8 +256,9 @@ public partial class BflOtherReality : MSGComponentBase
             ? T("I would like to continue without a story.")
             : string.Format(Culture, T("I would like to think about the perspective '{0}' without a story."), chosen);
 
-        if (await this.SendAsync(message))
-            this.isExpanded = false;
+        this.isExpanded = false;
+        if (!await this.SendAsync(message))
+            this.isExpanded = true;
     }
 
     private void Skip() => this.isExpanded = false;
