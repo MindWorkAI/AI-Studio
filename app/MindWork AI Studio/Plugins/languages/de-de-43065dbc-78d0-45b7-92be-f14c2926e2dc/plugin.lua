@@ -19038,6 +19038,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::WORKSPACESELECTIONDIALOG::T900713019"] = "Ab
 -- Reason
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1093747001"] = "Begründung"
 
+-- AI Studio could not install the update. Please try again later.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1221207127"] = "AI Studio konnte das Update nicht installieren. Bitte versuchen Sie es später erneut."
+
+-- AI Studio could not install the update. Please try again later.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1221207127::INFORMAL"] = "AI Studio konnte das Update nicht installieren. Bitte versuche es später erneut."
+
 -- Some embeddings failed: {0} could not be indexed.
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1221577116"] = "Einige Einbettungen sind fehlgeschlagen: {0} konnten nicht indexiert werden."
 
@@ -25670,12 +25676,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T1064148123"] = "Die 
 
 -- Failed to check for updates. Please try again later.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T1064148123::INFORMAL"] = "Die Suche nach Updates ist fehlgeschlagen. Bitte versuche es später erneut."
-
--- Failed to install update automatically. Please try again manually.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T3709709946"] = "Fehler bei der automatischen Installation des Updates. Bitte versuchen Sie es manuell erneut."
-
--- Failed to install update automatically. Please try again manually.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T3709709946::INFORMAL"] = "Fehler bei der automatischen Installation des Updates. Bitte versuche es manuell erneut."
 
 -- Text
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCECODELANGUAGES::T1041509726"] = "Text"
