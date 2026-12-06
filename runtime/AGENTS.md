@@ -133,7 +133,8 @@ Therefore:
   version it runs. Add one only when we can keep it working for years, and never remove or reorder one
   without a plan for the versions already out there.
 - The `latest.json` of each source points to the downloads of that source. The signatures are the same
-  everywhere, since they cover the files, not their addresses.
+  everywhere, since they cover the files, not their addresses. The build command `mirror-release` brings each
+  release to both mirrors this way, see "Mirroring a release" in `app/Build/AGENTS.md`.
 - `requireSignedVersion` rejects every update whose signature does not name its version, so that a
   manipulated source cannot offer an old release as a new one. Tauri CLI 2.12.6 and newer write the version
   into the signature; never lower `TAURI_CLI_VERSION` of the pipeline below that. The step "Validate
