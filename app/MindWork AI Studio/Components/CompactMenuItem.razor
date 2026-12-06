@@ -1,0 +1,6 @@
+@*
+    An entry of a CompactMenu, which closes the menu before it does what it does, see the remarks of this
+    component. Text, icon and size are those of MudMenuItem, which app.css fits to the compact menus.
+    Without a compact menu around it, it leaves the closing to MudBlazor, so a menu never stays open.
+*@
+<MudMenuItem Icon="@this.Icon" IconColor="@this.IconColor" Label="@this.Label" ChildContent="@this.ChildContent" Disabled="@this.Disabled" Class="@this.Class" AutoClose="@(this.Menu is null)" OnClick="@this.ClickAsync"/>

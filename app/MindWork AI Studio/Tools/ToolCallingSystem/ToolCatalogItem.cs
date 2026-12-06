@@ -24,6 +24,11 @@ public sealed class ToolCatalogItem
     public required string Description { get; init; }
 
     /// <summary>
+    /// Requests which show in a chat what the entry can do, see IToolImplementation.GetTryRequests.
+    /// </summary>
+    public IReadOnlyList<string> TryRequests { get; init; } = [];
+
+    /// <summary>
     /// What the tools of this entry do, written for a model which picks the tools of an assistant.
     /// </summary>
     public required string DescriptionForLLM { get; init; }

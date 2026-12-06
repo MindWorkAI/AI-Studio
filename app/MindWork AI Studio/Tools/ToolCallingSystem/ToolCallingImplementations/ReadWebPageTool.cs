@@ -115,6 +115,12 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
 
     public string GetDescription() => TA("Load a web page and extract its readable content, links, and page details.");
 
+    public IReadOnlyList<string> GetTryRequests() =>
+    [
+        TB("Summarize https://en.wikipedia.org/wiki/Heat_pump"),
+        TB("List the links on https://www.python.org"),
+    ];
+
     public string GetSettingsFieldLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => fieldName switch
     {
         TIMEOUT_SECONDS_SETTING => TB("Timeout Seconds"),

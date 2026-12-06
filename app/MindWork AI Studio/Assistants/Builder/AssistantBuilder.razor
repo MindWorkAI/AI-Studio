@@ -95,7 +95,7 @@ else
         </MudTooltip>
         @if (this.step is BuilderStep.DONE)
         {
-            <MudTooltip Text="@TA("Discard the current plugin preview, edit the accepted draft, and generate the plugin again.")">
+            <MudTooltip Text="@TA("Discard the current plugin preview, edit the accepted draft, and generate the plugin again.")" ShowOnFocus="@false">
                 <MudButton Variant="Variant.Outlined" StartIcon="@AppIcons.EDIT" Size="Size.Small" IconSize="Size.Small" OnClick="@(async () => await this.EditDraftAndDiscardPluginPreview())">
                     @T("Edit draft")
                 </MudButton>

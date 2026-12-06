@@ -15,10 +15,7 @@ public partial class DataSourceSelection : MSGComponentBase
 {
     [Parameter]
     public DataSourceSelectionMode SelectionMode { get; set; } = DataSourceSelectionMode.SELECTION_MODE;
-    
-    [Parameter]
-    public string PopoverButtonClasses { get; set; } = string.Empty;
-    
+
     [Parameter]
     public required AIStudio.Settings.Provider LLMProvider { get; set; }
 
@@ -46,16 +43,21 @@ public partial class DataSourceSelection : MSGComponentBase
     ///
     /// Also for options which must not change right now, such as those of a chat while an answer is
     /// being written for it: the answer reads them, and they are the very options shown here, so a
-    /// change would reach it halfway. Every change is turned down before it touches the options.
+    /// change would reach it halfway. Every change is turned down before it touches the options. The
+    /// panel of tools and data sources, which holds the page of the selection mode, says why.
     /// </remarks>
     [Parameter]
     public bool ReadOnly { get; set; }
 
     /// <summary>
-    /// Tells why the options cannot be changed, shown at the top of the popover while they are read-only.
+    /// What the search of the panel of tools and data sources holds, in the selection mode.
     /// </summary>
+    /// <remarks>
+    /// The list shows only the data sources whose name contains it. Their checks stay as they are,
+    /// whether they show or not.
+    /// </remarks>
     [Parameter]
-    public string ReadOnlyMessage { get; set; } = string.Empty;
+    public string SearchText { get; set; } = string.Empty;
 
     /// <summary>
     /// Whether the options edited here are the data source defaults of the chat.
@@ -68,6 +70,16 @@ public partial class DataSourceSelection : MSGComponentBase
     [Parameter]
     public bool ConfiguresChatDefaults { get; set; } = true;
 
+    /// <summary>
+    /// Receives the request somebody chose behind the question mark of the page, see TryRequests.
+    /// </summary>
+    /// <remarks>
+    /// Only the panel of tools and data sources offers requests: it switches the data sources on for
+    /// the chat and puts the request into the message field.
+    /// </remarks>
+    [Parameter]
+    public EventCallback<string> RequestChosen { get; set; }
+
     [Inject]
     private DataSourceService DataSourceService { get; init; } = null!;
 
@@ -78,7 +90,6 @@ public partial class DataSourceSelection : MSGComponentBase
     private IDialogService DialogService { get; init; } = null!;
 
     private bool internalChange;
-    private bool showDataSourceSelection;
     private bool waitingForDataSources = true;
     private IReadOnlyList<IDataSource> availableDataSources = [];
     private IReadOnlyList<IDataSource> dataSourcesAwaitingReindex = [];
@@ -106,7 +117,7 @@ public partial class DataSourceSelection : MSGComponentBase
         this.aiBasedValidation = this.DataSourceOptions.AutomaticValidation;
         this.areDataSourcesEnabled = !this.DataSourceOptions.DisableDataSources;
         this.retrievalMode = this.DataSourceOptions.RetrievalMode;
-        this.waitingForDataSources = this.areDataSourcesEnabled && this.SelectionMode is not DataSourceSelectionMode.CONFIGURATION_MODE;
+        this.waitingForDataSources = this.SelectionMode is not DataSourceSelectionMode.CONFIGURATION_MODE;
 
         //
         // Preselect the data sources. Right now, we cannot filter
@@ -134,16 +145,12 @@ public partial class DataSourceSelection : MSGComponentBase
         switch (this.SelectionMode)
         {
             //
-            // In selection mode, we have to load & filter the data sources
-            // when the component is shown:
+            // In selection mode, the page exists only while the panel of tools and data sources is
+            // open, so the data sources are loaded & filtered when it is shown first, and again for
+            // every external change:
             //
             case DataSourceSelectionMode.SELECTION_MODE:
-                
-                //
-                // For external changes, we have to reload & filter
-                // the data sources:
-                //
-                if (this.showDataSourceSelection && !this.internalChange)
+                if (!this.internalChange)
                     await this.LoadAndApplyFilters();
                 else
                     this.internalChange = false;
@@ -165,17 +172,24 @@ public partial class DataSourceSelection : MSGComponentBase
     
     private async Task OpenSettingsDialog()
     {
-        this.showDataSourceSelection = false;
-        this.StateHasChanged();
-        
         var dialogParameters = new DialogParameters();
         var dialogReference = await this.DialogService.ShowAsync<SettingsDialogDataSources>(null, dialogParameters, DialogOptions.FULLSCREEN);
         await dialogReference.Result;
         await this.LoadAndApplyFilters();
-        
-        this.showDataSourceSelection = true;
         this.StateHasChanged();
     }
+
+    /// <summary>
+    /// Requests which show what the data sources can do in a chat, see IToolImplementation.GetTryRequests.
+    /// </summary>
+    /// <remarks>
+    /// None while nothing could come of them: while the data sources load, without one the model may
+    /// see, with none chosen by hand, or while the options must not change, since a request switches
+    /// the data sources on.
+    /// </remarks>
+    private IReadOnlyList<string> TryRequests => !this.RequestChosen.HasDelegate || this.ReadOnly || this.waitingForDataSources || this.availableDataSources.Count == 0 || (!this.aiBasedSourceSelection && this.selectedDataSources.Count == 0)
+        ? []
+        : [T("What do my documents say about the budget?"), T("Summarize the meeting notes of last week"), T("Which contracts mention a notice period?")];
 
     private SelectionMode GetListSelectionMode() => this.aiBasedSourceSelection ? MudBlazor.SelectionMode.SingleSelection : MudBlazor.SelectionMode.MultiSelection;
     
@@ -206,14 +220,6 @@ public partial class DataSourceSelection : MSGComponentBase
         // to the filter method would be made. We would get conflicts.
         //
     }
-    
-    public bool IsVisible => this.showDataSourceSelection;
-
-    public void Hide()
-    {
-        this.showDataSourceSelection = false;
-        this.StateHasChanged();
-    }
 
     private IReadOnlyList<IDataSource> GetConfiguredDataSourcesSnapshot() => this.SettingsManager.ConfigurationData.DataSources.ToList();
 
@@ -239,14 +245,12 @@ public partial class DataSourceSelection : MSGComponentBase
         return this.GetDataSourcesFromConfiguredIds().Where(ds => !availableDataSourceIds.Contains(ds.Id)).ToList();
     }
     
+    /// <remarks>
+    /// Also while the data sources are switched off in the chat: the page lists them all the same, so
+    /// checking one switches them on.
+    /// </remarks>
     private async Task LoadAndApplyFilters()
     {
-        if(this.DataSourceOptions.DisableDataSources)
-        {
-            this.loadAndApplyFiltersGeneration++;
-            return;
-        }
-
         if(this.SelectionMode is DataSourceSelectionMode.CONFIGURATION_MODE)
         {
             this.loadAndApplyFiltersGeneration++;
@@ -317,6 +321,16 @@ public partial class DataSourceSelection : MSGComponentBase
         listedIds.UnionWith(this.dataSourceIdsAwaitingReindex);
         listedIds.UnionWith(this.dataSourceIdsNeedingRepair);
         return this.GetConfiguredDataSourcesSnapshot().Where(source => listedIds.Contains(source.Id)).ToList();
+    }
+
+    /// <summary>
+    /// The listed data sources whose name matches the search of the panel.
+    /// </summary>
+    private IReadOnlyList<IDataSource> GetShownDataSources()
+    {
+        var searchText = this.SearchText.Trim();
+        var listed = this.GetListedDataSources();
+        return searchText.Length == 0 ? listed : listed.Where(source => source.Name.Contains(searchText, StringComparison.CurrentCultureIgnoreCase)).ToList();
     }
 
     /// <summary>
@@ -416,7 +430,14 @@ public partial class DataSourceSelection : MSGComponentBase
         if (this.ReadOnly)
             return;
 
-        this.selectedDataSources = chosenDataSources ?? [];
+        //
+        // While the search hides some data sources, a click on one which shows says nothing about
+        // those which do not, so their checks are kept as they were:
+        //
+        var listedIds = this.GetListedDataSources().Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
+        var shownIds = this.GetShownDataSources().Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
+        var hiddenChecked = this.selectedDataSources.Where(source => listedIds.Contains(source.Id) && !shownIds.Contains(source.Id));
+        this.selectedDataSources = [..hiddenChecked, ..(chosenDataSources ?? []).Where(source => shownIds.Contains(source.Id))];
 
         //
         // The list offers only the data sources which survived the filters, so what the user picks
@@ -428,8 +449,39 @@ public partial class DataSourceSelection : MSGComponentBase
         var keptDataSourceIds = this.GetUnavailablePreselectedDataSources().Select(ds => ds.Id).ToList();
         this.DataSourceOptions.PreselectedDataSourceIds = [..keptDataSourceIds, ..this.selectedDataSources.Select(ds => ds.Id)];
 
+        //
+        // On the page of the panel, checking a data source while they are switched off in the chat
+        // asks for it to be searched, so they are switched on. Unchecking the last one leaves them on:
+        // switching them off is the business of the panel's own checkbox.
+        //
+        if (this.SelectionMode is DataSourceSelectionMode.SELECTION_MODE && !this.areDataSourcesEnabled && this.selectedDataSources.Count > 0)
+        {
+            this.areDataSourcesEnabled = true;
+            this.DataSourceOptions.DisableDataSources = false;
+        }
+
         await this.OptionsChanged();
     }
+
+    /// <summary>
+    /// The data sources the list of the page shows checked.
+    /// </summary>
+    /// <remarks>
+    /// While the AI picks, it picks among all of them, so all of them are checked.
+    /// </remarks>
+    private IReadOnlyCollection<IDataSource> GetCheckedDataSources() => this.aiBasedSourceSelection ? this.GetListedDataSources() : this.selectedDataSources;
+
+    private Task RetrievalModeChanged(DataSourceRetrievalMode mode) => this.SemanticSearchChanged(mode is DataSourceRetrievalMode.SEMANTIC_SEARCH);
+
+    private string RetrievalModeText(DataSourceRetrievalMode mode) => mode switch
+    {
+        DataSourceRetrievalMode.EVERY_MESSAGE => T("With every message, before the AI answers (classic RAG)"),
+        _ => T("By the AI, whenever a question calls for it (Semantic Search)"),
+    };
+
+    private string SourceSelectionText(bool isPickedByAI) => isPickedByAI ? T("Picked by the AI") : T("Chosen by hand");
+
+    private string ValidationText(bool isCheckedByAI) => isCheckedByAI ? T("The AI checks and filters it") : T("All retrieved data is used");
 
     private bool IsPreselectedDataSourcesDisabledLocked()
     {
@@ -482,15 +534,6 @@ public partial class DataSourceSelection : MSGComponentBase
             await this.SettingsManager.StoreSettings();
     }
     
-    private async Task ToggleDataSourceSelection()
-    {
-        this.showDataSourceSelection = !this.showDataSourceSelection;
-        if (this.showDataSourceSelection)
-            await this.LoadAndApplyFilters();
-    }
-    
-    private void HideDataSourceSelection() => this.showDataSourceSelection = false;
-
     #region Overrides of MSGComponentBase
 
     protected override Task ProcessIncomingMessage<T>(ComponentBase? sendingComponent, Event triggeredEvent, T? data) where T : default

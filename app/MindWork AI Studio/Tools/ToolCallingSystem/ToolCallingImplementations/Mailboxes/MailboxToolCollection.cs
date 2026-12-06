@@ -32,4 +32,11 @@ public sealed class MailboxToolCollection : IToolCollection
     public string GetDisplayName() => TB("Mailboxes");
 
     public string GetDescription() => TA("Lets the AI search, read, and count the mails in your mailboxes, including their attachments.");
+
+    public IReadOnlyList<string> GetTryRequests() =>
+    [
+        TB("Find the mails about the budget from this month"),
+        TB("How many unread mails are in my inbox?"),
+        TB("Summarize the latest mail from the IT service desk"),
+    ];
 }

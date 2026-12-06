@@ -7,8 +7,8 @@
         <MudStack Row="true" AlignItems="AlignItems.Center">
             <MudText Typo="Typo.h5">@T("Background embeddings")</MudText>
             <MudSpacer/>
-            <MudTooltip Text="@TA("Manage your data sources")" Placement="Placement.Top">
-                <MudIconButton Icon="@AppIcons.SETTINGS" OnClick="@this.OpenDataSourceSettings"/>
+            <MudTooltip Text="@TA("Manage your data sources")" Placement="Placement.Top" ShowOnFocus="@false">
+                <MudIconButton Icon="@AppIcons.MANAGE_DATA_SOURCES" OnClick="@this.OpenDataSourceSettings"/>
             </MudTooltip>
         </MudStack>
         <MudText Typo="Typo.body1" Class="mt-2">
@@ -211,7 +211,7 @@
                                                     }
                                                     @if (group.Cause.NeedsDataSourceSettings)
                                                     {
-                                                        <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" StartIcon="@AppIcons.SETTINGS" OnClick="@this.OpenDataSourceSettings">
+                                                        <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" StartIcon="@AppIcons.MANAGE_DATA_SOURCES" OnClick="@this.OpenDataSourceSettings">
                                                             @T("Manage the data sources")
                                                         </MudButton>
                                                     }
@@ -257,7 +257,7 @@
                                             <MudIcon Icon="@AppIcons.FILE_FILTER" Color="Color.Default" Size="Size.Small"/>
                                             <MudText Typo="Typo.subtitle1">@T("Outside the selection")</MudText>
                                             <MudSpacer/>
-                                            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" StartIcon="@AppIcons.SETTINGS" OnClick="@this.OpenDataSourceSettings">
+                                            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" StartIcon="@AppIcons.MANAGE_DATA_SOURCES" OnClick="@this.OpenDataSourceSettings">
                                                 @T("Manage the data sources")
                                             </MudButton>
                                         </MudStack>

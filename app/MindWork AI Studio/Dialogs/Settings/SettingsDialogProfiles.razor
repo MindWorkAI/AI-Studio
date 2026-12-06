@@ -37,7 +37,7 @@
                             <MudTooltip Text="@TA("This profile is managed by your organization.")">
                                 <MudIconButton Color="Color.Info" Icon="@AppIcons.ORGANIZATION" Disabled="true"/>
                             </MudTooltip>
-                            <MudTooltip Text="@T("View")">
+                            <MudTooltip Text="@T("View")" ShowOnFocus="@false">
                                 <MudIconButton Color="Color.Info" Icon="@AppIcons.PREVIEW" OnClick="@(() => this.ViewProfile(context))"/>
                             </MudTooltip>
                         </MudStack>
@@ -45,11 +45,11 @@
                     else
                     {
                         <MudStack Row="true" Class="mb-2 mt-2" Wrap="Wrap.Wrap">
-                            <MudTooltip Text="@T("Edit")">
+                            <MudTooltip Text="@T("Edit")" ShowOnFocus="@false">
                                 <MudIconButton Color="Color.Info" Icon="@AppIcons.EDIT" OnClick="@(() => this.EditProfile(context))"/>
                             </MudTooltip>
                             <AdminExportButton OnClick="@(() => this.ExportProfile(context))" />
-                            <MudTooltip Text="@T("Delete")">
+                            <MudTooltip Text="@T("Delete")" ShowOnFocus="@false">
                                 <MudIconButton Color="Color.Error" Icon="@AppIcons.DELETE" OnClick="@(() => this.DeleteProfile(context))"/>
                             </MudTooltip>
                         </MudStack>

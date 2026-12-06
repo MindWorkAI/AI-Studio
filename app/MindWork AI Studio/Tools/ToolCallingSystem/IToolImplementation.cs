@@ -122,6 +122,19 @@ public interface IToolImplementation
 
     public string GetDescription() => TB("Tool description");
 
+    /// <summary>
+    /// Two or three requests which show in a chat what this tool can do.
+    /// </summary>
+    /// <remarks>
+    /// The chat offers them behind the question mark of the tool: a click puts one into the message
+    /// field, unsent, and switches the tool on for this chat. Each one is a complete request the user
+    /// could send as it is, translated, and asks for nothing only the user could know, such as the
+    /// name of a colleague. A tool which belongs to a declared collection leaves this to the
+    /// collection, see IToolCollection.GetTryRequests. Without any, the question mark shows only
+    /// the description.
+    /// </remarks>
+    public IReadOnlyList<string> GetTryRequests() => [];
+
     public string GetSettingsFieldLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) =>
         TB(fieldDefinition.Title);
 

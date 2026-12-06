@@ -1,193 +1,170 @@
 @using AIStudio.Settings
+@using AIStudio.Settings.DataModel
 @using AIStudio.Provider
 @inherits MSGComponentBase
 @if (this.SelectionMode is DataSourceSelectionMode.SELECTION_MODE)
 {
-    <div class="d-flex">
-        <MudTooltip Text="@TA("Select the data you want to use here.")" Placement="Placement.Top">
-            <MudIconButton Icon="@AppIcons.DATA_SOURCE" Class="@this.PopoverButtonClasses" OnClick="@this.ToggleDataSourceSelection"/>
-        </MudTooltip>
+    @*
+        The page of the data sources in the panel of tools and data sources below the message field. The
+        panel switches the data sources on and off; this page says how they are searched and which of
+        them. Harder choices are dropdowns, so each choice reads as one, with its options named in full.
+        The page fills the height of the panel, and only its lists scroll, so the choices above them stay
+        in view however many data sources there are.
+    *@
+    <div class="data-source-page">
+        @* The panel sizes the buttons of this row as those beside the name of a tool, see ToolsAndDataPanel.razor.css: *@
+        <div class="tools-data-page-header d-flex align-center gap-2 mb-3">
+            <MudText Typo="Typo.subtitle1" Class="d-flex align-center gap-2">
+                <MudIcon Icon="@AppIcons.DATA_SOURCE"/>
+                @T("Data sources")
+            </MudText>
+            <PreviewBeta ChipClass=""/>
+            <HelpTooltip Text="@T("Lets the AI search the data sources of this chat and answer with the passages it found.")" Requests="@this.TryRequests" RequestChosen="@this.RequestChosen"/>
+            <MudSpacer/>
+            <MudTooltip Text="@TA("Manage your data sources")" Placement="Placement.Top" ShowOnFocus="@false">
+                <MudIconButton Icon="@AppIcons.MANAGE_DATA_SOURCES" Size="Size.Small" aria-label="@TA("Manage your data sources")" OnClick="@this.OpenSettingsDialog"/>
+            </MudTooltip>
+        </div>
 
-        <MudPopover Open="@this.showDataSourceSelection" AnchorOrigin="Origin.TopLeft" TransformOrigin="Origin.BottomLeft" DropShadow="@true" Class="border-solid border-4 rounded-lg">
-            <MudCard>
-                <MudCardHeader Class="pa-2 pb-0">
-                    <CardHeaderContent>
-                        <MudStack Row="true" AlignItems="AlignItems.Center">
-                            <MudText Typo="Typo.h5">
-                                @T("Data Source Selection")
-                            </MudText>
-                            <PreviewBeta ChipClass=""/>
-                            <MudSpacer/>
-                            <MudTooltip Text="@TA("Manage your data sources")" Placement="Placement.Top">
-                                <MudIconButton Icon="@AppIcons.SETTINGS" OnClick="@this.OpenSettingsDialog"/>
-                            </MudTooltip>
-                        </MudStack>
-                    </CardHeaderContent>
-                </MudCardHeader>
-                <MudCardContent Class="pa-2" Style="min-width: 24em; max-height: 60vh; max-width: 45vw; overflow: auto;">
-                    @if (this.waitingForDataSources)
+        @if (this.waitingForDataSources)
+        {
+            <MudSkeleton Width="30%" Height="42px;"/>
+            <MudSkeleton Width="80%"/>
+            <MudSkeleton Width="100%"/>
+        }
+        else if (this.SettingsManager.ConfigurationData.DataSources.Count == 0)
+        {
+            <MudJustifiedText Typo="Typo.body2" Class="mb-2">
+                @TA("You haven't configured any data sources. To grant the AI access to your data, you need to add such a source. However, if you wish to use data from your device, you first have to set up a so-called embedding. This embedding is necessary so the AI can effectively search your data, find and retrieve the correct information required for each task. In addition to local data, you can also incorporate your company's data. To do so, your company must provide the data through an ERI (External Retrieval Interface).")
+            </MudJustifiedText>
+
+            <MudStack StretchItems="StretchItems.None" AlignItems="AlignItems.Start">
+                <MudButton Variant="Variant.Filled" OnClick="this.OpenSettingsDialog" StartIcon="@AppIcons.MANAGE_DATA_SOURCES">
+                    @T("Manage Data Sources")
+                </MudButton>
+                <MudButton Variant="Variant.Filled" Href="https://mindworkai.org/#eri---external-retrieval-interface" Target="_blank" StartIcon="@AppIcons.OPEN_EXTERNAL">
+                    @T("Read more about ERI")
+                </MudButton>
+            </MudStack>
+        }
+        else
+        {
+            @* Where Semantic Search cannot be used, there is no choice to make, only the reason to tell: *@
+            @if (this.IsSemanticSearchUnavailable)
+            {
+                <MudJustifiedText Typo="Typo.body2" Color="Color.Info" Class="mb-3">
+                    @this.GetSemanticSearchUnavailableMessage()
+                </MudJustifiedText>
+            }
+            else
+            {
+                <MudSelect T="DataSourceRetrievalMode" Label="@T("How the data sources are searched")" Value="@this.retrievalMode" ValueChanged="@this.RetrievalModeChanged" ToStringFunc="@this.RetrievalModeText" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@this.ReadOnly" Class="mb-3">
+                    <MudSelectItem Value="@DataSourceRetrievalMode.SEMANTIC_SEARCH">@this.RetrievalModeText(DataSourceRetrievalMode.SEMANTIC_SEARCH)</MudSelectItem>
+                    <MudSelectItem Value="@DataSourceRetrievalMode.EVERY_MESSAGE">@this.RetrievalModeText(DataSourceRetrievalMode.EVERY_MESSAGE)</MudSelectItem>
+                </MudSelect>
+            }
+
+            <MudSelect T="bool" Label="@T("Sources used per message")" Value="@this.aiBasedSourceSelection" ValueChanged="@this.AutoModeChanged" ToStringFunc="@this.SourceSelectionText" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@this.ReadOnly" Class="mb-3">
+                <MudSelectItem Value="@false">@this.SourceSelectionText(false)</MudSelectItem>
+                <MudSelectItem Value="@true">@this.SourceSelectionText(true)</MudSelectItem>
+            </MudSelect>
+
+            @* With Semantic Search, no agent takes part: nothing would validate the retrieved data. *@
+            @if (this.SettingsManager.ConfigurationData.AgentRetrievalContextValidation.EnableRetrievalContextValidation && !this.IsSemanticSearchEffective)
+            {
+                <MudSelect T="bool" Label="@T("Check of the retrieved data")" Value="@this.aiBasedValidation" ValueChanged="@this.ValidationModeChanged" ToStringFunc="@this.ValidationText" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@this.ReadOnly" Class="mb-3">
+                    <MudSelectItem Value="@true">@this.ValidationText(true)</MudSelectItem>
+                    <MudSelectItem Value="@false">@this.ValidationText(false)</MudSelectItem>
+                </MudSelect>
+            }
+
+            @if (this.GetListedDataSources().Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mb-2">
+                    @TA("Your data sources cannot be used with the selected providers due to data privacy or confidence-level requirements, or they are currently unavailable.")
+                </MudText>
+            }
+            else
+            {
+                @*
+                    While the AI picks, it picks among all of them, so every one shows checked, and grayed, since
+                    there is nothing to pick by hand.
+                *@
+                var shownDataSources = this.GetShownDataSources();
+                <FramedList Label="@T("Data sources")" FillsHeight="@true" Class="mb-2">
+                    @if (shownDataSources.Count == 0)
                     {
-                        <MudSkeleton Width="30%" Height="42px;"/>
-                        <MudSkeleton Width="80%"/>
-                        <MudSkeleton Width="100%"/>
+                        <MudText Typo="Typo.body2" Class="pa-3 mud-text-secondary">@T("No data source matches the search.")</MudText>
                     }
-                    else if (this.SettingsManager.ConfigurationData.DataSources.Count == 0)
+                    else
                     {
-                        <MudJustifiedText Typo="Typo.body2" Class="mb-2">
-                            @TA("You haven't configured any data sources. To grant the AI access to your data, you need to add such a source. However, if you wish to use data from your device, you first have to set up a so-called embedding. This embedding is necessary so the AI can effectively search your data, find and retrieve the correct information required for each task. In addition to local data, you can also incorporate your company's data. To do so, your company must provide the data through an ERI (External Retrieval Interface).")
-                        </MudJustifiedText>
-                        
-                        <MudStack StretchItems="StretchItems.None" AlignItems="AlignItems.Start">
-                            <MudButton Variant="Variant.Filled" OnClick="this.OpenSettingsDialog" StartIcon="@AppIcons.SETTINGS">
-                                @T("Manage Data Sources")
-                            </MudButton>
-                            <MudButton Variant="Variant.Filled" Href="https://mindworkai.org/#eri---external-retrieval-interface" Target="_blank" StartIcon="@AppIcons.OPEN_EXTERNAL">
-                                @T("Read more about ERI")
-                            </MudButton>
-                        </MudStack>
+                        <MudList T="IDataSource" Dense="@true" Class="data-source-rows" SelectionMode="MudBlazor.SelectionMode.MultiSelection" SelectedValues="@this.GetCheckedDataSources()" SelectedValuesChanged="@this.SelectionChanged" ReadOnly="@(this.ReadOnly || this.aiBasedSourceSelection)" Disabled="@this.aiBasedSourceSelection">
+                            @foreach (var source in shownDataSources)
+                            {
+                                <DataSourceSelectionRow DataSource="@source" BlockReason="@this.GetBlockReason(source)"/>
+                            }
+                        </MudList>
                     }
-                    else if (this.showDataSourceSelection)
-                    {
-                        @if (this.ReadOnly && !string.IsNullOrWhiteSpace(this.ReadOnlyMessage))
+                </FramedList>
+
+                @if (this.aiBasedSourceSelection)
+                {
+                    <MudJustifiedText Typo="Typo.body2" Class="mb-3 mud-text-secondary">
+                        @(this.IsSemanticSearchEffective ? T("Whenever a question calls for it, the AI picks the fitting ones among these data sources itself.") : T("With every message, the AI picks the fitting ones among these data sources."))
+                    </MudJustifiedText>
+                }
+            }
+
+            @*
+                With Semantic Search, no agent selects: the chat model picks with each search, and its searches
+                show in the answer. With classic RAG, there is something to show once the agent picked for a
+                message: which ones, how sure it was, and why.
+            *@
+            @if (this.aiBasedSourceSelection && !this.IsSemanticSearchEffective && this.DataSourcesAISelected.Count > 0)
+            {
+                <FramedList Label="@T("Picked by the AI for the last message")" FillsHeight="@true" Class="mb-2">
+                    <MudList T="DataSourceAgentSelected" Dense="@true" Class="data-source-rows" SelectionMode="MudBlazor.SelectionMode.MultiSelection" ReadOnly="@true" SelectedValues="@this.GetSelectedDataSourcesWithAI()">
+                        @foreach (var source in this.DataSourcesAISelected)
                         {
-                            <MudAlert Dense="@true" Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-2">
-                                @this.ReadOnlyMessage
-                            </MudAlert>
-                        }
-
-                        <MudTextSwitch Label="@T("Are data sources enabled?")" Value="@this.areDataSourcesEnabled" LabelOn="@T("Yes, I want to use data sources.")" LabelOff="@T("No, I don't want to use data sources.")" ValueChanged="@this.EnabledChanged" Dense="@true" Disabled="@this.ReadOnly"/>
-                        @if (this.areDataSourcesEnabled)
-                        {
-                            @* Where Semantic Search cannot be used, there is no choice to make, only the reason to tell: *@
-                            @if (this.IsSemanticSearchUnavailable)
-                            {
-                                <MudJustifiedText Typo="Typo.body2" Color="Color.Info" Class="mb-2">
-                                    @this.GetSemanticSearchUnavailableMessage()
-                                </MudJustifiedText>
-                            }
-                            else
-                            {
-                                <MudTextSwitch Label="@T("Semantic Search")" Value="@this.IsSemanticSearchPreferred" LabelOn="@TA("Yes, the AI searches your data sources itself, whenever a question calls for it (Semantic Search).")" LabelOff="@TA("No, AI Studio searches your data sources with every message, before the AI answers (classic RAG).")" ValueChanged="@this.SemanticSearchChanged" Dense="@true" Disabled="@this.ReadOnly"/>
-                            }
-
-                            <MudTextSwitch Label="@T("AI-based data source selection")" Value="@this.aiBasedSourceSelection" LabelOn="@T("Yes, let the AI decide which data sources are needed.")" LabelOff="@T("No, I manually decide which data source to use.")" ValueChanged="@this.AutoModeChanged" Dense="@true" Disabled="@this.ReadOnly"/>
-
-                            @* With Semantic Search, no agent takes part: nothing would validate the retrieved data. *@
-                            @if (this.SettingsManager.ConfigurationData.AgentRetrievalContextValidation.EnableRetrievalContextValidation && !this.IsSemanticSearchEffective)
-                            {
-                                <MudTextSwitch Label="@T("AI-based data validation")" Value="@this.aiBasedValidation" LabelOn="@T("Yes, let the AI validate & filter the retrieved data.")" LabelOff="@T("No, use all data retrieved from the data sources.")" ValueChanged="@this.ValidationModeChanged" Dense="@true" Disabled="@this.ReadOnly"/>
-                            }
-
-                            @switch (this.aiBasedSourceSelection)
-                            {
-                                case true when this.GetListedDataSources().Count == 0:
-                                    <MudText Typo="Typo.body2" Class="mb-2">
-                                        @TA("Your data sources cannot be used with the selected providers due to data privacy or confidence-level requirements, or they are currently unavailable.")
-                                    </MudText>
-                                    break; 
-                                    
-                                case false when this.GetListedDataSources().Count == 0:
-                                    <MudText Typo="Typo.body2" Class="mb-2">
-                                        @TA("Your data sources cannot be used with the selected providers due to data privacy or confidence-level requirements, or they are currently unavailable.")
-                                    </MudText>
-                                    break;
-                                    
-                                case false:
-                                    <MudField Label="@T("Available Data Sources")" Variant="Variant.Outlined" Class="mb-2" Disabled="@(this.aiBasedSourceSelection || this.ReadOnly)">
-                                        <MudList T="IDataSource" Dense="@true" Class="data-source-rows" SelectionMode="@this.GetListSelectionMode()" @bind-SelectedValues:get="@this.selectedDataSources" @bind-SelectedValues:set="@this.SelectionChanged" ReadOnly="@this.ReadOnly" Style="max-height: 14em;">
-                                            @foreach (var source in this.GetListedDataSources())
-                                            {
-                                                <DataSourceSelectionRow DataSource="@source" BlockReason="@this.GetBlockReason(source)"/>
-                                            }
-                                        </MudList>
-                                    </MudField>
-                                    break;
-                                
-                                case true:
-                                    @if (this.IsSemanticSearchEffective)
-                                    {
-                                        <MudText Typo="Typo.body2" Class="mb-2">
-                                            @T("Whenever a question calls for it, the AI picks the fitting ones among these data sources itself.")
+                            <MudListItem Value="@source">
+                                <ChildContent>
+                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Style="min-width: 0; width: 100%;">
+                                        <MudText Typo="Typo.body2" Style="min-width: 0; white-space: normal; overflow-wrap: anywhere;">
+                                            @source.DataSource.Name
                                         </MudText>
-                                    }
-                                    else if (this.DataSourcesAISelected.Count == 0)
-                                    {
-                                        <MudText Typo="Typo.body2" Class="mb-2">
-                                            @TA("The AI evaluates each of your inputs to determine whether and which data sources are necessary. Currently, the AI has not selected any source.")
-                                        </MudText>
-                                    }
-
-                                    <MudExpansionPanels MultiExpansion="@false" Class="mt-3" Style="max-height: 14em;">
-                                        <ExpansionPanel HeaderIcon="@AppIcons.MANUAL_SELECTION" IconSize="Size.Small" HeaderTypo="Typo.subtitle1" HeaderClass="expansion-panel-header-compact" HeaderText="@T("Available Data Sources")">
-                                            <MudList T="IDataSource" Dense="@true" Class="data-source-rows" SelectionMode="MudBlazor.SelectionMode.SingleSelection" SelectedValues="@this.selectedDataSources" Style="max-height: 14em;">
-                                                @foreach (var source in this.GetListedDataSources())
-                                                {
-                                                    <DataSourceSelectionRow DataSource="@source" BlockReason="@this.GetBlockReason(source)"/>
-                                                }
-                                            </MudList>
-                                        </ExpansionPanel>
-                                        @*
-                                            With Semantic Search, no agent selects: the chat model picks with each search, and its
-                                            searches show in the answer. With classic RAG, there is something to show once the agent
-                                            picked for a message.
-                                        *@
-                                        @if (!this.IsSemanticSearchEffective && this.DataSourcesAISelected.Count > 0)
+                                        @if (source.DataSource is IInternalDataSource internalSource)
                                         {
-                                            <ExpansionPanel HeaderIcon="@AppIcons.AI_SELECTED_DATA_SOURCES" IconSize="Size.Small" HeaderTypo="Typo.subtitle1" HeaderClass="expansion-panel-header-compact" HeaderText="@T("AI-Selected Data Sources")">
-                                                <MudList T="DataSourceAgentSelected" Dense="@true" Class="data-source-rows" SelectionMode="MudBlazor.SelectionMode.MultiSelection" ReadOnly="@true" SelectedValues="@this.GetSelectedDataSourcesWithAI()" Style="max-height: 14em;">
-                                                    @foreach (var source in this.DataSourcesAISelected)
-                                                    {
-                                                        <MudListItem Value="@source">
-                                                            <ChildContent>
-                                                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Style="min-width: 0; width: 100%;">
-                                                                    <MudText Typo="Typo.body2" Style="min-width: 0; white-space: normal; overflow-wrap: anywhere;">
-                                                                        @source.DataSource.Name
-                                                                    </MudText>
-                                                                    @if (source.DataSource is IInternalDataSource internalSource)
-                                                                    {
-                                                                        <MudSpacer/>
-                                                                        <MudTooltip Text="@internalSource.ConfidenceLevel.Name">
-                                                                            <MudIcon Icon="@AppIcons.PROVIDER_CONFIDENCE" Size="Size.Small" Class="confidence-icon" Style="@this.GetConfidenceIconStyle(internalSource)"/>
-                                                                        </MudTooltip>
-                                                                    }
-                                                                </MudStack>
-                                                        
-                                                                <MudProgressLinear Color="Color.Info" Min="0" Max="1" Value="@source.AIDecision.Confidence"/>
-                                                                <MudJustifiedText Typo="Typo.body2">
-                                                                    @(this.GetAIReasoning(source))
-                                                                </MudJustifiedText>
-                                                            </ChildContent>
-                                                        </MudListItem>
-                                                    }
-                                                </MudList>
-                                            </ExpansionPanel>
+                                            <MudSpacer/>
+                                            <MudTooltip Text="@internalSource.ConfidenceLevel.Name">
+                                                <MudIcon Icon="@AppIcons.PROVIDER_CONFIDENCE" Size="Size.Small" Class="confidence-icon" Style="@this.GetConfidenceIconStyle(internalSource)"/>
+                                            </MudTooltip>
                                         }
-                                    </MudExpansionPanels>
-                                    break;
-                            }
+                                    </MudStack>
 
-                            @if (!this.aiBasedSourceSelection && this.GetUnavailablePreselectedDataSourcesToList().Count > 0)
-                            {
-                                <MudJustifiedText Typo="Typo.body2" Color="Color.Warning">
-                                    @T("These data sources are preselected, but cannot be used right now, either due to data privacy or confidence-level requirements, or because they are unavailable:")
-                                </MudJustifiedText>
-                                <ul class="unavailable-data-sources mb-3 mt-1">
-                                    @foreach (var source in this.GetUnavailablePreselectedDataSourcesToList())
-                                    {
-                                        <li>@source.Name</li>
-                                    }
-                                </ul>
-                            }
+                                    <MudProgressLinear Color="Color.Info" Min="0" Max="1" Value="@source.AIDecision.Confidence"/>
+                                    <MudJustifiedText Typo="Typo.body2">
+                                        @(this.GetAIReasoning(source))
+                                    </MudJustifiedText>
+                                </ChildContent>
+                            </MudListItem>
                         }
+                    </MudList>
+                </FramedList>
+            }
+
+            @if (!this.aiBasedSourceSelection && this.GetUnavailablePreselectedDataSourcesToList().Count > 0)
+            {
+                <MudJustifiedText Typo="Typo.body2" Color="Color.Warning">
+                    @T("These data sources are preselected, but cannot be used right now, either due to data privacy or confidence-level requirements, or because they are unavailable:")
+                </MudJustifiedText>
+                <ul class="unavailable-data-sources mb-3 mt-1">
+                    @foreach (var source in this.GetUnavailablePreselectedDataSourcesToList())
+                    {
+                        <li>@source.Name</li>
                     }
-                </MudCardContent>
-                <MudCardActions>
-                    <MudButton Variant="Variant.Filled" OnClick="@this.HideDataSourceSelection">
-                        @T("Close")
-                    </MudButton>
-                </MudCardActions>
-            </MudCard>
-        </MudPopover>
+                </ul>
+            }
+        }
     </div>
 }
 else if (this.SelectionMode is DataSourceSelectionMode.CONFIGURATION_MODE)

@@ -6,14 +6,14 @@
 {
     @* A gray pill in the bar above the chat: the pen starts a chat, and the arrow keeps a part of its own: *@
     <div class="new-chat-button pill-icons">
-        <MudTooltip Text="@T("Start a new chat")" Placement="@TOOLTIP_PLACEMENT" RootClass="d-flex" RootStyle="height: 100%;">
+        <MudTooltip Text="@T("Start a new chat")" Placement="@TOOLTIP_PLACEMENT" RootClass="d-flex" RootStyle="height: 100%;" ShowOnFocus="@false">
             <button type="button" class="new-chat-button-main" aria-label="@T("Start a new chat")" @onclick="@(() => this.StartNewChatAsync(Guid.Empty))">
                 <MudIcon Icon="@AppIcons.NEW_CHAT" Size="Size.Small"/>
             </button>
         </MudTooltip>
         <span class="new-chat-button-divider"></span>
         <CompactMenu Icon="@AppIcons.DROPDOWN_MENU" Size="Size.Small" AriaLabel="@T("Start a new chat in a workspace")" OpenChanged="@this.MenuOpenChanged">
-            <MudMenuItem Icon="@AppIcons.NEW_CHAT" Label="@T("New chat")" OnClick="@(() => this.StartNewChatAsync(Guid.Empty))"/>
+            <CompactMenuItem Icon="@AppIcons.NEW_CHAT" Label="@T("New chat")" OnClick="@(() => this.StartNewChatAsync(Guid.Empty))"/>
             @if (this.workspaces is not null)
             {
                 var currentWorkspace = this.CurrentWorkspaceId == Guid.Empty
@@ -37,7 +37,7 @@
                     <div class="new-chat-places-scroll" style="@WORKSPACES_STYLE">
                         @if (this.workspaces.Count == 0)
                         {
-                            <MudMenuItem Disabled="@true" Label="@T("No workspaces yet")"/>
+                            <CompactMenuItem Disabled="@true" Label="@T("No workspaces yet")"/>
                         }
 
                         @foreach (var workspace in otherWorkspaces)
@@ -66,10 +66,10 @@ else
     /// open chat's workspace: in a menu, a colored entry would read as the chosen default, while the pen
     /// starts a chat outside of workspaces.
     /// </summary>
-    private RenderFragment Place(WorkspaceTreeWorkspace workspace) => @<MudMenuItem OnClick="@(() => this.StartNewChatAsync(workspace.WorkspaceId))">
+    private RenderFragment Place(WorkspaceTreeWorkspace workspace) => @<CompactMenuItem OnClick="@(() => this.StartNewChatAsync(workspace.WorkspaceId))">
         <span class="new-chat-place">
             <span class="new-chat-place-name">@string.Format(T("in {0}"), workspace.Name)</span>
             <MudIcon Icon="@AppIcons.WORKSPACE" Size="Size.Small"/>
         </span>
-    </MudMenuItem>;
+    </CompactMenuItem>;
 }

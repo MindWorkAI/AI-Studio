@@ -53,7 +53,7 @@
                     }
                     else if (this.SettingsManager.ConfigurationData.App.ShowAdminSettings)
                     {
-                        <MudTooltip Text="@T("Export configuration")">
+                        <MudTooltip Text="@T("Export configuration")" ShowOnFocus="@false">
                             <MudMenu Icon="@AppIcons.EXPORT" Color="Color.Info" Variant="Variant.Text">
                                 <MudMenuItem Icon="@AppIcons.LINK" OnClick="@(() => this.ExportChatTemplateWithSharedAttachmentPaths(context))">
                                     @T("Use shared attachment paths")
@@ -64,7 +64,7 @@
                             </MudMenu>
                         </MudTooltip>
                     }
-                    <MudTooltip Text="@T("Delete")">
+                    <MudTooltip Text="@T("Delete")" ShowOnFocus="@false">
                         <MudIconButton Color="Color.Error" Icon="@AppIcons.DELETE" OnClick="@(() => this.DeleteChatTemplate(context))"/>
                     </MudTooltip>
                 </MudStack>

@@ -701,6 +701,7 @@ public sealed class ToolRegistry
             Icon = declaredCollection?.Collection.Icon ?? firstTool.Implementation.Icon,
             DisplayName = declaredCollection?.Collection.GetDisplayName() ?? firstTool.Implementation.GetDisplayName(),
             Description = declaredCollection?.Collection.GetDescription() ?? firstTool.Implementation.GetDescription(),
+            TryRequests = declaredCollection?.Collection.GetTryRequests() ?? firstTool.Implementation.GetTryRequests(),
             DescriptionForLLM = declaredCollection?.Definition.DescriptionForLLM ?? firstTool.Definition.Function.DescriptionForLLM,
             Tools = tools,
             ConfigurationState = tools.FirstOrDefault(tool => !tool.ConfigurationState.IsConfigured)?.ConfigurationState ?? new() { IsConfigured = true },

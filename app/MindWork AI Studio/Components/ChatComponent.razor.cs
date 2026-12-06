@@ -135,7 +135,7 @@ public partial class ChatComponent : MSGComponentBase
     private const Placement TOOLBAR_TOOLTIP_PLACEMENT = Placement.Top;
     private static readonly Dictionary<string, object?> USER_INPUT_ATTRIBUTES = new();
 
-    private DataSourceSelection? dataSourceSelectionComponent;
+    private ToolsAndDataPanel? toolsAndDataPanel;
     private DataSourceOptions earlyDataSourceOptions = new();
     private DataSourceOptions lastAppliedAutomaticDataSourceOptions = new();
     private Profile currentProfile = Profile.NO_PROFILE;
@@ -1479,7 +1479,7 @@ public partial class ChatComponent : MSGComponentBase
         this.lastAppliedAutomaticDataSourceOptions = automaticOptions.CreateCopy();
         this.earlyDataSourceOptions = automaticOptions;
         this.ChatThread?.DataSourceOptions = automaticOptions;
-        this.dataSourceSelectionComponent?.ChangeOptionWithoutSaving(automaticOptions);
+        this.toolsAndDataPanel?.ChangeDataSourceOptionsWithoutSaving(automaticOptions);
     }
 
     private async Task ApplyUpdatedAutomaticDataSourceOptionsAfterConfigurationChange()
@@ -1496,7 +1496,7 @@ public partial class ChatComponent : MSGComponentBase
         if (this.ChatThread is null)
         {
             this.earlyDataSourceOptions = updatedAutomaticOptions;
-            this.dataSourceSelectionComponent?.ChangeOptionWithoutSaving(updatedAutomaticOptions);
+            this.toolsAndDataPanel?.ChangeDataSourceOptionsWithoutSaving(updatedAutomaticOptions);
             return;
         }
 
@@ -1504,7 +1504,7 @@ public partial class ChatComponent : MSGComponentBase
             return;
 
         await this.SetCurrentDataSourceOptions(updatedAutomaticOptions);
-        this.dataSourceSelectionComponent?.ChangeOptionWithoutSaving(updatedAutomaticOptions, this.ChatThread.AISelectedDataSources);
+        this.toolsAndDataPanel?.ChangeDataSourceOptionsWithoutSaving(updatedAutomaticOptions, this.ChatThread.AISelectedDataSources);
         await this.ChatThreadChanged.InvokeAsync(this.ChatThread);
     }
 
@@ -1749,8 +1749,8 @@ public partial class ChatComponent : MSGComponentBase
 
     private async Task InputKeyEvent(KeyboardEventArgs keyEvent)
     {
-        if(this.dataSourceSelectionComponent?.IsVisible ?? false)
-            this.dataSourceSelectionComponent.Hide();
+        if(this.toolsAndDataPanel?.IsVisible ?? false)
+            this.toolsAndDataPanel.Hide();
         
         this.HasUnsavedChanges = true;
         this.ComposerState.MarkUserDraft();
@@ -1765,8 +1765,8 @@ public partial class ChatComponent : MSGComponentBase
         if (this.IsInputForbidden())
             return;
 
-        if(this.dataSourceSelectionComponent?.IsVisible ?? false)
-            this.dataSourceSelectionComponent.Hide();
+        if(this.toolsAndDataPanel?.IsVisible ?? false)
+            this.toolsAndDataPanel.Hide();
 
         this.ComposerState.SetUserInput(await this.JsRuntime.InvokeAsync<string>("formatChatInputMarkdown", CHAT_INPUT_ID, formatType));
         this.KeepComposerInDraft();
@@ -2357,15 +2357,37 @@ public partial class ChatComponent : MSGComponentBase
             return;
 
         chat.RequireRestrictions(payload.Restrictions);
-        var text = this.ComposerState.HasVisibleUserDraft && !string.IsNullOrWhiteSpace(this.ComposerState.UserInput)
-            ? $"{this.ComposerState.UserInput}\n\n{payload.Text}"
-            : payload.Text;
-
-        this.ComposerState.SetUserInput(text);
+        this.ComposerState.SetUserInput(this.BelowUserInput(payload.Text));
         this.KeepComposerInDraft();
         this.HasUnsavedChanges = true;
         await this.FollowComposerAsync();
     }
+
+    /// <summary>
+    /// Puts a request to try, chosen in the panel of tools and data sources, into the composer, unsent.
+    /// </summary>
+    /// <remarks>
+    /// The panel has already switched on what the request needs. Sending stays with the user, who may
+    /// change the request first; the field gets the focus for that. Like a text sent here, the request
+    /// goes below what the user wrote before, so that nothing of it is lost.
+    /// </remarks>
+    /// <param name="request">The request chosen.</param>
+    private async Task PutRequestIntoComposerAsync(string request)
+    {
+        this.ComposerState.SetUserInput(this.BelowUserInput(request));
+        this.KeepComposerInDraft();
+        this.HasUnsavedChanges = true;
+        await this.FollowComposerAsync();
+        await this.inputField.FocusAsync();
+    }
+
+    /// <summary>
+    /// The composer with the given text added: below what the user wrote, or alone when there is nothing.
+    /// </summary>
+    /// <param name="text">The text to add.</param>
+    private string BelowUserInput(string text) => this.ComposerState.HasVisibleUserDraft && !string.IsNullOrWhiteSpace(this.ComposerState.UserInput)
+        ? $"{this.ComposerState.UserInput}\n\n{text}"
+        : text;
 
     /// <summary>
     /// Puts the text and the attachments of the composer into the draft of the given chat.
@@ -3336,7 +3358,7 @@ public partial class ChatComponent : MSGComponentBase
 
             await this.SyncWorkspaceHeaderWithChatThreadAsync();
             await this.SyncForegroundChatAsync();
-            this.dataSourceSelectionComponent?.ChangeOptionWithoutSaving(this.ChatThread.DataSourceOptions, this.ChatThread.AISelectedDataSources);
+            this.toolsAndDataPanel?.ChangeDataSourceOptionsWithoutSaving(this.ChatThread.DataSourceOptions, this.ChatThread.AISelectedDataSources);
             this.ApplyToolSelectionOfLoadedChat();
         }
         else
@@ -3496,7 +3518,7 @@ public partial class ChatComponent : MSGComponentBase
             return;
 
         // The rollback reset the AI-selected data sources, which the data source selection still shows:
-        this.dataSourceSelectionComponent?.ChangeOptionWithoutSaving(this.ChatThread.DataSourceOptions, this.ChatThread.AISelectedDataSources);
+        this.toolsAndDataPanel?.ChangeDataSourceOptionsWithoutSaving(this.ChatThread.DataSourceOptions, this.ChatThread.AISelectedDataSources);
 
         // Like every other change, stored right away only while chats are stored automatically:
         this.HasUnsavedChanges = true;

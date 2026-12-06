@@ -30,15 +30,15 @@
                 <CompactMenu Icon="@AppIcons.DROPDOWN_MENU" Size="Size.Small" AriaLabel="@T("Chat options")">
                     @if (this.IsRenameOffered)
                     {
-                        <MudMenuItem Disabled="@this.IsCurrentChatStreaming" Icon="@AppIcons.RENAME" Label="@T("Rename")" OnClick="@this.RenameOpenChatAsync"/>
+                        <CompactMenuItem Disabled="@this.IsCurrentChatStreaming" Icon="@AppIcons.RENAME" Label="@T("Rename")" OnClick="@this.RenameOpenChatAsync"/>
                     }
                     @if (this.IsMoveOffered)
                     {
-                        <MudMenuItem Disabled="@(!this.CanThreadBeMoved)" Icon="@AppIcons.MOVE_TO_WORKSPACE" Label="@T("Move to workspace")" OnClick="@this.MoveChatToWorkspace"/>
+                        <CompactMenuItem Disabled="@(!this.CanThreadBeMoved)" Icon="@AppIcons.MOVE_TO_WORKSPACE" Label="@T("Move to workspace")" OnClick="@this.MoveChatToWorkspace"/>
                     }
                     @if (this.IsTemplateOffered)
                     {
-                        <MudMenuItem Disabled="@(!this.CanThreadBecomeTemplate)" Icon="@AppIcons.CREATE_CHAT_TEMPLATE" Label="@T("Save as template")" OnClick="@this.SaveChatAsTemplateAsync"/>
+                        <CompactMenuItem Disabled="@(!this.CanThreadBecomeTemplate)" Icon="@AppIcons.CREATE_CHAT_TEMPLATE" Label="@T("Save as template")" OnClick="@this.SaveChatAsTemplateAsync"/>
                     }
                     @if (this.IsCollapseAllOffered || this.IsExpandAllOffered)
                     {
@@ -48,17 +48,17 @@
                         }
                         @if (this.IsCollapseAllOffered)
                         {
-                            <MudMenuItem Icon="@AppIcons.COLLAPSE" Label="@T("Collapse all")" OnClick="@this.CollapseAllMessagesAsync"/>
+                            <CompactMenuItem Icon="@AppIcons.COLLAPSE" Label="@T("Collapse all")" OnClick="@this.CollapseAllMessagesAsync"/>
                         }
                         @if (this.IsExpandAllOffered)
                         {
-                            <MudMenuItem Icon="@AppIcons.EXPAND_ALL" Label="@T("Expand all")" OnClick="@this.ExpandAllMessagesAsync"/>
+                            <CompactMenuItem Icon="@AppIcons.EXPAND_ALL" Label="@T("Expand all")" OnClick="@this.ExpandAllMessagesAsync"/>
                         }
                     }
                     @if (this.IsDeleteOffered)
                     {
                         <MudDivider/>
-                        <MudMenuItem Disabled="@this.IsCurrentChatStreaming" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@this.DeleteOpenChatAsync"/>
+                        <CompactMenuItem Disabled="@this.IsCurrentChatStreaming" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@this.DeleteOpenChatAsync"/>
                     }
                 </CompactMenu>
             </span>
@@ -162,14 +162,14 @@
 
             @if (this.ChatStorage is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
             {
-                <MudTooltip Text="@T("Delete this chat & start a new one.")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
+                <MudTooltip Text="@T("Delete this chat & start a new one.")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
                     <MudIconButton Icon="@AppIcons.DELETE_CHAT_AND_START_NEW" Color="Color.Error" OnClick="@(() => this.StartNewChat(useSameWorkspace: true, deletePreviousChat: true))" Disabled="@(!this.CanThreadBeSaved || this.IsCurrentChatStreaming)"/>
                 </MudTooltip>
             }
 
             @if (this.SettingsManager.ConfigurationData.Workspace.CanChatsGoIntoWorkspaces)
             {
-                <MudTooltip Text="@TA("Move the chat to a workspace, or to another if it is already in one.")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
+                <MudTooltip Text="@TA("Move the chat to a workspace, or to another if it is already in one.")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
                     <MudIconButton Icon="@AppIcons.MOVE_TO_WORKSPACE" Disabled="@(!this.CanThreadBeMoved)" OnClick="@this.MoveChatToWorkspace"/>
                 </MudTooltip>
             }
@@ -183,7 +183,7 @@
             
             <AttachDocuments Name="File Attachments" DocumentPaths="@this.ComposerState.FileAttachments" DocumentPathsChanged="@this.ComposerAttachmentsChanged" CatchAllDocuments="true" UseSmallForm="true" ShowMediaStatus="false" Provider="@this.Provider" OwnerChat="@this.ChatThread" EnsureOwnerChatAsync="@this.EnsureMediaImportChatAsync" KeepPreviewedText="@this.KeepPreviewedTextAsync" Disabled="@(!this.CanAttachFiles)"/>
 
-            <MudTooltip Text="@T("Clear the message and its attachments")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
+            <MudTooltip Text="@T("Clear the message and its attachments")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
                 <MudIconButton Icon="@AppIcons.CLEAR" OnClick="@this.ClearComposerAsync" Disabled="@(!this.CanAttachFiles || !this.ComposerState.HasComposerContent)"/>
             </MudTooltip>
             
@@ -211,20 +211,15 @@
             
             <MudDivider Vertical="true" Style="height: 24px; align-self: center;"/>
             
-            <MudTooltip Text="@T("Show the complete system prompt the AI receives")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
+            <MudTooltip Text="@T("Show the complete system prompt the AI receives")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
                 <MudIconButton Icon="@AppIcons.PREVIEW" OnClick="@this.ShowSystemPrompt"/>
             </MudTooltip>
 
             <ProfileSelection MarginLeft="" CurrentProfile="@this.currentProfile" CurrentProfileChanged="@this.ProfileWasChanged" Disabled="@(!this.CanProfileBeChanged)" DisabledText="@this.ProfileDisabledText"/>
 
-            @if (this.SettingsManager.AreToolsEnabled())
+            @if (this.SettingsManager.AreToolsEnabled() || PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager))
             {
-                <ToolSelection Component="Components.CHAT" LLMProvider="@this.Provider" RequiredOutboundDataRestriction="@(this.ChatThread?.RequiredOutboundDataRestriction ?? OutboundDataRequirement.NONE)" SelectedToolIds="@this.selectedToolIds" SelectedToolIdsChanged="@this.SelectedToolIdsChanged" Disabled="@this.IsCurrentChatStreaming" />
-            }
-            
-            @if (PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager))
-            {
-                <DataSourceSelection @ref="@this.dataSourceSelectionComponent" LLMProvider="@this.Provider" DataSourceOptions="@this.GetCurrentDataSourceOptions()" DataSourceOptionsChanged="@this.DataSourceOptionsWereChanged" DataSourcesAISelected="@this.GetAgentSelectedDataSources()" ReadOnly="@this.IsCurrentChatStreaming" ReadOnlyMessage="@TA("Data source changes are locked while a response is running. Your current selection is shown below and applies again from the next message once the run is finished.")"/>
+                <ToolsAndDataPanel @ref="@this.toolsAndDataPanel" LLMProvider="@this.Provider" AreToolsShown="@this.SettingsManager.AreToolsEnabled()" AreDataSourcesShown="@PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager)" RequiredOutboundDataRestriction="@(this.ChatThread?.RequiredOutboundDataRestriction ?? OutboundDataRequirement.NONE)" SelectedToolIds="@this.selectedToolIds" SelectedToolIdsChanged="@this.SelectedToolIdsChanged" DataSourceOptions="@this.GetCurrentDataSourceOptions()" DataSourceOptionsChanged="@this.DataSourceOptionsWereChanged" DataSourcesAISelected="@this.GetAgentSelectedDataSources()" ReadOnly="@this.IsCurrentChatStreaming" RequestChosen="@this.PutRequestIntoComposerAsync"/>
             }
             
             @if (this.SettingsManager.ConfigurationData.Confidence.ShowProviderConfidence)

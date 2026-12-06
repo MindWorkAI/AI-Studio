@@ -300,7 +300,7 @@
         }
         @if (this.IsLastContentBlock && this.Role is ChatRole.AI && this.RegenerateFunc is not null)
         {
-            <MudTooltip Text="@T("Regenerate")" Placement="Placement.Top">
+            <MudTooltip Text="@T("Regenerate")" Placement="Placement.Top" ShowOnFocus="@false">
                 <MudIconButton Icon="@AppIcons.REGENERATE" Size="Size.Small" Disabled="@(!this.BlockActionsEnabled() || !this.RegenerateEnabled())" OnClick="@this.RegenerateBlock"/>
             </MudTooltip>
         }
@@ -318,7 +318,7 @@
                     <MudMenu StartIcon="@AppIcons.EXPORT" Label="@T("Export")" MaxHeight="@MenuDefaults.MAX_HEIGHT">
                         @foreach (var documentFormat in FileExportFormat.DocumentFormats)
                         {
-                            <MudMenuItem OnClick="@(() => this.ExportDocument(documentFormat))" Icon="@documentFormat.Icon" Label="@documentFormat.Name"/>
+                            <CompactMenuItem OnClick="@(() => this.ExportDocument(documentFormat))" Icon="@documentFormat.Icon" Label="@documentFormat.Name"/>
                         }
                         @if (this.MessageFiles.Count > MAX_FILES_WITHOUT_SUBMENUS)
                         {
@@ -328,7 +328,7 @@
                                 <MudMenu StartIcon="@ExportGroupIcon(filesOfAKind)" Label="@this.ExportGroupLabel(filesOfAKind)" MaxHeight="@MenuDefaults.MAX_HEIGHT">
                                     @foreach (var messageFile in filesOfAKind)
                                     {
-                                        <MudMenuItem OnClick="@(() => this.ExportFile(messageFile))" Icon="@messageFile.ToIcon()" Label="@this.ExportLabel(messageFile)"/>
+                                        <CompactMenuItem OnClick="@(() => this.ExportFile(messageFile))" Icon="@messageFile.ToIcon()" Label="@this.ExportLabel(messageFile)"/>
                                     }
                                 </MudMenu>
                             }
@@ -338,13 +338,13 @@
                             <MudDivider/>
                             @foreach (var messageFile in this.MessageFiles)
                             {
-                                <MudMenuItem OnClick="@(() => this.ExportFile(messageFile))" Icon="@messageFile.ToIcon()" Label="@this.ExportLabel(messageFile)"/>
+                                <CompactMenuItem OnClick="@(() => this.ExportFile(messageFile))" Icon="@messageFile.ToIcon()" Label="@this.ExportLabel(messageFile)"/>
                             }
                         }
                         <MudDivider/>
                         @foreach (var textFormat in FileExportFormat.TextFormats)
                         {
-                            <MudMenuItem OnClick="@(() => this.ExportDocument(textFormat))" Icon="@textFormat.Icon" Label="@textFormat.Name"/>
+                            <CompactMenuItem OnClick="@(() => this.ExportDocument(textFormat))" Icon="@textFormat.Icon" Label="@textFormat.Name"/>
                         }
                     </MudMenu>
                 }
@@ -353,7 +353,7 @@
                     <MudMenu StartIcon="@AppIcons.SEND_TO" Label="@T("Send to")" Disabled="@(!this.IsSendToEnabled)" MaxHeight="@MenuDefaults.MAX_HEIGHT">
                         @foreach (var destination in this.SendToDestinations)
                         {
-                            <MudMenuItem OnClick="@(() => this.SendTo(destination))" Label="@destination.Name"/>
+                            <CompactMenuItem OnClick="@(() => this.SendTo(destination))" Label="@destination.Name"/>
                         }
                     </MudMenu>
                 }
@@ -394,11 +394,11 @@
                 @* Continuing in a copy and in place stand together, so that they read as a pair: *@
                 @if (this.IsContinueInCopyOffered)
                 {
-                    <MudMenuItem Class="icon-turned-right" Icon="@AppIcons.FORK" Label="@T("Continue in a copy from here")" Disabled="@(!this.IsContinueInCopyEnabled())" OnClick="@this.ContinueInCopy"/>
+                    <CompactMenuItem Class="icon-turned-right" Icon="@AppIcons.FORK" Label="@T("Continue in a copy from here")" Disabled="@(!this.IsContinueInCopyEnabled())" OnClick="@this.ContinueInCopy"/>
                 }
                 @if (this.IsRollbackOffered)
                 {
-                    <MudMenuItem Icon="@AppIcons.ROLLBACK" Label="@T("Continue from here...")" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.RollbackBlock"/>
+                    <CompactMenuItem Icon="@AppIcons.ROLLBACK" Label="@T("Continue from here...")" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.RollbackBlock"/>
                 }
                 @if (this.RemoveBlockFunc is not null)
                 {
@@ -406,7 +406,7 @@
                     {
                         <MudDivider/>
                     }
-                    <MudMenuItem Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Remove")" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.RemoveBlock"/>
+                    <CompactMenuItem Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Remove")" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.RemoveBlock"/>
                 }
             </CompactMenu>
         }

@@ -133,6 +133,13 @@ public abstract class ToolRegistryTestBase
         // Named after its ID, so a test can tell the tools apart wherever their names appear:
         public string GetDisplayName() => definition.Id;
 
+        /// <summary>
+        /// What the tool offers to try; when left out, nothing.
+        /// </summary>
+        public IReadOnlyList<string> TryRequests { get; init; } = [];
+
+        public IReadOnlyList<string> GetTryRequests() => this.TryRequests;
+
         public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition registeredDefinition, ToolResolutionContext context, CancellationToken token = default)
         {
             this.ResolveCount++;
@@ -178,5 +185,12 @@ public abstract class ToolRegistryTestBase
         public string GetDisplayName() => id;
 
         public string GetDescription() => id;
+
+        /// <summary>
+        /// What the collection offers to try; when left out, nothing.
+        /// </summary>
+        public IReadOnlyList<string> TryRequests { get; init; } = [];
+
+        public IReadOnlyList<string> GetTryRequests() => this.TryRequests;
     }
 }

@@ -177,52 +177,13 @@ public partial class ToolSelection : MSGComponentBase
         await this.SelectedToolIdsChanged.InvokeAsync(updated);
     }
 
-    // The catalog already carries the resolved level, so there is nothing to look up again:
-    private static ConfidenceLevel GetMinimumProviderConfidence(ToolCatalogItem item) => item.MinimumProviderConfidence;
-
-    private bool IsBlockedByProviderConfidence(ToolCatalogItem item) => !ToolSelectionRules.IsProviderConfidenceAllowed(this.ProviderConfidence, GetMinimumProviderConfidence(item));
-
-    /// <summary>
-    /// Whether the mailboxes the chat read from keep every tool of this entry back.
-    /// </summary>
-    private bool IsBlockedByOutboundDataRestriction(ToolCatalogItem item) => !ToolSelectionRules.IsOutboundDataAllowed(this.RequiredOutboundDataRestriction.Restriction, item);
-
-    private string? GetProviderConfidenceHint(ToolCatalogItem item)
-    {
-        if (!this.IsBlockedByProviderConfidence(item))
-            return null;
-
-        return string.Format(
-            this.T("This tool requires provider confidence {0}. The selected provider has {1}."),
-            GetMinimumProviderConfidence(item).Name,
-            this.ProviderConfidence.Name);
-    }
-
     /// <summary>
     /// Every reason why this tool is out of reach right now, as one text.
     /// </summary>
     /// <remarks>
-    /// Several reasons can apply at once, such as a missing setting and a provider without the
-    /// confidence the tool needs. One justified paragraph reads better than a stack of short lines.
+    /// The panel of tools and data sources in the chat gives the same reasons, so both ask the entry.
     /// </remarks>
-    private string GetWarningText(ToolCatalogItem item)
-    {
-        var warnings = new List<string>(4);
-        if (!item.ConfigurationState.IsConfigured)
-            warnings.Add(string.IsNullOrWhiteSpace(item.ConfigurationState.Message) ? TA("Required settings are missing. Configure this tool before enabling it.") : item.ConfigurationState.Message);
-
-        if (!item.IsActive)
-            warnings.Add(TA("This tool has been disabled by your organization."));
-
-        var providerConfidenceHint = this.GetProviderConfidenceHint(item);
-        if (!string.IsNullOrWhiteSpace(providerConfidenceHint))
-            warnings.Add(providerConfidenceHint);
-
-        if (this.IsBlockedByOutboundDataRestriction(item))
-            warnings.Add(this.RequiredOutboundDataRestriction.GetToolBlockedMessage(this.SettingsManager.ConfigurationData));
-
-        return string.Join(' ', warnings);
-    }
+    private string GetWarningText(ToolCatalogItem item) => item.GetUnavailableText(this.ProviderConfidence, this.RequiredOutboundDataRestriction, this.SettingsManager.ConfigurationData);
 
     private async Task OpenSettings(ToolCatalogItem item)
     {

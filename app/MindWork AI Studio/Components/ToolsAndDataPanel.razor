@@ -1,0 +1,197 @@
+@using AIStudio.Tools.ToolCallingSystem
+@* The event directives such as @onclick exist only with this namespace. Without it, the compiler takes them for plain attributes. *@
+@using Microsoft.AspNetCore.Components.Web
+@inherits MSGComponentBase
+
+@*
+    One button below the message field opens what the AI may use in this chat: a list on the left, with
+    the data sources first and the tools below them, and the details of the row shown on the right. The
+    checkbox of a row switches it; a click on the rest of the row only shows its details. A tool which
+    cannot be selected right now stays in its place, grayed and locked, and its details say why. The
+    popover takes the outline of the compact menus, see app.css, since it opens over the chat as well.
+    The list is a box of its own, with what is switched on at its bottom, so the details have the whole
+    height. The panel closes as a menu does, with a click beside it, or with its close button.
+*@
+<div class="d-flex">
+    <MudTooltip Text="@this.Title" Placement="Placement.Top">
+        <MudIconButton Icon="@this.ButtonIcon" aria-label="@this.Title" aria-haspopup="dialog" aria-expanded="@(this.isOpen ? "true" : "false")" OnClick="@this.TogglePanelAsync"/>
+    </MudTooltip>
+
+    @*
+        MudBlazor's script gives the first overlay among the popovers the z-index of the popover which opened
+        last. That is this overlay, and the last popover is often one inside the panel, such as the card of a
+        question mark or a dropdown: the overlay then rose above the panel and stayed there, so the question
+        mark no longer reacted to the pointer, and the next click inside the panel closed it. The class keeps
+        the script away, so the overlay keeps the z-index of a popover overlay, below the panel.
+    *@
+    <MudOverlay Visible="@this.isOpen" OnClick="@this.Hide" LockScroll="@false" Class="mud-overlay-popover mud-skip-overlay-positioning"/>
+    <MudPopover Open="@this.isOpen" AnchorOrigin="Origin.TopLeft" TransformOrigin="Origin.BottomLeft" DropShadow="@true" Class="compact-menu-popover">
+        @if (this.isOpen)
+        {
+            <div class="tools-data-panel" role="dialog" aria-label="@this.Title">
+                <div class="tools-data-header">
+                    <MudText Typo="Typo.h6" Class="tools-data-title">@this.Title</MudText>
+                    @* The search finds tools by name and by what they do, and data sources by name: *@
+                    <MudTextField T="string" @bind-Value="@this.searchText" Immediate="@true" Clearable="@true" Placeholder="@T("Search")" Adornment="Adornment.Start" AdornmentIcon="@AppIcons.SEARCH" Variant="Variant.Outlined" Margin="Margin.Dense" Class="tools-data-search mt-0"/>
+                    <MudTooltip Text="@T("Close")" Placement="Placement.Top">
+                        <MudIconButton Icon="@AppIcons.CLOSE" Class="tools-data-close" aria-label="@T("Close")" OnClick="@this.Hide"/>
+                    </MudTooltip>
+                </div>
+
+                @if (this.ReadOnly)
+                {
+                    <MudAlert Dense="@true" Severity="Severity.Info" Variant="Variant.Outlined" Class="mx-4 mt-3">
+                        @T("Nothing can be changed while an answer is being written. The choice shown applies again from the next message.")
+                    </MudAlert>
+                }
+
+                <div class="tools-data-body">
+                    <div class="tools-data-side">
+                        <div class="tools-data-list">
+                            @if (this.AreDataSourcesShown && this.DataSourcesRowMatches)
+                            {
+                                @this.RenderRow(DATA_SOURCES_ROW_ID, AppIcons.DATA_SOURCE, T("Data sources"), !this.DataSourceOptions.DisableDataSources, this.ReadOnly, isUnavailable: false, reachesTheInternet: false, this.DataSourcesCheckedAsync)
+                            }
+
+                            @if (this.AreToolsShown)
+                            {
+                                <div class="tools-data-group">@T("Tools")</div>
+                                @if (!this.SupportsTools)
+                                {
+                                    <MudJustifiedText Typo="Typo.caption" HtmlTag="div" Class="tools-data-hint">@this.UnsupportedToolsMessage</MudJustifiedText>
+                                }
+
+                                var listedTools = this.GetListedTools();
+                                @if (listedTools.Count == 0)
+                                {
+                                    <MudText Typo="Typo.caption" HtmlTag="div" Class="tools-data-hint">
+                                        @(this.catalog.Count == 0 ? T("No tools are available in this context.") : T("No tool matches the search."))
+                                    </MudText>
+                                }
+
+                                @foreach (var item in listedTools)
+                                {
+                                    var tool = item;
+                                    @this.RenderRow(tool.Id, tool.Icon, tool.DisplayName, this.SelectedToolIds.Contains(tool.Id), this.IsToolRowDisabled(tool), !this.IsSelectable(tool), tool.ReachesTheInternet, isChecked => this.ToolCheckedAsync(tool, isChecked))
+                                }
+                            }
+                        </div>
+
+                        <MudText Typo="Typo.body2" HtmlTag="div" Class="tools-data-summary">@this.Summary</MudText>
+                    </div>
+
+                    <div class="tools-data-details">
+                        @if (this.IsDataSourcePageShown)
+                        {
+                            <DataSourceSelection @ref="@this.dataSourcePage" SelectionMode="DataSourceSelectionMode.SELECTION_MODE" LLMProvider="@this.LLMProvider" DataSourceOptions="@this.DataSourceOptions" DataSourceOptionsChanged="@this.DataSourceOptionsChanged" DataSourcesAISelected="@this.DataSourcesAISelected" ReadOnly="@this.ReadOnly" SearchText="@this.searchText" RequestChosen="@this.TryDataSourcesAsync"/>
+                        }
+                        else if (this.ShownTool is { } shownTool)
+                        {
+                            @*
+                                What the tool does waits behind the question mark beside its name, together with
+                                what to try while the tool can be used. The page holds only what concerns this
+                                chat: the settings of a tool apply to every chat, so they open in its settings
+                                dialog, as from the settings of the app.
+                            *@
+                            <div class="tools-data-page-header d-flex align-center gap-2 mb-3">
+                                <MudIcon Icon="@shownTool.Icon"/>
+                                <MudText Typo="Typo.subtitle1">@shownTool.DisplayName</MudText>
+                                <HelpTooltip Text="@shownTool.Description" Requests="@this.GetTryRequests(shownTool)" RequestChosen="@(request => this.TryToolAsync(shownTool, request))"/>
+                                <MudSpacer/>
+                                @if (shownTool.Id == ToolSelectionRules.MAILBOXES_COLLECTION_ID)
+                                {
+                                    <MudTooltip Text="@TA("Manage your mailboxes")" Placement="Placement.Top" ShowOnFocus="@false">
+                                        <MudIconButton Icon="@AppIcons.MANAGE_DATA_SOURCES" Size="Size.Small" aria-label="@TA("Manage your mailboxes")" OnClick="@this.OpenMailboxSettingsAsync"/>
+                                    </MudTooltip>
+                                }
+                                @if (shownTool.HasSettings)
+                                {
+                                    <MudTooltip Text="@T("Settings for all chats")" Placement="Placement.Top" ShowOnFocus="@false">
+                                        <MudIconButton Icon="@AppIcons.SETTINGS" Size="Size.Small" aria-label="@T("Settings for all chats")" OnClick="@(() => this.OpenToolSettingsAsync(shownTool))"/>
+                                    </MudTooltip>
+                                }
+                            </div>
+
+                            @if (this.GetUnavailableText(shownTool) is { Length: > 0 } unavailableText)
+                            {
+                                <MudJustifiedText Typo="Typo.body2" Color="Color.Warning" Class="mb-3">
+                                    @unavailableText
+                                </MudJustifiedText>
+                            }
+
+                            @* A tool which still misses something leads there, as the page of the data sources does without any: *@
+                            @if (!shownTool.ConfigurationState.IsConfigured && this.CanBeSetUp(shownTool))
+                            {
+                                <MudButton Variant="Variant.Filled" Size="Size.Small" StartIcon="@AppIcons.SETTINGS" Class="mb-3" OnClick="@(() => this.SetUpToolAsync(shownTool))">
+                                    @T("Set up")
+                                </MudButton>
+                            }
+
+                            @* The mailboxes the mail tools read, as the data sources are listed on their page: *@
+                            @if (shownTool.Id == ToolSelectionRules.MAILBOXES_COLLECTION_ID)
+                            {
+                                @if (this.Mailboxes.Count == 0)
+                                {
+                                    <MudText Typo="Typo.body2" Class="mb-3 mud-text-secondary">@T("No mailbox is set up.")</MudText>
+                                }
+                                else
+                                {
+                                    <FramedList Label="@T("Configured mailboxes")" Class="mb-3">
+                                        <MudList T="string" Dense="@true" ReadOnly="@true">
+                                            @foreach (var mailbox in this.Mailboxes)
+                                            {
+                                                <MudListItem Value="@mailbox.Id" Icon="@AppIcons.MAILBOX">
+                                                    <div class="d-flex align-center gap-2">
+                                                        <div class="tools-data-mailbox-name">
+                                                            <MudText Typo="Typo.body2">@mailbox.Name</MudText>
+                                                            @if (!string.IsNullOrWhiteSpace(mailbox.Username))
+                                                            {
+                                                                <MudText Typo="Typo.caption" HtmlTag="div" Class="mud-text-secondary">@mailbox.Username</MudText>
+                                                            }
+                                                        </div>
+                                                        <MudTooltip Text="@GetConfidenceName(mailbox.ConfidenceLevel)">
+                                                            <MudIcon Icon="@AppIcons.PROVIDER_CONFIDENCE" Size="Size.Small" Class="confidence-icon" Style="@this.GetConfidenceStyle(mailbox.ConfidenceLevel)"/>
+                                                        </MudTooltip>
+                                                    </div>
+                                                </MudListItem>
+                                            }
+                                        </MudList>
+                                    </FramedList>
+                                }
+                            }
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </MudPopover>
+</div>
+
+@code {
+    /// <summary>
+    /// One row of the list: the data sources, or one entry of the tool catalog.
+    /// </summary>
+    /// <remarks>
+    /// Both kinds of rows look alike, so the row is written once. It stays in this component, which
+    /// keeps the translations of its texts: a component of its own would give each of them a new key.
+    /// The checkbox stands outside of the button which shows the details, so a click on it switches
+    /// the row without anything else.
+    /// </remarks>
+    private RenderFragment RenderRow(string rowId, string icon, string name, bool isChecked, bool isDisabled, bool isUnavailable, bool reachesTheInternet, Func<bool, Task> checkedChanged) => @<div class="@this.RowClasses(rowId, isUnavailable)">
+        <MudCheckBox T="bool" Value="@isChecked" ValueChanged="@checkedChanged" Size="Size.Small" Dense="@true" Color="Color.Primary" Disabled="@isDisabled" aria-label="@name"/>
+        <button type="button" class="tools-data-row-main" aria-current="@(this.shownRowId == rowId ? "true" : null)" @onclick="@(() => this.ShowRow(rowId))">
+            <MudIcon Icon="@icon"/>
+            <span class="tools-data-row-name">@name</span>
+            @if (reachesTheInternet)
+            {
+                <MudTooltip Text="@T("Sends data into the internet")" Placement="Placement.Top">
+                    <MudIcon Icon="@AppIcons.TOOLS_TO_THE_INTERNET" Size="Size.Small" Class="tools-data-row-mark"/>
+                </MudTooltip>
+            }
+            @if (isUnavailable)
+            {
+                <MudIcon Icon="@AppIcons.LOCK" Size="Size.Small" Class="tools-data-row-mark"/>
+            }
+        </button>
+    </div>;
+}

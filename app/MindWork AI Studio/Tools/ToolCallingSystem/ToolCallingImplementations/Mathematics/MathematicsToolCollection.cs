@@ -33,4 +33,11 @@ public sealed class MathematicsToolCollection : IToolCollection
     public string GetDisplayName() => TB("Mathematics");
 
     public string GetDescription() => TA("Lets the AI calculate exactly and work with formulas, such as solving equations or checking an integral, right on your computer.");
+
+    public IReadOnlyList<string> GetTryRequests() =>
+    [
+        TB("Solve x² - 5x + 6 = 0"),
+        TB("Is the integral of 2x from 0 to 3 really 9?"),
+        TB("What is 17/24 + 5/18 as a fraction?"),
+    ];
 }

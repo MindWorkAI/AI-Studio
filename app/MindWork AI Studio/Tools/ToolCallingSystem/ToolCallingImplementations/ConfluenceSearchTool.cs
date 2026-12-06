@@ -141,6 +141,13 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
 
     public string GetDescription() => TA("Find pages in your company's Confluence wiki.");
 
+    public IReadOnlyList<string> GetTryRequests() =>
+    [
+        TB("What does our wiki say about travel expenses?"),
+        TB("Find the onboarding checklist in Confluence"),
+        TB("Which wiki pages describe the release process?"),
+    ];
+
     public string GetSettingsFieldLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => fieldName switch
     {
         BASE_URL_SETTING => TB("Confluence Base URL"),

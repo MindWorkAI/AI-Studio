@@ -143,7 +143,7 @@ else
         <MudTooltip Text="@TA("Reload your workspaces")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
             <MudIconButton Icon="@AppIcons.REFRESH" aria-label="@TA("Reload your workspaces")" OnClick="@this.ForceRefreshFromDiskAsync"/>
         </MudTooltip>
-        <MudTooltip Text="@T("Add workspace")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
+        <MudTooltip Text="@T("Add workspace")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
             <MudIconButton Icon="@AppIcons.ADD_WORKSPACE" aria-label="@T("Add workspace")" OnClick="@this.AddWorkspaceAsync"/>
         </MudTooltip>
     </text>;
@@ -197,11 +197,11 @@ else
                     <CompactMenu Icon="@AppIcons.MORE_OPTIONS" AriaLabel="@T("Workspace options")" OpenChanged="@(isOpen => this.ItemMenuOpenChanged(workspace.WorkspaceId, isOpen))">
                         @if (this.CanChatsGoIntoWorkspaces)
                         {
-                            <MudMenuItem Icon="@AppIcons.NEW_CHAT_IN_THIS_PLACE" Label="@T("Start a new chat")" OnClick="@(() => this.AddChatAsync(workspace.WorkspacePath))"/>
+                            <CompactMenuItem Icon="@AppIcons.NEW_CHAT_IN_THIS_PLACE" Label="@T("Start a new chat")" OnClick="@(() => this.AddChatAsync(workspace.WorkspacePath))"/>
                         }
-                        <MudMenuItem Icon="@AppIcons.RENAME" Label="@T("Rename")" OnClick="@(() => this.RenameWorkspaceAsync(workspace.WorkspacePath))"/>
+                        <CompactMenuItem Icon="@AppIcons.RENAME" Label="@T("Rename")" OnClick="@(() => this.RenameWorkspaceAsync(workspace.WorkspacePath))"/>
                         <MudDivider/>
-                        <MudMenuItem Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@(() => this.DeleteWorkspaceAsync(workspace.WorkspacePath))"/>
+                        <CompactMenuItem Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@(() => this.DeleteWorkspaceAsync(workspace.WorkspacePath))"/>
                     </CompactMenu>
                 </div>
             </div>
@@ -305,7 +305,7 @@ else
                     @if ((chatInMemory is not null || this.IsNewChat(chat)) && !isNeverSaved)
                     {
                         <CompactMenu Icon="@AppIcons.MORE_OPTIONS" AriaLabel="@T("Chat options")" OpenChanged="@(isOpen => this.ItemMenuOpenChanged(chat.ChatId, isOpen))">
-                            <MudMenuItem Disabled="@this.IsChatBusy(chat.ChatId)" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@(() => chatInMemory is not null ? this.DeleteChatInMemoryAsync(chatInMemory) : this.DeleteChatAsync(chat.ChatPath))"/>
+                            <CompactMenuItem Disabled="@this.IsChatBusy(chat.ChatId)" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@(() => chatInMemory is not null ? this.DeleteChatInMemoryAsync(chatInMemory) : this.DeleteChatAsync(chat.ChatPath))"/>
                         </CompactMenu>
                     }
                     else if (!isNeverSaved)
@@ -314,14 +314,14 @@ else
                             @{
                                 var isBusy = this.IsChatBusy(chat.ChatId);
                             }
-                            <MudMenuItem Disabled="@isBusy" Icon="@AppIcons.RENAME" Label="@T("Rename")" OnClick="@(() => this.RenameChatAsync(chat.ChatPath))"/>
+                            <CompactMenuItem Disabled="@isBusy" Icon="@AppIcons.RENAME" Label="@T("Rename")" OnClick="@(() => this.RenameChatAsync(chat.ChatPath))"/>
                             @if (this.areWorkspacesShown)
                             {
-                                <MudMenuItem Disabled="@isBusy" Icon="@AppIcons.MOVE_TO_WORKSPACE" Label="@T("Move to workspace")" OnClick="@(() => this.MoveChatFromTreeAsync(chat.ChatPath))"/>
+                                <CompactMenuItem Disabled="@isBusy" Icon="@AppIcons.MOVE_TO_WORKSPACE" Label="@T("Move to workspace")" OnClick="@(() => this.MoveChatFromTreeAsync(chat.ChatPath))"/>
                             }
-                            <MudMenuItem Disabled="@isBusy" Class="icon-turned-right" Icon="@AppIcons.FORK" Label="@T("Copy chat")" OnClick="@(() => this.CopyChatFromTreeAsync(chat.ChatPath))"/>
+                            <CompactMenuItem Disabled="@isBusy" Class="icon-turned-right" Icon="@AppIcons.FORK" Label="@T("Copy chat")" OnClick="@(() => this.CopyChatFromTreeAsync(chat.ChatPath))"/>
                             <MudDivider/>
-                            <MudMenuItem Disabled="@isBusy" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@(() => this.DeleteChatAsync(chat.ChatPath))"/>
+                            <CompactMenuItem Disabled="@isBusy" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@(() => this.DeleteChatAsync(chat.ChatPath))"/>
                         </CompactMenu>
                     }
                 </div>

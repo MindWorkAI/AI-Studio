@@ -81,7 +81,7 @@
             <MudStack Row="true" Class="mb-2 mt-2" Spacing="1" Wrap="Wrap.NoWrap">
                 @if (context is IDataSource dataSource)
                 {
-                    <MudTooltip Text="@T("Information")">
+                    <MudTooltip Text="@T("Information")" ShowOnFocus="@false">
                         <MudIconButton Color="Color.Info" Icon="@AppIcons.INFO" OnClick="@(() => this.ShowInformation(dataSource))"/>
                     </MudTooltip>
                 }
@@ -115,7 +115,7 @@
                     {
                         <AdminExportButton OnClick="@(() => this.ExportDataSource(context))" />
                     }
-                    <MudTooltip Text="@T("Delete")">
+                    <MudTooltip Text="@T("Delete")" ShowOnFocus="@false">
                         <MudIconButton Color="Color.Error" Icon="@AppIcons.DELETE" OnClick="@(() => this.DeleteEntry(context))"/>
                     </MudTooltip>
                 }

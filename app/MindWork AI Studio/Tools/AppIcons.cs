@@ -41,9 +41,6 @@ public static class AppIcons
     /// <summary>Marks the AI, such as its role in a chat.</summary>
     public const string AI = LucideIcons.SPARKLES;
 
-    /// <summary>Marks the data sources that the AI selected for a question.</summary>
-    public const string AI_SELECTED_DATA_SOURCES = LucideIcons.LIST_FILTER;
-
     /// <summary>Sets the goal of an analysis, such as of a SWOT analysis.</summary>
     public const string ANALYSIS_GOAL = LucideIcons.TARGET;
 
@@ -710,8 +707,11 @@ public static class AppIcons
     /// <summary>Stands for the tool that searches the mails of the user's mailboxes.</summary>
     public const string MAIL_SEARCH = LucideIcons.MAIL_SEARCH;
 
-    /// <summary>Lets you pick items by hand, such as the available data sources.</summary>
-    public const string MANUAL_SELECTION = LucideIcons.MOUSE_POINTER_CLICK;
+    /// <summary>
+    /// Opens the settings of the data sources, where the mailboxes are kept as well, instead of the gear
+    /// of the settings in general.
+    /// </summary>
+    public const string MANAGE_DATA_SOURCES = LucideIcons.DATABASE_COG;
 
     /// <summary>Marks the mathematics tools, such as the calculator.</summary>
     public const string MATHEMATICS = LucideIcons.CALCULATOR;
@@ -1186,6 +1186,9 @@ public static class AppIcons
 
     /// <summary>Shows that something is trusted or approved, such as a plugin approved by your organization or a provider trusted for security checks.</summary>
     public const string TRUSTED = LucideIcons.BADGE_CHECK;
+
+    /// <summary>Puts a request to try into the message field, unsent, as the question mark of a tool offers it.</summary>
+    public const string TRY_REQUEST = LucideIcons.CORNER_DOWN_LEFT;
 
     /// <summary>Marks the type or kind of something, such as the type of an embedding or a plugin.</summary>
     public const string TYPE = LucideIcons.SHAPES;

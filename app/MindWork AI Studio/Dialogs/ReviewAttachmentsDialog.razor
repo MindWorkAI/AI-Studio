@@ -75,7 +75,7 @@
                             </div>
 
                             <MudToolBar WrapContent="true" Gutters="false" Class="ml-2" Style="flex-shrink: 0; min-height: 1em;">
-                                <MudTooltip Text="@T("Preview what we send to the AI.")" Placement="Placement.Bottom">
+                                <MudTooltip Text="@T("Preview what we send to the AI.")" Placement="Placement.Bottom" ShowOnFocus="@false">
                                     <MudIconButton Icon="@AppIcons.FILE_CONTENT_PREVIEW"
                                                    Color="Color.Primary"
                                                    OnClick="@(() => this.InvestigateFile(fileAttachment))"/>
@@ -116,7 +116,7 @@
                                 @* A file sent before keeps the text the AI received from it, which outlives the file: *@
                                 @if (fileAttachment.ProvenanceId is not null)
                                 {
-                                    <MudTooltip Text="@T("Show the text the AI received from this file.")" Placement="Placement.Bottom">
+                                    <MudTooltip Text="@T("Show the text the AI received from this file.")" Placement="Placement.Bottom" ShowOnFocus="@false">
                                         <MudIconButton Icon="@AppIcons.FILE_CONTENT_PREVIEW"
                                                        Color="Color.Primary"
                                                        OnClick="@(() => this.InvestigateFile(fileAttachment))"/>

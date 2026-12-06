@@ -26,6 +26,8 @@ public partial class CompactMenu : ComponentBase
     /// </summary>
     private bool isOpen;
 
+    private MudMenu? menu;
+
     /// <summary>
     /// The class of the menu's list, whose text and icons app.css sizes.
     /// </summary>
@@ -51,6 +53,12 @@ public partial class CompactMenu : ComponentBase
     /// </summary>
     [Parameter]
     public Size Size { get; set; } = Size.Medium;
+
+    /// <summary>
+    /// Classes of the button which opens the menu, such as a color other than that of the text.
+    /// </summary>
+    [Parameter]
+    public string? ButtonClass { get; set; }
 
     /// <summary>
     /// What a screen reader announces for the button which opens the menu.
@@ -98,6 +106,14 @@ public partial class CompactMenu : ComponentBase
     /// </remarks>
     [Parameter(CaptureUnmatchedValues = true)]
     public Dictionary<string, object>? AdditionalAttributes { get; set; }
+
+    /// <summary>
+    /// Closes the menu.
+    /// </summary>
+    /// <remarks>
+    /// Every <see cref="CompactMenuItem"/> calls this before it does what it does, see the remarks there.
+    /// </remarks>
+    public Task CloseAsync() => this.menu?.CloseMenuAsync() ?? Task.CompletedTask;
 
     private async Task MenuOpenChanged(bool isOpenNow)
     {
