@@ -22,7 +22,7 @@ public sealed class GitLabApi(string token)
     /// </summary>
     public const string PROJECT_ID = "89857024";
 
-    private const string API_URL = "https://gitlab.com/api/v4";
+    private const string API_URL = $"https://{GitLabMirror.HOST}/api/v4";
     private const string TOKEN_HEADER = "PRIVATE-TOKEN";
     private const int PAGE_SIZE = 100;
 

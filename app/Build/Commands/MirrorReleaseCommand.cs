@@ -49,13 +49,42 @@ public sealed class MirrorReleaseCommand
         var serverOutcome = await UpdatesServerMirror.MirrorAsync(release, dryRun);
         var gitLabOutcome = await GitLabMirror.MirrorAsync(release, gitLabToken, dryRun);
 
+        //
+        // A dry run changed nothing, so there is nothing new to check:
+        //
+        var passedHosts = dryRun ? new HashSet<string>() : await UpdateSourcesCheck.CheckAsync(release);
+        var isServerDone = serverOutcome.IsSuccess && (dryRun || passedHosts.Contains(UpdatesServerMirror.HOST));
+        var isGitLabDone = gitLabOutcome.IsSuccess && (dryRun || passedHosts.Contains(GitLabMirror.HOST));
+
         Console.WriteLine("==============================");
         Console.WriteLine($"- {(dryRun ? "Dry run for" : "Mirrored")} {release.Version.Tag}:");
-        Console.WriteLine($"   - {UpdatesServerMirror.NAME}: {serverOutcome.Description}");
-        Console.WriteLine($"   - {GitLabMirror.NAME}: {gitLabOutcome.Description}");
-        if (release.IsDownloaded)
-            Console.WriteLine($"- The downloads stay in '{release.Directory}' for the next run.");
+        Console.WriteLine($"   - {UpdatesServerMirror.NAME}: {Describe(serverOutcome, isServerDone, dryRun)}");
+        Console.WriteLine($"   - {GitLabMirror.NAME}: {Describe(gitLabOutcome, isGitLabDone, dryRun)}");
+        if (!release.IsDownloaded)
+            return isServerDone && isGitLabDone ? 0 : 1;
 
-        return serverOutcome.IsSuccess && gitLabOutcome.IsSuccess ? 0 : 1;
+        if (isServerDone && isGitLabDone && !dryRun)
+        {
+            Console.WriteLine($"- Both mirrors serve {release.Version.Tag}. Removing the downloads in '{release.Directory}' ...");
+            ReleaseCollector.RemoveDownloads(release);
+            return 0;
+        }
+
+        Console.WriteLine($"- The downloads stay in '{release.Directory}' for the next run.");
+        return isServerDone && isGitLabDone ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Describes how mirroring to one mirror ended, together with the final check, for the summary.
+    /// </summary>
+    /// <param name="outcome">How mirroring ended.</param>
+    /// <param name="isDone">True, when mirroring succeeded and the final check found the release on the mirror.</param>
+    /// <param name="dryRun">True, when the command only showed what it would do, and skipped the final check.</param>
+    private static string Describe(MirrorOutcome outcome, bool isDone, bool dryRun)
+    {
+        if (!outcome.IsSuccess || dryRun)
+            return outcome.Description;
+
+        return isDone ? $"{outcome.Description}, and the final check passed" : $"{outcome.Description}, but the final check failed, see above";
     }
 }

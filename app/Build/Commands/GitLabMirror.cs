@@ -26,6 +26,11 @@ public static class GitLabMirror
     public const string NAME = "GitLab";
 
     /// <summary>
+    /// The host of the mirror, in its update address and in its download addresses.
+    /// </summary>
+    public const string HOST = "gitlab.com";
+
+    /// <summary>
     /// The environment variable which may hold the token, so that the command does not ask for it.
     /// </summary>
     public const string TOKEN_VARIABLE = "AI_STUDIO_GITLAB_TOKEN";

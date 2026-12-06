@@ -23,10 +23,15 @@ public static partial class UpdatesServerMirror
     /// <summary>
     /// The name of the mirror in the output of the command.
     /// </summary>
-    public const string NAME = "updates.mindworkai.org";
+    public const string NAME = HOST;
+
+    /// <summary>
+    /// The host of the mirror, in its update address and in its download addresses.
+    /// </summary>
+    public const string HOST = "updates.mindworkai.org";
 
     private const string SSH_HOST = "mindwork-updates";
-    private const string BASE_URL = "https://updates.mindworkai.org";
+    private const string BASE_URL = $"https://{HOST}";
     private const string MANIFEST_URL = $"{BASE_URL}/{UpdateManifest.FILE_NAME}";
     private const string RELEASES_FOLDER = "releases";
     private const int RELEASES_TO_KEEP = 10;

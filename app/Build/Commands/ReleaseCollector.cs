@@ -129,6 +129,23 @@ public static partial class ReleaseCollector
     }
 
     /// <summary>
+    /// Removes the downloads of a release from GitHub, once both mirrors serve it.
+    /// </summary>
+    /// <remarks>
+    /// A release from a folder of the user stays where it is.
+    /// </remarks>
+    /// <param name="release">The release whose downloads are no longer needed.</param>
+    public static void RemoveDownloads(MirroredRelease release)
+    {
+        if (!release.IsDownloaded || !Directory.Exists(release.Directory))
+            return;
+
+        Directory.Delete(release.Directory, true);
+        if (Directory.Exists(DownloadDirectory) && !Directory.EnumerateFileSystemEntries(DownloadDirectory).Any())
+            Directory.Delete(DownloadDirectory);
+    }
+
+    /// <summary>
     /// Checks a release and turns it into what the mirrors receive.
     /// </summary>
     /// <remarks>
