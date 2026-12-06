@@ -41,6 +41,11 @@ public static class BflPromptComposer
     private const int MAX_EARLIER_PERSPECTIVES = 30;
 
     /// <summary>
+    /// The double quotation marks around a title, which a person may copy along with it.
+    /// </summary>
+    private static readonly char[] DOUBLE_QUOTATION_MARKS = ['"', '„', '“', '”', '«', '»'];
+
+    /// <summary>
     /// How many stories of the window "Another reality" the chat of the step "Values and perspectives" gets at most,
     /// the newest first.
     /// </summary>
@@ -322,16 +327,36 @@ public static class BflPromptComposer
     /// </summary>
     /// <remarks>
     /// Like the research, the search for literature receives a detail about the event only while the person has not
-    /// said that the event is not public, see BflEventVisibility.
+    /// said that the event is not public, see BflEventVisibility. The window "Another reality" shows the topic in
+    /// quotation marks of its own, so a pair around the whole topic, which comes along when the person copies the title
+    /// from the page of the event, goes neither to the search nor into the window.
     /// </remarks>
     /// <param name="forms">The forms of the preparation, by their steps; a missing form counts as empty.</param>
-    /// <returns>The topic in one line; empty while the event is not public or has no topic.</returns>
+    /// <returns>The topic in one line, without quotation marks around it; empty while the event is not public or has no topic.</returns>
     public static string StorySearchTopicOf(IReadOnlyDictionary<BflStep, BflStepFormData> forms)
     {
         if (BflEventVisibility.IsNotPublic(forms) || !forms.TryGetValue(BflStep.FRAMEWORK, out var form))
             return string.Empty;
 
-        return SingleLine(form.Get(BflFieldCatalog.EVENT_TOPIC));
+        return WithoutEnclosingQuotationMarks(SingleLine(form.Get(BflFieldCatalog.EVENT_TOPIC)));
+    }
+
+    /// <summary>
+    /// Takes off a pair of double quotation marks around a whole text, e.g., around a title which the person copied from
+    /// the page of the event.
+    /// </summary>
+    /// <remarks>
+    /// A text with more quotation marks inside keeps all of them, since its first and its last mark may belong to two
+    /// different quotations, as in „Fakten“ und „Gefühle“.
+    /// </remarks>
+    /// <param name="text">The text in one line, without spaces around it.</param>
+    private static string WithoutEnclosingQuotationMarks(string text)
+    {
+        if (text.Length < 2 || !DOUBLE_QUOTATION_MARKS.Contains(text[0]) || !DOUBLE_QUOTATION_MARKS.Contains(text[^1]))
+            return text;
+
+        var inner = text[1..^1];
+        return inner.IndexOfAny(DOUBLE_QUOTATION_MARKS) >= 0 ? text : inner.Trim();
     }
 
     /// <summary>

@@ -108,6 +108,27 @@ public sealed class BflStoryPromptTests
         }
     }
 
+    [TestCase("„Desinformation, Radikalisierung und gesellschaftliche Polarisierung“", "Desinformation, Radikalisierung und gesellschaftliche Polarisierung")]
+    [TestCase("\"Children's health after the pandemic\"", "Children's health after the pandemic")]
+    [TestCase("»Wissenschaft im Dialog«", "Wissenschaft im Dialog")]
+    [TestCase("  „ Klimaschutz im Gegenwind “  ", "Klimaschutz im Gegenwind")]
+    [TestCase("„Fakten“ und „Gefühle“", "„Fakten“ und „Gefühle“")]
+    [TestCase("„Klimaschutz im Gegenwind", "„Klimaschutz im Gegenwind")]
+    [TestCase("Fachgespräch zum Thema „Gemeinwohl-Ökonomie“", "Fachgespräch zum Thema „Gemeinwohl-Ökonomie“")]
+    public void TheSearchReceivesTheTopicWithoutQuotationMarksAroundIt(string entered, string expected)
+    {
+        var form = new BflStepFormData();
+        form.Set(BflFieldCatalog.EVENT_TOPIC, entered);
+        var topic = BflPromptComposer.StorySearchTopicOf(new Dictionary<BflStep, BflStepFormData> { [BflStep.FRAMEWORK] = form });
+        var prompt = BflPromptComposer.ComposeLiterature("{{EVENT_TOPIC}}", PERSPECTIVE, topic, "Deutsch");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(topic, Is.EqualTo(expected));
+            Assert.That(prompt, Does.Contain($"<thema>\n{expected}\n</thema>"));
+        }
+    }
+
     [Test]
     public void NothingThePersonConfidedReachesAnyStory()
     {
