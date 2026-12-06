@@ -19978,6 +19978,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2196053547"] = "The regex crate 
 -- OK
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2246359087"] = "OK"
 
+-- Browse a mirror of AI Studio's source code on our own Gitea server.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2259037438"] = "Browse a mirror of AI Studio's source code on our own Gitea server."
+
+-- Browse a mirror of AI Studio's source code on our own Gitea server.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2259037438::INFORMAL"] = "Browse a mirror of AI Studio's source code on our own Gitea server."
+
 -- Configuration server:
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2272122662"] = "Configuration server:"
 
@@ -20424,6 +20430,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T768480635"] = "Working directory
 
 -- Copies the config ID to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T788846912"] = "Copies the config ID to the clipboard"
+
+-- Browse a mirror of AI Studio's source code on GitLab.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T818534106"] = "Browse a mirror of AI Studio's source code on GitLab."
+
+-- Browse a mirror of AI Studio's source code on GitLab.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T818534106::INFORMAL"] = "Browse a mirror of AI Studio's source code on GitLab."
 
 -- installed by AI Studio
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T833849470"] = "installed by AI Studio"

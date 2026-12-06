@@ -19980,6 +19980,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2196053547"] = "Das Crate „reg
 -- OK
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2246359087"] = "OK"
 
+-- Browse a mirror of AI Studio's source code on our own Gitea server.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2259037438"] = "Sehen Sie sich den gespiegelten Quellcode von AI Studio auf unserem eigenen Gitea-Server an."
+
+-- Browse a mirror of AI Studio's source code on our own Gitea server.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2259037438::INFORMAL"] = "Sieh dir den gespiegelten Quellcode von AI Studio auf unserem eigenen Gitea-Server an."
+
 -- Configuration server:
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2272122662"] = "Konfigurationsserver:"
 
@@ -20426,6 +20432,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T768480635"] = "Arbeitsverzeichni
 
 -- Copies the config ID to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T788846912"] = "Kopiert die Konfigurations-ID in die Zwischenablage"
+
+-- Browse a mirror of AI Studio's source code on GitLab.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T818534106"] = "Sehen Sie sich den gespiegelten Quellcode von AI Studio auf GitLab an."
+
+-- Browse a mirror of AI Studio's source code on GitLab.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T818534106::INFORMAL"] = "Sieh dir den gespiegelten Quellcode von AI Studio auf GitLab an."
 
 -- installed by AI Studio
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T833849470"] = "installiert von AI Studio"
