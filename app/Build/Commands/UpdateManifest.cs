@@ -2,6 +2,8 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Build.Tools;
+
 namespace Build.Commands;
 
 /// <summary>
@@ -59,7 +61,7 @@ public static class UpdateManifest
         if (manifest["platforms"] is not JsonObject platforms)
             return null;
 
-        return [.. platforms.Select(platform => new UpdatePlatform(platform.Key, ReadString(platform.Value, "url"), ReadString(platform.Value, "signature")))];
+        return [.. platforms.Select(platform => new UpdatePlatform(platform.Key, JsonFields.ReadString(platform.Value, "url"), JsonFields.ReadString(platform.Value, "signature")))];
     }
 
     /// <summary>
@@ -121,7 +123,7 @@ public static class UpdateManifest
 
         foreach (var platform in platforms)
         {
-            if (platform.Value is JsonObject entry && ReadString(entry, "url") is { } url)
+            if (platform.Value is JsonObject entry && JsonFields.ReadString(entry, "url") is { } url)
                 entry["url"] = addressOfFile(ReadFileName(url));
         }
 
@@ -139,6 +141,4 @@ public static class UpdateManifest
         await using var writer = new Utf8JsonWriter(stream, WRITER_OPTIONS);
         manifest.WriteTo(writer);
     }
-
-    private static string? ReadString(JsonNode? node, string propertyName) => node is JsonObject entry && entry[propertyName] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 }

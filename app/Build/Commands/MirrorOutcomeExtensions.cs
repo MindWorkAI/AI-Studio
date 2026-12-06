@@ -18,6 +18,7 @@ public static class MirrorOutcomeExtensions
             MirrorOutcome.DONE => "serves the release",
             MirrorOutcome.DRY_RUN => "ready, nothing changed in the dry run",
             MirrorOutcome.SKIPPED_NEWER => "skipped, since it already announces a newer version",
+            MirrorOutcome.NO_TOKEN => "left out, since there is no token",
             MirrorOutcome.FAILED => "failed, see above",
 
             _ => "not mirrored",

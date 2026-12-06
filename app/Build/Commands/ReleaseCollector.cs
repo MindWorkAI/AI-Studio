@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -124,7 +123,7 @@ public static partial class ReleaseCollector
         Console.WriteLine($"- Reading the release from '{directory}' ...");
         var files = new List<ReleaseFile>();
         foreach (var path in Directory.EnumerateFiles(directory).Where(path => !Path.GetFileName(path).StartsWith('.')).Order(StringComparer.Ordinal))
-            files.Add(new(Path.GetFileName(path), path, new FileInfo(path).Length, await ComputeSha256Async(path)));
+            files.Add(new(Path.GetFileName(path), path, new FileInfo(path).Length, await FileHashes.ComputeSha256Async(path)));
 
         return await CheckAsync(directory, files, null, false);
     }
@@ -284,7 +283,7 @@ public static partial class ReleaseCollector
     {
         var path = Path.Join(directory, asset.Name);
         Console.Write($"   - {asset.Name} ({ByteSizes.Describe(asset.Size)}) ...");
-        if (File.Exists(path) && new FileInfo(path).Length == asset.Size && await ComputeSha256Async(path) == asset.Sha256)
+        if (File.Exists(path) && new FileInfo(path).Length == asset.Size && await FileHashes.ComputeSha256Async(path) == asset.Sha256)
         {
             Console.WriteLine(" already downloaded.");
             return new(asset.Name, path, asset.Size, asset.Sha256);
@@ -342,7 +341,7 @@ public static partial class ReleaseCollector
             if (size != asset.Size)
                 throw new InvalidDataException($"The file has {size} bytes instead of the {asset.Size} which GitHub announces.");
 
-            var sha256 = await ComputeSha256Async(partialPath);
+            var sha256 = await FileHashes.ComputeSha256Async(partialPath);
             if (sha256 != asset.Sha256)
                 throw new InvalidDataException($"The file has the SHA-256 {sha256} instead of the {asset.Sha256} which GitHub announces.");
 
@@ -416,12 +415,6 @@ public static partial class ReleaseCollector
 
         var text = digest.GetString() ?? string.Empty;
         return text.StartsWith(SHA256_DIGEST_PREFIX, StringComparison.Ordinal) ? text[SHA256_DIGEST_PREFIX.Length..].ToLowerInvariant() : string.Empty;
-    }
-
-    private static async Task<string> ComputeSha256Async(string path)
-    {
-        await using var stream = File.OpenRead(path);
-        return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream));
     }
 
     /// <summary>

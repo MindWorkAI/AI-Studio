@@ -10,5 +10,6 @@ public enum MirrorOutcome
     DONE,
     DRY_RUN,
     SKIPPED_NEWER,
+    NO_TOKEN,
     FAILED,
 }
