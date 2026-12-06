@@ -127,6 +127,25 @@ public sealed class BflStoryInPromptTests
         }
     }
 
+    [Test]
+    public async Task TheFirstMessageIntroducesTheStepAlsoWhenTheWindowStartsTheConversation()
+    {
+        const string HEADING = "### Deine erste Nachricht\n";
+        var step = (await BflPromptLibrary.ReadBuiltInAsync(BflPromptLibrary.StepPath(BflStep.VALUES_AND_PERSPECTIVES))).ReplaceLineEndings("\n");
+        var start = step.IndexOf(HEADING, StringComparison.Ordinal);
+        Assert.That(start, Is.Not.Negative);
+
+        var end = step.IndexOf("\n### ", start + HEADING.Length, StringComparison.Ordinal);
+        var firstMessage = end < 0 ? step[start..] : step[start..end];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(firstMessage, Does.Contain("über einen Knopf im Fenster „Eine andere Lebenswirklichkeit“"));
+            Assert.That(firstMessage, Does.Contain("Werte-Sortierung"));
+            Assert.That(firstMessage, Does.Contain("die erste Frage zur Geschichte"));
+        }
+    }
+
     private static BflStory Scene(string perspective, DateTimeOffset toldAtUtc) => new()
     {
         Id = Guid.NewGuid(),
