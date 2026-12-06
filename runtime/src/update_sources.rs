@@ -13,14 +13,20 @@ use log::{error, info, warn};
 use tauri::{AppHandle, Url};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-/// How long AI Studio waits for the connection to an update source.
+/// How long a check may take at one update source, from the connection to the end of its answer.
+///
+/// The answer is a small manifest, so a source which takes longer hangs, and the next one is asked.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// How long AI Studio waits for the connection to an update source, for a check and a download alike.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// How long an update source may stay silent while it sends its answer or a download.
+/// How long a download may stay silent before it fails and the next source is asked.
 ///
-/// The timeout applies to each read, not to the whole transfer, so a large update still arrives over
-/// a slow connection.
-const READ_TIMEOUT: Duration = Duration::from_secs(30);
+/// Proxies of organizations often hold back a large download until their virus scanner has checked
+/// all of it, and only then send its first byte. The timeout applies to each read, not to the whole
+/// transfer, so a large update still arrives over a slow connection.
+const DOWNLOAD_READ_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 /// A place where AI Studio looks for updates.
 #[derive(Clone)]
@@ -149,11 +155,16 @@ pub async fn find_same_version_elsewhere(app_handle: &AppHandle, failed: &FoundU
 }
 
 /// Asks a single update source whether a new version exists.
+///
+/// The timeout of the builder bounds the check alone, since the plugin does not hand it on to the
+/// download. The settings of the client apply to the download as well, so a short read timeout there
+/// would break the download through a proxy which scans it.
 async fn check_source(app_handle: &AppHandle, source: UpdateSource) -> Result<Option<Update>, tauri_plugin_updater::Error> {
     app_handle
         .updater_builder()
         .endpoints(vec![source.0])?
-        .configure_client(|client| client.connect_timeout(CONNECT_TIMEOUT).read_timeout(READ_TIMEOUT))
+        .timeout(CHECK_TIMEOUT)
+        .configure_client(|client| client.connect_timeout(CONNECT_TIMEOUT).read_timeout(DOWNLOAD_READ_TIMEOUT))
         .build()?
         .check()
         .await

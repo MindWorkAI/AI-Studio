@@ -131,6 +131,10 @@ Therefore:
 - Ask the sources through `update_sources.rs`, never through `app_handle.updater()`: the plugin gives up on
   the first source which answers with something other than JSON, such as the page of a proxy, and it waits
   without a time limit.
+- A check may take 30 seconds at each source, but a download may stay silent for 10 minutes: proxies of
+  organizations often hold back a large download until their virus scanner has checked all of it. Bound
+  the check with `UpdaterBuilder::timeout`, which the plugin does not hand on to the download, and never
+  put a short read timeout into `configure_client`, whose settings apply to the download as well.
 
 **Every build uses the Rust toolchain of `metadata.txt`.** Line 6 names it for the pipeline, the cloud
 sessions, and, since MindWorkAI/Flatpak#41, the Flatpak as well, which installs that toolchain instead of
