@@ -968,6 +968,10 @@ pub struct CheckUpdateResponse {
 }
 
 /// Installs the update.
+///
+/// On success, the .NET server gets no answer: it stops once the download is complete, and the app
+/// restarts after the installation. Any answer therefore tells the .NET app that the update was not
+/// installed, and it reports that to the user.
 pub async fn install_update() {
     if let Some(reason) = self_update_blocked_reason(is_flatpak(), installation_kind()) {
         warn!(Source = "Updater"; "Skipping update installation because {reason}.");
