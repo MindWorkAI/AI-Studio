@@ -63,8 +63,12 @@ public static class BflThreadFactory
     /// <param name="provider">The provider which answers.</param>
     /// <param name="systemPrompt">The system prompt of the chat, see BflPromptComposer.</param>
     /// <param name="toolIds">The tools the model may use in this request; none when left out. The request still leaves out every tool which may not run, see ToolRegistry.GetRunnableToolsAsync.</param>
-    public static void PrepareForRequest(ChatThread thread, AIStudio.Settings.Provider provider, string systemPrompt, IEnumerable<string>? toolIds = null)
+    /// <param name="approvedToolCollectionIds">The tool collections the person allowed beforehand, for a hidden chat whose calls nobody can confirm, see BflWebResearchConsent; none when left out. A chat the person sees asks for each call instead and keeps what the person allowed there.</param>
+    public static void PrepareForRequest(ChatThread thread, AIStudio.Settings.Provider provider, string systemPrompt, IEnumerable<string>? toolIds = null, IEnumerable<string>? approvedToolCollectionIds = null)
     {
+        if (approvedToolCollectionIds is not null)
+            thread.RuntimeApprovedToolCollectionIds.UnionWith(approvedToolCollectionIds);
+
         thread.SystemPrompt = systemPrompt;
         thread.SelectedProvider = provider.Id;
         thread.SelectedProfile = Profile.NO_PROFILE.Id;

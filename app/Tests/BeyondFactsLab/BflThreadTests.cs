@@ -131,4 +131,32 @@ public sealed class BflThreadTests
             Assert.That(thread.SelectedProfile, Is.EqualTo(Profile.NO_PROFILE.Id));
         }
     }
+
+    [Test]
+    public void AHiddenChatGetsWhatThePersonAllowedBeforehand()
+    {
+        var hidden = BflThreadFactory.CreateHidden("research-test");
+        var provider = new AIStudio.Settings.Provider(1, "provider-1", "Test", LLMProviders.SELF_HOSTED, new Model("model", null));
+
+        BflThreadFactory.PrepareForRequest(hidden, provider, "Prompt", BflResearchRunner.TOOL_IDS, ["web_search"]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(hidden.RuntimeApprovedToolCollectionIds, Is.EquivalentTo(new[] { "web_search" }), "Nobody can confirm a call in a hidden chat, so only an allowance given beforehand lets the web search run.");
+            Assert.That(hidden.RuntimeAsksForToolApproval, Is.False, "A call in a hidden chat must never wait for an answer which never comes.");
+        }
+    }
+
+    [Test]
+    public void AChatKeepsWhatThePersonAllowedInIt()
+    {
+        var thread = BflThreadFactory.Create(new BflStepThreadLocation(PROJECT_ID, BflStep.KNOWLEDGE));
+        thread.RuntimeApprovedToolCollectionIds.Add("read_web_page");
+        var provider = new AIStudio.Settings.Provider(1, "provider-1", "Test", LLMProviders.SELF_HOSTED, new Model("model", null));
+
+        BflThreadFactory.PrepareForRequest(thread, provider, "Prompt");
+        BflThreadFactory.PrepareForRequest(thread, provider, "Prompt", approvedToolCollectionIds: ["web_search"]);
+
+        Assert.That(thread.RuntimeApprovedToolCollectionIds, Is.EquivalentTo(new[] { "read_web_page", "web_search" }), "Readying the next request must not take back what the person allowed for the rest of the chat.");
+    }
 }
