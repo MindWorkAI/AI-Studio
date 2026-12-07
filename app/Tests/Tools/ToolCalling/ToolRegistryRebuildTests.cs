@@ -158,6 +158,40 @@ public sealed class ToolRegistryRebuildTests : ToolRegistryTestBase
         }
     }
 
+    [TestCase("test_tool.group", TestName = "An owner with a dot")]
+    [TestCase("test_tool::group", TestName = "An owner with colons")]
+    public void NoToolReachesTheSettingsOfAnotherOwnerThroughItsKeys(string settingsOwnerId)
+    {
+        //
+        // Keys join the owner and a field name, which may hold dots: "ownerId.fieldName" for an
+        // organization and "tool::ownerId::fieldName" in the keyring. With the field "apiKey",
+        // either owner would build a key of the field "group.apiKey" or "group::apiKey" of the
+        // tool of the app, although it is not that tool's owner:
+        //
+        var pluginSource = new ChangeableToolSource { Contribution = Contribution(new TestTool(Definition(PLUGIN_TOOL_ID) with { SettingsOwnerId = settingsOwnerId })) };
+        var registry = this.CreateRegistry([new CodeToolSource([new TestTool(Definition())], []), pluginSource]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.GetDefinition(PLUGIN_TOOL_ID), Is.Null);
+            Assert.That(registry.GetDefinition(TOOL_ID), Is.Not.Null);
+        }
+    }
+
+    [Test]
+    public void AToolWithoutAnOwnerNeedsAnIdWhichCouldBeOne()
+    {
+        //
+        // A tool which names no owner keeps its settings under its own ID, which therefore has to
+        // meet the rule of an owner. The function name and the implementation key are valid here,
+        // so only the ID can keep the tool out:
+        //
+        var pluginSource = new ChangeableToolSource { Contribution = Contribution(new TestTool(Definition(PLUGIN_TOOL_ID) with { Id = "test_tool.group" })) };
+        var registry = this.CreateRegistry([new CodeToolSource([new TestTool(Definition())], []), pluginSource]);
+
+        Assert.That(registry.GetAllDefinitions().Select(definition => definition.Id), Is.EqualTo(new[] { TOOL_ID }));
+    }
+
     [Test]
     public void TheToolsOfOneSourceShareASettingsOwner()
     {

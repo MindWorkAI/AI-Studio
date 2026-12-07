@@ -136,6 +136,8 @@ Every way to the settings asks `ToolSettingsService.GetSettingsOwnerId`, never t
 
 An owner belongs to the tool source which named it first, and the registry asks the code first. A tool of another source which names the same owner is left out with a warning, because it would read the settings of the tools of that source, their API keys included.
 
+An owner consists of 1 to 64 ASCII letters, digits, underscores, or hyphens, and so does the ID of a tool without an owner of its own, see `ToolSettingsService.IsValidSettingsOwnerId`. The registry leaves out a tool which breaks the rule, with a warning. Since a field name may hold dots, an owner with a dot or a colon could build the key of a field of another owner: the owner `web_search.tavily` with the field `apiKey` would read `"web_search.tavily.apiKey"`, the API key an organization locked for the field `tavily.apiKey` of `web_search`. Without dots and colons, the first separator of a key always ends its owner.
+
 ## Tool Sources
 
 The registry takes its tools from tool sources, `IToolSource`. Each one answers with a `ToolSourceContribution`: the implementations, the definitions, and the collections it knows right now. The tools of the app come from `CodeToolSource`, which collects every `IToolImplementation` and every `IToolCollection` registered in `Program.cs`, so a tool of the app needs no source of its own. Tools from elsewhere, such as plugins, arrive through sources of their own.

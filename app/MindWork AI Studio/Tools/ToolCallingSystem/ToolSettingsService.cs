@@ -18,6 +18,24 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     public static string GetSettingsOwnerId(ToolDefinition definition) => string.IsNullOrWhiteSpace(definition.SettingsOwnerId) ? definition.Id : definition.SettingsOwnerId;
 
     /// <summary>
+    /// Whether a settings owner consists of 1 to 64 ASCII letters, digits, underscores, or hyphens.
+    /// </summary>
+    /// <remarks>
+    /// Every key of a setting joins the owner and the field name: "ownerId.fieldName" for an
+    /// organization, "tool::ownerId::fieldName" in the keyring. A field name may hold dots of its
+    /// own, so an owner with a dot or a colon could build the key of a field of another owner: the
+    /// owner "web_search.tavily" with the field "apiKey" would read "web_search.tavily.apiKey", the
+    /// API key an organization locked for the field "tavily.apiKey" of the tool "web_search".
+    /// Without dots and colons, the first separator of a key always ends its owner.<br/><br/>
+    /// The characters are those of a function name, see ToolExecutor.IsValidFunctionName, which
+    /// every tool of the app meets with its ID. The reason is another one, though, so each rule
+    /// keeps its own code: should one of them change, the other must not change along.
+    /// </remarks>
+    public static bool IsValidSettingsOwnerId(string ownerId) =>
+        ownerId.Length is > 0 and <= 64 &&
+        ownerId.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-');
+
+    /// <summary>
     /// Builds the key under which an organization's configuration addresses one tool setting.
     /// </summary>
     /// <remarks>

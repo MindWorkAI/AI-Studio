@@ -35,7 +35,11 @@ public sealed record ToolDefinition
     /// an organization addresses it once, as "ownerId.fieldName". Read it through
     /// ToolSettingsService.GetSettingsOwnerId, which stands in the tool's own ID for an empty one.<br/><br/>
     /// Only tools of one source may share an owner, see ToolRegistry: otherwise a plugin could read
-    /// the API key of a tool of the app by naming that tool as its owner.
+    /// the API key of a tool of the app by naming that tool as its owner.<br/><br/>
+    /// An owner consists of 1 to 64 ASCII letters, digits, underscores, or hyphens, and so does the
+    /// ID of a tool which names none: with a dot or a colon, it could build the key of a field of
+    /// another owner, see ToolSettingsService.IsValidSettingsOwnerId. The registry leaves out a tool
+    /// which breaks the rule.
     /// </remarks>
     public string SettingsOwnerId { get; init; } = string.Empty;
 

@@ -347,6 +347,13 @@ public sealed class ToolRegistry
             return false;
         }
 
+        // Without an owner of its own, the ID of the tool is the owner, see ToolSettingsService.IsValidSettingsOwnerId:
+        if (!ToolSettingsService.IsValidSettingsOwnerId(ToolSettingsService.GetSettingsOwnerId(definition)))
+        {
+            issue = "the settings owner, or the tool ID when there is none, must contain 1-64 ASCII letters, digits, underscores, or hyphens";
+            return false;
+        }
+
         if (definition.Function.Parameters.ValueKind is not JsonValueKind.Object)
         {
             issue = "the function parameters schema must be a JSON object";
