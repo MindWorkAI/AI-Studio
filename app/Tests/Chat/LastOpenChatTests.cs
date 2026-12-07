@@ -11,10 +11,25 @@ public sealed class LastOpenChatTests
     private static ChatThread NewThread() => new() { ChatId = Guid.NewGuid(), WorkspaceId = Guid.NewGuid() };
 
     [Test]
-    public void ANewChatWithoutAThreadStartsANewChat()
+    public void ANewChatWithoutAThreadStaysNew()
     {
-        var lastOpenChat = new LastOpenChat(null, WasStored: false, HasUnsavedChanges: false);
-        Assert.That(lastOpenChat.ChooseRestore(isStoredNow: false), Is.EqualTo(LastOpenChatRestore.START_NEW_CHAT));
+        var startedMessage = new ChatDraft();
+        startedMessage.SetText("Summarize the meeting");
+        var lastOpenChat = LastOpenChat.OfNewChat("chosen-chat-template", startedMessage);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(lastOpenChat.ChooseRestore(isStoredNow: false), Is.EqualTo(LastOpenChatRestore.CONTINUE_NEW_CHAT));
+            Assert.That(lastOpenChat.ChosenChatTemplateId, Is.EqualTo("chosen-chat-template"));
+            Assert.That(lastOpenChat.StartedMessage, Is.SameAs(startedMessage));
+        }
+    }
+
+    [Test]
+    public void ANewChatWithoutAnythingOfTheUserStaysNewAsWell()
+    {
+        var lastOpenChat = LastOpenChat.OfNewChat(chosenChatTemplateId: null, startedMessage: null);
+        Assert.That(lastOpenChat.ChooseRestore(isStoredNow: false), Is.EqualTo(LastOpenChatRestore.CONTINUE_NEW_CHAT), "The chat template preselected for new chats fills it, as before.");
     }
 
     [Test]

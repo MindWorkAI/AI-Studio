@@ -6,9 +6,14 @@ namespace AIStudio.Chat;
 public enum LastOpenChatRestore
 {
     /// <summary>
-    /// The chat page starts with a new chat: no chat with a thread was open, or the one which was open is gone.
+    /// The chat page starts with a new chat, since the chat which was open is gone.
     /// </summary>
     START_NEW_CHAT,
+
+    /// <summary>
+    /// The new chat without a thread which was open stays new, with its chat template and the message the user started in it.
+    /// </summary>
+    CONTINUE_NEW_CHAT,
 
     /// <summary>
     /// The chat is read from the disk again, so that it shows what happened to it meanwhile.

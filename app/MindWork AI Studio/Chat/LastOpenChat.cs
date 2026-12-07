@@ -9,20 +9,52 @@ namespace AIStudio.Chat;
 public sealed record LastOpenChat(ChatThread? Thread, bool WasStored, bool HasUnsavedChanges)
 {
     /// <summary>
+    /// The chat template the user chose for a new chat without a thread.
+    /// </summary>
+    /// <remarks>
+    /// <c>null</c> when the user kept the one preselected for new chats, which may have changed by the
+    /// time the user returns, e.g., in the settings; and for a chat with a thread, which keeps its own.
+    /// </remarks>
+    public string? ChosenChatTemplateId { get; init; }
+
+    /// <summary>
+    /// A copy of the message the user started in a new chat without a thread, or <c>null</c> when there is none.
+    /// </summary>
+    /// <remarks>
+    /// Such a chat lives in the composer of the chat page only, which goes away with the page. A chat
+    /// with a thread keeps its message in its draft instead.
+    /// </remarks>
+    public ChatDraft? StartedMessage { get; init; }
+
+    /// <summary>
+    /// Remembers a new chat without a thread.
+    /// </summary>
+    /// <param name="chosenChatTemplateId">The chat template the user chose for it, or <c>null</c> when the user kept the preselected one.</param>
+    /// <param name="startedMessage">A copy of the message the user started in it, or <c>null</c> when there is none.</param>
+    /// <returns>The new chat as it was left.</returns>
+    public static LastOpenChat OfNewChat(string? chosenChatTemplateId, ChatDraft? startedMessage) => new(null, WasStored: false, HasUnsavedChanges: false)
+    {
+        ChosenChatTemplateId = chosenChatTemplateId,
+        StartedMessage = startedMessage,
+    };
+
+    /// <summary>
     /// Decides how the chat page shows this chat again.
     /// </summary>
     /// <remarks>
-    /// A saved chat without unsaved changes is read from the disk again, so that it shows what happened
-    /// to it meanwhile, e.g., an answer which was finished in the background. A chat which was saved but
-    /// is gone by now was deleted, and the page starts with a new chat. Any other chat comes back from
-    /// memory, with its unsaved changes, so that the user is still asked before they are lost.
+    /// A new chat without a thread stays new, with the chat template the user chose and the message the
+    /// user started. A saved chat without unsaved changes is read from the disk again, so that it shows
+    /// what happened to it meanwhile, e.g., an answer which was finished in the background. A chat which
+    /// was saved but is gone by now was deleted, and the page starts with a new chat. Any other chat
+    /// comes back from memory, with its unsaved changes, so that the user is still asked before they
+    /// are lost.
     /// </remarks>
     /// <param name="isStoredNow">Whether the chat is on the disk now.</param>
     /// <returns>How the chat page shows this chat again.</returns>
     public LastOpenChatRestore ChooseRestore(bool isStoredNow)
     {
         if (this.Thread is null)
-            return LastOpenChatRestore.START_NEW_CHAT;
+            return LastOpenChatRestore.CONTINUE_NEW_CHAT;
 
         if (isStoredNow && !this.HasUnsavedChanges)
             return LastOpenChatRestore.LOAD_FROM_DISK;
