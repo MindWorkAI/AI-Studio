@@ -306,6 +306,7 @@ public static class ModelCorpus
         new(FIREWORKS, "whisper-v3", BUILT_INTO_THE_APP),
         new(HETZNER, "zai-org/GLM-5.3", NAMED_BY_NO_RULE),
         new(HETZNER, "zai-org/GLM-5.3-Flash", NAMED_BY_NO_RULE),
+        new(HETZNER, "Aleph-Alpha/Kolibri-1", NAMED_BY_NO_RULE),
         new(IONOS, "meta-llama/Llama-3.3-70B-Instruct", NAMED_BY_A_RULE),
         new(IONOS, "mistralai/Mistral-Small-24B-Instruct", NAMED_BY_A_RULE),
     ];
