@@ -304,8 +304,8 @@ public static class ModelCorpus
         new(FIREWORKS, "accounts/fireworks/models/deepseek-v3", NAMED_BY_A_RULE),
         new(FIREWORKS, "accounts/fireworks/models/qwen3-235b-a22b", NAMED_BY_A_RULE),
         new(FIREWORKS, "whisper-v3", BUILT_INTO_THE_APP),
-        new(HETZNER, "gpt-oss-120b", NAMED_BY_A_RULE),
-        new(HETZNER, "qwen3-coder-30b", NAMED_BY_A_RULE),
+        new(HETZNER, "zai-org/GLM-5.3", NAMED_BY_NO_RULE),
+        new(HETZNER, "zai-org/GLM-5.3-Flash", NAMED_BY_NO_RULE),
         new(IONOS, "meta-llama/Llama-3.3-70B-Instruct", NAMED_BY_A_RULE),
         new(IONOS, "mistralai/Mistral-Small-24B-Instruct", NAMED_BY_A_RULE),
     ];
