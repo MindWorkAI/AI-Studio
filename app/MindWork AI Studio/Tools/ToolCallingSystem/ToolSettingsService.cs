@@ -132,7 +132,7 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
         };
     }
 
-    public Task SaveSettingsAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> values) => this.SaveSettingsAsync([definition], values);
+    public Task<ToolSettingsSaveResult> SaveSettingsAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> values) => this.SaveSettingsAsync([definition], values);
 
     /// <summary>
     /// Saves the settings of tools which share one settings owner, once for all of them.
@@ -140,14 +140,18 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     /// <remarks>
     /// Every field any of the tools declares is written, the field of the first tool declaring it
     /// deciding whether it is a secret, as in the settings dialog. A field nobody sent a value for is
-    /// written empty, and an empty secret is removed from the keyring.
+    /// written empty, and an empty secret is removed from the keyring.<br/><br/>
+    /// A secret the keyring refuses stops nothing: every other field is saved all the same, and the
+    /// first refusal is reported. A keyring which refuses one secret refuses the others for the same
+    /// reason, as a rule, such as a locked collection.
     /// </remarks>
     /// <param name="definitions">The tools, all with the same settings owner, see GetSettingsOwnerId.</param>
     /// <param name="values">The values of their fields, by field name.</param>
-    public async Task SaveSettingsAsync(IReadOnlyList<ToolDefinition> definitions, IReadOnlyDictionary<string, string> values)
+    /// <returns>NONE when everything was saved, otherwise the first secret the keyring refused.</returns>
+    public async Task<ToolSettingsSaveResult> SaveSettingsAsync(IReadOnlyList<ToolDefinition> definitions, IReadOnlyDictionary<string, string> values)
     {
         if (definitions.Count is 0)
-            return;
+            return ToolSettingsSaveResult.NONE;
 
         var ownerId = GetSettingsOwnerId(definitions[0]);
         if (definitions.Any(definition => GetSettingsOwnerId(definition) != ownerId))
@@ -159,6 +163,7 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
             settingsManager.ConfigurationData.Tools.Settings[ownerId] = storedValues;
         }
 
+        var result = ToolSettingsSaveResult.NONE;
         var savedFieldNames = new HashSet<string>(StringComparer.Ordinal);
         foreach (var definition in definitions)
         {
@@ -180,10 +185,9 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
                 if (fieldDefinition.Secret)
                 {
                     var secretId = new ToolSettingsSecretId(ownerId, fieldName);
-                    if (string.IsNullOrWhiteSpace(value))
-                        await rustService.DeleteSecret(secretId, SecretStoreType.TOOL_SETTINGS);
-                    else
-                        await rustService.SetSecret(secretId, value, SecretStoreType.TOOL_SETTINGS);
+                    var issue = await this.WriteSecretAsync(secretId, value);
+                    if (issue is not null && result.IsSaved)
+                        result = new(fieldName, issue);
 
                     continue;
                 }
@@ -194,6 +198,27 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
 
         await settingsManager.StoreSettings();
         await MessageBus.INSTANCE.SendMessage<object?>(null, Event.CONFIGURATION_CHANGED);
+        return result;
+    }
+
+    /// <summary>
+    /// Stores a secret in the keyring, or removes it when it is empty.
+    /// </summary>
+    /// <remarks>
+    /// Removing a secret the keyring does not hold counts as done, so clearing a field which was
+    /// never filled reports nothing.
+    /// </remarks>
+    /// <returns>Null when the keyring did as asked, otherwise why it refused, translated for the user.</returns>
+    private async Task<string?> WriteSecretAsync(ToolSettingsSecretId secretId, string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            var deleteResponse = await rustService.DeleteSecret(secretId, SecretStoreType.TOOL_SETTINGS);
+            return deleteResponse.Success ? null : deleteResponse.Issue ?? string.Empty;
+        }
+
+        var storeResponse = await rustService.SetSecret(secretId, value, SecretStoreType.TOOL_SETTINGS);
+        return storeResponse.Success ? null : storeResponse.Issue ?? string.Empty;
     }
 
     /// <summary>

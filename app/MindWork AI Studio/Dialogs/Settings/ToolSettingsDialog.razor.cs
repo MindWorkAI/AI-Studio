@@ -271,7 +271,9 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// </summary>
     /// <remarks>
     /// Nothing is saved while one tool is not satisfied, so a collection never ends up with some
-    /// of its tools configured and the others not, which would leave it unusable all the same.
+    /// of its tools configured and the others not, which would leave it unusable all the same.<br/><br/>
+    /// A secret the keyring refuses keeps the dialog open and says why, while everything else is
+    /// saved: the user may fix the keyring, e.g., unlock it, and save again, or cancel.
     /// </remarks>
     private async Task Save()
     {
@@ -299,10 +301,32 @@ public partial class ToolSettingsDialog : SettingsDialogBase
             }
         }
 
+        var keyringIssue = string.Empty;
         foreach (var section in this.sections.Where(section => section.FieldGroups.Count > 0))
-            await this.ToolSettingsService.SaveSettingsAsync(section.Tools.Select(tool => tool.Definition).ToList(), section.Values);
+        {
+            var result = await this.ToolSettingsService.SaveSettingsAsync(section.Tools.Select(tool => tool.Definition).ToList(), section.Values);
+            if (!result.IsSaved && string.IsNullOrEmpty(keyringIssue))
+                keyringIssue = this.DescribeKeyringIssue(section, result);
+        }
+
+        if (!string.IsNullOrEmpty(keyringIssue))
+        {
+            this.validationMessage = keyringIssue;
+            return;
+        }
 
         this.MudDialog.Close();
+    }
+
+    /// <summary>
+    /// Tells the user which secret the keyring refused, and why.
+    /// </summary>
+    private string DescribeKeyringIssue(OwnerSection section, ToolSettingsSaveResult result)
+    {
+        var field = section.FieldGroups.SelectMany(group => group.Fields).FirstOrDefault(candidate => candidate.Name == result.FieldName);
+        var fieldLabel = field is null ? result.FieldName : GetFieldLabel(field);
+        var message = string.Format(TA("AI Studio could not save the field '{0}' in the secure storage of your operating system. Your other settings were saved."), fieldLabel);
+        return string.IsNullOrWhiteSpace(result.Issue) ? message : $"{message} {result.Issue}";
     }
 
     /// <summary>

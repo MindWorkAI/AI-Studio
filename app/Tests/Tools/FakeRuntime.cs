@@ -99,6 +99,11 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                     return new HttpResponseMessage(HttpStatusCode.NotFound);
                 }
 
+            // The test runtime keeps no keyring, so storing or removing a secret fails, as when the runtime cannot be reached:
+            case "/secrets/store":
+            case "/secrets/delete":
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+
             case "/tokenizer/count":
                 using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
                 {
