@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.CompilerServices;
 
 using AIStudio.Chat;
@@ -6,12 +7,63 @@ using AIStudio.Models.Hosting;
 using AIStudio.Models.Live;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Settings;
+using AIStudio.Tools.PluginSystem;
 
 namespace AIStudio.Provider.Hetzner;
 
 public sealed class ProviderHetzner() : BaseProvider(LLMProviders.HETZNER, new Uri("https://inference.hetzner.com/v1/"), ExternalHttpTrustPolicy.SYSTEM_TRUST_ONLY, LOGGER)
 {
+    /// <summary>
+    /// What Hetzner says once an inference token has reached its spending limit.
+    /// </summary>
+    private const string SPENDING_LIMIT_REACHED = "token limit exceeded";
+
     private static readonly ILogger<ProviderHetzner> LOGGER = Program.LOGGER_FACTORY.CreateLogger<ProviderHetzner>();
+
+    private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(ProviderHetzner).Namespace, nameof(ProviderHetzner));
+
+    /// <summary>
+    /// Recognizes Hetzner's answer once an inference token has reached its spending limit.
+    /// </summary>
+    /// <remarks>
+    /// Hetzner answers a full spending limit and too many requests alike, with the status 429 and
+    /// "ResourceExhausted". Only the rest of the sentence tells them apart: "token limit exceeded"
+    /// against "rate limit exceeded". Too many requests pass by themselves, so sending again later
+    /// helps. A full spending limit stays full until the next month, and sending again would only
+    /// keep the user waiting for minutes before they learn why.
+    /// </remarks>
+    /// <param name="value">A piece of the failed response: an error code, a message, or the body.</param>
+    /// <returns>True, when this text says that the spending limit is reached.</returns>
+    internal static bool HasReachedSpendingLimit(string? value) => value is not null && value.Contains(SPENDING_LIMIT_REACHED, StringComparison.OrdinalIgnoreCase);
+
+    #region Overrides of BaseProvider
+
+    /// <inheritdoc />
+    protected override ProviderRequestFailureReason ClassifyProviderRequestFailure(HttpStatusCode statusCode, string responseBody)
+    {
+        if (statusCode is HttpStatusCode.TooManyRequests && HasReachedSpendingLimit(responseBody))
+            return ProviderRequestFailureReason.INSUFFICIENT_QUOTA;
+
+        return base.ClassifyProviderRequestFailure(statusCode, responseBody);
+    }
+
+    /// <inheritdoc />
+    protected override ProviderRequestFailureReason ClassifyProviderRequestFailure(string? errorCode, string? errorType, string? errorMessage, string responseBody)
+    {
+        if (HasReachedSpendingLimit(errorCode) || HasReachedSpendingLimit(errorType) || HasReachedSpendingLimit(errorMessage))
+            return ProviderRequestFailureReason.INSUFFICIENT_QUOTA;
+
+        return base.ClassifyProviderRequestFailure(errorCode, errorType, errorMessage, responseBody);
+    }
+
+    /// <inheritdoc />
+    protected override string GetProviderRequestFailureUserMessage(ProviderRequestFailureReason failureReason, ContextWindow contextWindow = default) => failureReason switch
+    {
+        ProviderRequestFailureReason.INSUFFICIENT_QUOTA => TA("Hetzner refuses further requests, because your inference token has reached its spending limit for this month. You can raise the limit of the token in the Hetzner Console."),
+        _ => base.GetProviderRequestFailureUserMessage(failureReason, contextWindow)
+    };
+
+    #endregion
 
     #region Implementation of IProvider
 
