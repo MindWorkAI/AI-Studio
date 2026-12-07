@@ -73,9 +73,10 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
 
         this.hasReadAnything = true;
         
-        var isReasoning = !string.IsNullOrEmpty(delta.ReasoningContent);
+        var reasoningText = delta.ReasoningText;
+        var isReasoning = !string.IsNullOrEmpty(reasoningText);
         if (isReasoning)
-            this.reasoning.Append(delta.ReasoningContent);
+            this.reasoning.Append(reasoningText);
 
         foreach (var toolCallDelta in delta.ToolCalls ?? [])
         {

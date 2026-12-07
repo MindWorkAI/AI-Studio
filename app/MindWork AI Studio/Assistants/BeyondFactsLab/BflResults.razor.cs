@@ -3,6 +3,9 @@ using System.Globalization;
 using AIStudio.Chat;
 using AIStudio.Components;
 using AIStudio.Dialogs;
+using AIStudio.Settings;
+using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -39,6 +42,12 @@ public partial class BflResults : MSGComponentBase
 
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
+
+    [Inject]
+    private DocumentTemplateFillingService DocumentTemplateFilling { get; init; } = null!;
+
+    [Inject]
+    private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
     [Inject]
     private ILogger<BflResults> Logger { get; init; } = null!;
@@ -374,19 +383,25 @@ public partial class BflResults : MSGComponentBase
     /// </summary>
     /// <remarks>
     /// The format knows who writes it, as in the chat: Pandoc writes documents and HTML, AI Studio itself writes
-    /// Markdown.
+    /// Markdown and fills a Word template.
     /// </remarks>
     /// <param name="kind">The kind of result.</param>
     /// <param name="confirmed">The confirmed version.</param>
     /// <param name="format">The format of the file.</param>
-    private async Task ExportAsync(BflResultKind kind, BflResultVersion confirmed, FileExportFormat format)
+    /// <param name="documentTemplate">The template to export into; null to write the document without one.</param>
+    private async Task ExportAsync(BflResultKind kind, BflResultVersion confirmed, FileExportFormat format, DocumentTemplate? documentTemplate = null)
     {
         var fileName = $"{this.ProjectName} - {kind.Title}";
         this.saving.Add(kind);
         try
         {
             if (format.UsesPandoc)
-                await PandocExport.ToDocument(this.RustService, this.PandocAvailability, this.DisclosureService, kind.Title, format, new ContentText { Text = this.Shown(kind, confirmed.Text) }, fileName);
+            {
+                // The material of a project may reach only providers of the minimum confidence of the lab:
+                var source = DocumentExportSource.Of(kind.Title, ChatRestrictions.NONE, this.Provider.Id, this.SettingsManager.GetMinimumConfidenceLevel(Tools.Components.BEYOND_FACTS_LAB_ASSISTANT));
+                var filling = DocumentExportFilling.Of(source, this.DocumentTemplateFilling, this.PromptInjectionGuard, this.SettingsManager);
+                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, this.DisclosureService, kind.Title, format, new ContentText { Text = this.Shown(kind, confirmed.Text) }, fileName, documentTemplate, filling);
+            }
             else
                 await PlainFileExport.ToFile(this.RustService, kind.Title, format, this.DisclosureService.AddDisclosureToMarkdown(this.Shown(kind, confirmed.Text)), fileName);
         }

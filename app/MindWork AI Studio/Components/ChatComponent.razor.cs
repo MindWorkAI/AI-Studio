@@ -2669,7 +2669,13 @@ public partial class ChatComponent : MSGComponentBase
     {
         await MessageBus.INSTANCE.SendMessage<bool>(this, Event.WORKSPACE_TOGGLE_OVERLAY);
     }
-    
+
+    /// <summary>
+    /// Tells an export of a message where its content comes from: this chat, with what it demands, also its minimum
+    /// confidence, and the provider selected in it right now.
+    /// </summary>
+    private DocumentExportSource ExportSourceOfChat() => DocumentExportSource.OfChat(this.ChatThread, this.Provider, this.SettingsManager.GetMinimumConfidenceLevel(Tools.Components.CHAT));
+
     /// <summary>
     /// Sends the text of a message of this chat to an assistant, or into a new chat.
     /// </summary>

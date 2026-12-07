@@ -72,6 +72,14 @@ public sealed class Data
     public List<ChatTemplate> ChatTemplates { get; set; } = [];
 
     /// <summary>
+    /// List of configured document templates, e.g., Word templates to export into.
+    /// </summary>
+    /// <remarks>
+    /// An older version of AI Studio skips this property, so the settings version stays the same.
+    /// </remarks>
+    public List<DocumentTemplate> DocumentTemplates { get; set; } = [];
+
+    /// <summary>
     /// List of enabled plugins.
     /// </summary>
     public List<Guid> EnabledPlugins { get; set; } = [];
@@ -155,6 +163,11 @@ public sealed class Data
     /// The next chat template number to use.
     /// </summary>
     public uint NextChatTemplateNum { get; set; } = 1;
+
+    /// <summary>
+    /// The next document template number to use.
+    /// </summary>
+    public uint NextDocumentTemplateNum { get; set; } = 1;
     
     /// <summary>
     /// The next document analysis policy number to use.
@@ -205,6 +218,16 @@ public sealed class Data
     /// Gets the managed settings of compressing a chat.
     /// </summary>
     public DataChatCompression ChatCompression { get; set; } = new(x => x.ChatCompression);
+
+    /// <summary>
+    /// Gets the managed settings of the AI task which analyzes document templates.
+    /// </summary>
+    public DataDocumentStructureAnalysis DocumentStructureAnalysis { get; set; } = new(x => x.DocumentStructureAnalysis);
+
+    /// <summary>
+    /// Gets the managed settings of the AI task which fills document templates.
+    /// </summary>
+    public DataDocumentTemplateFilling DocumentTemplateFilling { get; set; } = new(x => x.DocumentTemplateFilling);
     
     public DataAgenda Agenda { get; set; } = new();
     

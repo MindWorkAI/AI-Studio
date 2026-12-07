@@ -176,6 +176,17 @@ public partial class EmbeddedChat : MSGComponentBase
     public string? StartRequest { get; set; }
 
     /// <summary>
+    /// Gets or sets what happens when the user lets the model open the conversation, see StartRequest, e.g., work of
+    /// the parent which goes along with the first answer.
+    /// </summary>
+    /// <remarks>
+    /// Raised while the request goes out, so the first answer does not wait for it; not raised when the chat cannot
+    /// send.
+    /// </remarks>
+    [Parameter]
+    public EventCallback Started { get; set; }
+
+    /// <summary>
     /// Gets or sets a heading above the chat, or nothing where the place of the chat names it already.
     /// </summary>
     [Parameter]
@@ -223,6 +234,9 @@ public partial class EmbeddedChat : MSGComponentBase
 
     [Inject]
     private ILogger<EmbeddedChat> Logger { get; init; } = null!;
+
+    [Inject]
+    private IJSRuntime JsRuntime { get; init; } = null!;
 
     /// <summary>
     /// Ends a count when the component goes away.
@@ -286,6 +300,25 @@ public partial class EmbeddedChat : MSGComponentBase
     private readonly Dictionary<string, object?> inputAttributes = new();
 
     /// <summary>
+    /// The position in the conversation of the last message which SendMessageAsync sent; null before the first one.
+    /// </summary>
+    /// <remarks>
+    /// The empty anchor before the message stays after scrolling, since the page aligns the message once more when
+    /// content above it settled, see scrollBelowStickyHeader in app.js.
+    /// </remarks>
+    private int? revealedMessageIndex;
+
+    /// <summary>
+    /// The empty element right before the message at revealedMessageIndex; without an ID until the chat shows it.
+    /// </summary>
+    private ElementReference revealedMessageAnchor;
+
+    /// <summary>
+    /// Whether the chat scrolls the message at revealedMessageIndex into view once it shows it.
+    /// </summary>
+    private bool scrollsToRevealedMessage;
+
+    /// <summary>
     /// Whether the summary of the conversation is taking the place of its earlier messages right now, see CompressAsync.
     /// </summary>
     /// <remarks>
@@ -339,6 +372,8 @@ public partial class EmbeddedChat : MSGComponentBase
             this.conversation = null;
             this.userInput = string.Empty;
             this.attachments = [];
+            this.revealedMessageIndex = null;
+            this.scrollsToRevealedMessage = false;
             this.conversation = await this.ChatService.GetAsync(this.Store, this.Component, this.ChatId, this.CreateThread);
             await this.RecountAsync();
         }
@@ -351,6 +386,18 @@ public partial class EmbeddedChat : MSGComponentBase
             this.openedChatId = this.ChatId;
             _ = this.SendOpeningMessageAsync(this.OpeningMessage!);
         }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+
+        // The anchor gets its ID with the first rendering which shows the message sent by SendMessageAsync:
+        if (!this.scrollsToRevealedMessage || this.revealedMessageAnchor.Id is null)
+            return;
+
+        this.scrollsToRevealedMessage = false;
+        await this.revealedMessageAnchor.ScrollBelowStickyHeaderAsync(this.JsRuntime);
     }
 
     protected override void DisposeResources()
@@ -502,6 +549,12 @@ public partial class EmbeddedChat : MSGComponentBase
     }
 
     /// <summary>
+    /// Tells an export of a message where its content comes from: the conversation, with what it demands, also the
+    /// minimum confidence of the assistant which shows it, and the provider of this chat.
+    /// </summary>
+    private DocumentExportSource ExportSourceOf(ChatThread thread) => DocumentExportSource.OfChat(thread, this.Provider, this.SettingsManager.GetMinimumConfidenceLevel(this.Component));
+
+    /// <summary>
     /// Sends the message of the user, with its attachments.
     /// </summary>
     private async Task SendAsync()
@@ -519,18 +572,66 @@ public partial class EmbeddedChat : MSGComponentBase
     }
 
     /// <summary>
+    /// Sends a message as if the user had written it, e.g., from a button of the assistant beside the chat. What the
+    /// user typed meanwhile stays in the field.
+    /// </summary>
+    /// <remarks>
+    /// The message goes out like one the user typed: it may open the conversation, and before it goes out, the chat
+    /// checks the context window of the model, see ConfirmContextWindowAsync. Once the chat shows the message, it
+    /// scrolls the message to the top of the page, right below a sticky header there, so that the user sees the answer
+    /// come in below it: the button may sit far above the chat.
+    /// </remarks>
+    /// <param name="message">The text of the message.</param>
+    /// <returns>True when the chat sent the message; false when it cannot send right now, e.g., while it answers or
+    /// without a provider which may answer, or when the user did not want to send it.</returns>
+    public Task<bool> SendMessageAsync(string message) => this.SendAsIfWrittenAsync(message, revealsMessage: true);
+
+    /// <summary>
     /// Sends the message of the button, see QuickMessage, as if the user had written it. What the user typed meanwhile
     /// stays in the field.
     /// </summary>
+    /// <remarks>
+    /// Unlike SendMessageAsync, it scrolls nowhere: the button sits right below the conversation.
+    /// </remarks>
     private async Task SendQuickMessageAsync()
     {
-        if (this.QuickMessage is not { } quickMessage || !this.CanSend)
-            return;
+        if (this.QuickMessage is { } quickMessage)
+            await this.SendAsIfWrittenAsync(quickMessage.Message, revealsMessage: false);
+    }
 
-        if (!await this.ConfirmContextWindowAsync(quickMessage.Message) || !this.CanSend)
-            return;
+    /// <summary>
+    /// Sends a message as if the user had written it, see SendMessageAsync.
+    /// </summary>
+    /// <param name="message">The text of the message.</param>
+    /// <param name="revealsMessage">True to scroll the message into view once the chat shows it.</param>
+    /// <returns>True when the chat sent the message; false when it cannot send right now, or when the user did not
+    /// want to send it.</returns>
+    private async Task<bool> SendAsIfWrittenAsync(string message, bool revealsMessage)
+    {
+        if (string.IsNullOrWhiteSpace(message) || !this.CanSend)
+            return false;
 
-        await this.ChatService.SendAsync(this.ChatId, this.RequestOf(new ContentText { Text = quickMessage.Message }));
+        if (!await this.ConfirmContextWindowAsync(message) || !this.CanSend)
+            return false;
+
+        // The message takes the next position, since compressing the conversation is over by now. Blazor keeps the
+        // reference to a removed anchor, so it starts empty until the chat shows the new one:
+        if (revealsMessage && this.conversation?.Thread is { } thread)
+        {
+            this.revealedMessageIndex = thread.Blocks.Count;
+            this.revealedMessageAnchor = default;
+            this.scrollsToRevealedMessage = true;
+        }
+
+        try
+        {
+            return await this.ChatService.SendAsync(this.ChatId, this.RequestOf(new ContentText { Text = message }));
+        }
+        finally
+        {
+            // Returns once the answer is complete; a message which never showed up is not scrolled to later:
+            this.scrollsToRevealedMessage = false;
+        }
     }
 
     /// <summary>
@@ -701,8 +802,12 @@ public partial class EmbeddedChat : MSGComponentBase
     /// </summary>
     private async Task StartAsync()
     {
-        if (this.CanSend && !string.IsNullOrWhiteSpace(this.StartRequest))
-            await this.ChatService.SendAsync(this.ChatId, this.RequestOf(new ContentText { Text = this.StartRequest }) with { IsHidden = true });
+        if (!this.CanSend || string.IsNullOrWhiteSpace(this.StartRequest))
+            return;
+
+        var sending = this.ChatService.SendAsync(this.ChatId, this.RequestOf(new ContentText { Text = this.StartRequest }) with { IsHidden = true });
+        await this.Started.InvokeAsync();
+        await sending;
     }
 
     /// <summary>

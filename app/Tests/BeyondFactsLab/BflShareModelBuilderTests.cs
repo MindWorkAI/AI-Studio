@@ -255,7 +255,79 @@ public sealed class BflShareModelBuilderTests
         Assert.That(Build(forms: forms, valueDeck: deck), Does.Not.Contain("Card sort"));
     }
 
-    private static string Build(Dictionary<BflStep, BflStepFormData>? forms = null, IReadOnlyDictionary<BflStep, BflWorkState>? workStates = null, IReadOnlyDictionary<BflResultKind, BflResult>? results = null, IReadOnlyDictionary<BflStep, IReadOnlyList<BflConversationMessage>>? conversations = null, IReadOnlyList<BflMaterial>? materials = null, IReadOnlyCollection<BflResearchTopic>? researchTopics = null, int researchedPeople = 0, bool includePersonalDisclosures = false, BflValueDeck? valueDeck = null, BflEffectiveSimulation? simulation = null) => BflShareModelBuilder.Build(new BflShareInput(
+    [Test]
+    public void TheStoriesAreSharedOnlyWithPersonalDisclosuresOtherwiseOnlyHowManyOfEachKind()
+    {
+        var stories = Stories();
+
+        var without = Build(stories: stories);
+        var with = Build(stories: stories, includePersonalDisclosures: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(without, Does.Contain("### Stories from other perspectives\n\n- **Summaries of published texts:** 1\n- **Fictional, AI-generated scenes:** 2\n"));
+            Assert.That(without, Does.Not.Contain("PERSPEKTIVE-4711"));
+            Assert.That(without, Does.Not.Contain("SZENE-4711"));
+            Assert.That(without, Does.Not.Contain("ZUSAMMENFASSUNG-4711"));
+            Assert.That(with, Does.Contain($"#### {BflStoryKind.FICTIONAL_SCENE.Label}\n\n- **Perspective:** PERSPEKTIVE-4711\n\nSZENE-4711-1\nSZENE-4711-2\n"));
+            Assert.That(with, Does.Contain($"#### {BflStoryKind.LITERATURE.Label}\n\n- **Perspective:** Pflegende Angehörige\n- **Source:** AUTORIN-4711: WERK-4711\n\nZUSAMMENFASSUNG-4711\n"));
+            Assert.That(with, Does.Contain("- **Web search:** found no text from this perspective whose source the lab could check\n"));
+            Assert.That(with.IndexOf("SZENE-4711-1", StringComparison.Ordinal), Is.LessThan(with.IndexOf("ZUSAMMENFASSUNG-4711", StringComparison.Ordinal)), "The stories appear in the order the person read them.");
+        }
+    }
+
+    [Test]
+    public void TheStoriesAppearInTheStepValuesAndPerspectivesBeforeItsWorkState()
+    {
+        var session = Build(stories: Stories());
+        var step = session.IndexOf($"## {BflStep.VALUES_AND_PERSPECTIVES.Title}\n", StringComparison.Ordinal);
+        var stories = session.IndexOf("### Stories from other perspectives", StringComparison.Ordinal);
+        var workState = session.IndexOf("### Confirmed work state", step, StringComparison.Ordinal);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(stories, Is.GreaterThan(step));
+            Assert.That(stories, Is.LessThan(workState));
+            Assert.That(session.IndexOf("### Stories from other perspectives", stories + 1, StringComparison.Ordinal), Is.EqualTo(-1), "Only the step 'Values and perspectives' holds the stories.");
+        }
+    }
+
+    [Test]
+    public void TheLinksAndTheTraceOfTheSearchAreNeverShared()
+    {
+        var session = Build(stories: Stories(), includePersonalDisclosures: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(session, Does.Not.Contain("LINK-4711"));
+            Assert.That(session, Does.Not.Contain("ANFRAGE-4711"));
+            Assert.That(session, Does.Not.Contain("SEITE-4711"));
+            Assert.That(session, Does.Not.Contain("THEMA-4711"));
+            Assert.That(session, Does.Not.Contain("ZITAT-4711"));
+        }
+    }
+
+    [Test]
+    public void WithoutStoriesTheSessionCountsNone()
+    {
+        var session = Build(includePersonalDisclosures: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(session, Does.Contain("- **Summaries of published texts:** 0\n- **Fictional, AI-generated scenes:** 0\n"));
+            Assert.That(session, Does.Not.Contain("The stories themselves are left out"));
+        }
+    }
+
+    [Test]
+    public void StoriesWhichThisVersionCannotReadAreNamed()
+    {
+        var session = BflShareModelBuilder.Build(new BflShareInput(Forms(), new Dictionary<BflStep, BflWorkState>(), new Dictionary<BflResultKind, BflResult>(), new Dictionary<BflStep, IReadOnlyList<BflConversationMessage>>(), [], [], 0, true, "26.12.1", NOW, CultureInfo.InvariantCulture, null, null));
+
+        Assert.That(session, Does.Contain("### Stories from other perspectives\n\n_AI Studio could not read the stories._\n"));
+    }
+
+    private static string Build(Dictionary<BflStep, BflStepFormData>? forms = null, IReadOnlyDictionary<BflStep, BflWorkState>? workStates = null, IReadOnlyDictionary<BflResultKind, BflResult>? results = null, IReadOnlyDictionary<BflStep, IReadOnlyList<BflConversationMessage>>? conversations = null, IReadOnlyList<BflMaterial>? materials = null, IReadOnlyCollection<BflResearchTopic>? researchTopics = null, int researchedPeople = 0, bool includePersonalDisclosures = false, BflValueDeck? valueDeck = null, BflEffectiveSimulation? simulation = null, BflStoryCollection? stories = null) => BflShareModelBuilder.Build(new BflShareInput(
         forms ?? Forms(),
         workStates ?? new Dictionary<BflStep, BflWorkState>(),
         results ?? new Dictionary<BflResultKind, BflResult>(),
@@ -264,13 +336,60 @@ public sealed class BflShareModelBuilderTests
         researchTopics ?? [],
         researchedPeople,
         includePersonalDisclosures,
-        "26.11.2",
+        "26.12.1",
         NOW,
         CultureInfo.InvariantCulture,
         valueDeck,
+        stories ?? new BflStoryCollection(),
         simulation));
 
     private static Dictionary<BflStep, BflStepFormData> Forms() => BflStep.All.ToDictionary(step => step, _ => new BflStepFormData());
+
+    /// <summary>
+    /// Gets a summary of a published text and two scenes, one of them told after the search found no source; the
+    /// summary was read last.
+    /// </summary>
+    private static BflStoryCollection Stories() => new()
+    {
+        Stories =
+        [
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Kind = BflStoryKind.LITERATURE,
+                Perspective = "Pflegende Angehörige",
+                Text = "ZUSAMMENFASSUNG-4711",
+                Author = "AUTORIN-4711",
+                Work = "WERK-4711",
+                Url = "https://example.org/LINK-4711",
+                Quote = "ZITAT-4711",
+                SearchOutcome = BflStorySearchOutcome.VERIFIED_SOURCE,
+                SearchedEventTopic = "THEMA-4711",
+                SearchQueries = ["ANFRAGE-4711"],
+                Pages = [new() { Url = "https://example.org/SEITE-4711", Title = "SEITE-4711" }],
+                CreatedAtUtc = NOW.AddMinutes(2),
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Kind = BflStoryKind.FICTIONAL_SCENE,
+                Perspective = "PERSPEKTIVE-4711",
+                Text = "SZENE-4711-1\r\nSZENE-4711-2",
+                CreatedAtUtc = NOW,
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Kind = BflStoryKind.FICTIONAL_SCENE,
+                Perspective = "Nachbarschaft",
+                Text = "Eine weitere Szene.",
+                SearchOutcome = BflStorySearchOutcome.NO_VERIFIED_SOURCE,
+                SearchedEventTopic = "THEMA-4711",
+                SearchQueries = ["ANFRAGE-4711"],
+                CreatedAtUtc = NOW.AddMinutes(1),
+            },
+        ],
+    };
 
     private static void Confirm(Dictionary<BflStep, BflWorkState> workStates, BflStep step, Dictionary<string, string> sections)
     {

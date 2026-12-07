@@ -30,6 +30,18 @@ public static class DocumentMemoryBudget
     public const long BYTES_PER_MEGABYTE = 1024 * 1024;
 
     /// <summary>
+    /// How many times the size of its XML an Office document takes in memory while it is read and written, see
+    /// PackageSkeleton.XmlSizeOf.
+    /// </summary>
+    /// <remarks>
+    /// The DOM of the SDK, the segments, and the new words take up to about 30 times the unpacked size of the XML, as
+    /// measured with a Word document of many short paragraphs; a real presentation with videos took about 18 times. A
+    /// Word or PowerPoint template takes no more while AI Studio writes into it: its DOM, and the answer, which is
+    /// small next to it.
+    /// </remarks>
+    public const int OPEN_XML_MEMORY_FACTOR = 30;
+
+    /// <summary>
     /// The part of the memory a document may take: a quarter.
     /// </summary>
     private const int SHARE_OF_MEMORY = 4;

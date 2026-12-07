@@ -45,10 +45,11 @@ internal static class PresentationFile
 
         using var stagedPictures = await StagedPictures.LoadAsync(deck, pictures, logger, token);
         using var presentation = StagedDocument.Create(".pptx", logger);
+        IReadOnlyList<string> unfilledPlaceholders = [];
         var isWritten = await Task.Run(() =>
         {
             using (var skeletonFile = skeleton.OpenForEditing())
-                PresentationWriter.Write(skeletonFile, currentTemplate, deck, options, stagedPictures);
+                unfilledPlaceholders = PresentationWriter.Write(skeletonFile, currentTemplate, deck, options, stagedPictures);
 
             return skeleton.TryWriteDocument([], stagedPictures.PartFiles, presentation.FilePath, token);
         }, token);
@@ -58,6 +59,6 @@ internal static class PresentationFile
             return PresentationFileResult.TEMPLATE_CHANGED;
 
         await presentation.WriteIntoAsync(targetPath, token);
-        return new PresentationFileResult(true, stagedPictures.Skipped);
+        return new PresentationFileResult(true, stagedPictures.Skipped) { UnfilledPlaceholders = unfilledPlaceholders };
     }
 }

@@ -144,7 +144,7 @@ else
                                 <div class="border rounded pa-2 mb-2" style="max-height: 400px; overflow-y: auto;">
                                     <MudMarkdown Value="@stage.Research.Text" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.SAFE_MARKDOWN_PIPELINE"/>
                                 </div>
-                                <BflResearchTrace Research="@stage.Research"/>
+                                <BflResearchTrace SearchQueries="@stage.Research.SearchQueries" Pages="@stage.Research.Pages"/>
                             </div>
                         }
                     }

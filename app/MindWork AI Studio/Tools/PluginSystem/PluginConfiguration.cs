@@ -231,6 +231,10 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // settings under their current names only:
         settingsTable = FormerSettingNames.Resolve(settingsTable, this.Name, !dryRun);
 
+        // Compatibility shim, remove after 2027-05-31, see FormerSlideTemplatePath. Everything below reads the
+        // template of the Slide Assistant as the ID of a document template only:
+        FormerSlideTemplatePath.Resolve(ref mainTable, ref settingsTable, this.Id, this.Name, this.PluginPath, !dryRun);
+
         if (!TryValidateMinimumProviderConfidenceConfiguration(settingsTable, out message))
             return false;
 
@@ -304,6 +308,9 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
 
         // Config: allow the user to import document analysis policies?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.AllowUserToImportDocumentAnalysisPolicy, this.Id, settingsTable, dryRun);
+
+        // Config: allow the user to import document templates?
+        ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.AllowUserToImportDocumentTemplate, this.Id, settingsTable, dryRun);
 
         // Config: allow the user to import plugin archives?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.AllowUserToImportPlugins, this.Id, settingsTable, dryRun);
@@ -454,6 +461,17 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         if (!maxSummaryTokensIsValid && settingsTable.TryGetValue("DataChatCompression.MaxSummaryTokens", out _))
             LOG.LogWarning("The most tokens of a summary configured by plugin {ConfigPluginId} for chat compression must be between {MinimumTokens} and {MaximumTokens}.", this.Id, DataChatCompression.MIN_SUMMARY_TOKENS, DataChatCompression.MAX_SUMMARY_TOKENS);
 
+        // Config: the analysis of document templates
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentStructureAnalysis, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentStructureAnalysis, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+
+        // Config: filling document templates
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.IsEnabled, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.UnfilledFields, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.AdaptContent, this.Id, settingsTable, dryRun);
+
         // Config: enterprise-managed approvals for assistant plugins
         this.TryProcessEnterpriseApprovedAssistantPlugins(settingsTable, dryRun);
         
@@ -496,7 +514,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
 
         // Config: Slide Assistant template and defaults?
         ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
-        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.TemplatePath, this.Id, settingsTable, dryRun, convert: this.ResolvePluginFile);
+        ManagedConfiguration.TryProcessEditableDefaultId(x => x.SlideBuilder, x => x.PreselectedDocumentTemplate, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedFooterText, this.Id, settingsTable, dryRun);
 
         var maxBulletPointsIsValid = ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedMaxBulletPointsPerSlide, this.Id, settingsTable, dryRun, validator: DataSlideBuilder.IsValidMaxBulletPointsPerSlide);
@@ -530,6 +548,8 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         var resultFileFormatIsValid = ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.ResultFileFormat, this.Id, settingsTable, dryRun, validator: DataBatchProcessing.IsValidResultFileFormat);
         if (!resultFileFormatIsValid && settingsTable.TryGetValue("DataBatchProcessing.ResultFileFormat", out _))
             LOG.LogWarning("The Batch Processing result file format configured by plugin {ConfigPluginId} must be one of {ResultFileFormats}.", this.Id, string.Join(", ", FileExportFormat.AnswerFormats));
+
+        ManagedConfiguration.TryProcessEditableDefaultId(x => x.BatchProcessing, x => x.ResultDocumentTemplate, this.Id, settingsTable, dryRun);
 
         ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.CsvFileName, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.ResultColumnHeader, this.Id, settingsTable, dryRun);

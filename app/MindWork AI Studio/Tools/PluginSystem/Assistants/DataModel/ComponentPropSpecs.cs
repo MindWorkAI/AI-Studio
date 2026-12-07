@@ -81,7 +81,7 @@ public static class ComponentPropSpecs
                 nonWriteable: ["Name", "UserPrompt", "Class", "Style" ],
                 formerNames: new Dictionary<string, string>
                 {
-                    // The name before v26.11.2, when the content cleaner was called an agent:
+                    // The name before v26.12.1, when the content cleaner was called an agent:
                     ["PreselectContentCleanerAgent"] = "PreselectContentCleaner",
                 }
             ),

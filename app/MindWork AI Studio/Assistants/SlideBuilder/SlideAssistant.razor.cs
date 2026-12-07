@@ -47,6 +47,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             - Set "starts_chapter" to true on each slide which opens a new part of the presentation. Where a layout is meant for chapters or sections, use it for these slides.
         {{{this.PromptChosenLayouts()}}}
         {{{this.PromptTemplateSlides()}}}
+        {{{this.PromptPlaceholderRules()}}}
 
         # Pictures
         {{{this.PromptPictures()}}}
@@ -265,7 +266,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             this.numberOfBulletPoints = 0;
             this.pictureLibraryPath = string.Empty;
             this.StartCountingPictureLibrary();
-            this.templatePath = string.Empty;
+            this.templateId = string.Empty;
             this.LoadTemplate();
         }
     }
@@ -274,7 +275,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     {
         if (this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions)
         {
-            this.templatePath = this.SettingsManager.ConfigurationData.SlideBuilder.TemplatePath;
+            this.templateId = this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedDocumentTemplate;
             this.LoadTemplate();
             this.ApplyPreselectedTemplateSlideUses();
             this.footerText = this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedFooterText;
@@ -365,7 +366,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         state.Set(IMPORTANT_ASPECTS_STATE_KEY, this.importantAspects);
         state.SetHashSet(LOADED_DOCUMENT_PATHS_STATE_KEY, this.loadedDocumentPaths);
         state.SetHashSet(SLIDE_PICTURES_STATE_KEY, this.slidePictures);
-        state.Set(TEMPLATE_PATH_STATE_KEY, this.templatePath);
+        state.Set(TEMPLATE_ID_STATE_KEY, this.templateId);
         state.Set(FOOTER_TEXT_STATE_KEY, this.footerText);
         state.Set(KEEP_EMPTY_PICTURE_PLACEHOLDERS_STATE_KEY, this.keepEmptyPicturePlaceholders);
         state.Set(VARIANT_LABEL_STATE_KEY, this.variantLabel ?? string.Empty);
@@ -384,7 +385,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     /// <inheritdoc />
     protected override void RestoreCustomAssistantSessionState(AssistantSessionStateReader state)
     {
-        var previousTemplatePath = this.templatePath;
+        var previousTemplateId = this.templateId;
         var previousSlideDeckAnswer = this.slideDeckAnswer;
         var previousPictureLibraryPath = this.pictureLibraryPath;
 
@@ -404,7 +405,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         state.Restore(IMPORTANT_ASPECTS_STATE_KEY, value => this.importantAspects = value);
         state.RestoreHashSet(LOADED_DOCUMENT_PATHS_STATE_KEY, this.loadedDocumentPaths);
         state.RestoreHashSet(SLIDE_PICTURES_STATE_KEY, this.slidePictures);
-        state.Restore(TEMPLATE_PATH_STATE_KEY, value => this.templatePath = value);
+        state.Restore(TEMPLATE_ID_STATE_KEY, value => this.templateId = value);
         state.Restore(FOOTER_TEXT_STATE_KEY, value => this.footerText = value);
         state.Restore(KEEP_EMPTY_PICTURE_PLACEHOLDERS_STATE_KEY, value => this.keepEmptyPicturePlaceholders = value);
         state.Restore(VARIANT_LABEL_STATE_KEY, value => this.variantLabel = value.Length > 0 ? value : null);
@@ -425,7 +426,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         // template is read on the thread of the renderer, maybe from a network drive. So each one is
         // read again only when what it was read from has changed:
         //
-        if (string.Equals(previousTemplatePath, this.templatePath, StringComparison.Ordinal))
+        if (string.Equals(previousTemplateId, this.templateId, StringComparison.Ordinal))
             this.FitChoicesToTemplate();
         else
             this.LoadTemplate();
@@ -679,6 +680,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         var plannedTemplatePath = this.template is null ? string.Empty : this.templatePath;
         var chosenTemplateSlideUses = this.ChosenTemplateSlideUses;
         var chosenLayouts = this.ChosenLayoutsOfTemplate;
+        var placeholders = catalog.PlaceholdersFor(chosenTemplateSlideUses, this.footerText);
         var imageAttachments = this.PicturesOfRequest();
 
         //
@@ -690,8 +692,10 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         var firstLibraryNumber = imageAttachments.Count + 1;
         var libraryPictures = new LibraryPictures(library.Pictures.Count, library.Pictures.Select((picture, index) => (Picture: picture, Number: firstLibraryNumber + index)).Where(entry => entry.Picture.IsIcon).Select(entry => entry.Number).ToHashSet());
         this.planningLibrary = library;
+        this.planningPlaceholders = placeholders;
         this.CreateChatThread();
         this.planningLibrary = PictureLibraryContent.NONE;
+        this.planningPlaceholders = [];
 
         //
         // One report for the whole request: reading twenty documents must produce one dialog
@@ -729,6 +733,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
              {PromptPictureList(imageAttachments, this.ProviderSettings.SupportsImageInput())}
              {pictureLibrary}
              {templateSlides}
+             {PromptPlaceholderList(placeholders)}
          """;
 
         //
@@ -744,7 +749,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         if (string.IsNullOrWhiteSpace(answer))
             return;
 
-        var (deck, issues) = this.CheckAnswer(answer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts);
+        var (deck, issues) = this.CheckAnswer(answer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts, placeholders);
         var neededRepairRound = deck is null || issues.Count > 0;
         if (neededRepairRound)
         {
@@ -756,7 +761,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             var repairTime = this.AddUserRequest(RepairPromptOf(issues), hideContentFromUser: true);
             this.planningStep = PlanningStep.REPAIRING;
             var repairedAnswer = await this.AddAIResponseAsync(repairTime, hideContentFromUser: true);
-            var (repairedDeck, repairedIssues) = string.IsNullOrWhiteSpace(repairedAnswer) ? new CheckedAnswer(null, issues) : this.CheckAnswer(repairedAnswer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts);
+            var (repairedDeck, repairedIssues) = string.IsNullOrWhiteSpace(repairedAnswer) ? new CheckedAnswer(null, issues) : this.CheckAnswer(repairedAnswer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts, placeholders);
             if (repairedDeck is not null)
             {
                 answer = repairedAnswer;

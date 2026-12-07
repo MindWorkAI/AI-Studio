@@ -66,4 +66,14 @@ public sealed class BatchProcessingFileResult
     /// answer is better informed than the next.
     /// </remarks>
     public string UsedTools { get; set; } = string.Empty;
+
+    /// <summary>
+    /// What the user should know about a file which was processed, e.g., that its result file did not fill the
+    /// template; empty for nothing.
+    /// </summary>
+    /// <remarks>
+    /// Apart from Message, which holds the name of the result file of a processed file: continuing a run reads it from
+    /// the log to keep that file.
+    /// </remarks>
+    public string Notice { get; set; } = string.Empty;
 }

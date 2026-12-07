@@ -316,6 +316,46 @@ public sealed class PresentationWriterTests
     }
 
     [Test]
+    public async Task ThePlaceholdersOfTheTemplateAndOfTheFooterShowTheirValuesOnEverySlide()
+    {
+        var templateOptions = new TestTemplateOptions(Slides:
+        [
+            new TestSlide(0, (TestPlaceholder.Title(), "{{title}}"), (new TestPlaceholder(P.PlaceholderValues.SubTitle, 1), "{{meeting.date}}"), (new TestPlaceholder(P.PlaceholderValues.Footer, 10), "Old footer")),
+        ])
+        {
+            MasterTextBoxes = [new TestTextBox(new SlotBounds(9_000_000, 100_000, 3_000_000, 300_000), "{{classification}}")],
+        };
+
+        var deck = new SlideDeckSpec("Weekly", [Keep(1), new SlideSpec("L2", false, "Why Mars", string.Empty, [Text(new SlideParagraph("Close to Earth", 0))], [], [], null)]);
+        var options = OPTIONS with
+        {
+            FooterText = "{{project.name}} · {{date}}",
+            PlaceholderValues = new Dictionary<string, string>
+            {
+                ["title"] = "Weekly ä ß € é ø ş ł ж 日本 한",
+                ["project.name"] = "Mars",
+                ["date"] = "December 3, 2026",
+                ["classification"] = "Internal",
+            },
+        };
+
+        var written = await WriteAsync(deck, options, templateOptions);
+        using var document = PresentationDocument.Open(written.File, false);
+        var slides = SlidesOf(document);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(slides.Select(TitleOf), Is.EqualTo(new[] { "Weekly ä ß € é ø ş ł ж 日本 한", "Why Mars" }), "A kept slide of the template shows the values.");
+            Assert.That(FootersOf(slides[0]), Is.EqualTo(new[] { "Mars · December 3, 2026" }));
+            Assert.That(FootersOf(slides[1]), Is.EqualTo(new[] { "Mars · December 3, 2026" }));
+            Assert.That(document.PresentationPart!.SlideMasterParts.Single().SlideMaster!.InnerText, Does.Contain("Internal").And.Not.Contain("{{"), "The slide master shows the values on every slide.");
+            Assert.That(PlaceholderShapeOf(slides[0], "subTitle", 1).TextBody!.InnerText, Is.Empty, "A placeholder without a value goes.");
+            Assert.That(written.Result.UnfilledPlaceholders, Is.EqualTo(new[] { "meeting.date" }));
+        }
+    }
+
+    [Test]
     public async Task AKeptSlideIsLinkedToTheIndicesOfItsNewVariant()
     {
         using var templateFile = TestTemplate.Create(

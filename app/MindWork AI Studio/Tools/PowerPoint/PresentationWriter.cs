@@ -47,8 +47,10 @@ internal static partial class PresentationWriter
     /// <param name="deck">The slide deck, already checked against the template.</param>
     /// <param name="options">What the user chose for the presentation as a whole.</param>
     /// <param name="pictures">The pictures the deck refers to, as far as they could be loaded.</param>
-    public static void Write(Stream presentationFile, PresentationTemplate template, SlideDeckSpec deck, PresentationWriteOptions options, StagedPictures pictures)
+    /// <returns>The names of the placeholders of AI Studio which the slides would show but which got no value, so they went, see PresentationPlaceholderFilling.</returns>
+    public static IReadOnlyList<string> Write(Stream presentationFile, PresentationTemplate template, SlideDeckSpec deck, PresentationWriteOptions options, StagedPictures pictures)
     {
+        var unfilled = new List<string>();
         using (var document = PresentationDocument.Open(presentationFile, true))
         {
             // A template (.potx) becomes a presentation; everything else about it stays:
@@ -57,6 +59,9 @@ internal static partial class PresentationWriter
 
             var presentationPart = document.PresentationPart ?? throw new InvalidDataException("The file contains no presentation.");
             var presentation = presentationPart.Presentation ?? throw new InvalidDataException("The file contains no presentation.");
+
+            // The footer may name placeholders as well, e.g., the name of the project, which every slide then shows:
+            options = options with { FooterText = PresentationPlaceholderFilling.FillText(options.FooterText, options.PlaceholderValues, unfilled) };
 
             var slides = deck.Slides;
             var keptSlideParts = RemoveSlides(presentationPart, presentation, TemplateSlidePartUrisOf(template, slides));
@@ -104,7 +109,10 @@ internal static partial class PresentationWriter
             }
 
             WriteSections(presentation, template, deck.Title, slides, slideIds);
+            PresentationPlaceholderFilling.Fill(presentationPart, keptSlideParts.Values, options.PlaceholderValues, unfilled);
         }
+
+        return unfilled;
     }
 
     private static SlideLayoutPart LayoutPartOf(Dictionary<Uri, SlideLayoutPart> layoutParts, TemplateLayout layout) => layoutParts.TryGetValue(layout.PartUri, out var layoutPart)

@@ -44,6 +44,17 @@ public sealed partial class RustService : BackgroundService
     private readonly HttpClient extractionHttp;
 
     /// <summary>
+    /// A dedicated client for installing an update.
+    /// </summary>
+    /// <remarks>
+    /// The runtime downloads the update while this request waits, which takes several minutes over a
+    /// slow network or through a proxy which scans the download first. When a client gives up on the
+    /// request, the runtime drops the download along with it, so this client has no timeout of its
+    /// own. The runtime bounds the download itself.
+    /// </remarks>
+    private readonly HttpClient updateInstallationHttp;
+
+    /// <summary>
     /// A dedicated client for checking whether the runtime is alive.
     /// </summary>
     /// <remarks>
@@ -113,9 +124,10 @@ public sealed partial class RustService : BackgroundService
         this.certificateFingerprint = certificateFingerprint;
 
         // The default timeout of HttpClient, kept explicit so the difference to the
-        // extraction client below is visible:
+        // clients without a timeout below is visible:
         this.http = CreateHttpClient(apiPort, certificateFingerprint, TimeSpan.FromSeconds(100));
         this.extractionHttp = CreateHttpClient(apiPort, certificateFingerprint, Timeout.InfiniteTimeSpan);
+        this.updateInstallationHttp = CreateHttpClient(apiPort, certificateFingerprint, Timeout.InfiniteTimeSpan);
         this.aliveHttp = CreateHttpClient(apiPort, certificateFingerprint, ALIVE_CHECK_TIMEOUT);
         this.logHttp = CreateHttpClient(apiPort, certificateFingerprint, LOG_TIMEOUT);
         this.logForwarder = new(this.logHttp, RustLogForwarder.PAUSE_AFTER_FAILURE);
@@ -135,6 +147,7 @@ public sealed partial class RustService : BackgroundService
         this.certificateFingerprint = string.Empty;
         this.http = new HttpClient(runtime, disposeHandler: false) { BaseAddress = new Uri("https://127.0.0.1"), Timeout = TimeSpan.FromSeconds(100) };
         this.extractionHttp = new HttpClient(runtime, disposeHandler: false) { BaseAddress = new Uri("https://127.0.0.1"), Timeout = Timeout.InfiniteTimeSpan };
+        this.updateInstallationHttp = new HttpClient(runtime, disposeHandler: false) { BaseAddress = new Uri("https://127.0.0.1"), Timeout = Timeout.InfiniteTimeSpan };
         this.aliveHttp = new HttpClient(runtime, disposeHandler: false) { BaseAddress = new Uri("https://127.0.0.1"), Timeout = ALIVE_CHECK_TIMEOUT };
         this.logHttp = new HttpClient(runtime, disposeHandler: false) { BaseAddress = new Uri("https://127.0.0.1"), Timeout = LOG_TIMEOUT };
         this.logForwarder = new(this.logHttp, RustLogForwarder.PAUSE_AFTER_FAILURE);
@@ -200,6 +213,7 @@ public sealed partial class RustService : BackgroundService
 
         this.http.Dispose();
         this.extractionHttp.Dispose();
+        this.updateInstallationHttp.Dispose();
         this.aliveHttp.Dispose();
         this.userLanguageLock.Dispose();
         this.userNameLock.Dispose();

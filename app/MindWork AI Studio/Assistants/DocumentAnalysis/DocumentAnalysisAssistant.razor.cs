@@ -34,6 +34,11 @@ public partial class DocumentAnalysisAssistant : AssistantBaseCore<NoSettingsPan
     /// </remarks>
     protected override IReadOnlySet<string> AssistantManagedToolIds => this.policyAllowedToolIds;
 
+    /// <summary>
+    /// The policy decides the minimum confidence of the providers, as it does in the selection of the provider.
+    /// </summary>
+    protected override ConfidenceLevel MinimumConfidenceOfProviders => this.GetPolicyMinimumConfidenceLevel();
+
     protected override string Title => T("Document Analysis Assistant");
 
     /// <summary>
