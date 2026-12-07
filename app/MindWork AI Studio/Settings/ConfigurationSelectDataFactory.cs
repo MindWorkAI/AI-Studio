@@ -6,9 +6,10 @@ using AIStudio.Assistants.SlideBuilder;
 using AIStudio.Assistants.TextSummarizer;
 using AIStudio.Assistants.EMail;
 using AIStudio.Provider;
-using AIStudio.Agents.AssistantAudit;
+using AIStudio.AIOperations.PluginAudit;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Rust;
 
 using WritingStylesRewrite = AIStudio.Assistants.RewriteImprove.WritingStyles;
 using WritingStylesEMail = AIStudio.Assistants.EMail.WritingStyles;
@@ -21,13 +22,21 @@ namespace AIStudio.Settings;
 public static class ConfigurationSelectDataFactory
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ConfigurationSelectDataFactory).Namespace, nameof(ConfigurationSelectDataFactory));
+
+    private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(ConfigurationSelectDataFactory).Namespace, nameof(ConfigurationSelectDataFactory));
     
     public static IEnumerable<ConfigurationSelectData<LangBehavior>> GetLangBehaviorData()
     {
         foreach (var behavior in Enum.GetValues<LangBehavior>())
-            yield return new(behavior.Name(), behavior);
+            yield return new(behavior.Name, behavior);
     }
     
+    public static IEnumerable<ConfigurationSelectData<AssistantStartMode>> GetAssistantStartModeData()
+    {
+        foreach (var startMode in Enum.GetValues<AssistantStartMode>())
+            yield return new(startMode.Name, startMode);
+    }
+
     public static IEnumerable<ConfigurationSelectData<Guid>> GetLanguagesData()
     {
         foreach (var runningPlugin in PluginFactory.RunningPlugins)
@@ -37,6 +46,18 @@ public static class ConfigurationSelectDataFactory
         }
     }
     
+    public static IEnumerable<ConfigurationSelectData<AssistantOfferBehavior>> GetAssistantOfferBehaviorData()
+    {
+        yield return new(TB("""Keep offering me the assistants, e.g., in the "Send to ..." menu"""), AssistantOfferBehavior.KEEP_OFFERING);
+        yield return new(TB("""Treat the assistants as if they did not exist, e.g., not in the "Send to ..." menu"""), AssistantOfferBehavior.TREAT_AS_ABSENT);
+    }
+
+    public static IEnumerable<ConfigurationSelectData<AssistantInputsWhenLeaving>> GetAssistantInputsWhenLeavingData()
+    {
+        yield return new(TB("Keep my inputs and the last result until I reset the assistant or quit AI Studio"), AssistantInputsWhenLeaving.KEEP_INPUTS);
+        yield return new(TB("Reset the assistant, so that it starts anew next time"), AssistantInputsWhenLeaving.DISCARD_INPUTS);
+    }
+
     public static IEnumerable<ConfigurationSelectData<LoadingChatProviderBehavior>> GetLoadingChatProviderBehavior()
     {
         yield return new(TB("When possible, use the LLM provider which was used for each chat in the first place"), LoadingChatProviderBehavior.USE_CHAT_PROVIDER_IF_AVAILABLE);
@@ -44,6 +65,21 @@ public static class ConfigurationSelectDataFactory
         yield return new(TB("Always use the default chat provider when loading chats"), LoadingChatProviderBehavior.ALWAYS_USE_DEFAULT_CHAT_PROVIDER);
     }
     
+    public static IEnumerable<ConfigurationSelectData<ContextWindowFullBehavior>> GetContextWindowFullBehaviorData()
+    {
+        yield return new(TB("Ask me what to do"), ContextWindowFullBehavior.ASK);
+        yield return new(TB("Compress automatically and continue in a new chat"), ContextWindowFullBehavior.COMPRESS_INTO_NEW_CHAT);
+        yield return new(TB("Compress automatically and replace the earlier messages"), ContextWindowFullBehavior.COMPRESS_AND_REPLACE);
+        yield return new(TB("Send the message without asking"), ContextWindowFullBehavior.SEND_WITHOUT_ASKING);
+    }
+
+    public static IEnumerable<ConfigurationSelectData<UnfilledFieldsBehavior>> GetUnfilledFieldsData()
+    {
+        yield return new(TB("Mark the sample text in yellow"), UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE);
+        yield return new(TB("Keep the sample text"), UnfilledFieldsBehavior.KEEP_SAMPLE);
+        yield return new(TB("Leave the field empty"), UnfilledFieldsBehavior.CLEAR);
+    }
+
     public static IEnumerable<ConfigurationSelectData<AddChatProviderBehavior>> GetAddChatProviderBehavior()
     {
         yield return new(TB("Use the latest LLM provider, which was used before; use the default chat provider initially"), AddChatProviderBehavior.ADDED_CHATS_USE_LATEST_PROVIDER);
@@ -52,7 +88,7 @@ public static class ConfigurationSelectDataFactory
     
     public static IEnumerable<ConfigurationSelectData<SendBehavior>> GetSendBehaviorData()
     {
-        yield return new(TB("No key is sending the input"), SendBehavior.NO_KEY_IS_SENDING);
+        yield return new(TA("No key is sending the input"), SendBehavior.NO_KEY_IS_SENDING);
         yield return new(TB("Modifier key + enter is sending the input"), SendBehavior.MODIFER_ENTER_IS_SENDING);
         yield return new(TB("Enter is sending the input"), SendBehavior.ENTER_IS_SENDING);
     }
@@ -69,7 +105,7 @@ public static class ConfigurationSelectDataFactory
     public static IEnumerable<ConfigurationSelectData<UpdateInterval>> GetManagedUpdateIntervalData(UpdateInterval currentValue)
     {
         if (currentValue is UpdateInterval.DISABLE_UPDATES)
-            yield return new(TB("Updates disabled by your organization"), UpdateInterval.DISABLE_UPDATES);
+            yield return new(TA("Updates disabled by your organization"), UpdateInterval.DISABLE_UPDATES);
 
         foreach (var option in GetUpdateIntervalData())
             yield return option;
@@ -124,16 +160,22 @@ public static class ConfigurationSelectDataFactory
     
     public static IEnumerable<ConfigurationSelectData<PreviewFeatures>> GetPreviewFeaturesData(SettingsManager settingsManager)
     {
-        foreach (var source in settingsManager.ConfigurationData.App.PreviewVisibility.GetPreviewFeatures().Where(x => !x.IsReleased()))
-            yield return new(source.GetPreviewDescription(), source);
+        foreach (var source in settingsManager.ConfigurationData.App.PreviewVisibility.GetPreviewFeatures().Where(x => !x.IsReleased))
+            yield return new(source.PreviewDescription, source);
     }
     
     public static IEnumerable<ConfigurationSelectData<SendToChatDataSourceBehavior>> GetSendToChatDataSourceBehaviorData()
     {
         foreach (var behavior in Enum.GetValues<SendToChatDataSourceBehavior>())
-            yield return new(behavior.Description(), behavior);
+            yield return new(behavior.Description, behavior);
     }
     
+    public static IEnumerable<ConfigurationSelectData<ChatPageReturnBehavior>> GetChatPageReturnBehaviorData()
+    {
+        foreach (var behavior in Enum.GetValues<ChatPageReturnBehavior>())
+            yield return new(behavior.Description, behavior);
+    }
+
     public static IEnumerable<ConfigurationSelectData<NavBehavior>> GetNavBehaviorData()
     {
         yield return new(TB("Navigation expands on mouse hover"), NavBehavior.EXPAND_ON_HOVER);
@@ -153,16 +195,29 @@ public static class ConfigurationSelectDataFactory
         yield return new(TB("Settings"), StartPage.SETTINGS);
     }
 
+    /// <summary>
+    /// The interface sizes a screen offers.
+    /// </summary>
+    /// <param name="offerAppDefault">Whether to offer the app default, which only differs from the system scaling on the screen of a laptop.</param>
+    public static IEnumerable<ConfigurationSelectData<InterfaceSize>> GetInterfaceSizeData(bool offerAppDefault)
+    {
+        yield return new(TB("System scaling"), InterfaceSize.SYSTEM_SCALING);
+        if (offerAppDefault)
+            yield return new(TB("App default"), InterfaceSize.APP_DEFAULT);
+
+        yield return new(TB("Custom"), InterfaceSize.CUSTOM);
+    }
+
     public static IEnumerable<ConfigurationSelectData<IconSources>> GetIconSourcesData()
     {
         foreach (var source in Enum.GetValues<IconSources>())
-            yield return new(source.Name(), source);
+            yield return new(source.Name, source);
     }
     
     public static IEnumerable<ConfigurationSelectData<CommonLanguages>> GetCommonLanguagesData()
     {
         foreach (var language in Enum.GetValues<CommonLanguages>())
-            yield return new(language.Name(), language);
+            yield return new(language.Name, language);
     }
     
     public static IEnumerable<ConfigurationSelectData<CommonLanguages>> GetCommonLanguagesTranslationData()
@@ -171,7 +226,7 @@ public static class ConfigurationSelectDataFactory
             if(language is CommonLanguages.AS_IS)
                 yield return new(TB("Not yet specified"), language);
             else
-                yield return new(language.Name(), language);
+                yield return new(language.Name, language);
     }
     
     public static IEnumerable<ConfigurationSelectData<CommonLanguages>> GetCommonLanguagesOptionalData()
@@ -180,73 +235,73 @@ public static class ConfigurationSelectDataFactory
             if(language is CommonLanguages.AS_IS)
                 yield return new(TB("Do not specify the language"), language);
             else
-                yield return new(language.Name(), language);
+                yield return new(language.Name, language);
     }
     
     public static IEnumerable<ConfigurationSelectData<CommonCodingLanguages>> GetCommonCodingLanguagesData()
     {
         foreach (var language in Enum.GetValues<CommonCodingLanguages>())
-            yield return new(language.Name(), language);
+            yield return new(language.Name, language);
     }
     
     public static IEnumerable<ConfigurationSelectData<Complexity>> GetComplexityData()
     {
         foreach (var complexity in Enum.GetValues<Complexity>())
-            yield return new(complexity.Name(), complexity);
+            yield return new(complexity.Name, complexity);
     }
     
     public static IEnumerable<ConfigurationSelectData<NumberParticipants>> GetNumberParticipantsData()
     {
         foreach (var number in Enum.GetValues<NumberParticipants>())
-            yield return new(number.Name(), number);
+            yield return new(number.Name, number);
     }
     
     public static IEnumerable<ConfigurationSelectData<WritingStylesRewrite>> GetWritingStyles4RewriteData()
     {
         foreach (var style in Enum.GetValues<WritingStylesRewrite>())
-            yield return new(style.Name(), style);
+            yield return new(style.Name, style);
     }
     
     public static IEnumerable<ConfigurationSelectData<WritingStylesEMail>> GetWritingStyles4EMailData()
     {
         foreach (var style in Enum.GetValues<WritingStylesEMail>())
-            yield return new(style.Name(), style);
+            yield return new(style.Name, style);
     }
     
     public static IEnumerable<ConfigurationSelectData<SentenceStructure>> GetSentenceStructureData()
     {
         foreach (var voice in Enum.GetValues<SentenceStructure>())
-            yield return new(voice.Name(), voice);
+            yield return new(voice.Name, voice);
     }
 
     public static IEnumerable<ConfigurationSelectData<AudienceProfile>> GetSlideBuilderAudienceProfileData()
     {
         foreach (var profile in Enum.GetValues<AudienceProfile>())
-            yield return new(profile.Name(), profile);
+            yield return new(profile.Name, profile);
     }
 
     public static IEnumerable<ConfigurationSelectData<AudienceAgeGroup>> GetSlideBuilderAudienceAgeGroupData()
     {
         foreach (var ageGroup in Enum.GetValues<AudienceAgeGroup>())
-            yield return new(ageGroup.Name(), ageGroup);
+            yield return new(ageGroup.Name, ageGroup);
     }
 
     public static IEnumerable<ConfigurationSelectData<AudienceOrganizationalLevel>> GetSlideBuilderAudienceOrganizationalLevelData()
     {
         foreach (var level in Enum.GetValues<AudienceOrganizationalLevel>())
-            yield return new(level.Name(), level);
+            yield return new(level.Name, level);
     }
 
     public static IEnumerable<ConfigurationSelectData<AudienceExpertise>> GetSlideBuilderAudienceExpertiseData()
     {
         foreach (var expertise in Enum.GetValues<AudienceExpertise>())
-            yield return new(expertise.Name(), expertise);
+            yield return new(expertise.Name, expertise);
     }
 
     public static IEnumerable<ConfigurationSelectData<PresentationOccasion>> GetSlideBuilderOccasionData()
     {
         foreach (var occasion in Enum.GetValues<PresentationOccasion>())
-            yield return new(occasion.Name(), occasion);
+            yield return new(occasion.Name, occasion);
     }
 
     public static IEnumerable<ConfigurationSelectData<string>> GetProfilesData(IEnumerable<Profile> profiles)
@@ -275,11 +330,28 @@ public static class ConfigurationSelectDataFactory
         foreach (var chatTemplate in chatTemplates.GetAllChatTemplates())
             yield return new(chatTemplate.GetSafeName(), chatTemplate.Id);
     }
+
+    /// <summary>
+    /// Returns the document templates of a kind to choose from, by their IDs.
+    /// </summary>
+    /// <remarks>
+    /// The first entry chooses no template. An ID which names no document template of the kind, e.g., of a template
+    /// the user deleted, counts as no template: whoever reads the choice finds no template for it.
+    /// </remarks>
+    /// <param name="documentTemplates">The document templates, e.g., those of the settings.</param>
+    /// <param name="kind">The kind of template, one of the children of FileTypes.DOCUMENT_TEMPLATE.</param>
+    /// <returns>The entries, each with the ID of its template as its value; an empty ID for no template.</returns>
+    public static IEnumerable<ConfigurationSelectData<string>> GetDocumentTemplatesData(IEnumerable<DocumentTemplate> documentTemplates, FileTypeFilter kind)
+    {
+        yield return new(TB("No template"), string.Empty);
+        foreach (var documentTemplate in documentTemplates.Serving(kind))
+            yield return new(documentTemplate.Name, documentTemplate.Id);
+    }
     
     public static IEnumerable<ConfigurationSelectData<ConfidenceSchemes>> GetConfidenceSchemesData()
     {
         foreach (var scheme in Enum.GetValues<ConfidenceSchemes>())
-            yield return new(scheme.GetListDescription(), scheme);
+            yield return new(scheme.ListDescription, scheme);
     }
     
     public static IEnumerable<ConfigurationSelectData<ConfidenceLevel>> GetConfidenceLevelsData(SettingsManager settingsManager, bool restrictToGlobalMinimum = false)
@@ -303,10 +375,31 @@ public static class ConfigurationSelectDataFactory
                     continue;
                 
                 default:
-                    yield return new(level.GetName(), level);
+                    yield return new(level.Name, level);
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// Gets the minimum confidence levels the BeyondFacts Lab offers: none below its floor.
+    /// </summary>
+    /// <param name="settingsManager">The settings, whose enforced global minimum may lift the floor.</param>
+    public static IEnumerable<ConfigurationSelectData<ConfidenceLevel>> GetBeyondFactsLabConfidenceLevelsData(SettingsManager settingsManager)
+    {
+        var minimumLevel = DataBeyondFactsLab.MINIMUM_CONFIDENCE_FLOOR;
+        if (settingsManager.ConfigurationData.Confidence is { EnforceGlobalMinimumConfidence: true } && settingsManager.ConfigurationData.Confidence.GlobalMinimumConfidence > minimumLevel)
+            minimumLevel = settingsManager.ConfigurationData.Confidence.GlobalMinimumConfidence;
+
+        foreach (var level in Enum.GetValues<ConfidenceLevel>())
+            if (level >= minimumLevel)
+                yield return new(level.Name, level);
+    }
+
+    public static IEnumerable<ConfigurationSelectData<AddressForm>> GetAddressFormData()
+    {
+        foreach (var addressForm in Enum.GetValues<AddressForm>())
+            yield return new(addressForm.Name, addressForm);
     }
 
     public static IEnumerable<ConfigurationSelectData<ConfidenceLevel>> GetDataSourceConfidenceLevelsData()
@@ -316,7 +409,7 @@ public static class ConfigurationSelectDataFactory
             if (level is ConfidenceLevel.NONE)
                 continue;
 
-            yield return new(level.GetName(), level);
+            yield return new(level.Name, level);
         }
     }
 
@@ -324,10 +417,10 @@ public static class ConfigurationSelectDataFactory
     {
         foreach (var level in Enum.GetValues<ConfidenceLevel>())
         {
-            if (!level.IsAllowedMailboxConfidence())
+            if (!level.IsAllowedMailboxConfidence)
                 continue;
 
-            yield return new(level.GetName(), level);
+            yield return new(level.Name, level);
         }
     }
 
@@ -338,14 +431,14 @@ public static class ConfigurationSelectDataFactory
             if (transportSecurity is MailboxTransportSecurity.UNKNOWN)
                 continue;
 
-            yield return new(transportSecurity.GetName(), transportSecurity);
+            yield return new(transportSecurity.Name, transportSecurity);
         }
     }
 
     public static IEnumerable<ConfigurationSelectData<MailboxMaxAge>> GetMailboxMaxAgeData()
     {
         foreach (var maxAge in Enum.GetValues<MailboxMaxAge>())
-            yield return new(maxAge.GetName(), maxAge);
+            yield return new(maxAge.Name, maxAge);
     }
 
     /// <summary>
@@ -356,23 +449,23 @@ public static class ConfigurationSelectDataFactory
     {
         foreach (var restriction in Enum.GetValues<OutboundDataRestriction>())
             if (restriction.StricterOf(minimumRestriction) == restriction)
-                yield return new(restriction.GetName(), restriction);
+                yield return new(restriction.Name, restriction);
     }
 
     public static IEnumerable<ConfigurationSelectData<Themes>> GetThemesData()
     {
         foreach (var theme in Enum.GetValues<Themes>())
-            yield return new(theme.GetName(), theme);
+            yield return new(theme.Name, theme);
     }
 
-    public static IEnumerable<ConfigurationSelectData<AssistantAuditLevel>> GetAssistantAuditLevelsData()
+    public static IEnumerable<ConfigurationSelectData<PluginAuditLevel>> GetAssistantAuditLevelsData()
     {
-        foreach (var level in Enum.GetValues<AssistantAuditLevel>())
+        foreach (var level in Enum.GetValues<PluginAuditLevel>())
         {
-            if (level == AssistantAuditLevel.UNKNOWN)
+            if (level == PluginAuditLevel.UNKNOWN)
                 continue;
 
-            yield return new(level.GetName(), level);
+            yield return new(level.Name, level);
         }
     }
 
@@ -380,7 +473,7 @@ public static class ConfigurationSelectDataFactory
     {
         foreach (var bitrate in Enum.GetValues<TranscriptionOpusBitrate>())
         {
-            yield return new(bitrate.GetName(), bitrate);
+            yield return new(bitrate.Name, bitrate);
         }
     }
 

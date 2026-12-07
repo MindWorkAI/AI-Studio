@@ -23,7 +23,13 @@ public sealed class DataApp(Expression<Func<Data, DataApp>>? configSelection = n
     /// The language plugin ID to use.
     /// </summary>
     public Guid LanguagePluginId { get; set; } = Guid.Empty;
-    
+
+    /// <summary>
+    /// How the texts address the person in languages with a formal and an informal address, such as German; see
+    /// I18N.AddressForm.
+    /// </summary>
+    public AddressForm AddressForm { get; set; } = ManagedConfiguration.Register(configSelection, n => n.AddressForm, AddressForm.FORMAL);
+
     /// <summary>
     /// The preferred theme to use.
     /// </summary>
@@ -65,6 +71,49 @@ public sealed class DataApp(Expression<Func<Data, DataApp>>? configSelection = n
     /// Which page should be opened first when the app starts?
     /// </summary>
     public StartPage StartPage { get; set; } = ManagedConfiguration.Register(configSelection, n => n.StartPage, StartPage.HOME);
+
+    /// <summary>
+    /// How large AI Studio shows its interface on the screens the user chose a size for, the most
+    /// recently set first.
+    /// </summary>
+    /// <remarks>
+    /// Kept per screen, as the operating systems keep their scaling per monitor: a laptop calls for
+    /// another size than an external monitor, and the same scale looks different on screens of
+    /// different densities. A screen missing here gets InterfaceSize.APP_DEFAULT when it is the
+    /// screen of a laptop, and InterfaceSize.SYSTEM_SCALING otherwise. The
+    /// user's own, like the scaling of the operating system: no configuration plugin manages it.
+    /// </remarks>
+    public List<InterfaceScreenSize> InterfaceScreenSizes { get; set; } = [];
+
+    /// <summary>
+    /// How many screens keep their interface size. Setting the size of one more forgets the screen
+    /// whose size was set the longest time ago, which then gets its default size again.
+    /// </summary>
+    public const int MAX_REMEMBERED_INTERFACE_SCREENS = 20;
+
+    /// <summary>
+    /// What the user chose for the given screen, or null when they chose nothing for it.
+    /// </summary>
+    /// <param name="screenKey">The screen, as the runtime names it.</param>
+    public InterfaceScreenSize? GetInterfaceScreenSize(string screenKey) => this.InterfaceScreenSizes.FirstOrDefault(screen => screen.ScreenKey == screenKey);
+
+    /// <summary>
+    /// Remembers what the user chose for a screen, as the most recently set one.
+    /// </summary>
+    /// <remarks>
+    /// Keeps MAX_REMEMBERED_INTERFACE_SCREENS screens at most and forgets the ones beyond, those whose
+    /// size was set the longest time ago. Replaces the list instead of changing it, since the
+    /// InterfaceSizeService may read it at the same time.
+    /// </remarks>
+    /// <param name="screenSize">What the user chose for the screen.</param>
+    public void RememberInterfaceScreenSize(InterfaceScreenSize screenSize)
+    {
+        this.InterfaceScreenSizes = this.InterfaceScreenSizes
+            .Where(screen => screen.ScreenKey != screenSize.ScreenKey)
+            .Prepend(screenSize)
+            .Take(MAX_REMEMBERED_INTERFACE_SCREENS)
+            .ToList();
+    }
 
     /// <summary>
     /// Whether an alert dialog should be shown when prompt-injection content is blocked.
@@ -273,6 +322,11 @@ public sealed class DataApp(Expression<Func<Data, DataApp>>? configSelection = n
     public bool AllowUserToImportDocumentAnalysisPolicy { get; set; } = ManagedConfiguration.Register(configSelection, n => n.AllowUserToImportDocumentAnalysisPolicy, true);
 
     /// <summary>
+    /// Should the user be allowed to import document templates?
+    /// </summary>
+    public bool AllowUserToImportDocumentTemplate { get; set; } = ManagedConfiguration.Register(configSelection, n => n.AllowUserToImportDocumentTemplate, true);
+
+    /// <summary>
     /// May the user import a configuration of this type, which somebody else exported?
     /// </summary>
     /// <param name="type">The type of configuration object to import.</param>
@@ -286,6 +340,7 @@ public sealed class DataApp(Expression<Func<Data, DataApp>>? configSelection = n
         PluginConfigurationObjectType.CHAT_TEMPLATE => this.AllowUserToImportChatTemplate,
         PluginConfigurationObjectType.DATA_SOURCE => this.AllowUserToImportERIDataSource,
         PluginConfigurationObjectType.DOCUMENT_ANALYSIS_POLICY => this.AllowUserToImportDocumentAnalysisPolicy,
+        PluginConfigurationObjectType.DOCUMENT_TEMPLATE => this.AllowUserToImportDocumentTemplate,
 
         _ => false,
     };
@@ -355,10 +410,31 @@ public sealed class DataApp(Expression<Func<Data, DataApp>>? configSelection = n
     /// <summary>
     /// Settings for indexing local data sources.
     /// </summary>
-    public DataDataSourceIndexing DataSourceIndexing { get; init; } = new(x => x.App.DataSourceIndexing);
+    public DataDataSourceIndexing DataSourceIndexing { get; set; } = new(x => x.App.DataSourceIndexing);
 
     /// <summary>
     /// List of assistants that should be hidden from the UI.
     /// </summary>
     public HashSet<ConfigurableAssistant> HiddenAssistants { get; set; } = ManagedConfiguration.Register(configSelection, n => n.HiddenAssistants, []);
+
+    /// <summary>
+    /// The categories of assistants your organization disabled.
+    /// </summary>
+    /// <remarks>
+    /// Only a configuration plugin fills this. Unlike HiddenAssistants, it covers assistant plugins as
+    /// well, e.g., entertainment plugins on the devices of an organization. Ask AssistantCategoryRules
+    /// instead of reading it: CORE counts as COMMON there, CUSTOM stands for every custom category, a
+    /// plugin with several categories stays available while one of them is free, and a plugin your
+    /// organization deployed itself is never disabled by its categories.
+    /// </remarks>
+    public HashSet<PluginCategory> DisabledAssistantCategories { get; set; } = ManagedConfiguration.Register(configSelection, n => n.DisabledAssistantCategories, []);
+
+    /// <summary>
+    /// The custom categories of assistant plugins your organization disabled, by their names.
+    /// </summary>
+    /// <remarks>
+    /// Only a configuration plugin fills this. The names are compared without regard to case, like the
+    /// headings of the assistants page. See DisabledAssistantCategories.
+    /// </remarks>
+    public HashSet<string> DisabledCustomAssistantCategories { get; set; } = ManagedConfiguration.Register(configSelection, n => n.DisabledCustomAssistantCategories, []);
 }

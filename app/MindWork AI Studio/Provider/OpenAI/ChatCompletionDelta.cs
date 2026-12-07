@@ -9,8 +9,28 @@ namespace AIStudio.Provider.OpenAI;
 public sealed record ChatCompletionDelta
 {
     [JsonPropertyName("content")]
-    public JsonElement? RawContent { get; init; }
+    public JsonElement? RawContent { get; set; }
 
     [JsonIgnore]
     public string Content => ChatCompletionContent.GetText(this.RawContent) ?? string.Empty;
+
+    /// <summary>
+    /// The reasoning text some providers stream next to the answer.
+    /// </summary>
+    /// <remarks>
+    /// Read only to tell that the model is reasoning, see ContentStreamChunk.IsReasoning.
+    /// </remarks>
+    public string? ReasoningContent { get; set; }
+
+    /// <summary>
+    /// The reasoning text as other providers name it, such as Hetzner and OpenRouter.
+    /// </summary>
+    [JsonPropertyName("reasoning")]
+    public JsonElement? RawReasoning { get; set; }
+
+    /// <summary>
+    /// The reasoning text of this fragment, whichever of the two fields carried it.
+    /// </summary>
+    [JsonIgnore]
+    public string? ReasoningText => ChatCompletionReasoning.GetText(this.ReasoningContent, this.RawReasoning);
 }

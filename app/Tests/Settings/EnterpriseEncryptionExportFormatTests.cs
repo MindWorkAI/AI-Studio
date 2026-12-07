@@ -69,11 +69,11 @@ public sealed class EnterpriseEncryptionExportFormatTests
         var settingsManager = CreateSettingsManager();
         await settingsManager.LoadSettings();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(File.Exists(this.SettingsPath), Is.False, "A new installation has no settings file yet.");
             Assert.That(settingsManager.ConfigurationData.App.EnterpriseEncryptionExportFormat, Is.EqualTo(EnterpriseEncryptionFormat.V2));
-        });
+        }
     }
 
     [Test]
@@ -87,11 +87,11 @@ public sealed class EnterpriseEncryptionExportFormatTests
         await settingsManager.LoadSettings();
         await settingsManager.StoreSettings();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(settingsManager.ConfigurationData.App.EnterpriseEncryptionExportFormat, Is.EqualTo(EnterpriseEncryptionFormat.V1));
             Assert.That(this.ReadStoredFormat(), Is.EqualTo(nameof(EnterpriseEncryptionFormat.V1)), "Once stored, the settings hold the format, and the shim has nothing left to do.");
-        });
+        }
     }
 
     [Test]
@@ -103,6 +103,32 @@ public sealed class EnterpriseEncryptionExportFormatTests
         await settingsManager.LoadSettings();
 
         Assert.That(settingsManager.ConfigurationData.App.EnterpriseEncryptionExportFormat, Is.EqualTo(EnterpriseEncryptionFormat.V1));
+    }
+
+    [Test]
+    public async Task SettingsOfVersionV6FromBeforeTheChoiceKeepTheLegacyFormat()
+    {
+        await File.WriteAllTextAsync(this.SettingsPath, """{"Version": "V6"}""");
+
+        var settingsManager = CreateSettingsManager();
+        await settingsManager.LoadSettings();
+
+        Assert.That(settingsManager.ConfigurationData.App.EnterpriseEncryptionExportFormat, Is.EqualTo(EnterpriseEncryptionFormat.V1));
+    }
+
+    /// <summary>
+    /// Settings of version V6 were written by v26.10.1 and later as well, which store the format.
+    /// </summary>
+    [TestCase(EnterpriseEncryptionFormat.V1)]
+    [TestCase(EnterpriseEncryptionFormat.V2)]
+    public async Task AChosenFormatSurvivesTheMigrationOfVersionV6(EnterpriseEncryptionFormat format)
+    {
+        await File.WriteAllTextAsync(this.SettingsPath, $$$"""{"Version": "V6", "App": {"EnterpriseEncryptionExportFormat": "{{{format}}}"}}""");
+
+        var settingsManager = CreateSettingsManager();
+        await settingsManager.LoadSettings();
+
+        Assert.That(settingsManager.ConfigurationData.App.EnterpriseEncryptionExportFormat, Is.EqualTo(format));
     }
 
     [TestCase(EnterpriseEncryptionFormat.V1)]

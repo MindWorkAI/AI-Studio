@@ -19,7 +19,11 @@ once it is done: that is our signal to take over. The automated check waits unti
 
 ## How did you test it?
 
-<!-- For example: ran `dotnet run verify`, ran the app locally, and tried out … -->
+<!-- For example: ran `dotnet run -- verify`, ran the app locally, and tried out … -->
+
+## Wiki
+
+<!-- Does this change something users or IT departments notice, such as a new feature, a changed default, or a new setting for configuration plugins? Then describe what the wiki should say about it; the maintainers update the wiki when the release comes out. Otherwise, write "none". -->
 
 ## Required statements
 

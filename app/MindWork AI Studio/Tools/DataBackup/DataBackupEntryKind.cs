@@ -42,6 +42,16 @@ public enum DataBackupEntryKind
     VISUAL_BRIEFINGS,
 
     /// <summary>
+    /// The preparations of the BeyondFacts Lab.
+    /// </summary>
+    BEYOND_FACTS_LAB,
+
+    /// <summary>
+    /// The presets, the results, and the comparison series with their chats of the Model Comparison assistant.
+    /// </summary>
+    MODEL_COMPARISONS,
+
+    /// <summary>
     /// The SQLite index of the data sources: which files are embedded, and their text chunks.
     /// </summary>
     DATA_SOURCE_INDEX,
@@ -80,6 +90,11 @@ public enum DataBackupEntryKind
     /// Tools AI Studio downloaded, which depend on the OS, such as Pandoc.
     /// </summary>
     DOWNLOADED_TOOLS,
+
+    /// <summary>
+    /// What AI Studio keeps to save work it can do again, such as the analyses of document templates.
+    /// </summary>
+    CACHE,
 
     /// <summary>
     /// The keys with which the user interface protects its data. Only the Flatpak keeps them in the data

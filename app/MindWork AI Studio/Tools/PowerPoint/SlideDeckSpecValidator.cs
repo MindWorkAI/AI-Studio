@@ -1,3 +1,5 @@
+using AIStudio.Tools.TemplatePlaceholders;
+
 namespace AIStudio.Tools.PowerPoint;
 
 /// <summary>
@@ -42,8 +44,9 @@ internal static class SlideDeckSpecValidator
     /// <param name="chosenLayouts">The layouts the user chose for kinds of slides; null when the model decides every layout.</param>
     /// <param name="maxMainPointsPerSlide">How many main points a slide may have at most, all its texts together, or 0 when the model may choose.</param>
     /// <param name="libraryPictures">The pictures of a picture library the slides may use, numbered after the pictures for the slides; null for no library.</param>
+    /// <param name="placeholders">The placeholders of AI Studio whose values the model was asked for, see PresentationTemplate.PlaceholdersFor; null for none.</param>
     /// <returns>The issues, written for the model; empty when the deck fits.</returns>
-    public static IReadOnlyList<string> Validate(SlideDeckSpec spec, PresentationTemplate template, int pictureCount, int expectedSlideCount, IReadOnlyList<TemplateSlideUse>? templateSlideUses = null, ChosenLayouts? chosenLayouts = null, int maxMainPointsPerSlide = 0, LibraryPictures? libraryPictures = null)
+    public static IReadOnlyList<string> Validate(SlideDeckSpec spec, PresentationTemplate template, int pictureCount, int expectedSlideCount, IReadOnlyList<TemplateSlideUse>? templateSlideUses = null, ChosenLayouts? chosenLayouts = null, int maxMainPointsPerSlide = 0, LibraryPictures? libraryPictures = null, IReadOnlyList<TemplatePlaceholder>? placeholders = null)
     {
         var uses = templateSlideUses ?? [];
         var chosen = chosenLayouts ?? ChosenLayouts.NONE;
@@ -71,6 +74,7 @@ internal static class SlideDeckSpecValidator
         ValidateAddedSlides(spec, template, chosen, issues);
         ValidateRequiredPictures(spec, template, pictureCount, issues);
         ValidateLibraryPictures(spec, template, pictureCount, library, issues);
+        PresentationPlaceholderValues.Validate(spec.Placeholders, placeholders ?? [], issues);
         return issues;
     }
 
@@ -159,7 +163,7 @@ internal static class SlideDeckSpecValidator
         {
             var familyId = chosen.Families[purpose].Id;
             if (!newSlideFamilyIds.Contains(familyId))
-                issues.Add($"The presentation has no slide on layout {familyId} for {purpose.PromptDescription()}. Add one {purpose.PromptPlacement()}.");
+                issues.Add($"The presentation has no slide on layout {familyId} for {purpose.PromptDescription}. Add one {purpose.PromptPlacement}.");
         }
 
         if (chosen.For(LayoutPurpose.IMPRINT) is { } imprintFamily && newSlideFamilyIds.Contains(imprintFamily.Id) && newSlideFamilyIds[^1] != imprintFamily.Id)
@@ -431,12 +435,12 @@ internal static class SlideDeckSpecValidator
         var slot = SlotOf(slots, role, 1);
         if (slot is null)
         {
-            issues.Add($"Slide {number} has a {role.CatalogName()}, but layout {layoutId} has none. Choose a layout with a {role.CatalogName()}, or leave it empty.");
+            issues.Add($"Slide {number} has a {role.CatalogName}, but layout {layoutId} has none. Choose a layout with a {role.CatalogName}, or leave it empty.");
             return;
         }
 
         if (slot.Capacity is { } capacity)
-            ValidateCapacity([new SlideParagraph(text, 0)], capacity, $"Slide {number}: the {role.CatalogName()}", issues);
+            ValidateCapacity([new SlideParagraph(text, 0)], capacity, $"Slide {number}: the {role.CatalogName}", issues);
     }
 
     /// <summary>
@@ -450,7 +454,7 @@ internal static class SlideDeckSpecValidator
             return true;
 
         issues.Add(slotCount == 0
-            ? $"Slide {number} has {count} {PluralOf(role, count)}, but layout {layoutId} has no {role.CatalogName()}. Choose a layout which has one."
+            ? $"Slide {number} has {count} {PluralOf(role, count)}, but layout {layoutId} has no {role.CatalogName}. Choose a layout which has one."
             : $"Slide {number} has {count} {PluralOf(role, count)}, but layout {layoutId} has only {slotCount}. Merge them, or choose a layout with more.");
 
         return false;
@@ -517,5 +521,5 @@ internal static class SlideDeckSpecValidator
         return Math.Max(1, (int)Math.Ceiling(paragraph.Text.Length / (double)width));
     }
 
-    private static string PluralOf(PlaceholderRole role, int count) => count == 1 ? role.CatalogName() : $"{role.CatalogName()}s";
+    private static string PluralOf(PlaceholderRole role, int count) => count == 1 ? role.CatalogName : $"{role.CatalogName}s";
 }

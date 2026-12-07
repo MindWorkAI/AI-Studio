@@ -56,6 +56,105 @@ window.scrollToBottom = function(element) {
     element.scrollIntoView({ behavior: 'smooth', block: 'end', inline: 'nearest' });
 }
 
+// Scrolls back to where a sticky header sits in the flow, so that the content below it starts right under the
+// header. The anchor is an empty element right before the header: once the page is scrolled past it, the anchor
+// lies above the top of its scrolling container, which then moves back by that distance. Otherwise, the content
+// below already starts right under the header, and nothing moves.
+//
+// It sets scrollTop itself: scrollIntoView did not move the page for this anchor without height, and the content
+// which renders right after a switch may stop a smooth scroll.
+window.scrollToStickyHeader = function(anchor) {
+    if (!anchor)
+        return;
+
+    const { container, containerTop } = scrollingContainerOf(anchor);
+    const distance = anchor.getBoundingClientRect().top - containerTop;
+    if (distance < 0)
+        container.scrollTop += distance;
+}
+
+// Scrolls an element to the top of its scrolling container, right below the sticky header which followStickyHeader
+// follows there, e.g., a message which a button far above the chat sent into it. Without such a header, the element
+// moves to the very top.
+//
+// Like scrollToStickyHeader, it sets scrollTop itself: the answer which renders right after the message may stop a
+// smooth scroll. The element may be an empty anchor right before the content to show.
+//
+// Content above may still change its height meanwhile, e.g., a window which closes with an animation, and push the
+// element out of place. Therefore, it aligns the element once more when the animations which end by themselves are
+// over, at the latest after two seconds, unless the page scrolled meanwhile, e.g., because the user did.
+window.scrollBelowStickyHeader = function(element) {
+    if (!element)
+        return;
+
+    const { container, containerTop } = scrollingContainerOf(element);
+    const align = () => {
+        const headerHeight = parseFloat(getComputedStyle(element).getPropertyValue('--sticky-header-height')) || 0;
+        container.scrollTop += element.getBoundingClientRect().top - containerTop - headerHeight;
+        return container.scrollTop;
+    };
+
+    const alignedScrollTop = align();
+    const endingAnimations = document.getAnimations().filter(animation => animation.effect?.getComputedTiming().endTime !== Infinity);
+    if (endingAnimations.length === 0)
+        return;
+
+    const timeout = new Promise(resolve => setTimeout(resolve, 2000));
+    Promise.race([Promise.allSettled(endingAnimations.map(animation => animation.finished)), timeout]).then(() => {
+        if (element.isConnected && container.scrollTop === alignedScrollTop)
+            align();
+    });
+}
+
+// Finds the nearest ancestor of an element which scrolls its content, or else the document, together with the top
+// edge of its content on the screen.
+function scrollingContainerOf(element) {
+    let container = element.parentElement;
+    while (container && !['auto', 'scroll'].includes(getComputedStyle(container).overflowY))
+        container = container.parentElement;
+
+    const containerTop = container ? container.getBoundingClientRect().top + container.clientTop : 0;
+    return { container: container ?? document.scrollingElement, containerTop };
+}
+
+// Lets content further down stick right below a sticky header, e.g., a column beside the content. The scrolling
+// container of the header gets two CSS variables: --sticky-header-height, the height of the header, and
+// --sticky-space-below-header, the height of the container which the header leaves free. Both follow every change
+// of size, e.g., when a narrower window wraps the header into more lines.
+//
+// A header which left the page stops being observed with the next change of size, so nothing needs to stop it.
+function updateStickyHeaderVariables(header) {
+    const container = header.parentElement;
+    if (!header.isConnected || !container)
+        return false;
+
+    // The exact height, since offsetHeight rounds to whole pixels: a header rounded down covers the topmost line of
+    // the content sticking below it, such as the border of a box.
+    const headerHeight = header.getBoundingClientRect().height;
+    container.style.setProperty('--sticky-header-height', `${headerHeight}px`);
+    container.style.setProperty('--sticky-space-below-header', `${container.clientHeight - headerHeight}px`);
+    return true;
+}
+
+const stickyHeaderObserver = new ResizeObserver(entries => {
+    for (const entry of entries) {
+        // The container carries its header along, since it changes size without the header:
+        const header = entry.target.stickyHeader ?? entry.target;
+        if (!updateStickyHeaderVariables(header))
+            stickyHeaderObserver.unobserve(entry.target);
+    }
+});
+
+window.followStickyHeader = function(header) {
+    const container = header?.parentElement;
+    if (!container)
+        return;
+
+    container.stickyHeader = header;
+    stickyHeaderObserver.observe(header);
+    stickyHeaderObserver.observe(container);
+}
+
 window.setDocumentLanguage = function (ietfTag) {
     document.documentElement.lang = ietfTag
 }
@@ -293,7 +392,7 @@ window.localShortcut = {
 }
 
 // What floats above the page without ever being a drop target. Two of these take part in hit testing as
-// MudBlazor 8.15 stands: an open .mud-popover -- a closed one already declines pointer events through
+// MudBlazor 9.14 stands: an open .mud-popover -- a closed one already declines pointer events through
 // .mud-popover:not(.mud-popover-open) -- and .mud-snackbar, which asks for them explicitly with
 // pointer-events: auto even though its container declines them, and snackbars appear constantly in this
 // app. Without this list, a drag would be answered by whatever happens to float on screen rather than by
@@ -306,12 +405,12 @@ const skippedDropOverlays = '.mud-popover, .mud-tooltip, .mud-snackbar, #mud-sna
 
 // The drop zones of the app, addressed by the cursor position of a native drag and drop event.
 //
-// The arbitration between overlapping zones is left to the browser, and it can be: MudBlazor 8.15 gives
+// The arbitration between overlapping zones is left to the browser, and it can be: MudBlazor 9.14 gives
 // neither .mud-dialog-container nor .mud-overlay a pointer-events: none. Both fill the viewport while a
 // dialog is open, so a point beside the dialog box hits the container, and nothing there is a drop zone. A
 //  drop, therefore, cannot reach through an open dialog into the page behind it -- the very thing the app
 // used to enforce by counting layers in C#. That single CSS property carries this whole design, so it
-// belongs on the checklist for every MudBlazor major version, starting with the move to 9.
+// belongs on the checklist for every MudBlazor major version.
 window.dropZones = {
 
     // Names the drop zone at the given viewport position, or null when there is none.
@@ -338,81 +437,4 @@ window.dropZones = {
     list: function () {
         return Array.from(document.querySelectorAll('[data-drop-zone-id]'), zone => zone.getAttribute('data-drop-zone-id'))
     }
-}
-
-// Keeps an open popover inside the window while its content grows or shrinks.
-//
-// MudBlazor 8.15 places an open popover when it opens, when the window is resized or scrolled, and when the
-// component of the popover renders again. It never measures the popover afterward, though. Content which
-// unfolds later, such as the unavailable tools of the tool selection or a panel of the data source selection,
-// lets the popover grow out of the window until something unrelated places it again. So we place an open
-// popover again whenever its size changes, at most once per frame, which keeps it at its anchor during the
-// whole animation. Placing a popover may change its size once, when MudBlazor limits its height to the
-// window, but placing it again at the same spot changes nothing, so this settles right away.
-//
-// This relies on window.mudpopoverHelper.placePopoverByNode, which is internal to MudBlazor. It exists in
-// 8.15 and 9.2; without it, this does nothing. Check it with every new MudBlazor version.
-const popoverResize = (function () {
-    const resizedPopovers = new Set()
-    let isPlacementPending = false
-
-    const placeResizedPopovers = function () {
-        isPlacementPending = false
-        for (const popover of resizedPopovers) {
-            if (popover.isConnected && popover.classList.contains('mud-popover-open'))
-                window.mudpopoverHelper?.placePopoverByNode?.(popover)
-        }
-
-        resizedPopovers.clear()
-    }
-
-    const resizeObserver = new ResizeObserver(function (entries) {
-        for (const entry of entries)
-            resizedPopovers.add(entry.target)
-
-        if (isPlacementPending)
-            return
-
-        isPlacementPending = true
-        requestAnimationFrame(placeResizedPopovers)
-    })
-
-    // MudBlazor renders the content of every popover as a direct child of the provider:
-    const observePopover = function (node) {
-        if (node instanceof Element && node.classList.contains('mud-popover'))
-            resizeObserver.observe(node)
-    }
-
-    const forgetPopover = function (node) {
-        if (node instanceof Element)
-            resizeObserver.unobserve(node)
-    }
-
-    const observeProvider = function () {
-        const provider = document.querySelector('.mud-popover-provider')
-        if (!provider)
-            return false
-
-        provider.childNodes.forEach(observePopover)
-        new MutationObserver(function (mutations) {
-            for (const mutation of mutations) {
-                mutation.addedNodes.forEach(observePopover)
-                mutation.removedNodes.forEach(forgetPopover)
-            }
-        }).observe(provider, { childList: true })
-
-        return true
-    }
-
-    return { observeProvider: observeProvider }
-})()
-
-// The provider appears only once Blazor has rendered the app, so we wait for it, and only for it:
-if (!popoverResize.observeProvider()) {
-    const providerObserver = new MutationObserver(function () {
-        if (popoverResize.observeProvider())
-            providerObserver.disconnect()
-    })
-
-    providerObserver.observe(document.body, { childList: true, subtree: true })
 }

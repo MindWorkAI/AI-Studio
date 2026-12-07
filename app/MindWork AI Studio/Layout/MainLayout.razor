@@ -17,7 +17,7 @@
                         <MudNavMenu>
                             @foreach (var navBarItem in this.navItems)
                             {
-                                <MudBadge Visible="@navBarItem.NeedsAttention" Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Overlap="@true" Origin="Origin.TopLeft" Class="d-block" BadgeClass="nav-attention-badge">
+                                <MudBadge Visible="@navBarItem.NeedsAttention" Icon="@AppIcons.TOOL_CALL_AWAITS_CONFIRMATION" Color="Color.Warning" Overlap="@true" Origin="Origin.TopLeft" Class="d-block" BadgeClass="nav-attention-badge">
                                     <MudNavLink Href="@navBarItem.Path" Match="@(navBarItem.MatchAll ? NavLinkMatch.All : NavLinkMatch.Prefix)" Icon="@navBarItem.Icon" Style="@navBarItem.SetColorStyle(this.SettingsManager)" Class="custom-icon-color">
                                         @navBarItem.Name
                                     </MudNavLink>
@@ -53,14 +53,14 @@
                             if (this.SettingsManager.ConfigurationData.App.NavigationBehavior is NavBehavior.NEVER_EXPAND_USE_TOOLTIPS)
                             {
                                 <MudTooltip Text="@navBarItem.Name" Placement="Placement.Right">
-                                    <MudBadge Visible="@navBarItem.NeedsAttention" Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Overlap="@true" Origin="Origin.TopLeft" Class="d-block" BadgeClass="nav-attention-badge">
+                                    <MudBadge Visible="@navBarItem.NeedsAttention" Icon="@AppIcons.TOOL_CALL_AWAITS_CONFIRMATION" Color="Color.Warning" Overlap="@true" Origin="Origin.TopLeft" Class="d-block" BadgeClass="nav-attention-badge">
                                         <MudNavLink Href="@navBarItem.Path" Match="@(navBarItem.MatchAll ? NavLinkMatch.All : NavLinkMatch.Prefix)" Icon="@navBarItem.Icon" Style="@navBarItem.SetColorStyle(this.SettingsManager)" Class="custom-icon-color"/>
                                     </MudBadge>
                                 </MudTooltip>
                             }
                             else
                             {
-                                <MudBadge Visible="@navBarItem.NeedsAttention" Icon="@Icons.Material.Filled.Warning" Color="Color.Warning" Overlap="@true" Origin="Origin.TopLeft" Class="d-block" BadgeClass="nav-attention-badge">
+                                <MudBadge Visible="@navBarItem.NeedsAttention" Icon="@AppIcons.TOOL_CALL_AWAITS_CONFIRMATION" Color="Color.Warning" Overlap="@true" Origin="Origin.TopLeft" Class="d-block" BadgeClass="nav-attention-badge">
                                     <MudNavLink Href="@navBarItem.Path" Match="@(navBarItem.MatchAll ? NavLinkMatch.All : NavLinkMatch.Prefix)" Icon="@navBarItem.Icon" Style="@navBarItem.SetColorStyle(this.SettingsManager)" Class="custom-icon-color"/>
                                 </MudBadge>
                             }
@@ -100,7 +100,7 @@
                 }
                 
                 <MudOverlay Visible="@this.performingUpdate" DarkBackground="@true" LockScroll="@true">
-                    <MudText Typo="Typo.h3">@T("Please wait for the update to complete...")</MudText>
+                    <MudText Typo="Typo.h3">@TA("Please wait for the update to complete...")</MudText>
                     <MudProgressLinear Color="Color.Primary" Indeterminate="@true" Size="Size.Large" Rounded="@true"/>
                 </MudOverlay>
             </MudContainer>
@@ -108,4 +108,16 @@
     </MudLayout>
 </MudPaper>
 
-<MudThemeProvider @ref="@this.themeProvider" Theme="@this.ColorTheme" IsDarkMode="@this.useDarkMode" ObserveSystemThemeChange="@this.FollowSystemTheme" />
+<MudMarkdownThemeProvider @ref="@this.themeProvider" Theme="@this.ColorTheme" IsDarkMode="@this.useDarkMode" ObserveSystemDarkModeChange="@this.FollowSystemTheme" />
+
+@if (this.useDarkMode)
+{
+    @*
+        Lucide draws its icons with thin strokes, and on a dark background they almost vanish in the red of errors,
+        such as the trash icons. In dark mode, these icons take the lighter red of the palette, as the heart of the
+        supporters does:
+    *@
+    <style>
+        .mud-error-text .lucide, .lucide.mud-error-text { color: var(--mud-palette-error-lighten) !important; }
+    </style>
+}

@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 
 using AIStudio.Assistants.BatchProcessing;
 using AIStudio.Provider;
+using AIStudio.Tools.Pauses;
 
 namespace AIStudio.Settings.DataModel;
 
@@ -12,8 +13,12 @@ namespace AIStudio.Settings.DataModel;
 public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessing>>? configSelection = null)
 {
     public const string DEFAULT_FILE_PATTERNS = "*.pdf;*.docx;*.pptx;*.xlsx;*.md;*.txt;*.jpg;*.jpeg;*.png;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.mp3;*.wav;*.wave;*.aac;*.flac;*.ogg;*.opus;*.m4a;*.m4b;*.wma;*.alac;*.aif;*.aiff;*.caf;*.mp4;*.m4v;*.avi;*.mkv;*.mov;*.wmv;*.flv;*.webm";
-    public const int MIN_DELAY_SECONDS = 6;
-    public const int MAX_DELAY_SECONDS = 300;
+
+    /// <summary>
+    /// The pauses between two files either bound may ask for: at least 6 seconds, at most 300 seconds.
+    /// </summary>
+    public static readonly PauseLimits PAUSE_LIMITS = new(6, 300);
+
     public const int DEFAULT_MIN_DELAY_SECONDS = 6;
     public const int DEFAULT_MAX_DELAY_SECONDS = 10;
     public const bool DEFAULT_INCLUDE_SUBDIRECTORIES = false;
@@ -56,7 +61,7 @@ public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessin
     /// The file format of the individual result files, one per processed document.
     /// </summary>
     /// <remarks>
-    /// Only formats which hold an entire answer, see FileExportFormatExtensions.ANSWER_FORMATS.
+    /// Only formats which hold an entire answer, see FileExportFormat.AnswerFormats.
     /// The tabular formats belong to the output mode TABLE_ONLY, which writes one table for the
     /// whole run instead of one file per document.
     /// </remarks>
@@ -70,7 +75,19 @@ public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessin
     /// any format, a table or code for example, and the result files would then end up without an
     /// extension.
     /// </remarks>
-    public static bool IsValidResultFileFormat(FileExportFormat format) => FileExportFormatExtensions.ANSWER_FORMATS.Contains(format);
+    public static bool IsValidResultFileFormat(FileExportFormat format) => FileExportFormat.AnswerFormats.Contains(format);
+
+    /// <summary>
+    /// The ID of the document template the individual result files are written into, e.g., of a Word template
+    /// (.docx, .dotx).
+    /// </summary>
+    /// <remarks>
+    /// Empty for no template, which lets Pandoc write the result files, and so is an ID which names no document
+    /// template of the format. It applies only while the result files are written in a format which takes
+    /// templates, see FileExportFormatExtensions.DocumentTemplateFilter, and, like the other defaults, only while
+    /// preselection is enabled. A configuration plugin names one of the document templates of the organization.
+    /// </remarks>
+    public string ResultDocumentTemplate { get; set; } = ManagedConfiguration.Register(configSelection, value => value.ResultDocumentTemplate, string.Empty);
 
     public string CsvFileName { get; set; } = ManagedConfiguration.Register(configSelection, value => value.CsvFileName, string.Empty);
 
@@ -82,7 +99,7 @@ public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessin
 
     public int MinimumDelaySeconds { get; set; } = ManagedConfiguration.Register(configSelection, value => value.MinimumDelaySeconds, DEFAULT_MIN_DELAY_SECONDS);
 
-    public int MaximumDelaySeconds { get; set; } = DEFAULT_MAX_DELAY_SECONDS;
+    public int MaximumDelaySeconds { get; set; } = ManagedConfiguration.Register(configSelection, value => value.MaximumDelaySeconds, DEFAULT_MAX_DELAY_SECONDS);
 
     public ConfidenceLevel MinimumProviderConfidence { get; set; } = ManagedConfiguration.Register(configSelection, value => value.MinimumProviderConfidence, ConfidenceLevel.NONE);
 

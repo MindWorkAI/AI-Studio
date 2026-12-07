@@ -24,9 +24,12 @@ namespace AIStudio.Tests.Tools.PluginSystem;
 /// tables are compared value by value. A parser which read a single string differently than Lua
 /// would hand the import something the configuration plugin of the same snippet never contains.<br/><br/>
 /// Nothing here asserts on the wording of an issue: I18N is process-wide state without a reset, so
-/// an Init somewhere else would decide whether these pass.
+/// an Init somewhere else would decide whether these pass.<br/><br/>
+/// All cases run under de-DE, which writes a decimal comma: an export which wrote a number with the
+/// region settings of the computer would fail the comparison with Lua here.
 /// </remarks>
 [TestFixture]
+[SetCulture("de-DE")]
 public sealed class ConfigurationSnippetParserTests
 {
     /// <summary>
@@ -55,6 +58,7 @@ public sealed class ConfigurationSnippetParserTests
         PluginConfigurationObjectType.CHAT_TEMPLATE,
         PluginConfigurationObjectType.DATA_SOURCE,
         PluginConfigurationObjectType.DOCUMENT_ANALYSIS_POLICY,
+        PluginConfigurationObjectType.DOCUMENT_TEMPLATE,
     ];
 
     [TestCaseSource(nameof(EXPORTABLE_TYPES))]
@@ -159,11 +163,11 @@ public sealed class ConfigurationSnippetParserTests
     private static void AssertRefused(string snippet, PluginConfigurationObjectType type = PluginConfigurationObjectType.PROFILE)
     {
         var accepted = ConfigurationSnippetParser.TryParse(snippet, type, out _, out var issue);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(accepted, Is.False);
             Assert.That(issue, Is.Not.Empty, "A refused snippet needs a reason the user can read.");
-        });
+        }
     }
 
     /// <summary>
@@ -248,6 +252,8 @@ public sealed class ConfigurationSnippetParserTests
             PreselectedProvider = Guid.NewGuid().ToString(),
             HidePolicyDefinition = true,
         }.ExportAsConfigurationSection(),
+
+        PluginConfigurationObjectType.DOCUMENT_TEMPLATE => new DocumentTemplate(1, Guid.NewGuid().ToString(), QUOTED_TEXT, WINDOWS_PATH).ExportAsConfigurationSection(),
 
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "This test knows no export for this type."),
     };

@@ -1,8 +1,7 @@
 using Build.Tools;
 
-// ReSharper disable ClassNeverInstantiated.Global
-// ReSharper disable UnusedType.Global
-// ReSharper disable UnusedMember.Global
+using SharedTools;
+
 namespace Build.Commands;
 
 /// <summary>
@@ -20,7 +19,16 @@ public sealed class VerifyCommand
     /// </summary>
     private const string SIDECAR_PREFIX = "mindworkAIStudioServer-";
 
-    [Command("verify", Description = "Run the quality gate: .NET tests, Rust tests, Clippy, and the model sources")]
+    /// <summary>
+    /// Defines the command "verify".
+    /// </summary>
+    public static Command CreateCommand()
+    {
+        var command = new Command("verify", "Run the quality gate: .NET tests, the trim smoke test, Rust tests, Clippy, and the model sources");
+        command.SetAction((_, _) => new VerifyCommand().Verify());
+        return command;
+    }
+
     public async Task<int> Verify()
     {
         if(!Environment.IsWorkingDirectoryValid())
@@ -32,6 +40,7 @@ public sealed class VerifyCommand
         var results = new List<(string What, int ExitCode)>
         {
             (".NET tests", await CommandRunner.RunAsync(Environment.GetTestsDirectory(), "dotnet", "test --nologo")),
+            ("Trim smoke test", await RunTrimSmokeTestAsync()),
         };
 
         var runtimeDirectory = Environment.GetRustRuntimeDirectory();
@@ -46,11 +55,11 @@ public sealed class VerifyCommand
             // Tauri's build script insists that everything the configuration lists is already
             // there and refuses to run otherwise, so nothing Rust compiles until a build has
             // produced those files once. Failing here would be a trap rather than a gate: the way
-            // to produce them is `dotnet run build`, and that command runs this gate first -- a
+            // to produce them is `dotnet run -- build`, and that command runs this gate first -- a
             // fresh clone would never get past it.
             //
             Console.WriteLine("- Skipping the Rust tests and Clippy: the .NET sidecar or the downloaded libraries are missing, and Tauri's build script needs both before anything Rust compiles.");
-            Console.WriteLine("   Run 'dotnet run build --skip-verify' once. From then on, this part of the gate runs with the rest.");
+            Console.WriteLine("   Run 'dotnet run -- build --skip-verify' once. From then on, this part of the gate runs with the rest.");
         }
 
         results.Add(("Model sources", new VerifyModelsCommand().VerifyModels()));
@@ -69,6 +78,46 @@ public sealed class VerifyCommand
 
         Console.WriteLine($"- {failed} of {results.Count} checks failed.");
         return 1;
+    }
+
+    /// <summary>
+    /// Publishes the trim smoke test for this machine, trimmed like the app, and runs it.
+    /// </summary>
+    /// <remarks>
+    /// Debug builds and the tests are not trimmed, so only a published build shows that the trimmer
+    /// removed code which System.Text.Json reaches by reflection. Then AI Studio can neither load nor
+    /// save, e.g., its chats, while everything looks fine during development. The same holds for
+    /// AngouriMath, which the Mathematics tools compute with. Being a release build, the smoke test also
+    /// reads the files which come with the app from the files embedded into it, as a release does, while
+    /// debug builds and the tests read them from the disk.
+    /// </remarks>
+    /// <returns>The exit code of the publishing, when that failed; otherwise the one of the smoke test.</returns>
+    private static async Task<int> RunTrimSmokeTestAsync()
+    {
+        var rid = Environment.GetCurrentRid();
+        if (rid is RID.NONE)
+        {
+            Console.WriteLine("- Error: The trim smoke test needs a platform AI Studio is built for.");
+            return 1;
+        }
+
+        var directory = Environment.GetTrimSmokeTestDirectory();
+        var publishDirectory = Path.Combine(directory, "bin", "verify");
+
+        //
+        // Publishing leaves the files of an earlier run in place, among them copies of assemblies which the trimmer
+        // now removes completely. The dependency manifest still lists such an assembly, so a leftover copy can be
+        // loaded in its place and hide exactly what the smoke test is there to find:
+        //
+        if (Directory.Exists(publishDirectory))
+            Directory.Delete(publishDirectory, recursive: true);
+
+        var publishExitCode = await CommandRunner.RunAsync(directory, "dotnet", $"publish --configuration release --runtime {rid.MicrosoftRid} --output \"{publishDirectory}\" --nologo");
+        if (publishExitCode is not 0)
+            return publishExitCode;
+
+        var program = Path.Combine(publishDirectory, OperatingSystem.IsWindows() ? "TrimSmokeTest.exe" : "TrimSmokeTest");
+        return await CommandRunner.RunAsync(directory, program, string.Empty);
     }
 
     /// <summary>

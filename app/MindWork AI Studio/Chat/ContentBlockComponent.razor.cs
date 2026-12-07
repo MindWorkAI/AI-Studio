@@ -1,5 +1,8 @@
 using AIStudio.Components;
 using AIStudio.Dialogs;
+using AIStudio.Settings;
+using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using Microsoft.AspNetCore.Components;
@@ -13,32 +16,11 @@ public partial class ContentBlockComponent : MSGComponentBase
 {
     private const string CHAT_MATH_SYNC_FUNCTION = "chatMath.syncContainer";
     private const string CHAT_MATH_DISPOSE_FUNCTION = "chatMath.disposeContainer";
-    private const string HTML_START_TAG = "<";
-    private const string HTML_END_TAG = "</";
-    private const string HTML_SELF_CLOSING_TAG = "/>";
-    private const string CODE_FENCE_MARKER_BACKTICK = "```";
-    private const string CODE_FENCE_MARKER_TILDE = "~~~";
-    private const string MATH_BLOCK_MARKER_DOLLAR = "$$";
-    private const string MATH_BLOCK_MARKER_BRACKET_OPEN = """\[""";
-    private const string MATH_BLOCK_MARKER_BRACKET_CLOSE = """\]""";
-    private const string HTML_CODE_FENCE_PREFIX = "```html";
 
     /// <summary>
     /// How many files of an answer the export menu lists one by one; beyond that, it groups them by kind.
     /// </summary>
     private const int MAX_FILES_WITHOUT_SUBMENUS = 5;
-
-    private static readonly string[] HTML_TAG_MARKERS =
-    [
-        "<!doctype",
-        "<html",
-        "<head",
-        "<body",
-        "<style",
-        "<script",
-        "<iframe",
-        "<svg",
-    ];
 
     /// <summary>
     /// The role of the chat content block.
@@ -160,6 +142,18 @@ public partial class ContentBlockComponent : MSGComponentBase
     [Parameter]
     public IReadOnlyList<Tools.Components> SendToDestinations { get; set; } = [];
 
+    /// <summary>
+    /// Tells where the content of this block comes from, so that an export into a Word template lets the AI task fill
+    /// the template, see DocumentExportSource.
+    /// </summary>
+    /// <remarks>
+    /// Asked at the time of the export, since the restrictions of a chat grow with it. Null for a block whose source
+    /// nobody knows: its export writes the content in place of the sample text of the template, without sending it
+    /// anywhere.
+    /// </remarks>
+    [Parameter]
+    public Func<DocumentExportSource>? ExportSourceFunc { get; set; }
+
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
 
@@ -177,6 +171,12 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Inject]
     private PandocAvailabilityService PandocAvailability { get; init; } = null!;
+
+    [Inject]
+    private DocumentTemplateFillingService DocumentTemplateFilling { get; init; } = null!;
+
+    [Inject]
+    private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
     private bool HideContent { get; set; }
     private bool hasRenderHash;
@@ -239,7 +239,15 @@ public partial class ContentBlockComponent : MSGComponentBase
     private bool GetsAIGeneratedContentDisclosure => this.Role is ChatRole.AI && this.AddsAIGeneratedContentDisclosure;
 
     /// <summary>
-    /// The files this block holds, tables and code blocks, so that the export menu can offer each of them.
+    /// Whether this block tells the user above the progress bar that the model is thinking.
+    /// </summary>
+    /// <remarks>
+    /// Not while a tool runs: the status of the tools tells what happens then.
+    /// </remarks>
+    private bool ShowsThinkingStatus => this.Content is ContentText { IsThinking: true, ToolRuntimeStatus.IsRunning: false };
+
+    /// <summary>
+    /// The files this block holds, tables, code blocks, and formulas, so that the export menu can offer each of them.
     /// </summary>
     /// <remarks>
     /// Cached the same way the Markdown render plan is: reading the files means parsing the whole
@@ -261,7 +269,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                 return this.cachedMessageFiles;
 
             this.cachedMessageFilesInput = markdown;
-            this.cachedMessageFiles = PlainFileExport.ExtractFiles(this.GetMarkdownRenderPlan(markdown).Source, this.csvSeparator);
+            this.cachedMessageFiles = PlainFileExport.ExtractFiles(this.GetMarkdownRenderPlan(markdown), this.csvSeparator);
             return this.cachedMessageFiles;
         }
     }
@@ -295,8 +303,8 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// </remarks>
     private string ExportLabel(MessageFile file)
     {
-        var isTable = file.Format.IsTabular();
-        var filesOfItsKind = this.MessageFiles.Where(entry => entry.Format.IsTabular() == isTable).ToList();
+        var isTable = file.Format.IsTabular;
+        var filesOfItsKind = this.MessageFiles.Where(entry => entry.Format.IsTabular == isTable).ToList();
         var extensionOrName = file.ToFileExtensionOrName();
         var typeName = file.ToName();
 
@@ -329,7 +337,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// for the entire answer out of sight. Each submenu keeps the order of the answer, so "Code
     /// block 3" is the third entry of its submenu as well.
     /// </remarks>
-    private IEnumerable<IGrouping<bool, MessageFile>> MessageFilesByKind => this.MessageFiles.GroupBy(file => file.Format.IsTabular()).OrderByDescending(isTable => isTable.Key);
+    private IEnumerable<IGrouping<bool, MessageFile>> MessageFilesByKind => this.MessageFiles.GroupBy(file => file.Format.IsTabular).OrderByDescending(isTable => isTable.Key);
 
     /// <summary>
     /// Names the submenu of one kind of files in the export menu, with the number of its files.
@@ -343,7 +351,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <summary>
     /// Returns the icon of the submenu of one kind of files in the export menu.
     /// </summary>
-    private static string ExportGroupIcon(IGrouping<bool, MessageFile> filesOfAKind) => filesOfAKind.Key ? FileExportFormat.CSV.ToIcon() : FileExportFormat.SOURCE_CODE.ToIcon();
+    private static string ExportGroupIcon(IGrouping<bool, MessageFile> filesOfAKind) => filesOfAKind.Key ? FileExportFormat.CSV.Icon : FileExportFormat.SOURCE_CODE.Icon;
 
     /// <summary>
     /// What the export offers, falling back to the chat wording when nobody named it.
@@ -470,6 +478,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.ToolInvocations.Count);
                 hash.Add(text.Presentation?.Kind);
                 hash.Add(text.Presentation?.GetDataHashCode() ?? 0);
+                hash.Add(text.IsThinking);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
 
@@ -554,15 +563,15 @@ public partial class ContentBlockComponent : MSGComponentBase
 
         if (declined.Count is 0)
             return calls.Any(call => call.Approval is ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT)
-                ? (Severity.Info, string.Format(this.T("You allowed the tool '{0}' for this chat."), toolName))
-                : (Severity.Info, string.Format(this.T("You allowed the tool '{0}' to run."), toolName));
+                ? (Severity.Info, string.Format(this.TA("You allowed the tool '{0}' for this chat."), toolName))
+                : (Severity.Info, string.Format(this.TA("You allowed the tool '{0}' to run."), toolName));
 
         if (ran is 0)
             return declined.All(call => call.Approval is ToolApprovalDecision.NONE)
-                ? (Severity.Error, string.Format(this.T("The tool '{0}' needs your confirmation, which cannot be given here, so it did not run. The answer may therefore be outdated or incomplete."), toolName))
-                : (Severity.Error, string.Format(this.T("You declined the tool '{0}', so it did not run. The answer may therefore be outdated or incomplete."), toolName));
+                ? (Severity.Error, string.Format(this.TA("The tool '{0}' needs your confirmation, which cannot be given here, so it did not run. The answer may therefore be outdated or incomplete."), toolName))
+                : (Severity.Error, string.Format(this.TA("You declined the tool '{0}', so it did not run. The answer may therefore be outdated or incomplete."), toolName));
 
-        return (Severity.Warning, string.Format(this.T("You allowed the tool '{0}' for some of its calls and declined the others. The answer may therefore be incomplete."), toolName));
+        return (Severity.Warning, string.Format(this.TA("You allowed the tool '{0}' for some of its calls and declined the others. The answer may therefore be incomplete."), toolName));
     }
 
     private IReadOnlyList<ToolInvocationTrace> GetToolInvocations() => this.Content is ContentText textContent
@@ -613,7 +622,7 @@ public partial class ContentBlockComponent : MSGComponentBase
             return this.cachedMarkdownRenderPlan;
 
         this.cachedMarkdownRenderPlanInput = text;
-        this.cachedMarkdownRenderPlan = BuildMarkdownRenderPlan(text);
+        this.cachedMarkdownRenderPlan = MarkdownRenderPlanner.Build(text);
         return this.cachedMarkdownRenderPlan;
     }
 
@@ -689,239 +698,14 @@ public partial class ContentBlockComponent : MSGComponentBase
             : $"{mathSegmentCount}:{hash.ToHashCode()}";
     }
 
-    private static MarkdownRenderPlan BuildMarkdownRenderPlan(string text)
-    {
-        var normalized = NormalizeMarkdownForRendering(text);
-        if (string.IsNullOrWhiteSpace(normalized))
-            return MarkdownRenderPlan.EMPTY;
-
-        var normalizedSpan = normalized.AsSpan();
-        var segments = new List<MarkdownRenderSegment>();
-        var activeCodeFenceMarker = '\0';
-        var activeMathBlockFenceType = MathBlockFenceType.NONE;
-        var markdownSegmentStart = 0;
-        var mathContentStart = 0;
-
-        for (var lineStart = 0; lineStart < normalizedSpan.Length;)
-        {
-            var lineEnd = lineStart;
-            while (lineEnd < normalizedSpan.Length && normalizedSpan[lineEnd] is not '\r' and not '\n')
-                lineEnd++;
-
-            var nextLineStart = lineEnd;
-            if (nextLineStart < normalizedSpan.Length)
-            {
-                if (normalizedSpan[nextLineStart] == '\r')
-                    nextLineStart++;
-
-                if (nextLineStart < normalizedSpan.Length && normalizedSpan[nextLineStart] == '\n')
-                    nextLineStart++;
-            }
-
-            var trimmedLine = TrimWhitespace(normalizedSpan[lineStart..lineEnd]);
-            if (activeMathBlockFenceType is MathBlockFenceType.NONE && TryUpdateCodeFenceState(trimmedLine, ref activeCodeFenceMarker))
-            {
-                lineStart = nextLineStart;
-                continue;
-            }
-
-            if (activeCodeFenceMarker != '\0')
-            {
-                lineStart = nextLineStart;
-                continue;
-            }
-
-            if (activeMathBlockFenceType is MathBlockFenceType.NONE)
-            {
-                if (trimmedLine.SequenceEqual(MATH_BLOCK_MARKER_DOLLAR.AsSpan()))
-                {
-                    AddMarkdownSegment(markdownSegmentStart, lineStart);
-                    mathContentStart = nextLineStart;
-                    activeMathBlockFenceType = MathBlockFenceType.DOLLAR;
-                    lineStart = nextLineStart;
-                    continue;
-                }
-
-                if (trimmedLine.SequenceEqual(MATH_BLOCK_MARKER_BRACKET_OPEN.AsSpan()))
-                {
-                    AddMarkdownSegment(markdownSegmentStart, lineStart);
-                    mathContentStart = nextLineStart;
-                    activeMathBlockFenceType = MathBlockFenceType.BRACKET;
-                }
-            }
-            else if (activeMathBlockFenceType is MathBlockFenceType.DOLLAR && trimmedLine.SequenceEqual(MATH_BLOCK_MARKER_DOLLAR.AsSpan()))
-            {
-                var (start, end) = TrimLineBreaks(normalizedSpan, mathContentStart, lineStart);
-                segments.Add(new(MarkdownRenderSegmentType.MATH_BLOCK, start, end - start));
-
-                markdownSegmentStart = nextLineStart;
-                activeMathBlockFenceType = MathBlockFenceType.NONE;
-            }
-            else if (activeMathBlockFenceType is MathBlockFenceType.BRACKET && trimmedLine.SequenceEqual(MATH_BLOCK_MARKER_BRACKET_CLOSE.AsSpan()))
-            {
-                var (start, end) = TrimLineBreaks(normalizedSpan, mathContentStart, lineStart);
-                segments.Add(new(MarkdownRenderSegmentType.MATH_BLOCK, start, end - start));
-
-                markdownSegmentStart = nextLineStart;
-                activeMathBlockFenceType = MathBlockFenceType.NONE;
-            }
-
-            lineStart = nextLineStart;
-        }
-
-        if (activeMathBlockFenceType is not MathBlockFenceType.NONE)
-            return new(normalized, [new(MarkdownRenderSegmentType.MARKDOWN, 0, normalized.Length)]);
-
-        AddMarkdownSegment(markdownSegmentStart, normalized.Length);
-        if (segments.Count == 0)
-            segments.Add(new(MarkdownRenderSegmentType.MARKDOWN, 0, normalized.Length));
-
-        return new(normalized, segments);
-
-        void AddMarkdownSegment(int start, int end)
-        {
-            if (end <= start)
-                return;
-
-            segments.Add(new(MarkdownRenderSegmentType.MARKDOWN, start, end - start));
-        }
-    }
-
-    private static string NormalizeMarkdownForRendering(string text)
-    {
-        var textWithoutThinkTags = text.RemoveThinkTags();
-        var trimmed = TrimWhitespace(textWithoutThinkTags.AsSpan());
-        if (trimmed.IsEmpty)
-            return string.Empty;
-
-        var cleaned = trimmed.Length == textWithoutThinkTags.Length
-            ? textWithoutThinkTags
-            : trimmed.ToString();
-
-        if (cleaned.Contains(CODE_FENCE_MARKER_BACKTICK, StringComparison.Ordinal))
-            return cleaned;
-
-        if (LooksLikeRawHtml(cleaned))
-            return $"{HTML_CODE_FENCE_PREFIX}{Environment.NewLine}{cleaned}{Environment.NewLine}{CODE_FENCE_MARKER_BACKTICK}";
-
-        return cleaned;
-    }
-
-    private static bool LooksLikeRawHtml(string text)
-    {
-        var content = text.AsSpan();
-        var start = 0;
-        while (start < content.Length && char.IsWhiteSpace(content[start]))
-            start++;
-
-        content = content[start..];
-        if (!content.StartsWith(HTML_START_TAG.AsSpan(), StringComparison.Ordinal))
-            return false;
-
-        foreach (var marker in HTML_TAG_MARKERS)
-            if (content.IndexOf(marker.AsSpan(), StringComparison.OrdinalIgnoreCase) >= 0)
-                return true;
-
-        return content.IndexOf(HTML_END_TAG.AsSpan(), StringComparison.Ordinal) >= 0
-               || content.IndexOf(HTML_SELF_CLOSING_TAG.AsSpan(), StringComparison.Ordinal) >= 0;
-    }
-
-    private static bool TryUpdateCodeFenceState(ReadOnlySpan<char> trimmedLine, ref char activeCodeFenceMarker)
-    {
-        var fenceMarker = '\0';
-        if (trimmedLine.StartsWith(CODE_FENCE_MARKER_BACKTICK.AsSpan(), StringComparison.Ordinal))
-            fenceMarker = '`';
-        else if (trimmedLine.StartsWith(CODE_FENCE_MARKER_TILDE.AsSpan(), StringComparison.Ordinal))
-            fenceMarker = '~';
-
-        if (fenceMarker == '\0')
-            return false;
-
-        activeCodeFenceMarker = activeCodeFenceMarker == '\0'
-            ? fenceMarker
-            : activeCodeFenceMarker == fenceMarker
-                ? '\0'
-                : activeCodeFenceMarker;
-
-        return true;
-    }
-
-    private static ReadOnlySpan<char> TrimWhitespace(ReadOnlySpan<char> text)
-    {
-        var start = 0;
-        var end = text.Length - 1;
-
-        while (start < text.Length && char.IsWhiteSpace(text[start]))
-            start++;
-
-        while (end >= start && char.IsWhiteSpace(text[end]))
-            end--;
-
-        return start > end ? ReadOnlySpan<char>.Empty : text[start..(end + 1)];
-    }
-
-    private static (int Start, int End) TrimLineBreaks(ReadOnlySpan<char> text, int start, int end)
-    {
-        while (start < end && text[start] is '\r' or '\n')
-            start++;
-
-        while (end > start && text[end - 1] is '\r' or '\n')
-            end--;
-
-        return (start, end);
-    }
-
-    private enum MarkdownRenderSegmentType
-    {
-        MARKDOWN,
-        MATH_BLOCK,
-    }
-
-    private enum MathBlockFenceType
-    {
-        NONE,
-        DOLLAR,
-        BRACKET,
-    }
-
-    private sealed record MarkdownRenderPlan(string Source, IReadOnlyList<MarkdownRenderSegment> Segments)
-    {
-        public static readonly MarkdownRenderPlan EMPTY = new(string.Empty, []);
-    }
-
-    private sealed class MarkdownRenderSegment(MarkdownRenderSegmentType type, int start, int length)
-    {
-        private string? cachedContent;
-
-        public MarkdownRenderSegmentType Type { get; } = type;
-
-        public int Start { get; } = start;
-
-        public int Length { get; } = length;
-
-        public int RenderKey { get; } = HashCode.Combine(type, start, length);
-
-        public string GetContent(string source)
-        {
-            if (this.cachedContent is not null)
-                return this.cachedContent;
-
-            this.cachedContent = this.Start == 0 && this.Length == source.Length
-                ? source
-                : source.Substring(this.Start, this.Length);
-
-            return this.cachedContent;
-        }
-    }
-    
     private async Task RemoveBlock()
     {
         if (this.RemoveBlockFunc is null || !this.BlockActionsEnabled())
             return;
         
-        var remove = await this.DialogService.ShowMessageBox(
+        var remove = await this.DialogService.ShowMessageBoxAsync(
             T("Remove Message"),
-            T("Do you really want to remove this message?"),
+            TA("Do you really want to remove this message?"),
             T("Yes, remove it"),
             T("No, keep it"));
         
@@ -940,7 +724,9 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <summary>
     /// Exports the entire message, ending with the notice that AI generated it when that is switched on.
     /// </summary>
-    private async Task ExportDocument(FileExportFormat format)
+    /// <param name="format">The format to write.</param>
+    /// <param name="documentTemplate">The template to export into; null to write the document without one.</param>
+    private async Task ExportDocument(FileExportFormat format, DocumentTemplate? documentTemplate = null)
     {
         try
         {
@@ -949,8 +735,13 @@ public partial class ContentBlockComponent : MSGComponentBase
             // here which would fall out of sync with the one in FileExportFormatExtensions.
             //
             var disclosureService = this.GetsAIGeneratedContentDisclosure ? this.DisclosureService : null;
-            if (format.UsesPandoc())
-                await PandocExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName);
+            if (format.UsesPandoc)
+            {
+                // Only what a model wrote passes the prompt injection filter:
+                var source = this.ExportSourceFunc?.Invoke() is { } host ? host with { IsWrittenByModel = this.Role is ChatRole.AI } : null;
+                var filling = DocumentExportFilling.Of(source, this.DocumentTemplateFilling, this.PromptInjectionGuard, this.SettingsManager);
+                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName, documentTemplate, filling);
+            }
             else if (this.Content.TryGetExportMarkdown(out var markdown))
                 await PlainFileExport.ToFile(this.RustService, this.EffectiveExportTitle, format, disclosureService?.AddDisclosureToMarkdown(markdown) ?? markdown, this.ExportFileName);
         }
@@ -989,7 +780,7 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     private async Task ReportUnknownExportFormat(ArgumentOutOfRangeException exception, FileExportFormat format)
     {
-        await this.MessageBus.SendError(new(Icons.Material.Filled.Error, string.Format(this.T("Failed to export this message, because the file format '{0}' is unknown."), format)));
+        await this.MessageBus.SendError(new(AppIcons.ERROR, string.Format(this.T("Failed to export this message, because the file format '{0}' is unknown."), format)));
         this.Logger.LogError(exception, "Failed to export the content, because no exporter writes the format {ExportFormat}.", format);
     }
     
@@ -1001,9 +792,9 @@ public partial class ContentBlockComponent : MSGComponentBase
         if(this.Role is not ChatRole.AI)
             return;
         
-        var regenerate = await this.DialogService.ShowMessageBox(
+        var regenerate = await this.DialogService.ShowMessageBoxAsync(
             T("Regenerate Message"),
-            T("Do you really want to regenerate this message?"),
+            TA("Do you really want to regenerate this message?"),
             T("Yes, regenerate it"),
             T("No, keep it"));
         
@@ -1016,9 +807,9 @@ public partial class ContentBlockComponent : MSGComponentBase
         if (this.RollbackFunc is null || this.Role is not ChatRole.AI || !this.BlockActionsEnabled())
             return;
 
-        var rollback = await this.DialogService.ShowMessageBox(
+        var rollback = await this.DialogService.ShowMessageBoxAsync(
             T("Roll Back Chat"),
-            T("Do you really want to roll back this chat to this AI response? All later messages and their attachments will be permanently removed."),
+            TA("Do you really want to roll back this chat to this AI response? All later messages and their attachments will be permanently removed."),
             T("Yes, roll back the chat"),
             T("No, keep it"));
 
@@ -1045,9 +836,9 @@ public partial class ContentBlockComponent : MSGComponentBase
         if(this.Role is not ChatRole.USER)
             return;
         
-        var edit = await this.DialogService.ShowMessageBox(
+        var edit = await this.DialogService.ShowMessageBoxAsync(
             T("Edit Message"),
-            T("Do you really want to edit this message? In order to edit this message, the AI response will be deleted."),
+            TA("Do you really want to edit this message? In order to edit this message, the AI response will be deleted."),
             T("Yes, remove the AI response and edit it"),
             T("No, keep it"));
         

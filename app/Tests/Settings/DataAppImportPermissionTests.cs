@@ -23,6 +23,7 @@ public sealed class DataAppImportPermissionTests
         PluginConfigurationObjectType.CHAT_TEMPLATE,
         PluginConfigurationObjectType.DATA_SOURCE,
         PluginConfigurationObjectType.DOCUMENT_ANALYSIS_POLICY,
+        PluginConfigurationObjectType.DOCUMENT_TEMPLATE,
     ];
 
     [TestCaseSource(nameof(IMPORTABLE_TYPES))]
@@ -37,11 +38,11 @@ public sealed class DataAppImportPermissionTests
         var app = new DataApp();
         SwitchOff(app, type);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             foreach (var other in IMPORTABLE_TYPES)
                 Assert.That(app.CanImportConfigurationSnippet(other), Is.EqualTo(other != type), $"Switched off: {type}, checked: {other}");
-        });
+        }
     }
 
     [TestCase(PluginConfigurationObjectType.LLM_PROVIDER)]
@@ -57,11 +58,11 @@ public sealed class DataAppImportPermissionTests
             AllowUserToAddTranscriptionProvider = type is not PluginConfigurationObjectType.TRANSCRIPTION_PROVIDER,
         };
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(withoutAnyProvider.CanImportConfigurationSnippet(type), Is.False, "No provider may be added at all.");
             Assert.That(withoutThisProvider.CanImportConfigurationSnippet(type), Is.False, "This type of provider may not be added.");
-        });
+        }
     }
 
     [Test]
@@ -75,13 +76,14 @@ public sealed class DataAppImportPermissionTests
             AllowUserToAddTranscriptionProvider = false,
         };
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(app.CanImportConfigurationSnippet(PluginConfigurationObjectType.PROFILE), Is.True);
             Assert.That(app.CanImportConfigurationSnippet(PluginConfigurationObjectType.CHAT_TEMPLATE), Is.True);
             Assert.That(app.CanImportConfigurationSnippet(PluginConfigurationObjectType.DATA_SOURCE), Is.True);
             Assert.That(app.CanImportConfigurationSnippet(PluginConfigurationObjectType.DOCUMENT_ANALYSIS_POLICY), Is.True);
-        });
+            Assert.That(app.CanImportConfigurationSnippet(PluginConfigurationObjectType.DOCUMENT_TEMPLATE), Is.True);
+        }
     }
 
     [TestCase(PluginConfigurationObjectType.NONE)]
@@ -121,6 +123,10 @@ public sealed class DataAppImportPermissionTests
 
             case PluginConfigurationObjectType.DOCUMENT_ANALYSIS_POLICY:
                 app.AllowUserToImportDocumentAnalysisPolicy = false;
+                break;
+
+            case PluginConfigurationObjectType.DOCUMENT_TEMPLATE:
+                app.AllowUserToImportDocumentTemplate = false;
                 break;
 
             default:

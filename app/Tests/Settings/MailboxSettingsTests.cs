@@ -3,6 +3,7 @@ using System.Text.Json;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Mail;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -40,6 +41,7 @@ public sealed class MailboxSettingsTests
         Port = 143,
         TransportSecurity = MailboxTransportSecurity.STARTTLS,
         AuthMethod = MailboxAuthMethod.PASSWORD,
+        PasswordEncoding = MailboxPasswordEncoding.FromName("windows-1252"),
         Username = "someone@example.org",
         RootFolder = "INBOX/Projects",
         IncludeSentAndDrafts = false,
@@ -105,12 +107,12 @@ public sealed class MailboxSettingsTests
         var settingsManager = CreateSettingsManager();
         var loaded = await settingsManager.TryReadSettingsSnapshot();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(settingsManager.SettingsWriteBlockReason, Is.EqualTo(SettingsWriteBlockReason.NONE), "The mailboxes kept the settings from being written.");
             Assert.That(loaded?.Version, Is.EqualTo(stored.Version), "The settings were loaded as another version.");
             Assert.That(loaded?.Mailboxes, Is.EqualTo(new[] { MAILBOX }), "The mailboxes were lost while loading.");
-        });
+        }
     }
 
     [Test]
@@ -122,11 +124,11 @@ public sealed class MailboxSettingsTests
         var settingsManager = CreateSettingsManager();
         var loaded = await settingsManager.TryReadSettingsSnapshot();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(settingsManager.SettingsWriteBlockReason, Is.EqualTo(SettingsWriteBlockReason.NONE), "The settings without mailboxes were blocked from being written.");
             Assert.That(loaded?.Mailboxes, Is.Empty, "Mailboxes appeared out of nowhere.");
-        });
+        }
     }
 
     [Test]
@@ -135,6 +137,45 @@ public sealed class MailboxSettingsTests
         // So the next sync of a mailbox limited to a root folder fetches what it was missing:
         var mailbox = JsonSerializer.Deserialize<DataSourceMailbox>("""{"RootFolder": "INBOX"}""", SettingsManager.JSON_OPTIONS);
         Assert.That(mailbox.IncludeSentAndDrafts, Is.True);
+    }
+
+    [Test]
+    public void AMailboxStoredBeforeThePasswordEncodingSignsInWithUtf8()
+    {
+        // UTF-8 is what every sign-in used until then:
+        var mailbox = JsonSerializer.Deserialize<DataSourceMailbox>("""{"RootFolder": "INBOX"}""", SettingsManager.JSON_OPTIONS);
+        Assert.That(mailbox.PasswordEncoding, Is.EqualTo(MailboxPasswordEncoding.DEFAULT));
+    }
+
+    [Test]
+    public void AnEncodingThisVersionDoesNotKnowIsKeptButSignsInNowhere()
+    {
+        // The name stays, so that it is stored as it was; ImapMailboxConnectorTests checks that nothing is sent:
+        var mailbox = JsonSerializer.Deserialize<DataSourceMailbox>("""{"PasswordEncoding": "x-encoding-of-the-future"}""", SettingsManager.JSON_OPTIONS);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(mailbox.PasswordEncoding.Name, Is.EqualTo("x-encoding-of-the-future"));
+            Assert.That(mailbox.PasswordEncoding.IsKnown, Is.False);
+            Assert.That(JsonSerializer.Serialize(mailbox, SettingsManager.JSON_OPTIONS), Does.Contain("\"PasswordEncoding\": \"x-encoding-of-the-future\""));
+        }
+    }
+
+    [Test]
+    public void AnEncodingWhichIsNoNameSignsInNowhereButKeepsTheOtherSettings()
+    {
+        var mailbox = JsonSerializer.Deserialize<DataSourceMailbox>("""{"PasswordEncoding": {"CodePage": 1252}, "RootFolder": "INBOX"}""", SettingsManager.JSON_OPTIONS);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(mailbox.PasswordEncoding.IsKnown, Is.False);
+            Assert.That(mailbox.RootFolder, Is.EqualTo("INBOX"));
+        }
+    }
+
+    [Test]
+    public void AKnownEncodingIsStoredByTheNameDotNetGivesIt()
+    {
+        var mailbox = JsonSerializer.Deserialize<DataSourceMailbox>("""{"PasswordEncoding": " Windows-1254 "}""", SettingsManager.JSON_OPTIONS);
+        Assert.That(JsonSerializer.Serialize(mailbox, SettingsManager.JSON_OPTIONS), Does.Contain("\"PasswordEncoding\": \"windows-1254\""));
     }
 
     [Test]
@@ -157,14 +198,14 @@ public sealed class MailboxSettingsTests
                             """;
 
         var mailbox = JsonSerializer.Deserialize<DataSourceMailbox>(JSON, SettingsManager.JSON_OPTIONS);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(mailbox.ConfidenceLevel, Is.EqualTo(ConfidenceLevel.NONE));
             Assert.That(mailbox.TransportSecurity, Is.EqualTo(MailboxTransportSecurity.UNKNOWN));
             Assert.That(mailbox.AuthMethod, Is.EqualTo(MailboxAuthMethod.UNKNOWN));
             Assert.That(mailbox.MaxAge, Is.EqualTo(MailboxMaxAge.LAST_3_MONTHS));
             Assert.That(mailbox.OutboundDataRestriction, Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES));
-        });
+        }
     }
 
     /// <remarks>

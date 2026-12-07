@@ -44,11 +44,11 @@ public sealed class MailAttachmentPiecesTests
         var server = new PieceServer(file);
 
         var written = await WriteDecodedAsync(server, transferEncoding);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(written, Is.EqualTo(file));
-            Assert.That(server.RequestedOffsets, Is.EqualTo(new[] { 0, 7, 14, 21 }));
-        });
+            Assert.That(server.RequestedOffsets, Is.EqualTo(new long[] { 0, 7, 14, 21 }));
+        }
     }
 
     [Test]
@@ -61,22 +61,22 @@ public sealed class MailAttachmentPiecesTests
     }
 
     [Test]
-    public void AnUnknownEncodingFetchesNothing()
+    public async Task AnUnknownEncodingFetchesNothing()
     {
         var server = new PieceServer(Encoding.ASCII.GetBytes("Uryyb"));
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
-            Assert.ThrowsAsync<InvalidDataException>(async () => await WriteDecodedAsync(server, "x-rot13"));
+            await Assert.ThrowsAsync<InvalidDataException>(async () => await WriteDecodedAsync(server, "x-rot13"));
             Assert.That(server.RequestedOffsets, Is.Empty);
-        });
+        }
     }
 
     [Test]
-    public void APieceLargerThanAskedForIsRefused()
+    public async Task APieceLargerThanAskedForIsRefused()
     {
         // Taken as it came, the next piece would repeat what this one already delivered:
         var server = new PieceServer(new byte[100], deliveredBytes: PIECE_BYTES + 1);
-        Assert.ThrowsAsync<InvalidDataException>(async () => await WriteDecodedAsync(server, "binary"));
+        await Assert.ThrowsAsync<InvalidDataException>(async () => await WriteDecodedAsync(server, "binary"));
     }
 
     private static async Task<byte[]> WriteDecodedAsync(PieceServer server, string? transferEncoding)
@@ -93,12 +93,12 @@ public sealed class MailAttachmentPiecesTests
     /// <param name="deliveredBytes">How many bytes it delivers per piece. A correct server delivers what it was asked for.</param>
     private sealed class PieceServer(byte[] content, int deliveredBytes = PIECE_BYTES)
     {
-        public List<int> RequestedOffsets { get; } = [];
+        public List<long> RequestedOffsets { get; } = [];
 
-        public Task<Stream> FetchAsync(int offset, CancellationToken token)
+        public Task<Stream> FetchAsync(long offset, CancellationToken token)
         {
             this.RequestedOffsets.Add(offset);
-            var start = Math.Min(offset, content.Length);
+            var start = (int)Math.Min(offset, content.Length);
             var length = Math.Min(deliveredBytes, content.Length - start);
             return Task.FromResult<Stream>(new MemoryStream(content, start, length, writable: false));
         }

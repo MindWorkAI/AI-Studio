@@ -28,10 +28,10 @@ public partial class ConfigurationSnippetImportDialog : MSGComponentBase
     /// </summary>
     private ConfigurationSnippetImportResult? importWithHints;
 
-    private void SnippetChanged(string text)
+    private void SnippetChanged(string? text)
     {
         // The issue and the hints belong to the snippet they were found in:
-        this.snippet = text;
+        this.snippet = text ?? string.Empty;
         this.issue = string.Empty;
         this.importWithHints = null;
     }
@@ -66,7 +66,7 @@ public partial class ConfigurationSnippetImportDialog : MSGComponentBase
         //
         if (!this.SettingsManager.ConfigurationData.App.CanImportConfigurationSnippet(this.Type))
         {
-            this.issue = T("Your organization does not allow importing this type of configuration.");
+            this.issue = TA("Your organization does not allow importing this type of configuration.");
             this.importWithHints = null;
             return;
         }

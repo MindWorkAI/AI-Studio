@@ -146,8 +146,8 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
                 else
                 {
                     this.dataSecret = string.Empty;
-                    this.dataSecretStorageIssue = string.Format(T("Failed to load the auth. secret from the operating system. The message was: {0}. You might ignore this message and provide the secret again."), requestedSecret.Issue);
-                    await this.form.Validate();
+                    this.dataSecretStorageIssue = string.Format(TA("Failed to load the auth. secret from the operating system. The message was: {0}. You might ignore this message and provide the secret again."), requestedSecret.Issue);
+                    await this.form.ValidateAsync();
                 }
             }
             
@@ -172,7 +172,7 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
         // Reset the validation when not editing and on the first render.
         // We don't want to show validation errors when the user opens the dialog.
         if(!this.IsEditing && firstRender)
-            this.form.ResetValidation();
+            await this.form.ResetValidationAsync();
         
         await base.OnAfterRenderAsync(firstRender);
     }
@@ -198,7 +198,7 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
             Name = this.dataName,
             Hostname = cleanedHostname.EndsWith('/') ? cleanedHostname[..^1] : cleanedHostname,
             AuthMethod = this.dataAuthMethod,
-            Username = this.dataUsername,
+            Username = ERICredentialValidation.Normalize(this.dataUsername),
             UsernamePasswordMode = DataSourceERIUsernamePasswordMode.USER_MANAGED,
             Type = DataSourceType.ERI_V1,
             SecurityPolicy = this.dataSecurityPolicy,
@@ -249,7 +249,7 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
             using var client = ERIClientFactory.Get(ERIVersion.V1, this.DataSource);
             if(client is null)
             {
-                await this.form.Validate();
+                await this.form.ValidateAsync();
                 
                 Array.Resize(ref this.dataIssues, this.dataIssues.Length + 1);
                 this.dataIssues[^1] = T("Failed to connect to the ERI v1 server. The server is not supported.");
@@ -259,7 +259,7 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
             var authSchemes = await client.GetAuthMethodsAsync(cts.Token);
             if (!authSchemes.Successful)
             {
-                await this.form.Validate();
+                await this.form.ValidateAsync();
                 
                 Array.Resize(ref this.dataIssues, this.dataIssues.Length + 1);
                 this.dataIssues[^1] = authSchemes.Message;
@@ -271,7 +271,7 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
             var loginResult = await client.AuthenticateAsync(this.RustService, this.dataSecret, cts.Token);
             if (!loginResult.Successful)
             {
-                await this.form.Validate();
+                await this.form.ValidateAsync();
                 
                 Array.Resize(ref this.dataIssues, this.dataIssues.Length + 1);
                 this.dataIssues[^1] = loginResult.Message;
@@ -281,7 +281,7 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
             var securityRequirementsRequest = await client.GetSecurityRequirementsAsync(cts.Token);
             if (!securityRequirementsRequest.Successful)
             {
-                await this.form.Validate();
+                await this.form.ValidateAsync();
                 
                 Array.Resize(ref this.dataIssues, this.dataIssues.Length + 1);
                 this.dataIssues[^1] = securityRequirementsRequest.Message;
@@ -293,7 +293,7 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
             var retrievalInfoRequest = await client.GetRetrievalInfoAsync(cts.Token);
             if (!retrievalInfoRequest.Successful)
             {
-                await this.form.Validate();
+                await this.form.ValidateAsync();
                 
                 Array.Resize(ref this.dataIssues, this.dataIssues.Length + 1);
                 this.dataIssues[^1] = retrievalInfoRequest.Message;
@@ -311,7 +311,7 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
                     this.dataSelectedRetrievalProcess = importedRetrieval;
                 else
                 {
-                    this.importRetrievalIssue = string.Format(T("The server does not offer the imported retrieval process '{0}'. Please select another one before you save."), this.importedRetrievalId);
+                    this.importRetrievalIssue = string.Format(TA("The server does not offer the imported retrieval process '{0}'. Please select another one before you save."), this.importedRetrievalId);
                     this.dataSelectedRetrievalProcess = default;
                 }
 
@@ -324,7 +324,7 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
         }
         catch (Exception e)
         {
-            await this.form.Validate();
+            await this.form.ValidateAsync();
             
             Array.Resize(ref this.dataIssues, this.dataIssues.Length + 1);
             this.dataIssues[^1] = string.Format(T("Failed to connect to the ERI v1 server. The message was: {0}"), e.Message);
@@ -354,9 +354,9 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
     private string GetTestResultIcon()
     {
         if (!this.connectionTested)
-            return Icons.Material.Outlined.HourglassEmpty;
+            return AppIcons.PENDING;
         
-        return this.connectionSuccessfulTested ? Icons.Material.Outlined.CheckCircle : Icons.Material.Outlined.Error;
+        return this.connectionSuccessfulTested ? AppIcons.SUCCESS : AppIcons.ERROR;
     }
     
     private bool NeedsSecret() => this.dataAuthMethod is AuthMethod.TOKEN or AuthMethod.USERNAME_PASSWORD;
@@ -370,7 +370,7 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
 
     private async Task Store()
     {
-        await this.form.Validate();
+        await this.form.ValidateAsync();
         
         var testConnectionValidation = this.dataSourceValidation.ValidateTestedConnection();
         if(testConnectionValidation is not null)
@@ -389,12 +389,15 @@ public partial class DataSourceERI_V1Dialog : MSGComponentBase, ISecretId
         var addedDataSource = this.CreateDataSource();
         if (!string.IsNullOrWhiteSpace(this.dataSecret))
         {
-            // Store the secret in the OS secure storage:
-            var storeResponse = await this.RustService.SetSecret(this, this.dataSecret, SecretStoreType.DATA_SOURCE);
+            //
+            // Store the secret in the OS secure storage, without the whitespace around it: it goes
+            // to the ERI server in an HTTP header, which drops that whitespace anyway:
+            //
+            var storeResponse = await this.RustService.SetSecret(this, ERICredentialValidation.Normalize(this.dataSecret), SecretStoreType.DATA_SOURCE);
             if (!storeResponse.Success)
             {
-                this.dataSecretStorageIssue = string.Format(T("Failed to store the auth. secret in the operating system. The message was: {0}. Please try again."), storeResponse.Issue);
-                await this.form.Validate();
+                this.dataSecretStorageIssue = string.Format(TA("Failed to store the auth. secret in the operating system. The message was: {0}. Please try again."), storeResponse.Issue);
+                await this.form.ValidateAsync();
                 return;
             }
 

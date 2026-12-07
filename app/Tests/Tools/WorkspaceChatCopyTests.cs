@@ -61,7 +61,7 @@ public sealed class WorkspaceChatCopyTests
         var copyDirectory = Path.Combine(this.testDirectory, "tempChats", copy.ChatId.ToString());
         var copiedTranscript = copy.Draft.MediaTranscripts.Single();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(copy.Draft, Is.Not.SameAs(original.Draft), "Writing in the copy must not change the message of the original.");
             Assert.That(copy.Draft.Text, Is.EqualTo("Summarize the meeting"), "The copy continues where the original stands, the message being written included.");
@@ -69,7 +69,24 @@ public sealed class WorkspaceChatCopyTests
             Assert.That(File.Exists(copiedTranscript.FilePath), Is.True, "Otherwise the transcript drops out of the message of the copy.");
             Assert.That(original.Draft.MediaTranscripts.Single(), Is.EqualTo(transcript), "The original keeps its transcript, with its path.");
             Assert.That(File.Exists(transcript.FilePath), Is.True, "Copying a chat must not take anything away from the original.");
-        });
+        }
+    }
+
+    [Test]
+    public void AClonedChatKeepsItsIdButSharesNoMessageWithTheOriginal()
+    {
+        var original = new ChatThread { ChatId = Guid.NewGuid(), Name = "Step chat" };
+        original.Blocks.Add(new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "First question" } });
+
+        var clone = WorkspaceBehaviour.CloneChat(original);
+        clone.Blocks.Clear();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(clone.ChatId, Is.EqualTo(original.ChatId), "An embedded chat replaces its conversation by a compressed clone under the same ID.");
+            Assert.That(clone.Name, Is.EqualTo("Step chat"));
+            Assert.That(original.Blocks, Has.Count.EqualTo(1), "Until the compressed clone is stored, the original has to stay as it is.");
+        }
     }
 
     /// <summary>
@@ -84,7 +101,7 @@ public sealed class WorkspaceChatCopyTests
         Directory.CreateDirectory(transcriptDirectory);
 
         var path = Path.Combine(transcriptDirectory, $"{stem}-transcript-0001.md");
-        File.WriteAllText(path, $"# Transcription: {stem}.mp4{Environment.NewLine}{Environment.NewLine}Hello and welcome.");
+        File.WriteAllText(path, $"# Transcription: {stem}.mp4\n\nHello and welcome.");
         return new ManagedTranscriptAttachment(Path.GetFileName(path), path, new FileInfo(path).Length, $"{stem}.mp4", false);
     }
 }

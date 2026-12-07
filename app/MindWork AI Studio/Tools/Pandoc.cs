@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.ComponentModel;
+using System.Diagnostics;
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
@@ -14,7 +15,7 @@ public static partial class Pandoc
     private static string TB(string fallbackEN) => PluginSystem.I18N.I.T(fallbackEN, typeof(Pandoc).Namespace, nameof(Pandoc));
 
     // Pandoc is a program of its own, so it has to fit the machine, not the build of AI Studio:
-    private static readonly RID CPU_ARCHITECTURE = RIDExtensions.GetCurrentRID();
+    private static readonly RID CPU_ARCHITECTURE = RID.Current;
 
     private const string DOWNLOAD_URL = "https://github.com/jgm/pandoc/releases/download";
     private const string LATEST_URL = "https://github.com/jgm/pandoc/releases/latest";
@@ -39,6 +40,16 @@ public static partial class Pandoc
     /// Tracks whether a successful availability check was already logged.
     /// </summary>
     private static bool HAS_LOGGED_SUCCESSFUL_CHECK_ONCE;
+
+    /// <summary>
+    /// Tracks whether a missing Pandoc was already logged since the last check which could start it.
+    /// </summary>
+    /// <remarks>
+    /// Most users have no Pandoc until they install it through AI Studio. That is a stable state, not a failure, so
+    /// it is logged once, like <see cref="HAS_LOGGED_EXECUTABLE_ONCE"/>. A check which can start Pandoc resets it, so
+    /// that a Pandoc which disappears later shows up in the log again.
+    /// </remarks>
+    private static bool HAS_LOGGED_MISSING_ONCE;
 
     private static readonly HttpClient WEB_CLIENT = new();
     private static readonly SemaphoreSlim INSTALLATION_LOCK = new(1, 1);
@@ -71,12 +82,14 @@ public static partial class Pandoc
             if (process == null)
             {
                 if (showMessages)
-                    await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.Help, TB("Was not able to check the Pandoc installation.")));
+                    await MessageBus.INSTANCE.SendError(new(AppIcons.UNKNOWN, TB("Was not able to check the Pandoc installation.")));
 
                 LOG.LogError("The Pandoc process was not started, it was null. Executable path: '{Executable}'.", preparedProcess.StartInfo.FileName);
 
                 return new(false, TB("Was not able to check the Pandoc installation."), false, string.Empty, preparedProcess.IsLocal);
             }
+
+            HAS_LOGGED_MISSING_ONCE = false;
 
             // Read output streams asynchronously while the process runs (prevents deadlock):
             var outputTask = process.StandardOutput.ReadToEndAsync();
@@ -90,7 +103,7 @@ public static partial class Pandoc
             if (process.ExitCode != 0)
             {
                 if (showMessages)
-                    await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.Error, TB("Pandoc is not available on the system or the process had issues.")));
+                    await MessageBus.INSTANCE.SendError(new(AppIcons.PANDOC_UNAVAILABLE, TB("Pandoc is not available on the system or the process had issues.")));
 
                 LOG.LogError("The Pandoc process exited with code {ProcessExitCode}. Error output: '{ErrorText}'", process.ExitCode, error);
 
@@ -101,7 +114,7 @@ public static partial class Pandoc
             if (!versionMatch.Success)
             {
                 if (showMessages)
-                    await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.Terminal, TB("Was not able to validate the Pandoc installation.")));
+                    await MessageBus.INSTANCE.SendError(new(AppIcons.PANDOC, TB("Was not able to validate the Pandoc installation.")));
 
                 LOG.LogError("Pandoc --version returned an invalid format: '{Output}'.", output);
 
@@ -115,7 +128,7 @@ public static partial class Pandoc
             if (installedVersion >= MINIMUM_REQUIRED_VERSION)
             {
                 if (showMessages && showSuccessMessage)
-                    await MessageBus.INSTANCE.SendSuccess(new(Icons.Material.Filled.CheckCircle, string.Format(TB("Pandoc v{0} is installed."), installedVersionString)));
+                    await MessageBus.INSTANCE.SendSuccess(new(AppIcons.SUCCESS, string.Format(TB("Pandoc v{0} is installed."), installedVersionString)));
 
                 if (!HAS_LOGGED_SUCCESSFUL_CHECK_ONCE)
                 {
@@ -127,7 +140,7 @@ public static partial class Pandoc
             }
 
             if (showMessages)
-                await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.Build, string.Format(TB("Pandoc v{0} is installed, but it doesn't match the required version (v{1})."), installedVersionString, MINIMUM_REQUIRED_VERSION.ToString())));
+                await MessageBus.INSTANCE.SendError(new(AppIcons.PANDOC_UNAVAILABLE, string.Format(TB("Pandoc v{0} is installed, but it doesn't match the required version (v{1})."), installedVersionString, MINIMUM_REQUIRED_VERSION.ToString())));
 
             LOG.LogWarning("Pandoc v{0} is installed, but it does not match the required version (v{1}).", installedVersionString, MINIMUM_REQUIRED_VERSION.ToString());
 
@@ -136,13 +149,30 @@ public static partial class Pandoc
         catch (Exception e)
         {
             if (showMessages)
-                await MessageBus.INSTANCE.SendError(new(@Icons.Material.Filled.AppsOutage, TB("Pandoc doesn't seem to be installed.")));
+                await MessageBus.INSTANCE.SendError(new(@AppIcons.PANDOC_UNAVAILABLE, TB("Pandoc doesn't seem to be installed.")));
 
-            LOG.LogError(e, "Pandoc availability check failed. This usually means Pandoc is not installed or not in the system PATH.");
+            if (!IsMissingExecutable(e))
+                LOG.LogError(e, "The Pandoc availability check failed, but not because Pandoc is missing.");
+            else if (!HAS_LOGGED_MISSING_ONCE)
+            {
+                LOG.LogInformation("Pandoc is not installed: AI Studio found it neither in its data directory nor on the system PATH.");
+                HAS_LOGGED_MISSING_ONCE = true;
+            }
 
             return new(false, TB("Pandoc doesn't seem to be installed."), false, string.Empty, false);
         }
     }
+
+    /// <summary>
+    /// Whether starting a process failed because its executable does not exist.
+    /// </summary>
+    /// <remarks>
+    /// Windows reports ERROR_FILE_NOT_FOUND, macOS and Linux report ENOENT; both have the number 2. Any other failure, such as
+    /// a denied access or a damaged executable, means that something exists which cannot be started.
+    /// </remarks>
+    /// <param name="exception">What Process.Start threw.</param>
+    /// <returns>True, when the executable does not exist.</returns>
+    internal static bool IsMissingExecutable(Exception exception) => exception is Win32Exception { NativeErrorCode: 2 };
 
     /// <summary>
     /// Automatically decompresses the latest pandoc archive into AiStudio's data directory
@@ -155,32 +185,39 @@ public static partial class Pandoc
 
         var latestVersion = await FetchLatestVersionAsync();
         var installDir = await GetPandocDataFolder(rustService);
-        var installParentDir = Path.GetDirectoryName(installDir) ?? Path.GetTempPath();
-        var stagingDir = Path.Combine(installParentDir, $"pandoc-install-{Guid.NewGuid():N}");
-        var pandocTempDownloadFile = Path.GetTempFileName();
-        
+        string? downloadDir = null;
+
         LOG.LogInformation("Trying to install Pandoc v{0} to '{1}'...", latestVersion, installDir);
-        
+
         try
         {
-            if (!Directory.Exists(installParentDir))
-                Directory.CreateDirectory(installParentDir);
-            
+            //
+            // The archive and the new Pandoc stay in the temporary folder of AI Studio until the new Pandoc is
+            // complete, so an interrupted installation leaves nothing next to the installation. The folder lies
+            // below the data directory, on the same drive as the installation, so the new Pandoc can move there:
+            //
+            downloadDir = TemporaryFiles.CreateDirectory();
+            var pandocTempDownloadFile = Path.Combine(downloadDir, "archive");
+            var stagingDir = Path.Combine(downloadDir, "pandoc");
+
             //
             // Download the latest Pandoc archive from GitHub:
             //
             var uri = GenerateArchiveUri(latestVersion);
             if (string.IsNullOrWhiteSpace(uri))
             {
-                await MessageBus.INSTANCE.SendError(new (Icons.Material.Filled.Error, TB("AI Studio couldn't install Pandoc because the archive type is unknown.")));
-                LOG.LogError("Pandoc was not installed, no archive is available for architecture '{Architecture}'.", CPU_ARCHITECTURE.ToUserFriendlyName());
+                await MessageBus.INSTANCE.SendError(new (AppIcons.ERROR, TB("AI Studio couldn't install Pandoc because the archive type is unknown.")));
+                LOG.LogError("Pandoc was not installed, no archive is available for architecture '{Architecture}'.", CPU_ARCHITECTURE.UserFriendlyName);
                 return;
             }
 
-            using var response = await WEB_CLIENT.GetAsync(uri);
+            // Only the headers, so the archive goes to the disk instead of into memory. The time limit of the client
+            // then covers the headers alone, so the token keeps it for the whole download:
+            using var downloadTimeout = new CancellationTokenSource(WEB_CLIENT.Timeout);
+            using var response = await WEB_CLIENT.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, downloadTimeout.Token);
             if (!response.IsSuccessStatusCode)
             {
-                await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.Error, TB("AI Studio couldn't install Pandoc because the archive was not found.")));
+                await MessageBus.INSTANCE.SendError(new(AppIcons.ERROR, TB("AI Studio couldn't install Pandoc because the archive was not found.")));
                 LOG.LogError("Pandoc was not installed successfully, because the archive was not found (status code {0}): url='{1}', message='{2}'", response.StatusCode, uri, response.RequestMessage);
                 return;
             }
@@ -188,7 +225,7 @@ public static partial class Pandoc
             // Download the archive to the temporary file:
             await using (var tempFileStream = File.Create(pandocTempDownloadFile))
             {
-                await response.Content.CopyToAsync(tempFileStream);
+                await response.Content.CopyToAsync(tempFileStream, downloadTimeout.Token);
                 await tempFileStream.FlushAsync();
             }
 
@@ -196,11 +233,7 @@ public static partial class Pandoc
             if (uri.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
                 await RunWithRetriesAsync(
-                    () =>
-                    {
-                        ZipFile.ExtractToDirectory(pandocTempDownloadFile, stagingDir, true);
-                        return Task.CompletedTask;
-                    },
+                    () => ZipFile.ExtractToDirectoryAsync(pandocTempDownloadFile, stagingDir, true),
                     "extracting the Pandoc ZIP archive");
             }
             else if (uri.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase))
@@ -216,7 +249,7 @@ public static partial class Pandoc
             }
             else
             {
-                await MessageBus.INSTANCE.SendError(new (Icons.Material.Filled.Error, TB("AI Studio couldn't install Pandoc because the archive type is unknown.")));
+                await MessageBus.INSTANCE.SendError(new (AppIcons.ERROR, TB("AI Studio couldn't install Pandoc because the archive type is unknown.")));
                 LOG.LogError("Pandoc was not installed, the archive is unknown: url='{0}'", uri);
                 return;
             }
@@ -224,7 +257,7 @@ public static partial class Pandoc
             var stagedPandocExecutable = FindExecutableInDirectory(stagingDir, PandocProcessBuilder.PandocExecutableName);
             if (string.IsNullOrWhiteSpace(stagedPandocExecutable))
             {
-                await MessageBus.INSTANCE.SendError(new (Icons.Material.Filled.Error, TB("AI Studio couldn't install Pandoc because the executable was not found in the archive.")));
+                await MessageBus.INSTANCE.SendError(new (AppIcons.ERROR, TB("AI Studio couldn't install Pandoc because the executable was not found in the archive.")));
                 LOG.LogError("Pandoc was not installed, the executable was not found in the extracted archive: '{StagingDir}'.", stagingDir);
                 return;
             }
@@ -232,20 +265,18 @@ public static partial class Pandoc
             LOG.LogInformation("Found Pandoc executable in downloaded archive: '{Executable}'.", stagedPandocExecutable);
 
             await ReplaceInstallationDirectoryAsync(stagingDir, installDir);
-            await MessageBus.INSTANCE.SendSuccess(new(Icons.Material.Filled.CheckCircle, string.Format(TB("Pandoc v{0} was installed successfully."), latestVersion)));
+            await MessageBus.INSTANCE.SendSuccess(new(AppIcons.SUCCESS, string.Format(TB("Pandoc v{0} was installed successfully."), latestVersion)));
             LOG.LogInformation("Pandoc v{0} was installed successfully.", latestVersion);
         }
         catch (Exception ex)
         {
-            await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.Error, TB("AI Studio couldn't install Pandoc.")));
+            await MessageBus.INSTANCE.SendError(new(AppIcons.ERROR, TB("AI Studio couldn't install Pandoc.")));
             LOG.LogError(ex, "An error occurred while installing Pandoc.");
         }
         finally
         {
-            TryDeleteFile(pandocTempDownloadFile);
-
-            if (Directory.Exists(stagingDir))
-                await TryDeleteFolderAsync(stagingDir);
+            if (downloadDir is not null)
+                await TryDeleteFolderAsync(downloadDir);
 
             INSTALLATION_LOCK.Release();
         }
@@ -341,21 +372,6 @@ public static partial class Pandoc
         }
     }
 
-    private static void TryDeleteFile(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            return;
-
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex)
-        {
-            LOG.LogWarning(ex, "Was not able to delete temporary Pandoc archive: '{Path}'.", path);
-        }
-    }
-
     private static async Task TryDeleteFolderAsync(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
@@ -388,7 +404,7 @@ public static partial class Pandoc
         if (!response.IsSuccessStatusCode)
         {
             LOG.LogError("Code {StatusCode}: Could not fetch Pandoc's latest page: {Response}", response.StatusCode, response.RequestMessage);
-            await MessageBus.INSTANCE.SendWarning(new (Icons.Material.Filled.Warning, string.Format(TB("AI Studio couldn't find the latest Pandoc version and will install version {0} instead."), FALLBACK_VERSION.ToString())));
+            await MessageBus.INSTANCE.SendWarning(new (AppIcons.WARNING, string.Format(TB("AI Studio couldn't find the latest Pandoc version and will install version {0} instead."), FALLBACK_VERSION.ToString())));
             return FALLBACK_VERSION.ToString();
         }
 
@@ -397,7 +413,7 @@ public static partial class Pandoc
         if (!versionMatch.Success)
         {
             LOG.LogError("The latest version regex returned nothing: {0}", versionMatch.Groups.ToString());
-            await MessageBus.INSTANCE.SendWarning(new (Icons.Material.Filled.Warning, string.Format(TB("AI Studio couldn't find the latest Pandoc version and will install version {0} instead."), FALLBACK_VERSION.ToString())));
+            await MessageBus.INSTANCE.SendWarning(new (AppIcons.WARNING, string.Format(TB("AI Studio couldn't find the latest Pandoc version and will install version {0} instead."), FALLBACK_VERSION.ToString())));
             return FALLBACK_VERSION.ToString();
         }
         
@@ -477,7 +493,7 @@ public static partial class Pandoc
                 return $"{baseUri}arm64-macOS.pkg";
             
             default:
-                await MessageBus.INSTANCE.SendError(new (Icons.Material.Filled.Terminal, string.Format(TB("Installers are not available on {0} systems."), CPU_ARCHITECTURE.ToUserFriendlyName())));
+                await MessageBus.INSTANCE.SendError(new (AppIcons.PANDOC, string.Format(TB("Installers are not available on {0} systems."), CPU_ARCHITECTURE.UserFriendlyName)));
                 return string.Empty;
         }
     }

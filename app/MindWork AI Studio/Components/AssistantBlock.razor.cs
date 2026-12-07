@@ -1,8 +1,11 @@
 using AIStudio.Dialogs.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
+using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.Web;
 
 using Microsoft.AspNetCore.Components;
 using DialogOptions = AIStudio.Dialogs.DialogOptions;
@@ -26,7 +29,7 @@ public partial class AssistantBlock<TSettings> : MSGComponentBase, IAssistantCat
     public string Description { get; set; } = string.Empty;
 
     [Parameter]
-    public string Icon { get; set; } = Icons.Material.Filled.DisabledByDefault;
+    public string Icon { get; set; } = AppIcons.ASSISTANT_FALLBACK;
 
     [Parameter]
     public string ButtonText { get; set; } = "Start";
@@ -62,7 +65,10 @@ public partial class AssistantBlock<TSettings> : MSGComponentBase, IAssistantCat
     /// Gets or sets the assistant category this block belongs to, if any.
     /// </summary>
     [CascadingParameter]
-    public AssistantCategoryBlock? Category { get; set; }
+    public AssistantCategoryBlock? CategoryBlock { get; set; }
+
+    [Inject]
+    private ILogger<AssistantBlock<TSettings>> Logger { get; init; } = null!;
 
     [Inject]
     private MudTheme ColorTheme { get; init; } = null!;
@@ -75,7 +81,10 @@ public partial class AssistantBlock<TSettings> : MSGComponentBase, IAssistantCat
 
     [Inject]
     private MediaTranscriptionService MediaTranscriptionService { get; init; } = null!;
-    
+
+    [Inject]
+    private WebContentImportService WebContentImportService { get; init; } = null!;
+
     private async Task OpenSettingsDialog()
     {
         if (!this.HasSettingsPanel)
@@ -86,13 +95,13 @@ public partial class AssistantBlock<TSettings> : MSGComponentBase, IAssistantCat
         await this.DialogService.ShowAsync<TSettings>(T("Open Settings"), dialogParameters, DialogOptions.FULLSCREEN);
     }
 
-    private string BorderColor => this.AssistantSessionSnapshot?.IsActive is true || this.MediaImportSnapshot?.IsBusy is true ? this.ColorTheme.GetActivityIndicatorColor(this.SettingsManager) : this.SettingsManager.IsDarkMode switch
+    private string BorderColor => this.AssistantSessionSnapshot?.IsActive is true || this.MediaImportSnapshot?.IsBusy is true || this.HasRunningWebContentImport ?this.ColorTheme.GetActivityIndicatorColor(this.SettingsManager) : this.SettingsManager.IsDarkMode switch
     {
         true => this.ColorTheme.GetCurrentPalette(this.SettingsManager).GrayDefault,
         false => this.ColorTheme.GetCurrentPalette(this.SettingsManager).GrayDefault,
     };
 
-    private string BlockStyle => $"border-width: 3px; border-color: {this.BorderColor}; border-radius: 12px; border-style: solid; max-width: 20em;";
+    private string BlockStyle => $"border-width: 3px; border-color: {this.BorderColor}; border-radius: 12px; border-style: solid; width: 20em;";
 
     /// <inheritdoc />
     public bool IsVisible => this.SettingsManager.IsAssistantVisible(this.Component, assistantName: this.Name, requiredPreviewFeature: this.RequiredPreviewFeature);
@@ -108,30 +117,30 @@ public partial class AssistantBlock<TSettings> : MSGComponentBase, IAssistantCat
         ? this.AssistantSessionService.GetSnapshots().FirstOrDefault(snapshot => snapshot.Key.Component == this.Component)
         : this.AssistantSessionService.GetSnapshots().FirstOrDefault(snapshot => snapshot.Key.InstanceId == this.AssistantSessionInstanceId);
 
-    private MediaImportOwner CurrentMediaImportOwner => MediaImportOwner.ForAssistant(new AssistantSessionKey(this.Component, this.AssistantSessionInstanceId));
+    private ImportOwner CurrentImportOwner => ImportOwner.ForAssistant(new AssistantSessionKey(this.Component, this.AssistantSessionInstanceId));
 
     private MediaImportSnapshot? MediaImportSnapshot => this.MediaTranscriptionService.GetSnapshots()
         .FirstOrDefault(snapshot => this.OwnedByThisBlock(snapshot.Owner));
 
     /// <summary>
-    /// Gets whether a media-import owner belongs to the assistant represented by this block.
+    /// Gets whether an import owner belongs to the assistant represented by this block.
     /// </summary>
     /// <remarks>
     /// Owners that persist their own sources are keyed by the stored document rather than by an
     /// assistant session, so this block aggregates all of them for its component. Without a session
     /// instance we aggregate every owner of the component, otherwise we match the exact owner.
     /// </remarks>
-    /// <param name="owner">The media-import owner to test.</param>
+    /// <param name="owner">The import owner to test.</param>
     /// <returns><c>true</c> when this block represents the owner.</returns>
-    private bool OwnedByThisBlock(MediaImportOwner owner)
+    private bool OwnedByThisBlock(ImportOwner owner)
     {
-        if (owner.Kind.PersistsOwnSources())
-            return owner.Kind == this.Component.MediaOwnerKind();
+        if (owner.Kind.PersistsOwnSources)
+            return owner.Kind == this.Component.ImportOwnerKind;
 
         if (string.IsNullOrWhiteSpace(this.AssistantSessionInstanceId))
-            return owner.Kind is MediaImportOwnerKind.ASSISTANT && owner.Id.StartsWith($"{this.Component}:", StringComparison.Ordinal);
+            return owner.Kind is ImportOwnerKind.ASSISTANT && owner.Id.StartsWith($"{this.Component}:", StringComparison.Ordinal);
 
-        return owner == this.CurrentMediaImportOwner;
+        return owner == this.CurrentImportOwner;
     }
 
     /// <summary>
@@ -139,45 +148,90 @@ public partial class AssistantBlock<TSettings> : MSGComponentBase, IAssistantCat
     /// </summary>
     private AssistantSessionIndicatorData? AssistantSessionIndicator => this.MediaImportSnapshot?.Status switch
     {
-        MediaImportStatus.QUEUED or MediaImportStatus.RUNNING or MediaImportStatus.CANCELING => new(Icons.Material.Filled.ChangeCircle, Color.Info, this.T("Media is still being prepared.")),
-        MediaImportStatus.SUCCEEDED => new(Icons.Material.Filled.TaskAlt, Color.Success, this.T("The media transcript is ready.")),
-        MediaImportStatus.WARNING => new(Icons.Material.Filled.WarningAmber, Color.Warning, this.T("Media transcription completed with a warning. Open the assistant to review it.")),
-        MediaImportStatus.FAILED => new(Icons.Material.Filled.Error, Color.Error, this.T("Media transcription failed. Open the assistant to review it.")),
-        MediaImportStatus.CANCELLED => new(Icons.Material.Filled.Cancel, Color.Warning, this.T("Media transcription was canceled. Open the assistant to review it.")),
+        MediaImportStatus.QUEUED or MediaImportStatus.RUNNING or MediaImportStatus.CANCELING => new(AppIcons.RUNNING, Color.Info, this.T("Media is still being prepared.")),
+        MediaImportStatus.SUCCEEDED => new(AppIcons.SUCCESS, Color.Success, this.T("The media transcript is ready.")),
+        MediaImportStatus.WARNING => new(AppIcons.WARNING, Color.Warning, this.TA("Media transcription completed with a warning. Open the assistant to review it.")),
+        MediaImportStatus.FAILED => new(AppIcons.ERROR, Color.Error, this.TA("Media transcription failed. Open the assistant to review it.")),
+        MediaImportStatus.CANCELLED => new(AppIcons.CANCELED, Color.Warning, this.TA("Media transcription was canceled. Open the assistant to review it.")),
         
         _ => this.AssistantSessionIndicatorWithoutMedia,
     };
 
-    private AssistantSessionIndicatorData? AssistantSessionIndicatorWithoutMedia => this.AssistantSessionSnapshot is { IsWaitingForToolApproval: true }
-        ? new(Icons.Material.Filled.Warning, Color.Warning, this.T("The assistant waits for you to confirm a tool call."))
-        : this.AssistantSessionIndicatorByStatus;
+    /// <summary>
+    /// Gets the indicator of the assistant session. A tool call which waits for a confirmation comes first, since the
+    /// assistant cannot continue without the user. Otherwise, web content for the assistant which is still loading counts
+    /// as running as well.
+    /// </summary>
+    private AssistantSessionIndicatorData? AssistantSessionIndicatorWithoutMedia
+    {
+        get
+        {
+            if (this.AssistantSessionSnapshot is { IsWaitingForToolApproval: true })
+                return new(AppIcons.TOOL_CALL_AWAITS_CONFIRMATION, Color.Warning, this.TA("The assistant waits for you to confirm a tool call."));
+
+            return this.HasRunningWebContentImport ? this.RunningIndicator : this.AssistantSessionIndicatorByStatus;
+        }
+    }
 
     private AssistantSessionIndicatorData? AssistantSessionIndicatorByStatus => this.AssistantSessionSnapshot?.Status switch
     {
-        AssistantSessionStatus.RUNNING or AssistantSessionStatus.CANCELING => new(Icons.Material.Filled.ChangeCircle, Color.Info, this.T("Assistant is still running.")),
-        AssistantSessionStatus.COMPLETED => new(Icons.Material.Filled.TaskAlt, Color.Success, this.T("The result is ready.")),
-        AssistantSessionStatus.FAILED => new(Icons.Material.Filled.Error, Color.Error, this.T("Assistant failed. Open it to review the result.")),
-        AssistantSessionStatus.CANCELED => new(Icons.Material.Filled.Cancel, Color.Warning, this.T("Assistant was canceled. Open it to review the result.")),
+        AssistantSessionStatus.RUNNING or AssistantSessionStatus.CANCELING => this.RunningIndicator,
+        AssistantSessionStatus.COMPLETED => new(AppIcons.SUCCESS, Color.Success, this.T("The result is ready.")),
+        AssistantSessionStatus.FAILED => new(AppIcons.ERROR, Color.Error, this.TA("Assistant failed. Open it to review the result.")),
+        AssistantSessionStatus.CANCELED => new(AppIcons.CANCELED, Color.Warning, this.TA("Assistant was canceled. Open it to review the result.")),
         _ => null,
     };
 
+    private AssistantSessionIndicatorData RunningIndicator => new(AppIcons.RUNNING, Color.Info, this.T("Assistant is still running."));
+
+    /// <summary>
+    /// Gets whether one of the web content readers of the assistant is loading a page, see WebContentImportService.
+    /// </summary>
+    private bool HasRunningWebContentImport => this.WebContentImportService.GetSnapshots().Any(snapshot => this.OwnedByThisBlock(snapshot.Target.Owner));
+
     protected override async Task OnInitializedAsync()
     {
-        this.MediaTranscriptionService.StateChanged += this.OnMediaImportStateChanged;
-        this.Category?.RegisterAssistant(this);
+        this.MediaTranscriptionService.StateChanged += this.OnImportStateChanged;
+        this.WebContentImportService.StateChanged += this.OnImportStateChanged;
+        this.CategoryBlock?.RegisterAssistant(this);
+        this.WarnAboutAnotherCategory();
         await base.OnInitializedAsync();
     }
 
-    private void OnMediaImportStateChanged(MediaImportOwner owner)
+    /// <summary>
+    /// Reports a built-in assistant which the page shows in another section than its category.
+    /// </summary>
+    /// <remarks>
+    /// The category of a built-in assistant is stated in code, see Components.Category, and everything
+    /// which offers assistants outside the assistants page relies on it. The page, though, places the
+    /// assistant by its markup. Should both ever differ, a user would find the assistant in one category
+    /// and lose it with another one, so we make sure that a developer notices it.
+    /// </remarks>
+    private void WarnAboutAnotherCategory()
+    {
+        var category = this.Component.Category;
+        if (category is PluginCategory.NONE || this.CategoryBlock is null)
+            return;
+
+        if (new AssistantCategoryKey(category) != this.CategoryBlock.Category)
+            this.Logger.LogError("The assistants page shows the assistant '{Component}' under the category '{PageCategory}', but its category is '{Category}'. Please move it into the section of its category.", this.Component, this.CategoryBlock.Category.Category, category);
+    }
+
+    /// <summary>
+    /// Renders the block again when an import of its assistant changed, the transcription of a media file or the
+    /// loading of web content.
+    /// </summary>
+    private void OnImportStateChanged(ImportOwner owner)
     {
         if (this.OwnedByThisBlock(owner))
-            this.InvokeAsync(this.StateHasChanged).Observe($"{nameof(AssistantBlock<TSettings>)}: rendering a media import change");
+            this.InvokeAsync(this.StateHasChanged).Observe($"{nameof(AssistantBlock<>)}: rendering an import change");
     }
 
     protected override void DisposeResources()
     {
-        this.MediaTranscriptionService.StateChanged -= this.OnMediaImportStateChanged;
-        this.Category?.UnregisterAssistant(this);
+        this.MediaTranscriptionService.StateChanged -= this.OnImportStateChanged;
+        this.WebContentImportService.StateChanged -= this.OnImportStateChanged;
+        this.CategoryBlock?.UnregisterAssistant(this);
         base.DisposeResources();
     }
 

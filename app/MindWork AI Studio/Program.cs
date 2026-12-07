@@ -1,12 +1,26 @@
-using AIStudio.Agents;
-using AIStudio.Agents.AssistantAudit;
+using AIStudio.AIOperations;
+using AIStudio.AIOperations.ConversationSummary;
+using AIStudio.AIOperations.DataSourceChoice;
+using AIStudio.AIOperations.DocumentStructureAnalysis;
+using AIStudio.AIOperations.DocumentTemplateFilling;
+using AIStudio.AIOperations.PluginAudit;
+using AIStudio.AIOperations.RetrievalContextValidation;
+using AIStudio.AIOperations.TextContentCleaning;
+using AIStudio.Assistants;
+using AIStudio.Assistants.BeyondFactsLab;
+using AIStudio.Assistants.ModelComparison;
 using AIStudio.Assistants.VisualBriefing;
+using AIStudio.Chat;
+using AIStudio.Chat.Compression;
+using AIStudio.Chat.Embedded;
 using AIStudio.Settings;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.Databases;
+using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
@@ -16,6 +30,7 @@ using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.SearXNG;
@@ -25,17 +40,13 @@ using AIStudio.Tools.Web;
 
 using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Logging.Console;
 
 using MudBlazor.Services;
 
 using MudExtensions.Services;
-
-#if !DEBUG
-using System.Reflection;
-using Microsoft.Extensions.FileProviders;
-#endif
 
 namespace AIStudio;
 
@@ -96,7 +107,14 @@ internal sealed class Program
         }
         
         API_TOKEN = apiToken;
-        
+
+        var uiToken = Environment.GetEnvironmentVariable(AppAccessPolicy.UI_TOKEN_ENVIRONMENT_VARIABLE);
+        if(string.IsNullOrWhiteSpace(uiToken))
+        {
+            Console.WriteLine($"Error: The {AppAccessPolicy.UI_TOKEN_ENVIRONMENT_VARIABLE} environment variable is not set.");
+            return;
+        }
+
         using var rust = new RustService(rustApiPort, certificateFingerprint);
         var appPort = await rust.GetAppPort();
         if(appPort == 0)
@@ -106,6 +124,7 @@ internal sealed class Program
         }
         
         var runtimeInfo = await rust.GetRuntimeInfo();
+        var tauriDataDirectory = await rust.GetDataDirectory();
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.ConfigureKestrel(kestrelServerOptions =>
         {
@@ -131,7 +150,6 @@ internal sealed class Program
         {
             try
             {
-                var tauriDataDirectory = await rust.GetDataDirectory();
                 if(string.IsNullOrWhiteSpace(tauriDataDirectory))
                     throw new InvalidOperationException("Rust returned an empty Tauri data directory.");
 
@@ -164,11 +182,24 @@ internal sealed class Program
             config.SnackbarConfiguration.HideTransitionDuration = 500;
             config.SnackbarConfiguration.ShowTransitionDuration = 500;
             config.SnackbarConfiguration.SnackbarVariant = Variant.Outlined;
+
+            // Since MudBlazor 9, a click outside an open menu or select also reaches the page behind
+            // it. We keep both modal, so that such a click only closes them:
+            config.PopoverOptions.ModalOverlay = true;
         });
 
-        builder.Services.AddMemoryCache(); // Needed for the Markdown library
         builder.Services.AddMudMarkdownServices();
-        builder.Services.AddSingleton(new MudTheme());
+
+        //
+        // Code blocks in Markdown take their colors from the palettes, see MudMarkdownThemeProvider in the
+        // main layout. Their backgrounds stay those of the code blocks before, so that a code block still
+        // stands out against a white card:
+        //
+        builder.Services.AddSingleton(new MudTheme
+        {
+            PaletteLight = new MudMarkdownPaletteLight { CodeHighlight = MudCodeHighlightThemes.Light.LightPlus with { Background = "#F0F0F0" } },
+            PaletteDark = new MudMarkdownPaletteDark { CodeHighlight = MudCodeHighlightThemes.Dark.DarkPlus with { Background = "#444444" } },
+        });
         builder.Services.AddSingleton(MessageBus.INSTANCE);
         builder.Services.AddSingleton(rust);
         builder.Services.AddSingleton(typeof(RuntimeInfoResponse), runtimeInfo);
@@ -179,6 +210,7 @@ internal sealed class Program
         builder.Services.AddSingleton<ModelImageService>();
         builder.Services.AddSingleton<ToolSettingsService>();
         builder.Services.AddSingleton<WebPageRetrievalService>();
+        builder.Services.AddSingleton<WebContentImportService>();
         builder.Services.AddSingleton<IToolImplementation, ReadWebPageTool>();
         builder.Services.AddSingleton<IToolImplementation, ConfluenceSearchTool>();
         builder.Services.AddSingleton<IWebSearchBackend, SearXNGSearchBackend>();
@@ -190,6 +222,10 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, ReadMailTool>();
         builder.Services.AddSingleton<IToolImplementation, CountMailsTool>();
         builder.Services.AddSingleton<IToolCollection, MailboxToolCollection>();
+        builder.Services.AddSingleton<MathComputationService>();
+        builder.Services.AddSingleton<IToolImplementation, CalculateTool>();
+        builder.Services.AddSingleton<IToolImplementation, ComputeSymbolicallyTool>();
+        builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
         builder.Services.AddSingleton<IToolDefinitionSource, CodeToolDefinitionSource>();
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();
@@ -197,16 +233,30 @@ internal sealed class Program
         builder.Services.AddSingleton<ThreadSafeRandom>();
         builder.Services.AddSingleton<AIJobService>();
         builder.Services.AddSingleton<AssistantSessionService>();
+        builder.Services.AddSingleton<LastContentModeService>();
+        builder.Services.AddSingleton<LastOpenChatService>();
         builder.Services.AddSingleton<VoiceRecordingAvailabilityService>();
         builder.Services.AddSingleton<GlobalShortcutService>();
         builder.Services.AddSingleton<MediaTranscriptionService>();
         builder.Services.AddSingleton<ConversationTokenCounter>();
+        builder.Services.AddSingleton<ChatCompressionService>();
         builder.Services.AddSingleton<VisualBriefingArtifactService>();
         builder.Services.AddSingleton<VisualBriefingStore>();
         builder.Services.AddSingleton<VisualBriefingBuildProgressService>();
         builder.Services.AddSingleton<VisualBriefingBuildOrchestrator>();
         builder.Services.AddSingleton<VisualBriefingPreviewTokenService>();
         builder.Services.AddSingleton<IMediaTranscriptStorage, VisualBriefingTranscriptStorage>();
+        builder.Services.AddSingleton<BeyondFactsLabStore>();
+        builder.Services.AddSingleton<BflConversationService>();
+        builder.Services.AddSingleton<BflWorkStateGenerator>();
+        builder.Services.AddSingleton<BflFieldSuggestionGenerator>();
+        builder.Services.AddSingleton<BflResultGenerator>();
+        builder.Services.AddSingleton<BflResearchRunner>();
+        builder.Services.AddSingleton<BflStoryTeller>();
+        builder.Services.AddSingleton<BflMaterialService>();
+        builder.Services.AddSingleton<ModelComparisonStore>();
+        builder.Services.AddSingleton<ModelComparisonSeriesJudge>();
+        builder.Services.AddSingleton<EmbeddedChatService>();
         builder.Services.AddSingleton<PluginInstallService>();
         builder.Services.AddSingleton<UpdatePolicy>();
         builder.Services.AddSingleton<AssistantPluginGenerationService>();
@@ -224,15 +274,21 @@ internal sealed class Program
         
         // Stateless: every method works on its arguments alone, so one instance serves everyone.
         builder.Services.AddSingleton<HTMLParser>();
-        builder.Services.AddTransient<AgentDataSourceSelection>();
-        builder.Services.AddTransient<AgentRetrievalContextValidation>();
-        builder.Services.AddTransient<AgentTextContentCleaner>();
-        builder.Services.AddTransient<AssistantAuditAgent>();
+        builder.Services.AddSingleton<AIOperationProviderResolver>();
+        builder.Services.AddSingleton<TextContentCleaningOperation>();
+        builder.Services.AddSingleton<DataSourceChoiceOperation>();
+        builder.Services.AddSingleton<RetrievalContextValidationOperation>();
+        builder.Services.AddSingleton<PluginAuditOperation>();
+        builder.Services.AddSingleton<ConversationSummaryOperation>();
+        builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
+        builder.Services.AddSingleton<DocumentTemplateFillingOperation>();
+        builder.Services.AddSingleton<DocumentTemplateStructureService>();
+        builder.Services.AddSingleton<DocumentTemplateFillingService>();
         builder.Services.AddTransient<AssistantPluginAuditService>();
         builder.Services.AddHostedService<UpdateService>();
         builder.Services.AddHostedService<TemporaryChatService>();
-        builder.Services.AddHostedService<TranscriptStagingCleanupService>();
         builder.Services.AddHostedService<ProvenanceCleanupService>();
+        builder.Services.AddHostedService<DocumentTemplateAnalysisCleanupService>();
         builder.Services.AddHostedService<DataRestoreFollowUpService>();
 
         // Compatibility shim, see documentation/compatibility-shims/2026-10-relative-data-paths.md. Remove after 2027-04-14:
@@ -242,6 +298,7 @@ internal sealed class Program
         builder.Services.AddHostedService(sp => sp.GetRequiredService<DataSourceEmbeddingService>());
         builder.Services.AddSingleton<DatabaseClientProvider>();
         builder.Services.AddHostedService<GlobalShortcutService>(serviceProvider => serviceProvider.GetRequiredService<GlobalShortcutService>());
+        builder.Services.AddHostedService<InterfaceSizeService>();
         builder.Services.AddHostedService<RustAvailabilityMonitorService>();
         builder.Services.AddSingleton<NativeShareService>();
         builder.Services.AddScoped<PluginShareService>();
@@ -278,12 +335,18 @@ internal sealed class Program
                 options.KeepAliveInterval = TimeSpan.FromSeconds(30);
             });
 
-        builder.Services.AddSingleton(new HttpClient
-        {
-            BaseAddress = new Uri($"http://localhost:{appPort}")
-        });
+        // For absolute URLs only. The app reads its own files through WebRootFiles:
+        builder.Services.AddSingleton(new HttpClient());
+        builder.Services.AddSingleton<WebRootFiles>();
 
-        builder.WebHost.UseUrls($"http://localhost:{appPort}");
+        //
+        // We listen on the IPv4 loopback address only, where the app window goes. With localhost, the
+        // server would listen on the IPv6 loopback address as well, and a client which resolves
+        // localhost could end up with another process holding that port there.
+        //
+        builder.WebHost.UseUrls($"http://127.0.0.1:{appPort}");
+        builder.Services.Configure<HostFilteringOptions>(AppAccessPolicy.ConfigureHostFiltering);
+        builder.Services.AddSingleton(new AppAccessPolicy(appPort, uiToken));
 
         #if DEBUG
         builder.WebHost.UseWebRoot("wwwroot");
@@ -300,6 +363,10 @@ internal sealed class Program
         // Get a program logger:
         var programLogger = app.Services.GetRequiredService<ILogger<Program>>();
         programLogger.LogInformation("Starting the AI Studio server.");
+
+        // Before any service runs, since emptying the temporary folder deletes what an operation writes there:
+        var temporaryFilesLogger = LOGGER_FACTORY.CreateLogger(nameof(TemporaryFiles));
+        TemporaryFiles.Initialize(tauriDataDirectory, temporaryFilesLogger);
 
         //
         // Observe tasks whose exceptions nobody awaited. We register this before the server starts:
@@ -319,7 +386,11 @@ internal sealed class Program
         // Store the service provider (DI). We need it later for some classes,
         // which are not part of the request pipeline:
         SERVICE_PROVIDER = app.Services;
-        
+
+        // The texts of TA() address the person as the app settings say:
+        var settingsForTexts = app.Services.GetRequiredService<SettingsManager>();
+        I18N.UseAddressFormOf(() => settingsForTexts.ConfigurationData.App.AddressForm);
+
         // Initialize the encryption service:
         programLogger.LogInformation("Initializing the encryption service.");
         var encryptionLogger = app.Services.GetRequiredService<ILogger<Encryption>>();
@@ -338,6 +409,13 @@ internal sealed class Program
         
         DATABASE_CLIENT_PROVIDER = app.Services.GetRequiredService<DatabaseClientProvider>();
 
+        //
+        // These two come first, so that no request reaches anything else without passing them. We add
+        // the host filtering ourselves instead of relying on the defaults of ASP.NET Core to do so:
+        //
+        app.UseHostFiltering();
+        app.UseMiddleware<AppAccessMiddleware>();
+
         programLogger.LogInformation("Initialize internal file system.");
         app.Use(Redirect.HandlerContentAsync);
         app.Use(FileHandler.HandlerAsync);
@@ -346,10 +424,9 @@ internal sealed class Program
         app.UseStaticFiles();
         app.UseDeveloperExceptionPage();
 #else
-        var fileProvider = new ManifestEmbeddedFileProvider(Assembly.GetAssembly(type: typeof(Program))!, "wwwroot");
         app.UseStaticFiles(new StaticFileOptions
         {
-            FileProvider = fileProvider,
+            FileProvider = app.Services.GetRequiredService<WebRootFiles>().FileProvider,
             RequestPath = string.Empty,
         });
 #endif
@@ -370,7 +447,8 @@ internal sealed class Program
         programLogger.LogInformation("The AI Studio server is ready.");
 
         await serverTask;
-        
+        TemporaryFiles.Clear(temporaryFilesLogger);
+
         RUST_SERVICE.Dispose();
         DATABASE_CLIENT_PROVIDER.Dispose();
         PluginFactory.Dispose();

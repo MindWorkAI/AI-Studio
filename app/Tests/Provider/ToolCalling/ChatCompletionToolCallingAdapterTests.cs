@@ -1,5 +1,5 @@
-using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using AIStudio.Provider;
 using AIStudio.Provider.OpenAI;
@@ -59,11 +59,11 @@ public sealed class ChatCompletionToolCallingAdapterTests
 
         var secondRound = await Usages(adapter);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(firstRound, Is.EqualTo(new[] { 1200 }), "The first round reports the conversation up to the question.");
             Assert.That(secondRound, Is.EqualTo(new[] { 9800 }), "The second round reports its own request, tool result included, and leaves it to the loop to drop.");
-        });
+        }
     }
 
     [Test]
@@ -116,12 +116,12 @@ public sealed class ChatCompletionToolCallingAdapterTests
 
         var (call, nextRequest) = await AnswerOneCall(MALFORMED_NAME, "{}", "The tool call was invalid.");
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(call.IsValid, Is.False, "The call is answered as invalid instead of being run.");
             Assert.That(nextRequest, Does.Not.Contain(MALFORMED_NAME), "The provider would reject the whole request over this name.");
             Assert.That(nextRequest, Does.Contain("\"name\":\"invalid_tool_call\""), "The call itself still goes back, or its result would answer a call the provider does not know.");
-        });
+        }
     }
 
     [Test]
@@ -134,12 +134,12 @@ public sealed class ChatCompletionToolCallingAdapterTests
         //
         var (call, nextRequest) = await AnswerOneCall("web_lookup", "{}", "Tool 'web_lookup' is not available.");
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(call.IsValid, Is.True);
             Assert.That(call.ToolName, Is.EqualTo("web_lookup"));
             Assert.That(nextRequest, Does.Contain("\"name\":\"web_lookup\""));
-        });
+        }
     }
 
     [Test]
@@ -153,13 +153,30 @@ public sealed class ChatCompletionToolCallingAdapterTests
 
         var (call, nextRequest) = await AnswerOneCall("web_search", BROKEN_ARGUMENTS, "The tool call was invalid.");
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(call.IsValid, Is.False, "The call is answered as invalid instead of being run.");
             Assert.That(nextRequest, Does.Not.Contain("weather in Berl"), "The provider would reject the whole request over these arguments.");
             Assert.That(nextRequest, Does.Contain("\"arguments\":\"{}\""), "The call itself still goes back, with arguments the provider can read.");
             Assert.That(nextRequest, Does.Contain("\"name\":\"web_search\""), "A valid name goes back as it came, even when the arguments next to it are broken.");
-        });
+        }
+    }
+
+    [Test]
+    public async Task ARoundWhoseStreamWasCutOffEndsWithoutAnOutcome()
+    {
+        //
+        // A reasoning model stopped before its first word, or a connection which broke while it was thinking.
+        // Built from what arrived, the round would have neither text nor calls, and the loop would report a
+        // model which said nothing on top of the message about the stop or the broken connection:
+        //
+        string[] thinking = ["""{"choices":[{"index":0,"delta":{"reasoning_content":"Let me think."}}]}"""];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await ScriptedStream.RoundCompletesAsync(Adapter([..thinking, ScriptedStream.CUT_OFF])), Is.False, "A stream which was cut off is a failed round, not a silent one.");
+            Assert.That(await ScriptedStream.RoundCompletesAsync(Adapter(thinking)), Is.True, "The same stream, closed by the provider, completes the round although it never said [DONE].");
+        }
     }
 
     /// <summary>
@@ -198,10 +215,27 @@ public sealed class ChatCompletionToolCallingAdapterTests
     /// <returns>The call as the loop sees it, and the request of the next round as it goes over the wire.</returns>
     private static async Task<(ToolCallingRequestedCall Call, string NextRequest)> AnswerOneCall(string functionName, string arguments, string result)
     {
-        var toolCallLine = JsonSerializer.Serialize(new
+        //
+        // Built as nodes, since the options of the providers know no anonymous types. The nodes escape the name and the
+        // arguments the way a provider would:
+        //
+        var toolCallLine = new JsonObject
         {
-            Choices = new[] { new { Index = 0, Delta = new { ToolCalls = new[] { new { Index = 0, Id = "call_1", Type = "function", Function = new { Name = functionName, Arguments = arguments } } } } } },
-        }, ProviderJsonOptions.OPTIONS);
+            ["choices"] = new JsonArray(new JsonObject
+            {
+                ["index"] = 0,
+                ["delta"] = new JsonObject
+                {
+                    ["tool_calls"] = new JsonArray(new JsonObject
+                    {
+                        ["index"] = 0,
+                        ["id"] = "call_1",
+                        ["type"] = "function",
+                        ["function"] = new JsonObject { ["name"] = functionName, ["arguments"] = arguments },
+                    }),
+                },
+            }),
+        }.ToJsonString();
 
         var sent = new List<ChatCompletionAPIRequest>();
         var adapter = Adapter(true, sent.Add,
@@ -252,23 +286,12 @@ public sealed class ChatCompletionToolCallingAdapterTests
             [],
             mayAskForSequentialToolCalls,
             [],
-            (request, token) =>
+            (request, streamEnd, token) =>
             {
                 sent(request);
-                return Lines(rounds[nextRound++], token);
+                return ScriptedStream.Lines(rounds[nextRound++], streamEnd, token);
             },
             _ => [],
             NullLogger.Instance);
-    }
-
-    private static async IAsyncEnumerable<ServerSentEvent> Lines(string[] data, [EnumeratorCancellation] CancellationToken token = default)
-    {
-        foreach (var line in data)
-        {
-            token.ThrowIfCancellationRequested();
-            yield return new ServerSentEvent($"data: {line}", line);
-        }
-
-        await Task.CompletedTask;
     }
 }

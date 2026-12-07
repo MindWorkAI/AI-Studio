@@ -143,11 +143,13 @@ public partial class VisualBriefingAssistant : MSGComponentBase
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
+        // Taken before the first await: Blazor may dispose the page meanwhile, see "Loops of a component" in app/AGENTS.md:
+        var sourceMonitorToken = this.sourceMonitorCancellation.Token;
         await base.OnInitializedAsync();
         if (!this.SettingsManager.IsAssistantVisible(
                 ComponentKind.VISUAL_BRIEFING_ASSISTANT,
                 assistantName: T("Visual Briefing Assistant"),
-                requiredPreviewFeature: ComponentKind.VISUAL_BRIEFING_ASSISTANT.RequiredPreviewFeature()))
+                requiredPreviewFeature: ComponentKind.VISUAL_BRIEFING_ASSISTANT.RequiredPreviewFeature))
         {
             this.NavigationManager.NavigateTo(Routes.ASSISTANTS);
             return;
@@ -158,7 +160,10 @@ public partial class VisualBriefingAssistant : MSGComponentBase
         this.BuildProgressService.Changed += this.BuildProgressChanged;
         await this.ReloadListAsync();
         await this.ConsumePendingMediaOutcomesAsync();
-        this.MonitorSourceStatusAsync(this.sourceMonitorCancellation.Token).Observe($"{nameof(VisualBriefingAssistant)}: monitoring the source status");
+        if (sourceMonitorToken.IsCancellationRequested)
+            return;
+
+        this.MonitorSourceStatusAsync(sourceMonitorToken).Observe($"{nameof(VisualBriefingAssistant)}: monitoring the source status");
         if (AssistantLaunchService.TakeTextPayload(ComponentKind.VISUAL_BRIEFING_ASSISTANT) is { } textLaunchPayload && !string.IsNullOrWhiteSpace(textLaunchPayload.Text))
         {
             // A text sent here starts a briefing of its own, which holds what the text demands. The briefing
@@ -203,7 +208,7 @@ public partial class VisualBriefingAssistant : MSGComponentBase
         if (this.formValidationPending && this.visualBriefingForm is not null)
         {
             this.formValidationPending = false;
-            await this.visualBriefingForm.Validate();
+            await this.visualBriefingForm.ValidateAsync();
         }
 
         if (this.selectedBriefing is null || this.IsCurrentBusy)
@@ -225,7 +230,7 @@ public partial class VisualBriefingAssistant : MSGComponentBase
                 "Could not auto-save visual briefing. BriefingId={BriefingId} ExceptionType={ExceptionType}",
                 this.selectedBriefing.BriefingId,
                 exception.GetType().Name);
-            await this.MessageBus.SendError(new(Icons.Material.Filled.SaveAs, T("The visual briefing settings could not be saved.")));
+            await this.MessageBus.SendError(new(AppIcons.SAVE_FAILED, T("The visual briefing settings could not be saved.")));
         }
     }
 

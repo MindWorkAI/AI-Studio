@@ -6,11 +6,11 @@ namespace Build.Tools;
 
 public static class Environment
 {
-    public const string DOTNET_VERSION = "net9.0";
+    public const string DOTNET_VERSION = "net10.0";
     public const string BUILD_OFFLINE_ENVIRONMENT_VARIABLE = "AI_STUDIO_BUILD_OFFLINE";
     public static readonly Encoding UTF8_NO_BOM = new UTF8Encoding(false);
     
-    private static readonly Dictionary<RID, string> ALL_RIDS = Enum.GetValues<RID>().Select(rid => new KeyValuePair<RID, string>(rid, rid.AsMicrosoftRid())).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+    private static readonly Dictionary<RID, string> ALL_RIDS = Enum.GetValues<RID>().Select(rid => new KeyValuePair<RID, string>(rid, rid.MicrosoftRid)).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
     
     public static bool IsWorkingDirectoryValid()
     {
@@ -41,6 +41,13 @@ public static class Environment
         return Path.GetFullPath(directory);
     }
 
+    public static string GetTrimSmokeTestDirectory()
+    {
+        var currentDirectory = Directory.GetCurrentDirectory();
+        var directory = Path.Combine(currentDirectory, "..", "TrimSmokeTest");
+        return Path.GetFullPath(directory);
+    }
+
     /// <summary>
     /// The root of the git repository, which is what a path in a report is written relative to.
     /// </summary>
@@ -68,6 +75,27 @@ public static class Environment
         var currentDirectory = Directory.GetCurrentDirectory();
         var directory = Path.Combine(currentDirectory, "..", "..", "metadata.txt");
         return Path.GetFullPath(directory);
+    }
+
+    /// <summary>
+    /// Replaces a leading ~ of a path, as shells do, with the home folder of the user.
+    /// </summary>
+    /// <remarks>
+    /// A shell expands ~ only at the start of a word, so a path like --output=~/Downloads reaches the build script
+    /// unexpanded, and NuShell passes a quoted ~ unexpanded as well.
+    /// </remarks>
+    /// <param name="path">The path as the user gave it.</param>
+    /// <returns>The path with the home folder in place of a leading ~, or the path unchanged.</returns>
+    public static string ExpandHomeDirectory(string path)
+    {
+        var homeDirectory = global::System.Environment.GetFolderPath(global::System.Environment.SpecialFolder.UserProfile);
+        if (path == "~")
+            return homeDirectory;
+
+        if (path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith(@"~\", StringComparison.Ordinal))
+            return Path.Join(homeDirectory, path[2..]);
+
+        return path;
     }
 
     public static bool IsOfflineBuildRequested(bool offlineOption)

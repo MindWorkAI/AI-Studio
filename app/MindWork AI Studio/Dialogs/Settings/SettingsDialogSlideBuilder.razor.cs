@@ -3,7 +3,9 @@
 using AIStudio.Assistants.SlideBuilder;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.PowerPoint;
+using AIStudio.Tools.Rust;
 
 using Microsoft.AspNetCore.Components;
 
@@ -29,9 +31,20 @@ public partial class SettingsDialogSlideBuilder : SettingsDialogBase
     private PresentationTemplate? template;
 
     /// <summary>
+    /// Why the preselected template was not read, when its XML would not fit into the memory of this computer; null otherwise.
+    /// </summary>
+    private DocumentTooLargeException? tooLargeTemplate;
+
+    /// <summary>
     /// The path the template and the layout options were read from; null before the first reading.
     /// </summary>
     private string? templatePathRead;
+
+    /// <summary>
+    /// What the preselection of the template offers: no template, then the PowerPoint document templates,
+    /// see ConfigurationSelectDataFactory.GetDocumentTemplatesData.
+    /// </summary>
+    private IEnumerable<ConfigurationSelectData<string>> TemplateOptions => ConfigurationSelectDataFactory.GetDocumentTemplatesData(this.SettingsManager.ConfigurationData.DocumentTemplates, FileTypes.POWER_POINT_TEMPLATE);
 
     /// <summary>
     /// What the preselection of the maximum number of bullet points offers: no maximum, then 1 up to the most a slide may hold.
@@ -62,21 +75,32 @@ public partial class SettingsDialogSlideBuilder : SettingsDialogBase
     /// <summary>
     /// Reads the layouts and the slides of the preselected template, unless they were read from it already.
     /// </summary>
+    /// <remarks>
+    /// The file is the one the preselected document template names now, so a template whose file changed in the
+    /// app settings is read again.
+    /// </remarks>
     private void ReadTemplate()
     {
-        var templatePath = this.SettingsManager.ConfigurationData.SlideBuilder.TemplatePath;
+        var templatePath = this.SettingsManager.ConfigurationData.DocumentTemplates.FindServing(FileTypes.POWER_POINT_TEMPLATE, this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedDocumentTemplate)?.FilePath ?? string.Empty;
         if (string.Equals(templatePath, this.templatePathRead, StringComparison.Ordinal))
             return;
 
         this.templatePathRead = templatePath;
         this.template = null;
+        this.tooLargeTemplate = null;
         this.layoutOptions = [];
         if (string.IsNullOrWhiteSpace(templatePath) || !File.Exists(templatePath))
             return;
 
         try
         {
-            this.template = PresentationTemplate.ReadFile(templatePath);
+            this.template = PresentationTemplate.ReadFile(templatePath, this.Logger);
+        }
+        catch (DocumentTooLargeException e)
+        {
+            this.Logger.LogWarning("The PowerPoint template '{TemplatePath}' does not fit into the memory of this computer: {Reason}", templatePath, e.Message);
+            this.tooLargeTemplate = e;
+            return;
         }
         catch (Exception e)
         {
@@ -94,13 +118,13 @@ public partial class SettingsDialogSlideBuilder : SettingsDialogBase
     /// The choices number the slides of a template, so they mean nothing for another one. A lock of
     /// the organization keeps them, though: its template and its choices belong together.
     /// </remarks>
-    private void SetTemplatePath(string path)
+    private void SetTemplate(string documentTemplateId)
     {
         var settings = this.SettingsManager.ConfigurationData.SlideBuilder;
-        if (string.Equals(settings.TemplatePath, path, StringComparison.Ordinal))
+        if (string.Equals(settings.PreselectedDocumentTemplate, documentTemplateId, StringComparison.OrdinalIgnoreCase))
             return;
 
-        settings.TemplatePath = path;
+        settings.PreselectedDocumentTemplate = documentTemplateId;
         if (!AreTemplateSlideUsesLocked())
             settings.PreselectedTemplateSlideUses = new();
     }
@@ -112,7 +136,7 @@ public partial class SettingsDialogSlideBuilder : SettingsDialogBase
     /// </summary>
     private static List<ConfigurationSelectData<TemplateSlideUse>> UseOptionsOf(TemplateSlide slide) => Enum.GetValues<TemplateSlideUse>()
         .Where(use => use is not TemplateSlideUse.EDIT || slide.IsEditable)
-        .Select(use => new ConfigurationSelectData<TemplateSlideUse>(use.Name(), use))
+        .Select(use => new ConfigurationSelectData<TemplateSlideUse>(use.Name, use))
         .ToList();
 
     /// <summary>

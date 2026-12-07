@@ -4,6 +4,8 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 
+using Microsoft.Extensions.Logging.Abstractions;
+
 using A = DocumentFormat.OpenXml.Drawing;
 using P = DocumentFormat.OpenXml.Presentation;
 using P14 = DocumentFormat.OpenXml.Office2010.PowerPoint;
@@ -51,12 +53,12 @@ public sealed class PresentationWriterTests
         var (file, _) = await WriteAsync(DECK, OPTIONS, new TestTemplateOptions(ExampleSlides: 2), new FakePictureSource(WIDE_PICTURE, WIDE_PICTURE));
         using var document = PresentationDocument.Open(file, false);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(document.PresentationPart!.SlideParts.Count(), Is.EqualTo(5), "The sample slides of the template are gone, parts included.");
             Assert.That(SlidesOf(document).Select(TitleOf), Is.EqualTo(new[] { "Mars", "Why Mars", "The rocket", "Landing", "Costs" }), "The presentation holds the slides of the deck, nothing more.");
-        });
+        }
     }
 
     [Test]
@@ -66,11 +68,11 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(file, false);
 
         var sections = document.PresentationPart!.Presentation!.Descendants<P14.Section>().ToList();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(sections.Select(section => section.Name?.Value), Is.EqualTo(new[] { "Mars", "Why Mars", "Landing" }), "The section of the template's samples is gone, and the title slide forms a section named after the presentation.");
             Assert.That(sections.Select(section => section.Descendants<P14.SectionSlideIdListEntry>().Count()), Is.EqualTo(new[] { 1, 2, 2 }));
-        });
+        }
     }
 
     [Test]
@@ -83,14 +85,14 @@ public sealed class PresentationWriterTests
         var slide = SlidesOf(document)[1].Slide!;
         var placeholders = slide.Descendants<P.PlaceholderShape>().Select(placeholder => (placeholder.Type?.InnerText ?? "obj", placeholder.Index?.Value)).ToList();
         var textBody = slide.Descendants<P.Shape>().Single(shape => shape.Descendants<P.PlaceholderShape>().Single().Index?.Value == 1).TextBody!;
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(placeholders, Is.EqualTo(new (string, uint?)[] { ("title", null), ("obj", 1), ("ftr", 10), ("sldNum", 11) }));
             Assert.That(textBody.Elements<A.Paragraph>().Select(paragraph => paragraph.ParagraphProperties?.Level?.Value ?? 0), Is.EqualTo(new[] { 0, 1 }));
             Assert.That(textBody.InnerText, Is.EqualTo("Close to EarthTwo years per trip"));
             Assert.That(slide.Descendants<P.Shape>().Any(shape => shape.InnerText == "Mission team"), Is.True, "The footer carries the text the user chose.");
             Assert.That(slide.Descendants<A.Field>().Single().Type?.Value, Is.EqualTo("slidenum"), "PowerPoint fills in the number itself.");
-        });
+        }
     }
 
     [Test]
@@ -107,11 +109,11 @@ public sealed class PresentationWriterTests
         var (chosen, _) = await WriteAsync(deck, OPTIONS with { VariantLabel = "B" });
         var (unknown, _) = await WriteAsync(deck, OPTIONS with { VariantLabel = "Z" });
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(LayoutNamesOf(chosen), Is.EqualTo(new[] { "B Title", "B Content", "B Content", "B Content" }), "Chapters keep the variant.");
             Assert.That(LayoutNamesOf(unknown), Is.EqualTo(new[] { "A Title", "A Content", "A Content", "A Content" }), "A variant the template lacks falls back to its first one.");
-        });
+        }
     }
 
     [Test]
@@ -129,7 +131,7 @@ public sealed class PresentationWriterTests
         var backdrop = slides[3].Slide!.Descendants<P.Picture>().Single();
         var crop = backdrop.BlipFill!.GetFirstChild<A.SourceRectangle>()!;
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(transform.Extents!.Cx!.Value, Is.EqualTo(RIGHT_PICTURE.Width));
             Assert.That(transform.Extents.Cy!.Value, Is.EqualTo(RIGHT_PICTURE.Width / 4));
@@ -138,7 +140,7 @@ public sealed class PresentationWriterTests
             Assert.That(crop.Right?.Value, Is.EqualTo(27_778));
             Assert.That(crop.Top, Is.Null);
             Assert.That(slides[2].ImageParts.Count(), Is.EqualTo(1));
-        });
+        }
     }
 
     [Test]
@@ -149,13 +151,13 @@ public sealed class PresentationWriterTests
 
         // The icon lands in the backdrop, which the validator advises against, and keeps its edges anyway:
         var icon = SlidesOf(document)[3].Slide!.Descendants<P.Picture>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(icon.BlipFill!.GetFirstChild<A.SourceRectangle>(), Is.Null);
             Assert.That(icon.ShapeProperties!.Transform2D!.Extents!.Cx!.Value, Is.EqualTo(WHOLE_SLIDE.Width));
             Assert.That(icon.ShapeProperties.Transform2D.Extents.Cy!.Value, Is.EqualTo(WHOLE_SLIDE.Width / 4));
             Assert.That(ValidationErrorsOf(document), Is.Empty);
-        });
+        }
     }
 
     [Test]
@@ -164,12 +166,12 @@ public sealed class PresentationWriterTests
         var (file, result) = await WriteAsync(DECK, OPTIONS, pictures: new FakePictureSource(WIDE_PICTURE with { ContentType = "image/webp" }, WIDE_PICTURE));
         using var document = PresentationDocument.Open(file, false);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SkippedPictures, Is.EqualTo(new[] { 1 }));
             Assert.That(SlidesOf(document)[2].Slide!.Descendants<P.Picture>(), Is.Empty, "The slot stays empty rather than holding a picture nobody can see.");
             Assert.That(ValidationErrorsOf(document), Is.Empty);
-        });
+        }
     }
 
     [Test]
@@ -186,14 +188,14 @@ public sealed class PresentationWriterTests
         using var keptDocument = PresentationDocument.Open(kept, false);
         var keptSlide = SlidesOf(keptDocument)[0];
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(PicturePlaceholdersOf(SlidesOf(leftDocument)[0]), Is.Empty, "By default, no prompt text stays behind.");
             Assert.That(PicturePlaceholdersOf(keptSlide), Has.Count.EqualTo(1));
             Assert.That(PlaceholderShapeOf(keptSlide, "pic", 20).TextBody, Is.Null, "Without a text of its own, the placeholder shows the prompt text of the layout.");
             Assert.That(keptSlide.ImageParts, Is.Empty);
             Assert.That(ValidationErrorsOf(keptDocument), Is.Empty);
-        });
+        }
     }
 
     [Test]
@@ -203,13 +205,13 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(file, false);
         var slide = SlidesOf(document)[2];
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.SkippedPictures, Is.EqualTo(new[] { 1 }));
             Assert.That(slide.Slide!.Descendants<P.Picture>(), Is.Empty);
             Assert.That(PicturePlaceholdersOf(slide), Has.Count.EqualTo(1), "The user can insert the picture there themselves.");
             Assert.That(ValidationErrorsOf(document), Is.Empty);
-        });
+        }
     }
 
     [Test]
@@ -219,13 +221,13 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(file, false);
 
         var table = SlidesOf(document)[4].Slide!.Descendants<A.Table>().Single();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(table.TableProperties!.GetFirstChild<A.TableStyleId>()?.Text, Is.EqualTo(TestTemplate.DEFAULT_TABLE_STYLE_ID));
             Assert.That(table.TableProperties.FirstRow?.Value, Is.True, "The headers are the first row.");
             Assert.That(table.Elements<A.TableRow>().Select(row => row.InnerText), Is.EqualTo(new[] { "ItemCost", "Fuel10" }));
             Assert.That(table.TableGrid!.Elements<A.GridColumn>().Sum(column => column.Width!.Value), Is.EqualTo(TestTemplate.MASTER_BODY_BOUNDS.Width), "The columns span the slot exactly.");
-        });
+        }
     }
 
     [Test]
@@ -234,11 +236,11 @@ public sealed class PresentationWriterTests
         var (file, _) = await WriteAsync(DECK, OPTIONS, new TestTemplateOptions(AsTemplate: true));
         using var document = PresentationDocument.Open(file, false);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(document.DocumentType, Is.EqualTo(PresentationDocumentType.Presentation));
             Assert.That(ValidationErrorsOf(document), Is.Empty);
-        });
+        }
     }
 
     [Test]
@@ -257,7 +259,7 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(file, false);
         var slides = SlidesOf(document);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(slides.Select(TitleOf), Is.EqualTo(new[] { "Consultation hour", "Agenda", "News", "Questions", "Impressum" }));
@@ -265,7 +267,7 @@ public sealed class PresentationWriterTests
             Assert.That(BodyParagraphsOf(slides[2]).Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "AI Studio:", "EINSTEIN:" }));
             Assert.That(slides[3].Slide!.Show, Is.Null, "The user chose the slide, so it shows although the template hides it.");
             Assert.That(document.PresentationPart.Presentation!.SlideIdList!.Elements<P.SlideId>().Select(slideId => slideId.Id!.Value), Is.Unique);
-        });
+        }
     }
 
     [Test]
@@ -283,13 +285,13 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(file, false);
         var sections = document.PresentationPart!.Presentation!.Descendants<P14.Section>().ToList();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(SlidesOf(document).Select(TitleOf), Is.EqualTo(new[] { "Consultation hour", "Impressum", "Agenda", "News" }), "An imprint is a slide like any other: nothing moves it to the end.");
             Assert.That(sections.Select(section => section.Name?.Value), Is.EqualTo(new[] { "Weekly", "Agenda" }));
             Assert.That(sections.Select(section => section.Descendants<P14.SectionSlideIdListEntry>().Count()), Is.EqualTo(new[] { 2, 2 }));
-        });
+        }
     }
 
     [Test]
@@ -302,7 +304,7 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(withFooter, false);
         var slides = SlidesOf(document);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(slides.Select(slide => slide.SlideLayoutPart?.SlideLayout?.CommonSlideData?.Name?.Value), Is.EqualTo(new[] { "B Title", "B Content" }));
@@ -310,7 +312,47 @@ public sealed class PresentationWriterTests
             Assert.That(FootersOf(slides[0]), Is.EqualTo(new[] { "Mission team" }));
             Assert.That(FootersOf(slides[1]), Is.EqualTo(new[] { "Mission team" }));
             Assert.That(FootersOfSlide(withoutFooter, 1), Is.EqualTo(new[] { "Old footer" }), "Without a footer of the presentation, a kept slide keeps its own.");
-        });
+        }
+    }
+
+    [Test]
+    public async Task ThePlaceholdersOfTheTemplateAndOfTheFooterShowTheirValuesOnEverySlide()
+    {
+        var templateOptions = new TestTemplateOptions(Slides:
+        [
+            new TestSlide(0, (TestPlaceholder.Title(), "{{title}}"), (new TestPlaceholder(P.PlaceholderValues.SubTitle, 1), "{{meeting.date}}"), (new TestPlaceholder(P.PlaceholderValues.Footer, 10), "Old footer")),
+        ])
+        {
+            MasterTextBoxes = [new TestTextBox(new SlotBounds(9_000_000, 100_000, 3_000_000, 300_000), "{{classification}}")],
+        };
+
+        var deck = new SlideDeckSpec("Weekly", [Keep(1), new SlideSpec("L2", false, "Why Mars", string.Empty, [Text(new SlideParagraph("Close to Earth", 0))], [], [], null)]);
+        var options = OPTIONS with
+        {
+            FooterText = "{{project.name}} · {{date}}",
+            PlaceholderValues = new Dictionary<string, string>
+            {
+                ["title"] = "Weekly ä ß € é ø ş ł ж 日本 한",
+                ["project.name"] = "Mars",
+                ["date"] = "December 3, 2026",
+                ["classification"] = "Internal",
+            },
+        };
+
+        var written = await WriteAsync(deck, options, templateOptions);
+        using var document = PresentationDocument.Open(written.File, false);
+        var slides = SlidesOf(document);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(slides.Select(TitleOf), Is.EqualTo(new[] { "Weekly ä ß € é ø ş ł ж 日本 한", "Why Mars" }), "A kept slide of the template shows the values.");
+            Assert.That(FootersOf(slides[0]), Is.EqualTo(new[] { "Mars · December 3, 2026" }));
+            Assert.That(FootersOf(slides[1]), Is.EqualTo(new[] { "Mars · December 3, 2026" }));
+            Assert.That(document.PresentationPart!.SlideMasterParts.Single().SlideMaster!.InnerText, Does.Contain("Internal").And.Not.Contain("{{"), "The slide master shows the values on every slide.");
+            Assert.That(PlaceholderShapeOf(slides[0], "subTitle", 1).TextBody!.InnerText, Is.Empty, "A placeholder without a value goes.");
+            Assert.That(written.Result.UnfilledPlaceholders, Is.EqualTo(new[] { "meeting.date" }));
+        }
     }
 
     [Test]
@@ -321,24 +363,16 @@ public sealed class PresentationWriterTests
             new TestLayout("A Content", TestPlaceholder.Title(), TestPlaceholder.Text(1, TestTemplate.MASTER_BODY_BOUNDS), TestPlaceholder.Footer(10, FOOTER)),
             new TestLayout("B Content", TestPlaceholder.Title(), TestPlaceholder.Text(2, TestTemplate.MASTER_BODY_BOUNDS), TestPlaceholder.Footer(12, FOOTER)));
 
-        var template = PresentationTemplate.Read(templateFile);
-        templateFile.Position = 0;
-
-        using var output = new MemoryStream();
-        await templateFile.CopyToAsync(output);
-        output.Position = 0;
-        await PresentationWriter.WriteAsync(output, template, new SlideDeckSpec("Weekly", [Keep(1)]), OPTIONS with { VariantLabel = "B" }, new FakePictureSource(), CancellationToken.None);
-        output.Position = 0;
-
-        using var document = PresentationDocument.Open(output, false);
+        var (file, _) = await WriteFromAsync(templateFile, new SlideDeckSpec("Weekly", [Keep(1)]), OPTIONS with { VariantLabel = "B" });
+        using var document = PresentationDocument.Open(file, false);
         var slide = SlidesOf(document)[0];
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(slide.SlideLayoutPart?.SlideLayout?.CommonSlideData?.Name?.Value, Is.EqualTo("B Content"));
             Assert.That(slide.Slide!.Descendants<P.PlaceholderShape>().Select(placeholder => (placeholder.Type?.InnerText ?? "obj", placeholder.Index?.Value)), Is.EqualTo(new (string, uint?)[] { ("title", null), ("obj", 2), ("ftr", 12) }));
             Assert.That(FootersOf(slide), Is.EqualTo(new[] { "Mission team" }));
-        });
+        }
     }
 
     [Test]
@@ -364,7 +398,7 @@ public sealed class PresentationWriterTests
         var slide = SlidesOf(document)[0];
         var paragraphs = BodyParagraphsOf(slide);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(TitleOf(slide), Is.EqualTo("News of the week"));
@@ -376,7 +410,7 @@ public sealed class PresentationWriterTests
             Assert.That(paragraphs[0].Elements<A.Run>().Single().RunProperties?.FontSize, Is.Null, "A main point keeps what the author chose for main points.");
             Assert.That(PlaceholderShapeOf(slide, "body", 17).TextBody!.InnerText, Is.EqualTo("This week"), "A slot the template slide left out gets its placeholder from the layout.");
             Assert.That(slide.Slide!.Descendants<P.NonVisualDrawingProperties>().Select(properties => properties.Id!.Value), Is.Unique);
-        });
+        }
     }
 
     [Test]
@@ -388,11 +422,11 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(file, false);
         var slide = SlidesOf(document)[0];
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(TitleOf(slide), Is.EqualTo("News"));
             Assert.That(BodyParagraphsOf(slide).Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "AI Studio:", "EINSTEIN:" }));
-        });
+        }
     }
 
     [Test]
@@ -410,7 +444,7 @@ public sealed class PresentationWriterTests
         using (var stream = slide.ImageParts.Single().GetStream(FileMode.Open, FileAccess.Read))
             stream.CopyTo(pictureData);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(TitleOf(slide), Is.EqualTo("The rocket"));
@@ -418,7 +452,7 @@ public sealed class PresentationWriterTests
             Assert.That(slide.Slide!.Descendants<P.Picture>().Count(), Is.EqualTo(1));
             Assert.That(pictureData.ToArray(), Is.EqualTo(new byte[] { 4, 5, 6 }), "The old picture leaves the file along with its shape.");
             Assert.That(slide.Slide!.Descendants<P.Picture>().Single().ShapeProperties!.Transform2D!.Extents!.Cy!.Value, Is.EqualTo(RIGHT_PICTURE.Height), "The old picture was fit into its slot, which therefore stays as large as the layout makes it.");
-        });
+        }
     }
 
     [Test]
@@ -433,12 +467,12 @@ public sealed class PresentationWriterTests
         var transform = SlidesOf(document)[0].Slide!.Descendants<P.Picture>().Single().ShapeProperties!.Transform2D!;
         var bounds = new SlotBounds(transform.Offset!.X!.Value, transform.Offset.Y!.Value, transform.Extents!.Cx!.Value, transform.Extents.Cy!.Value);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(moved.Contains(bounds, 0, 0), Is.True, $"The picture fits into the slot where the slide put it, but lies at {bounds}.");
             Assert.That(bounds.Width, Is.EqualTo(moved.Width), "The wide picture takes the whole width of the moved slot.");
-        });
+        }
     }
 
     [Test]
@@ -457,7 +491,7 @@ public sealed class PresentationWriterTests
         var table = shapeTree.Elements<P.GraphicFrame>().Single();
         var note = shapeTree.Elements<P.Shape>().Single(shape => shape.TextBody?.InnerText == "Source: last year");
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(RowsOf(table), Is.EqualTo(new[] { "Item | Cost", "Fuel | 10", "Food | 5" }), "No row of the old table is left below the shorter new one.");
@@ -465,7 +499,7 @@ public sealed class PresentationWriterTests
             Assert.That(shapeTree.Elements().ToList().IndexOf(table), Is.LessThan(shapeTree.Elements().ToList().IndexOf(note)), "The new table lies where the old one did, behind what lay in front of it.");
             Assert.That(RowsOf(slides[1].Slide!.Descendants<P.GraphicFrame>().Single()), Is.EqualTo(new[] { "Step | Date", "Launch | 2030" }));
             Assert.That(slides[1].Slide!.Descendants<P.PlaceholderShape>().Count(placeholder => placeholder.Type?.InnerText == "tbl"), Is.EqualTo(1), "The empty placeholder the free table stood in for is gone.");
-        });
+        }
     }
 
     [Test]
@@ -477,11 +511,11 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(file, false);
         var slide = SlidesOf(document)[0];
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(TitleOf(slide), Is.EqualTo("New costs"));
             Assert.That(RowsOf(slide.Slide!.Descendants<P.GraphicFrame>().Single()), Has.Count.EqualTo(6));
-        });
+        }
     }
 
     [Test]
@@ -493,7 +527,7 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(file, false);
         var slide = SlidesOf(document)[0];
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(BodyParagraphsOf(slide).Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "A new release" }));
@@ -503,7 +537,7 @@ public sealed class PresentationWriterTests
             Assert.That(slide.Slide.Descendants<P.PlaceholderShape>().Where(placeholder => placeholder.Index?.Value == 17), Is.Empty, "The label of the template is gone, with its sample text.");
             Assert.That(slide.Slide.Descendants<A.SolidFill>().Count(), Is.EqualTo(1), "What the model does not remove stays.");
             Assert.That(slide.ChartParts.Count(), Is.EqualTo(1));
-        });
+        }
     }
 
     [Test]
@@ -517,7 +551,7 @@ public sealed class PresentationWriterTests
         var slide = SlidesOf(document)[0];
         var secondHeading = ShapeWithIdOf(slide, 5);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(PlaceholderShapeOf(slide, "body", 17).TextBody!.InnerText, Is.EqualTo("Mars"));
@@ -528,7 +562,7 @@ public sealed class PresentationWriterTests
             Assert.That(slide.Slide!.Descendants<P.NonVisualDrawingProperties>().Select(properties => properties.Id!.Value), Has.None.EqualTo(7U).And.None.EqualTo(8U), "The third heading and its text are removed.");
             Assert.That(slide.Slide.Descendants<P.Shape>().Select(shape => shape.TextBody?.InnerText), Has.Some.EqualTo("Bildquelle hier angeben"), "What the model does not remove stays.");
             Assert.That(slide.Slide.Descendants<P.Picture>().Count(), Is.EqualTo(1));
-        });
+        }
     }
 
     [Test]
@@ -541,7 +575,7 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(file, false);
         var slide = SlidesOf(document)[0];
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(slide.SlideLayoutPart?.SlideLayout?.CommonSlideData?.Name?.Value, Is.EqualTo("B Content"));
@@ -549,7 +583,7 @@ public sealed class PresentationWriterTests
             Assert.That(ShapeWithIdOf(slide, 5).TextBody!.InnerText, Is.EqualTo("Moon"));
             Assert.That(ShapeWithIdOf(slide, 7).TextBody!.InnerText, Is.EqualTo("Venus"));
             Assert.That(ShapeWithIdOf(slide, 6).TextBody!.InnerText, Is.EqualTo("Duis autem"), "A copy the slide leaves empty keeps the content of the template.");
-        });
+        }
     }
 
     [Test]
@@ -561,13 +595,68 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(file, false);
         var slide = SlidesOf(document)[0];
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(slide.Slide!.Descendants<P.GraphicFrame>(), Is.Empty);
             Assert.That(slide.ChartParts, Is.Empty);
             Assert.That(slide.ImageParts.Count(), Is.EqualTo(1), "The picture nobody removed keeps its part.");
-        });
+        }
+    }
+
+    [Test]
+    public async Task ARemovedVideoLeavesTheFile()
+    {
+        var templateOptions = new TestTemplateOptions(Slides: [new TestSlide(2, (TestPlaceholder.Title(), "Launch")) { Elements = [TestElement.Video(RIGHT_PICTURE, 4, 5, 6)] }]);
+        var deck = new SlideDeckSpec("Weekly", [Edit(1) with { Removals = ["element 1"] }]);
+
+        var (file, _) = await WriteAsync(deck, OPTIONS, templateOptions);
+        using var document = PresentationDocument.Open(file, false);
+        var slide = SlidesOf(document)[0];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(slide.Slide!.Descendants<P.Picture>(), Is.Empty);
+            Assert.That(slide.ImageParts, Is.Empty, "The poster frame leaves the file along with its shape.");
+            Assert.That(slide.DataPartReferenceRelationships, Is.Empty, "The slide no longer refers to the video.");
+            Assert.That(document.DataParts, Is.Empty, "The video leaves the file along with its shape.");
+        }
+    }
+
+    [Test]
+    public async Task ALinkOfAKeptSlideKeepsNoRemovedSlideInTheFile()
+    {
+        var templateOptions = new TestTemplateOptions(Slides:
+        [
+            new TestSlide(2, (TestPlaceholder.Title(), "Agenda")) { Elements = [TestElement.TextBox(HEADING, "Launch"), TestElement.TextBox(LEFT_TEXT, "Budget")] },
+            new TestSlide(2, (TestPlaceholder.Title(), "Launch")) { Elements = [TestElement.Video(RIGHT_PICTURE, 4, 5, 6)] },
+            new TestSlide(2, (TestPlaceholder.Title(), "Budget"))
+        ]);
+
+        using var templateFile = TestTemplate.Create(templateOptions, Layouts());
+        using (var templateDocument = PresentationDocument.Open(templateFile, true))
+        {
+            // The agenda leads to both other slides, as a table of contents does:
+            var templateSlides = SlidesOf(templateDocument);
+            LinkText(templateSlides[0], "Launch", templateSlides[1]);
+            LinkText(templateSlides[0], "Budget", templateSlides[2]);
+        }
+
+        var (file, _) = await WriteFromAsync(templateFile, new SlideDeckSpec("Weekly", [Keep(1), Keep(3)]), OPTIONS);
+        using var document = PresentationDocument.Open(file, false);
+        var slides = SlidesOf(document);
+        var links = slides[0].Slide!.Descendants<A.HyperlinkOnClick>().ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(document.GetAllParts().OfType<SlidePart>().Count(), Is.EqualTo(2), "The removed slide leaves the file, although the agenda led to it.");
+            Assert.That(document.DataParts, Is.Empty, "The video of the removed slide leaves the file along with it.");
+            Assert.That(links, Has.Count.EqualTo(1), "Only the link to the slide which is gone is gone.");
+            Assert.That(links.Select(link => slides[0].GetPartById(link.Id!.Value!)), Has.All.SameAs(slides[1]), "The link to the kept slide still leads to it.");
+            Assert.That(slides[0].Slide!.InnerText, Does.Contain("Launch"), "The text of the link stays, as a plain text.");
+        }
     }
 
     [Test]
@@ -586,12 +675,12 @@ public sealed class PresentationWriterTests
         using var document = PresentationDocument.Open(file, false);
         var slides = SlidesOf(document);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
             Assert.That(slides[0].Slide!.Timing, Is.Null, "An animation of a shape which is gone would break the slide.");
             Assert.That(slides[1].Slide!.Timing, Is.Not.Null, "The animated shape is still there.");
-        });
+        }
     }
 
     /// <summary>
@@ -676,6 +765,15 @@ public sealed class PresentationWriterTests
     private static P.Shape ShapeWithIdOf(SlidePart slide, uint id) => slide.Slide!.Descendants<P.Shape>()
         .Single(shape => shape.NonVisualShapeProperties?.NonVisualDrawingProperties?.Id?.Value == id);
 
+    /// <summary>
+    /// Turns a text of a slide into a link to another slide, as PowerPoint writes one.
+    /// </summary>
+    private static void LinkText(SlidePart slide, string text, SlidePart target)
+    {
+        var run = slide.Slide!.Descendants<A.Run>().Single(run => run.InnerText == text);
+        run.RunProperties = new A.RunProperties(new A.HyperlinkOnClick { Id = slide.GetIdOfPart(slide.AddPart(target)), Action = "ppaction://hlinksldjump" });
+    }
+
     private static TestLayout[] Layouts() =>
     [
         new("A Title", TestPlaceholder.Title(), TestPlaceholder.Subtitle(SUBTITLE), TestPlaceholder.Footer(10, FOOTER), TestPlaceholder.SlideNumber(11, SLIDE_NUMBER)),
@@ -696,19 +794,29 @@ public sealed class PresentationWriterTests
     /// <summary>
     /// Writes a presentation from a template file of the test's own, e.g., from a presentation written before.
     /// </summary>
+    /// <remarks>
+    /// The presentation comes about as in the Slide Assistant: from a template file into the file the user chose.
+    /// </remarks>
     private static async Task<WrittenPresentation> WriteFromAsync(Stream templateFile, SlideDeckSpec deck, PresentationWriteOptions options, IPictureSource? pictures = null)
     {
-        templateFile.Position = 0;
-        var template = PresentationTemplate.Read(templateFile);
-        templateFile.Position = 0;
+        var folder = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), "mindwork-ai-studio-tests", Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var templatePath = Path.Join(folder, "template.pptx");
+            var targetPath = Path.Join(folder, "presentation.pptx");
+            templateFile.Position = 0;
+            await using (var file = new FileStream(templatePath, FileMode.CreateNew, FileAccess.Write))
+                await templateFile.CopyToAsync(file);
 
-        // The writer edits a copy of the template, as the Slide Assistant does with one on disk:
-        var output = new MemoryStream();
-        await templateFile.CopyToAsync(output);
-        output.Position = 0;
-        var result = await PresentationWriter.WriteAsync(output, template, deck, options, pictures ?? new FakePictureSource(), CancellationToken.None);
-        output.Position = 0;
-        return new WrittenPresentation(output, result);
+            var basis = PresentationTemplate.ReadFile(templatePath, NullLogger.Instance).DescribeBasisOf(deck);
+            var result = await PresentationFile.CreateAsync(templatePath, targetPath, deck, basis, options, pictures ?? new FakePictureSource(), NullLogger.Instance, CancellationToken.None);
+            Assert.That(result.IsWritten, Is.True, "The template stays as it is, so the deck still fits.");
+            return new WrittenPresentation(new MemoryStream(await File.ReadAllBytesAsync(targetPath)), result);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     private static List<string> ValidationErrorsOf(PresentationDocument document) => new OpenXmlValidator(FileFormatVersions.Office2019)
@@ -765,5 +873,5 @@ public sealed class PresentationWriterTests
     /// </summary>
     /// <param name="File">The presentation, positioned at its start.</param>
     /// <param name="Result">What happened beyond writing.</param>
-    private sealed record WrittenPresentation(MemoryStream File, PresentationWriteResult Result);
+    private sealed record WrittenPresentation(MemoryStream File, PresentationFileResult Result);
 }

@@ -69,7 +69,7 @@ public partial class SlideAssistant
         this.pictureLibraryPath = path;
         await this.ReadPictureLibraryOverviewAsync();
         if (this.Form is not null)
-            await this.Form.Validate();
+            await this.Form.ValidateAsync();
     }
 
     private async Task UseNoPictureLibrary() => await this.OnPictureLibraryChanged(string.Empty);
@@ -227,7 +227,7 @@ public partial class SlideAssistant
         if (library.Pictures.Count == 0)
             return string.Empty;
 
-        var list = string.Join(Environment.NewLine, library.Pictures.Select((picture, index) => $"- Picture {firstNumber + index}: {picture.Name}{(picture.IsIcon ? " (icon)" : string.Empty)}"));
+        var list = string.Join('\n',library.Pictures.Select((picture, index) => $"- Picture {firstNumber + index}: {picture.Name}{(picture.IsIcon ? " (icon)" : string.Empty)}"));
         var sanitizedList = await guardService.SanitizeAsync(list, PromptInjectionSource.FileContent(folderPath), promptInjectionScope);
         return $"""
 

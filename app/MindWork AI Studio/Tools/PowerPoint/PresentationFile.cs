@@ -1,24 +1,21 @@
+using AIStudio.Tools.OpenXml;
+
 namespace AIStudio.Tools.PowerPoint;
 
 /// <summary>
 /// Creates a presentation file from a template and a slide deck.
 /// </summary>
 /// <remarks>
-/// The presentation comes about in a copy of the template in the temporary folder, and only the
-/// complete presentation is streamed into the file the user chose. Nothing is created next to that
-/// file: inside the Flatpak, the save dialog grants access to exactly the chosen file, and to nothing
-/// next to it. A failure before the presentation is complete therefore leaves the target untouched,
-/// and neither the template nor the presentation has to be held in memory.
+/// The writer edits a PackageSkeleton of the template, which holds only its XML. The skeleton then writes the
+/// presentation into a StagedDocument, with the pictures and videos of the template streamed through and the new
+/// pictures taken from their files, see StagedPictures. Only the complete presentation is streamed into the file the
+/// user chose, see TargetFile. Neither the template nor the pictures come into memory as a whole on the way, nor into
+/// the temporary folder, which lives in memory on many Linux systems.
 /// </remarks>
 internal static class PresentationFile
 {
     /// <summary>
-    /// The folder below the temporary folder of the system, where the presentations come about.
-    /// </summary>
-    private const string TEMPORARY_DIRECTORY = "mindwork-ai-studio-presentations";
-
-    /// <summary>
-    /// Writes the slide deck into a copy of the template, and the result into the target.
+    /// Writes the slide deck into the skeleton of the template, and the presentation into the target.
     /// </summary>
     /// <remarks>
     /// The template is read once more rather than reused: it may have changed since the slides were
@@ -30,82 +27,38 @@ internal static class PresentationFile
     /// <param name="basis">What the deck was planned on, as PresentationTemplate.DescribeBasisOf told it then.</param>
     /// <param name="options">What the user chose for the presentation as a whole.</param>
     /// <param name="pictures">Where the pictures the deck refers to come from.</param>
-    /// <param name="logger">Where to report a temporary file which cannot be removed.</param>
+    /// <param name="logger">Where to report a staged file which cannot be removed.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>Whether the presentation was written, and which pictures it lacks.</returns>
     public static async Task<PresentationFileResult> CreateAsync(string templatePath, string targetPath, SlideDeckSpec deck, IReadOnlyDictionary<string, string> basis, PresentationWriteOptions options, IPictureSource pictures, ILogger logger, CancellationToken token)
     {
-        var temporaryDirectory = Path.Join(Path.GetTempPath(), TEMPORARY_DIRECTORY);
-        Directory.CreateDirectory(temporaryDirectory);
-
-        var temporaryPath = Path.Join(temporaryDirectory, $"{Guid.NewGuid():N}.pptx");
-        try
+        // The Open XML SDK works synchronously, so it runs off the thread of the UI, and so does every step through a whole file:
+        using var skeleton = await Task.Run(() => PackageSkeleton.Create(templatePath, ".pptx", logger, token), token);
+        var currentTemplate = await Task.Run(() =>
         {
-            await using (var templateFile = new FileStream(templatePath, FileMode.Open, FileAccess.Read, PresentationTemplate.FILE_SHARE))
-            await using (var copy = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                await templateFile.CopyToAsync(copy, token);
+            using var skeletonFile = skeleton.OpenRead();
+            return PresentationTemplate.Read(skeletonFile);
+        }, token);
 
-            PresentationWriteResult written;
-            await using (var presentationFile = new FileStream(temporaryPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-            {
-                var currentTemplate = PresentationTemplate.Read(presentationFile);
-                presentationFile.Position = 0;
-                if (!SlideDeckSpecValidator.StillFits(deck, currentTemplate, basis))
-                    return PresentationFileResult.TEMPLATE_CHANGED;
+        if (!SlideDeckSpecValidator.StillFits(deck, currentTemplate, basis))
+            return PresentationFileResult.TEMPLATE_CHANGED;
 
-                written = await PresentationWriter.WriteAsync(presentationFile, currentTemplate, deck, options, pictures, token);
-            }
+        using var stagedPictures = await StagedPictures.LoadAsync(deck, pictures, logger, token);
+        using var presentation = StagedDocument.Create(".pptx", logger);
+        IReadOnlyList<string> unfilledPlaceholders = [];
+        var isWritten = await Task.Run(() =>
+        {
+            using (var skeletonFile = skeleton.OpenForEditing())
+                unfilledPlaceholders = PresentationWriter.Write(skeletonFile, currentTemplate, deck, options, stagedPictures);
 
-            await CopyIntoTargetAsync(temporaryPath, targetPath, logger, token);
-            return new PresentationFileResult(true, written.SkippedPictures);
-        }
-        finally
-        {
-            DeleteQuietly(temporaryPath, logger);
-        }
-    }
+            return skeleton.TryWriteDocument([], stagedPictures.PartFiles, presentation.FilePath, token);
+        }, token);
 
-    /// <summary>
-    /// Streams the complete presentation into the file the user chose.
-    /// </summary>
-    /// <remarks>
-    /// The file is written over rather than removed and created anew, which the Flatpak would not
-    /// allow. Once writing has begun, a failure removes the file: a half-written presentation is
-    /// worse than none. A file which cannot even be opened, e.g., because PowerPoint shows it, stays
-    /// as it is.
-    /// </remarks>
-    private static async Task CopyIntoTargetAsync(string presentationPath, string targetPath, ILogger logger, CancellationToken token)
-    {
-        await using var presentation = new FileStream(presentationPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var target = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
-        try
-        {
-            await using (target)
-                await presentation.CopyToAsync(target, token);
-        }
-        catch
-        {
-            DeleteQuietly(targetPath, logger);
-            throw;
-        }
-    }
+        // The template changed while the presentation was written, e.g., because PowerPoint saved it:
+        if (!isWritten)
+            return PresentationFileResult.TEMPLATE_CHANGED;
 
-    /// <summary>
-    /// Removes a file which is of no use anymore, and only reports when that fails.
-    /// </summary>
-    /// <remarks>
-    /// A copy of the template left behind would pile up in the temporary folder with every attempt.
-    /// </remarks>
-    private static void DeleteQuietly(string path, ILogger logger)
-    {
-        try
-        {
-            if (File.Exists(path))
-                File.Delete(path);
-        }
-        catch (Exception e)
-        {
-            logger.LogWarning(e, "The file '{FilePath}' cannot be deleted.", path);
-        }
+        await presentation.WriteIntoAsync(targetPath, token);
+        return new PresentationFileResult(true, stagedPictures.Skipped) { UnfilledPlaceholders = unfilledPlaceholders };
     }
 }

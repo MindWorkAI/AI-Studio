@@ -104,7 +104,7 @@ Two surfaces, and they answer different questions:
 - **A model plugin** (`PluginType.MODEL`) describes a model wherever it is reached — a fine-tune of your own, a model behind an internal name. It only describes: no endpoint, no key, no code. `app/MindWork AI Studio/Plugins/models/plugin.lua` documents every key with examples.
 - **`CapabilityOverrides` on an LLM provider** in a configuration plugin describes **this one installation** of a model. This is the right place for the window an operator actually configured, as opposed to the one the model card advertises.
 
-Both are documented for administrators in `documentation/Enterprise IT.md`. Model plugins are deployed, not imported: a user cannot install one themselves.
+Both are documented for administrators on the wiki page [Providers and API Keys](https://github.com/MindWorkAI/AI-Studio/wiki/Providers-and-API-Keys#describing-your-own-models). Model plugins are deployed, not imported: a user cannot install one themselves.
 
 ## Live Metadata From The Model Lists
 
@@ -119,8 +119,8 @@ Three things to know when adding another one:
 ## Verification
 
 - **The test project** (`app/Tests/Models/`) owns everything that can be asked of the rules: a corpus of real model IDs per provider, the difference test against the rules this replaced, and the properties every rule has to have — no two rules of equal specificity on one name, every family and host names a page and a day, every pattern in normalized form, no family stating one of the three reasoning words.
-- **`dotnet run verify-models`** in `app/Build` reports how long ago somebody last read those pages and names everything older than six months. It warns and never fails, because that answer changes with the calendar rather than with the code.
-- **`dotnet run verify`** runs the whole gate, and `dotnet run build` runs it before building. See `documentation/Build.md`.
+- **`dotnet run -- verify-models`** in `app/Build` reports how long ago somebody last read those pages and names everything older than six months. It warns and never fails, because that answer changes with the calendar rather than with the code.
+- **`dotnet run -- verify`** runs the whole gate, and `dotnet run -- build` runs it before building. See `documentation/Build.md`.
 
 ## Checklist
 
@@ -131,5 +131,5 @@ Three things to know when adding another one:
 - State a number only where a page states it. Leaving it out means "nobody knows", which is a usable answer; a made-up number is not.
 - Add the models to the corpus in `app/Tests/Models/Corpus/` and say whether the answer is expected to change.
 - Use `Refine` only for what a pattern cannot express, and `Rank` only with a reason that says what the computation gets wrong.
-- Run `dotnet test`, and `dotnet run verify-models` when you touched sources.
+- Run `dotnet test`, and `dotnet run -- verify-models` when you touched sources.
 - Add a changelog entry when users or administrators are affected — a new plugin key always affects administrators.

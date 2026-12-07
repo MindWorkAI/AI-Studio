@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using AIStudio.Provider;
 using AIStudio.Provider.HuggingFace;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Validation;
 
 using SharedTools;
 
@@ -27,6 +28,27 @@ public sealed record TranscriptionProvider(
     HFInferenceProvider HFInferenceProvider = HFInferenceProvider.NONE,
     bool PromptForUserAPIKey = false) : ConfigurationBaseObject, ISecretId, IUserProvidedAPIKey
 {
+    //
+    // The properties of the parameters, declared again to be settable. The source generation of System.Text.Json
+    // sets every init-only property while it creates the object, also one missing in the JSON, so its value from
+    // the parameterless constructor would get lost. Keep them first and in the order of the parameters, which is
+    // the order they get stored in:
+    //
+    public override uint Num { get; set; } = Num;
+    public override string Id { get; set; } = Id;
+    public override string Name { get; set; } = Name;
+    public LLMProviders UsedLLMProvider { get; set; } = UsedLLMProvider;
+    public Model Model { get; set; } = Model;
+    public bool IsSelfHosted { get; set; } = IsSelfHosted;
+    public override bool IsEnterpriseConfiguration { get; set; } = IsEnterpriseConfiguration;
+    public override Guid EnterpriseConfigurationPluginId { get; set; } = EnterpriseConfigurationPluginId;
+    public string Hostname { get; set; } = Hostname;
+    public Host Host { get; set; } = Host;
+    public bool AllowUserProvidedAPIKey { get; set; } = AllowUserProvidedAPIKey;
+    public string CustomIconDataUrl { get; set; } = CustomIconDataUrl;
+    public HFInferenceProvider HFInferenceProvider { get; set; } = HFInferenceProvider;
+    public bool PromptForUserAPIKey { get; set; } = PromptForUserAPIKey;
+
     private static readonly ILogger<TranscriptionProvider> LOGGER = Program.LOGGER_FACTORY.CreateLogger<TranscriptionProvider>();
 
     public static readonly TranscriptionProvider NONE = new();
@@ -49,7 +71,7 @@ public sealed record TranscriptionProvider(
 
     /// <inheritdoc />
     [JsonIgnore]
-    public string SecretId => this.IsEnterpriseConfiguration ? $"{ISecretId.ENTERPRISE_KEY_PREFIX}::{this.UsedLLMProvider.ToSecretId()}" : this.UsedLLMProvider.ToSecretId();
+    public string SecretId => this.IsEnterpriseConfiguration ? $"{ISecretId.ENTERPRISE_KEY_PREFIX}::{this.UsedLLMProvider.SecretId}" : this.UsedLLMProvider.SecretId;
 
     /// <inheritdoc />
     [JsonIgnore]
@@ -163,17 +185,21 @@ public sealed record TranscriptionProvider(
                         //
                         // Queue the API key for storage in the OS keyring. A dry run only checks the
                         // configuration, so it queues nothing: the start which follows it would
-                        // otherwise store the key once more for every dry run before it:
+                        // otherwise store the key once more for every dry run before it. A key which
+                        // cannot be sent is reported either way, so that a dry run tells about it too:
                         //
-                        if (!dryRun)
-                        {
-                            PendingEnterpriseApiKeys.Add(new(
-                                $"{ISecretId.ENTERPRISE_KEY_PREFIX}::{usedLLMProvider.ToSecretId()}",
+                        var apiKeyIssue = dryRun
+                            ? APIKeyValidation.Check(decryptedApiKey)
+                            : PendingEnterpriseApiKeys.Add(new(
+                                $"{ISecretId.ENTERPRISE_KEY_PREFIX}::{usedLLMProvider.SecretId}",
                                 name,
                                 decryptedApiKey,
                                 SecretStoreType.TRANSCRIPTION_PROVIDER));
+
+                        if (apiKeyIssue.IsProblem)
+                            LOGGER.LogWarning($"The API key for transcription provider {idx} contains a character which an API key cannot contain ({apiKeyIssue.Kind}). It will not be stored. (Plugin ID: {configPluginId})");
+                        else if (!dryRun)
                             LOGGER.LogDebug($"Successfully decrypted API key for transcription provider {idx}. It will be stored in the OS keyring. (Plugin ID: {configPluginId})");
-                        }
                     }
                     else
                         LOGGER.LogWarning($"Failed to decrypt API key for transcription provider {idx}. The encryption secret may be incorrect. (Plugin ID: {configPluginId})");

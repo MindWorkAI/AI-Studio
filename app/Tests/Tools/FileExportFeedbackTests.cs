@@ -48,6 +48,20 @@ public sealed class FileExportFeedbackTests
     }
 
     [Test]
+    public async Task TheRunningNotificationShowsTheProgressOfTheExport()
+    {
+        var sent = new SentNotifications();
+        using var progress = new FileExportProgress(canCancel: true);
+        await using (var feedback = new FileExportFeedback(sent.Send, _ => Task.CompletedTask))
+        {
+            feedback.ShowRunning(FILE_PATH, progress);
+            await sent.RunningShown;
+        }
+
+        Assert.That(((DataFileExportRunningMessage)sent.Data[0]).Progress, Is.SameAs(progress));
+    }
+
+    [Test]
     public async Task AFailedExportRemovesItsRunningNotification()
     {
         var sent = new SentNotifications();
@@ -57,18 +71,18 @@ public sealed class FileExportFeedbackTests
             await sent.RunningShown;
         }
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(sent.Events, Is.EqualTo(new[] { Event.SHOW_FILE_EXPORT_RUNNING, Event.HIDE_FILE_EXPORT_RUNNING }));
             Assert.That(((DataFileExportRunningMessage)sent.Data[1]).Key, Is.EqualTo(((DataFileExportRunningMessage)sent.Data[0]).Key));
-        });
+        }
     }
 
     [Test]
-    public void AnExceptionRemovesTheRunningNotification()
+    public async Task AnExceptionRemovesTheRunningNotification()
     {
         var sent = new SentNotifications();
-        Assert.ThrowsAsync<IOException>(async () =>
+        await Assert.ThrowsAsync<IOException>(async () =>
         {
             await using var feedback = new FileExportFeedback(sent.Send, _ => Task.CompletedTask);
             feedback.ShowRunning(FILE_PATH);

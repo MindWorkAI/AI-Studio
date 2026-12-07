@@ -23,7 +23,13 @@ public sealed class AnthropicContentBlockBuilder
     
     private const string DELTA_TEXT = "text_delta";
     private const string DELTA_INPUT_JSON = "input_json_delta";
-    private const string DELTA_THINKING = "thinking_delta";
+    /// <summary>
+    /// The type of a delta which carries thinking of the model.
+    /// </summary>
+    /// <remarks>
+    /// Both ways of streaming ask for it to tell that the model is thinking, cf. ResponseStreamLine.
+    /// </remarks>
+    internal const string DELTA_THINKING = "thinking_delta";
     private const string DELTA_SIGNATURE = "signature_delta";
     
     private const string EMPTY_OBJECT = "{}";
@@ -117,8 +123,8 @@ public sealed class AnthropicContentBlockBuilder
             case TYPE_TEXT:
                 return this.BuildFromSeed(new()
                 {
-                    ["type"] = JsonSerializer.Serialize(TYPE_TEXT),
-                    ["text"] = JsonSerializer.Serialize(this.text.ToString()),
+                    ["type"] = JsonSerializer.Serialize(TYPE_TEXT, ProviderJsonOptions.OPTIONS),
+                    ["text"] = JsonSerializer.Serialize(this.text.ToString(), ProviderJsonOptions.OPTIONS),
                 });
             
             case TYPE_THINKING:
@@ -129,9 +135,9 @@ public sealed class AnthropicContentBlockBuilder
                 //
                 return this.BuildFromSeed(new()
                 {
-                    ["type"] = JsonSerializer.Serialize(TYPE_THINKING),
-                    ["thinking"] = JsonSerializer.Serialize(this.thinking.ToString()),
-                    ["signature"] = JsonSerializer.Serialize(this.signature),
+                    ["type"] = JsonSerializer.Serialize(TYPE_THINKING, ProviderJsonOptions.OPTIONS),
+                    ["thinking"] = JsonSerializer.Serialize(this.thinking.ToString(), ProviderJsonOptions.OPTIONS),
+                    ["signature"] = JsonSerializer.Serialize(this.signature, ProviderJsonOptions.OPTIONS),
                 });
             
             case TYPE_TOOL_USE:

@@ -102,8 +102,8 @@ public partial class AssistantBatchProcessing
     /// <param name="fileName">The name of the document being processed.</param>
     /// <param name="input">The text or the image handed to the model.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>The answer of the model, and which tools it used to get there.</returns>
-    private async Task<(string Answer, string UsedTools)> CallAIAsync(string fileName, BatchInput input, CancellationToken token)
+    /// <returns>The answer of the model, which tools it used to get there, and what the thread of the file demands afterward.</returns>
+    private async Task<BatchProcessingAnswer> CallAIAsync(string fileName, BatchInput input, CancellationToken token)
     {
         //
         // Every file of the batch gets the tools the user picked for the job. The batch builds its
@@ -156,7 +156,11 @@ public partial class AssistantBatchProcessing
         });
 
         await aiText.CreateFromProviderAsync(this.ProviderSettings.CreateProvider(), this.ProviderSettings.Model, userPrompt, chatThread, token);
-        return (aiText.Text.RemoveThinkTags().Trim(), this.SummarizeToolUsage(aiText));
+        //
+        // A tool may have tightened the thread of this file, e.g., because it read internal content. The answer carries
+        // that along, so that the AI task which fills a template with it asks the same of its provider:
+        //
+        return new BatchProcessingAnswer(aiText.Text.RemoveThinkTags().Trim(), this.SummarizeToolUsage(aiText), chatThread.CaptureRestrictions());
     }
 
     /// <summary>

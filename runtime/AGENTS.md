@@ -8,6 +8,8 @@ root, which applies here as well.
 
 Key modules:
 - `app_window.rs` - Tauri window management, updater integration
+- `update_sources.rs` - Asks the update sources one after another, see "Updates come from several sources"
+- `app_access.rs` - Session cookie which lets the app window into the .NET server
 - `dotnet.rs` - Launches and manages the .NET sidecar process
 - `runtime_api.rs` - Axum-based HTTPS API for .NET ↔ Rust communication
 - `certificate.rs` - Generates self-signed TLS certificates for secure IPC
@@ -24,6 +26,50 @@ for all routes at once, so handlers take no `APIToken` argument. Register a new 
 a route added afterward would be open to every process on the machine. The test
 `every_route_requires_the_api_token` reads the routes from `create_router` and fails for any route
 which answers without the token.
+
+**Only the app window gets into the .NET server.** Every start makes a new UI token in `app_access.rs`.
+Rust passes it to .NET as `AI_STUDIO_UI_TOKEN` through `ipc_environment` in `dotnet.rs`, and hands it to
+the window as an HttpOnly session cookie before the window opens the app (`change_location_to` in
+`app_window.rs`); .NET refuses every request without it. Therefore:
+
+- Never put the token into a URL or a log line. Only a development build hands it out elsewhere:
+  `startup.env` carries it to the .NET server started from Rider, together with the other secrets of the
+  IPC, and the boot link in `dev-boot-link.txt` in the repository root lets another browser get the cookie.
+- Keep the cookie `Lax`. A release shows `tauri://localhost` before it opens the app, and WKWebView on
+  macOS withholds a `Strict` cookie on that navigation. A development build starts from the dev server
+  of the Tauri CLI on `127.0.0.1`, the same site as the app, which hides the problem; start it with
+  `cargo tauri dev --no-watch --no-dev-server` to see what a release sees.
+- The .NET server listens on `127.0.0.1` only, and the cookie belongs to that host. Change the host in
+  `APP_HOST` and in `Program.cs` together, since no test compares them. `AppAccessRuntimeAgreementTests`
+  only checks that both sides use the same cookie name and environment variable.
+
+**Only the runtime lets links leave the window.** AI Studio shows a single window, and a browser outside
+it cannot show the app, since it lacks the session cookie. Therefore:
+
+- `should_open_in_system_browser` in `app_window.rs` alone decides which address goes to the system: a
+  website, another local server, or a `mailto:` or `tel:` link, but never an address of the app. The
+  handlers for navigations and for new windows both ask it.
+- On Linux, `open_in_system_browser` hands such an address to the desktop portal, as the Flatpak does
+  anyway; the opener plugin only steps in when there is no portal. Started from an AppImage, xdg-open
+  inherits the environment of the AppImage, and the browser stays closed without any error.
+- The handler for new windows always denies the window. Only a window which `setup` builds itself can
+  have that handler, which is why `tauri.conf.json` sets `"create": false`.
+- Keep the link script of the opener plugin switched off (`open_js_links_on_click(false)`): it opens
+  every link clicked while holding Shift or Ctrl in the system browser, links of the app included. The
+  shell plugin has a link script as well, which cannot be switched off and opens every link with a
+  target the same way.
+- `link_guard.js` takes every click which would open a link somewhere else away from both scripts and
+  from the page. On a link of the app, the click does nothing; on any other link, it goes on to the
+  webview, whose request for a new window or a navigation reaches the runtime. Therefore, give a link
+  with a target no click handler of its own: no script of the page sees its click.
+- No script of the page may open or start anything, so `capabilities/default.json` grants the opener
+  and shell plugins nothing. The runtime calls both from Rust, which needs no permission, e.g., to
+  start the .NET server in `dotnet.rs`.
+
+**The right-click menu shows only in text fields and on selected text,** never on a link: its other
+entries, such as going back, reloading, or opening a link in a new window, make no sense in the app.
+`context_menu_guard.js` hides it everywhere else, in every frame, but only in release builds, since
+development builds need the menu to open the developer tools.
 
 **Runtime API handlers never block.** All calls of the .NET app share one HTTP/2 connection, and the
 task driving it may wait on exactly the Tokio worker which a blocking handler occupies, so a single
@@ -44,11 +90,84 @@ blocking handler can hold up the whole app. Therefore:
 - `runtime_api::test_support::assert_runtime_stays_free` tests a handler which waits for a lock. Run
   such a test with `#[tokio::test(flavor = "multi_thread", worker_threads = 1)]`.
 
+**A handler ends when the app gives up on its request.** Once a client of `RustService` cancels a request,
+e.g., because its timeout expired, hyper drops the future of the handler at its next `.await`, whatever it
+was doing. Therefore:
+
+- The default client of `RustService` gives up after 100 seconds. Keep the work of a handler well below
+  that, or give its call a client of its own with a timeout that covers the work, as
+  `updateInstallationHttp` does for `install_update`, which downloads the update.
+- Work which has to go on after the app stopped waiting runs in `tokio::spawn`.
+
+**The runtime writes no temporary files of its own into the temporary folder of the system,** whose memory
+it would take on many Linux systems, and always in a Flatpak. The .NET app keeps its temporary files in `tmp/`
+below the data directory (`TemporaryFiles`) and hands the runtime the paths, e.g., for the output of a media
+job. Only tests use the temporary folder of the system, and the start log as its last resort when no other
+folder is writable (`log.rs`). `TEMPORARY_DIRECTORY_NAME` in
+`share_sheet.rs` names that folder, since the runtime shares only plugin archives from it.
+
+**AI Studio restarts itself only through `own_restart.rs`.** Since Tauri 2.12.6, a restart on macOS starts
+the new instance in the background, so that it takes no focus away from the app the user works in. AI
+Studio restarts itself only on behalf of the user, after an update or the restore of a backup, and the
+user then expects to see the app again. The new instance cannot bring its window to the front by itself:
+macOS lets an app become active only when the active app allows it. Therefore:
+
+- Call `own_restart::restart` or `own_restart::request_restart`, never `AppHandle::restart` or
+  `AppHandle::request_restart` directly. Both note that AI Studio restarts itself.
+- On `RunEvent::Exit`, which comes right before Tauri starts the new instance, `start_new_instance_in_front`
+  lets the old instance, which is still the active app, start the new one in the foreground and ends the
+  process.
+- Call `own_restart::restart` outside the main thread only. On the main thread, Tauri restarts the app at
+  once, without `RunEvent::Exit`, and therefore in the background.
+
+**Updates come from several sources.** A hosting platform may block an account or an organization at any
+time, so `plugins.updater.endpoints` in `tauri.conf.json` lists GitHub, our own update server
+`updates.mindworkai.org`, and GitLab, in this order. `update_sources.rs` asks them one after another.
+Therefore:
+
+- The first valid answer wins, also one which says that AI Studio is up to date: GitHub stays the source
+  that counts, and the others step in only when it fails, refuses, or answers with something other than an
+  update manifest. A download which fails fetches the same version from the sources after the one which
+  offered it.
+- Every address stays in each released version for good, because an installation asks the sources of the
+  version it runs. Add one only when we can keep it working for years, and never remove or reorder one
+  without a plan for the versions already out there.
+- The `latest.json` of each source points to the downloads of that source. The signatures are the same
+  everywhere, since they cover the files, not their addresses. The build command `mirror-release` brings each
+  release to both mirrors this way, see "Mirroring a release" in `app/Build/AGENTS.md`.
+- `requireSignedVersion` rejects every update whose signature does not name its version, so that a
+  manipulated source cannot offer an old release as a new one. Tauri CLI 2.12.6 and newer write the version
+  into the signature; never lower `TAURI_CLI_VERSION` of the pipeline below that. The step "Validate
+  latest.json" of the pipeline stops a release whose signatures name no version or another one. A file
+  signed by hand, e.g., in an emergency without the pipeline, needs `cargo tauri signer sign --app-version`.
+- Ask the sources through `update_sources.rs`, never through `app_handle.updater()`: the plugin gives up on
+  the first source which answers with something other than JSON, such as the page of a proxy, and it waits
+  without a time limit.
+- A check may take 30 seconds at each source, but a download may stay silent for 10 minutes: proxies of
+  organizations often hold back a large download until their virus scanner has checked all of it. Bound
+  the check with `UpdaterBuilder::timeout`, which the plugin does not hand on to the download, and never
+  put a short read timeout into `configure_client`, whose settings apply to the download as well. The app
+  waits for the installation without a time limit, since giving up would end the download as well. For a
+  check, it waits 95 seconds, enough for three sources: the test `the_app_waits_until_every_source_had_its_time`
+  fails when a further source needs a longer wait, which `RustService.CheckForUpdate` then has to grant.
+
+**Every build uses the Rust toolchain of `metadata.txt`.** Line 6 names it for the pipeline, the cloud
+sessions, and, since MindWorkAI/Flatpak#41, the Flatpak as well, which installs that toolchain instead of
+the extension `org.freedesktop.Sdk.Extension.rust-stable` of Flathub, which lagged behind by several
+versions. Therefore:
+
+- `rust-version` in `Cargo.toml` names the minor version of line 6, such as `1.100`. Clippy refuses every
+  API of the standard library which is newer (`incompatible_msrv`).
+- Raise both together when you upgrade Rust. The build script writes line 6 from the local `rustc` but
+  leaves `rust-version` alone. Never raise `rust-version` above line 6: Cargo then refuses the toolchain
+  of line 6, and the pipeline and the Flatpak fail.
+- Never silence `incompatible_msrv`. When the code needs a newer API, upgrade Rust first.
+
 ## IPC Communication Flow
 1. Rust runtime starts and generates TLS certificate
 2. Rust starts internal HTTPS API on random port
-3. Rust launches .NET sidecar, passing: API port, certificate fingerprint, API token, secret key
+3. Rust launches .NET sidecar, passing: API port, certificate fingerprint, API token, secret key, UI token
 4. .NET reads environment variables and establishes secure HTTPS connection to Rust
-5. .NET requests an app port from Rust, starts Blazor Server on that port
-6. Rust opens Tauri webview pointing to localhost:app_port
+5. .NET requests an app port from Rust, starts Blazor Server on 127.0.0.1 at that port
+6. Rust hands the session cookie to the Tauri webview and points it to 127.0.0.1:app_port
 7. Bi-directional communication: .NET ↔ Rust via HTTPS API

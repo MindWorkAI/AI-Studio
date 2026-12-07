@@ -124,7 +124,7 @@ public partial class DataSourceLocalFileDialog : MSGComponentBase
         // Reset the validation when not editing and on the first render.
         // We don't want to show validation errors when the user opens the dialog.
         if(!this.IsEditing && firstRender)
-            this.form.ResetValidation();
+            await this.form.ResetValidationAsync();
 
         // A check asked for in code waits until the fields hold their new values, cf. ToggleExpertSettings:
         if (this.revalidateAfterRender)
@@ -193,9 +193,9 @@ public partial class DataSourceLocalFileDialog : MSGComponentBase
     private string? MediaTranscriptionHint => !this.SelectsMedia
         ? null
         : this.MediaTranscriptionService.GetUsableProvider() is null
-            ? T("This audio or video file is skipped until you choose a transcription provider in the settings.")
+            ? TA("This audio or video file is skipped until you choose a transcription provider in the settings.")
             : this.AllowedTranscriptionProvider is null
-                ? T("This audio or video file is skipped, because your transcription provider does not meet the confidence level this data source requires.")
+                ? TA("This audio or video file is skipped, because your transcription provider does not meet the confidence level this data source requires.")
                 : null;
 
     private IEnumerable<ConfigurationSelectData<ConfidenceLevel>> ConfidenceLevels => ConfigurationSelectDataFactory.GetDataSourceConfidenceLevelsData();
@@ -251,7 +251,7 @@ public partial class DataSourceLocalFileDialog : MSGComponentBase
     
     private async Task Store()
     {
-        await this.form.Validate();
+        await this.form.ValidateAsync();
         
         // When the data is not valid, we don't store it:
         if (!this.dataIsValid)
@@ -297,7 +297,7 @@ public partial class DataSourceLocalFileDialog : MSGComponentBase
             return null;
 
         if (maxChunkTokenLength < 1)
-            return T("Please enter a token limit of at least 1.");
+            return TA("Please enter a token limit of at least 1.");
 
         var providerMaxChunkTokenLength = this.ProviderMaxChunkTokenLength;
         if (maxChunkTokenLength > providerMaxChunkTokenLength)
@@ -312,7 +312,7 @@ public partial class DataSourceLocalFileDialog : MSGComponentBase
             return null;
 
         if (chunkOverlapTokenLength < 0)
-            return T("Please enter 0 or a positive overlap length.");
+            return TA("Please enter 0 or a positive overlap length.");
 
         var effectiveMaxChunkTokenLength = this.showExpertSettings && this.dataMaxChunkTokenLength > 0
             ? this.dataMaxChunkTokenLength

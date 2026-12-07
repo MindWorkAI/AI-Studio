@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
@@ -10,33 +11,40 @@ namespace AIStudio.Tools;
 public sealed class PandocProcessBuilder
 {
     // Pandoc is a program of its own, so it has to fit the machine, not the build of AI Studio:
-    private static readonly RID CPU_ARCHITECTURE = RIDExtensions.GetCurrentRID();
+    private static readonly RID CPU_ARCHITECTURE = RID.Current;
     private static readonly ILogger LOGGER = Program.LOGGER_FACTORY.CreateLogger(nameof(PandocProcessBuilder));
     private const string FLATPAK_PANDOC_PLUGIN_BIN_DIRECTORY = "/app/plugins/pandoc/bin";
 
     // Tracks whether the first log has been written to avoid log spam on repeated calls:
     private static bool HAS_LOGGED_ONCE;
 
-    private string? providedInputFile;
     private string? providedOutputFile;
     private string? providedInputFormat;
     private string? providedOutputFormat;
     private bool useStandaloneMode;
-    
+    private bool readsStandardInput;
+
     private readonly List<string> additionalArguments = new();
-    
+
     private PandocProcessBuilder()
     {
     }
-    
+
     public static PandocProcessBuilder Create() => new();
-    
-    public PandocProcessBuilder WithInputFile(string inputFile)
+
+    /// <summary>
+    /// Lets Pandoc read its input from the standard input of the process, in UTF-8 without a byte order mark,
+    /// which Pandoc expects; a mark would end up as a stray character at the start of the document.
+    /// </summary>
+    /// <remarks>
+    /// A text which AI Studio holds anyway thus needs no temporary file, see TemporaryFiles.
+    /// </remarks>
+    public PandocProcessBuilder WithStandardInput()
     {
-        this.providedInputFile = inputFile;
+        this.readsStandardInput = true;
         return this;
     }
-    
+
     public PandocProcessBuilder WithOutputFile(string outputFile)
     {
         this.providedOutputFile = outputFile;
@@ -79,13 +87,16 @@ public sealed class PandocProcessBuilder
             CreateNoWindow = true
         };
 
+        if (this.readsStandardInput)
+        {
+            startInfo.RedirectStandardInput = true;
+            startInfo.StandardInputEncoding = new UTF8Encoding(false);
+        }
+
         // Use argument tokens instead of a single command string so paths with spaces
         // or Unicode characters are passed to Pandoc unchanged on all platforms.
         if (this.useStandaloneMode)
             startInfo.ArgumentList.Add("--standalone");
-
-        if (!string.IsNullOrWhiteSpace(this.providedInputFile))
-            startInfo.ArgumentList.Add(this.providedInputFile);
 
         if (!string.IsNullOrWhiteSpace(this.providedInputFormat))
         {
@@ -149,8 +160,9 @@ public sealed class PandocProcessBuilder
             }
             else if (!Directory.Exists(localInstallationRootDirectory))
             {
+                // The usual case until the user installs Pandoc through AI Studio, so no warning:
                 if (shouldLog)
-                    LOGGER.LogWarning("The local Pandoc installation directory does not exist: '{LocalInstallationRootDirectory}'.", localInstallationRootDirectory);
+                    LOGGER.LogInformation("The local Pandoc installation directory does not exist: '{LocalInstallationRootDirectory}'.", localInstallationRootDirectory);
             }
             else
             {
@@ -223,7 +235,7 @@ public sealed class PandocProcessBuilder
             // When no local installation was found, we assume that the pandoc executable is in the system PATH:
             //
             if (shouldLog)
-                LOGGER.LogWarning("Falling back to system PATH for the Pandoc executable: '{ExecutableName}'.", PandocExecutableName);
+                LOGGER.LogInformation("Falling back to system PATH for the Pandoc executable: '{ExecutableName}'.", PandocExecutableName);
             
             return new(PandocExecutableName, false);
         }

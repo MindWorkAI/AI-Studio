@@ -1,0 +1,97 @@
+@inherits MSGComponentBase
+
+<div class="pattern-row mb-3">
+    <div class="pattern-row-main">
+        <MudJustifiedText Typo="Typo.body1">
+            @TA("Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.")
+        </MudJustifiedText>
+    </div>
+    <MudTooltip Text="@T("Placeholders for document templates")" RootStyle="display: inline-flex;">
+        <MudIconButton Icon="@AppIcons.HELP" Color="@(this.showPlaceholderHelp ? Color.Info : Color.Default)" OnClick="@this.TogglePlaceholderHelp" aria-label="@T("Placeholders for document templates")" aria-expanded="@(this.showPlaceholderHelp ? "true" : "false")"/>
+    </MudTooltip>
+</div>
+<MudCollapse Expanded="@this.showPlaceholderHelp">
+    <div class="mb-3">
+        <TemplatePlaceholderHelp/>
+    </div>
+</MudCollapse>
+<MudTable Items="@this.SettingsManager.ConfigurationData.DocumentTemplates" Hover="@true" Class="border-dashed border rounded-lg">
+    <ColGroup>
+        <col style="width: 3em;"/>
+        <col style="width: 16em;"/>
+        <col style="width: 14em;"/>
+        <col/>
+        <col style="width: 24em;"/>
+    </ColGroup>
+    <HeaderContent>
+        <MudTh>#</MudTh>
+        <MudTh>@T("Document Template Name")</MudTh>
+        <MudTh>@T("Type")</MudTh>
+        <MudTh>@T("File")</MudTh>
+        <MudTh>@T("Actions")</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd>@context.Num</MudTd>
+        <MudTd>@context.Name</MudTd>
+        <MudTd>@context.TypeName</MudTd>
+        <MudTd Style="word-break: break-all;">
+            @if (this.templateIdsWithMissingFile.Contains(context.Id))
+            {
+                <MudTooltip Text="@T("The template file cannot be found.")">
+                    <MudIcon Icon="@AppIcons.FILE_NOT_FOUND" Color="Color.Warning" Size="Size.Small" Class="mr-1"/>
+                </MudTooltip>
+            }
+            @context.FilePath
+        </MudTd>
+        <MudTd>
+            @if (context.IsEnterpriseConfiguration)
+            {
+                <MudStack Row="true" Class="mb-2 mt-2" Wrap="Wrap.Wrap">
+                    <MudTooltip Text="@TA("This document template is managed by your organization.")">
+                        <MudIconButton Color="Color.Info" Icon="@AppIcons.ORGANIZATION" Disabled="true"/>
+                    </MudTooltip>
+                    <MudTooltip Text="@T("View")">
+                        <MudIconButton Color="Color.Info" Icon="@AppIcons.PREVIEW" OnClick="@(() => this.ViewDocumentTemplate(context))"/>
+                    </MudTooltip>
+                    <MudTooltip Text="@T("Check placeholders")">
+                        <MudIconButton Color="Color.Info" Icon="@AppIcons.DOCUMENT_TEMPLATE_PLACEHOLDERS" OnClick="@(() => this.CheckPlaceholders(context))"/>
+                    </MudTooltip>
+                    @if (IsAnalyzed(context))
+                    {
+                        <MudTooltip Text="@T("Analyze again")">
+                            <MudIconButton Color="Color.Info" Icon="@AppIcons.DOCUMENT_STRUCTURE_ANALYSIS" OnClick="@(() => this.AnalyzeAgain(context))"/>
+                        </MudTooltip>
+                    }
+                </MudStack>
+            }
+            else
+            {
+                <MudStack Row="true" Class="mb-2 mt-2" Wrap="Wrap.Wrap">
+                    <MudTooltip Text="@T("Edit")">
+                        <MudIconButton Color="Color.Info" Icon="@AppIcons.EDIT" OnClick="@(() => this.EditDocumentTemplate(context))"/>
+                    </MudTooltip>
+                    <MudTooltip Text="@T("Check placeholders")">
+                        <MudIconButton Color="Color.Info" Icon="@AppIcons.DOCUMENT_TEMPLATE_PLACEHOLDERS" OnClick="@(() => this.CheckPlaceholders(context))"/>
+                    </MudTooltip>
+                    @if (IsAnalyzed(context))
+                    {
+                        <MudTooltip Text="@T("Analyze again")">
+                            <MudIconButton Color="Color.Info" Icon="@AppIcons.DOCUMENT_STRUCTURE_ANALYSIS" OnClick="@(() => this.AnalyzeAgain(context))"/>
+                        </MudTooltip>
+                    }
+                    <AdminExportButton OnClick="@(() => this.ExportDocumentTemplate(context))" />
+                    <MudTooltip Text="@T("Delete")">
+                        <MudIconButton Color="Color.Error" Icon="@AppIcons.DELETE" OnClick="@(() => this.DeleteDocumentTemplate(context))"/>
+                    </MudTooltip>
+                </MudStack>
+            }
+        </MudTd>
+    </RowTemplate>
+</MudTable>
+
+@if(this.SettingsManager.ConfigurationData.DocumentTemplates.Count == 0)
+{
+    <MudText Typo="Typo.h6" Class="mt-3">
+        @T("No document templates configured yet.")
+    </MudText>
+}
