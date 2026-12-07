@@ -211,6 +211,7 @@ public static class LLMProvidersExtensions
             LLMProviders.HELMHOLTZ => true,
             LLMProviders.ALIBABA_CLOUD => true,
             LLMProviders.IONOS => true,
+            LLMProviders.HETZNER => true,
             LLMProviders.GWDG => true,
             LLMProviders.OPEN_ROUTER => true,
             LLMProviders.LITE_LLM => true,
@@ -225,7 +226,6 @@ public static class LLMProvidersExtensions
             LLMProviders.X => false,
             LLMProviders.DEEP_SEEK => false,
             LLMProviders.PERPLEXITY => false,
-            LLMProviders.HETZNER => false,
 
             //
             // Hugging Face serves embeddings, but not through the router endpoint we chat with: that
