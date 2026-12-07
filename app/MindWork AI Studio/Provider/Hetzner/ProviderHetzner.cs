@@ -16,7 +16,7 @@ public sealed class ProviderHetzner() : BaseProvider(LLMProviders.HETZNER, new U
     public override string Id => LLMProviders.HETZNER.SecretId;
 
     /// <inheritdoc />
-    public override string InstanceName { get; set; } = "Hetzner (Experimental)";
+    public override string InstanceName { get; set; } = "Hetzner";
 
     /// <inheritdoc />
     public override bool HasModelLoadingCapability => true;
