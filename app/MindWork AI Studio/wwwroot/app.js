@@ -67,17 +67,54 @@ window.scrollToStickyHeader = function(anchor) {
     if (!anchor)
         return;
 
-    // The nearest ancestor which scrolls its content, or else the document:
-    let container = anchor.parentElement;
+    const { container, containerTop } = scrollingContainerOf(anchor);
+    const distance = anchor.getBoundingClientRect().top - containerTop;
+    if (distance < 0)
+        container.scrollTop += distance;
+}
+
+// Scrolls an element to the top of its scrolling container, right below the sticky header which followStickyHeader
+// follows there, e.g., a message which a button far above the chat sent into it. Without such a header, the element
+// moves to the very top.
+//
+// Like scrollToStickyHeader, it sets scrollTop itself: the answer which renders right after the message may stop a
+// smooth scroll. The element may be an empty anchor right before the content to show.
+//
+// Content above may still change its height meanwhile, e.g., a window which closes with an animation, and push the
+// element out of place. Therefore, it aligns the element once more when the animations which end by themselves are
+// over, at the latest after two seconds, unless the page scrolled meanwhile, e.g., because the user did.
+window.scrollBelowStickyHeader = function(element) {
+    if (!element)
+        return;
+
+    const { container, containerTop } = scrollingContainerOf(element);
+    const align = () => {
+        const headerHeight = parseFloat(getComputedStyle(element).getPropertyValue('--sticky-header-height')) || 0;
+        container.scrollTop += element.getBoundingClientRect().top - containerTop - headerHeight;
+        return container.scrollTop;
+    };
+
+    const alignedScrollTop = align();
+    const endingAnimations = document.getAnimations().filter(animation => animation.effect?.getComputedTiming().endTime !== Infinity);
+    if (endingAnimations.length === 0)
+        return;
+
+    const timeout = new Promise(resolve => setTimeout(resolve, 2000));
+    Promise.race([Promise.allSettled(endingAnimations.map(animation => animation.finished)), timeout]).then(() => {
+        if (element.isConnected && container.scrollTop === alignedScrollTop)
+            align();
+    });
+}
+
+// Finds the nearest ancestor of an element which scrolls its content, or else the document, together with the top
+// edge of its content on the screen.
+function scrollingContainerOf(element) {
+    let container = element.parentElement;
     while (container && !['auto', 'scroll'].includes(getComputedStyle(container).overflowY))
         container = container.parentElement;
 
     const containerTop = container ? container.getBoundingClientRect().top + container.clientTop : 0;
-    container ??= document.scrollingElement;
-
-    const distance = anchor.getBoundingClientRect().top - containerTop;
-    if (distance < 0)
-        container.scrollTop += distance;
+    return { container: container ?? document.scrollingElement, containerTop };
 }
 
 // Lets content further down stick right below a sticky header, e.g., a column beside the content. The scrolling
@@ -355,7 +392,7 @@ window.localShortcut = {
 }
 
 // What floats above the page without ever being a drop target. Two of these take part in hit testing as
-// MudBlazor 9.12 stands: an open .mud-popover -- a closed one already declines pointer events through
+// MudBlazor 9.14 stands: an open .mud-popover -- a closed one already declines pointer events through
 // .mud-popover:not(.mud-popover-open) -- and .mud-snackbar, which asks for them explicitly with
 // pointer-events: auto even though its container declines them, and snackbars appear constantly in this
 // app. Without this list, a drag would be answered by whatever happens to float on screen rather than by
@@ -368,7 +405,7 @@ const skippedDropOverlays = '.mud-popover, .mud-tooltip, .mud-snackbar, #mud-sna
 
 // The drop zones of the app, addressed by the cursor position of a native drag and drop event.
 //
-// The arbitration between overlapping zones is left to the browser, and it can be: MudBlazor 9.12 gives
+// The arbitration between overlapping zones is left to the browser, and it can be: MudBlazor 9.14 gives
 // neither .mud-dialog-container nor .mud-overlay a pointer-events: none. Both fill the viewport while a
 // dialog is open, so a point beside the dialog box hits the container, and nothing there is a drop zone. A
 //  drop, therefore, cannot reach through an open dialog into the page behind it -- the very thing the app

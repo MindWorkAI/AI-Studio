@@ -61,7 +61,7 @@ public static class LLMProvidersExtensions
             LLMProviders.ALIBABA_CLOUD => "Alibaba Cloud",
             LLMProviders.PERPLEXITY => "Perplexity",
             LLMProviders.OPEN_ROUTER => "OpenRouter",
-            LLMProviders.HETZNER => "Hetzner (Experimental)",
+            LLMProviders.HETZNER => "Hetzner",
             LLMProviders.IONOS => "IONOS",
             LLMProviders.LITE_LLM => "LiteLLM",
             LLMProviders.REQUESTY => "Requesty",
@@ -155,9 +155,13 @@ public static class LLMProvidersExtensions
 
             LLMProviders.OPEN_ROUTER => Confidence.USA_HUB.WithRegion("America, U.S.").WithSources("https://openrouter.ai/privacy", "https://openrouter.ai/terms").WithLevel(settingsManager.GetConfiguredConfidenceLevel(provider)),
 
-            LLMProviders.HETZNER => Confidence.GDPR_EXPERIMENTAL_OPEN_SOURCE.WithRegion("Europe, Germany").WithSources(
-                "https://experiments.hetzner.com/docs/inference",
+            // Hetzner Online GmbH processes the requests of its Inference API only within the EU. It
+            // keeps neither the prompts nor the answers and does not train on them. A data processing
+            // agreement under the GDPR is offered through the customer account.
+            LLMProviders.HETZNER => Confidence.GDPR_NO_TRAINING.WithRegion("Europe, Germany").WithSources(
+                "https://docs.hetzner.com/ai/inference-api/overview",
                 "https://www.hetzner.com/legal/privacy-policy/",
+                "https://www.hetzner.com/legal/ai-terms-and-conditions/",
                 "https://www.hetzner.com/legal/terms-and-conditions/"
             ).WithLevel(settingsManager.GetConfiguredConfidenceLevel(provider)),
 
@@ -207,6 +211,7 @@ public static class LLMProvidersExtensions
             LLMProviders.HELMHOLTZ => true,
             LLMProviders.ALIBABA_CLOUD => true,
             LLMProviders.IONOS => true,
+            LLMProviders.HETZNER => true,
             LLMProviders.GWDG => true,
             LLMProviders.OPEN_ROUTER => true,
             LLMProviders.LITE_LLM => true,
@@ -221,7 +226,6 @@ public static class LLMProvidersExtensions
             LLMProviders.X => false,
             LLMProviders.DEEP_SEEK => false,
             LLMProviders.PERPLEXITY => false,
-            LLMProviders.HETZNER => false,
 
             //
             // Hugging Face serves embeddings, but not through the router endpoint we chat with: that
@@ -371,7 +375,7 @@ public static class LLMProvidersExtensions
             LLMProviders.ALIBABA_CLOUD => "https://account.alibabacloud.com/register/intl_register.htm",
             LLMProviders.PERPLEXITY => "https://www.perplexity.ai/account/api",
             LLMProviders.OPEN_ROUTER => "https://openrouter.ai/keys",
-            LLMProviders.HETZNER => "https://experiments.hetzner.com",
+            LLMProviders.HETZNER => "https://console.hetzner.com/create/inference-token",
             LLMProviders.IONOS => "https://cloud.ionos.com/compute/sign-up",
             LLMProviders.REQUESTY => "https://app.requesty.ai/api-keys",
 
@@ -399,7 +403,7 @@ public static class LLMProvidersExtensions
             LLMProviders.PERPLEXITY => "https://www.perplexity.ai/account/api/",
             LLMProviders.OPEN_ROUTER => "https://openrouter.ai/activity",
             LLMProviders.HUGGINGFACE => "https://huggingface.co/settings/billing",
-            LLMProviders.HETZNER => "https://experiments.hetzner.com",
+            LLMProviders.HETZNER => "https://console.hetzner.com/projects",
             LLMProviders.IONOS => "https://dcd.ionos.com/latest/?page=dcd-ai-model-hub",
             LLMProviders.REQUESTY => "https://app.requesty.ai/",
 

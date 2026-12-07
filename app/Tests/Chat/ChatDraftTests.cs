@@ -21,7 +21,7 @@ public sealed class ChatDraftTests
     private static readonly FileAttachment MINUTES = new(FileAttachmentType.DOCUMENT, "minutes.pdf", "/documents/minutes.pdf", 2048);
     private static readonly FileAttachmentImage CHART = new("chart.png", "/documents/chart.png", 4096);
     private static readonly ManagedTranscriptAttachment TRANSCRIPT = new("meeting-transcript-0001.md", "/data/tempChats/meeting-transcript-0001.md", 512, "meeting.mp4", false);
-    private static readonly ManagedTranscriptAttachment STAGED_TRANSCRIPT = new("4f1c.md", "/data/media-staging/4f1c.md", 256, "kickoff.mp4", true);
+    private static readonly ManagedTranscriptAttachment STAGED_TRANSCRIPT = new("4f1c.md", "/data/tmp/0123456789abcdef0123456789abcdef/4f1c.md", 256, "kickoff.mp4", true);
 
     [Test]
     public void MirroringTheComposerKeepsATranscriptItDoesNotShowYet()

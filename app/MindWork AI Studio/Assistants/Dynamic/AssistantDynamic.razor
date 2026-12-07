@@ -1,5 +1,5 @@
 @attribute [Route(Routes.ASSISTANT_DYNAMIC)]
-@using AIStudio.Agents.AssistantAudit
+@using AIStudio.AIOperations.PluginAudit
 @using AIStudio.Tools.PluginSystem.Assistants.DataModel
 @using AIStudio.Tools.PluginSystem.Assistants.DataModel.Layout
 @inherits AssistantBaseCore<AIStudio.Dialogs.Settings.NoSettingsPanel>
@@ -26,7 +26,7 @@ else if (this.RootComponent is null)
 }
 else
 {
-    @if (this.audit is not null && this.audit.Level is not AssistantAuditLevel.SAFE)
+    @if (this.audit is not null && this.audit.Level is not PluginAuditLevel.SAFE)
     {
         <MudPaper Class="pa-4 ma-4" Elevation="0">
             <MudAlert Severity="@this.audit.Level.Severity" Variant="Variant.Filled" Square="false" Elevation="6" Class="pa-4">
@@ -140,11 +140,12 @@ else
                     var webState = this.assistantState.WebContent[webContent.Name];
                     <div class="@webContent.Class" style="@GetOptionalStyle(webContent.Style)">
                         <ReadWebContent @bind-Content="@webState.Content"
+                                        ImportTargetId="@webContent.Name"
                                         @bind-URL="@webState.URL"
                                         ProviderSettings="@this.ProviderSettings"
-                                        @bind-AgentIsRunning="@webState.AgentIsRunning"
+                                        @bind-CleanerIsRunning="@webState.CleanerIsRunning"
                                         @bind-Preselect="@webState.Preselect"
-                                        @bind-PreselectContentCleanerAgent="@webState.PreselectContentCleanerAgent" />
+                                        @bind-PreselectContentCleaner="@webState.PreselectContentCleaner" />
                     </div>
                 }
                 break;
@@ -154,7 +155,7 @@ else
                 {
                     var fileState = this.assistantState.FileContent[fileContent.Name];
                     <div class="@fileContent.Class" style="@GetOptionalStyle(fileContent.Style)">
-                        <ReadFileContent @bind-FileContent="@fileState.Content" MediaImportTargetId="@fileContent.Name" EnableDragDrop="true" CatchAllDocuments="@this.HasSingleDropZone" ShowAttachedDocumentState="@fileContent.ShowAttachedDocumentState" />
+                        <ReadFileContent @bind-FileContent="@fileState.Content" ImportTargetId="@fileContent.Name" EnableDragDrop="true" CatchAllDocuments="@this.HasSingleDropZone" ShowAttachedDocumentState="@fileContent.ShowAttachedDocumentState" />
                     </div>
                 }
                 break;

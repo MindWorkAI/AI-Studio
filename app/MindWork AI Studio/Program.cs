@@ -1,9 +1,17 @@
-using AIStudio.Agents;
-using AIStudio.Agents.AssistantAudit;
+using AIStudio.AIOperations;
+using AIStudio.AIOperations.ConversationSummary;
+using AIStudio.AIOperations.DataSourceChoice;
+using AIStudio.AIOperations.DocumentStructureAnalysis;
+using AIStudio.AIOperations.DocumentTemplateFilling;
+using AIStudio.AIOperations.PluginAudit;
+using AIStudio.AIOperations.RetrievalContextValidation;
+using AIStudio.AIOperations.TextContentCleaning;
+using AIStudio.Assistants;
 using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Assistants.ModelComparison;
 using AIStudio.Assistants.VisualBriefing;
 using AIStudio.Chat;
+using AIStudio.Chat.Compression;
 using AIStudio.Chat.Embedded;
 using AIStudio.Settings;
 using AIStudio.Tools.ToolCallingSystem;
@@ -12,6 +20,7 @@ using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
@@ -115,6 +124,7 @@ internal sealed class Program
         }
         
         var runtimeInfo = await rust.GetRuntimeInfo();
+        var tauriDataDirectory = await rust.GetDataDirectory();
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.ConfigureKestrel(kestrelServerOptions =>
         {
@@ -140,7 +150,6 @@ internal sealed class Program
         {
             try
             {
-                var tauriDataDirectory = await rust.GetDataDirectory();
                 if(string.IsNullOrWhiteSpace(tauriDataDirectory))
                     throw new InvalidOperationException("Rust returned an empty Tauri data directory.");
 
@@ -201,6 +210,7 @@ internal sealed class Program
         builder.Services.AddSingleton<ModelImageService>();
         builder.Services.AddSingleton<ToolSettingsService>();
         builder.Services.AddSingleton<WebPageRetrievalService>();
+        builder.Services.AddSingleton<WebContentImportService>();
         builder.Services.AddSingleton<IToolImplementation, ReadWebPageTool>();
         builder.Services.AddSingleton<IToolImplementation, ConfluenceSearchTool>();
         builder.Services.AddSingleton<IWebSearchBackend, SearXNGSearchBackend>();
@@ -223,11 +233,13 @@ internal sealed class Program
         builder.Services.AddSingleton<ThreadSafeRandom>();
         builder.Services.AddSingleton<AIJobService>();
         builder.Services.AddSingleton<AssistantSessionService>();
+        builder.Services.AddSingleton<LastContentModeService>();
         builder.Services.AddSingleton<LastOpenChatService>();
         builder.Services.AddSingleton<VoiceRecordingAvailabilityService>();
         builder.Services.AddSingleton<GlobalShortcutService>();
         builder.Services.AddSingleton<MediaTranscriptionService>();
         builder.Services.AddSingleton<ConversationTokenCounter>();
+        builder.Services.AddSingleton<ChatCompressionService>();
         builder.Services.AddSingleton<VisualBriefingArtifactService>();
         builder.Services.AddSingleton<VisualBriefingStore>();
         builder.Services.AddSingleton<VisualBriefingBuildProgressService>();
@@ -237,8 +249,10 @@ internal sealed class Program
         builder.Services.AddSingleton<BeyondFactsLabStore>();
         builder.Services.AddSingleton<BflConversationService>();
         builder.Services.AddSingleton<BflWorkStateGenerator>();
+        builder.Services.AddSingleton<BflFieldSuggestionGenerator>();
         builder.Services.AddSingleton<BflResultGenerator>();
         builder.Services.AddSingleton<BflResearchRunner>();
+        builder.Services.AddSingleton<BflStoryTeller>();
         builder.Services.AddSingleton<BflMaterialService>();
         builder.Services.AddSingleton<ModelComparisonStore>();
         builder.Services.AddSingleton<ModelComparisonSeriesJudge>();
@@ -260,15 +274,21 @@ internal sealed class Program
         
         // Stateless: every method works on its arguments alone, so one instance serves everyone.
         builder.Services.AddSingleton<HTMLParser>();
-        builder.Services.AddTransient<AgentDataSourceSelection>();
-        builder.Services.AddTransient<AgentRetrievalContextValidation>();
-        builder.Services.AddTransient<AgentTextContentCleaner>();
-        builder.Services.AddTransient<AssistantAuditAgent>();
+        builder.Services.AddSingleton<AIOperationProviderResolver>();
+        builder.Services.AddSingleton<TextContentCleaningOperation>();
+        builder.Services.AddSingleton<DataSourceChoiceOperation>();
+        builder.Services.AddSingleton<RetrievalContextValidationOperation>();
+        builder.Services.AddSingleton<PluginAuditOperation>();
+        builder.Services.AddSingleton<ConversationSummaryOperation>();
+        builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
+        builder.Services.AddSingleton<DocumentTemplateFillingOperation>();
+        builder.Services.AddSingleton<DocumentTemplateStructureService>();
+        builder.Services.AddSingleton<DocumentTemplateFillingService>();
         builder.Services.AddTransient<AssistantPluginAuditService>();
         builder.Services.AddHostedService<UpdateService>();
         builder.Services.AddHostedService<TemporaryChatService>();
-        builder.Services.AddHostedService<TranscriptStagingCleanupService>();
         builder.Services.AddHostedService<ProvenanceCleanupService>();
+        builder.Services.AddHostedService<DocumentTemplateAnalysisCleanupService>();
         builder.Services.AddHostedService<DataRestoreFollowUpService>();
 
         // Compatibility shim, see documentation/compatibility-shims/2026-10-relative-data-paths.md. Remove after 2027-04-14:
@@ -343,6 +363,10 @@ internal sealed class Program
         // Get a program logger:
         var programLogger = app.Services.GetRequiredService<ILogger<Program>>();
         programLogger.LogInformation("Starting the AI Studio server.");
+
+        // Before any service runs, since emptying the temporary folder deletes what an operation writes there:
+        var temporaryFilesLogger = LOGGER_FACTORY.CreateLogger(nameof(TemporaryFiles));
+        TemporaryFiles.Initialize(tauriDataDirectory, temporaryFilesLogger);
 
         //
         // Observe tasks whose exceptions nobody awaited. We register this before the server starts:
@@ -423,7 +447,8 @@ internal sealed class Program
         programLogger.LogInformation("The AI Studio server is ready.");
 
         await serverTask;
-        
+        TemporaryFiles.Clear(temporaryFilesLogger);
+
         RUST_SERVICE.Dispose();
         DATABASE_CLIENT_PROVIDER.Dispose();
         PluginFactory.Dispose();

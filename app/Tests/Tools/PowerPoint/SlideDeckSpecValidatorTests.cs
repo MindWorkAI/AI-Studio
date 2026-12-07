@@ -38,6 +38,20 @@ public sealed class SlideDeckSpecValidatorTests
     }
 
     [Test]
+    public void TheValuesOfThePlaceholdersAreChecked()
+    {
+        var deck = new SlideDeckSpec("Mars", [Slide("L1", "Mars")]) { Placeholders = new Dictionary<string, string> { ["date"] = "tomorrow", ["project.name"] = "Mars" } };
+        var asked = TEMPLATE.PlaceholdersFor([], "{{date}} · {{project.name}}");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SlideDeckSpecValidator.Validate(deck, TEMPLATE, 0, 0, placeholders: asked), Is.EqualTo(new[] { "The value of the placeholder \"date\" is no date. Write a date as YYYY-MM-DD, e.g., 2026-03-14, or \"\" when the source material gives none." }));
+            Assert.That(SlideDeckSpecValidator.Validate(deck, TEMPLATE, 0, 0), Has.Some.Contains("which is no placeholder of PLACEHOLDERS"), "Without placeholders to fill, the deck names none.");
+            Assert.That(SlideDeckSpecValidator.CanWrite(deck.Slides[0], TEMPLATE, []), Is.True, "A value which does not fit leaves the slides usable.");
+        }
+    }
+
+    [Test]
     public void ContentWithoutASlotIsSentBack()
     {
         var deck = new SlideDeckSpec("Mars",

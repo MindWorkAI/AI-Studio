@@ -3,6 +3,7 @@ using System.Text.Json;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 
 namespace AIStudio.Tests.Tools;
@@ -101,6 +102,35 @@ public sealed class DataDirectoryRelativePathTests
             Assert.That(embeddingProviderJson, Does.Contain("\"tokenizers/openai-gpt-6/tokenizer.json\""));
             Assert.That(JsonSerializer.Deserialize<AIStudio.Settings.Provider>(providerJson, SettingsManager.JSON_OPTIONS)!.TokenizerPath, Is.EqualTo(tokenizerPath));
             Assert.That(JsonSerializer.Deserialize<EmbeddingProvider>(embeddingProviderJson, SettingsManager.JSON_OPTIONS)!.TokenizerPath, Is.EqualTo(tokenizerPath));
+        }
+    }
+
+    [Test]
+    public void ATemplateOfAConfigurationPluginIsStoredRelative()
+    {
+        var pluginTemplatePath = Path.Combine(this.dataDirectory, "plugins", "configuration", "templates", "Corporate.potx");
+        var pluginWordTemplatePath = Path.Combine(this.dataDirectory, "plugins", "configuration", "templates", "Letter.dotx");
+        var userTemplatePath = Path.Combine(ELSEWHERE, "Report.dotx");
+        var settings = new Data
+        {
+            DocumentTemplates =
+            [
+                new DocumentTemplate(1, Guid.NewGuid().ToString(), "Corporate", pluginTemplatePath),
+                new DocumentTemplate(2, Guid.NewGuid().ToString(), "Report", userTemplatePath),
+                new DocumentTemplate(3, Guid.NewGuid().ToString(), "Letter", pluginWordTemplatePath),
+            ],
+        };
+
+        var json = JsonSerializer.Serialize(settings, SettingsManager.JSON_OPTIONS);
+        var restored = JsonSerializer.Deserialize<Data>(json, SettingsManager.JSON_OPTIONS)!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json, Does.Contain("\"plugins/configuration/templates/Corporate.potx\""));
+            Assert.That(json, Does.Contain("\"plugins/configuration/templates/Letter.dotx\""));
+            Assert.That(json, Does.Not.Contain(JsonEncodedText.Encode(this.dataDirectory).ToString()), "No document template names the data directory of this computer.");
+            Assert.That(json, Does.Contain(JsonEncodedText.Encode(userTemplatePath).ToString()), "A template of the user stays where it is, so its path stays absolute.");
+            Assert.That(restored.DocumentTemplates.Select(documentTemplate => documentTemplate.FilePath), Is.EqualTo(new[] { pluginTemplatePath, userTemplatePath, pluginWordTemplatePath }), "In memory, every path is absolute again.");
         }
     }
 

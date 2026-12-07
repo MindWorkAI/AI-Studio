@@ -1,6 +1,7 @@
 @inherits MSGComponentBase
 
-<EmbeddedChat Store="@this.ConversationService.StoreOf(this.Location)"
+<EmbeddedChat @ref="@this.chat"
+              Store="@this.ConversationService.StoreOf(this.Location)"
               Component="@Components.BEYOND_FACTS_LAB_ASSISTANT"
               ChatId="@this.Location.ChatId"
               CreateThread="@this.CreateThread"
@@ -9,12 +10,14 @@
               ProviderIssue="@this.ProviderIssue"
               Heading="@(this.ShowHeading ? T("Conversation") : null)"
               StartRequest="@BflConversationService.OpeningRequestFor(this.Location)"
+              Started="@this.SuggestFromMaterial"
               Introduction="@this.Introduction"
               ExportFileName="@this.ExportFileName"
               AllowsReset="true"
               ResetQuestion="@this.ResetQuestion"
               AllowsAttachments="false"
               ShowsContextWindow="true"
+              AllowsCompression="true"
               SystemPromptForCountAsync="@this.systemPromptForCountAsync"
               ContextVersion="@this.ContextVersion"
               QuickMessage="@this.QuickMessage"/>

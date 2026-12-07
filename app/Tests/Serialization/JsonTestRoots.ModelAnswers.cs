@@ -1,30 +1,38 @@
-using AIStudio.Agents;
-using AIStudio.Agents.AssistantAudit;
+using AIStudio.AIOperations;
+using AIStudio.AIOperations.DataSourceChoice;
+using AIStudio.AIOperations.DocumentStructureAnalysis;
+using AIStudio.AIOperations.DocumentTemplateFilling;
+using AIStudio.AIOperations.PluginAudit;
+using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Assistants.Builder;
 using AIStudio.Assistants.ERI;
 using AIStudio.Assistants.ModelComparison;
 using AIStudio.Assistants.PromptOptimizer;
 using AIStudio.Assistants.SWOTAnalysis;
+using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.PowerPoint;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.Word;
 
 namespace AIStudio.Tests.Serialization;
 
 public static partial class JsonTestRoots
 {
     /// <summary>
-    /// The JSON which models write for the agents and assistants of AI Studio, apart from the Visual Briefing
+    /// The JSON which models write for the AI operations and assistants of AI Studio, apart from the Visual Briefing
     /// assistant.
     /// </summary>
     public static IEnumerable<TestCaseData> ModelAnswers()
     {
         TestHost.PrepareStaticState();
 
-        // The agents, which select data sources, check retrieved passages, and audit assistant plugins:
-        yield return Case(new(typeof(List<SelectedDataSource>), AgentBase.JSON_SERIALIZER_OPTIONS));
-        yield return Case(new(typeof(RetrievalContextValidationResult), AgentBase.JSON_SERIALIZER_OPTIONS));
-        yield return Case(new(typeof(AssistantAuditResult), AgentBase.JSON_SERIALIZER_OPTIONS));
+        // The AI operations, which select data sources, check retrieved passages, and audit assistant plugins:
+        yield return Case(new(typeof(List<SelectedDataSource>), AIOperationsJson.OPTIONS));
+        yield return Case(new(typeof(RetrievalContextValidationAnswer), AIOperationsJson.OPTIONS));
+        yield return Case(new(typeof(PluginAuditResult), AIOperationsJson.OPTIONS));
+        yield return Case(new(typeof(DocumentStructureAnswer), AIOperationsJson.OPTIONS));
+        yield return Case(new(typeof(DocumentTemplateFillingAnswer), AIOperationsJson.OPTIONS));
 
         // The Assistant Builder, for assistant plugins and for direct chat launchers:
         yield return Case(new(typeof(LuaResponse), LuaResponse.JSON_OPTIONS));
@@ -37,10 +45,14 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(ERIServerFileList), ERIServerFileList.JSON_OPTIONS));
         yield return Case(new(typeof(BflParticipantSelectionAnswer), BflModelAnswerJson.OPTIONS));
         yield return Case(new(typeof(SlideDeckSpec.DeckDto), SlideDeckSpec.JSON_OPTIONS));
+
+        // The segments of a document, e.g., translated by the Translation assistant:
+        yield return Case(new(typeof(SegmentBatch), SegmentJson.ANSWER_OPTIONS));
     }
 
     /// <summary>
-    /// The JSON which the Assistant Builder and the moderation of a SWOT analysis put into their prompts.
+    /// The JSON which the Assistant Builder, the moderation of a SWOT analysis, and the work on the segments of a
+    /// document put into their prompts.
     /// </summary>
     public static IEnumerable<TestCaseData> ModelPrompts()
     {
@@ -53,5 +65,12 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(AssistantBuilderRevisionPromptData), untrusted));
 
         yield return Case(new(typeof(Dictionary<string, SwotModerationCategoryInput>), SwotAnalysisModeration.JSON_OPTIONS));
+
+        // The segments of a document, which a model works on:
+        yield return Case(new(typeof(SegmentBatch), SegmentJson.PROMPT_OPTIONS));
+
+        // The outline of a Word template, which a model analyzes, and what of it a model fills:
+        yield return Case(new(typeof(WordTemplateOutline), WordTemplateOutlineJson.PROMPT_OPTIONS));
+        yield return Case(new(typeof(DocumentTemplateFillingPrompt), DocumentTemplateFillingOperation.PROMPT_OPTIONS));
     }
 }

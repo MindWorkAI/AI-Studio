@@ -20,14 +20,16 @@ public class DataSlideBuilder(Expression<Func<Data, DataSlideBuilder>>? configSe
     }
 
     /// <summary>
-    /// The PowerPoint presentation or template (.pptx, .potx) whose layouts the slides use.
+    /// The ID of the document template whose layouts the slides use, i.e., of a PowerPoint presentation or
+    /// template (.pptx, .potx).
     /// </summary>
     /// <remarks>
-    /// Empty for no template, which makes the assistant plan an outline only. Like the other
-    /// preselections, the template applies only while preselection is enabled: an organization
-    /// which wants its corporate template used for sure locks PreselectOptions as well.
+    /// Empty for no template, which makes the assistant plan an outline only, and so is an ID which names no
+    /// PowerPoint template. Like the other preselections, the template applies only while preselection is
+    /// enabled: an organization which wants its corporate template used for sure locks PreselectOptions as
+    /// well. Up to version V6, the settings stored the path of the file instead, see DataSlideBuilderV6.
     /// </remarks>
-    public string TemplatePath { get; set; } = ManagedConfiguration.Register(configSelection, value => value.TemplatePath, string.Empty);
+    public string PreselectedDocumentTemplate { get; set; } = ManagedConfiguration.Register(configSelection, value => value.PreselectedDocumentTemplate, string.Empty);
 
     /// <summary>
     /// Preselect the footer text of the slides?

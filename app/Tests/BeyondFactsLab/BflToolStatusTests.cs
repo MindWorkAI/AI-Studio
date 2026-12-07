@@ -75,9 +75,26 @@ public sealed class BflToolStatusTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(BflToolStatus.ForStep(EVERYTHING), Does.Contain("Ist die Veranstaltung nicht öffentlich, recherchiert das Lab nie im Web"));
-            Assert.That(BflToolStatus.ForStep(NOTHING), Does.Contain("Ist die Veranstaltung nicht öffentlich, recherchiert das Lab nie im Web"));
-            Assert.That(BflToolStatus.ForOnboarding(EVERYTHING), Does.Contain("Ist die Veranstaltung nicht öffentlich, recherchiert das Lab nie im Web"));
+            Assert.That(BflToolStatus.ForStep(EVERYTHING), Does.Contain("Ist die Veranstaltung nicht öffentlich, recherchiert das Lab sie nie im Web"));
+            Assert.That(BflToolStatus.ForStep(NOTHING), Does.Contain("Ist die Veranstaltung nicht öffentlich, recherchiert das Lab sie nie im Web"));
+            Assert.That(BflToolStatus.ForOnboarding(EVERYTHING), Does.Contain("Ist die Veranstaltung nicht öffentlich, recherchiert das Lab sie nie im Web"));
+        }
+    }
+
+    [Test]
+    public void EveryTextNamesWhatTheSearchForAStoryReceives()
+    {
+        var texts = new[] { BflToolStatus.ForStep(EVERYTHING), BflToolStatus.ForStep(NOTHING), BflToolStatus.ForOnboarding(EVERYTHING), BflToolStatus.ForOnboarding(NOTHING) };
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var text in texts)
+            {
+                Assert.That(text, Does.Contain("Die Suche nach einer Geschichte im Fenster „Eine andere Lebenswirklichkeit“ im Schritt „Werte und Perspektiven“ erhält nur die Perspektive, die die Person dort einträgt, und bei einer öffentlichen Veranstaltung deren Thema."));
+                Assert.That(text, Does.Not.Contain("sucht nur die Recherche"), "The search for a story searches the web as well.");
+            }
+
+            Assert.That(BflToolStatus.ForOnboarding(NOTHING), Does.Contain("Ohne Websuche schreibt das Fenster „Eine andere Lebenswirklichkeit“ eine fiktive Szene."));
         }
     }
 

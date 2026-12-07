@@ -6,9 +6,10 @@ using AIStudio.Assistants.SlideBuilder;
 using AIStudio.Assistants.TextSummarizer;
 using AIStudio.Assistants.EMail;
 using AIStudio.Provider;
-using AIStudio.Agents.AssistantAudit;
+using AIStudio.AIOperations.PluginAudit;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Rust;
 
 using WritingStylesRewrite = AIStudio.Assistants.RewriteImprove.WritingStyles;
 using WritingStylesEMail = AIStudio.Assistants.EMail.WritingStyles;
@@ -30,6 +31,12 @@ public static class ConfigurationSelectDataFactory
             yield return new(behavior.Name, behavior);
     }
     
+    public static IEnumerable<ConfigurationSelectData<AssistantStartMode>> GetAssistantStartModeData()
+    {
+        foreach (var startMode in Enum.GetValues<AssistantStartMode>())
+            yield return new(startMode.Name, startMode);
+    }
+
     public static IEnumerable<ConfigurationSelectData<Guid>> GetLanguagesData()
     {
         foreach (var runningPlugin in PluginFactory.RunningPlugins)
@@ -39,6 +46,18 @@ public static class ConfigurationSelectDataFactory
         }
     }
     
+    public static IEnumerable<ConfigurationSelectData<AssistantOfferBehavior>> GetAssistantOfferBehaviorData()
+    {
+        yield return new(TB("""Keep offering me the assistants, e.g., in the "Send to ..." menu"""), AssistantOfferBehavior.KEEP_OFFERING);
+        yield return new(TB("""Treat the assistants as if they did not exist, e.g., not in the "Send to ..." menu"""), AssistantOfferBehavior.TREAT_AS_ABSENT);
+    }
+
+    public static IEnumerable<ConfigurationSelectData<AssistantInputsWhenLeaving>> GetAssistantInputsWhenLeavingData()
+    {
+        yield return new(TB("Keep my inputs and the last result until I reset the assistant or quit AI Studio"), AssistantInputsWhenLeaving.KEEP_INPUTS);
+        yield return new(TB("Reset the assistant, so that it starts anew next time"), AssistantInputsWhenLeaving.DISCARD_INPUTS);
+    }
+
     public static IEnumerable<ConfigurationSelectData<LoadingChatProviderBehavior>> GetLoadingChatProviderBehavior()
     {
         yield return new(TB("When possible, use the LLM provider which was used for each chat in the first place"), LoadingChatProviderBehavior.USE_CHAT_PROVIDER_IF_AVAILABLE);
@@ -46,6 +65,21 @@ public static class ConfigurationSelectDataFactory
         yield return new(TB("Always use the default chat provider when loading chats"), LoadingChatProviderBehavior.ALWAYS_USE_DEFAULT_CHAT_PROVIDER);
     }
     
+    public static IEnumerable<ConfigurationSelectData<ContextWindowFullBehavior>> GetContextWindowFullBehaviorData()
+    {
+        yield return new(TB("Ask me what to do"), ContextWindowFullBehavior.ASK);
+        yield return new(TB("Compress automatically and continue in a new chat"), ContextWindowFullBehavior.COMPRESS_INTO_NEW_CHAT);
+        yield return new(TB("Compress automatically and replace the earlier messages"), ContextWindowFullBehavior.COMPRESS_AND_REPLACE);
+        yield return new(TB("Send the message without asking"), ContextWindowFullBehavior.SEND_WITHOUT_ASKING);
+    }
+
+    public static IEnumerable<ConfigurationSelectData<UnfilledFieldsBehavior>> GetUnfilledFieldsData()
+    {
+        yield return new(TB("Mark the sample text in yellow"), UnfilledFieldsBehavior.HIGHLIGHT_SAMPLE);
+        yield return new(TB("Keep the sample text"), UnfilledFieldsBehavior.KEEP_SAMPLE);
+        yield return new(TB("Leave the field empty"), UnfilledFieldsBehavior.CLEAR);
+    }
+
     public static IEnumerable<ConfigurationSelectData<AddChatProviderBehavior>> GetAddChatProviderBehavior()
     {
         yield return new(TB("Use the latest LLM provider, which was used before; use the default chat provider initially"), AddChatProviderBehavior.ADDED_CHATS_USE_LATEST_PROVIDER);
@@ -289,6 +323,23 @@ public static class ConfigurationSelectDataFactory
         foreach (var chatTemplate in chatTemplates.GetAllChatTemplates())
             yield return new(chatTemplate.GetSafeName(), chatTemplate.Id);
     }
+
+    /// <summary>
+    /// Returns the document templates of a kind to choose from, by their IDs.
+    /// </summary>
+    /// <remarks>
+    /// The first entry chooses no template. An ID which names no document template of the kind, e.g., of a template
+    /// the user deleted, counts as no template: whoever reads the choice finds no template for it.
+    /// </remarks>
+    /// <param name="documentTemplates">The document templates, e.g., those of the settings.</param>
+    /// <param name="kind">The kind of template, one of the children of FileTypes.DOCUMENT_TEMPLATE.</param>
+    /// <returns>The entries, each with the ID of its template as its value; an empty ID for no template.</returns>
+    public static IEnumerable<ConfigurationSelectData<string>> GetDocumentTemplatesData(IEnumerable<DocumentTemplate> documentTemplates, FileTypeFilter kind)
+    {
+        yield return new(TB("No template"), string.Empty);
+        foreach (var documentTemplate in documentTemplates.Serving(kind))
+            yield return new(documentTemplate.Name, documentTemplate.Id);
+    }
     
     public static IEnumerable<ConfigurationSelectData<ConfidenceSchemes>> GetConfidenceSchemesData()
     {
@@ -400,11 +451,11 @@ public static class ConfigurationSelectDataFactory
             yield return new(theme.Name, theme);
     }
 
-    public static IEnumerable<ConfigurationSelectData<AssistantAuditLevel>> GetAssistantAuditLevelsData()
+    public static IEnumerable<ConfigurationSelectData<PluginAuditLevel>> GetAssistantAuditLevelsData()
     {
-        foreach (var level in Enum.GetValues<AssistantAuditLevel>())
+        foreach (var level in Enum.GetValues<PluginAuditLevel>())
         {
-            if (level == AssistantAuditLevel.UNKNOWN)
+            if (level == PluginAuditLevel.UNKNOWN)
                 continue;
 
             yield return new(level.Name, level);

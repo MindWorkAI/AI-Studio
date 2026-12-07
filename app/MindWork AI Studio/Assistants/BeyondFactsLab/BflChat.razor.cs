@@ -13,9 +13,10 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// The embedded chat of assistants with what the lab decides for each of its places: the opening request, the
 /// introduction, the question before starting over, and, for every request, the system prompt with the guide, the
 /// details, and the material, and the guidelines of the organization in front of the first message, see
-/// BflConversationService.PrepareAsync. The count of tokens shows how full the context
-/// of the model is, since every request carries the guide. It offers no "send to": the lab neither receives content
-/// from other assistants nor hands its answers on.
+/// BflConversationService.PrepareAsync. When the model opens the conversation of a step, the lab looks through the
+/// material for values of the empty details at the same time, see BflFieldSuggestionGenerator. The count of tokens
+/// shows how full the context of the model is, since every request carries the guide. It offers no "send to": the lab
+/// neither receives content from other assistants nor hands its answers on.
 /// </remarks>
 public partial class BflChat : MSGComponentBase
 {
@@ -57,7 +58,15 @@ public partial class BflChat : MSGComponentBase
     private BflMaterialService MaterialService { get; init; } = null!;
 
     [Inject]
+    private BflFieldSuggestionGenerator SuggestionGenerator { get; init; } = null!;
+
+    [Inject]
     private ILogger<BflChat> Logger { get; init; } = null!;
+
+    /// <summary>
+    /// The embedded chat shown, through which the lab sends a message of the person, see SendMessageAsync.
+    /// </summary>
+    private EmbeddedChat? chat;
 
     /// <summary>
     /// Readies a request of the chat shown, with the provider chosen; made anew whenever either changes.
@@ -111,11 +120,19 @@ public partial class BflChat : MSGComponentBase
 
     /// <summary>
     /// Gets the button with which the person ends an exercise of the step "Test situation" and asks for its evaluation,
-    /// see Prompts/steps/06-test.md; the other chats have none.
+    /// see Prompts/steps/test.md; the other chats have none.
     /// </summary>
     private EmbeddedChatQuickMessage? QuickMessage => this.Location is BflStepThreadLocation { Step: BflStep.TEST_SITUATION }
         ? new(T("End and evaluate the exercise"), AppIcons.END_EXERCISE, T("I would like to end the exercise now and get its evaluation."), TA("This button ends the exercise, and the lab evaluates it. While the lab simulates people, it gives feedback only then; write 'Pause' to get brief feedback in between."))
         : null;
+
+    /// <summary>
+    /// Sends a message of the person into the chat shown, as if they had written it, e.g., from a button beside the
+    /// chat; see EmbeddedChat.SendMessageAsync.
+    /// </summary>
+    /// <param name="message">The text of the message.</param>
+    /// <returns>True when the chat sent the message; false when it cannot send right now.</returns>
+    public Task<bool> SendMessageAsync(string message) => this.chat?.SendMessageAsync(message) ?? Task.FromResult(false);
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
@@ -147,6 +164,19 @@ public partial class BflChat : MSGComponentBase
     /// Creates the chat of the place shown, for a place which has no stored chat yet.
     /// </summary>
     private ChatThread CreateThread() => BflThreadFactory.Create(this.Location);
+
+    /// <summary>
+    /// Lets the lab look through the material for values of the empty details of the step while the model opens the
+    /// conversation, so that the person finds them below the form about when the first answer arrives.
+    /// </summary>
+    /// <remarks>
+    /// Only the steps which suggest from the material do; without material or without an empty field, nothing happens.
+    /// </remarks>
+    private void SuggestFromMaterial()
+    {
+        if (this.Location is BflStepThreadLocation { Step.SuggestsFromMaterial: true } stepLocation)
+            this.SuggestionGenerator.Start(stepLocation, this.Provider);
+    }
 
     /// <summary>
     /// Lets the chat count again when the material of the preparation changed.

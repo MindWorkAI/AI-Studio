@@ -41,6 +41,12 @@ public static class BflPromptLibrary
     public const string WORK_STATE_PATH = FOLDER + "/Prompts/work-state.md";
 
     /// <summary>
+    /// The request which lets the model suggest values for the empty fields of a step from the material, see
+    /// BflFieldSuggestionGenerator.
+    /// </summary>
+    public const string FIELD_SUGGESTIONS_PATH = FOLDER + "/Prompts/field-suggestions.md";
+
+    /// <summary>
     /// The folder of the requests which let the model write a result, one for each kind a model writes.
     /// </summary>
     private const string RESULTS_FOLDER = FOLDER + "/Prompts/results/";
@@ -101,6 +107,26 @@ public static class BflPromptLibrary
     public const string PERSONA_PATH = SIMULATION_FOLDER + "persona.md";
 
     /// <summary>
+    /// The folder of the prompts of the window "Another reality", which tells stories from other perspectives.
+    /// </summary>
+    private const string STORIES_FOLDER = FOLDER + "/Prompts/stories/";
+
+    /// <summary>
+    /// The prompt with which the lab suggests a perspective for a story. Its request has no tools.
+    /// </summary>
+    public const string PERSPECTIVE_PATH = STORIES_FOLDER + "perspective.md";
+
+    /// <summary>
+    /// The prompt with which the lab writes a fictional scene from a perspective. Its request has no tools.
+    /// </summary>
+    public const string SCENE_PATH = STORIES_FOLDER + "scene.md";
+
+    /// <summary>
+    /// The prompt of the agent which searches the web for a published text from a perspective and summarizes it.
+    /// </summary>
+    public const string LITERATURE_PATH = STORIES_FOLDER + "literature.md";
+
+    /// <summary>
     /// The placeholders BflPromptComposer fills in the core.
     /// </summary>
     private static readonly FrozenSet<string> CORE_PLACEHOLDERS = FrozenSet.Create(StringComparer.Ordinal,
@@ -131,6 +157,12 @@ public static class BflPromptLibrary
     private static readonly FrozenSet<string> WORK_STATE_PLACEHOLDERS = FrozenSet.Create(StringComparer.Ordinal,
         BflPromptTemplate.SECTIONS,
         BflPromptTemplate.FIELDS);
+
+    /// <summary>
+    /// The placeholders BflPromptComposer fills in the request for suggestions from the material.
+    /// </summary>
+    private static readonly FrozenSet<string> FIELD_SUGGESTIONS_PLACEHOLDERS = FrozenSet.Create(StringComparer.Ordinal,
+        BflPromptTemplate.FIELD_LIST);
 
     /// <summary>
     /// The placeholders BflPromptComposer fills in the request for a result.
@@ -175,6 +207,42 @@ public static class BflPromptLibrary
         BflPromptTemplate.SELECTION_SIZE,
         BflPromptTemplate.DETAILS,
         BflPromptTemplate.PARTICIPANTS);
+
+    /// <summary>
+    /// The placeholders BflPromptComposer fills in the prompt which suggests a perspective for a story.
+    /// </summary>
+    /// <remarks>
+    /// The topics and the short description of the appearance, and the perspectives so far: no personal detail, no
+    /// material, no work state, and no conversation.
+    /// </remarks>
+    private static readonly FrozenSet<string> PERSPECTIVE_PLACEHOLDERS = FrozenSet.Create(StringComparer.Ordinal,
+        BflPromptTemplate.RESPONSE_LANGUAGE,
+        BflPromptTemplate.STORY_CONTEXT,
+        BflPromptTemplate.EARLIER_PERSPECTIVES);
+
+    /// <summary>
+    /// The placeholders BflPromptComposer fills in the prompt of a fictional scene.
+    /// </summary>
+    /// <remarks>
+    /// The perspective, and the topics and the short description of the appearance: no personal detail, no material,
+    /// no work state, and no conversation.
+    /// </remarks>
+    private static readonly FrozenSet<string> SCENE_PLACEHOLDERS = FrozenSet.Create(StringComparer.Ordinal,
+        BflPromptTemplate.RESPONSE_LANGUAGE,
+        BflPromptTemplate.PERSPECTIVE,
+        BflPromptTemplate.STORY_CONTEXT);
+
+    /// <summary>
+    /// The placeholders BflPromptComposer fills in the prompt of the search for literature.
+    /// </summary>
+    /// <remarks>
+    /// Nothing but the perspective and, while the event is public, its topic, since the agent searches the web.
+    /// </remarks>
+    private static readonly FrozenSet<string> LITERATURE_PLACEHOLDERS = FrozenSet.Create(StringComparer.Ordinal,
+        BflPromptTemplate.RESPONSE_LANGUAGE,
+        BflPromptTemplate.TOOL_CALLS,
+        BflPromptTemplate.PERSPECTIVE,
+        BflPromptTemplate.EVENT_TOPIC);
 
     /// <summary>
     /// The placeholders of every other file: none, because BflPromptComposer inserts these files as values.
@@ -236,6 +304,7 @@ public static class BflPromptLibrary
         KNOWLEDGE_PATH,
         ONBOARDING_PATH,
         WORK_STATE_PATH,
+        FIELD_SUGGESTIONS_PATH,
         ..BflResultKind.All.Where(kind => kind.IsWrittenByModel).Select(ResultPath),
         RESEARCH_PATH,
         ..BflResearchTopic.All.Select(ResearchTopicPath),
@@ -247,7 +316,10 @@ public static class BflPromptLibrary
         ONBOARDING_ORGANIZATION_RULES_PATH,
         ..BflStep.All.Select(StepPath),
         PERSONA_PATH,
-        ..BflSimulationMode.All.Where(mode => mode.HasPeople).Select(SimulationPath)
+        ..BflSimulationMode.All.Where(mode => mode.HasPeople).Select(SimulationPath),
+        PERSPECTIVE_PATH,
+        SCENE_PATH,
+        LITERATURE_PATH
     ];
 
     /// <summary>
@@ -262,9 +334,9 @@ public static class BflPromptLibrary
     /// </summary>
     /// <remarks>
     /// BflPromptComposer fills placeholders in the core, in the prompt of the onboarding, in the requests for a work
-    /// state and for a result, in the prompts of the research agents on topics and on people, and in the prompt which
-    /// suggests whom to research only. It inserts every other file as a value, whose placeholders it leaves as they
-    /// are, so that they would reach the model as text.
+    /// state, for suggestions from the material, and for a result, in the prompts of the research agents on topics and on people, in the prompt which
+    /// suggests whom to research, and in the prompts of the stories only. It inserts every other file as a value,
+    /// whose placeholders it leaves as they are, so that they would reach the model as text.
     /// </remarks>
     /// <param name="path">The file, one of the paths of this class.</param>
     public static IReadOnlySet<string> PlaceholdersOf(string path) => path switch
@@ -272,9 +344,13 @@ public static class BflPromptLibrary
         CORE_PATH => CORE_PLACEHOLDERS,
         ONBOARDING_PATH => ONBOARDING_PLACEHOLDERS,
         WORK_STATE_PATH => WORK_STATE_PLACEHOLDERS,
+        FIELD_SUGGESTIONS_PATH => FIELD_SUGGESTIONS_PLACEHOLDERS,
         RESEARCH_PATH => RESEARCH_PLACEHOLDERS,
         PERSON_RESEARCH_PATH => PERSON_RESEARCH_PLACEHOLDERS,
         PARTICIPANT_SELECTION_PATH => PARTICIPANT_SELECTION_PLACEHOLDERS,
+        PERSPECTIVE_PATH => PERSPECTIVE_PLACEHOLDERS,
+        SCENE_PATH => SCENE_PLACEHOLDERS,
+        LITERATURE_PATH => LITERATURE_PLACEHOLDERS,
         _ when path.StartsWith(RESULTS_FOLDER, StringComparison.Ordinal) => RESULT_PLACEHOLDERS,
         _ => NO_PLACEHOLDERS
     };

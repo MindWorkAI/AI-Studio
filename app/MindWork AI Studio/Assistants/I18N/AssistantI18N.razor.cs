@@ -11,6 +11,11 @@ namespace AIStudio.Assistants.I18N;
 
 public partial class AssistantI18N : AssistantBaseCore<SettingsDialogI18N>
 {
+    /// <summary>
+    /// The texts which the I18N collector found, relative to the project folder.
+    /// </summary>
+    internal const string ALL_TEXTS_PATH = "Assistants/I18N/allTexts.lua";
+
     protected override Tools.Components Component => Tools.Components.I18N_ASSISTANT;
     
     protected override string Title => T("Localization");
@@ -138,7 +143,7 @@ public partial class AssistantI18N : AssistantBaseCore<SettingsDialogI18N>
     private string? formalTranslationOfText;
     private static readonly AssistantSessionStateKey<CommonLanguages> SELECTED_TARGET_LANGUAGE_STATE_KEY = new(nameof(selectedTargetLanguage));
     private static readonly AssistantSessionStateKey<string> CUSTOM_TARGET_LANGUAGE_STATE_KEY = new(nameof(customTargetLanguage));
-    private static readonly AssistantSessionStateKey<bool> IS_LOADING_STATE_KEY = new(nameof(isLoading));
+    private static readonly AssistantSessionStateKey<bool> IS_LOADING_STATE_KEY = new(nameof(isLoading), isKeptOutOfDrafts: true);
     private static readonly AssistantSessionStateKey<string> LOADING_ISSUE_STATE_KEY = new(nameof(loadingIssue));
     private static readonly AssistantSessionStateKey<bool> LOCALIZATION_POSSIBLE_STATE_KEY = new(nameof(localizationPossible));
     private static readonly AssistantSessionStateKey<string> SEARCH_STRING_STATE_KEY = new(nameof(searchString));
@@ -259,7 +264,7 @@ public partial class AssistantI18N : AssistantBaseCore<SettingsDialogI18N>
         //
         // Read the file `Assistants\I18N\allTexts.lua`:
         //
-        var newI18NDataLuaCode = await AppResources.ReadTextAsync("Assistants/I18N/allTexts.lua");
+        var newI18NDataLuaCode = await AppResources.ReadTextAsync(ALL_TEXTS_PATH);
         
         //
         // Next, we try to load the text as a language plugin -- without

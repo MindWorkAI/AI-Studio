@@ -1,0 +1,55 @@
+@inherits MSGComponentBase
+
+@* What the story is, above its text: *@
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Wrap="Wrap.Wrap" Class="mb-2">
+    <MudChip T="string" Icon="@this.Story.Kind.Icon" Color="@(this.IsLiterature ? Color.Info : Color.Secondary)" Variant="Variant.Outlined" Size="Size.Small">
+        @this.Story.Kind.Label
+    </MudChip>
+    @if (this.IsLiterature)
+    {
+        <MudTooltip Text="@TA("The address of this page came from the web search, and the lab read the page itself. Open the text to judge it yourself.")" Placement="Placement.Top">
+            <MudChip T="string" Icon="@AppIcons.VERIFIED_SOURCE" Color="Color.Success" Variant="Variant.Outlined" Size="Size.Small">
+                @T("Source checked")
+            </MudChip>
+        </MudTooltip>
+    }
+</MudStack>
+
+@if (this.IsLiterature)
+{
+    <MudText Typo="Typo.subtitle2">@this.SourceLine</MudText>
+    <MudLink Href="@this.Story.Url" Target="_blank" Typo="Typo.body2" Class="d-inline-flex align-center gap-1 mb-2">
+        <MudIcon Icon="@AppIcons.OPEN_EXTERNAL" Size="Size.Small"/>
+        @T("Open the text")
+    </MudLink>
+}
+
+<div class="border rounded pa-2 mb-2">
+    <MudMarkdown Value="@this.Story.Text" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.SAFE_MARKDOWN_PIPELINE"/>
+</div>
+
+@if (this.Story.Quote.Length > 0)
+{
+    <MudJustifiedText Typo="Typo.body2" Class="mb-2"><i>@string.Format(Culture, T("Quotation from the text: '{0}'"), this.Story.Quote)</i></MudJustifiedText>
+}
+
+@if (this.IsLiterature)
+{
+    <MudJustifiedText Typo="Typo.body2" Class="mb-2">@TA("This is a summary in the words of the lab, not the text itself. Read the text to judge it yourself.")</MudJustifiedText>
+}
+else
+{
+    @if (this.Story.SearchOutcome is BflStorySearchOutcome.NO_VERIFIED_SOURCE)
+    {
+        <MudJustifiedText Typo="Typo.body2" Class="mb-2">@T("The web search found no text from this perspective whose source the lab could check. Therefore, the lab wrote a fictional scene.")</MudJustifiedText>
+    }
+
+    <MudJustifiedText Typo="Typo.body2" Class="mb-2">@TA("This scene is made up. It shows a possible view and is no report about real people. Check your assumptions with people who are actually affected.")</MudJustifiedText>
+}
+
+@* What left AI Studio for the story: *@
+@if (this.Story.WasSearched)
+{
+    <MudJustifiedText Typo="Typo.body2" Class="mb-2">@this.SearchReceived</MudJustifiedText>
+    <BflResearchTrace SearchQueries="@this.Story.SearchQueries" Pages="@this.Story.Pages"/>
+}

@@ -1,5 +1,4 @@
-using System.Text;
-using System.Xml;
+using AIStudio.Tools.OpenXml;
 
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
@@ -44,7 +43,7 @@ internal static partial class PresentationWriter
                 PlaceholderRole.SUBTITLE when slide.Subtitle.Length > 0 => TextShape(nextId, $"Subtitle {nextId}", placeholder, ParagraphsOf(slide.Subtitle), false),
                 PlaceholderRole.TEXT when index < slide.Texts.Count && slide.Texts[index].Paragraphs.Count > 0 => TextShape(nextId, $"Text {nextId}", placeholder, slide.Texts[index].Paragraphs.Select(ParagraphOf), true),
                 PlaceholderRole.LABEL when index < slide.Labels.Count && slide.Labels[index].Length > 0 => TextShape(nextId, $"Label {nextId}", placeholder, ParagraphsOf(slide.Labels[index]), false),
-                PlaceholderRole.PICTURE when index < slide.Pictures.Count && content.Pictures.TryGetValue(slide.Pictures[index], out var picture) => PictureShape(nextId, placeholder, slidePart, picture, slot.Bounds, slot.Bounds.Area >= content.SlideArea * PresentationTemplate.BACKDROP_AREA_SHARE),
+                PlaceholderRole.PICTURE when index < slide.Pictures.Count && content.Pictures.TryGet(slide.Pictures[index], out var picture) => PictureShape(nextId, placeholder, slidePart, content.Pictures, picture, slot.Bounds, slot.Bounds.Area >= content.SlideArea * PresentationTemplate.BACKDROP_AREA_SHARE),
                 PlaceholderRole.PICTURE when content.KeepEmptyPicturePlaceholders => EmptyPlaceholderShape(nextId, $"Picture Placeholder {nextId}", placeholder),
                 PlaceholderRole.TABLE when index == 0 && slide.Table is { Headers.Count: > 0 } table => TableShape(nextId, placeholder, table, slot.Bounds, content.TableStyleId),
 
@@ -129,11 +128,10 @@ internal static partial class PresentationWriter
             new P.ApplicationNonVisualDrawingProperties(placeholder)),
         new P.ShapeProperties());
 
-    private static P.Picture PictureShape(uint id, P.PlaceholderShape placeholder, SlidePart slidePart, SlidePicture picture, SlotBounds bounds, bool isBackdrop)
+    private static P.Picture PictureShape(uint id, P.PlaceholderShape placeholder, SlidePart slidePart, StagedPictures pictures, StagedPicture picture, SlotBounds bounds, bool isBackdrop)
     {
         var imagePart = slidePart.AddImagePart(picture.ContentType);
-        using (var data = new MemoryStream(picture.Data))
-            imagePart.FeedData(data);
+        pictures.Place(picture, imagePart);
 
         var blipFill = new P.BlipFill(new A.Blip { Embed = slidePart.GetIdOfPart(imagePart) });
         var shapeProperties = new P.ShapeProperties();
@@ -160,7 +158,7 @@ internal static partial class PresentationWriter
     /// <summary>
     /// Crops the picture evenly on two sides, so that it fills the slot without being distorted.
     /// </summary>
-    private static A.SourceRectangle CropToFill(SlidePicture picture, SlotBounds bounds)
+    private static A.SourceRectangle CropToFill(StagedPicture picture, SlotBounds bounds)
     {
         var slotRatio = (double)bounds.Width / bounds.Height;
         var pictureRatio = (double)picture.Width / picture.Height;
@@ -184,7 +182,7 @@ internal static partial class PresentationWriter
     /// <summary>
     /// Scales the picture to the largest size which fits into the slot, centered in it.
     /// </summary>
-    private static A.Transform2D FitInside(SlidePicture picture, SlotBounds bounds)
+    private static A.Transform2D FitInside(StagedPicture picture, SlotBounds bounds)
     {
         var scale = Math.Min((double)bounds.Width / picture.Width, (double)bounds.Height / picture.Height);
         var width = (long)Math.Round(picture.Width * scale);
@@ -233,7 +231,7 @@ internal static partial class PresentationWriter
         var row = new A.TableRow { Height = TABLE_ROW_HEIGHT };
         for (var column = 0; column < columns; column++)
         {
-            var text = column < cells.Count ? XmlSafe(cells[column]) : string.Empty;
+            var text = column < cells.Count ? OpenXmlText.XmlSafe(cells[column]) : string.Empty;
             var paragraph = text.Length > 0 ? new A.Paragraph(new A.Run(new A.Text(text))) : new A.Paragraph();
             row.Append(new A.TableCell(new A.TextBody(new A.BodyProperties(), new A.ListStyle(), paragraph), new A.TableCellProperties()));
         }
@@ -247,7 +245,7 @@ internal static partial class PresentationWriter
         if (paragraph.Level > 0)
             result.Append(new A.ParagraphProperties { Level = paragraph.Level });
 
-        result.Append(new A.Run(new A.Text(XmlSafe(paragraph.Text))));
+        result.Append(new A.Run(new A.Text(OpenXmlText.XmlSafe(paragraph.Text))));
         return result;
     }
 
@@ -259,27 +257,6 @@ internal static partial class PresentationWriter
         .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(line => ParagraphOf(new SlideParagraph(line, 0)))
         .ToList();
-
-    /// <summary>
-    /// Leaves out the characters XML cannot carry, which a model may produce now and then. The file
-    /// could not be saved with them.
-    /// </summary>
-    private static string XmlSafe(string text)
-    {
-        if (text.All(XmlConvert.IsXmlChar))
-            return text;
-
-        var result = new StringBuilder(text.Length);
-        for (var index = 0; index < text.Length; index++)
-        {
-            if (XmlConvert.IsXmlChar(text[index]))
-                result.Append(text[index]);
-            else if (index + 1 < text.Length && XmlConvert.IsXmlSurrogatePair(text[index + 1], text[index]))
-                result.Append(text[index]).Append(text[++index]);
-        }
-
-        return result.ToString();
-    }
 
     /// <summary>
     /// A copy of a layout placeholder, for a slide to refer to it.

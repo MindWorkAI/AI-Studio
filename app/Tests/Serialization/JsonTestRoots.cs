@@ -10,6 +10,7 @@ using AIStudio.Settings.DataModel.PreviousModels;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.DataBackup;
+using AIStudio.Tools.DocumentTemplateFilling;
 
 namespace AIStudio.Tests.Serialization;
 
@@ -40,6 +41,7 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(DataV1V3), SettingsManager.JSON_OPTIONS));
         yield return Case(new(typeof(DataV4), SettingsManager.JSON_OPTIONS));
         yield return Case(new(typeof(DataV5), SettingsManager.JSON_OPTIONS));
+        yield return Case(new(typeof(DataV6), SettingsManager.JSON_OPTIONS));
 
         //
         // The values of managed settings, which get written and read on their own, as the type of their
@@ -62,7 +64,7 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(IReadOnlyList<string>), SqliteProvenanceStoreClientImplementation.JSON_OPTIONS));
         yield return Case(new(typeof(List<string>), SqliteProvenanceStoreClientImplementation.JSON_OPTIONS));
 
-        // The preparations of the BeyondFacts Lab, their forms, materials, work states, results, research on topics and on people, the selection of people, and the preparation selected last:
+        // The preparations of the BeyondFacts Lab, their forms, materials, work states, results, research on topics and on people, the selection of people, the stories, and the preparation selected last:
         yield return Case(new(typeof(BflProject), BeyondFactsLabJson.PERSISTENCE));
         yield return Case(new(typeof(BflStepFormData), BeyondFactsLabJson.PERSISTENCE));
         yield return Case(new(typeof(BflMaterial), BeyondFactsLabJson.PERSISTENCE));
@@ -71,6 +73,7 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(BflResearch), BeyondFactsLabJson.PERSISTENCE));
         yield return Case(new(typeof(BflPersonResearch), BeyondFactsLabJson.PERSISTENCE));
         yield return Case(new(typeof(BflParticipantSelection), BeyondFactsLabJson.PERSISTENCE));
+        yield return Case(new(typeof(BflStoryCollection), BeyondFactsLabJson.PERSISTENCE));
         yield return Case(new(typeof(Guid?), BeyondFactsLabJson.PERSISTENCE), "selected preparation");
 
         // The value deck of the BeyondFacts Lab, which comes with the app and is read like its files:
@@ -80,6 +83,9 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(ModelComparisonPreset), ModelComparisonJson.PERSISTENCE));
         yield return Case(new(typeof(ModelComparisonRecord), ModelComparisonJson.PERSISTENCE));
         yield return Case(new(typeof(ModelComparisonSeries), ModelComparisonJson.PERSISTENCE));
+
+        // The analyses of Word templates, which an export fills:
+        yield return Case(new(typeof(DocumentTemplateAnalysis), DocumentTemplateAnalysisStore.OPTIONS));
     }
 
     private static TestCaseData Case(JsonTestRoot root, string? purpose = null)

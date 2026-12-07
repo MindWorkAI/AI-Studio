@@ -1,6 +1,7 @@
 use std::convert::Infallible;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use async_stream::stream;
 use axum::body::Body;
@@ -17,7 +18,7 @@ use tauri::path::PathResolver;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{WebviewWindow, WebviewWindowBuilder};
 use tauri::PhysicalPosition;
-use tauri_plugin_updater::{UpdaterExt, Update};
+use tauri_plugin_updater::Update;
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::broadcast;
 use tokio::time;
@@ -37,6 +38,7 @@ use crate::global_shortcuts::{RegisterShortcutRequest, ShortcutResponse};
 #[cfg(debug_assertions)]
 use crate::dotnet::create_startup_env_file;
 use crate::tokenizer::set_default_tokenizer_path;
+use crate::update_sources::{check_sources, configured_sources, find_same_version_elsewhere, FoundUpdate, SourcesAnswer};
 
 #[cfg(target_os = "linux")]
 use webkit2gtk::glib::Cast;
@@ -47,8 +49,8 @@ use webkit2gtk::{PermissionRequestExt, UserMediaPermissionRequestExt};
 /// The Tauri main window.
 pub static MAIN_WINDOW: Lazy<Mutex<Option<WebviewWindow>>> = Lazy::new(|| Mutex::new(None));
 
-/// The update response coming from the Tauri updater.
-static CHECK_UPDATE_RESPONSE: Lazy<Mutex<Option<Update>>> = Lazy::new(|| Mutex::new(None));
+/// The update the last check found, together with the source which offers it.
+static CHECK_UPDATE_RESPONSE: Lazy<Mutex<Option<FoundUpdate<Update>>>> = Lazy::new(|| Mutex::new(None));
 
 /// The event broadcast sender for Tauri events.
 static EVENT_BROADCAST: Lazy<Mutex<Option<broadcast::Sender<Event>>>> = Lazy::new(|| Mutex::new(None));
@@ -313,16 +315,19 @@ pub fn start_tauri(tauri_context: tauri::Context<tauri::Wry>) {
 
             RunEvent::ExitRequested { .. } => {
                 warn!(Source = "Tauri"; "Run event: exit was requested.");
-                shutdown_clipboard();
-                stop_qdrant_edge_database();
-                if is_prod() {
-                    warn!("Try to stop the .NET server as well...");
-                    stop_dotnet_server();
-                }
+                stop_services();
             }
 
             RunEvent::Ready => {
                 info!(Source = "Tauri"; "Run event: Tauri app is ready.");
+            }
+
+            RunEvent::Exit => {
+                stop_services();
+
+                // When AI Studio restarts itself, Tauri would start the new instance in the background next:
+                #[cfg(target_os = "macos")]
+                crate::own_restart::start_new_instance_in_front();
             }
 
             _ => {}
@@ -330,6 +335,27 @@ pub fn start_tauri(tauri_context: tauri::Context<tauri::Wry>) {
     });
 
     warn!(Source = "Tauri"; "Tauri app was stopped.");
+}
+
+/// Whether `stop_services` already ran.
+static SERVICES_STOPPED: AtomicBool = AtomicBool::new(false);
+
+/// Stops what AI Studio runs next to its window: the clipboard, Qdrant Edge, and, in a release, the
+/// .NET server.
+///
+/// Runs on `RunEvent::ExitRequested` and on `RunEvent::Exit`, whichever comes first: quitting
+/// through the menu of macOS, e.g., with Cmd+Q, skips `RunEvent::ExitRequested`.
+fn stop_services() {
+    if SERVICES_STOPPED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+
+    shutdown_clipboard();
+    stop_qdrant_edge_database();
+    if is_prod() {
+        warn!("Try to stop the .NET server as well...");
+        stop_dotnet_server();
+    }
 }
 
 fn is_local_host(host: Option<&str>) -> bool {
@@ -895,27 +921,15 @@ pub async fn check_for_update() -> Json<CheckUpdateResponse> {
             }
         }
     };
-    let response = match app_handle.updater() {
-        Ok(updater) => updater.check().await,
-        Err(e) => {
-            warn!(Source = "Updater"; "Failed to get updater instance: {e}");
-            return Json(CheckUpdateResponse {
-                update_is_available: false,
-                error: true,
-                new_version: String::from(""),
-                changelog: String::from(""),
-            });
-        }
-    };
-
-    match response {
-        Ok(Some(update)) => {
-            let body_len = update.body.as_ref().map_or(0, |body| body.len());
-            let date = update.date;
-            let new_version = update.version.clone();
+    let sources = configured_sources(&app_handle);
+    match check_sources(&app_handle, &sources).await {
+        SourcesAnswer::Found(found) => {
+            let body_len = found.update.body.as_ref().map_or(0, |body| body.len());
+            let date = found.update.date;
+            let new_version = found.update.version.clone();
             info!(Source = "Tauri"; "Updater: update available: body size={body_len} time={date:?} version={new_version}");
-            let changelog = update.body.clone().unwrap_or_default();
-            *CHECK_UPDATE_RESPONSE.lock().unwrap() = Some(update);
+            let changelog = found.update.body.clone().unwrap_or_default();
+            *CHECK_UPDATE_RESPONSE.lock().unwrap() = Some(found);
             Json(CheckUpdateResponse {
                 update_is_available: true,
                 error: false,
@@ -923,7 +937,7 @@ pub async fn check_for_update() -> Json<CheckUpdateResponse> {
                 changelog,
             })
         }
-        Ok(None) => {
+        SourcesAnswer::UpToDate { .. } => {
             info!(Source = "Tauri"; "Updater: app is already up to date");
             Json(CheckUpdateResponse {
                 update_is_available: false,
@@ -932,8 +946,8 @@ pub async fn check_for_update() -> Json<CheckUpdateResponse> {
                 changelog: String::from(""),
             })
         }
-        Err(e) => {
-            warn!(Source = "Tauri"; "Updater: failed to update: {e}");
+        SourcesAnswer::AllFailed => {
+            warn!(Source = "Tauri"; "Updater: none of the {} update sources gave a valid answer", sources.len());
             Json(CheckUpdateResponse {
                 update_is_available: false,
                 error: true,
@@ -954,77 +968,112 @@ pub struct CheckUpdateResponse {
 }
 
 /// Installs the update.
+///
+/// On success, the .NET server gets no answer: it stops once the download is complete, and the app
+/// restarts after the installation. Any answer therefore tells the .NET app that the update was not
+/// installed, and it reports that to the user.
 pub async fn install_update() {
     if let Some(reason) = self_update_blocked_reason(is_flatpak(), installation_kind()) {
         warn!(Source = "Updater"; "Skipping update installation because {reason}.");
         return;
     }
 
-    let cloned_response_option = CHECK_UPDATE_RESPONSE.lock().unwrap().clone();
+    let pending_update = CHECK_UPDATE_RESPONSE.lock().unwrap().clone();
     let app_handle = MAIN_WINDOW
         .lock()
         .unwrap()
         .as_ref()
         .map(|window| window.app_handle().clone());
 
-    match cloned_response_option {
-        Some(update_response) => {
-            info!(Source = "Tauri"; "Updater: update is pending!");
+    let Some(mut pending_update) = pending_update else {
+        error!(Source = "Updater"; "No update available to install. Did you check for updates first?");
+        return;
+    };
 
-            // Once the download is complete, the .NET server and Qdrant Edge stop so that the installer
-            // can replace their files. When the update fails after that, e.g., because the installer
-            // cannot start, the app would remain without both. Restarting it brings them back.
-            let mut servers_stopped = false;
-            let result = update_response.download_and_install(
-                |chunk_length, _content_length| {
-                    trace!(Source = "Tauri"; "Updater: downloading chunk of {chunk_length} bytes");
-                },
-                || {
-                    info!(Source = "Tauri"; "Updater: update has been downloaded!");
-                    warn!(Source = "Tauri"; "Try to stop the .NET server now...");
+    loop {
+        info!(Source = "Tauri"; "Updater: update is pending!");
 
-                    if is_prod() {
-                        stop_dotnet_server();
-                        stop_qdrant_edge_database();
-                        servers_stopped = true;
-                    } else {
-                        warn!(Source = "Tauri"; "Development environment detected; do not stop the .NET server.");
-                    }
-                },
-            ).await;
+        // Once the download is complete, the .NET server and Qdrant Edge stop so that the installer
+        // can replace their files. When the update fails after that, e.g., because the installer
+        // cannot start, the app would remain without both. Restarting it brings them back.
+        let mut download_finished = false;
+        let mut servers_stopped = false;
+        let result = pending_update.update.download_and_install(
+            |chunk_length, _content_length| {
+                trace!(Source = "Tauri"; "Updater: downloading chunk of {chunk_length} bytes");
+            },
+            || {
+                download_finished = true;
+                info!(Source = "Tauri"; "Updater: update has been downloaded!");
+                warn!(Source = "Tauri"; "Try to stop the .NET server now...");
 
-            match result {
-                Ok(_) => {
-                    info!(Source = "Tauri"; "Updater: app has been updated");
-                    warn!(Source = "Tauri"; "Try to restart the app now...");
-
-                    if is_prod() {
-                        if let Some(handle) = app_handle {
-                            handle.restart();
-                        } else {
-                            warn!(Source = "Tauri"; "Cannot restart after update: main window not available.");
-                        }
-                    } else {
-                        warn!(Source = "Tauri"; "Development environment detected; do not restart the app.");
-                    }
+                if is_prod() {
+                    stop_dotnet_server();
+                    stop_qdrant_edge_database();
+                    servers_stopped = true;
+                } else {
+                    warn!(Source = "Tauri"; "Development environment detected; do not stop the .NET server.");
                 }
-                Err(e) => {
-                    warn!(Source = "Tauri"; "Updater: failed to update: {e}");
-                    if servers_stopped {
-                        warn!(Source = "Tauri"; "The .NET server and Qdrant Edge are already stopped; try to restart the app now...");
-                        if let Some(handle) = app_handle {
-                            handle.restart();
-                        } else {
-                            warn!(Source = "Tauri"; "Cannot restart after the failed update: main window not available.");
-                        }
+            },
+        ).await;
+
+        match result {
+            Ok(_) => {
+                info!(Source = "Tauri"; "Updater: app has been updated");
+                warn!(Source = "Tauri"; "Try to restart the app now...");
+
+                if is_prod() {
+                    if let Some(handle) = app_handle {
+                        crate::own_restart::restart(&handle);
+                    } else {
+                        warn!(Source = "Tauri"; "Cannot restart after update: main window not available.");
                     }
+                } else {
+                    warn!(Source = "Tauri"; "Development environment detected; do not restart the app.");
+                }
+
+                return;
+            }
+            Err(e) => {
+                warn!(Source = "Tauri"; "Updater: failed to update: {e}");
+                if servers_stopped {
+                    warn!(Source = "Tauri"; "The .NET server and Qdrant Edge are already stopped; try to restart the app now...");
+                    if let Some(handle) = app_handle {
+                        crate::own_restart::restart(&handle);
+                    } else {
+                        warn!(Source = "Tauri"; "Cannot restart after the failed update: main window not available.");
+                    }
+
+                    return;
+                }
+
+                //
+                // Only a failed download may succeed from another source. Once the download is
+                // complete, the files arrived, and another source would only bring the same ones:
+                //
+                if download_finished {
+                    return;
+                }
+
+                let Some(handle) = app_handle.as_ref() else {
+                    warn!(Source = "Updater"; "Cannot ask further update sources: main window not available.");
+                    return;
+                };
+
+                let version = pending_update.update.version.clone();
+                match find_same_version_elsewhere(handle, &pending_update).await {
+                    Some(next_update) => {
+                        info!(Source = "Updater"; "Trying to download version {version} from another update source.");
+                        pending_update = next_update;
+                    },
+
+                    None => {
+                        warn!(Source = "Updater"; "No further update source offers version {version}.");
+                        return;
+                    },
                 }
             }
-        },
-
-        None => {
-            error!(Source = "Updater"; "No update available to install. Did you check for updates first?");
-        },
+        }
     }
 }
 
@@ -1104,7 +1153,7 @@ pub async fn restart_app() -> Json<AppRestartResponse> {
     info!(Source = "Tauri"; "Controlled app restart was requested by the UI.");
     tauri::async_runtime::spawn(async move {
         time::sleep(Duration::from_millis(50)).await;
-        app_handle.request_restart();
+        crate::own_restart::request_restart(&app_handle);
     });
 
     Json(AppRestartResponse {
@@ -1562,6 +1611,7 @@ mod tests {
         let approved = tauri::Url::parse("http://127.0.0.1:12345/").unwrap();
         for address in [
             "file:///etc/passwd",
+            "about:blank",
             "javascript:alert(1)",
             "data:text/html,hello",
             "tauri://localhost/index.html",
