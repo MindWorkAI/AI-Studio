@@ -12,9 +12,9 @@
 
 ## User Impact
 
-AI Studio v26.10.1 and v26.11.1 read the PowerPoint template of the Slide Assistant from a path: a configuration plugin gave it in `DataSlideBuilder.TemplatePath`, relative to the plugin or absolute. From v26.11.2 on, the Slide Assistant chooses among the document templates, and a configuration plugin gives the ID of a document template in `DataSlideBuilder.PreselectedDocumentTemplate` instead, see `CONFIG["DOCUMENT_TEMPLATES"]`.
+AI Studio v26.10.1 and v26.11.1 read the PowerPoint template of the Slide Assistant from a path: a configuration plugin gave it in `DataSlideBuilder.TemplatePath`, relative to the plugin or absolute. From v26.12.1 on, the Slide Assistant chooses among the document templates, and a configuration plugin gives the ID of a document template in `DataSlideBuilder.PreselectedDocumentTemplate` instead, see `CONFIG["DOCUMENT_TEMPLATES"]`.
 
-Configuration plugins ignore a setting they do not know without a word. Without this shim, an organization which updates to v26.11.2 would silently lose the template it locked or preset. Since v26.11.2, a plugin only presets the template: users may always choose another one, so the new setting is a default which users can change, whatever the plugin states. An organization also rolls out a new version over weeks, and devices with v26.11.1 read only the path, so its configuration plugin has to serve both versions meanwhile.
+Configuration plugins ignore a setting they do not know without a word. Without this shim, an organization which updates to v26.12.1 would silently lose the template it locked or preset. Since v26.12.1, a plugin only presets the template: users may always choose another one, so the new setting is a default which users can change, whatever the plugin states. An organization also rolls out a new version over weeks, and devices with v26.11.1 read only the path, so its configuration plugin has to serve both versions meanwhile.
 
 ## Compatibility Behavior
 
