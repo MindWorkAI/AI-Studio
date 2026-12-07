@@ -1303,10 +1303,11 @@ CONFIG["SETTINGS"] = {}
 -- but users can still choose another mode in the tool settings.
 -- CONFIG["SETTINGS"]["DataTools.ToolApprovalMode.AllowUserOverride"] = true
 
--- Confirming a call may also allow the tool for the rest of the chat. Set this to false when
--- every single call has to be confirmed. Assistants which run their requests out of sight, such as the batch
--- processing or the SWOT analysis, then cannot use such tools, since nobody could confirm a call
--- there. The default is true.
+-- Confirming a call may also allow the tool for the rest of the chat, and assistants which work in
+-- the background, such as the batch processing or the SWOT analysis, ask once before they start
+-- whether their tools may run. Set this to false when every single call has to be confirmed. Such
+-- assistants then run without these tools, or do not start when they need them, since nobody could
+-- confirm a call there. The default is true.
 -- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat"] = false
 --
 -- Allow users to change this setting locally.

@@ -24,6 +24,18 @@ public partial class AssistantSWOTAnalysis
         if (!this.InputIsValid)
             return;
 
+        // The research runs in a thread of its own, which has read nothing yet. A text sent to this
+        // assistant may still demand more, and GetRunnableToolIds holds the research to that:
+        var runnableToolIds = this.GetRunnableToolIds(OutboundDataRestriction.UNRESTRICTED);
+
+        //
+        // Nobody sees the research while it runs, so its tools are allowed once, for the whole analysis.
+        // The user decides before anything changes, so that canceling keeps the last analysis:
+        //
+        var toolConsent = await this.AskForToolRunConsentAsync(runnableToolIds);
+        if (!toolConsent.MayStart)
+            return;
+
         this.ClearInputIssues();
         this.ClearConversationState();
         this.analysisResult = null;
@@ -33,7 +45,7 @@ public partial class AssistantSWOTAnalysis
         this.isModeratingAnalysis = false;
         this.isRepairingModeration = false;
         this.categoryAnalysisProgress.Clear();
-        this.approvedToolCollectionIds = [];
+        this.approvedToolCollectionIds = [..toolConsent.ApprovedCollectionIds];
         this.CreateChatThread();
 
         var token = this.CancellationTokenSource?.Token ?? CancellationToken.None;
@@ -41,13 +53,8 @@ public partial class AssistantSWOTAnalysis
         if (token.IsCancellationRequested)
             return;
 
-        // The research runs in a thread of its own, which has read nothing yet. A text sent to this
-        // assistant may still demand more, and GetRunnableToolIds holds the research to that:
-        var runnableToolIds = this.GetRunnableToolIds(OutboundDataRestriction.UNRESTRICTED);
         if (runnableToolIds.Count > 0)
         {
-            // Nobody sees the research while it runs, so its tools are allowed once, for the whole analysis:
-            this.approvedToolCollectionIds = await this.ApproveToolsForPrivateRunAsync(runnableToolIds);
             this.isGatheringSharedResearch = true;
             await this.PublishAnalysisProgressAsync();
             try

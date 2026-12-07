@@ -56,7 +56,11 @@ public partial class AssistantBatchProcessing
         // Nobody sees the answers for single files, so no tool call could be confirmed there. The
         // user allows the tools which need confirmation once, for the whole run:
         //
-        this.approvedToolCollectionIds = await this.ApproveToolsForPrivateRunAsync(this.GetRunnableToolIds(OutboundDataRestriction.UNRESTRICTED));
+        var toolConsent = await this.AskForToolRunConsentAsync(this.GetRunnableToolIds(OutboundDataRestriction.UNRESTRICTED));
+        if (!toolConsent.MayStart)
+            return;
+
+        this.approvedToolCollectionIds = [..toolConsent.ApprovedCollectionIds];
 
         this.PrepareFileResults(resolvedOutputDirectory, files, previousLog, previousResults);
         await this.WarnAboutUnreadableImagesAsync();

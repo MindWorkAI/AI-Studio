@@ -64,8 +64,8 @@ public static class ToolApprovalRules
     /// Whether some calls of this tool may need confirmation.
     /// </summary>
     /// <remarks>
-    /// For a run which cannot ask for each call and asks once beforehand instead, see
-    /// AssistantBase.ApproveToolsForPrivateRunAsync.
+    /// For work which cannot ask for each call and asks once beforehand instead, see
+    /// ToolRunConsentPlan.
     /// </remarks>
     public static bool MayRequireApproval(ToolApprovalMode mode, IToolImplementation implementation) => AsksInEveryMode(implementation) || mode switch
     {

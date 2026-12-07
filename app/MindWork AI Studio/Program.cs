@@ -230,6 +230,7 @@ internal sealed class Program
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();
         builder.Services.AddSingleton<IToolCallingLoop, ToolCallingLoop>();
+        builder.Services.AddSingleton<ToolRunConsentService>();
         builder.Services.AddSingleton<ThreadSafeRandom>();
         builder.Services.AddSingleton<AIJobService>();
         builder.Services.AddSingleton<AssistantSessionService>();

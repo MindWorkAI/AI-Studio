@@ -40,7 +40,10 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
 
     [Inject]
     protected ToolRegistry ToolRegistry { get; init; } = null!;
-    
+
+    [Inject]
+    private ToolRunConsentService ToolRunConsentService { get; init; } = null!;
+
     [Inject]
     protected NavigationManager NavigationManager { get; init; } = null!;
     
@@ -742,54 +745,13 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// </summary>
     /// <remarks>
     /// A request out of sight, such as one document of a batch or the research of the SWOT analysis,
-    /// cannot show a single tool call for confirmation, see ChatThread.RuntimeAsksForToolApproval.
-    /// The user therefore decides for the whole run beforehand. Where the organization permits no
-    /// allowance beyond a single call, there is nothing to decide: such calls do not run there, and
-    /// the user learns so. See ToolApprovalRules.
+    /// cannot show a single tool call for confirmation, see ToolRunConsentService. The caller puts
+    /// the allowed collections into ChatThread.RuntimeApprovedToolCollectionIds of each thread of the run.
     /// </remarks>
     /// <param name="runnableToolIds">The tools the requests may use.</param>
-    /// <param name="alreadyApproved">The collections allowed before, which are not asked about again.</param>
-    /// <returns>The collections the user allowed, to put into ChatThread.RuntimeApprovedToolCollectionIds.</returns>
-    protected async Task<HashSet<string>> ApproveToolsForPrivateRunAsync(IEnumerable<string> runnableToolIds, IReadOnlySet<string>? alreadyApproved = null)
-    {
-        var policy = ToolApprovalPolicy.From(this.SettingsManager, this.ToolRegistry);
-        var collectionIds = this.ToolRegistry.ExpandSelection(runnableToolIds)
-            .Where(toolId => this.ToolRegistry.GetDefinition(toolId) is { } definition
-                             && this.ToolRegistry.GetImplementation(definition.ImplementationKey) is { } implementation
-                             && ToolApprovalRules.MayRequireApproval(policy.Mode, implementation))
-            .Select(policy.GetCollectionId)
-            .Where(collectionId => alreadyApproved is null || !alreadyApproved.Contains(collectionId))
-            .ToHashSet(StringComparer.Ordinal);
-
-        if (collectionIds.Count is 0)
-            return [];
-
-        var toolNames = new List<string>(collectionIds.Count);
-        foreach (var collectionId in collectionIds.Order(StringComparer.Ordinal))
-            toolNames.Add((await this.ToolRegistry.GetCatalogItemAsync(collectionId))?.DisplayName ?? collectionId);
-
-        var namesText = string.Join(", ", toolNames);
-        if (!policy.MayApproveForWholeChat)
-        {
-            await this.MessageBus.SendWarning(new(AppIcons.TOOL_CALL_AWAITS_CONFIRMATION, string.Format(this.TA("Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show single calls for confirmation, so it does without them."), namesText)));
-            return [];
-        }
-
-        var dialogParameters = new DialogParameters<ConfirmDialog>
-        {
-            { x => x.Message, string.Format(this.TA("This assistant sends its requests to the AI without showing them, so you cannot confirm single tool calls. Do you want to allow these tools for this run: {0}? If you do not allow them, calls which need your confirmation do not run."), namesText) },
-
-            // Allowing something is no warning, unlike the deletions this dialog usually confirms:
-            { x => x.ConfirmColor, Color.Primary },
-        };
-
-        var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(this.TB("Allow tools"), dialogParameters, DialogOptions.FULLSCREEN);
-        var dialogResult = await dialogReference.Result;
-        if (dialogResult is null || dialogResult.Canceled)
-            return [];
-
-        return collectionIds;
-    }
+    /// <param name="options">How to ask; by default, the run may start without the tools, and the user may cancel it.</param>
+    /// <returns>What the user decided, with the collections they allowed.</returns>
+    protected Task<ToolRunConsent> AskForToolRunConsentAsync(IEnumerable<string> runnableToolIds, ToolRunConsentOptions? options = null) => this.ToolRunConsentService.AskAsync(this.DialogService, runnableToolIds, options ?? new());
 
     /// <summary>
     /// The thread whose hidden answers asked about their tools, see ApproveToolsForHiddenAnswerAsync.
@@ -820,8 +782,10 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         var decided = new HashSet<string>(this.toolApprovalAskedCollectionIds, StringComparer.Ordinal);
         decided.UnionWith(thread.RuntimeApprovedToolCollectionIds);
 
+        // The request is on its way already, so the user may only allow the tools or go on without them:
         var asked = this.ToolRegistry.NormalizeSelection(thread.RuntimeSelectedToolIds);
-        thread.RuntimeApprovedToolCollectionIds.UnionWith(await this.ApproveToolsForPrivateRunAsync(thread.RuntimeSelectedToolIds, decided));
+        var consent = await this.ToolRunConsentService.AskAsync(this.DialogService, thread.RuntimeSelectedToolIds, new() { MayCancel = false }, decided);
+        thread.RuntimeApprovedToolCollectionIds.UnionWith(consent.ApprovedCollectionIds);
         this.toolApprovalAskedCollectionIds.UnionWith(asked);
     }
 

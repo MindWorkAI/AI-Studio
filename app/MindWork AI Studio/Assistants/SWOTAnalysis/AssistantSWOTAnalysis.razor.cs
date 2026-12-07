@@ -103,7 +103,7 @@ public partial class AssistantSWOTAnalysis : AssistantBaseCore<SettingsDialogSWO
     private Guid sharedResearchChatId;
 
     /// <summary>
-    /// The tool collections the user allowed for the current analysis, see ApproveToolsForPrivateRunAsync.
+    /// The tool collections the user allowed for the current analysis, see AskForToolRunConsentAsync.
     /// </summary>
     private HashSet<string> approvedToolCollectionIds = [];
 

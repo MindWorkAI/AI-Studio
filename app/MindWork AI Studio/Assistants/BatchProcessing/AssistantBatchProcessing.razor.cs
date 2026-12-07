@@ -159,7 +159,7 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
     private bool isProcessingBatch;
 
     /// <summary>
-    /// The tool collections the user allowed for the current run, see ApproveToolsForPrivateRunAsync.
+    /// The tool collections the user allowed for the current run, see AskForToolRunConsentAsync.
     /// </summary>
     private HashSet<string> approvedToolCollectionIds = [];
     private bool hasReportedWriteFailure;
