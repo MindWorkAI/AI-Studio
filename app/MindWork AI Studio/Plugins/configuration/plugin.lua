@@ -1296,12 +1296,24 @@ CONFIG["SETTINGS"] = {}
 -- asking. ASK_FOR_EVERY_TOOL asks for every call of every tool. NEVER_ASK asks for none. In every
 -- mode, a chat which holds internal content keeps tools from running whose data would go too far.
 -- CONFIG["SETTINGS"]["DataTools.ToolApprovalMode"] = "ASK_FOR_EVERY_TOOL"
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured mode becomes the organization default,
+-- but users can still choose another mode in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalMode.AllowUserOverride"] = true
 
 -- Confirming a call may also allow the tool for the rest of the chat. Set this to false when
 -- every single call has to be confirmed. Assistants which run their requests out of sight, such as the batch
 -- processing or the SWOT analysis, then cannot use such tools, since nobody could confirm a call
 -- there. The default is true.
 -- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat"] = false
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured value becomes the organization default,
+-- but users can still switch it on or off in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat.AllowUserOverride"] = true
 
 -- Tools and tool collections:
 -- Some tools only make sense together, e.g., searching, reading, and counting mails. They form a
