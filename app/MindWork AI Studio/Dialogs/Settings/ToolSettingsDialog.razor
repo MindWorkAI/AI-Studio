@@ -29,7 +29,9 @@
 
             @if (!string.IsNullOrWhiteSpace(this.validationMessage))
             {
-                <MudAlert Severity="Severity.Error" Class="mb-4">@this.validationMessage</MudAlert>
+                <MudAlert Severity="Severity.Error" Class="mb-4">
+                    <MudJustifiedText Typo="Typo.body2">@this.validationMessage</MudJustifiedText>
+                </MudAlert>
             }
 
             @foreach (var warning in this.GetSettingsWarnings())

@@ -8,6 +8,14 @@ using AIStudio.Tools.RAG;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
+/// <summary>
+/// What one call of a tool returns.
+/// </summary>
+/// <remarks>
+/// ToolResultHostFilter.FilterAsync builds a new result from a filtered one and copies every
+/// property by name. A new property has to be copied there as well, or a tool whose result the host
+/// filters loses it, see ToolResultFiltering.BY_HOST.
+/// </remarks>
 public sealed class ToolExecutionResult
 {
     /// <summary>

@@ -73,6 +73,7 @@ internal static class ToolResultHostFilter
         var jsonContent = ReplaceStrings(result.JsonContent, () => filtered[next++]);
         var sources = result.Sources.Select(resultSource => resultSource with { Title = filtered[next++] }).ToList();
 
+        // Every property of ToolExecutionResult, see its remarks:
         return new ToolExecutionResult
         {
             TextContent = textContent,
