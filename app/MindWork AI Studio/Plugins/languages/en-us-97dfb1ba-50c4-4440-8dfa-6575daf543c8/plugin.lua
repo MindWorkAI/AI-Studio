@@ -468,6 +468,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Instructions
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1221801316"] = "Instructions"
 
+-- declined
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T128482375"] = "declined"
+
 -- Process all documents and media files of a folder in one batch run: documents are converted to Markdown, while audio and video files are transcribed automatically, before their content is sent to the AI along with your instructions. You choose whether each answer is stored as its own Markdown file or whether all answers are collected in one CSV results table. A log records what happened to every file, so a run which was interrupted or produced errors can be continued later. A single failing file never stops the entire run.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T131887991"] = "Process all documents and media files of a folder in one batch run: documents are converted to Markdown, while audio and video files are transcribed automatically, before their content is sent to the AI along with your instructions. You choose whether each answer is stored as its own Markdown file or whether all answers are collected in one CSV results table. A log records what happened to every file, so a run which was interrupted or produced errors can be continued later. A single failing file never stops the entire run."
 
@@ -3206,6 +3209,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLVALUECATEGORYEXTENSION
 
 -- Especially important
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLVALUECATEGORYEXTENSIONS::T3612865466"] = "Especially important"
+
+-- The lab researches on the web with several agents: one for each topic, and several for each person you choose. They receive only the public details about the event, the names and list entries of these people, and, for a story, the perspective you enter. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. Your decision holds for this preparation until you close AI Studio.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWEBRESEARCHCONSENT::T2379857409"] = "The lab researches on the web with several agents: one for each topic, and several for each person you choose. They receive only the public details about the event, the names and list entries of these people, and, for a story, the perspective you enter. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. Your decision holds for this preparation until you close AI Studio."
+
+-- The lab researches on the web with several agents: one for each topic, and several for each person you choose. They receive only the public details about the event, the names and list entries of these people, and, for a story, the perspective you enter. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. Your decision holds for this preparation until you close AI Studio.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWEBRESEARCHCONSENT::T2379857409::INFORMAL"] = "The lab researches on the web with several agents: one for each topic, and several for each person you choose. They receive only the public details about the event, the names and list entries of these people, and, for a story, the perspective you enter. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. Your decision holds for this preparation until you close AI Studio."
 
 -- The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEGENERATOR::T1150375027"] = "The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again."
@@ -8517,6 +8526,9 @@ UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1350385882"] = "Yes, re
 -- Failed
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1434043348"] = "Failed"
 
+-- Declined
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1456918375"] = "Declined"
+
 -- Tool Calls ({0})
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1493057571"] = "Tool Calls ({0})"
 
@@ -8696,6 +8708,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ASSISTANTBLOCK::T1233815302"] = "Media tr
 
 -- Media transcription was canceled. Open the assistant to review it.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ASSISTANTBLOCK::T1233815302::INFORMAL"] = "Media transcription was canceled. Open the assistant to review it."
+
+-- The assistant is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ASSISTANTBLOCK::T1625981573"] = "The assistant is waiting for you to confirm a tool call."
+
+-- The assistant is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ASSISTANTBLOCK::T1625981573::INFORMAL"] = "The assistant is waiting for you to confirm a tool call."
 
 -- Media transcription failed. Open the assistant to review it.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ASSISTANTBLOCK::T2177964639"] = "Media transcription failed. Open the assistant to review it."
@@ -11958,20 +11976,41 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1112962504
 -- Settings
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1258653480"] = "Settings"
 
+-- Allow a tool for the rest of the chat?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1600974426"] = "Allow a tool for the rest of the chat?"
+
 -- Description
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1725856265"] = "Description"
 
 -- Icon
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1759955728"] = "Icon"
 
+-- When enabled, you can allow a tool for the rest of a chat while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, such assistants cannot use tools which need your confirmation.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1930936061"] = "When enabled, you can allow a tool for the rest of a chat while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, such assistants cannot use tools which need your confirmation."
+
+-- When enabled, you can allow a tool for the rest of a chat while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, such assistants cannot use tools which need your confirmation.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1930936061::INFORMAL"] = "When enabled, you can allow a tool for the rest of a chat while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, such assistants cannot use tools which need your confirmation."
+
 -- This tool still needs to be configured.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1958939818"] = "This tool still needs to be configured."
+
+-- Decide which tool calls you confirm before they run. Critical calls send what the AI wrote to third parties, such as the query of a web search. Tools which stay within your organization, such as the search of your data sources, are not critical. In every case, a chat which holds internal content does not use tools which would carry it outside.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2057241883"] = "Decide which tool calls you confirm before they run. Critical calls send what the AI wrote to third parties, such as the query of a web search. Tools which stay within your organization, such as the search of your data sources, are not critical. In every case, a chat which holds internal content does not use tools which would carry it outside."
+
+-- Decide which tool calls you confirm before they run. Critical calls send what the AI wrote to third parties, such as the query of a web search. Tools which stay within your organization, such as the search of your data sources, are not critical. In every case, a chat which holds internal content does not use tools which would carry it outside.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2057241883::INFORMAL"] = "Decide which tool calls you confirm before they run. Critical calls send what the AI wrote to third parties, such as the query of a web search. Tools which stay within your organization, such as the search of your data sources, are not critical. In every case, a chat which holds internal content does not use tools which would carry it outside."
 
 -- Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2160193517"] = "Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them."
 
 -- Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2160193517::INFORMAL"] = "Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them."
+
+-- Every call must be confirmed individually
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2203278705"] = "Every call must be confirmed individually"
+
+-- A confirmation may allow the tool for the rest of the chat
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2543907790"] = "A confirmation may allow the tool for the rest of the chat"
 
 -- Missing required settings: {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2588115579"] = "Missing required settings: {0}"
@@ -12017,6 +12056,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T6222351"] 
 
 -- No minimum
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T671311234"] = "No minimum"
+
+-- Confirm tool calls
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T681692566"] = "Confirm tool calls"
 
 -- No transcription provider configured yet.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTRANSCRIPTION::T1079350363"] = "No transcription provider configured yet."
@@ -12218,6 +12260,24 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOKENIZERHINT::T924854143"] = "This model
 
 -- This model uses the tokenizer of {0}. Download its tokenizer.json file and select it below to count exactly instead of estimating.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOKENIZERHINT::T924854143::INFORMAL"] = "This model uses the tokenizer of {0}. Download its tokenizer.json file and select it below to count exactly instead of estimating."
+
+-- Decline
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T1491791673"] = "Decline"
+
+-- Run
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2371348074"] = "Run"
+
+-- Always allow in this chat
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2877127686"] = "Always allow in this chat"
+
+-- This tool always asks before it runs, regardless of the settings.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3360556519"] = "This tool always asks before it runs, regardless of the settings."
+
+-- The AI wants to use the tool '{0}'. Do you want to allow it?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3746709998"] = "The AI wants to use the tool '{0}'. Do you want to allow it?"
+
+-- The AI wants to use the tool '{0}'. Do you want to allow it?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3746709998::INFORMAL"] = "The AI wants to use the tool '{0}'. Do you want to allow it?"
 
 -- Tool selection is hidden
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLDEFAULTSCONFIGURATION::T2096103917"] = "Tool selection is hidden"
@@ -18918,6 +18978,39 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SYSTEMPROMPTDIALOG::T920703436"] = "When you
 -- When you send your next message, AI Studio searches your data sources and adds what it finds here.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SYSTEMPROMPTDIALOG::T920703436::INFORMAL"] = "When you send your next message, AI Studio searches your data sources and adds what it finds here."
 
+-- Run without these tools
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T1297164730"] = "Run without these tools"
+
+-- This work needs these tools, so it cannot start without them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3023705805"] = "This work needs these tools, so it cannot start without them."
+
+-- If you run the assistant without these tools, it still works, but calls which need your confirmation do not run.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3463111782"] = "If you run the assistant without these tools, it still works, but calls which need your confirmation do not run."
+
+-- If you run the assistant without these tools, it still works, but calls which need your confirmation do not run.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3463111782::INFORMAL"] = "If you run the assistant without these tools, it still works, but calls which need your confirmation do not run."
+
+-- This assistant works in the background: it sends its requests to the AI without showing them to you, and it may call the following tools many times. Since confirming each call individually would interrupt you constantly, you decide once before the work starts.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3580629712"] = "This assistant works in the background: it sends its requests to the AI without showing them to you, and it may call the following tools many times. Since confirming each call individually would interrupt you constantly, you decide once before the work starts."
+
+-- This assistant works in the background: it sends its requests to the AI without showing them to you, and it may call the following tools many times. Since confirming each call individually would interrupt you constantly, you decide once before the work starts.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3580629712::INFORMAL"] = "This assistant works in the background: it sends its requests to the AI without showing them to you, and it may call the following tools many times. Since confirming each call individually would interrupt you constantly, you decide once before the work starts."
+
+-- Allow tools for work in the background
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3671901551"] = "Allow tools for work in the background"
+
+-- Allow these tools
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3846537862"] = "Allow these tools"
+
+-- The AI decides by itself what it sends to these tools, such as the queries of a web search. You do not see these calls before they run.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T4178852212"] = "The AI decides by itself what it sends to these tools, such as the queries of a web search. You do not see these calls before they run."
+
+-- The AI decides by itself what it sends to these tools, such as the queries of a web search. You do not see these calls before they run.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T4178852212::INFORMAL"] = "The AI decides by itself what it sends to these tools, such as the queries of a web search. You do not see these calls before they run."
+
+-- Cancel
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T900713019"] = "Cancel"
+
 -- Hugging Face Inference Provider
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TRANSCRIPTIONPROVIDERDIALOG::T1085481431"] = "Hugging Face Inference Provider"
 
@@ -21297,6 +21390,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3711207137
 -- Protected against wrong encryption secrets, needs AI Studio v26.10.1 or newer
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3831574746"] = "Protected against wrong encryption secrets, needs AI Studio v26.10.1 or newer"
 
+-- Never ask: allow every tool call which data protection permits
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T4027896484"] = "Never ask: allow every tool call which data protection permits"
+
 -- Updates disabled by your organization
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T4048970098"] = "Updates disabled by your organization"
 
@@ -21314,6 +21410,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T4289410063
 
 -- System scaling
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T453866521"] = "System scaling"
+
+-- Ask before every tool call
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T475236"] = "Ask before every tool call"
+
+-- Ask only for critical tool calls, such as a web search
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T542889847"] = "Ask only for critical tool calls, such as a web search"
 
 -- Chat
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T578410699"] = "Chat"
@@ -21621,6 +21723,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T1807387355::INFORMAL"] 
 -- The AI job failed. The message is: '{0}'
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T237448388"] = "The AI job failed. The message is: '{0}'"
 
+-- The chat '{0}' is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T3093319993"] = "The chat '{0}' is waiting for you to confirm a tool call."
+
+-- The chat '{0}' is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T3093319993::INFORMAL"] = "The chat '{0}' is waiting for you to confirm a tool call."
+
 -- The selected model '{0}' is no longer available from '{1}' (provider={2}). Please adapt your provider settings.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T3267850764"] = "The selected model '{0}' is no longer available from '{1}' (provider={2}). Please adapt your provider settings."
 
@@ -21641,6 +21749,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::ASSISTANTLAUNCH::ASSISTANTLAUNCHSERVICE::T2575
 
 -- Unnamed chat
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::ASSISTANTLAUNCH::ASSISTANTLAUNCHSERVICE::T3310482275"] = "Unnamed chat"
+
+-- The assistant '{0}' is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::ASSISTANTSESSIONS::ASSISTANTSESSIONSERVICE::T2568451315"] = "The assistant '{0}' is waiting for you to confirm a tool call."
+
+-- The assistant '{0}' is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::ASSISTANTSESSIONS::ASSISTANTSESSIONSERVICE::T2568451315::INFORMAL"] = "The assistant '{0}' is waiting for you to confirm a tool call."
 
 -- SSO (Kerberos)
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AUTHMETHODSV1EXTENSIONS::T268552140"] = "SSO (Kerberos)"
@@ -26397,6 +26511,36 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::ITOOLIMPLEMENTATION::T35170
 -- Tool description
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::ITOOLIMPLEMENTATION::T4056470505"] = "Tool description"
 
+-- You allowed the tool '{0}' to run.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T1153462851"] = "You allowed the tool '{0}' to run."
+
+-- You allowed the tool '{0}' to run.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T1153462851::INFORMAL"] = "You allowed the tool '{0}' to run."
+
+-- You allowed the tool '{0}' for some of its calls and declined the others. The answer may therefore be incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T194355920"] = "You allowed the tool '{0}' for some of its calls and declined the others. The answer may therefore be incomplete."
+
+-- You allowed the tool '{0}' for some of its calls and declined the others. The answer may therefore be incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T194355920::INFORMAL"] = "You allowed the tool '{0}' for some of its calls and declined the others. The answer may therefore be incomplete."
+
+-- The tool '{0}' needs your confirmation, which cannot be given here, so it did not run. The answer may therefore be outdated or incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T2245802547"] = "The tool '{0}' needs your confirmation, which cannot be given here, so it did not run. The answer may therefore be outdated or incomplete."
+
+-- The tool '{0}' needs your confirmation, which cannot be given here, so it did not run. The answer may therefore be outdated or incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T2245802547::INFORMAL"] = "The tool '{0}' needs your confirmation, which cannot be given here, so it did not run. The answer may therefore be outdated or incomplete."
+
+-- You allowed the tool '{0}' for this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T3040528366"] = "You allowed the tool '{0}' for this chat."
+
+-- You allowed the tool '{0}' for this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T3040528366::INFORMAL"] = "You allowed the tool '{0}' for this chat."
+
+-- You declined the tool '{0}', so it did not run. The answer may therefore be outdated or incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T381924939"] = "You declined the tool '{0}', so it did not run. The answer may therefore be outdated or incomplete."
+
+-- You declined the tool '{0}', so it did not run. The answer may therefore be outdated or incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T381924939::INFORMAL"] = "You declined the tool '{0}', so it did not run. The answer may therefore be outdated or incomplete."
+
 -- Please select an LLM provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTENSIONS::T1110311702"] = "Please select an LLM provider."
 
@@ -26892,11 +27036,47 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T935060005::INFORMAL"] = "What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another."
 
+-- These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T3087526495"] = "These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools."
+
+-- These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T3087526495::INFORMAL"] = "These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools."
+
+-- These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it cannot start.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T3268760224"] = "These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it cannot start."
+
+-- These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it cannot start.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T3268760224::INFORMAL"] = "These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it cannot start."
+
+-- Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T457213652"] = "Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools."
+
+-- Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T457213652::INFORMAL"] = "Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools."
+
+-- Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T949875371"] = "Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start."
+
+-- Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T949875371::INFORMAL"] = "Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start."
+
 -- Using tools: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T2834986024"] = "Using tools: {0}"
 
+-- Using tool: {0}. You allowed this call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T3557445956"] = "Using tool: {0}. You allowed this call."
+
+-- Using tool: {0}. You allowed this call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T3557445956::INFORMAL"] = "Using tool: {0}. You allowed this call."
+
 -- Using tool: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T4185351801"] = "Using tool: {0}"
+
+-- Using tool: {0}. You allowed it for this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T612371004"] = "Using tool: {0}. You allowed it for this chat."
+
+-- Using tool: {0}. You allowed it for this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T612371004::INFORMAL"] = "Using tool: {0}. You allowed it for this chat."
 
 -- Only the preferred one
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T1404354313"] = "Only the preferred one"
