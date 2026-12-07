@@ -252,6 +252,8 @@ BATCH_PROCESSING_ASSISTANT: calculate, compute_symbolically, count_mails, read_m
 BEYOND_FACTS_LAB_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 MODEL_COMPARISON_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, semantic_search, web_search
 AI_TASK_CHAT_COMPRESSION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 
 ## Catalog of all definitions
 ### mailboxes
