@@ -542,7 +542,7 @@ public partial class ChatComponent : MSGComponentBase
         else if (lastOpenChat is not null
                  && deferredRequest is null
                  && deferredInput is null
-                 && this.SettingsManager.ConfigurationData.Chat.ReturnBehavior is ChatPageReturnBehavior.RESTORE_LAST_CHAT)
+                 && this.SettingsManager.ConfigurationData.Chat.ReturnBehavior.ReopensLastChat)
             await this.RestoreLastOpenChatAsync(lastOpenChat);
 
         //
@@ -572,7 +572,7 @@ public partial class ChatComponent : MSGComponentBase
     private async Task RestoreLastOpenChatAsync(LastOpenChat lastOpenChat)
     {
         var thread = lastOpenChat.Thread;
-        var location = thread is null ? (LoadChat?)null : new LoadChat(thread.WorkspaceId, thread.ChatId);
+        var location = lastOpenChat.Location;
         switch (lastOpenChat.ChooseRestore(location is { } existing && WorkspaceBehaviour.IsChatExisting(existing)))
         {
             case LastOpenChatRestore.CONTINUE_NEW_CHAT:
@@ -586,7 +586,7 @@ public partial class ChatComponent : MSGComponentBase
                 break;
 
             case LastOpenChatRestore.START_NEW_CHAT:
-                this.Logger.LogInformation($"The last open chat '{thread?.ChatId}' was deleted meanwhile; starting a new chat instead.");
+                this.Logger.LogInformation($"The last open chat '{location?.ChatId}' was deleted meanwhile; starting a new chat instead.");
                 break;
 
             case LastOpenChatRestore.TAKE_FROM_MEMORY when thread is not null:
@@ -773,6 +773,9 @@ public partial class ChatComponent : MSGComponentBase
             this.announcedAnswerBeingWritten = isAnswerBeingWritten;
             await this.IsAnswerBeingWrittenChanged.InvokeAsync(isAnswerBeingWritten);
         }
+
+        // After a restart, the chat page may show the chat again which is open now:
+        this.LastOpenChatService.NoteOpenChat(this.ChatThread);
 
         //
         // Everything which can move the token count also renders this component: the selections in

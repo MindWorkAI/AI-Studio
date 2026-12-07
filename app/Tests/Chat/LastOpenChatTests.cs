@@ -1,4 +1,5 @@
 using AIStudio.Chat;
+using AIStudio.Tools;
 
 namespace AIStudio.Tests.Chat;
 
@@ -64,6 +65,28 @@ public sealed class LastOpenChatTests
             Assert.That(new LastOpenChat(NewThread(), WasStored: false, HasUnsavedChanges: false).ChooseRestore(isStoredNow: false), Is.EqualTo(LastOpenChatRestore.TAKE_FROM_MEMORY));
             Assert.That(new LastOpenChat(NewThread(), WasStored: false, HasUnsavedChanges: true).ChooseRestore(isStoredNow: false), Is.EqualTo(LastOpenChatRestore.TAKE_FROM_MEMORY));
         }
+    }
+
+    [Test]
+    public void AChatOpenBeforeARestartIsReadFromTheDisk()
+    {
+        var location = new LoadChat(Guid.NewGuid(), Guid.NewGuid());
+        var lastOpenChat = LastOpenChat.OfStoredChat(location);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(lastOpenChat.Location, Is.EqualTo(location));
+            Assert.That(lastOpenChat.ChooseRestore(isStoredNow: true), Is.EqualTo(LastOpenChatRestore.LOAD_FROM_DISK));
+            Assert.That(lastOpenChat.ChooseRestore(isStoredNow: false), Is.EqualTo(LastOpenChatRestore.START_NEW_CHAT), "A chat which was deleted, or never saved, does not come back after a restart.");
+        }
+    }
+
+    [Test]
+    public void AChatWithAThreadIsWhereItsThreadSays()
+    {
+        var thread = NewThread();
+        var lastOpenChat = new LastOpenChat(thread, WasStored: true, HasUnsavedChanges: false);
+        Assert.That(lastOpenChat.Location, Is.EqualTo(new LoadChat(thread.WorkspaceId, thread.ChatId)));
     }
 
     [Test]

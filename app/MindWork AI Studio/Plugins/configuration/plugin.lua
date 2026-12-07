@@ -693,11 +693,13 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataChat.ReadChangedAttachmentsAgain"] = true
 --
 -- Configure what the chat page shows when users return to it, e.g., from an assistant or the settings.
--- START_NEW_CHAT shows a new, empty chat. RESTORE_LAST_CHAT shows the chat which was open when they
--- left the page; a chat which is not saved is kept until AI Studio closes. Sending a result to the
--- chat, a chat template launcher, or opening a chat always shows that chat instead.
--- Allowed values are: START_NEW_CHAT, RESTORE_LAST_CHAT
--- CONFIG["SETTINGS"]["DataChat.ReturnBehavior"] = "RESTORE_LAST_CHAT"
+-- START_NEW_CHAT shows a new, empty chat. REOPEN_LAST_CHAT, the default, shows the chat which was open
+-- when they left the page; a chat which is not saved is kept until AI Studio closes.
+-- REOPEN_LAST_CHAT_AFTER_RESTART does the same and, after a restart, shows the saved chat which was open
+-- last. Whatever an assistant sends to the chat, and a direct chat launcher tile, always show their own
+-- chat instead.
+-- Allowed values are: START_NEW_CHAT, REOPEN_LAST_CHAT, REOPEN_LAST_CHAT_AFTER_RESTART
+-- CONFIG["SETTINGS"]["DataChat.ReturnBehavior"] = "START_NEW_CHAT"
 --
 -- Allow users to change any configured chat default locally.
 -- Allowed values are: true, false

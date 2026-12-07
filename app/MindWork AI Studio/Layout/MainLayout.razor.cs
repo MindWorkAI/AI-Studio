@@ -651,7 +651,7 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         // template and the message of a new chat without a thread. Starting another chat still asks
         // the user.
         //
-        if (this.SettingsManager.ConfigurationData.Chat.ReturnBehavior is ChatPageReturnBehavior.RESTORE_LAST_CHAT)
+        if (this.SettingsManager.ConfigurationData.Chat.ReturnBehavior.ReopensLastChat)
             return;
 
         if (await MessageBus.INSTANCE.SendMessageUseFirstResult<bool, bool>(this, Event.HAS_CHAT_UNSAVED_CHANGES))
