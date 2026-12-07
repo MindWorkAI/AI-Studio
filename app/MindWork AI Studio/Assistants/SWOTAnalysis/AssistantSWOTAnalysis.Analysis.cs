@@ -351,11 +351,6 @@ public partial class AssistantSWOTAnalysis
     /// <param name="systemPrompt">The system prompt of the request.</param>
     /// <param name="runnableToolIds">The tools the model may use; empty for none.</param>
     /// <returns>The thread, without any blocks yet.</returns>
-    /// <summary>
-    /// The tool collections the user allowed for the current analysis, see ApproveToolsForPrivateRunAsync.
-    /// </summary>
-    private HashSet<string> approvedToolCollectionIds = [];
-
     private ChatThread CreatePrivateThread(string name, string systemPrompt, HashSet<string> runnableToolIds)
     {
         var thread = new ChatThread

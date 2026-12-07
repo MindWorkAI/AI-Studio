@@ -297,6 +297,16 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     protected MudForm? Form;
     protected CancellationTokenSource? CancellationTokenSource;
     private bool isDisposed;
+
+    /// <summary>
+    /// Whether this instance counts as showing its assistant, see AssistantSessionService.SetShown.
+    /// </summary>
+    /// <remarks>
+    /// Blazor may dispose the instance while OnInitializedAsync still awaits something. It then signs in
+    /// no more, and it signs off only once it signed in: otherwise, the assistant would count as shown
+    /// forever, and a confirmation which waits there would notify nobody.
+    /// </remarks>
+    private bool countsAsShown;
     private AssistantSessionKey assistantSessionKey;
     private ImportOwner CurrentImportOwner => ImportOwner.ForAssistant(this.assistantSessionKey);
     private Guid? assistantSessionId;
@@ -392,7 +402,11 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         await this.OnDefaultsAppliedAsync();
         this.assistantSessionKey = new(this.Component, this.AssistantSessionInstanceId);
         this.stateWithDefaults = this.CaptureAssistantSessionState();
+        if (this.isDisposed)
+            return;
+
         this.AssistantSessionService.SetShown(this.assistantSessionKey, true);
+        this.countsAsShown = true;
         await this.AttachAssistantSessionIfAvailable();
         await this.ConsumeMediaOutcomeAsync();
     }
@@ -1308,7 +1322,12 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     {
         this.SaveDraftIfChanged();
         this.MediaTranscriptionService.StateChanged -= this.OnMediaImportStateChanged;
-        this.AssistantSessionService.SetShown(this.assistantSessionKey, false);
+        if (this.countsAsShown)
+        {
+            this.AssistantSessionService.SetShown(this.assistantSessionKey, false);
+            this.countsAsShown = false;
+        }
+
         this.isDisposed = true;
         try
         {
