@@ -285,49 +285,12 @@
 
                         @if (this.Role is ChatRole.AI)
                         {
-                            @foreach (var notice in this.GetToolApprovalNotices())
-                            {
-                                <MudAlert Dense="@true" Severity="@notice.Severity" Variant="Variant.Outlined" Class="mt-4">
-                                    @notice.Message
-                                </MudAlert>
-                            }
+                            <ToolApprovalNotices Invocations="@this.GetToolInvocations()"/>
                         }
 
                         @if (this.Role is ChatRole.AI && textContent.PendingToolApproval is { IsAnswered: false } approval)
                         {
-                            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@AppIcons.TOOL_CALL_AWAITS_CONFIRMATION" Class="@(string.IsNullOrWhiteSpace(textContent.Text) ? string.Empty : "mt-4")">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
-                                    <MudIcon Icon="@approval.ToolIcon" Size="Size.Small" />
-                                    <MudText Typo="Typo.body1">
-                                        @string.Format(TA("The AI wants to use the tool '{0}'. Do you want to allow it?"), approval.ToolName)
-                                    </MudText>
-                                </MudStack>
-                                @if (approval.Arguments.Count > 0)
-                                {
-                                    <MudList T="string" Dense="@true" Class="mb-2">
-                                        @foreach (var argument in approval.Arguments)
-                                        {
-                                            <MudListItem T="string">
-                                                <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;"><strong>@argument.Key:</strong> @argument.Value</MudText>
-                                            </MudListItem>
-                                        }
-                                    </MudList>
-                                }
-                                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AppIcons.ALLOW_TOOL_CALL" OnClick="@(() => this.AnswerToolApproval(approval, ToolApprovalDecision.RUN))">
-                                        @T("Run")
-                                    </MudButton>
-                                    @if (approval.MayApproveForWholeChat)
-                                    {
-                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.ALLOW_TOOL_IN_CHAT" OnClick="@(() => this.AnswerToolApproval(approval, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT))">
-                                            @T("Always allow in this chat")
-                                        </MudButton>
-                                    }
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@AppIcons.DECLINE_TOOL_CALL" OnClick="@(() => this.AnswerToolApproval(approval, ToolApprovalDecision.DECLINE))">
-                                        @T("Decline")
-                                    </MudButton>
-                                </MudStack>
-                            </MudAlert>
+                            <ToolCallApproval Request="@approval" Class="@(string.IsNullOrWhiteSpace(textContent.Text) ? string.Empty : "mt-4")" Answered="@this.StateHasChanged"/>
                         }
                         else if (this.Role is ChatRole.AI && !string.IsNullOrWhiteSpace(textContent.ToolRuntimeStatus.Message))
                         {

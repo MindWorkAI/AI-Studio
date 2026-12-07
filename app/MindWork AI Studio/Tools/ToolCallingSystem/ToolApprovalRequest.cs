@@ -5,7 +5,7 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// </summary>
 /// <remarks>
 /// The tool calling loop puts it on the assistant message, see ContentText.PendingToolApproval, and
-/// waits for the answer; the message block shows it and passes on what the user clicked. Never
+/// waits for the answer; the component ToolCallApproval shows it and passes on what the user clicked. Never
 /// stored: after a restart, the request it belongs to is gone as well.
 /// </remarks>
 public sealed class ToolApprovalRequest

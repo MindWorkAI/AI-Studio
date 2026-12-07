@@ -1,0 +1,10 @@
+@using Microsoft.AspNetCore.Components.Routing
+@using MudBlazor
+<MudBadge Visible="@this.Item.NeedsAttention" Icon="@AppIcons.TOOL_CALL_AWAITS_CONFIRMATION" Color="Color.Warning" Overlap="@true" Origin="Origin.TopLeft" Class="d-block" BadgeClass="nav-attention-badge">
+    <MudNavLink Href="@this.Item.Path" Match="@(this.Item.MatchAll ? NavLinkMatch.All : NavLinkMatch.Prefix)" Icon="@this.Item.Icon" Style="@this.Item.SetColorStyle(this.SettingsManager)" Class="custom-icon-color">
+        @if (this.ShowName)
+        {
+            @this.Item.Name
+        }
+    </MudNavLink>
+</MudBadge>

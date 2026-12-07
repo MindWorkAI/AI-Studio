@@ -17,11 +17,7 @@
                         <MudNavMenu>
                             @foreach (var navBarItem in this.navItems)
                             {
-                                <MudBadge Visible="@navBarItem.NeedsAttention" Icon="@AppIcons.TOOL_CALL_AWAITS_CONFIRMATION" Color="Color.Warning" Overlap="@true" Origin="Origin.TopLeft" Class="d-block" BadgeClass="nav-attention-badge">
-                                    <MudNavLink Href="@navBarItem.Path" Match="@(navBarItem.MatchAll ? NavLinkMatch.All : NavLinkMatch.Prefix)" Icon="@navBarItem.Icon" Style="@navBarItem.SetColorStyle(this.SettingsManager)" Class="custom-icon-color">
-                                        @navBarItem.Name
-                                    </MudNavLink>
-                                </MudBadge>
+                                <NavBarLink Item="@navBarItem" ShowName="@true"/>
                             }
                         </MudNavMenu>
                         
@@ -53,16 +49,12 @@
                             if (this.SettingsManager.ConfigurationData.App.NavigationBehavior is NavBehavior.NEVER_EXPAND_USE_TOOLTIPS)
                             {
                                 <MudTooltip Text="@navBarItem.Name" Placement="Placement.Right">
-                                    <MudBadge Visible="@navBarItem.NeedsAttention" Icon="@AppIcons.TOOL_CALL_AWAITS_CONFIRMATION" Color="Color.Warning" Overlap="@true" Origin="Origin.TopLeft" Class="d-block" BadgeClass="nav-attention-badge">
-                                        <MudNavLink Href="@navBarItem.Path" Match="@(navBarItem.MatchAll ? NavLinkMatch.All : NavLinkMatch.Prefix)" Icon="@navBarItem.Icon" Style="@navBarItem.SetColorStyle(this.SettingsManager)" Class="custom-icon-color"/>
-                                    </MudBadge>
+                                    <NavBarLink Item="@navBarItem"/>
                                 </MudTooltip>
                             }
                             else
                             {
-                                <MudBadge Visible="@navBarItem.NeedsAttention" Icon="@AppIcons.TOOL_CALL_AWAITS_CONFIRMATION" Color="Color.Warning" Overlap="@true" Origin="Origin.TopLeft" Class="d-block" BadgeClass="nav-attention-badge">
-                                    <MudNavLink Href="@navBarItem.Path" Match="@(navBarItem.MatchAll ? NavLinkMatch.All : NavLinkMatch.Prefix)" Icon="@navBarItem.Icon" Style="@navBarItem.SetColorStyle(this.SettingsManager)" Class="custom-icon-color"/>
-                                </MudBadge>
+                                <NavBarLink Item="@navBarItem"/>
                             }
                         }
                     </MudNavMenu>
