@@ -99,7 +99,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
 
     public string Icon => AppIcons.READ_WEB_PAGE;
 
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // The model passes the address, and the address alone can carry data out:
     public ToolOutboundData OutboundData => ToolOutboundData.MODEL_CHOSEN_ADDRESSES;

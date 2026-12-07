@@ -175,7 +175,7 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
     public bool IsAvailable => retrievalService.AreMailboxesEnabled;
 
     // Mails are written by others, and the text of an attachment may come from anywhere:
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // The query goes to the embedding providers of the mailboxes, configured in AI Studio:
     public ToolOutboundData OutboundData => ToolOutboundData.CONFIGURED_SERVICE;

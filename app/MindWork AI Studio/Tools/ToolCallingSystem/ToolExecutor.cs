@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -8,12 +9,16 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Web;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
-public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogger<ToolExecutor> logger)
+public sealed class ToolExecutor(ToolSettingsService toolSettingsService, PromptInjectionGuardService promptInjectionGuardService, ILogger<ToolExecutor> logger)
 {
+    private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ToolExecutor).Namespace, nameof(ToolExecutor));
+
     private const string INVALID_TOOL_CALL_ERROR = "The tool call was invalid.";
 
     /// <summary>
@@ -141,6 +146,13 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
 
         var definition = runnableTool.Definition;
         var implementation = runnableTool.Implementation;
+
+        //
+        // What the executor filters for a tool is reported once the call ends, see ToolResultFiltering.BY_HOST.
+        // Only an error the tool itself threw is filtered: the messages of the executor are its own.
+        //
+        await using var reportingScope = implementation.ResultFiltering is ToolResultFiltering.BY_HOST ? promptInjectionGuardService.BeginAction() : null;
+        var isToolRunning = false;
         try
         {
             using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson, EXECUTION_ARGUMENT_OPTIONS);
@@ -157,7 +169,16 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
                 throw new ToolExecutionBlockedException(outboundDataRestriction.GetToolBlockedMessage(settingsManager.ConfigurationData));
 
             var settingsValues = await toolSettingsService.GetSettingsAsync(definition);
-            var result = await implementation.ExecuteAsync(document.RootElement, new ToolExecutionContext
+
+            //
+            // Asked again right before the run, for the same reason: a tool may go away in the middle
+            // of a request, e.g., when its plugin is removed, and the request still holds it.
+            //
+            if (!implementation.IsAvailable)
+                throw new ToolExecutionBlockedException(TB("This tool is no longer available, so AI Studio did not run it."));
+
+            isToolRunning = true;
+            var result = await RunAsync(implementation, document.RootElement, new ToolExecutionContext
             {
                 Definition = definition,
                 ChatThread = chatThread,
@@ -167,6 +188,12 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
                 SettingsValues = settingsValues,
                 ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
             }, token);
+            isToolRunning = false;
+
+            // Outside the time limit of the tool, which covers the tool alone:
+            if (reportingScope is not null)
+                result = await ToolResultHostFilter.FilterAsync(result, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope);
+
             logger.LogInformation("Completed tool execution. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.SUCCESS);
 
             var resultModelContent = result.ToModelContent();
@@ -205,48 +232,80 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
         {
             logger.LogWarning("Tool execution was blocked. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.BLOCKED, exception.Message);
 
-            var toolInvocationTrace = new ToolInvocationTrace
-            {
-                Order = order,
-                ToolId = definition.Id,
-                ToolName = implementation.GetDisplayName(),
-                ToolIcon = implementation.Icon,
-                ToolCallId = toolCallId,
-                Status = ToolInvocationTraceStatus.BLOCKED,
-                StatusMessage = exception.Message,
-                Arguments = formattedArguments,
-                ArgumentsJson = traceArgumentsJson,
-                Result = exception.Message,
-            };
+            var message = isToolRunning && reportingScope is not null
+                ? await ToolResultHostFilter.FilterMessageAsync(exception.Message, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope)
+                : exception.Message;
 
-            return new ToolCallOutcome(exception.Message, toolInvocationTrace);
+            return CreateFailedOutcome(ToolInvocationTraceStatus.BLOCKED, message);
+        }
+        catch (TimeLimitExceededException exception)
+        {
+            logger.LogWarning("Tool execution exceeded its time limit. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, TimeLimitMs={TimeLimitMs}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, exception.TimeLimit.TotalMilliseconds);
+            return CreateFailedOutcome(ToolInvocationTraceStatus.ERROR, exception.Message);
         }
         catch (Exception exception)
         {
-            var error = $"Tool execution failed: {exception.Message}";
             logger.LogError(exception, "Tool execution failed. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR);
 
-            var toolInvocationTrace = new ToolInvocationTrace
-            {
-                Order = order,
-                ToolId = definition.Id,
-                ToolName = implementation.GetDisplayName(),
-                ToolIcon = implementation.Icon,
-                ToolCallId = toolCallId,
-                Status = ToolInvocationTraceStatus.ERROR,
-                StatusMessage = error,
-                Arguments = formattedArguments,
-                ArgumentsJson = traceArgumentsJson,
-                Result = error,
-            };
+            var message = isToolRunning && reportingScope is not null
+                ? await ToolResultHostFilter.FilterMessageAsync(exception.Message, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope)
+                : exception.Message;
 
-            return new ToolCallOutcome(error, toolInvocationTrace);
+            return CreateFailedOutcome(ToolInvocationTraceStatus.ERROR, $"Tool execution failed: {message}");
+        }
+
+        ToolCallOutcome CreateFailedOutcome(ToolInvocationTraceStatus status, string message) => new(message, new ToolInvocationTrace
+        {
+            Order = order,
+            ToolId = definition.Id,
+            ToolName = implementation.GetDisplayName(),
+            ToolIcon = implementation.Icon,
+            ToolCallId = toolCallId,
+            Status = status,
+            StatusMessage = message,
+            Arguments = formattedArguments,
+            ArgumentsJson = traceArgumentsJson,
+            Result = message,
+        });
+    }
+
+    /// <summary>
+    /// Runs a tool, within its own time limit if it has one, see IToolImplementation.ExecutionTimeout.
+    /// </summary>
+    /// <remarks>
+    /// Once the time is up, the token of the tool is cancelled, and the executor stops waiting even
+    /// for a tool which ignores it: a TimeLimitExceededException then names the limit. A tool without
+    /// a limit runs exactly as before, ended by its request only.
+    /// </remarks>
+    private static async Task<ToolExecutionResult> RunAsync(IToolImplementation implementation, JsonElement arguments, ToolExecutionContext context, CancellationToken token)
+    {
+        if (implementation.ExecutionTimeout is not { } timeLimit || timeLimit <= TimeSpan.Zero)
+            return await implementation.ExecuteAsync(arguments, context, token);
+
+        using var timeLimitSource = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeLimitSource.CancelAfter(timeLimit);
+        try
+        {
+            return await implementation.ExecuteAsync(arguments, context, timeLimitSource.Token).WaitAsync(timeLimitSource.Token);
+        }
+        catch (OperationCanceledException) when (timeLimitSource.IsCancellationRequested && !token.IsCancellationRequested)
+        {
+            throw new TimeLimitExceededException(timeLimit);
         }
     }
 
     private static class EmptySensitiveTraceArgumentNames
     {
         public static readonly IReadOnlySet<string> INSTANCE = new HashSet<string>(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// A tool which did not finish within its own time limit.
+    /// </summary>
+    /// <param name="timeLimit">The time limit of the tool.</param>
+    private sealed class TimeLimitExceededException(TimeSpan timeLimit) : Exception(string.Format(TB("The tool did not finish within {0} seconds, so AI Studio stopped waiting for it."), timeLimit.TotalSeconds.ToString("0.##", CultureInfo.CurrentCulture)))
+    {
+        public TimeSpan TimeLimit => timeLimit;
     }
 
     private string CreateError(string toolName) => $"Tool '{toolName}' is not available.";
@@ -318,7 +377,15 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
         }
     }
 
-    private static void CollectStrings(JsonNode? node, List<string> texts)
+    /// <summary>
+    /// Collects every text value of a JSON node in document order, also those inside arrays and objects, but no property names.
+    /// </summary>
+    /// <remarks>
+    /// ToolResultHostFilter puts the filtered texts back in this very order.
+    /// </remarks>
+    /// <param name="node">The JSON node.</param>
+    /// <param name="texts">Where the texts go.</param>
+    internal static void CollectStrings(JsonNode? node, List<string> texts)
     {
         switch (node)
         {

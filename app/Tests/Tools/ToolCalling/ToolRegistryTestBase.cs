@@ -4,6 +4,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -68,6 +69,15 @@ public abstract class ToolRegistryTestBase
 
     protected ToolSettingsService CreateToolSettingsService() => new(this.SettingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance);
 
+    /// <summary>
+    /// A tool executor around the settings of this test.
+    /// </summary>
+    /// <param name="runtime">What filters a result for prompt injections; when left out, a runtime which cannot be reached.</param>
+    protected ToolExecutor CreateToolExecutor(RustService? runtime = null) => new(
+        this.CreateToolSettingsService(),
+        new PromptInjectionGuardService(runtime ?? this.rustService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance),
+        NullLogger<ToolExecutor>.Instance);
+
     protected ToolResolutionContext ContextFor(AIStudio.Settings.Provider provider) => new()
     {
         Provider = provider,
@@ -124,6 +134,21 @@ public abstract class ToolRegistryTestBase
         public bool EnforcesOutboundDataRestriction { get; init; }
 
         /// <summary>
+        /// Who filters what the tool returns; when left out, nobody, as for every tool which says nothing.
+        /// </summary>
+        public ToolResultFiltering ResultFiltering { get; init; } = ToolResultFiltering.NONE;
+
+        /// <summary>
+        /// How long a call may take; when left out, as long as it takes.
+        /// </summary>
+        public TimeSpan? ExecutionTimeout { get; init; }
+
+        /// <summary>
+        /// What a call does instead of what the constructor says, for a call which has to take its time; when left out, nothing.
+        /// </summary>
+        public Func<CancellationToken, Task<ToolExecutionResult>>? ExecuteSlowly { get; init; }
+
+        /// <summary>
         /// Whether the tool exists right now. Settable, so a test can switch its preview off and on again.
         /// </summary>
         public bool IsAvailable { get; set; } = true;
@@ -157,7 +182,13 @@ public abstract class ToolRegistryTestBase
         /// </summary>
         public IReadOnlySet<string> SensitiveTraceArgumentNames { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
-        public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default) => Task.FromResult(execute is null ? new ToolExecutionResult() : execute(context));
+        public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
+        {
+            if (this.ExecuteSlowly is not null)
+                return this.ExecuteSlowly(token);
+
+            return Task.FromResult(execute is null ? new ToolExecutionResult() : execute(context));
+        }
     }
 
     /// <summary>

@@ -50,6 +50,10 @@ AI Studio offers no provider-native tools, i.e., tools which the provider runs o
 
 If a tool throws `ToolExecutionBlockedException`, `ToolExecutor` returns the exception message as plain text to the model and records the trace as `BLOCKED`. Other exceptions are logged with details and returned to the model as plain text in the form `Tool execution failed: ...`, with the trace recorded as `ERROR`.
 
+Right before a tool runs, `ToolExecutor` asks `IToolImplementation.IsAvailable` once more. The tools of a request are chosen before its first round, and a tool may go away in the middle of it, e.g., when its plugin is removed; the call is then `BLOCKED`, and the tool does not run.
+
+A tool which talks to a service that may not answer, such as one a plugin defines, sets `IToolImplementation.ExecutionTimeout`. Once the limit passes, the executor cancels the token of the tool and stops waiting for it, even when the tool ignores the token, and returns an `ERROR` which names the limit, so the chat goes on without the tool. The task of such a tool may still run on in the background; the executor cannot stop it. A stopped answer stays a cancellation, as for every tool. Without a limit, a tool runs as long as it takes, which is right for the tools of the app: they bound their own requests and honor the token.
+
 ## Writing A Tool
 
 User-visible names, descriptions, and icons come from the implementation's own members, never from the definition — only those can be translated.
@@ -170,7 +174,13 @@ Use `SensitiveTraceArgumentNames` for model-provided arguments that must not be 
 
 ### Content Fetched From Outside AI Studio
 
-A tool that returns content it fetched from outside AI Studio must filter it for prompt injections before the model sees it, and must declare `IToolImplementation.ReturnsUntrustedExternalContent`.
+Every tool declares in `IToolImplementation.ResultFiltering` who filters what it returns for prompt injections:
+
+- `NONE`, the default, for a tool which returns nothing written by others, such as the mathematics tools.
+- `BY_TOOL` for a tool which fetches content from outside AI Studio and filters it itself, field by field, as every tool of the app does. The executor leaves its result alone: a second pass would cost time and report every finding twice.
+- `BY_HOST` for a tool which cannot filter its result itself, such as one a plugin defines, which does not tell which of its fields came from where. The executor then treats every text as written by others: it cuts the text content and, together, all string values of the JSON content to `ToolResultHostFilter.MAX_CONTENT_CHARACTERS` first, and then filters them and the titles of the sources in one runtime request, reported as one source named after the tool. The message of an error the tool throws is cut to `MAX_ERROR_CHARACTERS` and filtered as well, since it may quote what a service answered; the messages of the executor itself are not. Property names and numbers stay as they are, and so do the passages of a result.
+
+A tool of the app which fetches content from outside AI Studio filters it itself and declares `BY_TOOL`; the rest of this section explains how.
 
 Filter every field that reaches the model, not only the main content. A page title, a description, an author name from a meta tag, and a publication date are all written by whoever controls the page, and a search engine's result title is written by whoever ranks for the query. Anything the tool puts into `TextContent`, `JsonContent`, or `Sources` counts.
 
@@ -332,7 +342,7 @@ AngouriMath does not stop every computation when asked to: `(10^9)!` and the exp
 
 ### Why There Is No Prompt Injection Filter
 
-The tools open no path for content from outside AI Studio. A result holds the expression of the model as AngouriMath read it, and values computed from it; even a parse error repeats only the input of the model. Neither tool calls `PromptInjectionGuardService` or declares `ReturnsUntrustedExternalContent`. A tool of this collection which reads anything else, such as a file, would need both.
+The tools open no path for content from outside AI Studio. A result holds the expression of the model as AngouriMath read it, and values computed from it; even a parse error repeats only the input of the model. Neither tool calls `PromptInjectionGuardService`, and both keep `ResultFiltering` at `NONE`. A tool of this collection which reads anything else, such as a file, would need to filter it and declare `BY_TOOL`.
 
 ### AngouriMath
 
@@ -350,7 +360,8 @@ AngouriMath is marked as trimmable, so a published build of AI Studio contains o
 - When the tool only makes sense together with others, put them into a tool collection, and set the minimum provider confidence there.
 - Mark a setting the tool cannot work without as `Required`, rather than saying so in its description.
 - Validate settings and model arguments, and refuse a wrong argument with a message the model can correct itself from.
-- Filter content fetched from outside AI Studio for prompt injections, and declare `ReturnsUntrustedExternalContent`.
+- Filter content fetched from outside AI Studio for prompt injections, and declare `ResultFiltering = BY_TOOL`.
+- When the tool talks to a service which may not answer and does not bound its requests itself, set `ExecutionTimeout`.
 - Protect secrets and sensitive trace arguments.
 - Add provider-confidence checks when tool output may contain sensitive data, and raise `RequiredProviderConfidence`, `RequiredDataSecurity`, and `RequiredOutboundDataRestriction` for what actually reached the model.
 - Declare where the tool sends data in `OutboundData`. Set `EnforcesOutboundDataRestriction` only when the tool refuses what goes too far itself, on every call.

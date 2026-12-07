@@ -166,7 +166,7 @@ public sealed class ReadMailToolTests : ToolRegistryTestBase
             Assert.That(tool.IsAvailable, Is.False, "Without the previews, the tool does not exist.");
             Assert.That(new MailboxToolCollection().GetDefinition().ToolIds, Does.Contain(ToolSelectionRules.READ_MAIL_TOOL_ID), "The mailbox collection states the confidence the tool needs.");
             Assert.That(tool.OutboundData, Is.EqualTo(ToolOutboundData.NONE), "Reading sends no query anywhere.");
-            Assert.That(tool.ReturnsUntrustedExternalContent, Is.True, "Mails are written by others.");
+            Assert.That(tool.ResultFiltering, Is.EqualTo(ToolResultFiltering.BY_TOOL),"Mails are written by others.");
         }
     }
 

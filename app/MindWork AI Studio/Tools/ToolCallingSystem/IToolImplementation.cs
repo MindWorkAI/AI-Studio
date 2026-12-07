@@ -81,18 +81,30 @@ public interface IToolImplementation
     public IReadOnlySet<string> SensitiveTraceArgumentNames { get; }
 
     /// <summary>
-    /// Whether this tool returns content it fetched from outside AI Studio, such as a web page.
+    /// Who filters the result of this tool for prompt injections.
     /// </summary>
     /// <remarks>
-    /// Such content is attacker-controlled and must be filtered for prompt injections before a
-    /// model sees it. A tool that returns it filters it itself, because only the tool knows which
-    /// of its fields came from where — see the web search and read web page tools, which do so
-    /// through the web page content sanitizer.<br/><br/>
-    /// Declaring it here keeps the obligation visible in one place, and gives tools that cannot
-    /// carry it out themselves, such as tools defined by plugin authors, a flag the tool executor
-    /// can act on for them.
+    /// Content fetched from outside AI Studio, such as a web page, is attacker-controlled and must
+    /// be filtered before a model sees it. A tool of the app which returns it filters it itself and
+    /// says BY_TOOL, because only the tool knows which of its fields came from where — see the web
+    /// search and read web page tools, which do so through the web page content sanitizer.<br/><br/>
+    /// A tool which cannot carry this out itself, such as a tool defined by a plugin author, says
+    /// BY_HOST, and the tool executor filters every text of its result for it. A tool which returns
+    /// nothing from outside, such as a calculator, keeps the default NONE.
     /// </remarks>
-    public bool ReturnsUntrustedExternalContent => false;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.NONE;
+
+    /// <summary>
+    /// How long one call of this tool may take, or null for no limit of its own.
+    /// </summary>
+    /// <remarks>
+    /// Once the time is up, the tool executor cancels the token it handed to the call and stops
+    /// waiting, even for a tool which ignores the token, and the model learns that the call failed.
+    /// The filtering of a BY_HOST result runs after the call and does not count. Without a limit,
+    /// a call ends with its request, or when the tool ends it, as the tools of the app do with the
+    /// timeouts of their own clients.
+    /// </remarks>
+    public TimeSpan? ExecutionTimeout => null;
 
     /// <summary>
     /// Where this tool sends data when it runs, beyond AI Studio and the provider of the model.

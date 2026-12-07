@@ -335,7 +335,7 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
 
     // An ERI data source is a server somebody else runs, and even a local document may hold text
     // written to steer a model:
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // The query goes to the ERI servers and to the embedding providers of the data sources, all of
     // them configured in AI Studio:
