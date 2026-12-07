@@ -113,9 +113,14 @@ public partial class AssistantBlock<TSettings> : MSGComponentBase, IAssistantCat
     /// <summary>
     /// Gets the newest assistant session snapshot represented by this block.
     /// </summary>
-    private AssistantSessionSnapshot? AssistantSessionSnapshot => string.IsNullOrWhiteSpace(this.AssistantSessionInstanceId)
-        ? this.AssistantSessionService.GetSnapshots().FirstOrDefault(snapshot => snapshot.Key.Component == this.Component)
-        : this.AssistantSessionService.GetSnapshots().FirstOrDefault(snapshot => snapshot.Key.InstanceId == this.AssistantSessionInstanceId);
+    /// <remarks>
+    /// One which waits for a confirmation comes first: an assistant may run several sessions at once, such as the chats
+    /// of the BeyondFacts Lab, and a newer one must not hide that the user is needed.
+    /// </remarks>
+    private AssistantSessionSnapshot? AssistantSessionSnapshot => this.AssistantSessionService.GetSnapshots()
+        .Where(snapshot => string.IsNullOrWhiteSpace(this.AssistantSessionInstanceId) ? snapshot.Key.Component == this.Component : snapshot.Key.InstanceId == this.AssistantSessionInstanceId)
+        .OrderByDescending(snapshot => snapshot.IsWaitingForToolApproval)
+        .FirstOrDefault();
 
     private ImportOwner CurrentImportOwner => ImportOwner.ForAssistant(new AssistantSessionKey(this.Component, this.AssistantSessionInstanceId));
 
