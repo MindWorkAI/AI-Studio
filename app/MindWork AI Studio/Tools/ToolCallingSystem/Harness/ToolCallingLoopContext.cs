@@ -2,7 +2,6 @@ using System.Text.Json;
 
 using AIStudio.Chat;
 using AIStudio.Provider;
-using AIStudio.Settings.DataModel;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantSessions;
 
@@ -47,23 +46,13 @@ public sealed class ToolCallingLoopContext
     public required string ModelId { get; init; }
 
     /// <summary>
-    /// Whether the user may allow a tool for the rest of the chat, see ToolApprovalRules.MayApproveForWholeChat.
+    /// What the settings say about confirming tool calls, read once per request, see ToolApprovalPolicy.From.
     /// </summary>
     /// <remarks>
-    /// Read once per request. False unless the caller says otherwise, so a context which forgets it
-    /// asks for every call rather than letting an allowance count which the organization forbade.
+    /// ToolApprovalPolicy.DEFAULT unless the caller says otherwise, so a context which forgets the settings asks
+    /// for every critical call rather than letting an allowance count which the organization forbade.
     /// </remarks>
-    public bool MayApproveToolsForWholeChat { get; init; }
-
-    /// <summary>
-    /// How much the user wants to be asked, see ToolApprovalRules.GetMode. Read once per request.
-    /// </summary>
-    public ToolApprovalMode ToolApprovalMode { get; init; } = ToolApprovalMode.ASK_FOR_CRITICAL_TOOLS;
-
-    /// <summary>
-    /// Finds the collection of a tool, see ToolRegistry.GetCollectionId. An allowance for the chat holds for a whole collection.
-    /// </summary>
-    public Func<string, string> GetToolCollectionId { get; init; } = toolId => toolId;
+    public ToolApprovalPolicy ToolApproval { get; init; } = ToolApprovalPolicy.DEFAULT;
 
     /// <summary>
     /// Asks the user to confirm a tool call, when it needs confirmation.
@@ -85,7 +74,7 @@ public sealed class ToolCallingLoopContext
         try
         {
             using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
-            requiresApproval = ToolApprovalRules.RequiresApproval(this.ToolApprovalMode, implementation, document.RootElement, this.ChatThread);
+            requiresApproval = ToolApprovalRules.RequiresApproval(this.ToolApproval.Mode, implementation, document.RootElement, this.ChatThread);
         }
         catch (JsonException)
         {
@@ -96,8 +85,8 @@ public sealed class ToolCallingLoopContext
         if (!requiresApproval)
             return ToolCallApproval.NOT_NEEDED;
 
-        var collectionId = this.GetToolCollectionId(definition.Id);
-        if (this.MayApproveToolsForWholeChat && this.ChatThread.RuntimeApprovedToolCollectionIds.Contains(collectionId))
+        var collectionId = this.ToolApproval.GetCollectionId(definition.Id);
+        if (this.ToolApproval.MayApproveForWholeChat && this.ChatThread.RuntimeApprovedToolCollectionIds.Contains(collectionId))
         {
             await this.ShowApprovedToolAsync(implementation, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT);
             return ToolCallApproval.Allowed(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT);
@@ -111,7 +100,7 @@ public sealed class ToolCallingLoopContext
             ToolName = implementation.GetDisplayName(),
             ToolIcon = implementation.Icon,
             Arguments = ToolExecutor.FormatTraceArguments(argumentsJson, implementation),
-            MayApproveForWholeChat = this.MayApproveToolsForWholeChat,
+            MayApproveForWholeChat = this.ToolApproval.MayApproveForWholeChat,
         };
 
         ToolApprovalDecision decision;
@@ -132,7 +121,7 @@ public sealed class ToolCallingLoopContext
         switch (decision)
         {
             case ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT:
-                if (this.MayApproveToolsForWholeChat)
+                if (this.ToolApproval.MayApproveForWholeChat)
                     this.ChatThread.RuntimeApprovedToolCollectionIds.Add(collectionId);
 
                 await this.ShowApprovedToolAsync(implementation, decision);

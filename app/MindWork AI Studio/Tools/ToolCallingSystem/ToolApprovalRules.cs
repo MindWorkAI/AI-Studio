@@ -1,7 +1,6 @@
 using System.Text.Json;
 
 using AIStudio.Chat;
-using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -73,14 +72,4 @@ public static class ToolApprovalRules
         ToolApprovalMode.NEVER_ASK => false,
         _ => RequiresApprovalByDefault(implementation.OutboundData),
     };
-
-    /// <summary>
-    /// How much the user wants to be asked, see DataTools.ToolApprovalMode.
-    /// </summary>
-    public static ToolApprovalMode GetMode(SettingsManager settingsManager) => settingsManager.ConfigurationData.Tools.ToolApprovalMode;
-
-    /// <summary>
-    /// Whether the user may allow a tool for a whole chat, or for a whole run of an assistant.
-    /// </summary>
-    public static bool MayApproveForWholeChat(SettingsManager settingsManager) => settingsManager.ConfigurationData.Tools.AllowApprovingToolsForWholeChat;
 }

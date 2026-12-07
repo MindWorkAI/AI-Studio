@@ -22,7 +22,7 @@ public sealed class ToolApprovalRequest
     public required IReadOnlyDictionary<string, string> Arguments { get; init; }
 
     /// <summary>
-    /// Whether the user may allow the tool for the rest of the chat, see ToolApprovalRules.MayApproveForWholeChat.
+    /// Whether the user may allow the tool for the rest of the chat, see ToolApprovalPolicy.MayApproveForWholeChat.
     /// </summary>
     public required bool MayApproveForWholeChat { get; init; }
 

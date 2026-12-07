@@ -59,13 +59,13 @@ public sealed class AssistantSessionToolApprovalTests
 
         await service.SetWaitingForToolApprovalAsync(thread.ChatId, false);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(waiting?.IsWaitingForToolApproval, Is.True, "The card of the assistant shows the warning from the snapshot.");
             Assert.That(anyWaiting, Is.True, "The navigation shows the warning while any assistant waits.");
             Assert.That(service.TryGetSnapshot(KEY)?.IsWaitingForToolApproval, Is.False, "Once the user answered, nothing waits anymore.");
             Assert.That(service.IsAnySessionWaitingForToolApproval, Is.False);
-        });
+        }
     }
 
     [Test]
@@ -87,12 +87,12 @@ public sealed class AssistantSessionToolApprovalTests
         await service.SetWaitingForToolApprovalAsync(thread.ChatId, true);
 
         var message = this.notifications.Messages.Single(message => message.Contains("waits for you to confirm a tool call", StringComparison.Ordinal));
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(this.notifications.StayedUntilClosed.Single(), Is.True, "The assistant waits until the user answers, so the notification must not disappear before.");
             Assert.That(message, Does.Not.Contain(this.title), "A title may be as long as a whole prompt, which no notification should repeat.");
             Assert.That(message, Does.Contain("..."), "The cut is marked, so the user does not take it for the whole title.");
-        });
+        }
     }
 
     [Test]
@@ -179,11 +179,11 @@ public sealed class AssistantSessionToolApprovalTests
         // Stopping the request ends the wait in the loop as well, but the session must not rely on that:
         await service.CompleteAsync(KEY, sessionId, AssistantSessionStatus.CANCELED, string.Empty, thread, []);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(service.TryGetSnapshot(KEY)?.IsWaitingForToolApproval, Is.False);
             Assert.That(service.IsAnySessionWaitingForToolApproval, Is.False, "A warning left behind in the navigation would point to nothing.");
-        });
+        }
     }
 
     [Test]
@@ -194,11 +194,11 @@ public sealed class AssistantSessionToolApprovalTests
         // Chats run the same loop, and so do the threads an assistant runs out of sight:
         await service.SetWaitingForToolApprovalAsync(Guid.NewGuid(), true);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(service.IsAnySessionWaitingForToolApproval, Is.False);
             Assert.That(this.Notifications(), Is.Empty);
-        });
+        }
     }
 
     private async Task<(AssistantSessionService Service, ChatThread Thread)> StartAsync()

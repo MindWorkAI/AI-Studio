@@ -6,6 +6,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG.RAGProcesses;
+using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tools.AIJobs;
 
@@ -190,7 +191,7 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
         if (mustNotify)
             await this.NotifyWaitingForToolApprovalAsync(job);
         else if (hasStoppedWaiting)
-            await messageBus.HideNotification(ToolApprovalNotificationKey(job.Snapshot.SubjectId));
+            await messageBus.HideNotification(ToolApprovalNotifications.ForChat(job.Snapshot.SubjectId));
     }
 
     public async Task<AIJobSnapshot?> TryStartChatGenerationAsync(ChatGenerationRequest request)
@@ -314,7 +315,7 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
             if (leftWhileWaiting)
                 await this.NotifyWaitingForToolApprovalAsync(job);
             else if (returnedWhileWaiting)
-                await messageBus.HideNotification(ToolApprovalNotificationKey(job.Snapshot.SubjectId));
+                await messageBus.HideNotification(ToolApprovalNotifications.ForChat(job.Snapshot.SubjectId));
         }
     }
 
@@ -325,20 +326,9 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
     /// Sent when the confirmation begins while the chat is out of sight, and when the user leaves
     /// a chat which waits: in both cases, only the notification tells them. It stays until the user
     /// closes it or nothing waits anymore: the user answered, came back to the chat, or the answer
-    /// ended. One per chat, identified by ToolApprovalNotificationKey. The title of a chat is its
-    /// first message unless the user renamed it, so it is shortened.
+    /// ended. One per chat, see ToolApprovalNotifications.
     /// </remarks>
-    private Task NotifyWaitingForToolApprovalAsync(AIJobState job) => messageBus.SendWarning(new(AppIcons.TOOL_CALL_AWAITS_CONFIRMATION, string.Format(TA("The chat '{0}' waits for you to confirm a tool call."), job.Snapshot.Title.Shorten(MAX_TITLE_CHARACTERS_IN_NOTIFICATIONS)), StaysUntilClosed: true, Key: ToolApprovalNotificationKey(job.Snapshot.SubjectId)));
-
-    /// <summary>
-    /// The key of the notification that a chat waits for a confirmation.
-    /// </summary>
-    private static string ToolApprovalNotificationKey(Guid chatId) => $"tool-approval-chat-{chatId}";
-
-    /// <summary>
-    /// How much of the title of a chat a notification quotes.
-    /// </summary>
-    private const int MAX_TITLE_CHARACTERS_IN_NOTIFICATIONS = 50;
+    private Task NotifyWaitingForToolApprovalAsync(AIJobState job) => ToolApprovalNotifications.ShowAsync(messageBus, ToolApprovalNotifications.ForChat(job.Snapshot.SubjectId), TA("The chat '{0}' waits for you to confirm a tool call."), job.Snapshot.Title);
 
     private async Task RunChatGenerationAsync(AIJobState state)
     {
@@ -495,7 +485,7 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
         this.activeChatJobsByChatId.TryRemove(request.ChatThread.ChatId, out _);
 
         // A confirmation the answer still waited for, e.g., when the user stopped it, waits no more:
-        await messageBus.HideNotification(ToolApprovalNotificationKey(request.ChatThread.ChatId));
+        await messageBus.HideNotification(ToolApprovalNotifications.ForChat(request.ChatThread.ChatId));
         await this.CheckpointChatAsync(state, force: true);
         await this.NotifyChangedAsync(state);
         await messageBus.SendMessage(null, Event.AI_JOB_FINISHED, state.Snapshot);

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 
 using AIStudio.Chat;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.AspNetCore.Components;
 
@@ -135,7 +136,7 @@ public sealed class AssistantSessionService(MessageBus messageBus)
 
             // The user comes back to an assistant which waits, and the request stands in front of them again:
             if (this.sessions.TryGetValue(key, out var shownSession) && shownSession.IsWaitingForToolApproval)
-                messageBus.HideNotification(ToolApprovalNotificationKey(key)).Observe($"{nameof(AssistantSessionService)}: hiding a notification the user no longer needs");
+                messageBus.HideNotification(ToolApprovalNotifications.ForAssistant(key)).Observe($"{nameof(AssistantSessionService)}: hiding a notification the user no longer needs");
 
             return;
         }
@@ -154,19 +155,9 @@ public sealed class AssistantSessionService(MessageBus messageBus)
     /// Sent when the confirmation begins while nobody shows the assistant, and when the user leaves
     /// an assistant which waits: in both cases, only the notification tells them. It stays until the
     /// user closes it or nothing waits anymore: the user answered, came back to the assistant, or
-    /// the run ended. One per assistant, identified by ToolApprovalNotificationKey.
+    /// the run ended. One per assistant, see ToolApprovalNotifications.
     /// </remarks>
-    private Task NotifyWaitingForToolApprovalAsync(AssistantSessionKey key, string title) => messageBus.SendWarning(new(AppIcons.TOOL_CALL_AWAITS_CONFIRMATION, string.Format(TA("The assistant '{0}' waits for you to confirm a tool call."), title.Shorten(MAX_TITLE_CHARACTERS_IN_NOTIFICATIONS)), StaysUntilClosed: true, Key: ToolApprovalNotificationKey(key)));
-
-    /// <summary>
-    /// The key of the notification that an assistant waits for a confirmation.
-    /// </summary>
-    private static string ToolApprovalNotificationKey(AssistantSessionKey key) => $"tool-approval-assistant-{key}";
-
-    /// <summary>
-    /// How much of the title of an assistant a notification quotes.
-    /// </summary>
-    private const int MAX_TITLE_CHARACTERS_IN_NOTIFICATIONS = 50;
+    private Task NotifyWaitingForToolApprovalAsync(AssistantSessionKey key, string title) => ToolApprovalNotifications.ShowAsync(messageBus, ToolApprovalNotifications.ForAssistant(key), TA("The assistant '{0}' waits for you to confirm a tool call."), title);
 
     /// <summary>
     /// Says that the answer of an assistant waits for the user to confirm a tool call, or no longer does.
@@ -198,7 +189,7 @@ public sealed class AssistantSessionService(MessageBus messageBus)
 
         await this.NotifyChangedAsync(session);
         if (!isWaiting)
-            await messageBus.HideNotification(ToolApprovalNotificationKey(session.Key));
+            await messageBus.HideNotification(ToolApprovalNotifications.ForAssistant(session.Key));
         else if (this.shownAssistants.GetValueOrDefault(session.Key) is 0)
             await this.NotifyWaitingForToolApprovalAsync(session.Key, title);
     }
@@ -418,7 +409,7 @@ public sealed class AssistantSessionService(MessageBus messageBus)
         }
 
         // A confirmation the run still waited for, e.g., when the user stopped it, waits no more:
-        await messageBus.HideNotification(ToolApprovalNotificationKey(key));
+        await messageBus.HideNotification(ToolApprovalNotifications.ForAssistant(key));
         await this.NotifyChangedAsync(session, sendingComponent);
         await messageBus.SendMessage(sendingComponent, Event.ASSISTANT_SESSION_FINISHED, CreateSnapshot(session));
 

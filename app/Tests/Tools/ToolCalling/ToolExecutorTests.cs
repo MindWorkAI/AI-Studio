@@ -307,7 +307,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             ProviderInstanceName = "Test provider",
             ProviderType = LLMProviders.NONE,
             ModelId = "test-model",
-            MayApproveToolsForWholeChat = true,
+            ToolApproval = ToolApprovalPolicy.DEFAULT with { MayApproveForWholeChat = true },
         };
     }
 

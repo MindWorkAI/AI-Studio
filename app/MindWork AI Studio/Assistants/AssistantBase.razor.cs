@@ -738,11 +738,12 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// <returns>The collections the user allowed, to put into ChatThread.RuntimeApprovedToolCollectionIds.</returns>
     protected async Task<HashSet<string>> ApproveToolsForPrivateRunAsync(IEnumerable<string> runnableToolIds, IReadOnlySet<string>? alreadyApproved = null)
     {
+        var policy = ToolApprovalPolicy.From(this.SettingsManager, this.ToolRegistry);
         var collectionIds = this.ToolRegistry.ExpandSelection(runnableToolIds)
             .Where(toolId => this.ToolRegistry.GetDefinition(toolId) is { } definition
                              && this.ToolRegistry.GetImplementation(definition.ImplementationKey) is { } implementation
-                             && ToolApprovalRules.MayRequireApproval(ToolApprovalRules.GetMode(this.SettingsManager), implementation))
-            .Select(this.ToolRegistry.GetCollectionId)
+                             && ToolApprovalRules.MayRequireApproval(policy.Mode, implementation))
+            .Select(policy.GetCollectionId)
             .Where(collectionId => alreadyApproved is null || !alreadyApproved.Contains(collectionId))
             .ToHashSet(StringComparer.Ordinal);
 
@@ -754,7 +755,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             toolNames.Add((await this.ToolRegistry.GetCatalogItemAsync(collectionId))?.DisplayName ?? collectionId);
 
         var namesText = string.Join(", ", toolNames);
-        if (!ToolApprovalRules.MayApproveForWholeChat(this.SettingsManager))
+        if (!policy.MayApproveForWholeChat)
         {
             await this.MessageBus.SendWarning(new(AppIcons.TOOL_CALL_AWAITS_CONFIRMATION, string.Format(this.TA("Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show single calls for confirmation, so it does without them."), namesText)));
             return [];

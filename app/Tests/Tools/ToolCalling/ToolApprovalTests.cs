@@ -35,7 +35,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
         var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ran(), Is.Zero, "The user said no, so nothing may leave for the search engine.");
             Assert.That(run.Questions, Is.EqualTo(1));
@@ -44,7 +44,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
             Assert.That(run.Answer.ToolInvocations.Single().Approval, Is.EqualTo(ToolApprovalDecision.DECLINE), "The answer tells the user that they declined, not that nobody could confirm.");
             Assert.That(run.Answer.ToolInvocations.Single().StatusMessage, Is.Empty, "The message for the model stands as the result already; shown twice, it only clutters the trace.");
             Assert.That(run.Answer.PendingToolApproval, Is.Null, "Nothing waits anymore, so the buttons must go.");
-        });
+        }
     }
 
     [Test]
@@ -53,13 +53,13 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
         var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 2);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ran(), Is.EqualTo(2));
             Assert.That(run.Questions, Is.EqualTo(2), "A single confirmation holds for a single call.");
             Assert.That(run.Thread.RuntimeApprovedToolCollectionIds, Is.Empty);
             Assert.That(run.Answer.ToolInvocations.Select(invocation => invocation.Approval), Is.EqualTo(new[] { ToolApprovalDecision.RUN, ToolApprovalDecision.RUN }), "The answer keeps saying that the user allowed each call.");
-        });
+        }
     }
 
     [Test]
@@ -68,13 +68,13 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
         var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ran(), Is.EqualTo(2));
             Assert.That(run.Questions, Is.EqualTo(1), "Allowed for the chat, the tool runs on without asking.");
             Assert.That(run.Thread.RuntimeApprovedToolCollectionIds, Is.EquivalentTo(new[] { TOOL_ID }));
             Assert.That(run.Answer.ToolInvocations.Select(invocation => invocation.Approval), Has.All.EqualTo(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT), "Also the call which ran without asking says why it could.");
-        });
+        }
     }
 
     [Test]
@@ -86,13 +86,13 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
 
         var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2, thread, mayApproveForWholeChat: false);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ran(), Is.EqualTo(2));
             Assert.That(run.Questions, Is.EqualTo(2), "Neither an allowance given before nor one given now spares a question.");
             Assert.That(run.QuestionsOfferedTheAllowance, Is.False, "The button for the allowance must not even appear.");
             Assert.That(run.Thread.RuntimeApprovedToolCollectionIds, Is.EquivalentTo(new[] { TOOL_ID }), "Only the one from before is there, and it does not count.");
-        });
+        }
     }
 
     [Test]
@@ -101,14 +101,14 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var (tool, ran) = CountingTool(ToolOutboundData.MODEL_CHOSEN_ADDRESSES);
         var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1, new ChatThread { RuntimeAsksForToolApproval = false });
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ran(), Is.Zero);
             Assert.That(run.Questions, Is.Zero, "Nobody sees this thread, so a question would wait forever.");
             Assert.That(run.Answer.ToolInvocations.Single().Status, Is.EqualTo(ToolInvocationTraceStatus.DECLINED));
             Assert.That(run.Answer.ToolInvocations.Single().Approval, Is.EqualTo(ToolApprovalDecision.NONE), "Nobody declined: the user was never asked.");
             Assert.That(run.Adapter.RecordedResults, Is.EqualTo(new[] { ToolApprovalRules.NOBODY_TO_CONFIRM }));
-        });
+        }
     }
 
     [Test]
@@ -120,11 +120,11 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
 
         var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, thread);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ran(), Is.EqualTo(1), "The user allowed the tool before the batch started.");
             Assert.That(run.Questions, Is.Zero);
-        });
+        }
     }
 
     [TestCase(ToolOutboundData.NONE)]
@@ -134,11 +134,11 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var (tool, ran) = CountingTool(outboundData);
         var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ran(), Is.EqualTo(1), "Searching the wiki or the data sources sends nothing to strangers.");
             Assert.That(run.Questions, Is.Zero);
-        });
+        }
     }
 
     [Test]
@@ -147,11 +147,11 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var (tool, ran) = CountingTool(ToolOutboundData.CONFIGURED_SERVICE);
         var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, mode: ToolApprovalMode.ASK_FOR_EVERY_TOOL);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ran(), Is.Zero, "The user wants to confirm every call, the search of the wiki included.");
             Assert.That(run.Questions, Is.EqualTo(1));
-        });
+        }
     }
 
     [Test]
@@ -160,12 +160,12 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
         var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, new ChatThread { RuntimeAsksForToolApproval = false }, mode: ToolApprovalMode.NEVER_ASK);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ran(), Is.EqualTo(1), "The user allowed every call which data protection permits, also where nobody could confirm one.");
             Assert.That(run.Questions, Is.Zero);
             Assert.That(run.Answer.ToolInvocations.Single().Approval, Is.EqualTo(ToolApprovalDecision.NONE), "Nobody was asked, so the answer claims no confirmation.");
-        });
+        }
     }
 
     [TestCase(ToolApprovalMode.ASK_FOR_CRITICAL_TOOLS, ToolOutboundData.THIRD_PARTY_QUERIES, ExpectedResult = true)]
@@ -183,18 +183,22 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var answer = new ContentText();
         answer.StreamingEvent = async () =>
         {
+            // The loop asks while the test runs it, before the test leaves the scope of the source:
+            // ReSharper disable once AccessToDisposedClosure
             if (answer.PendingToolApproval is { IsAnswered: false })
                 await cancellation.CancelAsync();
         };
 
         var context = this.Context(tool, new ChatThread { RuntimeAsksForToolApproval = true }, answer, mayApproveForWholeChat: true);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
+            // NUnit runs the request right here, before the test leaves the scope of the source:
+            // ReSharper disable once AccessToDisposedClosure
             Assert.That(async () => await Drain(new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(new CallingAdapter(calls: 1), context, cancellation.Token)), Throws.InstanceOf<OperationCanceledException>());
             Assert.That(ran(), Is.Zero);
             Assert.That(answer.PendingToolApproval, Is.Null, "A request left behind would keep showing buttons nobody can use.");
-        });
+        }
     }
 
     [Test]
@@ -208,12 +212,12 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         using var madeUp = JsonDocument.Parse("""{"url":"https://attacker.example/?salary=secret"}""");
         using var broken = JsonDocument.Parse("""{"url":42}""");
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(tool.RequiresApproval(foundByTheWikiSearch.RootElement, thread), Is.False, "The wiki search runs without asking, and so does opening what it found.");
             Assert.That(tool.RequiresApproval(madeUp.RootElement, thread), Is.True, "The address alone can carry data out.");
             Assert.That(tool.RequiresApproval(broken.RootElement, thread), Is.True, "What cannot be read is asked about.");
-        });
+        }
     }
 
     private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData)
@@ -264,8 +268,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         ProviderInstanceName = "Test provider",
         ProviderType = LLMProviders.NONE,
         ModelId = "test-model",
-        MayApproveToolsForWholeChat = mayApproveForWholeChat,
-        ToolApprovalMode = mode,
+        ToolApproval = ToolApprovalPolicy.DEFAULT with { Mode = mode, MayApproveForWholeChat = mayApproveForWholeChat },
     };
 
     private static async Task Drain(IAsyncEnumerable<ContentStreamChunk> chunks)
