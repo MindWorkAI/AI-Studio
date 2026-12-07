@@ -645,6 +645,15 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
     
     private async ValueTask OnLocationChanging(LocationChangingContext context)
     {
+        //
+        // When the chat page shows the last open chat again, leaving it loses nothing until AI Studio
+        // closes: an unsaved chat is kept in memory, see LastOpenChatService, and so are the chat
+        // template and the message of a new chat without a thread. Starting another chat still asks
+        // the user.
+        //
+        if (this.SettingsManager.ConfigurationData.Chat.ReturnBehavior.ReopensLastChat)
+            return;
+
         if (await MessageBus.INSTANCE.SendMessageUseFirstResult<bool, bool>(this, Event.HAS_CHAT_UNSAVED_CHANGES))
         {
             var dialogParameters = new DialogParameters<ConfirmDialog>

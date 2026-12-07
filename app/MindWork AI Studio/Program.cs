@@ -10,6 +10,7 @@ using AIStudio.Assistants;
 using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Assistants.ModelComparison;
 using AIStudio.Assistants.VisualBriefing;
+using AIStudio.Chat;
 using AIStudio.Chat.Compression;
 using AIStudio.Chat.Embedded;
 using AIStudio.Settings;
@@ -233,6 +234,7 @@ internal sealed class Program
         builder.Services.AddSingleton<AIJobService>();
         builder.Services.AddSingleton<AssistantSessionService>();
         builder.Services.AddSingleton<LastContentModeService>();
+        builder.Services.AddSingleton<LastOpenChatService>();
         builder.Services.AddSingleton<VoiceRecordingAvailabilityService>();
         builder.Services.AddSingleton<GlobalShortcutService>();
         builder.Services.AddSingleton<MediaTranscriptionService>();

@@ -17275,6 +17275,15 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T263621180::IN
 -- Changed files are read again for the next message
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T264953820"] = "Changed files are read again for the next message"
 
+-- When returning to the chat page
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2677214794"] = "When returning to the chat page"
+
+-- Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved stays until AI Studio closes; after a restart, only a saved chat comes back. Whatever an assistant sends to the chat, and a direct chat launcher tile, takes precedence.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2682249333"] = "Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved stays until AI Studio closes; after a restart, only a saved chat comes back. Whatever an assistant sends to the chat, and a direct chat launcher tile, takes precedence."
+
+-- Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved stays until AI Studio closes; after a restart, only a saved chat comes back. Whatever an assistant sends to the chat, and a direct chat launcher tile, takes precedence.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2682249333::INFORMAL"] = "Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved stays until AI Studio closes; after a restart, only a saved chat comes back. Whatever an assistant sends to the chat, and a direct chat launcher tile, takes precedence."
+
 -- Provider selection when loading a chat and sending assistant results to chat
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2868379953"] = "Provider selection when loading a chat and sending assistant results to chat"
 
@@ -21345,6 +21354,18 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ASSISTANTSTARTMODEEXTENSIONS::T6
 
 -- Always start with a text
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ASSISTANTSTARTMODEEXTENSIONS::T97323650"] = "Always start with a text"
+
+-- Unknown behavior
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T1394162669"] = "Unknown behavior"
+
+-- Start a new chat
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T2017149536"] = "Start a new chat"
+
+-- Reopen the last chat until AI Studio closes
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T3782008502"] = "Reopen the last chat until AI Studio closes"
+
+-- Reopen the last chat, also after a restart
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T4031621804"] = "Reopen the last chat, also after a restart"
 
 -- This data source can be used with any LLM provider. Your data may be sent to a cloud-based provider.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::DATASOURCESECURITYEXTENSIONS::T1531417967"] = "This data source can be used with any LLM provider. Your data may be sent to a cloud-based provider."

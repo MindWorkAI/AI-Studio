@@ -512,6 +512,9 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // Config: read changed attachments of a chat again?
         ManagedConfiguration.TryProcessConfiguration(x => x.Chat, x => x.ReadChangedAttachmentsAgain, this.Id, settingsTable, dryRun);
 
+        // Config: what the chat page shows when the user returns to it?
+        ManagedConfiguration.TryProcessConfiguration(x => x.Chat, x => x.ReturnBehavior, this.Id, settingsTable, dryRun);
+
         // Config: Slide Assistant template and defaults?
         ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessEditableDefaultId(x => x.SlideBuilder, x => x.PreselectedDocumentTemplate, this.Id, settingsTable, dryRun);

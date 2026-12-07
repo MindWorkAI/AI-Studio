@@ -692,6 +692,15 @@ CONFIG["SETTINGS"] = {}
 -- Allowed values are: true, false
 -- CONFIG["SETTINGS"]["DataChat.ReadChangedAttachmentsAgain"] = true
 --
+-- Configure what the chat page shows when users return to it, e.g., from an assistant or the settings.
+-- START_NEW_CHAT shows a new, empty chat. REOPEN_LAST_CHAT, the default, shows the chat which was open
+-- when they left the page; a chat which is not saved is kept until AI Studio closes.
+-- REOPEN_LAST_CHAT_AFTER_RESTART does the same and, after a restart, shows the saved chat which was open
+-- last. Whatever an assistant sends to the chat, and a direct chat launcher tile, always show their own
+-- chat instead.
+-- Allowed values are: START_NEW_CHAT, REOPEN_LAST_CHAT, REOPEN_LAST_CHAT_AFTER_RESTART
+-- CONFIG["SETTINGS"]["DataChat.ReturnBehavior"] = "START_NEW_CHAT"
+--
 -- Allow users to change any configured chat default locally.
 -- Allowed values are: true, false
 -- CONFIG["SETTINGS"]["DataChat.PreselectOptions.AllowUserOverride"] = true
@@ -705,6 +714,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataChat.PreselectedDataSourceIds.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChat.SendToChatDataSourceBehavior.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChat.ReadChangedAttachmentsAgain.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataChat.ReturnBehavior.AllowUserOverride"] = true
 
 -- Configure defaults for the Slide Assistant.
 -- Preselection must be enabled for the template, the picture library, and the other defaults

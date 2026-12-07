@@ -66,7 +66,7 @@ public partial class ChatComponent : MSGComponentBase
 
     [Parameter]
     public ChatComposerState ComposerState { get; set; } = new();
-    
+
     [Inject]
     private ILogger<ChatComponent> Logger { get; set; } = null!;
 
@@ -99,6 +99,9 @@ public partial class ChatComponent : MSGComponentBase
 
     [Inject]
     private AssistantLaunchService AssistantLaunchService { get; init; } = null!;
+
+    [Inject]
+    private LastOpenChatService LastOpenChatService { get; init; } = null!;
 
     private const Placement TOOLBAR_TOOLTIP_PLACEMENT = Placement.Top;
     private static readonly Dictionary<string, object?> USER_INPUT_ATTRIBUTES = new();
@@ -219,6 +222,16 @@ public partial class ChatComponent : MSGComponentBase
     private IDisposable? locationChangingRegistration;
 
     /// <summary>
+    /// The new chat which was stored last with the message the user started in it, see PreserveNewChatDraftAsync.
+    /// </summary>
+    /// <remarks>
+    /// Leaving the chat page stores such a chat without making it the open one of this component, see
+    /// OnLocationChangingAsync, which clears this field first. The chat is what the user left, so it is
+    /// the one returning to the page may show again.
+    /// </remarks>
+    private ChatThread? chatPreservedOnLeaving;
+
+    /// <summary>
     /// How long to leave the token count alone after it ran.
     /// </summary>
     private TimeSpan TokenCountQuietTime() => this.IsCurrentChatStreaming ? TOKEN_COUNT_STREAMING_QUIET_TIME : TOKEN_COUNT_QUIET_TIME;
@@ -336,6 +349,11 @@ public partial class ChatComponent : MSGComponentBase
 
     protected override async Task OnInitializedAsync()
     {
+        //
+        // Taken before anything is awaited, see LastOpenChatService.Take. A chat which the page still
+        // holds, e.g., after the workspace sidebar was shown or hidden, stays as it is:
+        //
+        var lastOpenChat = this.ChatThread is null ? this.LastOpenChatService.Take() : null;
         this.MediaTranscriptionService.StateChanged += this.OnMediaImportStateChanged;
 
         // Created before anything is awaited, because the first render may happen there already:
@@ -517,6 +535,17 @@ public partial class ChatComponent : MSGComponentBase
         }
 
         //
+        // Otherwise, the user returned to the chat page without asking for a particular chat. Whatever
+        // was sent here takes precedence, also a text for the field of the next message, which belongs
+        // into a new chat as before:
+        //
+        else if (lastOpenChat is not null
+                 && deferredRequest is null
+                 && deferredInput is null
+                 && this.SettingsManager.ConfigurationData.Chat.ReturnBehavior.ReopensLastChat)
+            await this.RestoreLastOpenChatAsync(lastOpenChat);
+
+        //
         // When for whatever reason we have a chat thread, we have to
         // ensure that the corresponding workspace id is set and the
         // workspace name is loaded:
@@ -529,6 +558,115 @@ public partial class ChatComponent : MSGComponentBase
         await this.SyncForegroundChatAsync();
         await this.ConsumeMediaOutcomeAsync();
         await base.OnInitializedAsync();
+    }
+
+    /// <summary>
+    /// Shows the chat which was open when the user left the chat page.
+    /// </summary>
+    /// <remarks>
+    /// Which way it comes back is decided by LastOpenChat.ChooseRestore. Reading it from the disk again
+    /// happens after the first render, like any other deferred loading. Either way, the chat opens like
+    /// one of the workspace tree, see LoadedChatChanged. A new chat which was open stays new.
+    /// </remarks>
+    /// <param name="lastOpenChat">The chat which was open when the user left the chat page.</param>
+    private async Task RestoreLastOpenChatAsync(LastOpenChat lastOpenChat)
+    {
+        var thread = lastOpenChat.Thread;
+        var location = lastOpenChat.Location;
+        switch (lastOpenChat.ChooseRestore(location is { } existing && WorkspaceBehaviour.IsChatExisting(existing)))
+        {
+            case LastOpenChatRestore.CONTINUE_NEW_CHAT:
+                await this.ContinueNewChatAsync(lastOpenChat);
+                break;
+
+            case LastOpenChatRestore.LOAD_FROM_DISK when location is { } stored:
+                this.loadChat = stored;
+                this.mustLoadChat = true;
+                this.Logger.LogInformation($"The last open chat '{stored.ChatId}' will be loaded again.");
+                break;
+
+            case LastOpenChatRestore.START_NEW_CHAT:
+                this.Logger.LogInformation($"The last open chat '{location?.ChatId}' was deleted meanwhile; starting a new chat instead.");
+                break;
+
+            case LastOpenChatRestore.TAKE_FROM_MEMORY when thread is not null:
+                await this.TakeLastOpenChatFromMemoryAsync(lastOpenChat, thread);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Shows the chat which was open when the user left the chat page as it was kept in memory.
+    /// </summary>
+    /// <param name="lastOpenChat">The chat which was open when the user left the chat page.</param>
+    /// <param name="thread">Its thread.</param>
+    private async Task TakeLastOpenChatFromMemoryAsync(LastOpenChat lastOpenChat, ChatThread thread)
+    {
+        this.ChatThread = thread;
+        await this.LoadedChatChanged();
+        this.hasUnsavedChanges = lastOpenChat.HasUnsavedChanges;
+
+        //
+        // A new chat in a workspace which never reached the disk is still one, see unstoredChat, so
+        // that leaving it again stores it with the message the user starts in it:
+        //
+        if (!lastOpenChat.WasStored && this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
+            this.unstoredChat = this.ChatThread;
+
+        this.Logger.LogInformation($"The last open chat '{thread.ChatId}' with {this.ChatThread.Blocks.Count} messages was restored from memory.");
+    }
+
+    /// <summary>
+    /// Shows the new chat without a thread again which was open when the user left the chat page.
+    /// </summary>
+    /// <remarks>
+    /// The chat template the user chose comes back with everything it selects, as if the user chose it
+    /// again, see ChatTemplateWasChanged. A chat template deleted meanwhile leaves the one preselected
+    /// for new chats. The message the user started comes back on top of it.
+    /// </remarks>
+    /// <param name="lastOpenChat">The new chat as it was left.</param>
+    private async Task ContinueNewChatAsync(LastOpenChat lastOpenChat)
+    {
+        if (lastOpenChat.ChosenChatTemplateId is { } chatTemplateId)
+        {
+            var chatTemplate = this.SettingsManager.GetChatTemplateById(chatTemplateId);
+            if (string.Equals(chatTemplate.Id, chatTemplateId, StringComparison.OrdinalIgnoreCase) && chatTemplate.Id != this.currentChatTemplate.Id)
+            {
+                await this.ChatTemplateWasChanged(chatTemplate);
+
+                // Without a text of its own, the chosen chat template would keep that of the preselected one:
+                this.ComposerState.ApplyTemplate(this.currentChatTemplate);
+            }
+        }
+
+        if (lastOpenChat.StartedMessage is { } startedMessage)
+            this.ComposerState.RestoreFromDraft(startedMessage);
+
+        this.Logger.LogInformation("The new chat which was open last was continued.");
+    }
+
+    /// <summary>
+    /// Remembers the chat which is open while this component goes away, see LastOpenChatService.
+    /// </summary>
+    private void RememberLastOpenChat()
+    {
+        var chat = this.ChatThread ?? this.chatPreservedOnLeaving;
+        if (chat is null)
+        {
+            //
+            // A new chat without a thread lives in the composer, which the page takes along when it
+            // goes. A copy of the message keeps it. The composer itself stays as it is, since the
+            // next component of the page goes on with it, e.g., after the workspace sidebar was shown
+            // or hidden:
+            //
+            var preselectedChatTemplate = this.SettingsManager.GetPreselectedChatTemplate(Tools.Components.CHAT);
+            var chosenChatTemplateId = this.currentChatTemplate.Id == preselectedChatTemplate.Id ? null : this.currentChatTemplate.Id;
+            this.LastOpenChatService.Remember(LastOpenChat.OfNewChat(chosenChatTemplateId, this.ComposerState.CopyUserDraft()));
+            return;
+        }
+
+        var wasStored = WorkspaceBehaviour.IsChatExisting(new LoadChat(chat.WorkspaceId, chat.ChatId));
+        this.LastOpenChatService.Remember(new(chat, wasStored, this.hasUnsavedChanges));
     }
 
     /// <summary>Refreshes send and attachment controls when the media import lane changes.</summary>
@@ -588,13 +726,14 @@ public partial class ChatComponent : MSGComponentBase
             
             if(this.ChatThread is not null)
             {
-                this.MarkCurrentChatAsLoadedParameter();
-                await this.ChatThreadChanged.InvokeAsync(this.ChatThread);
+                //
+                // Opened like a chat of the workspace tree: an answer which is still being written
+                // shows up, and the message the user started in the chat comes back into the
+                // composer, together with its attachments. That message replaces what the chat
+                // template preselected for new chats put there, also for the bias of the day:
+                //
+                await this.LoadedChatChanged();
                 this.Logger.LogInformation($"The chat '{this.ChatThread!.ChatId}' with title '{this.ChatThread.Name}' ({this.ChatThread.Blocks.Count} messages) was loaded successfully.");
-
-                this.ApplyToolSelectionOfLoadedChat();
-                await this.SyncWorkspaceHeaderWithChatThreadAsync();
-                await this.SelectProviderWhenLoadingChat();
             }
             else
                 this.Logger.LogWarning($"The chat '{this.loadChat.ChatId}' could not be loaded.");
@@ -634,6 +773,9 @@ public partial class ChatComponent : MSGComponentBase
             this.announcedAnswerBeingWritten = isAnswerBeingWritten;
             await this.IsAnswerBeingWrittenChanged.InvokeAsync(isAnswerBeingWritten);
         }
+
+        // After a restart, the chat page may show the chat again which is open now:
+        this.LastOpenChatService.NoteOpenChat(this.ChatThread);
 
         //
         // Everything which can move the token count also renders this component: the selections in
@@ -1516,6 +1658,7 @@ public partial class ChatComponent : MSGComponentBase
         try
         {
             await this.StoreAndListChatAsync(chat);
+            this.chatPreservedOnLeaving = chat;
         }
         catch (Exception e)
         {
@@ -1556,6 +1699,8 @@ public partial class ChatComponent : MSGComponentBase
         if (string.Equals(this.NavigationManager.ToAbsoluteUri(context.TargetLocation).AbsolutePath, Routes.CHAT, StringComparison.OrdinalIgnoreCase))
             return;
 
+        // Only the chat stored now is the one being left, see RememberLastOpenChat:
+        this.chatPreservedOnLeaving = null;
         await this.PreserveNewChatDraftAsync(this.ChatThread is null);
     }
 
@@ -2601,8 +2746,12 @@ public partial class ChatComponent : MSGComponentBase
         await this.SelectProviderWhenLoadingChat();
         if (this.SettingsManager.ConfigurationData.Chat.ShowLatestMessageAfterLoading)
         {
+            //
+            // The first render of this component needs more renders before the chat is laid out, see
+            // OnInitializedAsync. A chat opened meanwhile, e.g., the last open one, keeps that wait:
+            //
             this.mustScrollToBottomAfterRender = true;
-            this.scrollRenderCountdown = 2;
+            this.scrollRenderCountdown = Math.Max(this.scrollRenderCountdown, (byte)2);
         }
         
         this.StateHasChanged();
@@ -3180,6 +3329,7 @@ public partial class ChatComponent : MSGComponentBase
             this.hasUnsavedChanges = false;
         }
 
+        this.RememberLastOpenChat();
         await this.AIJobService.SetForegroundAsync(AIJobKind.CHAT_GENERATION, this.foregroundChatId, false);
     }
 
