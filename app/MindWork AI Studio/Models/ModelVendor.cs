@@ -50,4 +50,5 @@ public enum ModelVendor
     SHANGHAI_AI_LAB,
     SWISS_AI,
     NOMIC_AI,
+    ALEPH_ALPHA,
 }

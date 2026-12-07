@@ -48,7 +48,7 @@ MindWork AI Studio is a free desktop app for macOS, Windows, and Linux. It provi
   - [DeepSeek](https://www.deepseek.com/en)
   - [Alibaba Cloud](https://www.alibabacloud.com) (Qwen)
   - [OpenRouter](https://openrouter.ai/)
-  - [Hetzner](https://experiments.hetzner.com) (experimental inference API running open-source models in the EU)
+  - [Hetzner](https://www.hetzner.com/ai/inference-api/) (inference API running open-weight models in the EU)
   - [IONOS](https://cloud.ionos.com/managed/ai-model-hub) (AI Model Hub running open-source models in Germany)
   - [LiteLLM](https://www.litellm.ai/) (an AI gateway you run yourself, in front of models from many providers)
   - [Requesty](https://www.requesty.ai/) (a hosted AI gateway from the UK, in front of models from many providers)

@@ -150,6 +150,45 @@ public sealed class ChatCompletionToolCallAccumulatorTests
     }
 
     [Test]
+    public void ReasoningUnderTheShorterNameTravelsSeparatelyAsWell()
+    {
+        //
+        // Hetzner and OpenRouter, among others, send the reasoning as "reasoning". It is the same
+        // reasoning, so it goes back the same way, as "reasoning_content".
+        //
+        var message = Read(
+            """{"choices":[{"index":0,"delta":{"reasoning":"Thinking about it."}}]}""",
+            """{"choices":[{"index":0,"delta":{"content":"The answer."}}]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(message!.ReasoningContent, Is.EqualTo("Thinking about it."));
+            Assert.That(message.Content, Is.EqualTo("The answer."));
+        }
+    }
+
+    [Test]
+    public void ReasoningSentUnderBothNamesIsKeptOnce()
+    {
+        var message = Read("""{"choices":[{"index":0,"delta":{"reasoning_content":"Thinking about it.","reasoning":"Thinking about it."}}]}""");
+
+        Assert.That(message!.ReasoningContent, Is.EqualTo("Thinking about it."), "A server which fills both fields says the same thing twice, not two things.");
+    }
+
+    [Test]
+    public void ReasoningWhichIsNoTextBreaksNothing()
+    {
+        var accumulator = new ChatCompletionToolCallAccumulator();
+        var part = accumulator.Process(Event("""{"choices":[{"index":0,"delta":{"reasoning":{"summary":"Thinking about it."},"content":"The answer."}}]}"""));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(part.IsReasoning, Is.False, "Only text counts as reasoning.");
+            Assert.That(part.HasContent, Is.True, "And the answer on the same line still arrives.");
+        }
+    }
+
+    [Test]
     public void AToolWhichTakesNothingGetsAnEmptyObject()
     {
         //

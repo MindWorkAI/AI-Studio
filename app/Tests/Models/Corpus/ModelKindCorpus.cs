@@ -44,6 +44,9 @@ public static class ModelKindCorpus
         new(ALIBABA_CLOUD, "text-embedding-v3", EMBEDDING),
         new(ALIBABA_CLOUD, "text-embedding-v4", EMBEDDING),
 
+        // Hetzner names its models as the hub does, so "bge" has to be found behind the organization:
+        new(HETZNER, "BAAI/bge-m3", EMBEDDING),
+
         //
         // What a local Ollama installation serves, taken off its models endpoint rather than
         // written from memory. The last two are the ones worth having: neither name carries the

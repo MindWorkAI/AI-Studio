@@ -56,6 +56,34 @@ public sealed class ReasoningSignalTests
     }
 
     [Test]
+    public void ReasoningOfAChatCompletionSaysThatTheModelReasons()
+    {
+        //
+        // Hetzner and OpenRouter, among others, name the field "reasoning" rather than
+        // "reasoning_content". The user waits just the same, so they learn why just the same.
+        //
+        var chunk = ReadChatCompletion("""{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"zai-org/GLM-5.3","choices":[{"index":0,"delta":{"reasoning":"Thinking about it."}}]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chunk.IsReasoning, Is.True);
+            Assert.That(chunk.Content, Is.Empty, "The reasoning itself does not show.");
+        }
+    }
+
+    [Test]
+    public void ReasoningWhichIsNoTextIsNoReasoning()
+    {
+        var chunk = ReadChatCompletion("""{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"some-model","choices":[{"index":0,"delta":{"reasoning":{"summary":"Thinking about it."},"content":"The answer."}}]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chunk.IsReasoning, Is.False, "Only text counts as reasoning.");
+            Assert.That(chunk.Content, Is.EqualTo("The answer."), "And the line can still be read.");
+        }
+    }
+
+    [Test]
     public void ContentOfAChatCompletionIsNoReasoning()
     {
         var chunk = ReadChatCompletion("""{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"deepseek-reasoner","choices":[{"index":0,"delta":{"content":"The answer."}}]}""");
