@@ -100,7 +100,6 @@
                     @bind-Provider="@this.providerSettings"
                     IsAnswerBeingWrittenChanged="@(isBeingWritten => this.isAnswerBeingWritten = isBeingWritten)"
                     ComposerState="@this.composerState"
-                    MayRestoreLastOpenChat="@this.mayRestoreLastOpenChat"
                     Workspaces="@this.workspaces"
                     WorkspaceName="name => this.UpdateWorkspaceName(name)"/>
             </EndContent>
@@ -130,7 +129,6 @@
                 @bind-Provider="@this.providerSettings"
                 IsAnswerBeingWrittenChanged="@(isBeingWritten => this.isAnswerBeingWritten = isBeingWritten)"
                 ComposerState="@this.composerState"
-                MayRestoreLastOpenChat="@this.mayRestoreLastOpenChat"
                 Workspaces="@this.workspaces"
                 WorkspaceName="name => this.UpdateWorkspaceName(name)"/>
         </MudStack>
@@ -144,7 +142,6 @@
             @bind-Provider="@this.providerSettings"
             IsAnswerBeingWrittenChanged="@(isBeingWritten => this.isAnswerBeingWritten = isBeingWritten)"
             ComposerState="@this.composerState"
-            MayRestoreLastOpenChat="@this.mayRestoreLastOpenChat"
             Workspaces="@this.workspaces"
             WorkspaceName="name => this.UpdateWorkspaceName(name)"/>
     }

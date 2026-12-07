@@ -25,11 +25,22 @@ public sealed class LastOpenChatService
     }
 
     /// <summary>
-    /// The chat which was open when the chat page was left last, or <c>null</c> when the page was never left.
+    /// Hands over the chat which was open when the chat page was left last, and forgets it.
     /// </summary>
-    public LastOpenChat? Recall()
+    /// <remarks>
+    /// Only the first chat component of a page gets it this way. The page creates its chat component
+    /// anew, e.g., whenever the workspace sidebar is shown or hidden, and keeps its chat for the next
+    /// one. That one finds nothing here: it starts while the page renders, before the component it
+    /// replaces goes away and remembers its chat, which happens only after the render.
+    /// </remarks>
+    /// <returns>The chat which was open, or <c>null</c> when it was handed over already or the page was never left.</returns>
+    public LastOpenChat? Take()
     {
         lock (this.syncRoot)
-            return this.lastOpenChat;
+        {
+            var chat = this.lastOpenChat;
+            this.lastOpenChat = null;
+            return chat;
+        }
     }
 }

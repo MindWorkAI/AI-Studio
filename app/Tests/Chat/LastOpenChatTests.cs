@@ -1,0 +1,60 @@
+using AIStudio.Chat;
+
+namespace AIStudio.Tests.Chat;
+
+/// <summary>
+/// Checks how the chat page shows the chat again which was open when the user left it.
+/// </summary>
+[TestFixture]
+public sealed class LastOpenChatTests
+{
+    private static ChatThread NewThread() => new() { ChatId = Guid.NewGuid(), WorkspaceId = Guid.NewGuid() };
+
+    [Test]
+    public void ANewChatWithoutAThreadStartsANewChat()
+    {
+        var lastOpenChat = new LastOpenChat(null, WasStored: false, HasUnsavedChanges: false);
+        Assert.That(lastOpenChat.ChooseRestore(isStoredNow: false), Is.EqualTo(LastOpenChatRestore.START_NEW_CHAT));
+    }
+
+    [Test]
+    public void ASavedChatWithoutChangesIsReadFromTheDiskAgain()
+    {
+        var lastOpenChat = new LastOpenChat(NewThread(), WasStored: true, HasUnsavedChanges: false);
+        Assert.That(lastOpenChat.ChooseRestore(isStoredNow: true), Is.EqualTo(LastOpenChatRestore.LOAD_FROM_DISK));
+    }
+
+    [Test]
+    public void ASavedChatWithUnsavedChangesComesBackFromMemory()
+    {
+        var lastOpenChat = new LastOpenChat(NewThread(), WasStored: true, HasUnsavedChanges: true);
+        Assert.That(lastOpenChat.ChooseRestore(isStoredNow: true), Is.EqualTo(LastOpenChatRestore.TAKE_FROM_MEMORY));
+    }
+
+    [Test]
+    public void ASavedChatWhichIsGoneNowStartsANewChat()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(new LastOpenChat(NewThread(), WasStored: true, HasUnsavedChanges: false).ChooseRestore(isStoredNow: false), Is.EqualTo(LastOpenChatRestore.START_NEW_CHAT));
+            Assert.That(new LastOpenChat(NewThread(), WasStored: true, HasUnsavedChanges: true).ChooseRestore(isStoredNow: false), Is.EqualTo(LastOpenChatRestore.START_NEW_CHAT));
+        }
+    }
+
+    [Test]
+    public void AChatWhichWasNeverSavedComesBackFromMemory()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(new LastOpenChat(NewThread(), WasStored: false, HasUnsavedChanges: false).ChooseRestore(isStoredNow: false), Is.EqualTo(LastOpenChatRestore.TAKE_FROM_MEMORY));
+            Assert.That(new LastOpenChat(NewThread(), WasStored: false, HasUnsavedChanges: true).ChooseRestore(isStoredNow: false), Is.EqualTo(LastOpenChatRestore.TAKE_FROM_MEMORY));
+        }
+    }
+
+    [Test]
+    public void AChatSavedOnlyAfterLeavingIsReadFromTheDisk()
+    {
+        var lastOpenChat = new LastOpenChat(NewThread(), WasStored: false, HasUnsavedChanges: false);
+        Assert.That(lastOpenChat.ChooseRestore(isStoredNow: true), Is.EqualTo(LastOpenChatRestore.LOAD_FROM_DISK));
+    }
+}
