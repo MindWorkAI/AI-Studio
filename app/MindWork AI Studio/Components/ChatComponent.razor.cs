@@ -565,7 +565,8 @@ public partial class ChatComponent : MSGComponentBase
     /// </summary>
     /// <remarks>
     /// Which way it comes back is decided by LastOpenChat.ChooseRestore. Reading it from the disk again
-    /// happens after the first render, like any other deferred loading. A new chat which was open stays new.
+    /// happens after the first render, like any other deferred loading. Either way, the chat opens like
+    /// one of the workspace tree, see LoadedChatChanged. A new chat which was open stays new.
     /// </remarks>
     /// <param name="lastOpenChat">The chat which was open when the user left the chat page.</param>
     private async Task RestoreLastOpenChatAsync(LastOpenChat lastOpenChat)
@@ -590,13 +591,18 @@ public partial class ChatComponent : MSGComponentBase
                 break;
         }
 
-        this.ChatThread = this.AIJobService.TryGetLiveChatThread(thread.ChatId) ?? thread;
-        this.ComposerState.RestoreFromDraft(this.ChatThread.Draft);
-        this.ApplyToolSelectionOfLoadedChat();
-        this.MarkCurrentChatAsLoadedParameter();
+        this.ChatThread = thread;
+        await this.LoadedChatChanged();
         this.hasUnsavedChanges = lastOpenChat.HasUnsavedChanges;
+
+        //
+        // A new chat in a workspace which never reached the disk is still one, see unstoredChat, so
+        // that leaving it again stores it with the message the user starts in it:
+        //
+        if (!lastOpenChat.WasStored && this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
+            this.unstoredChat = this.ChatThread;
+
         this.Logger.LogInformation($"The last open chat '{thread.ChatId}' with {this.ChatThread.Blocks.Count} messages was restored from memory.");
-        await this.ChatThreadChanged.InvokeAsync(this.ChatThread);
     }
 
     /// <summary>
@@ -666,13 +672,14 @@ public partial class ChatComponent : MSGComponentBase
             
             if(this.ChatThread is not null)
             {
-                this.MarkCurrentChatAsLoadedParameter();
-                await this.ChatThreadChanged.InvokeAsync(this.ChatThread);
+                //
+                // Opened like a chat of the workspace tree: an answer which is still being written
+                // shows up, and the message the user started in the chat comes back into the
+                // composer, together with its attachments. That message replaces what the chat
+                // template preselected for new chats put there, also for the bias of the day:
+                //
+                await this.LoadedChatChanged();
                 this.Logger.LogInformation($"The chat '{this.ChatThread!.ChatId}' with title '{this.ChatThread.Name}' ({this.ChatThread.Blocks.Count} messages) was loaded successfully.");
-
-                this.ApplyToolSelectionOfLoadedChat();
-                await this.SyncWorkspaceHeaderWithChatThreadAsync();
-                await this.SelectProviderWhenLoadingChat();
             }
             else
                 this.Logger.LogWarning($"The chat '{this.loadChat.ChatId}' could not be loaded.");
@@ -2682,8 +2689,12 @@ public partial class ChatComponent : MSGComponentBase
         await this.SelectProviderWhenLoadingChat();
         if (this.SettingsManager.ConfigurationData.Chat.ShowLatestMessageAfterLoading)
         {
+            //
+            // The first render of this component needs more renders before the chat is laid out, see
+            // OnInitializedAsync. A chat opened meanwhile, e.g., the last open one, keeps that wait:
+            //
             this.mustScrollToBottomAfterRender = true;
-            this.scrollRenderCountdown = 2;
+            this.scrollRenderCountdown = Math.Max(this.scrollRenderCountdown, (byte)2);
         }
         
         this.StateHasChanged();
