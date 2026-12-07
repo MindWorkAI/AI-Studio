@@ -328,7 +328,7 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
     /// closes it or nothing waits anymore: the user answered, came back to the chat, or the answer
     /// ended. One per chat, see ToolApprovalNotifications.
     /// </remarks>
-    private Task NotifyWaitingForToolApprovalAsync(AIJobState job) => ToolApprovalNotifications.ShowAsync(messageBus, ToolApprovalNotifications.ForChat(job.Snapshot.SubjectId), TA("The chat '{0}' waits for you to confirm a tool call."), job.Snapshot.Title);
+    private Task NotifyWaitingForToolApprovalAsync(AIJobState job) => ToolApprovalNotifications.ShowAsync(messageBus, ToolApprovalNotifications.ForChat(job.Snapshot.SubjectId), TA("The chat '{0}' is waiting for you to confirm a tool call."), job.Snapshot.Title);
 
     private async Task RunChatGenerationAsync(AIJobState state)
     {

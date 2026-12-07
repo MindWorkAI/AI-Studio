@@ -157,7 +157,7 @@ public sealed class AssistantSessionService(MessageBus messageBus)
     /// user closes it or nothing waits anymore: the user answered, came back to the assistant, or
     /// the run ended. One per assistant, see ToolApprovalNotifications.
     /// </remarks>
-    private Task NotifyWaitingForToolApprovalAsync(AssistantSessionKey key, string title) => ToolApprovalNotifications.ShowAsync(messageBus, ToolApprovalNotifications.ForAssistant(key), TA("The assistant '{0}' waits for you to confirm a tool call."), title);
+    private Task NotifyWaitingForToolApprovalAsync(AssistantSessionKey key, string title) => ToolApprovalNotifications.ShowAsync(messageBus, ToolApprovalNotifications.ForAssistant(key), TA("The assistant '{0}' is waiting for you to confirm a tool call."), title);
 
     /// <summary>
     /// Says that the answer of an assistant waits for the user to confirm a tool call, or no longer does.

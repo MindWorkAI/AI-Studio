@@ -115,7 +115,7 @@ public static class ConfigurationSelectDataFactory
     {
         yield return new(TB("Ask only for critical tool calls, such as a web search"), ToolApprovalMode.ASK_FOR_CRITICAL_TOOLS);
         yield return new(TB("Ask before every tool call"), ToolApprovalMode.ASK_FOR_EVERY_TOOL);
-        yield return new(TB("Never ask, allow all tool calls which data protection permits"), ToolApprovalMode.NEVER_ASK);
+        yield return new(TB("Never ask: allow every tool call which data protection permits"), ToolApprovalMode.NEVER_ASK);
     }
 
     public static IEnumerable<ConfigurationSelectData<UpdateInstallation>> GetUpdateBehaviourData()

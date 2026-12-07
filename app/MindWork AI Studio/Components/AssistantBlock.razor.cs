@@ -172,7 +172,7 @@ public partial class AssistantBlock<TSettings> : MSGComponentBase, IAssistantCat
         get
         {
             if (this.AssistantSessionSnapshot is { IsWaitingForToolApproval: true })
-                return new(AppIcons.TOOL_CALL_AWAITS_CONFIRMATION, Color.Warning, this.TA("The assistant waits for you to confirm a tool call."));
+                return new(AppIcons.TOOL_CALL_AWAITS_CONFIRMATION, Color.Warning, this.TA("The assistant is waiting for you to confirm a tool call."));
 
             return this.HasRunningWebContentImport ? this.RunningIndicator : this.AssistantSessionIndicatorByStatus;
         }

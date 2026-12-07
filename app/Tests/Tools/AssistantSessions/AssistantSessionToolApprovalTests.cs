@@ -75,7 +75,7 @@ public sealed class AssistantSessionToolApprovalTests
 
         await service.SetWaitingForToolApprovalAsync(thread.ChatId, true);
 
-        Assert.That(this.Notifications().Count(message => message.Contains("waits for you to confirm a tool call", StringComparison.Ordinal)), Is.EqualTo(1), "The user works elsewhere and would never learn that the assistant waits.");
+        Assert.That(this.Notifications().Count(message => message.Contains("is waiting for you to confirm a tool call", StringComparison.Ordinal)), Is.EqualTo(1), "The user works elsewhere and would never learn that the assistant waits.");
     }
 
     [Test]
@@ -86,7 +86,7 @@ public sealed class AssistantSessionToolApprovalTests
 
         await service.SetWaitingForToolApprovalAsync(thread.ChatId, true);
 
-        var message = this.notifications.Messages.Single(message => message.Contains("waits for you to confirm a tool call", StringComparison.Ordinal));
+        var message = this.notifications.Messages.Single(message => message.Contains("is waiting for you to confirm a tool call", StringComparison.Ordinal));
         using (Assert.EnterMultipleScope())
         {
             Assert.That(this.notifications.StayedUntilClosed.Single(), Is.True, "The assistant waits until the user answers, so the notification must not disappear before.");
