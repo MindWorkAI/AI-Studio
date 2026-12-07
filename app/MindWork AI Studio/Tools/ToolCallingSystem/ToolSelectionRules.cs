@@ -37,22 +37,52 @@ public static class ToolSelectionRules
     /// The tools whose usage policy goes into the system prompt.
     /// </summary>
     /// <remarks>
-    /// A tool without instructions is offered all the same, but adds nothing to the system prompt.
-    /// BuildToolPolicyPrompt writes the policy of exactly these tools, and the system prompt names
-    /// them as the source of that part, so the two cannot disagree about which tools take part.
+    /// A tool without instructions is offered all the same, but adds nothing to the system prompt,
+    /// unless its collection has instructions, see ToolCollectionPrompt. BuildToolPolicyPrompt writes
+    /// the policy of exactly these tools, and the system prompt names them as the source of that
+    /// part, so the two cannot disagree about which tools take part.
     /// </remarks>
     /// <param name="definitions">The tools a request offers.</param>
-    /// <returns>The tools with instructions, in the order given.</returns>
+    /// <returns>The tools with instructions of their own or of their collection, in the order given.</returns>
     public static IReadOnlyList<ToolDefinition> GetInstructedTools(IEnumerable<ToolDefinition> definitions) => definitions
-        .Where(x => !string.IsNullOrWhiteSpace(x.SystemPromptInstructions))
+        .Where(x => !string.IsNullOrWhiteSpace(x.SystemPromptInstructions) || GetCollectionPrompt(x) is not null)
         .ToList();
 
+    /// <summary>
+    /// Writes the usage policy of the tools a request offers, for the system prompt.
+    /// </summary>
+    /// <remarks>
+    /// Each tool gets a section of its own. A collection with instructions gets one more, once, where
+    /// its first tool would stand, and the sections of its tools follow it in the order of the
+    /// collection. The text depends on nothing but the definitions and their order, so the same tools
+    /// write the same text, and the prompt cache of a provider keeps working.
+    /// </remarks>
+    /// <param name="definitions">The tools a request offers.</param>
+    /// <returns>The policy, or an empty string when no tool has instructions.</returns>
     public static string BuildToolPolicyPrompt(IEnumerable<ToolDefinition> definitions)
     {
-        var policySections = GetInstructedTools(definitions)
-            .Select(x => $"## Tool `{x.Function.Name}`\n{x.SystemPromptInstructions.Trim()}")
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
+        var instructedTools = GetInstructedTools(definitions);
+        var allSections = new List<string>(instructedTools.Count);
+        var writtenCollectionIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var tool in instructedTools)
+        {
+            if (GetCollectionPrompt(tool) is not { } collectionPrompt)
+            {
+                allSections.Add(GetPolicySection(tool));
+                continue;
+            }
+
+            if (!writtenCollectionIds.Add(collectionPrompt.CollectionId))
+                continue;
+
+            allSections.Add($"## Tool collection `{collectionPrompt.CollectionId}`\n{collectionPrompt.Instructions.Trim()}");
+            allSections.AddRange(instructedTools
+                .Where(member => GetCollectionPrompt(member)?.CollectionId == collectionPrompt.CollectionId && !string.IsNullOrWhiteSpace(member.SystemPromptInstructions))
+                .OrderBy(member => GetPositionInCollection(collectionPrompt, member))
+                .Select(GetPolicySection));
+        }
+
+        var policySections = allSections.Distinct(StringComparer.Ordinal).ToList();
         if (policySections.Count == 0)
             return string.Empty;
 
@@ -64,6 +94,22 @@ public static class ToolSelectionRules
                             """;
 
         return toolPolicyPrompt;
+    }
+
+    private static string GetPolicySection(ToolDefinition tool) => $"## Tool `{tool.Function.Name}`\n{tool.SystemPromptInstructions.Trim()}";
+
+    /// <summary>
+    /// The instructions of the tool's collection, or null when it has none worth a section.
+    /// </summary>
+    private static ToolCollectionPrompt? GetCollectionPrompt(ToolDefinition tool) => tool.CollectionPrompt is { } collectionPrompt && !string.IsNullOrWhiteSpace(collectionPrompt.Instructions) ? collectionPrompt : null;
+
+    /// <summary>
+    /// Where the tool stands in its collection; a tool the collection does not list comes last.
+    /// </summary>
+    private static int GetPositionInCollection(ToolCollectionPrompt collectionPrompt, ToolDefinition tool)
+    {
+        var position = collectionPrompt.ToolIds.ToList().IndexOf(tool.Id);
+        return position < 0 ? int.MaxValue : position;
     }
 
     public static bool IsProviderConfidenceAllowed(ConfidenceLevel providerConfidence, ConfidenceLevel minimumToolConfidence) =>

@@ -42,6 +42,16 @@ public sealed record ToolDefinition
     public string SystemPromptInstructions { get; init; } = string.Empty;
 
     /// <summary>
+    /// The instructions of the tool's collection, or null when the tool belongs to no collection with instructions.
+    /// </summary>
+    /// <remarks>
+    /// Only the registry sets this, see ToolCollectionPrompt. It travels with the definition because
+    /// the system prompt is written from the definitions a request offers, and the token count from
+    /// the registered ones, and neither of them knows the registry.
+    /// </remarks>
+    public ToolCollectionPrompt? CollectionPrompt { get; init; }
+
+    /// <summary>
     /// The lowest provider confidence this tool may be used with, unless an administrator or the
     /// user says otherwise.
     /// </summary>

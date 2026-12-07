@@ -194,7 +194,12 @@ public sealed class ToolRegistry
                     continue;
                 }
 
-                if (!pending.DefinitionsById.TryAdd(definition.Id, definition))
+                //
+                // Which collection a tool belongs to is the registry's to say, see RegisterCollection,
+                // so whatever a source wrote there is dropped:
+                //
+                var registeredDefinition = definition.CollectionPrompt is null ? definition : definition with { CollectionPrompt = null };
+                if (!pending.DefinitionsById.TryAdd(definition.Id, registeredDefinition))
                 {
                     this.logger.LogWarning("Skipping duplicate tool definition ID '{ToolId}' from source '{SourceName}'.", definition.Id, sourceName);
                     continue;
@@ -242,7 +247,9 @@ public sealed class ToolRegistry
     /// context of a chat stays out, because nobody selects it, see ToolActivation.CONTEXT.<br/><br/>
     /// A tool the collection names but which is not registered is left out with a warning, so the
     /// others still work as one. So is a tool of another source, see ToolSourceContribution. A
-    /// collection left without any tool is skipped.
+    /// collection left without any tool is skipped.<br/><br/>
+    /// A collection with instructions for the system prompt hands them to each of its tools, see
+    /// ToolCollectionPrompt.
     /// </remarks>
     /// <param name="pending">The tools and collections registered so far.</param>
     /// <param name="registration">The source of the collection, with the tools registered for it.</param>
@@ -290,8 +297,18 @@ public sealed class ToolRegistry
         }
 
         pending.CollectionsById[definition.Id] = new(definition with { ToolIds = toolIds }, collection);
+
+        //
+        // The instructions of the collection travel with each of its tools: the system prompt is
+        // written from the definitions a request offers, and the token count from the registered ones.
+        //
+        var collectionPrompt = string.IsNullOrWhiteSpace(definition.SystemPromptInstructions) ? null : new ToolCollectionPrompt(definition.Id, definition.SystemPromptInstructions, toolIds);
         foreach (var toolId in toolIds)
+        {
             pending.CollectionIdsByToolId[toolId] = definition.Id;
+            if (collectionPrompt is not null)
+                pending.DefinitionsById[toolId] = pending.DefinitionsById[toolId] with { CollectionPrompt = collectionPrompt };
+        }
     }
 
     /// <summary>

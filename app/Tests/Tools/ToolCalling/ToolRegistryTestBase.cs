@@ -168,11 +168,17 @@ public abstract class ToolRegistryTestBase
     /// <param name="toolIds">The IDs of its tools.</param>
     protected sealed class TestCollection(string id, ConfidenceLevel minimumConfidence, params string[] toolIds) : IToolCollection
     {
+        /// <summary>
+        /// What the collection adds to the system prompt; when left out, nothing.
+        /// </summary>
+        public string SystemPromptInstructions { get; init; } = string.Empty;
+
         public ToolCollectionDefinition GetDefinition() => new()
         {
             Id = id,
             ToolIds = toolIds,
             MinimumProviderConfidence = minimumConfidence,
+            SystemPromptInstructions = this.SystemPromptInstructions,
         };
 
         public string Icon => string.Empty;
