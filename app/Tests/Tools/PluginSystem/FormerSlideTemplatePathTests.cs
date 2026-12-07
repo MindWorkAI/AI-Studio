@@ -146,7 +146,7 @@ public sealed class FormerSlideTemplatePathTests
     }
 
     /// <summary>
-    /// An organization sets both settings while its devices run v26.11.1 and v26.11.2 alike.
+    /// An organization sets both settings while its devices run v26.11.1 and v26.12.1 alike.
     /// </summary>
     [Test]
     public async Task TheCurrentSettingWinsOverTheFormerOne()

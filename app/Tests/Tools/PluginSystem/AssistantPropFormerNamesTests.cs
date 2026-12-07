@@ -10,7 +10,7 @@ namespace AIStudio.Tests.Tools.PluginSystem;
 /// Checks that assistant plugins keep the former names of props.
 /// </summary>
 /// <remarks>
-/// Before AI Studio v26.11.2, the web content reader called its preselection of the content cleaner
+/// Before AI Studio v26.12.1, the web content reader called its preselection of the content cleaner
 /// <c>PreselectContentCleanerAgent</c>. Plugins keep that name for good, because a plugin which changes
 /// it needs a new security audit.
 /// </remarks>

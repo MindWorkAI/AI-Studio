@@ -721,7 +721,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
 -- give its Id here. This is always a default which users can change, in the settings as well as
 -- in the assistant, so this setting cannot be locked and needs no AllowUserOverride. An Id which
--- names no PowerPoint template counts as no template. Requires AI Studio v26.11.2 or newer.
+-- names no PowerPoint template counts as no template. Requires AI Studio v26.12.1 or newer.
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedDocumentTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
 -- AI Studio v26.10.1 and v26.11.1 took the path of the file instead, and ignore the Id above.
@@ -866,7 +866,7 @@ CONFIG["SETTINGS"] = {}
 -- Configure the Word template (.docx, .dotx) the result files are written into, when their
 -- format is MICROSOFT_WORD. The result files then keep the styles, the page layout, the headers
 -- and footers, and the logos of the template, and AI Studio writes them without Pandoc. Leave it
--- empty for no template. Requires AI Studio v26.11.2 or newer; older versions ignore it.
+-- empty for no template. Requires AI Studio v26.12.1 or newer; older versions ignore it.
 --
 -- Users choose the template from the Word templates among their document templates, see
 -- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
@@ -886,7 +886,7 @@ CONFIG["SETTINGS"] = {}
 -- This spares your AI servers. Both values must be between 6 and 300 seconds; the defaults are
 -- 6 and 10 seconds. You may set one bound or both. A bound you set wins, and AI Studio adjusts
 -- the other one to it. Should the upper bound be below the lower bound, the lower bound wins.
--- The upper bound requires AI Studio v26.11.2 or newer; older versions ignore it.
+-- The upper bound requires AI Studio v26.12.1 or newer; older versions ignore it.
 -- CONFIG["SETTINGS"]["DataBatchProcessing.MinimumDelaySeconds"] = 12
 -- CONFIG["SETTINGS"]["DataBatchProcessing.MaximumDelaySeconds"] = 30
 --
@@ -958,7 +958,7 @@ CONFIG["SETTINGS"] = {}
 -- assistant that is supposed to stay hidden, otherwise those become visible too.
 -- CONFIG["SETTINGS"]["DataApp.HiddenAssistants"] = { "ERI_ASSISTANT", "I18N_ASSISTANT" }
 
--- Configure which categories of assistants are disabled. Requires AI Studio v26.11.2 or newer.
+-- Configure which categories of assistants are disabled. Requires AI Studio v26.12.1 or newer.
 -- Unlike DataApp.HiddenAssistants above, this also covers assistant plugins, e.g., plugins users
 -- imported from the internet. An assistant of a disabled category disappears everywhere: from the
 -- assistants page, from the "Send to" menu, from links, from direct chat launchers, and from the
@@ -989,7 +989,7 @@ CONFIG["SETTINGS"] = {}
 -- Users may collapse categories on the assistants page, and hide categories they do not need.
 -- Both are their own choices, which your organization cannot preset. You can preset, though,
 -- what happens to the assistants of such categories outside of the assistants page, e.g., in
--- the "Send to ..." menu. Requires AI Studio v26.11.2 or newer. Allowed values are:
+-- the "Send to ..." menu. Requires AI Studio v26.12.1 or newer. Allowed values are:
 --   KEEP_OFFERING: AI Studio keeps offering the assistants.
 --   TREAT_AS_ABSENT: AI Studio treats the assistants as if they did not exist.
 --
@@ -1006,7 +1006,7 @@ CONFIG["SETTINGS"] = {}
 -- When users switch to the chat or to another assistant and come back, assistants still show
 -- their inputs, their options, and their last result. Assistants keep them in memory only,
 -- until users reset the assistant or quit AI Studio. You can preset whether assistants do so.
--- Requires AI Studio v26.11.2 or newer. Allowed values are:
+-- Requires AI Studio v26.12.1 or newer. Allowed values are:
 --   KEEP_INPUTS: assistants keep the inputs. This is the default.
 --   DISCARD_INPUTS: assistants start anew whenever users open them again.
 -- CONFIG["SETTINGS"]["DataAssistantsPage.InputsWhenLeaving"] = "DISCARD_INPUTS"
@@ -1645,11 +1645,11 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataDataSourceIndexing.MinimumPauseBetweenStepsSeconds.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataDataSourceIndexing.MaximumPauseBetweenStepsSeconds.AllowUserOverride"] = true
 
--- Before v26.11.2, seven of the following settings had "Agent" in their names, such as
+-- Before v26.12.1, seven of the following settings had "Agent" in their names, such as
 -- "DataAgentDataSourceSelection.PreselectedAgentProvider" for "DataDataSourceSelection.PreselectedProvider".
 -- AI Studio reads these former names until May 2027 and names the new one in its log. Devices with
--- v26.11.1 read only the former names: set both until every device runs v26.11.2 or newer. When a
--- plugin sets both, v26.11.2 and newer take the new name.
+-- v26.11.1 read only the former names: set both until every device runs v26.12.1 or newer. When a
+-- plugin sets both, v26.12.1 and newer take the new name.
 
 -- Configure the text content cleaner, an AI task.
 -- It removes navigation, advertisements, and other clutter from web pages which an assistant reads.

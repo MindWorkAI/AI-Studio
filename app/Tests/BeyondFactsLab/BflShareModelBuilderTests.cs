@@ -322,7 +322,7 @@ public sealed class BflShareModelBuilderTests
     [Test]
     public void StoriesWhichThisVersionCannotReadAreNamed()
     {
-        var session = BflShareModelBuilder.Build(new BflShareInput(Forms(), new Dictionary<BflStep, BflWorkState>(), new Dictionary<BflResultKind, BflResult>(), new Dictionary<BflStep, IReadOnlyList<BflConversationMessage>>(), [], [], 0, true, "26.11.2", NOW, CultureInfo.InvariantCulture, null, null));
+        var session = BflShareModelBuilder.Build(new BflShareInput(Forms(), new Dictionary<BflStep, BflWorkState>(), new Dictionary<BflResultKind, BflResult>(), new Dictionary<BflStep, IReadOnlyList<BflConversationMessage>>(), [], [], 0, true, "26.12.1", NOW, CultureInfo.InvariantCulture, null, null));
 
         Assert.That(session, Does.Contain("### Stories from other perspectives\n\n_AI Studio could not read the stories._\n"));
     }
@@ -336,7 +336,7 @@ public sealed class BflShareModelBuilderTests
         researchTopics ?? [],
         researchedPeople,
         includePersonalDisclosures,
-        "26.11.2",
+        "26.12.1",
         NOW,
         CultureInfo.InvariantCulture,
         valueDeck,

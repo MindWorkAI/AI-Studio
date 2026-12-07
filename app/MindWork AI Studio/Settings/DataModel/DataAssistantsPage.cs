@@ -69,7 +69,7 @@ public sealed class DataAssistantsPage(Expression<Func<Data, DataAssistantsPage>
     /// </summary>
     /// <remarks>
     /// By default, an assistant keeps them in memory, so that a look into the chat loses nothing. Users and
-    /// organizations who prefer an assistant which starts anew whenever it opens, as before v26.11.2, choose
+    /// organizations who prefer an assistant which starts anew whenever it opens, as before v26.12.1, choose
     /// DISCARD_INPUTS. See AssistantBase.KeepsInputsWhenLeaving.
     /// </remarks>
     public AssistantInputsWhenLeaving InputsWhenLeaving { get; set; } = ManagedConfiguration.Register(configSelection, n => n.InputsWhenLeaving, AssistantInputsWhenLeaving.KEEP_INPUTS);

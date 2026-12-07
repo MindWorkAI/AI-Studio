@@ -1378,7 +1378,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// organization chose on the assistants page, see DataAssistantsPage.InputsWhenLeaving.
     /// </summary>
     /// <remarks>
-    /// When not, an assistant behaves as before v26.11.2: it stores no draft and starts anew. Runs are not
+    /// When not, an assistant behaves as before v26.12.1: it stores no draft and starts anew. Runs are not
     /// affected, since their sessions keep their state either way.
     /// </remarks>
     private bool KeepsInputsWhenLeaving => this.SettingsManager.ConfigurationData.AssistantsPage.InputsWhenLeaving is AssistantInputsWhenLeaving.KEEP_INPUTS;

@@ -1857,7 +1857,7 @@ jobs:
 
           # Every signature has to name the version of the release in its trusted comment, which the
           # signature covers. Every installation rejects an update whose signature names another version,
-          # and since v26.11.2, `requireSignedVersion` rejects one whose signature names none. The Tauri CLI
+          # and since v26.12.1, `requireSignedVersion` rejects one whose signature names none. The Tauri CLI
           # writes the version while it bundles; a file signed by hand needs `--app-version`:
           release_version=$(jq -r '.version' $GITHUB_WORKSPACE/release/assets/latest.json)
           release_version="${release_version#v}"

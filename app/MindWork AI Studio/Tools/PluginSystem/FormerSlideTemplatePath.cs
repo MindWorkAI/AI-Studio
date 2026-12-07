@@ -11,7 +11,7 @@ namespace AIStudio.Tools.PluginSystem;
 /// </summary>
 /// <remarks>
 /// Compatibility shim, remove after 2027-05-31, see documentation/compatibility-shims/2026-11-slide-template-path.md.
-/// Version v26.11.2 chooses the template among the document templates, in DataSlideBuilder.PreselectedDocumentTemplate,
+/// Version v26.12.1 chooses the template among the document templates, in DataSlideBuilder.PreselectedDocumentTemplate,
 /// which takes the ID of a document template. Up to v26.11.1, a plugin gave the path of the file in
 /// DataSlideBuilder.TemplatePath instead. An organization rolls out a new version over weeks, and devices with
 /// v26.11.1 read only the path. A configuration plugin therefore keeps the path meanwhile, or sets both.
@@ -89,7 +89,7 @@ public static class FormerSlideTemplatePath
 
         settingsTable = CopyWithCurrentSetting(settingsTable, documentTemplateId);
         if (logHints)
-            LOG.LogWarning($"The configuration plugin '{pluginName}' sets '{FORMER_NAME}', which AI Studio v26.11.2 replaced with '{CURRENT_NAME}'. That setting takes the ID of a document template from CONFIG[\"{DOCUMENT_TEMPLATES_TABLE}\"] instead of the path of a file. AI Studio reads the former setting until May 2027. Set both settings until every device runs v26.11.2 or newer, then the new one only.");
+            LOG.LogWarning($"The configuration plugin '{pluginName}' sets '{FORMER_NAME}', which AI Studio v26.12.1 replaced with '{CURRENT_NAME}'. That setting takes the ID of a document template from CONFIG[\"{DOCUMENT_TEMPLATES_TABLE}\"] instead of the path of a file. AI Studio reads the former setting until May 2027. Set both settings until every device runs v26.12.1 or newer, then the new one only.");
     }
 
     /// <summary>
