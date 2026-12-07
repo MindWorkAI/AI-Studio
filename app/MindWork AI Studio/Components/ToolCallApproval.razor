@@ -9,6 +9,12 @@
                 @string.Format(TA("The AI wants to use the tool '{0}'. Do you want to allow it?"), this.Request.ToolName)
             </MudText>
         </MudStack>
+        @if (this.Request.AsksInEveryMode)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">
+                @T("This tool always asks before it runs, whatever the settings say.")
+            </MudText>
+        }
         @if (this.Request.Arguments.Count > 0)
         {
             <MudList T="string" Dense="@true" Class="mb-2">

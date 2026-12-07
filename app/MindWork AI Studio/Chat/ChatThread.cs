@@ -291,7 +291,8 @@ public sealed record ChatThread
     /// </summary>
     /// <remarks>
     /// Not stored: after a restart, the user confirms again. Counts only while the organization
-    /// permits such an allowance, see ToolApprovalPolicy.MayApproveForWholeChat.
+    /// permits such an allowance, and never for a tool which asks for every call, see
+    /// ToolApprovalRules.MayApproveForWholeChat.
     /// </remarks>
     [JsonIgnore]
     public HashSet<string> RuntimeApprovedToolCollectionIds { get; set; } = new(StringComparer.Ordinal);

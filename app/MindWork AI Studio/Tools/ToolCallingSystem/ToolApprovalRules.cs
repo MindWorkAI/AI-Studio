@@ -15,7 +15,8 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// chose gets its address, which can carry data out as well. Tools which stay with AI Studio or with
 /// a service configured in it, such as the wiki or the data sources, are not critical. A tool which
 /// knows better for a single call says so in IToolImplementation.RequiresApproval, as Read Web Page
-/// does for an address the model was given.<br/><br/>
+/// does for an address the model was given. A tool which must ask whatever the mode says states so in
+/// IToolImplementation.ApprovalRequirement, which comes before the mode.<br/><br/>
 /// The loop asks the user, see ToolCallingLoopContext.ApproveToolCallAsync. Where nobody could
 /// answer, such as in a request an assistant runs out of sight, a call runs only when the user
 /// allowed its collection beforehand, see ChatThread.RuntimeApprovedToolCollectionIds.
@@ -45,7 +46,7 @@ public static class ToolApprovalRules
     /// <param name="arguments">The arguments the model passed.</param>
     /// <param name="chatThread">The chat the call belongs to.</param>
     /// <returns>True when the user has to confirm the call.</returns>
-    public static bool RequiresApproval(ToolApprovalMode mode, IToolImplementation implementation, JsonElement arguments, ChatThread chatThread) => mode switch
+    public static bool RequiresApproval(ToolApprovalMode mode, IToolImplementation implementation, JsonElement arguments, ChatThread chatThread) => AsksInEveryMode(implementation) || mode switch
     {
         ToolApprovalMode.ASK_FOR_EVERY_TOOL => true,
         ToolApprovalMode.NEVER_ASK => false,
@@ -66,10 +67,25 @@ public static class ToolApprovalRules
     /// For a run which cannot ask for each call and asks once beforehand instead, see
     /// AssistantBase.ApproveToolsForPrivateRunAsync.
     /// </remarks>
-    public static bool MayRequireApproval(ToolApprovalMode mode, IToolImplementation implementation) => mode switch
+    public static bool MayRequireApproval(ToolApprovalMode mode, IToolImplementation implementation) => AsksInEveryMode(implementation) || mode switch
     {
         ToolApprovalMode.ASK_FOR_EVERY_TOOL => true,
         ToolApprovalMode.NEVER_ASK => false,
         _ => RequiresApprovalByDefault(implementation.OutboundData),
     };
+
+    /// <summary>
+    /// Whether the user may allow this tool for the rest of the chat, and whether such an allowance counts.
+    /// </summary>
+    /// <remarks>
+    /// The same holds for an allowance given once before an assistant runs the tool out of sight, which the
+    /// assistant keeps in the same place, see ChatThread.RuntimeApprovedToolCollectionIds. The organization may
+    /// forbid both, and a tool which asks for every single call never permits them.
+    /// </remarks>
+    /// <param name="policy">What the settings say about confirming tool calls.</param>
+    /// <param name="implementation">The tool.</param>
+    /// <returns>True when an allowance for the whole chat counts for this tool.</returns>
+    public static bool MayApproveForWholeChat(ToolApprovalPolicy policy, IToolImplementation implementation) => policy.MayApproveForWholeChat && implementation.ApprovalRequirement is not ToolApprovalRequirement.EVERY_CALL;
+
+    private static bool AsksInEveryMode(IToolImplementation implementation) => implementation.ApprovalRequirement is ToolApprovalRequirement.ALWAYS or ToolApprovalRequirement.EVERY_CALL;
 }

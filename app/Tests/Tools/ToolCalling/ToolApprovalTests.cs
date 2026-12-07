@@ -175,6 +175,74 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     public bool ARunOutOfSightAsksBeforehandForWhatTheModeWouldAskFor(ToolApprovalMode mode, ToolOutboundData outboundData) =>
         ToolApprovalRules.MayRequireApproval(mode, CountingTool(outboundData).Tool);
 
+    [TestCase(ToolApprovalRequirement.ALWAYS)]
+    [TestCase(ToolApprovalRequirement.EVERY_CALL)]
+    public void ARunOutOfSightAsksBeforehandForAToolWhichAlwaysAsks(ToolApprovalRequirement requirement) =>
+        Assert.That(ToolApprovalRules.MayRequireApproval(ToolApprovalMode.NEVER_ASK, CountingTool(ToolOutboundData.NONE, requirement).Tool), Is.True, "The tool insists on being asked, whatever the user chose.");
+
+    [Test]
+    public async Task AToolWhichAlwaysAsksAsksAlsoWhenTheUserChoseNeverToBeAsked()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS);
+        var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, mode: ToolApprovalMode.NEVER_ASK);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.Zero, "Neither the user nor the organization can switch the question off for this tool.");
+            Assert.That(run.Questions, Is.EqualTo(1));
+            Assert.That(run.QuestionsSaidTheToolAlwaysAsks, Is.True, "The user chose never to be asked, so the question says why it comes all the same.");
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichAlwaysAsksMayStillBeAllowedForTheChat()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS);
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2, mode: ToolApprovalMode.NEVER_ASK);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(2));
+            Assert.That(run.Questions, Is.EqualTo(1), "Asking always means asking in every mode, not asking for every call.");
+            Assert.That(run.QuestionsOfferedTheAllowance, Is.True);
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichAsksForEveryCallIgnoresAnAllowanceForTheChat()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, ToolApprovalRequirement.EVERY_CALL);
+        var thread = new ChatThread { RuntimeAsksForToolApproval = true };
+        thread.RuntimeApprovedToolCollectionIds.Add(TOOL_ID);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2, thread);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(2));
+            Assert.That(run.Questions, Is.EqualTo(2), "Neither an allowance given before nor one given now spares a question.");
+            Assert.That(run.QuestionsOfferedTheAllowance, Is.False, "The button for the allowance must not even appear.");
+            Assert.That(run.Answer.ToolInvocations.Select(invocation => invocation.Approval), Has.All.EqualTo(ToolApprovalDecision.RUN), "The answer must not claim an allowance which did not count.");
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichAsksForEveryCallNeverRunsOutOfSight()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.EVERY_CALL);
+        var thread = new ChatThread { RuntimeAsksForToolApproval = false };
+        thread.RuntimeApprovedToolCollectionIds.Add(TOOL_ID);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1, thread, mode: ToolApprovalMode.NEVER_ASK);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.Zero, "Not even an allowance given before the run counts for this tool.");
+            Assert.That(run.Questions, Is.Zero);
+            Assert.That(run.Adapter.RecordedResults, Is.EqualTo(new[] { ToolApprovalRules.NOBODY_TO_CONFIRM }));
+        }
+    }
+
     [Test]
     public void StoppingWhileACallWaitsStopsTheRequest()
     {
@@ -220,7 +288,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         }
     }
 
-    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData)
+    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData, ToolApprovalRequirement requirement = ToolApprovalRequirement.BY_MODE)
     {
         var count = 0;
         var tool = new TestTool(Definition(), execute: _ =>
@@ -230,6 +298,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         })
         {
             OutboundData = outboundData,
+            ApprovalRequirement = requirement,
         };
 
         return (tool, () => count);
@@ -242,12 +311,14 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var adapter = new CallingAdapter(calls);
         var questions = 0;
         var offeredTheAllowance = false;
+        var saidTheToolAlwaysAsks = false;
         answer.StreamingEvent = () =>
         {
             if (answer.PendingToolApproval is { IsAnswered: false } request)
             {
                 questions++;
                 offeredTheAllowance |= request.MayApproveForWholeChat;
+                saidTheToolAlwaysAsks |= request.AsksInEveryMode;
                 request.Answer(decision);
             }
 
@@ -255,7 +326,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         };
 
         await Drain(new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(adapter, this.Context(tool, thread, answer, mayApproveForWholeChat, mode)));
-        return new Run(adapter, answer, thread, questions, offeredTheAllowance);
+        return new Run(adapter, answer, thread, questions, offeredTheAllowance, saidTheToolAlwaysAsks);
     }
 
     private ToolCallingLoopContext Context(TestTool tool, ChatThread thread, ContentText answer, bool mayApproveForWholeChat, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_CRITICAL_TOOLS) => new()
@@ -278,7 +349,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         }
     }
 
-    private sealed record Run(CallingAdapter Adapter, ContentText Answer, ChatThread Thread, int Questions, bool QuestionsOfferedTheAllowance);
+    private sealed record Run(CallingAdapter Adapter, ContentText Answer, ChatThread Thread, int Questions, bool QuestionsOfferedTheAllowance, bool QuestionsSaidTheToolAlwaysAsks);
 
     /// <summary>
     /// A model which calls the test tool once per round, as many rounds as it is told, and then answers.

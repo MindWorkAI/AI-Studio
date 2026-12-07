@@ -22,9 +22,17 @@ public sealed class ToolApprovalRequest
     public required IReadOnlyDictionary<string, string> Arguments { get; init; }
 
     /// <summary>
-    /// Whether the user may allow the tool for the rest of the chat, see ToolApprovalPolicy.MayApproveForWholeChat.
+    /// Whether the user may allow the tool for the rest of the chat, see ToolApprovalRules.MayApproveForWholeChat.
     /// </summary>
     public required bool MayApproveForWholeChat { get; init; }
+
+    /// <summary>
+    /// Whether the tool asks whatever the settings say, see ToolApprovalRequirement.
+    /// </summary>
+    /// <remarks>
+    /// The request then tells the user so: they may have chosen never to be asked.
+    /// </remarks>
+    public required bool AsksInEveryMode { get; init; }
 
     /// <summary>
     /// Whether the user answered already.

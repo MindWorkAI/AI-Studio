@@ -122,6 +122,11 @@ public abstract class ToolRegistryTestBase
         public bool EnforcesOutboundDataRestriction { get; init; }
 
         /// <summary>
+        /// How firmly the tool insists on confirmation; when left out, as the mode says, as for most tools.
+        /// </summary>
+        public ToolApprovalRequirement ApprovalRequirement { get; init; } = ToolApprovalRequirement.BY_MODE;
+
+        /// <summary>
         /// Whether the tool exists right now. Settable, so a test can switch its preview off and on again.
         /// </summary>
         public bool IsAvailable { get; set; } = true;

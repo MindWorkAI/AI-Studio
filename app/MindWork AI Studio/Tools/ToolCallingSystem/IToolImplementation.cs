@@ -132,6 +132,17 @@ public interface IToolImplementation
     /// <returns>True when the user has to confirm the call.</returns>
     public bool RequiresApproval(JsonElement arguments, ChatThread chatThread) => ToolApprovalRules.RequiresApprovalByDefault(this.OutboundData);
 
+    /// <summary>
+    /// How firmly this tool insists that the user confirms its calls.
+    /// </summary>
+    /// <remarks>
+    /// BY_MODE for most tools: the user and the organization decide how much they are asked. A tool which acts in a
+    /// way nobody should allow by a setting alone asks in every mode: a search of the computer of the user, say, with
+    /// ALWAYS, and a tool which changes or deletes files with EVERY_CALL. Neither the user nor the organization can
+    /// switch that off. See ToolApprovalRequirement and ToolApprovalRules.
+    /// </remarks>
+    public ToolApprovalRequirement ApprovalRequirement => ToolApprovalRequirement.BY_MODE;
+
     public string GetDisplayName() => TB("Tool");
 
     public string GetDescription() => TB("Tool description");
