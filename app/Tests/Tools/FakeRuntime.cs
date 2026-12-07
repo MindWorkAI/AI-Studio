@@ -33,6 +33,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private readonly ConcurrentQueue<string> filteredTexts = new();
     private readonly ConcurrentQueue<IReadOnlyList<string>> filteredBatches = new();
     private readonly ConcurrentQueue<string> requestedSecrets = new();
+    private readonly ConcurrentQueue<string> changedSecrets = new();
 
     /// <summary>
     /// The keys of the secrets the app asked the keyring for, in order, such as "tool::web_search::tavily.apiKey".
@@ -42,6 +43,14 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// answers when it cannot be reached: the secret stays unknown, as for somebody who never stored one.
     /// </remarks>
     public IReadOnlyList<string> RequestedSecrets => [..this.requestedSecrets];
+
+    /// <summary>
+    /// The keys of the secrets the app asked the keyring to store or to remove, in order.
+    /// </summary>
+    /// <remarks>
+    /// The test runtime keeps no keyring, so it refuses each of these requests, see SendAsync.
+    /// </remarks>
+    public IReadOnlyList<string> ChangedSecrets => [..this.changedSecrets];
 
     /// <summary>
     /// The paths of the files the app asked to read, in order.
@@ -102,7 +111,11 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
             // The test runtime keeps no keyring, so storing or removing a secret fails, as when the runtime cannot be reached:
             case "/secrets/store":
             case "/secrets/delete":
-                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
+                {
+                    this.changedSecrets.Enqueue(body.RootElement.GetProperty("destination").GetString() ?? string.Empty);
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                }
 
             case "/tokenizer/count":
                 using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))

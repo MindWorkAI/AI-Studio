@@ -158,7 +158,9 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     /// <remarks>
     /// Every field any of the tools declares is written, the field of the first tool declaring it
     /// deciding whether it is a secret, as in the settings dialog. A field nobody sent a value for is
-    /// written empty, and an empty secret is removed from the keyring.<br/><br/>
+    /// written empty, except a secret: that one stays in the keyring as it is, since the dialog sends
+    /// only the secrets the user changed, see LeaveOutUnchangedSecrets. An empty secret which was
+    /// sent is removed from the keyring.<br/><br/>
     /// A secret the keyring refuses stops nothing: every other field is saved all the same, and the
     /// first refusal is reported. A keyring which refuses one secret refuses the others for the same
     /// reason, as a rule, such as a locked collection.
@@ -192,7 +194,7 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
                 if (!savedFieldNames.Add(fieldName))
                     continue;
 
-                values.TryGetValue(fieldName, out var value);
+                var isSent = values.TryGetValue(fieldName, out var value);
                 value ??= string.Empty;
 
                 // A locked setting belongs to the organization; whatever the dialog sent for it is
@@ -202,6 +204,10 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
 
                 if (fieldDefinition.Secret)
                 {
+                    // A secret which was not sent may be one the keyring could not read; removing it would lose it:
+                    if (!isSent)
+                        continue;
+
                     var secretId = new ToolSettingsSecretId(ownerId, fieldName);
                     var issue = await this.WriteSecretAsync(secretId, value);
                     if (issue is not null && result.IsSaved)
@@ -217,6 +223,42 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
         await settingsManager.StoreSettings();
         await MessageBus.INSTANCE.SendMessage<object?>(null, Event.CONFIGURATION_CHANGED);
         return result;
+    }
+
+    /// <summary>
+    /// The values to save, without the secrets the user left as they were loaded.
+    /// </summary>
+    /// <remarks>
+    /// A secret the keyring could not read when the settings were loaded, e.g., because the user
+    /// dismissed the prompt of a password manager, arrives as an empty field, just like a secret
+    /// nobody ever stored. Saving that empty field would remove the secret the keyring still holds.
+    /// Therefore, only a secret whose value differs from the loaded one is kept, a value which was
+    /// not loaded counting as empty:<br/>
+    /// - a secret the user did not touch stays in the keyring as it is, whether it was read or not;<br/>
+    /// - a secret the user cleared after it was read is removed;<br/>
+    /// - a secret the user typed is stored.<br/><br/>
+    /// Leaving out a secret which did not change also spares the user a prompt of the password
+    /// manager for it. Every other field is kept. As in SaveSettingsAsync, the field of the first
+    /// tool declaring it decides whether it is a secret.
+    /// </remarks>
+    /// <param name="definitions">The tools the values belong to, all with the same settings owner.</param>
+    /// <param name="values">The values as the user left them, by field name.</param>
+    /// <param name="loadedValues">The values as they were loaded, see GetSettingsAsync.</param>
+    /// <returns>The values to pass to SaveSettingsAsync.</returns>
+    public static Dictionary<string, string> LeaveOutUnchangedSecrets(IEnumerable<ToolDefinition> definitions, IReadOnlyDictionary<string, string> values, IReadOnlyDictionary<string, string> loadedValues)
+    {
+        var fieldNames = new HashSet<string>(StringComparer.Ordinal);
+        var unchangedSecrets = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (fieldName, fieldDefinition) in definitions.SelectMany(definition => definition.SettingsSchema.Properties))
+        {
+            if (!fieldNames.Add(fieldName) || !fieldDefinition.Secret)
+                continue;
+
+            if (values.GetValueOrDefault(fieldName, string.Empty) == loadedValues.GetValueOrDefault(fieldName, string.Empty))
+                unchangedSecrets.Add(fieldName);
+        }
+
+        return values.Where(value => !unchangedSecrets.Contains(value.Key)).ToDictionary(StringComparer.Ordinal);
     }
 
     /// <summary>

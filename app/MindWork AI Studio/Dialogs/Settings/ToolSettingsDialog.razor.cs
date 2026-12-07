@@ -58,7 +58,7 @@ public partial class ToolSettingsDialog : SettingsDialogBase
                     values.TryAdd(fieldName, value);
             }
 
-            loadedSections.Add(new(tools, values, BuildFieldGroups(tools)));
+            loadedSections.Add(new(tools, values, new Dictionary<string, string>(values, StringComparer.Ordinal), BuildFieldGroups(tools)));
         }
 
         this.sections = loadedSections;
@@ -273,7 +273,10 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// Nothing is saved while one tool is not satisfied, so a collection never ends up with some
     /// of its tools configured and the others not, which would leave it unusable all the same.<br/><br/>
     /// A secret the keyring refuses keeps the dialog open and says why, while everything else is
-    /// saved: the user may fix the keyring, e.g., unlock it, and save again, or cancel.
+    /// saved: the user may fix the keyring, e.g., unlock it, and save again, or cancel.<br/><br/>
+    /// Only the secrets the user changed are saved, see ToolSettingsService.LeaveOutUnchangedSecrets:
+    /// a secret the keyring could not read when the dialog opened looks empty, and saving it empty
+    /// would remove it.
     /// </remarks>
     private async Task Save()
     {
@@ -304,7 +307,9 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         var keyringIssue = string.Empty;
         foreach (var section in this.sections.Where(section => section.FieldGroups.Count > 0))
         {
-            var result = await this.ToolSettingsService.SaveSettingsAsync(section.Tools.Select(tool => tool.Definition).ToList(), section.Values);
+            var definitions = section.Tools.Select(tool => tool.Definition).ToList();
+            var changedValues = ToolSettingsService.LeaveOutUnchangedSecrets(definitions, section.Values, section.LoadedValues);
+            var result = await this.ToolSettingsService.SaveSettingsAsync(definitions, changedValues);
             if (!result.IsSaved && string.IsNullOrEmpty(keyringIssue))
                 keyringIssue = this.DescribeKeyringIssue(section, result);
         }
@@ -334,8 +339,9 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// </summary>
     /// <param name="Tools">The tools, in the order of the collection.</param>
     /// <param name="Values">The values as they are being edited, shared by all of these tools.</param>
+    /// <param name="LoadedValues">The values as they were loaded when the dialog opened, to tell which secrets the user changed.</param>
     /// <param name="FieldGroups">The groups of their fields, in the order the tools declared them.</param>
-    private sealed record OwnerSection(IReadOnlyList<SectionTool> Tools, Dictionary<string, string> Values, IReadOnlyList<FieldGroup> FieldGroups);
+    private sealed record OwnerSection(IReadOnlyList<SectionTool> Tools, Dictionary<string, string> Values, IReadOnlyDictionary<string, string> LoadedValues, IReadOnlyList<FieldGroup> FieldGroups);
 
     /// <param name="Definition">The tool.</param>
     /// <param name="Implementation">The implementation of the tool, which labels and checks its fields.</param>
