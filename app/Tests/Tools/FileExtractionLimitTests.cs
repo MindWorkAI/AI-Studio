@@ -103,6 +103,7 @@ public sealed class FileExtractionLimitTests
         {
             Assert.That(extraction.IsShortened, Is.False, "A file which ends right at the limit is complete.");
             Assert.That(extraction.Content.TrimEnd(), Is.EqualTo(new string('a', 600)));
+            Assert.That(extraction.Content, Has.Length.LessThanOrEqualTo(600), "Not even a line break may cross the limit.");
         }
     }
 

@@ -282,11 +282,18 @@ public sealed partial class RustService
             if (isShortened)
                 return;
 
-            // Measured without the line break, so a text which ends right at the limit is not cut:
             var room = maxCharacters - resultBuilder.Length;
-            if (text.Length <= room)
+            if (text.Length < room)
             {
                 resultBuilder.AppendLineLF(text);
+                return;
+            }
+
+            // A text which fills the room exactly is complete, so it is not cut. Its line break
+            // alone would cross the limit, and a piece after it finds no room anyway:
+            if (text.Length == room)
+            {
+                resultBuilder.Append(text);
                 return;
             }
 
