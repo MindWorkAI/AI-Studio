@@ -1,3 +1,6 @@
+using System.Text;
+
+using AIStudio.Dialogs;
 using AIStudio.Provider;
 using AIStudio.Dialogs.Settings;
 using AIStudio.Settings;
@@ -46,6 +49,52 @@ public partial class SettingsPanelTools : SettingsPanelBase
         };
 
         await this.DialogService.ShowAsync<ToolSettingsExportDialog>(null, parameters, Dialogs.DialogOptions.FULLSCREEN);
+    }
+
+    /// <summary>
+    /// Asks the user before they switch off allowances for the rest of a chat or for an assistant; switching them on needs no confirmation.
+    /// </summary>
+    /// <remarks>
+    /// Without allowances, assistants which work in the background cannot use the tools which require confirmation,
+    /// and some of them do not start at all. Nothing else tells the user so before they open one of these assistants,
+    /// so the question names each of them the user can see, see ToolRunConsentAssistants.
+    /// </remarks>
+    /// <param name="updatedState">The state the user chose.</param>
+    /// <returns>True when the option may take the state.</returns>
+    private async Task<bool> ConfirmAllowApprovingToolsForWholeChatChange(bool updatedState)
+    {
+        if (updatedState)
+            return true;
+
+        var assistants = ToolRunConsentAssistants.ALL
+            .Where(assistant => this.SettingsManager.IsAssistantVisible(assistant.Component, withLogging: false, requiredPreviewFeature: assistant.Component.RequiredPreviewFeature))
+            .ToList();
+
+        if (assistants.Count is 0)
+            return true;
+
+        var body = new StringBuilder();
+        body.AppendLineLF(this.TA("Assistants which work in the background cannot show a tool call for confirmation. Once you confirm every call individually, they no longer use the tools which require your confirmation:"));
+        body.AppendLineLF();
+        foreach (var assistant in assistants)
+        {
+            var consequence = assistant.MayRunWithoutTools ? this.T("works without these tools") : this.T("cannot start, because it needs these tools");
+            body.AppendLineLF($"- {Markdown.EscapeInlineText(assistant.Component.Name)}: {Markdown.EscapeInlineText(consequence)}");
+        }
+
+        body.AppendLineLF();
+        var toolNames = this.items.Where(item => item is { IsActive: true, MayRequireApproval: true }).Select(item => Markdown.EscapeInlineText(item.DisplayName)).ToList();
+        body.AppendLineLF(toolNames.Count is 0
+            ? this.TA("Right now, no tool requires your confirmation, so this matters only once one does.")
+            : string.Format(this.TA("These tools require your confirmation right now: {0}."), string.Join(", ", toolNames)));
+
+        body.AppendLineLF();
+        body.AppendLineLF(this.TA("Do you want to confirm every tool call individually from now on?"));
+
+        var dialogParameters = new DialogParameters<ConfirmDialog> { { x => x.MarkdownBody, body.ToString() } };
+        var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(this.T("Confirm Every Tool Call Individually"), dialogParameters, Dialogs.DialogOptions.FULLSCREEN);
+        var dialogResult = await dialogReference.Result;
+        return dialogResult is { Canceled: false };
     }
 
     private static bool IsSwitchedOffByUser(ToolCatalogItem item) => item.SwitchOffReason is ToolOfferBlockReason.TOOL_SWITCHED_OFF_BY_USER;

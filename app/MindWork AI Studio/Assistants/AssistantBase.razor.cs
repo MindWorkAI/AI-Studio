@@ -747,11 +747,27 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// A request out of sight, such as one document of a batch or the research of the SWOT analysis,
     /// cannot show a single tool call for confirmation, see ToolRunConsentService. The caller puts
     /// the allowed collections into ChatThread.ApprovedToolCollectionIds of each thread of the run.
+    /// How to ask comes from the entry of the assistant in ToolRunConsentAssistants.
     /// </remarks>
     /// <param name="runnableToolIds">The tools the requests may use.</param>
-    /// <param name="options">How to ask; by default, the run may start without the tools, and the user may cancel it.</param>
     /// <returns>What the user decided, with the collections they allowed.</returns>
-    protected Task<ToolRunConsent> AskForToolRunConsentAsync(IEnumerable<string> runnableToolIds, ToolRunConsentOptions? options = null) => this.ToolRunConsentService.AskAsync(this.DialogService, runnableToolIds, options ?? new());
+    protected Task<ToolRunConsent> AskForToolRunConsentAsync(IEnumerable<string> runnableToolIds) => this.ToolRunConsentService.AskAsync(this.DialogService, runnableToolIds, this.GetToolRunConsentOptions());
+
+    /// <summary>
+    /// How this assistant asks before it works in the background, taken from its entry in ToolRunConsentAssistants.
+    /// </summary>
+    /// <remarks>
+    /// An assistant without an entry still asks, as one which runs without its tools, but the tool settings leave it
+    /// out when they warn about switching off allowances beforehand.
+    /// </remarks>
+    private ToolRunConsentOptions GetToolRunConsentOptions()
+    {
+        if (ToolRunConsentAssistants.Find(this.Component) is { } assistant)
+            return assistant.Options;
+
+        this.Logger.LogWarning("The assistant '{Component}' asks whether its tools may run in the background, but it is missing from ToolRunConsentAssistants.", this.Component);
+        return new();
+    }
 
     /// <summary>
     /// The thread whose hidden answers asked about their tools, see ApproveToolsForHiddenAnswerAsync.
@@ -786,7 +802,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
 
         // The request is on its way already, so the user may only allow the tools or go on without them:
         var asked = this.ToolRegistry.NormalizeSelection(thread.RuntimeSelectedToolIds);
-        var consent = await this.ToolRunConsentService.AskAsync(this.DialogService, thread.RuntimeSelectedToolIds, new() { MayCancel = false }, decided);
+        var consent = await this.ToolRunConsentService.AskAsync(this.DialogService, thread.RuntimeSelectedToolIds, this.GetToolRunConsentOptions() with { MayCancel = false }, decided);
         thread.ApprovedToolCollectionIds.UnionWith(consent.ApprovedCollectionIds);
         this.toolApprovalAskedCollectionIds.UnionWith(asked);
     }

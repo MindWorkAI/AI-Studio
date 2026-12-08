@@ -45,10 +45,10 @@ public sealed class BflWebResearchConsent(ToolRunConsentService consentService)
     /// <returns>True when the research may start.</returns>
     public async Task<bool> AskAsync(IDialogService dialogService, Guid projectId)
     {
-        var options = new ToolRunConsentOptions
+        // Its entry says that a research does not start without the web, and the tool settings warn about it:
+        var options = ToolRunConsentAssistants.BEYOND_FACTS_LAB.Options with
         {
             Explanation = TA("The lab researches on the web with several agents: one for each topic, and several for each person you choose. They receive only the public details about the event, the names and list entries of these people, and, for a story, the perspective you enter. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. Your decision holds for this preparation until you close AI Studio."),
-            MayRunWithoutTools = false,
         };
 
         var consent = await consentService.AskAsync(dialogService, BflResearchRunner.TOOL_IDS, options, this.ApprovedCollectionIdsOf(projectId));

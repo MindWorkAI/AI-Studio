@@ -14,8 +14,9 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// would not scale either. The user therefore decides once, before the work starts, without seeing a single call;
 /// ToolRunConsentDialog says so.<br/><br/>
 /// What to ask about follows ToolRunConsentPlan: nothing, while the settings let the tools run without asking. Where
-/// an allowance given beforehand does not count, because the organization forbids it or a tool asks before every
-/// call, the user learns that the work runs without these tools, or that it cannot start.<br/><br/>
+/// an allowance given beforehand does not count, because the organization or the user forbids it or a tool asks
+/// before every call, the user learns that the work runs without these tools, or that it cannot start. Every
+/// assistant which asks here is listed in ToolRunConsentAssistants.<br/><br/>
 /// The caller puts the allowed collections into ChatThread.ApprovedToolCollectionIds of every thread of the
 /// work, and decides how long the consent holds, e.g., for one run or for one thread.
 /// </remarks>
@@ -49,15 +50,8 @@ public sealed class ToolRunConsentService(ToolRegistry toolRegistry, SettingsMan
         if (plan.CollectionsWhichCannotRun.Count > 0)
         {
             var toolNames = string.Join(", ", (await GetCatalogAsync(plan.CollectionsWhichCannotRun)).Select(tool => tool.DisplayName));
-            // Where the organization forbids allowances beforehand, every collection ends up here; otherwise only tools which ask before every call:
-            var message = policy.MayApproveForWholeChat switch
-            {
-                false when options.MayRunWithoutTools => TA("Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools."),
-                false => TA("Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start."),
-                true when options.MayRunWithoutTools => TA("These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools."),
-                true => TA("These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it cannot start."),
-            };
-
+            var isAllowanceLockedByOrganization = ManagedConfiguration.TryGet(x => x.Tools, x => x.AllowApprovingToolsForWholeChat, out var meta) && meta.IsLocked;
+            var message = GetMessageForToolsWhichCannotRun(policy.MayApproveForWholeChat, isAllowanceLockedByOrganization, options.MayRunWithoutTools);
             await messageBus.SendWarning(new(AppIcons.TOOL_CALL_AWAITS_CONFIRMATION, string.Format(message, toolNames)));
             if (!options.MayRunWithoutTools)
                 return ToolRunConsent.CANCELED;
@@ -78,5 +72,34 @@ public sealed class ToolRunConsentService(ToolRegistry toolRegistry, SettingsMan
         Task<IReadOnlyList<ToolCatalogItem>> GetCatalogAsync(IReadOnlySet<string> collectionIds) => toolRegistry.GetCatalogAsync(definitionsByToolId
             .Where(entry => collectionIds.Contains(policy.GetCollectionId(entry.Key)))
             .Select(entry => entry.Value));
+    }
+
+    /// <summary>
+    /// Says why tools cannot run in the background, and what the assistant does without them.
+    /// </summary>
+    /// <remarks>
+    /// Where allowances beforehand do not count, every collection which requires confirmation cannot run; otherwise,
+    /// only tools which ask before every call. Without allowances, the message names whoever switched them off: a
+    /// user who did so themselves would otherwise look for a rule of their organization which does not exist.
+    /// </remarks>
+    /// <param name="mayApproveForWholeChat">Whether allowances beforehand count, see ToolApprovalPolicy.MayApproveForWholeChat.</param>
+    /// <param name="isAllowanceLockedByOrganization">Whether the organization decides that option, see DataTools.AllowApprovingToolsForWholeChat.</param>
+    /// <param name="mayRunWithoutTools">Whether the assistant runs without the tools, see ToolRunConsentOptions.MayRunWithoutTools.</param>
+    /// <returns>The message, with {0} for the names of the tools.</returns>
+    public static string GetMessageForToolsWhichCannotRun(bool mayApproveForWholeChat, bool isAllowanceLockedByOrganization, bool mayRunWithoutTools)
+    {
+        if (mayApproveForWholeChat)
+            return mayRunWithoutTools
+                ? TA("These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.")
+                : TA("These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it cannot start.");
+
+        if (isAllowanceLockedByOrganization)
+            return mayRunWithoutTools
+                ? TA("Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.")
+                : TA("Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start.");
+
+        return mayRunWithoutTools
+            ? TA("Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools. You can change this in the tool settings.")
+            : TA("Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start. You can change this in the tool settings.");
     }
 }
