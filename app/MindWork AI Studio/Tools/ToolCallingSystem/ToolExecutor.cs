@@ -276,7 +276,12 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
         catch (Exception exception)
         {
             var error = $"Tool execution failed: {exception.Message}";
-            logger.LogError(exception, "Tool execution failed. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR);
+
+            // A web page which answers with an HTTP error, e.g., one which is gone, is the doing of its server, and a stack trace would only say where AI Studio read the answer:
+            if (exception is WebPageHttpErrorException httpError)
+                logger.LogWarning("Tool execution failed, because a web page answered with HTTP {HttpStatusCode}. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", (int)httpError.StatusCode, toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, httpError.Message);
+            else
+                logger.LogError(exception, "Tool execution failed. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR);
 
             var toolInvocationTrace = new ToolInvocationTrace
             {
