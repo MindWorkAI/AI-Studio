@@ -516,11 +516,29 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         var chatDarkColor = hasActiveChatWork ? activityIndicatorDarkColor : defaultDarkColor;
         var assistantsLightColor = hasActiveAssistantWork ? activityIndicatorLightColor : defaultLightColor;
         var assistantsDarkColor = hasActiveAssistantWork ? activityIndicatorDarkColor : defaultDarkColor;
-        
+
+        //
+        // A chat or an assistant may wait for the confirmation of a tool call while the user works
+        // elsewhere. Its icon then turns orange on every page, which wins over the color of activity:
+        // waiting for the user is the very reason the work does not go on.
+        //
+        var waitingLightColor = this.ColorTheme.PaletteLight.Warning.Value;
+        var waitingDarkColor = this.ColorTheme.PaletteDark.Warning.Value;
+        if (this.AIJobService.IsAnyChatWaitingForToolApproval)
+        {
+            chatLightColor = waitingLightColor;
+            chatDarkColor = waitingDarkColor;
+        }
+
+        if (this.AssistantSessionService.IsAnySessionWaitingForToolApproval)
+        {
+            assistantsLightColor = waitingLightColor;
+            assistantsDarkColor = waitingDarkColor;
+        }
+
         yield return new(T("Home"), AppIcons.HOME, defaultLightColor, defaultDarkColor, Routes.HOME, true);
-        // A chat may wait for a confirmation while the user works elsewhere, so the badge shows on every page:
-        yield return new(T("Chat"), AppIcons.CHAT, chatLightColor, chatDarkColor, Routes.CHAT, false, this.AIJobService.IsAnyChatWaitingForToolApproval);
-        yield return new(T("Assistants"), AppIcons.ASSISTANTS, assistantsLightColor, assistantsDarkColor, Routes.ASSISTANTS, false, this.AssistantSessionService.IsAnySessionWaitingForToolApproval);
+        yield return new(T("Chat"), AppIcons.CHAT, chatLightColor, chatDarkColor, Routes.CHAT, false);
+        yield return new(T("Assistants"), AppIcons.ASSISTANTS, assistantsLightColor, assistantsDarkColor, Routes.ASSISTANTS, false);
 
         if (PreviewFeatures.PRE_WRITER_MODE_2024.IsEnabled(this.SettingsManager))
             yield return new(T("Writer"), AppIcons.WRITER, defaultLightColor, defaultDarkColor, Routes.WRITER, false);
