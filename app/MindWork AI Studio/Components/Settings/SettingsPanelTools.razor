@@ -34,7 +34,8 @@
             <MudTd>
                 <MudText Typo="Typo.body2">@context.Description</MudText>
             </MudTd>
-            <MudTd>
+            @* Keeps the label of the button on one line, so the description gives way when the other columns grow: *@
+            <MudTd Style="white-space: nowrap;">
                 <MudMenu StartIcon="@AppIcons.PROVIDER_CONFIDENCE" EndIcon="@AppIcons.DROPDOWN_MENU" Label="@this.GetCurrentConfidenceLevelName(context)" Variant="Variant.Filled" Style="@this.SetCurrentConfidenceLevelColorStyle(context)" Disabled="@this.IsToolConfidenceManaged()">
                     @foreach (var confidenceLevel in this.GetSelectableConfidenceLevels())
                     {
@@ -60,6 +61,7 @@
                 }
                 else
                 {
+                    @* MudTooltip.RootStyle is set as a workaround for issue -> https://github.com/MudBlazor/MudBlazor/issues/10882 *@
                     <MudStack Row="@true" Wrap="Wrap.NoWrap" AlignItems="AlignItems.Center" Spacing="1">
                         @if (context.ConfigurationState.IsConfigured)
                         {
@@ -67,14 +69,14 @@
                         }
                         else
                         {
-                            <MudTooltip Text="@this.GetConfigurationTooltip(context)">
+                            <MudTooltip Text="@this.GetConfigurationTooltip(context)" RootStyle="display:inline-flex;">
                                 <MudIcon Icon="@AppIcons.WARNING" Color="Color.Warning" />
                             </MudTooltip>
                         }
 
                         @if (context.MayRequireApproval)
                         {
-                            <MudTooltip Text="@this.GetApprovalTooltip(context)">
+                            <MudTooltip Text="@this.GetApprovalTooltip(context)" RootStyle="display:inline-flex;">
                                 <MudIcon Icon="@AppIcons.TOOL_REQUIRES_CONFIRMATION" Color="Color.Default" />
                             </MudTooltip>
                         }
