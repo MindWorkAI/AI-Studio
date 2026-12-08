@@ -152,7 +152,9 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
             if (timeoutCts.IsCancellationRequested)
                 throw new TimeoutException($"Reading the text of the document timed out after {timeoutSeconds} seconds.");
 
-            throw new InvalidOperationException(DescribeFailure(extraction));
+            // A document AI Studio cannot read is an expected outcome; a failure of the runtime or the disk is none:
+            var failure = DescribeFailure(extraction);
+            throw IsFailureOfTheDocument(extraction.ErrorCode) ? new WebDocumentUnreadableException(failure) : new InvalidOperationException(failure);
         }
 
         return new RetrievedWebPage
@@ -201,6 +203,16 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
         FileExtractionErrorCode.TIMEOUT => "Reading the text of the document took too long.",
         _ => "AI Studio could not read the text of the document.",
     };
+
+    /// <summary>
+    /// Whether a failed extraction lies with the document itself, such as its format or a missing
+    /// text layer, rather than with the runtime or the disk.
+    /// </summary>
+    /// <param name="errorCode">The code of the failed extraction.</param>
+    internal static bool IsFailureOfTheDocument(FileExtractionErrorCode errorCode) => errorCode is
+        FileExtractionErrorCode.UNSUPPORTED or FileExtractionErrorCode.EXECUTABLE_REJECTED or FileExtractionErrorCode.PDF_ENCRYPTED or
+        FileExtractionErrorCode.NO_TEXT_EXTRACTED or FileExtractionErrorCode.NO_CONTENT or
+        FileExtractionErrorCode.NOT_A_VALID_PDF or FileExtractionErrorCode.NOT_A_VALID_SPREADSHEET or FileExtractionErrorCode.NOT_A_VALID_DOCUMENT or FileExtractionErrorCode.NOT_TEXT_CONTENT;
 
     /// <summary>
     /// Whether a response of this media type may hold a document such as a PDF.

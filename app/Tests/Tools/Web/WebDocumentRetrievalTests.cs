@@ -242,7 +242,8 @@ public sealed class WebDocumentRetrievalTests
     {
         using var server = new LoopbackWebServer(document: Pdf(new string('x', 2048)));
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(maxBytes: 1024)));
+        // Its own type, so a search counts it as an expected outcome instead of logging an error:
+        var exception = await Assert.ThrowsAsync<WebDocumentUnreadableException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(maxBytes: 1024)));
 
         Assert.Multiple(() =>
         {
@@ -284,6 +285,20 @@ public sealed class WebDocumentRetrievalTests
             Assert.That(failure, Does.Not.Contain(PATH), "The path names the data directory and the user name of this computer.");
             Assert.That(failure, Does.Not.Contain("someone"));
         });
+    }
+
+    [TestCase(FileExtractionErrorCode.UNSUPPORTED, true)]
+    [TestCase(FileExtractionErrorCode.EXECUTABLE_REJECTED, true)]
+    [TestCase(FileExtractionErrorCode.PDF_ENCRYPTED, true)]
+    [TestCase(FileExtractionErrorCode.NO_TEXT_EXTRACTED, true)]
+    [TestCase(FileExtractionErrorCode.NOT_A_VALID_PDF, true)]
+    [TestCase(FileExtractionErrorCode.FILE_NOT_FOUND, false)]
+    [TestCase(FileExtractionErrorCode.INTERNAL, false)]
+    [TestCase(FileExtractionErrorCode.TIMEOUT, false)]
+    public void OnlyAFailureOfTheDocumentItselfCountsAsAnUnreadableDocument(FileExtractionErrorCode errorCode, bool expected)
+    {
+        // A scanned PDF is what documents of the web bring along; a failure of the runtime or the disk is something going wrong:
+        Assert.That(WebPageRetrievalService.IsFailureOfTheDocument(errorCode), Is.EqualTo(expected));
     }
 
     [Test]

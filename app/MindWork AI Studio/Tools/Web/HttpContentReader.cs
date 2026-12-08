@@ -57,11 +57,11 @@ public static class HttpContentReader
     /// <param name="path">The file to create. It must not exist yet.</param>
     /// <param name="maxResponseBytes">The most that may be read.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <exception cref="HttpRequestException">The body exceeds the limit.</exception>
+    /// <exception cref="WebDocumentUnreadableException">The body exceeds the limit. Not an HttpRequestException, because a document too large is an expected outcome rather than a failure of the request.</exception>
     public static async Task CopyToFileWithLimitAsync(HttpContent content, string path, long maxResponseBytes, CancellationToken token)
     {
         if (content.Headers.ContentLength is { } contentLength && contentLength > maxResponseBytes)
-            throw new HttpRequestException($"The document is too large. Maximum allowed size is {maxResponseBytes} bytes.");
+            throw new WebDocumentUnreadableException($"The document is too large. Maximum allowed size is {maxResponseBytes} bytes.");
 
         await using var stream = await content.ReadAsStreamAsync(token);
         await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, CHUNK_SIZE, useAsync: true);
@@ -75,7 +75,7 @@ public static class HttpContentReader
 
             written += read;
             if (written > maxResponseBytes)
-                throw new HttpRequestException($"The document is too large. Maximum allowed size is {maxResponseBytes} bytes.");
+                throw new WebDocumentUnreadableException($"The document is too large. Maximum allowed size is {maxResponseBytes} bytes.");
 
             await file.WriteAsync(chunk.AsMemory(0, read), token);
         }

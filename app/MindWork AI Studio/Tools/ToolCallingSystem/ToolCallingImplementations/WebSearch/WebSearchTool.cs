@@ -848,6 +848,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
         WebSearchPageRetrievalOutcome.PAGE_TIMED_OUT => "Loading the page timed out.",
         WebSearchPageRetrievalOutcome.RETRIEVAL_TIMED_OUT => "The time budget for loading all result pages ran out before this one was loaded.",
         WebSearchPageRetrievalOutcome.NO_READABLE_CONTENT => "The page was loaded but held no readable static content, which is what a page assembled in the browser looks like from here.",
+        WebSearchPageRetrievalOutcome.UNREADABLE_DOCUMENT => "The result is a document whose text could not be read, such as a scanned or protected PDF, a format AI Studio does not read, or one above the size limit.",
         _ => "The page could not be loaded.",
     };
 

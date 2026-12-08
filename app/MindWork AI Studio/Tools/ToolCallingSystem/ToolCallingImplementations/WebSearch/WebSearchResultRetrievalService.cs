@@ -122,6 +122,18 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
             Interlocked.Increment(ref counters.PageTimedOut);
             return new(candidate, null, WebSearchPageRetrievalOutcome.PAGE_TIMED_OUT);
         }
+        catch (WebDocumentUnreadableException exception)
+        {
+            //
+            // Before the general case below: a scanned PDF or a document above the size limit is
+            // what reading documents of the web brings along, not something going wrong. It holds
+            // no readable content, like a page assembled in the browser, and is logged without the
+            // stack trace an error gets:
+            //
+            Interlocked.Increment(ref counters.EmptyContent);
+            LOGGER.LogInformation("Could not read the document of a search result. Reason={Reason}", exception.Message);
+            return new(candidate, null, WebSearchPageRetrievalOutcome.UNREADABLE_DOCUMENT);
+        }
         catch (InvalidOperationException exception)
         {
             //
