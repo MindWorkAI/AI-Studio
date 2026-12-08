@@ -1453,6 +1453,11 @@ CONFIG["SETTINGS"] = {}
 --                                            reads such addresses only, so this level then reads
 --                                            the same documents as ALL_ADDRESSES.
 --                           ALL_ADDRESSES -> documents from every address the tool may read.
+--                         The results which web_search and search_confluence read follow this
+--                         setting and maxDocumentMegabytes as well, while read_web_page is switched
+--                         on. A result of web_search lies on a public address, so web_search reads
+--                         its document with ALL_ADDRESSES, and with INTERNAL_AND_LINKS_FROM_CHAT
+--                         when its address stood in the chat already.
 --                         Requires AI Studio v26.12.1 or newer; older versions ignore it.
 --   maxDocumentMegabytes  The largest document the AI may download, in megabytes, as an integer
 --                         string, at most 200. Default: 50. The document lands in a temporary file

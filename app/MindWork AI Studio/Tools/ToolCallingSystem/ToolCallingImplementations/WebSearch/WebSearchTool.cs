@@ -556,13 +556,17 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
                 searchTimeoutSeconds),
             context.SettingsValues,
             token);
+
+        // Documents are filtered while the runtime reads them and once more below; the user hears of both together:
+        await using var reportingScope = promptInjectionGuardService.BeginAction();
         var retrievalResult = await this.pageRetrievalService.RetrieveAsync(
             searchResponse.Candidates,
             pageTimeoutSeconds,
             allPagesRetrievalTimeoutSeconds,
             maxTotalContentCharacters,
             minContentCharactersPerResult,
-            token);
+            token,
+            await CreateDocumentOptionsAsync(context, maxTotalContentCharacters, reportingScope));
 
         //
         // Everything a result carries is untrusted material from the public web, so all of it is
@@ -578,7 +582,8 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
                 .Select(result => (
                     Content: BuildModelContent(result),
                     Source: PromptInjectionSource.WebContent(result.CitationUrl.ToString())))
-                .ToList());
+                .ToList(),
+            reportingScope);
 
         var resultArray = new JsonArray();
         var sources = new List<Source>();
@@ -675,6 +680,58 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
             Sources = sources,
             Passages = passages,
         };
+    }
+
+    /// <summary>
+    /// Decides for each hit whether a document there is read, such as a PDF.
+    /// </summary>
+    /// <remarks>
+    /// Documents follow the settings of Read Web Page, read_web_page.documentAccess and
+    /// read_web_page.maxDocumentMegabytes, so that one setting decides for every tool from where
+    /// the AI reads documents. Reading a hit reads what Read Web Page would, so no document is read
+    /// while that tool is switched off, by the user or by the organization, as for the hits of
+    /// Search Confluence. A hit lies on a public address, since this tool reads no other, so it is
+    /// never internal: only ALL_ADDRESSES lets its document through, and
+    /// INTERNAL_AND_LINKS_FROM_CHAT when the address of the hit was given in the chat already.
+    /// </remarks>
+    /// <param name="context">The context of the call, for the chat.</param>
+    /// <param name="maxContentCharacters">The character budget of all hits, which a document may take as a whole when the other hits fail.</param>
+    /// <param name="reportingScope">The action of the search.</param>
+    /// <returns>The decision per hit, or null when no document is read at all.</returns>
+    private static async Task<Func<Uri, WebDocumentOptions?>?> CreateDocumentOptionsAsync(ToolExecutionContext context, int maxContentCharacters, PromptInjectionReportingScope reportingScope)
+    {
+        var toolRegistry = Program.SERVICE_PROVIDER?.GetService<ToolRegistry>();
+        var toolSettingsService = Program.SERVICE_PROVIDER?.GetService<ToolSettingsService>();
+        if (toolRegistry is null || toolSettingsService is null || !toolRegistry.IsToolActive(ToolSelectionRules.READ_WEB_PAGE_TOOL_ID))
+            return null;
+
+        var (documentAccess, maxDocumentBytes) = await ReadWebPageTool.ReadDocumentSettingsAsync(toolSettingsService);
+        return CreateDocumentOptions(documentAccess, maxDocumentBytes, maxContentCharacters, context.ChatThread.IsWebAddressGivenToTheModel, reportingScope);
+    }
+
+    /// <summary>
+    /// Decides for each hit whether a document there is read, given the settings, see CreateDocumentOptionsAsync.
+    /// </summary>
+    /// <param name="documentAccess">From where documents are read.</param>
+    /// <param name="maxDocumentBytes">The largest document which is downloaded.</param>
+    /// <param name="maxContentCharacters">The character budget of all hits.</param>
+    /// <param name="isGivenInChat">Whether an address was given in the chat, see ChatThread.IsWebAddressGivenToTheModel.</param>
+    /// <param name="reportingScope">The action of the search.</param>
+    /// <returns>The decision per hit, or null when no document is read at all.</returns>
+    internal static Func<Uri, WebDocumentOptions?>? CreateDocumentOptions(DocumentAccess documentAccess, long maxDocumentBytes, int maxContentCharacters, Func<Uri, bool> isGivenInChat, PromptInjectionReportingScope? reportingScope)
+    {
+        if (documentAccess is not (DocumentAccess.ALL_ADDRESSES or DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT))
+            return null;
+
+        return hit => ReadWebPageTool.IsDocumentAllowed(documentAccess, isInternal: false, isGivenInChat: isGivenInChat(hit))
+            ? new WebDocumentOptions
+            {
+                IsAllowed = (_, _) => true,
+                MaxBytes = maxDocumentBytes,
+                MaxCharacters = maxContentCharacters,
+                ReportingScope = reportingScope,
+            }
+            : null;
     }
 
     /// <summary>
