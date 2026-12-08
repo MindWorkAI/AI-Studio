@@ -121,12 +121,13 @@ public static class ToolSettingsOptionSources
 
         OUTBOUND_DATA_RESTRICTION => Enum.GetValues<OutboundDataRestriction>().Select(restriction => new ToolSettingsOption(restriction.ToString(), restriction.Name)).ToList(),
 
+        // The names of the outbound data restriction, whose levels these follow, see DocumentAccess:
         DOCUMENT_ACCESS =>
         [
             new(nameof(DocumentAccess.OFF), TB("Off: only web pages and text formats")),
-            new(nameof(DocumentAccess.INTERNAL_ONLY), TB("Only from the wiki and the allowed private hosts")),
-            new(nameof(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT), TB("From the wiki, the allowed private hosts, and links in the chat")),
-            new(nameof(DocumentAccess.ALL_ADDRESSES), TB("From every address the tool may read")),
+            new(nameof(DocumentAccess.ONLY_CONFIGURED_SERVICES), OutboundDataRestriction.ONLY_CONFIGURED_SERVICES.Name),
+            new(nameof(DocumentAccess.ONLY_LINKS_FROM_CHAT), OutboundDataRestriction.ONLY_LINKS_FROM_CHAT.Name),
+            new(nameof(DocumentAccess.UNRESTRICTED), OutboundDataRestriction.UNRESTRICTED.Name),
         ],
 
         _ => [],

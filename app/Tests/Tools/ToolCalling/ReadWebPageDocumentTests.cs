@@ -1,5 +1,6 @@
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 using AIStudio.Tools.Web;
 
@@ -22,14 +23,14 @@ public sealed class ReadWebPageDocumentTests
 
     [TestCase(DocumentAccess.OFF, true, false, false)]
     [TestCase(DocumentAccess.OFF, false, true, false)]
-    [TestCase(DocumentAccess.INTERNAL_ONLY, true, false, true)]
-    [TestCase(DocumentAccess.INTERNAL_ONLY, false, false, false)]
-    [TestCase(DocumentAccess.INTERNAL_ONLY, false, true, false)]
-    [TestCase(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, true, false, true)]
-    [TestCase(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, false, true, true)]
-    [TestCase(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, false, false, false)]
-    [TestCase(DocumentAccess.ALL_ADDRESSES, true, false, true)]
-    [TestCase(DocumentAccess.ALL_ADDRESSES, false, false, true)]
+    [TestCase(DocumentAccess.ONLY_CONFIGURED_SERVICES, true, false, true)]
+    [TestCase(DocumentAccess.ONLY_CONFIGURED_SERVICES, false, false, false)]
+    [TestCase(DocumentAccess.ONLY_CONFIGURED_SERVICES, false, true, false)]
+    [TestCase(DocumentAccess.ONLY_LINKS_FROM_CHAT, true, false, true)]
+    [TestCase(DocumentAccess.ONLY_LINKS_FROM_CHAT, false, true, true)]
+    [TestCase(DocumentAccess.ONLY_LINKS_FROM_CHAT, false, false, false)]
+    [TestCase(DocumentAccess.UNRESTRICTED, true, false, true)]
+    [TestCase(DocumentAccess.UNRESTRICTED, false, false, true)]
     public void TheSettingDecidesFromWhereDocumentsAreRead(DocumentAccess documentAccess, bool isInternal, bool isGivenInChat, bool expected)
     {
         Assert.That(ReadWebPageTool.IsDocumentAllowed(documentAccess, isInternal, isGivenInChat), Is.EqualTo(expected));
@@ -41,8 +42,8 @@ public sealed class ReadWebPageDocumentTests
         var url = new Uri("https://example.org/report.pdf");
         Assert.Multiple(() =>
         {
-            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.LOW, isGivenInChat: true), Is.True, "A public document needs no High-confidence provider.");
-            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.HIGH, isGivenInChat: false), Is.False, "An address the model chose itself is refused, whatever the provider.");
+            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.LOW, isGivenInChat: true), Is.True, "A public document needs no High-confidence provider.");
+            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.HIGH, isGivenInChat: false), Is.False, "An address the model chose itself is refused, whatever the provider.");
         });
     }
 
@@ -50,15 +51,15 @@ public sealed class ReadWebPageDocumentTests
     public void AnInternalDocumentGivenInTheChatStillNeedsAHighConfidenceProvider()
     {
         var url = new Uri("https://wiki.example.org/confluence/download/attachments/42/guideline.pdf");
-        var exception = Assert.Throws<WebPageAccessBlockedException>(() => ReadWebPageTool.MayReadDocument(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.MEDIUM, isGivenInChat: true));
+        var exception = Assert.Throws<WebPageAccessBlockedException>(() => ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.MEDIUM, isGivenInChat: true));
         Assert.That(exception!.Reason, Is.EqualTo(WebPageAccessBlockReason.INSUFFICIENT_PROVIDER_CONFIDENCE));
     }
 
     [Test]
     public void TheInstructionsNameTheLinksOfTheChat()
     {
-        var withWiki = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.ON, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT);
-        var withoutWiki = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.ON, OutboundDataRestriction.UNRESTRICTED, wiki: null, documentAccess: DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT);
+        var withWiki = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.ON, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.ONLY_LINKS_FROM_CHAT);
+        var withoutWiki = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.ON, OutboundDataRestriction.UNRESTRICTED, wiki: null, documentAccess: DocumentAccess.ONLY_LINKS_FROM_CHAT);
         Assert.Multiple(() =>
         {
             Assert.That(withWiki, Does.Contain("the wiki configured in AI Studio").And.Contain("stands word for word in the chat"));
@@ -66,16 +67,31 @@ public sealed class ReadWebPageDocumentTests
         });
     }
 
-    [TestCase(null, DocumentAccess.INTERNAL_ONLY)]
-    [TestCase("", DocumentAccess.INTERNAL_ONLY)]
-    [TestCase("INTERNAL_AND_LINKS_FROM_CHAT", DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT)]
-    [TestCase("ALL_ADDRESSES", DocumentAccess.ALL_ADDRESSES)]
+    [TestCase(null, DocumentAccess.ONLY_CONFIGURED_SERVICES)]
+    [TestCase("", DocumentAccess.ONLY_CONFIGURED_SERVICES)]
+    [TestCase("ONLY_LINKS_FROM_CHAT", DocumentAccess.ONLY_LINKS_FROM_CHAT)]
+    [TestCase("UNRESTRICTED", DocumentAccess.UNRESTRICTED)]
     [TestCase("OFF", DocumentAccess.OFF)]
     [TestCase("EVERYTHING", DocumentAccess.OFF)]
     [TestCase("2", DocumentAccess.OFF)]
     public void AValueWhichNamesNoChoiceReadsAsOff(string? configuredValue, DocumentAccess expected)
     {
         Assert.That(ReadWebPageTool.ReadDocumentAccess(configuredValue), Is.EqualTo(expected), "A guess too loose would let the AI read documents nobody allowed.");
+    }
+
+    [Test]
+    public void TheOptionsCarryTheNamesOfTheOutboundDataRestriction()
+    {
+        var options = ToolSettingsOptionSources.Resolve(ToolSettingsOptionSources.DOCUMENT_ACCESS).ToDictionary(option => option.Value, option => option.Label);
+        var outboundNames = Enum.GetValues<OutboundDataRestriction>().ToDictionary(restriction => restriction.ToString(), restriction => restriction.Name);
+
+        // A configured service means the same in both settings, so an organization reads one wording for both:
+        Assert.Multiple(() =>
+        {
+            Assert.That(options.Keys, Is.EquivalentTo(Enum.GetNames<DocumentAccess>()));
+            foreach (var (value, name) in outboundNames)
+                Assert.That(options[value], Is.EqualTo(name), $"The document option {value} shows the name of the outbound data restriction.");
+        });
     }
 
     [TestCase("https://wiki.example.org/confluence/download/attachments/42/guideline.pdf", false, true)]
@@ -91,14 +107,14 @@ public sealed class ReadWebPageDocumentTests
     {
         var url = new Uri("https://wiki.example.org/confluence/download/attachments/42/guideline.pdf");
 
-        var exception = Assert.Throws<WebPageAccessBlockedException>(() => ReadWebPageTool.MayReadDocument(DocumentAccess.INTERNAL_ONLY, url, false, WIKI, ConfidenceLevel.MEDIUM));
-        var exceptionForAllAddresses = Assert.Throws<WebPageAccessBlockedException>(() => ReadWebPageTool.MayReadDocument(DocumentAccess.ALL_ADDRESSES, url, false, WIKI, ConfidenceLevel.MEDIUM));
+        var exception = Assert.Throws<WebPageAccessBlockedException>(() => ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_CONFIGURED_SERVICES, url, false, WIKI, ConfidenceLevel.MEDIUM));
+        var exceptionForAllAddresses = Assert.Throws<WebPageAccessBlockedException>(() => ReadWebPageTool.MayReadDocument(DocumentAccess.UNRESTRICTED, url, false, WIKI, ConfidenceLevel.MEDIUM));
 
         Assert.Multiple(() =>
         {
             Assert.That(exception!.Reason, Is.EqualTo(WebPageAccessBlockReason.INSUFFICIENT_PROVIDER_CONFIDENCE), "The wiki is internal even on a public address.");
             Assert.That(exceptionForAllAddresses!.Reason, Is.EqualTo(WebPageAccessBlockReason.INSUFFICIENT_PROVIDER_CONFIDENCE), "Allowing every address does not lift the confidence check.");
-            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.INTERNAL_ONLY, url, false, WIKI, ConfidenceLevel.HIGH), Is.True);
+            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_CONFIGURED_SERVICES, url, false, WIKI, ConfidenceLevel.HIGH), Is.True);
         });
     }
 
@@ -108,16 +124,16 @@ public sealed class ReadWebPageDocumentTests
         var url = new Uri("https://example.org/report.pdf");
         Assert.Multiple(() =>
         {
-            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.ALL_ADDRESSES, url, false, WIKI, ConfidenceLevel.LOW), Is.True);
-            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.INTERNAL_ONLY, url, false, WIKI, ConfidenceLevel.HIGH), Is.False, "Refused by the setting, whatever the provider.");
+            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.UNRESTRICTED, url, false, WIKI, ConfidenceLevel.LOW), Is.True);
+            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_CONFIGURED_SERVICES, url, false, WIKI, ConfidenceLevel.HIGH), Is.False, "Refused by the setting, whatever the provider.");
         });
     }
 
     [Test]
     public void TheInstructionsNameWhereDocumentsAreRead()
     {
-        var internalOnly = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, WIKI, ["intranet.example.org"], documentAccess: DocumentAccess.INTERNAL_ONLY);
-        var allAddresses = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.ALL_ADDRESSES);
+        var internalOnly = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, WIKI, ["intranet.example.org"], documentAccess: DocumentAccess.ONLY_CONFIGURED_SERVICES);
+        var allAddresses = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.UNRESTRICTED);
         var off = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.OFF);
 
         Assert.Multiple(() =>
@@ -131,7 +147,7 @@ public sealed class ReadWebPageDocumentTests
     [Test]
     public void WithoutWikiAndAllowedHostsNoDocumentIsInternal()
     {
-        var instructions = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, wiki: null, documentAccess: DocumentAccess.INTERNAL_ONLY);
+        var instructions = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, wiki: null, documentAccess: DocumentAccess.ONLY_CONFIGURED_SERVICES);
         Assert.That(instructions, Does.Contain("cannot be read"), "The model must not spend its calls on documents which are refused anyway.");
     }
 
@@ -146,8 +162,8 @@ public sealed class ReadWebPageDocumentTests
         Assert.That(state?.IsConfigured, Is.False);
     }
 
-    [TestCase("documentAccess", "ALL_ADDRESSES")]
-    [TestCase("documentAccess", "INTERNAL_AND_LINKS_FROM_CHAT")]
+    [TestCase("documentAccess", "UNRESTRICTED")]
+    [TestCase("documentAccess", "ONLY_LINKS_FROM_CHAT")]
     [TestCase("maxDocumentMegabytes", "200")]
     public async Task AValidDocumentSettingIsAccepted(string fieldName, string value)
     {

@@ -22,7 +22,7 @@ public sealed class WebSearchDocumentTests
         WebSearchTool.CreateDocumentOptions(documentAccess, 1024, 100_000, hit => hit == GIVEN, reportingScope: null);
 
     [TestCase(DocumentAccess.OFF)]
-    [TestCase(DocumentAccess.INTERNAL_ONLY)]
+    [TestCase(DocumentAccess.ONLY_CONFIGURED_SERVICES)]
     public void WithoutPublicDocumentsNoHitReadsOne(DocumentAccess documentAccess)
     {
         Assert.That(Create(documentAccess), Is.Null, "A hit of the web search is never internal.");
@@ -31,7 +31,7 @@ public sealed class WebSearchDocumentTests
     [Test]
     public void WithAllAddressesEveryHitReadsItsDocument()
     {
-        var create = Create(DocumentAccess.ALL_ADDRESSES)!;
+        var create = Create(DocumentAccess.UNRESTRICTED)!;
         Assert.Multiple(() =>
         {
             Assert.That(create(GIVEN), Is.Not.Null);
@@ -44,7 +44,7 @@ public sealed class WebSearchDocumentTests
     [Test]
     public void WithTheLinksOfTheChatOnlyAGivenHitReadsItsDocument()
     {
-        var create = Create(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT)!;
+        var create = Create(DocumentAccess.ONLY_LINKS_FROM_CHAT)!;
         Assert.Multiple(() =>
         {
             Assert.That(create(GIVEN), Is.Not.Null, "The address stood in the chat before the search found it.");

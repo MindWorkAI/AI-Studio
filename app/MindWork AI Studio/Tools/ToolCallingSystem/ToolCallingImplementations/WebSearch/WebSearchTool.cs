@@ -691,8 +691,8 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
     /// the AI reads documents. Reading a hit reads what Read Web Page would, so no document is read
     /// while that tool is switched off, by the user or by the organization, as for the hits of
     /// Search Confluence. A hit lies on a public address, since this tool reads no other, so it is
-    /// never internal: only ALL_ADDRESSES lets its document through, and
-    /// INTERNAL_AND_LINKS_FROM_CHAT when the address of the hit was given in the chat already.
+    /// never internal: only UNRESTRICTED lets its document through, and
+    /// ONLY_LINKS_FROM_CHAT when the address of the hit was given in the chat already.
     /// </remarks>
     /// <param name="context">The context of the call, for the chat.</param>
     /// <param name="maxContentCharacters">The character budget of all hits, which a document may take as a whole when the other hits fail.</param>
@@ -720,7 +720,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
     /// <returns>The decision per hit, or null when no document is read at all.</returns>
     internal static Func<Uri, WebDocumentOptions?>? CreateDocumentOptions(DocumentAccess documentAccess, long maxDocumentBytes, int maxContentCharacters, Func<Uri, bool> isGivenInChat, PromptInjectionReportingScope? reportingScope)
     {
-        if (documentAccess is not (DocumentAccess.ALL_ADDRESSES or DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT))
+        if (documentAccess is not (DocumentAccess.UNRESTRICTED or DocumentAccess.ONLY_LINKS_FROM_CHAT))
             return null;
 
         return hit => ReadWebPageTool.IsDocumentAllowed(documentAccess, isInternal: false, isGivenInChat: isGivenInChat(hit))

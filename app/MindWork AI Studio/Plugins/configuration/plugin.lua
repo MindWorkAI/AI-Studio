@@ -1439,25 +1439,28 @@ CONFIG["SETTINGS"] = {}
 --                         filters the text for prompt injections, and cuts it at
 --                         maxContentCharacters. Documents from a private or VPN address or from the
 --                         Confluence wiki require a provider with HIGH confidence and raise the
---                         chat to HIGH. Allowed values are:
---                           OFF           -> no documents, only web pages and text formats.
---                           INTERNAL_ONLY -> only documents of the wiki and of the allowed private
---                                            hosts. This is the default.
---                           INTERNAL_AND_LINKS_FROM_CHAT
---                                         -> documents of the wiki and of the allowed private
---                                            hosts, and documents whose address stands in the
---                                            chat, written by the user or returned by a tool,
---                                            exactly as it stands there. These are the same
---                                            addresses ONLY_LINKS_FROM_CHAT lets a chat read as
---                                            pages. While freeAddressChoice is OFF, the tool
---                                            reads such addresses only, so this level then reads
---                                            the same documents as ALL_ADDRESSES.
---                           ALL_ADDRESSES -> documents from every address the tool may read.
+--                         chat to HIGH. The values besides OFF carry the names of
+--                         internalPageOutboundDataRestriction, whose configured services are the
+--                         same: the Confluence wiki and the allowed private hosts. Allowed values are:
+--                           OFF                      -> no documents, only web pages and text formats.
+--                           ONLY_CONFIGURED_SERVICES -> only documents of the services configured in
+--                                                       AI Studio. This is the default.
+--                           ONLY_LINKS_FROM_CHAT     -> documents of the configured services, and
+--                                                       documents whose address stands in the chat,
+--                                                       written by the user or returned by a tool,
+--                                                       exactly as it stands there. These are the
+--                                                       same addresses ONLY_LINKS_FROM_CHAT of
+--                                                       internalPageOutboundDataRestriction lets a
+--                                                       chat read as pages. While freeAddressChoice
+--                                                       is OFF, the tool reads such addresses only,
+--                                                       so this level then reads the same documents
+--                                                       as UNRESTRICTED.
+--                           UNRESTRICTED             -> documents from every address the tool may read.
 --                         The results which web_search and search_confluence read follow this
 --                         setting and maxDocumentMegabytes as well, while read_web_page is switched
 --                         on. A result of web_search lies on a public address, so web_search reads
---                         its document with ALL_ADDRESSES, and with INTERNAL_AND_LINKS_FROM_CHAT
---                         when its address stood in the chat already.
+--                         its document with UNRESTRICTED, and with ONLY_LINKS_FROM_CHAT when its
+--                         address stood in the chat already.
 --                         Requires AI Studio v26.12.1 or newer; older versions ignore it.
 --   maxDocumentMegabytes  The largest document the AI may download, in megabytes, as an integer
 --                         string, at most 200. Default: 50. The document lands in a temporary file
@@ -1503,7 +1506,7 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.freeAddressChoice"] = "OFF",
 --     ["read_web_page.allowedPrivateHosts"] = "example.org, *.example.org",
 --     ["read_web_page.internalPageOutboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
---     ["read_web_page.documentAccess"] = "INTERNAL_ONLY",
+--     ["read_web_page.documentAccess"] = "ONLY_CONFIGURED_SERVICES",
 --     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/"
 -- }
 --
