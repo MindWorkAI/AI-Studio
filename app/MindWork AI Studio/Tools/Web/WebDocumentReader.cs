@@ -14,34 +14,15 @@ namespace AIStudio.Tools.Web;
 /// </remarks>
 /// <param name="rustService">The runtime.</param>
 /// <param name="logger">The logger.</param>
-/// <param name="files">Where documents are downloaded to, or null for the data directory of AI Studio.</param>
-public sealed class WebDocumentReader(RustService rustService, ILogger<WebDocumentReader> logger, WebDocumentFiles? files = null)
+/// <param name="createPath">Makes up the path of a file for one document, or null for the temporary folder of AI Studio, see WebDocumentFiles. Tests pass a folder of their own.</param>
+public sealed class WebDocumentReader(RustService rustService, ILogger<WebDocumentReader> logger, Func<string>? createPath = null)
 {
     /// <summary>
-    /// The UTC ticks from which the next download deletes what earlier ones left behind.
+    /// Makes up the path of a file for one document.
     /// </summary>
-    /// <remarks>
-    /// Only a crash leaves files behind, so the first download after the start looks for them,
-    /// and later ones once per WebDocumentFiles.LEFTOVER_AGE at most.
-    /// </remarks>
-    private long nextLeftoverCleanupTicks;
-
-    /// <summary>
-    /// Makes up the path of a file for one document, after deleting what earlier downloads left behind, when that is due.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">The data directory is not known yet.</exception>
-    public string CreatePath()
-    {
-        var documentFiles = files ?? WebDocumentFiles.InDataDirectory() ?? throw new InvalidOperationException("The data directory is not known yet.");
-        var now = DateTime.UtcNow.Ticks;
-        var due = Interlocked.Read(ref this.nextLeftoverCleanupTicks);
-
-        // Only the download which moves the date on cleans up, so parallel ones do not race for the same files:
-        if (now >= due && Interlocked.CompareExchange(ref this.nextLeftoverCleanupTicks, now + WebDocumentFiles.LEFTOVER_AGE.Ticks, due) == due)
-            documentFiles.DeleteLeftovers(logger);
-
-        return documentFiles.CreatePath();
-    }
+    /// <returns>The path, where no file exists yet.</returns>
+    /// <exception cref="InvalidOperationException">AI Studio has not set its temporary folder yet.</exception>
+    public string CreatePath() => (createPath ?? WebDocumentFiles.CreatePath)();
 
     /// <summary>
     /// Reads the text of a downloaded document.

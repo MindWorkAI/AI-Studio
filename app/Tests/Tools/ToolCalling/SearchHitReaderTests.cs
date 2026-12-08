@@ -4,6 +4,7 @@ using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tests.Tools.Web;
 using AIStudio.Tools.Web;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -123,7 +124,7 @@ public sealed class SearchHitReaderTests
     {
         using var server = new LoopbackWebServer(document: new("application/pdf", System.Text.Encoding.UTF8.GetBytes("The travel guideline.")));
         var directory = Path.Combine(Path.GetTempPath(), $"ai-studio-search-hits-{Guid.NewGuid():N}");
-        var documentReader = new WebDocumentReader(this.rustService, NullLogger<WebDocumentReader>.Instance, new WebDocumentFiles(directory));
+        var documentReader = new WebDocumentReader(this.rustService, NullLogger<WebDocumentReader>.Instance, () => WebDocumentRetrievalTests.CreatePathIn(directory));
         var reader = new SearchHitReader(new WebPageRetrievalService(new HTMLParser(), documentReader), this.guardService, this.toolSettingsService, NullLogger<SearchHitReader>.Instance);
         this.runtime.ReadDelay = TimeSpan.FromSeconds(30);
 
@@ -165,8 +166,8 @@ public sealed class SearchHitReaderTests
     {
         using var server = new LoopbackWebServer(document: new("application/pdf", System.Text.Encoding.UTF8.GetBytes("The travel guideline.")));
 
-        // A folder for documents which the file system refuses, so the document fails in a way no page does:
-        var documentReader = new WebDocumentReader(this.rustService, NullLogger<WebDocumentReader>.Instance, new WebDocumentFiles("invalid\0folder"));
+        // A path which the file system refuses, so the document fails in a way no page does:
+        var documentReader = new WebDocumentReader(this.rustService, NullLogger<WebDocumentReader>.Instance, () => WebDocumentRetrievalTests.CreatePathIn("invalid\0folder"));
         var reader = new SearchHitReader(new WebPageRetrievalService(new HTMLParser(), documentReader), this.guardService, this.toolSettingsService, NullLogger<SearchHitReader>.Instance);
 
         var contents = await reader.ReadAsync([server.Address("/document"), server.Address("/page")], 10_000, (_, documents) => Options(documents));
@@ -181,7 +182,7 @@ public sealed class SearchHitReaderTests
     [Test]
     public void AFailureOfTheFileSystemNamesNoPath()
     {
-        var failure = SearchHitReader.GetFailure(new UnauthorizedAccessException(@"Access to the path 'C:\Users\someone\webDocuments\1234' is denied."));
+        var failure = SearchHitReader.GetFailure(new UnauthorizedAccessException(@"Access to the path 'C:\Users\someone\tmp\1234' is denied."));
         Assert.That(failure, Does.Not.Contain("someone"), "The model must not learn the paths of this computer.");
     }
 

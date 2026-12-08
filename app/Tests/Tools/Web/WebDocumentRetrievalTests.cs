@@ -51,7 +51,7 @@ public sealed class WebDocumentRetrievalTests
         this.serviceProvider = new ServiceCollection().AddSingleton(guardService).AddSingleton(settingsManager).BuildServiceProvider();
         Program.SERVICE_PROVIDER = this.serviceProvider;
 
-        var reader = new WebDocumentReader(this.rustService, NullLogger<WebDocumentReader>.Instance, new WebDocumentFiles(this.directoryPath));
+        var reader = new WebDocumentReader(this.rustService, NullLogger<WebDocumentReader>.Instance, () => CreatePathIn(this.directoryPath));
         this.service = new WebPageRetrievalService(new HTMLParser(), reader);
     }
 
@@ -65,6 +65,15 @@ public sealed class WebDocumentRetrievalTests
 
         if (Directory.Exists(this.directoryPath))
             Directory.Delete(this.directoryPath, true);
+    }
+
+    /// <summary>
+    /// A path in a folder of the test, so that a test sees which files the retrieval left behind.
+    /// </summary>
+    internal static string CreatePathIn(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        return Path.Join(directory, Guid.NewGuid().ToString("N"));
     }
 
     private static LoopbackDocument Pdf(string text, string? fileName = null) => new("application/pdf", Encoding.UTF8.GetBytes(text), fileName);
@@ -265,7 +274,7 @@ public sealed class WebDocumentRetrievalTests
     public void AFailureNeverHandsTheModelThePathOfTheTemporaryFile(FileExtractionErrorCode errorCode)
     {
         // Such as when a virus scanner removed the file before the runtime opened it:
-        const string PATH = @"C:\Users\someone\AppData\Roaming\com.github.mindwork-ai.ai-studio\data\webDocuments\0123456789abcdef";
+        const string PATH = @"C:\Users\someone\AppData\Roaming\com.github.mindwork-ai.ai-studio\data\tmp\0123456789abcdef";
         var extraction = FileExtractionResult.Failed(errorCode, $"The file does not exist: '{PATH}'.");
 
         var failure = WebPageRetrievalService.DescribeFailure(extraction);
