@@ -200,7 +200,8 @@ public sealed class ConfluenceSearchToolTests
     }
 
     [TestCase("readTopHits", "maxResults")]
-    [TestCase("maxHitContentCharacters", "maxTotalContentCharacters")]
+    [TestCase("maxTotalContentCharacters", "maxTotalContentCharacters")]
+    [TestCase("allPagesRetrievalTimeoutSeconds", "allPagesRetrievalTimeoutSeconds")]
     public void TheResultsReadAlongDefaultToWhatWebSearchReads(string confluenceSetting, string webSearchSetting)
     {
         IToolImplementation confluence = new ConfluenceSearchTool(null!, null!, null!, null!);

@@ -46,12 +46,19 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
     private const string BASE_URL_SETTING = "baseUrl";
     private const string TIMEOUT_SECONDS_SETTING = "timeoutSeconds";
     private const string READ_TOP_HITS_SETTING = "readTopHits";
-    private const string MAX_HIT_CONTENT_CHARACTERS_SETTING = "maxHitContentCharacters";
+    private const string MAX_TOTAL_CONTENT_CHARACTERS_SETTING = "maxTotalContentCharacters";
+    private const string ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS_SETTING = "allPagesRetrievalTimeoutSeconds";
     private const string QUERY_ARGUMENT = "query";
     private const string SPACE_KEY_ARGUMENT = "spaceKey";
 
     private const int DEFAULT_TIMEOUT_SECONDS = 30;
     private const int MAX_TIMEOUT_SECONDS = 120;
+
+    // The same as for web_search, whose settings these follow. The default leaves one download and
+    // the reading of its text at the default timeout, so slow documents do not hold up the chat for
+    // several rounds:
+    private const int DEFAULT_ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS = 60;
+    private const int MAX_ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS = 120;
     private const int MAX_QUERY_CHARACTERS = 200;
     private const int MAX_SPACE_KEY_CHARACTERS = 255;
     private const int MAX_CONTENT_CHARACTERS = 30000;
@@ -118,7 +125,8 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
             .Required(BASE_URL_SETTING)
             .Optional(TIMEOUT_SECONDS_SETTING)
             .Optional(READ_TOP_HITS_SETTING)
-            .Optional(MAX_HIT_CONTENT_CHARACTERS_SETTING)
+            .Optional(MAX_TOTAL_CONTENT_CHARACTERS_SETTING)
+            .Optional(ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS_SETTING)
             .Build(),
         // Those of the default level of internal pages, which ends web search. A request gets the
         // ones of the level actually set and of the tools it offers, see
@@ -154,7 +162,8 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
         BASE_URL_SETTING => TB("Confluence Base URL"),
         TIMEOUT_SECONDS_SETTING => TB("Timeout Seconds"),
         READ_TOP_HITS_SETTING => TB("Results Read Along"),
-        MAX_HIT_CONTENT_CHARACTERS_SETTING => TB("Content Characters of the Results Read Along"),
+        MAX_TOTAL_CONTENT_CHARACTERS_SETTING => TB("Maximum Total Content Characters"),
+        ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS_SETTING => TB("All Pages Retrieval Timeout Seconds"),
         _ => TB(fieldDefinition.Title),
     };
 
@@ -163,7 +172,8 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
         BASE_URL_SETTING => TA("The HTTPS address of your Confluence Data Center wiki, including its path if present, such as https://wiki.example.org/confluence/. Confluence Cloud is not supported yet. When your wiki has a private or VPN address, also add its host to the allowed private hosts of Read Web Page, which opens the pages found. Where a chat may send data after a search is decided by the setting 'Where a chat may send data after reading internal pages' of Read Web Page, which applies to wiki pages as well."),
         TIMEOUT_SECONDS_SETTING => TB("(Optional) Search request timeout in seconds."),
         READ_TOP_HITS_SETTING => string.Format(TB("(Optional) How many of the best results the search reads right away, wiki pages and attachments alike, at most {0}. The AI then needs no further step per result, and an answer which needs several searches does not run out of tool calls. 0 switches this off."), SearchHitReader.MAX_HITS_TO_READ),
-        MAX_HIT_CONTENT_CHARACTERS_SETTING => string.Format(TB("(Optional) How many characters of content the results read along bring together, at most {0}. The results share them, and a result which fails or is short leaves the rest to the others."), SearchHitReader.MAX_CONTENT_CHARACTERS),
+        MAX_TOTAL_CONTENT_CHARACTERS_SETTING => string.Format(TB("(Optional) Total character budget shared by all results read along, at most {0}. A result which fails or is short leaves the rest to the others."), SearchHitReader.MAX_CONTENT_CHARACTERS),
+        ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS_SETTING => string.Format(TB("(Optional) Overall timeout for reading all results read along in seconds, at most {0}. A result which is not read by then counts as failed."), MAX_ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS),
         _ => TB(fieldDefinition.Description),
     };
 
@@ -171,7 +181,8 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
     {
         TIMEOUT_SECONDS_SETTING => DEFAULT_TIMEOUT_SECONDS.ToString(),
         READ_TOP_HITS_SETTING => SearchHitReader.DEFAULT_HITS_TO_READ.ToString(),
-        MAX_HIT_CONTENT_CHARACTERS_SETTING => SearchHitReader.DEFAULT_CONTENT_CHARACTERS.ToString(),
+        MAX_TOTAL_CONTENT_CHARACTERS_SETTING => SearchHitReader.DEFAULT_CONTENT_CHARACTERS.ToString(),
+        ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS_SETTING => DEFAULT_ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS.ToString(),
         _ => null,
     };
 
@@ -191,9 +202,13 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
         if (!ToolSettingsValueParser.TryReadBoundedOptionalNonNegativeInt(settingsValues, READ_TOP_HITS_SETTING, SearchHitReader.MAX_HITS_TO_READ, TB("The setting '{0}' must be a whole number of 0 or more."), TB("The setting '{0}' must be less than or equal to {1}."), out var readTopHitsError))
             return Task.FromResult<ToolConfigurationState?>(new ToolConfigurationState { IsConfigured = false, Message = readTopHitsError });
 
-        if (!ToolSettingsValueParser.TryReadBoundedOptionalPositiveInt(settingsValues, MAX_HIT_CONTENT_CHARACTERS_SETTING, SearchHitReader.MAX_CONTENT_CHARACTERS,
+        if (!ToolSettingsValueParser.TryReadBoundedOptionalPositiveInt(settingsValues, MAX_TOTAL_CONTENT_CHARACTERS_SETTING, SearchHitReader.MAX_CONTENT_CHARACTERS,
                 TB("The setting '{0}' must be a positive integer."), TB("The setting '{0}' must be less than or equal to {1}."), out _, out var contentError))
             return Task.FromResult<ToolConfigurationState?>(new ToolConfigurationState { IsConfigured = false, Message = contentError });
+
+        if (!ToolSettingsValueParser.TryReadBoundedOptionalPositiveInt(settingsValues, ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS_SETTING, MAX_ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS,
+                TB("The setting '{0}' must be a positive integer."), TB("The setting '{0}' must be less than or equal to {1}."), out _, out var allPagesTimeoutError))
+            return Task.FromResult<ToolConfigurationState?>(new ToolConfigurationState { IsConfigured = false, Message = allPagesTimeoutError });
 
         return Task.FromResult<ToolConfigurationState?>(null);
     }
@@ -294,7 +309,8 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
         //
         var mayReadHits = Program.SERVICE_PROVIDER.GetRequiredService<ToolRegistry>().IsToolActive(ToolSelectionRules.READ_WEB_PAGE_TOOL_ID);
         var hitsToRead = mayReadHits ? Math.Min(ToolSettingsValueParser.ReadOptionalNonNegativeInt(context.SettingsValues, READ_TOP_HITS_SETTING) ?? SearchHitReader.DEFAULT_HITS_TO_READ, SearchHitReader.MAX_HITS_TO_READ) : 0;
-        var hitContentCharacters = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, MAX_HIT_CONTENT_CHARACTERS_SETTING) ?? SearchHitReader.DEFAULT_CONTENT_CHARACTERS, SearchHitReader.MAX_CONTENT_CHARACTERS);
+        var hitContentCharacters = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, MAX_TOTAL_CONTENT_CHARACTERS_SETTING) ?? SearchHitReader.DEFAULT_CONTENT_CHARACTERS, SearchHitReader.MAX_CONTENT_CHARACTERS);
+        var allPagesTimeoutSeconds = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS_SETTING) ?? DEFAULT_ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS, MAX_ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS);
         List<Uri> hitUrls = hitsToRead is 0 ? [] : FindHitUrls(page.Body, baseUrl, page.FinalUrl).Take(hitsToRead).ToList();
         var readContents = await searchHitReader.ReadAsync(hitUrls, hitContentCharacters, (_, documents) => new WebPageRetrievalOptions
         {
@@ -306,8 +322,8 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
             Documents = documents,
         },
 
-        // One download and the reading of its text, so slow documents do not hold up the chat for several rounds:
-        maxDuration: TimeSpan.FromSeconds(2 * timeoutSeconds),
+        // All hits together, so slow documents do not hold up the chat for several rounds of the timeout:
+        maxDuration: TimeSpan.FromSeconds(allPagesTimeoutSeconds),
         reportingScope: reportingScope,
         token: token);
 
