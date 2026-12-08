@@ -1443,10 +1443,21 @@ CONFIG["SETTINGS"] = {}
 --                           OFF           -> no documents, only web pages and text formats.
 --                           INTERNAL_ONLY -> only documents of the wiki and of the allowed private
 --                                            hosts. This is the default.
+--                           INTERNAL_AND_LINKS_FROM_CHAT
+--                                         -> documents of the wiki and of the allowed private
+--                                            hosts, and documents whose address stands in the
+--                                            chat, written by the user or returned by a tool,
+--                                            exactly as it stands there. These are the same
+--                                            addresses ONLY_LINKS_FROM_CHAT lets a chat read as
+--                                            pages. While freeAddressChoice is OFF, the tool
+--                                            reads such addresses only, so this level then reads
+--                                            the same documents as ALL_ADDRESSES.
 --                           ALL_ADDRESSES -> documents from every address the tool may read.
+--                         Requires AI Studio v26.12.1 or newer; older versions ignore it.
 --   maxDocumentMegabytes  The largest document the AI may download, in megabytes, as an integer
 --                         string, at most 200. Default: 50. The document lands in a temporary file
---                         while its text is read and is deleted right after.
+--                         while its text is read and is deleted right after. Requires AI Studio
+--                         v26.12.1 or newer; older versions ignore it.
 --
 -- Field names of the Search Confluence tool, which supports Confluence Data Center. Confluence
 -- Cloud is not supported yet.

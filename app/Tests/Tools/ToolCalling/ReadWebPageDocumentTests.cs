@@ -20,19 +20,55 @@ public sealed class ReadWebPageDocumentTests
 {
     private static readonly Uri WIKI = new("https://wiki.example.org/confluence/");
 
-    [TestCase(DocumentAccess.OFF, true, false)]
-    [TestCase(DocumentAccess.OFF, false, false)]
-    [TestCase(DocumentAccess.INTERNAL_ONLY, true, true)]
-    [TestCase(DocumentAccess.INTERNAL_ONLY, false, false)]
-    [TestCase(DocumentAccess.ALL_ADDRESSES, true, true)]
-    [TestCase(DocumentAccess.ALL_ADDRESSES, false, true)]
-    public void TheSettingDecidesFromWhereDocumentsAreRead(DocumentAccess documentAccess, bool isInternal, bool expected)
+    [TestCase(DocumentAccess.OFF, true, false, false)]
+    [TestCase(DocumentAccess.OFF, false, true, false)]
+    [TestCase(DocumentAccess.INTERNAL_ONLY, true, false, true)]
+    [TestCase(DocumentAccess.INTERNAL_ONLY, false, false, false)]
+    [TestCase(DocumentAccess.INTERNAL_ONLY, false, true, false)]
+    [TestCase(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, true, false, true)]
+    [TestCase(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, false, true, true)]
+    [TestCase(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, false, false, false)]
+    [TestCase(DocumentAccess.ALL_ADDRESSES, true, false, true)]
+    [TestCase(DocumentAccess.ALL_ADDRESSES, false, false, true)]
+    public void TheSettingDecidesFromWhereDocumentsAreRead(DocumentAccess documentAccess, bool isInternal, bool isGivenInChat, bool expected)
     {
-        Assert.That(ReadWebPageTool.IsDocumentAllowed(documentAccess, isInternal), Is.EqualTo(expected));
+        Assert.That(ReadWebPageTool.IsDocumentAllowed(documentAccess, isInternal, isGivenInChat), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void APublicDocumentWhoseAddressStandsInTheChatIsReadAtTheLevelOfLinksFromTheChat()
+    {
+        var url = new Uri("https://example.org/report.pdf");
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.LOW, isGivenInChat: true), Is.True, "A public document needs no High-confidence provider.");
+            Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.HIGH, isGivenInChat: false), Is.False, "An address the model chose itself is refused, whatever the provider.");
+        });
+    }
+
+    [Test]
+    public void AnInternalDocumentGivenInTheChatStillNeedsAHighConfidenceProvider()
+    {
+        var url = new Uri("https://wiki.example.org/confluence/download/attachments/42/guideline.pdf");
+        var exception = Assert.Throws<WebPageAccessBlockedException>(() => ReadWebPageTool.MayReadDocument(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.MEDIUM, isGivenInChat: true));
+        Assert.That(exception!.Reason, Is.EqualTo(WebPageAccessBlockReason.INSUFFICIENT_PROVIDER_CONFIDENCE));
+    }
+
+    [Test]
+    public void TheInstructionsNameTheLinksOfTheChat()
+    {
+        var withWiki = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.ON, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT);
+        var withoutWiki = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.ON, OutboundDataRestriction.UNRESTRICTED, wiki: null, documentAccess: DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT);
+        Assert.Multiple(() =>
+        {
+            Assert.That(withWiki, Does.Contain("the wiki configured in AI Studio").And.Contain("stands word for word in the chat"));
+            Assert.That(withoutWiki, Does.Contain("only when their address stands word for word in the chat"), "Without internal sources, the links of the chat still count.");
+        });
     }
 
     [TestCase(null, DocumentAccess.INTERNAL_ONLY)]
     [TestCase("", DocumentAccess.INTERNAL_ONLY)]
+    [TestCase("INTERNAL_AND_LINKS_FROM_CHAT", DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT)]
     [TestCase("ALL_ADDRESSES", DocumentAccess.ALL_ADDRESSES)]
     [TestCase("OFF", DocumentAccess.OFF)]
     [TestCase("EVERYTHING", DocumentAccess.OFF)]
@@ -111,6 +147,7 @@ public sealed class ReadWebPageDocumentTests
     }
 
     [TestCase("documentAccess", "ALL_ADDRESSES")]
+    [TestCase("documentAccess", "INTERNAL_AND_LINKS_FROM_CHAT")]
     [TestCase("maxDocumentMegabytes", "200")]
     public async Task AValidDocumentSettingIsAccepted(string fieldName, string value)
     {

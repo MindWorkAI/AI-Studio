@@ -125,6 +125,7 @@ public static class ToolSettingsOptionSources
         [
             new(nameof(DocumentAccess.OFF), TB("Off: only web pages and text formats")),
             new(nameof(DocumentAccess.INTERNAL_ONLY), TB("Only from the wiki and the allowed private hosts")),
+            new(nameof(DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT), TB("From the wiki, the allowed private hosts, and links in the chat")),
             new(nameof(DocumentAccess.ALL_ADDRESSES), TB("From every address the tool may read")),
         ],
 

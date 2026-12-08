@@ -160,7 +160,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         ALLOWED_PRIVATE_HOSTS_SETTING => TA("(Optional) Host allowlist for private or VPN web pages. For security reasons, private or VPN web pages aren't allowed to be read by default. Separate host patterns with commas, such as example.de, *.example.de. Allowed private hosts require a High-confidence provider. For allowed HTTPS internal hosts, AI Studio also tries the operating system's default sign-in automatically when the server responds with integrated authentication."),
         FREE_ADDRESS_CHOICE_SETTING => TA("(Optional) With free address choice off, the AI reads only web addresses that appear in the chat, such as in your messages, attached documents, or data sources, or that a tool returned. AI Studio refuses every other address. With it on, the AI may also choose addresses itself. Off is the default."),
         INTERNAL_PAGE_OUTBOUND_DATA_RESTRICTION_SETTING => string.Format(TA("(Optional) Internal pages are web pages on a private or VPN address and the pages of your Confluence wiki, whatever its address. Once a chat has read one or searched your wiki, a web search or a web address chosen by the AI could carry internal content to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it reads only pages of your Confluence wiki and of the allowed private hosts. A change applies to pages read later; a chat keeps the level it had when it read a page."), OutboundDataRestriction.ONLY_LINKS_FROM_CHAT.Name, OutboundDataRestriction.ONLY_CONFIGURED_SERVICES.Name),
-        DOCUMENT_ACCESS_SETTING => TA("(Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. By default, it reads them only from your Confluence wiki and the allowed private hosts. Such documents are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters."),
+        DOCUMENT_ACCESS_SETTING => TA("(Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. By default, it reads them only from your Confluence wiki and the allowed private hosts. You can also allow documents whose address stands in the chat, written by you or returned by a tool, or documents from every address. Documents of the wiki and the allowed private hosts are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters."),
         MAX_DOCUMENT_MEGABYTES_SETTING => string.Format(TB("(Optional) The largest document the AI may download, in megabytes, at most {0}. AI Studio writes the document to a temporary file while it reads its text and deletes it right after."), MAX_DOCUMENT_MEGABYTES),
         _ => TB(fieldDefinition.Description),
     };
@@ -312,9 +312,11 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
     /// </summary>
     /// <param name="documentAccess">From where documents are read.</param>
     /// <param name="isInternal">Whether the document came from an internal address, see IsInternalAddress.</param>
-    internal static bool IsDocumentAllowed(DocumentAccess documentAccess, bool isInternal) => documentAccess switch
+    /// <param name="isGivenInChat">Whether the requested address was given in the chat, see ChatThread.IsWebAddressGivenToTheModel.</param>
+    internal static bool IsDocumentAllowed(DocumentAccess documentAccess, bool isInternal, bool isGivenInChat = false) => documentAccess switch
     {
         DocumentAccess.ALL_ADDRESSES => true,
+        DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT => isInternal || isGivenInChat,
         DocumentAccess.INTERNAL_ONLY => isInternal,
         _ => false,
     };
@@ -332,12 +334,13 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
     /// <param name="reachedNonPublicAddress">Whether that address was a non-public one.</param>
     /// <param name="wiki">The configured wiki, or null when none is.</param>
     /// <param name="providerConfidence">The confidence of the provider the document would reach.</param>
+    /// <param name="isGivenInChat">Whether the address requested, before any redirect, was given in the chat, see ChatThread.IsWebAddressGivenToTheModel.</param>
     /// <returns>False when the setting does not allow documents from there.</returns>
     /// <exception cref="WebPageAccessBlockedException">The document is internal, and the provider is not trusted highly enough.</exception>
-    internal static bool MayReadDocument(DocumentAccess documentAccess, Uri finalUrl, bool reachedNonPublicAddress, Uri? wiki, ConfidenceLevel providerConfidence)
+    internal static bool MayReadDocument(DocumentAccess documentAccess, Uri finalUrl, bool reachedNonPublicAddress, Uri? wiki, ConfidenceLevel providerConfidence, bool isGivenInChat = false)
     {
         var isInternal = IsInternalAddress(finalUrl, reachedNonPublicAddress, wiki);
-        if (!IsDocumentAllowed(documentAccess, isInternal))
+        if (!IsDocumentAllowed(documentAccess, isInternal, isGivenInChat))
             return false;
 
         if (isInternal && providerConfidence < ConfidenceLevel.HIGH)
@@ -488,6 +491,8 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         {
             DocumentAccess.ALL_ADDRESSES => $"- {DOCUMENTS} return their text as well. Follow a link to such a document when it holds what the user needs.",
             DocumentAccess.INTERNAL_ONLY when internalSources is not null => $"- {DOCUMENTS} return their text only when they come from {internalSources}, such as the forms and guidelines linked on an intranet or wiki page. Follow such a link when the document holds what the user needs. AI Studio refuses documents from anywhere else.",
+            DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT when internalSources is not null => $"- {DOCUMENTS} return their text only when they come from {internalSources}, such as the forms and guidelines linked on an intranet or wiki page, or when their address stands word for word in the chat, written by the user or returned by a tool. Follow such a link when the document holds what the user needs. AI Studio refuses other documents.",
+            DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT => $"- {DOCUMENTS} return their text only when their address stands word for word in the chat, written by the user or returned by a tool. Follow such a link when the document holds what the user needs. AI Studio refuses other documents.",
             _ => $"- {DOCUMENTS} cannot be read, only web pages and text formats.",
         };
 
@@ -543,6 +548,9 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         // Whatever the restriction, the wiki decides which content is internal:
         var configuredWiki = outboundDataRestriction is OutboundDataRestriction.UNRESTRICTED ? await ConfluenceSearchTool.ReadConfiguredWikiAsync(toolSettingsService) : wiki;
 
+        // The address requested counts, not one a redirect leads to, as with the free address choice:
+        var isGivenInChat = documentAccess is DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT && context.ChatThread.IsWebAddressGivenToTheModel(url);
+
         logger.LogInformation(
             "Starting web page retrieval. ToolCallId={ToolCallId}, Url={Url}, TimeoutSeconds={TimeoutSeconds}, MaxContentCharacters={MaxContentCharacters}",
             context.ToolCallId,
@@ -570,7 +578,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
                     // Always passed, even with documents switched off, so a refusal can say why:
                     Documents = new WebDocumentOptions
                     {
-                        IsAllowed = (finalUrl, reachedNonPublicAddress) => MayReadDocument(documentAccess, finalUrl, reachedNonPublicAddress, configuredWiki, context.ProviderConfidence),
+                        IsAllowed = (finalUrl, reachedNonPublicAddress) => MayReadDocument(documentAccess, finalUrl, reachedNonPublicAddress, configuredWiki, context.ProviderConfidence, isGivenInChat),
                         MaxBytes = maxDocumentBytes,
                         MaxCharacters = maxContentCharacters,
                         ReportingScope = reportingScope,
@@ -580,9 +588,12 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         }
         catch (WebPageAccessBlockedException exception) when (exception.Reason is WebPageAccessBlockReason.DOCUMENT_NOT_ALLOWED)
         {
-            throw new ToolExecutionBlockedException(documentAccess is DocumentAccess.OFF
-                ? TB("This address returned a document, such as a PDF. Reading documents is switched off in the settings of Read Web Page.")
-                : TB("This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and this address is none of them."));
+            throw new ToolExecutionBlockedException(documentAccess switch
+            {
+                DocumentAccess.OFF => TB("This address returned a document, such as a PDF. Reading documents is switched off in the settings of Read Web Page."),
+                DocumentAccess.INTERNAL_AND_LINKS_FROM_CHAT => TB("This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and from addresses which stand word for word in the chat. This address is none of them. If the document is needed, the user can write its address into the chat."),
+                _ => TB("This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and this address is none of them."),
+            });
         }
         catch (WebPageAccessBlockedException exception) when (exception.Reason is WebPageAccessBlockReason.PUBLIC_TARGET_NOT_ALLOWED)
         {
