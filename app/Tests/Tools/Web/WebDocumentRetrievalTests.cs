@@ -219,6 +219,36 @@ public sealed class WebDocumentRetrievalTests
         });
     }
 
+    [TestCase("application/zip")]
+    [TestCase("application/x-msdownload")]
+    [TestCase("application/vnd.android.package-archive")]
+    public async Task AnArchiveOrAProgramIsRefusedBeforeItIsDownloaded(string mediaType)
+    {
+        using var server = new LoopbackWebServer(document: new(mediaType, Encoding.UTF8.GetBytes(DOCUMENT_TEXT)));
+        var asked = false;
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => this.service.RetrieveAsync(server.Address("/document"), Options((_, _) => asked = true)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exception!.Message, Does.Contain("Unsupported content type"), "It declares itself as no document, so it gets no document's refusal either, and costs no download up to the size limit.");
+            Assert.That(asked, Is.False);
+            Assert.That(this.runtime.ReadFiles, Is.Empty);
+            Assert.That(this.LeftAFileBehind(), Is.False);
+        });
+    }
+
+    [Test]
+    public async Task AWordFileSentAsAnArchiveIsReadAsADocument()
+    {
+        // A Word file is an archive inside, and some servers say so:
+        using var server = new LoopbackWebServer(document: new("application/zip", Encoding.UTF8.GetBytes(DOCUMENT_TEXT)));
+
+        var retrieved = await this.service.RetrieveAsync(server.Address("/document.docx"), Options());
+
+        Assert.That(retrieved.ContentKind, Is.EqualTo(WebContentKind.DOCUMENT));
+    }
+
     [Test]
     public async Task WithoutDocumentOptionsADocumentIsRefusedAsBefore()
     {

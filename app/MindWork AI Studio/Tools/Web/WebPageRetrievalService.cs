@@ -215,21 +215,42 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
         FileExtractionErrorCode.NOT_A_VALID_PDF or FileExtractionErrorCode.NOT_A_VALID_SPREADSHEET or FileExtractionErrorCode.NOT_A_VALID_DOCUMENT or FileExtractionErrorCode.NOT_TEXT_CONTENT;
 
     /// <summary>
+    /// The media types of archives, programs, and installers, which declare themselves as no document.
+    /// </summary>
+    private static readonly HashSet<string> NO_DOCUMENT_MEDIA_TYPES = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Archives:
+        "application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/x-rar-compressed",
+        "application/vnd.rar", "application/gzip", "application/x-gzip", "application/x-tar", "application/x-bzip2",
+        "application/x-xz", "application/zstd", "application/x-iso9660-image", "application/x-apple-diskimage",
+
+        // Programs and installers:
+        "application/x-msdownload", "application/x-msdos-program", "application/vnd.microsoft.portable-executable",
+        "application/x-executable", "application/x-elf", "application/x-mach-binary", "application/x-msi",
+        "application/x-ms-installer", "application/vnd.android.package-archive", "application/java-archive",
+        "application/x-sh", "application/wasm",
+    };
+
+    /// <summary>
     /// Whether a response of this media type may hold a document such as a PDF.
     /// </summary>
     /// <remarks>
     /// Documents arrive as application/*, often as application/octet-stream, and sometimes without
     /// any media type. The runtime decides by the content which of them it reads. An image, a
-    /// recording, or a video is none, and downloading it first would cost up to the size limit of
-    /// documents before the runtime refused it. A response without a media type is read as HTML,
-    /// unless the file name of its address names a document, see EmbeddedDocumentLinks.NamesDocument.
+    /// recording, or a video is none, and neither is an archive, a program, or an installer which
+    /// declares itself as one: downloading it first would cost up to the size limit of documents
+    /// before the runtime refused it. Such a response is refused as an unsupported content type
+    /// before its body is downloaded, unless the file name of its address names a document, since a
+    /// server may send a Word or OpenDocument file, an archive inside, as application/zip. A response
+    /// without a media type is read as HTML, unless the file name of its address names a document,
+    /// see EmbeddedDocumentLinks.NamesDocument.
     /// </remarks>
     /// <param name="mediaType">The media type of the response, or an empty one when it has none.</param>
     /// <param name="finalUrl">The address which returned it, after every redirect.</param>
     private static bool MayBeDocument(string mediaType, Uri finalUrl)
     {
         mediaType = mediaType.Trim();
-        if (mediaType.Length is 0)
+        if (mediaType.Length is 0 || NO_DOCUMENT_MEDIA_TYPES.Contains(mediaType))
             return EmbeddedDocumentLinks.NamesDocument(finalUrl.AbsolutePath);
 
         return WebContentTypeClassifier.Classify(mediaType) is null && mediaType.StartsWith("application/", StringComparison.OrdinalIgnoreCase);
