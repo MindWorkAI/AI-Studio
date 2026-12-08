@@ -499,7 +499,8 @@ public sealed class ToolRegistry
     /// Whether a collection requires confirmation when nobody decided: when one of its tools sends its arguments
     /// beyond AI Studio and the services configured in it, see ToolApprovalRules.RequiresApprovalByDefault.
     /// </summary>
-    private ToolApprovalNeed GetDefaultApprovalNeed(string collectionId) => this.GetToolIdsOfCollection(collectionId)
+    /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
+    public ToolApprovalNeed GetDefaultApprovalNeed(string toolOrCollectionId) => this.GetToolIdsOfCollection(this.GetCollectionId(toolOrCollectionId))
         .Select(this.GetDefinition)
         .OfType<ToolDefinition>()
         .Select(definition => this.GetImplementation(definition.ImplementationKey))
@@ -753,8 +754,9 @@ public sealed class ToolRegistry
             tools.Add(new(definition, implementation, await this.toolSettingsService.GetConfigurationStateAsync(definition, implementation)));
         }
 
+        var approvalPolicy = ToolApprovalPolicy.From(this.settingsManager, this);
         return toolsByCollectionId
-            .Select(entry => this.CreateCatalogItem(entry.Key, entry.Value))
+            .Select(entry => this.CreateCatalogItem(entry.Key, entry.Value, approvalPolicy))
             .OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
@@ -762,7 +764,10 @@ public sealed class ToolRegistry
     /// <summary>
     /// Describes one collection with the given tools: a declared one as it presents itself, otherwise the tool which forms it.
     /// </summary>
-    private ToolCatalogItem CreateCatalogItem(string collectionId, List<ToolCatalogTool> tools)
+    /// <param name="collectionId">The ID of the collection.</param>
+    /// <param name="tools">Those of its tools which exist here.</param>
+    /// <param name="approvalPolicy">What the settings say about confirming tool calls, read once for all entries.</param>
+    private ToolCatalogItem CreateCatalogItem(string collectionId, List<ToolCatalogTool> tools, ToolApprovalPolicy approvalPolicy)
     {
         var declaredCollection = this.collectionsById.GetValueOrDefault(collectionId);
         if (declaredCollection is not null)
@@ -780,6 +785,9 @@ public sealed class ToolRegistry
             ConfigurationState = tools.FirstOrDefault(tool => !tool.ConfigurationState.IsConfigured)?.ConfigurationState ?? new() { IsConfigured = true },
             SwitchOffReason = this.GetSwitchOffReason(collectionId),
             MinimumProviderConfidence = this.GetMinimumProviderConfidence(collectionId),
+            ApprovalNeed = this.GetApprovalNeedResolution(collectionId),
+            MayRequireApproval = tools.Any(tool => ToolApprovalRules.MayRequireApproval(approvalPolicy, tool.Definition.Id, tool.Implementation)),
+            AsksInEveryMode = tools.Any(tool => ToolApprovalRules.AsksInEveryMode(tool.Implementation)),
         };
     }
 

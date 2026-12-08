@@ -6,7 +6,7 @@
         @TA("Here you can set general settings for tools. Below the general settings, you can also configure each tool individually.") @TA("Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them.")
     </MudText>
 
-    <ConfigurationSelect OptionDescription="@T("Confirm tool calls")" SelectedValue="@(() => this.SettingsManager.ConfigurationData.Tools.ToolApprovalMode)" Data="@ConfigurationSelectDataFactory.GetToolApprovalModeData()" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.Tools.ToolApprovalMode = selectedValue)" OptionHelp="@TA("Decide which tool calls you confirm before they run. Critical calls send what the AI wrote to third parties, such as the query of a web search. Tools which stay within your organization, such as the search of your data sources, are not critical. In every case, a chat which holds internal content does not use tools which would carry it outside.")" IsLocked="() => ManagedConfiguration.TryGet(x => x.Tools, x => x.ToolApprovalMode, out var meta) && meta.IsLocked"/>
+    <ConfigurationSelect OptionDescription="@T("Confirm tool calls")" SelectedValue="@(() => this.SettingsManager.ConfigurationData.Tools.ToolApprovalMode)" Data="@ConfigurationSelectDataFactory.GetToolApprovalModeData()" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.Tools.ToolApprovalMode = selectedValue)" OptionHelp="@TA("Decide which tool calls you confirm before they run. Whether a tool requires confirmation, you decide in its settings. By default, these are the tools which send what the AI wrote to third parties, such as the query of a web search. In every case, a chat which holds internal content does not use tools which would carry it outside.")" IsLocked="() => ManagedConfiguration.TryGet(x => x.Tools, x => x.ToolApprovalMode, out var meta) && meta.IsLocked"/>
     <ConfigurationOption OptionDescription="@T("Allow a tool for the rest of the chat?")" LabelOn="@T("A confirmation may allow the tool for the rest of the chat")" LabelOff="@T("Every call must be confirmed individually")" State="@(() => this.SettingsManager.ConfigurationData.Tools.AllowApprovingToolsForWholeChat)" StateUpdate="@(updatedState => this.SettingsManager.ConfigurationData.Tools.AllowApprovingToolsForWholeChat = updatedState)" OptionHelp="@TA("When enabled, you can allow a tool for the rest of a chat while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, such assistants cannot use tools which need your confirmation.")" IsLocked="() => ManagedConfiguration.TryGet(x => x.Tools, x => x.AllowApprovingToolsForWholeChat, out var meta) && meta.IsLocked"/>
 
     <MudTable Items="@this.items" Hover="@true" Dense="@true">
@@ -58,15 +58,27 @@
                         <MudIcon Icon="@AppIcons.LOCK" Color="Color.Error" />
                     </MudTooltip>
                 }
-                else if (context.ConfigurationState.IsConfigured)
-                {
-                    <MudIcon Icon="@AppIcons.SUCCESS" Color="Color.Success" />
-                }
                 else
                 {
-                    <MudTooltip Text="@this.GetConfigurationTooltip(context)">
-                        <MudIcon Icon="@AppIcons.WARNING" Color="Color.Warning" />
-                    </MudTooltip>
+                    <MudStack Row="@true" Wrap="Wrap.NoWrap" AlignItems="AlignItems.Center" Spacing="1">
+                        @if (context.ConfigurationState.IsConfigured)
+                        {
+                            <MudIcon Icon="@AppIcons.SUCCESS" Color="Color.Success" />
+                        }
+                        else
+                        {
+                            <MudTooltip Text="@this.GetConfigurationTooltip(context)">
+                                <MudIcon Icon="@AppIcons.WARNING" Color="Color.Warning" />
+                            </MudTooltip>
+                        }
+
+                        @if (context.MayRequireApproval)
+                        {
+                            <MudTooltip Text="@this.GetApprovalTooltip(context)">
+                                <MudIcon Icon="@AppIcons.TOOL_REQUIRES_CONFIRMATION" Color="Color.Default" />
+                            </MudTooltip>
+                        }
+                    </MudStack>
                 }
             </MudTd>
             <MudTd>

@@ -1,4 +1,5 @@
 using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
@@ -54,4 +55,24 @@ public sealed class ToolCatalogItem
     public bool IsActive => this.SwitchOffReason is ToolOfferBlockReason.NONE;
 
     public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
+
+    /// <summary>
+    /// Whether the calls of the collection require confirmation, and who decided it, see ToolRegistry.GetApprovalNeedResolution.
+    /// </summary>
+    public ToolApprovalNeedResolution ApprovalNeed { get; init; } = new(ToolApprovalNeed.NOT_REQUIRED, ToolApprovalNeedSource.DEFAULT);
+
+    /// <summary>
+    /// Whether a call of one of its tools may wait for the confirmation of the user under the settings as they are
+    /// now, see ToolApprovalRules.MayRequireApproval.
+    /// </summary>
+    /// <remarks>
+    /// Unlike ApprovalNeed, this follows DataTools.ToolApprovalMode as well, and a tool which asks whatever the
+    /// settings say, see IToolImplementation.ApprovalRequirement.
+    /// </remarks>
+    public bool MayRequireApproval { get; init; }
+
+    /// <summary>
+    /// Whether one of its tools asks whatever the settings say, see IToolImplementation.ApprovalRequirement.
+    /// </summary>
+    public bool AsksInEveryMode { get; init; }
 }

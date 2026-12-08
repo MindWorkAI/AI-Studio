@@ -108,5 +108,10 @@ public static class ToolApprovalRules
     /// <returns>True when an allowance for the whole chat counts for this tool.</returns>
     public static bool MayApproveForWholeChat(ToolApprovalPolicy policy, IToolImplementation implementation) => policy.MayApproveForWholeChat && implementation.ApprovalRequirement is not ToolApprovalRequirement.EVERY_CALL;
 
-    private static bool AsksInEveryMode(IToolImplementation implementation) => implementation.ApprovalRequirement is ToolApprovalRequirement.ALWAYS or ToolApprovalRequirement.EVERY_CALL;
+    /// <summary>
+    /// Whether the tool asks whatever the user and the organization chose, see IToolImplementation.ApprovalRequirement.
+    /// </summary>
+    /// <param name="implementation">The tool.</param>
+    /// <returns>True when neither the mode nor the need of its collection can spare the question.</returns>
+    public static bool AsksInEveryMode(IToolImplementation implementation) => implementation.ApprovalRequirement is ToolApprovalRequirement.ALWAYS or ToolApprovalRequirement.EVERY_CALL;
 }

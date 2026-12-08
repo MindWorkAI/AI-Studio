@@ -52,7 +52,7 @@
                     </MudPaper>
                 }
 
-                <MudSelect T="ToolSettingsExportMode" Label="@T("Export mode")" @bind-Value="this.mode" Variant="Variant.Outlined" Class="mb-4" Disabled="@this.isExporting" HelperText="@T("This choice applies to settings other than secrets and the minimum provider confidence.")">
+                <MudSelect T="ToolSettingsExportMode" Label="@T("Export mode")" @bind-Value="this.mode" Variant="Variant.Outlined" Class="mb-4" Disabled="@this.isExporting" HelperText="@T("This choice applies to settings other than secrets, the minimum provider confidence, and whether the tool requires confirmation.")">
                     <MudSelectItem T="ToolSettingsExportMode" Value="@ToolSettingsExportMode.LOCKED">@T("Locked settings")</MudSelectItem>
                     <MudSelectItem T="ToolSettingsExportMode" Value="@ToolSettingsExportMode.DEFAULT">@T("Editable defaults")</MudSelectItem>
                 </MudSelect>
@@ -84,6 +84,12 @@
                     <MudCheckBox T="bool" Label="@T("Include minimum provider confidence")" @bind-Value="this.includeMinimumProviderConfidence" Disabled="@this.isExporting" />
                     <MudText Typo="Typo.body2" Class="mb-2">@string.Format(T("Current requirement: {0}"), this.GetMinimumProviderConfidenceName())</MudText>
                     <MudText Typo="Typo.body2">@T("This setting is always locked and applies to the entire tool. The configuration plugin locks minimum provider confidence levels together for all tools in its confidence table.")</MudText>
+                </MudPaper>
+
+                <MudPaper Class="pa-3 mb-4 border-dashed border rounded-lg">
+                    <MudCheckBox T="bool" Label="@T("Include whether the tool requires confirmation")" @bind-Value="this.includeApprovalNeed" Disabled="@this.isExporting" />
+                    <MudText Typo="Typo.body2" Class="mb-2">@string.Format(T("Current choice: {0}"), this.GetApprovalNeedName())</MudText>
+                    <MudText Typo="Typo.body2">@T("This setting is always locked and applies to the entire tool. Unlike the minimum provider confidence, it locks only the tools the configuration plugin names; users decide the others themselves.")</MudText>
                 </MudPaper>
             }
         }

@@ -1,4 +1,6 @@
 using AIStudio.Components;
+using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.Validation;
 
@@ -32,6 +34,7 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     private ToolCatalogItem? item;
     private IReadOnlyList<ToolSection> sections = [];
     private string validationMessage = string.Empty;
+    private ToolApprovalNeed approvalNeed;
 
     protected override async Task OnInitializedAsync()
     {
@@ -39,6 +42,8 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         this.item = await this.ToolRegistry.GetCatalogItemAsync(this.CollectionId);
         if (this.item is null)
             return;
+
+        this.approvalNeed = this.item.ApprovalNeed.Need;
 
         var loadedSections = new List<ToolSection>(this.item.Tools.Count);
         foreach (var tool in this.item.Tools)
@@ -64,6 +69,59 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// tool already.
     /// </remarks>
     private bool ShowsToolHeaders => this.sections.Count > 1;
+
+    /// <summary>
+    /// Whether the switch shows that the calls of this tool require confirmation, as edited so far.
+    /// </summary>
+    /// <remarks>
+    /// A tool which asks whatever the settings say shows the switch on, since that is what the user gets.
+    /// </remarks>
+    private bool RequiresApproval => this.item?.AsksInEveryMode is true || this.approvalNeed is ToolApprovalNeed.REQUIRED;
+
+    /// <summary>
+    /// Whether the user cannot change whether this tool requires confirmation: because the organization decided it,
+    /// or because the tool asks whatever the settings say.
+    /// </summary>
+    private bool IsApprovalNeedLocked => this.item is null || this.item.ApprovalNeed.IsLocked || this.item.AsksInEveryMode;
+
+    private void ChangeApprovalNeed(bool requiresApproval) => this.approvalNeed = requiresApproval ? ToolApprovalNeed.REQUIRED : ToolApprovalNeed.NOT_REQUIRED;
+
+    /// <summary>
+    /// What applies to this tool when nobody decides, and why.
+    /// </summary>
+    private string GetDefaultApprovalNeedText() => this.item is not null && this.ToolRegistry.GetDefaultApprovalNeed(this.item.Id) is ToolApprovalNeed.REQUIRED
+        ? T("By default, this tool requires confirmation, since it sends what the AI wrote to third parties, such as a search engine.")
+        : T("By default, this tool requires no confirmation, since it sends nothing beyond AI Studio and the services set up in it.");
+
+    /// <summary>
+    /// What limits the choice right now, or empty when nothing does.
+    /// </summary>
+    /// <remarks>
+    /// Only the most important limit is shown: a tool which always asks makes every other one meaningless, and a
+    /// choice which the organization fixed cannot be changed whatever the mode says.
+    /// </remarks>
+    private string GetApprovalNeedNotice()
+    {
+        if (this.item is null)
+            return string.Empty;
+
+        if (this.item.AsksInEveryMode)
+            return TA("This tool asks for your confirmation in any case, since it acts in a way which no setting should allow on its own.");
+
+        if (this.item.ApprovalNeed.IsLocked)
+            return TA("Your organization decides whether this tool requires confirmation.");
+
+        var mode = this.SettingsManager.ConfigurationData.Tools.ToolApprovalMode;
+        if (mode is not ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL)
+        {
+            var modeName = ConfigurationSelectDataFactory.GetToolApprovalModeData().FirstOrDefault(data => data.Value == mode).Name;
+            return string.Format(TA("This choice counts only while the setting \"Confirm tool calls\" asks only for tools which require confirmation. Right now, it says \"{0}\"."), modeName);
+        }
+
+        return this.item.ApprovalNeed.Source is ToolApprovalNeedSource.ORGANIZATION_DEFAULT
+            ? TA("Your organization suggests this choice. You can change it.")
+            : string.Empty;
+    }
 
     private static string GetValue(ToolSection section, string fieldName) => section.Values.GetValueOrDefault(fieldName, string.Empty);
 
@@ -258,8 +316,23 @@ public partial class ToolSettingsDialog : SettingsDialogBase
             return;
         }
 
-        foreach (var section in this.sections.Where(section => section.Definition.SettingsSchema.Properties.Count > 0))
+        //
+        // Changed first, so that saving the settings of the tools stores it as well. A collection without
+        // settings, such as the mailboxes, stores it on its own:
+        //
+        var approvalNeedChanged = !this.IsApprovalNeedLocked && this.approvalNeed != this.item.ApprovalNeed.Need;
+        if (approvalNeedChanged)
+            this.ToolRegistry.SetApprovalNeed(this.item.Id, this.approvalNeed);
+
+        var sectionsWithSettings = this.sections.Where(section => section.Definition.SettingsSchema.Properties.Count > 0).ToList();
+        foreach (var section in sectionsWithSettings)
             await this.ToolSettingsService.SaveSettingsAsync(section.Definition, section.Values);
+
+        if (approvalNeedChanged && sectionsWithSettings.Count is 0)
+        {
+            await this.SettingsManager.StoreSettings();
+            await this.MessageBus.SendMessage<bool>(this, Event.CONFIGURATION_CHANGED);
+        }
 
         this.MudDialog.Close();
     }

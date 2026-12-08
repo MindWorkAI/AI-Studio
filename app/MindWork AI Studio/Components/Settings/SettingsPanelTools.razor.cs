@@ -1,6 +1,7 @@
 using AIStudio.Provider;
 using AIStudio.Dialogs.Settings;
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -76,6 +77,15 @@ public partial class SettingsPanelTools : SettingsPanelBase
         // Tool selections which are open right now load their list anew:
         await this.MessageBus.SendMessage<bool>(this, Event.CONFIGURATION_CHANGED);
     }
+
+    /// <remarks>
+    /// Points to the settings of the tool only where the user can change something there: not for a tool which asks
+    /// whatever the settings say, nor for one whose need the organization fixed, nor while every call is asked for.
+    /// </remarks>
+    private string GetApprovalTooltip(ToolCatalogItem item) =>
+        item is { AsksInEveryMode: false, ApprovalNeed.IsLocked: false } && this.SettingsManager.ConfigurationData.Tools.ToolApprovalMode is ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL
+            ? this.TA("You confirm the calls of this tool before they run. You can change this in its settings.")
+            : this.TA("You confirm the calls of this tool before they run.");
 
     private string GetConfigurationTooltip(ToolCatalogItem item) => item.ConfigurationState.MissingRequiredFields.Count switch
     {
