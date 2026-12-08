@@ -159,13 +159,13 @@ internal static class MarkdownRenderPlanner
 
     private static string NormalizeMarkdownForRendering(string text)
     {
-        var textWithoutThinkTags = text.RemoveThinkTags();
-        var trimmed = TrimWhitespace(textWithoutThinkTags.AsSpan());
+        var textForUser = text.RemoveTextNotMeantForUser();
+        var trimmed = TrimWhitespace(textForUser.AsSpan());
         if (trimmed.IsEmpty)
             return string.Empty;
 
-        var cleaned = trimmed.Length == textWithoutThinkTags.Length
-            ? textWithoutThinkTags
+        var cleaned = trimmed.Length == textForUser.Length
+            ? textForUser
             : trimmed.ToString();
 
         if (cleaned.Contains(CODE_FENCE_MARKER_BACKTICK, StringComparison.Ordinal))

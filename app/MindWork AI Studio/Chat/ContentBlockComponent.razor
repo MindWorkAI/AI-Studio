@@ -241,7 +241,7 @@
                         else if (this.Content.IsStreaming)
                         {
                             <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
-                                @textContent.Text.RemoveThinkTags()
+                                @textContent.Text.RemoveTextNotMeantForUser()
                             </MudText>
                         }
                         else

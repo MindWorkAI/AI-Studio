@@ -373,7 +373,7 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
         var aiText = request.AIText;
         aiText.InitialRemoteWait = false;
         aiText.IsStreaming = false;
-        aiText.Text = aiText.Text.RemoveThinkTags().Trim();
+        aiText.Text = aiText.Text.RemoveTextNotMeantForUser().Trim();
         aiText.EndToolRun();
 
         RemoveEmptyAIResponse(state);

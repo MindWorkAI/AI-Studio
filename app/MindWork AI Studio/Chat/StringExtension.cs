@@ -1,4 +1,6 @@
-﻿namespace AIStudio.Chat;
+﻿using AIStudio.Tools.ToolCallingSystem;
+
+namespace AIStudio.Chat;
 
 public static class StringExtensions
 {
@@ -22,6 +24,20 @@ public static class StringExtensions
         /// and a model which thinks out loud writes long texts.
         /// </remarks>
         public bool HasTextBeyondThinkTags => AnswerStart(text) is { } start && !text.AsSpan(start).IsWhiteSpace();
+
+        /// <summary>
+        /// The text of an answer as the user reads it: without the think block which a model may open it
+        /// with, and without any note of AI Studio which the model wrote into it itself.
+        /// </summary>
+        /// <remarks>
+        /// AI Studio puts its note in front of the earlier answers in the request only, see
+        /// ToolCallHistoryNote. A model which sees it there may imitate it and start its new answer with
+        /// one. Such a note is no part of the answer, and it is no truth either: it names tool calls
+        /// which may never have happened. A note which is still open while the answer streams is
+        /// removed up to the end of the text.
+        /// </remarks>
+        /// <returns>The text without both, or the very same instance when it holds neither.</returns>
+        public string RemoveTextNotMeantForUser() => ToolCallHistoryNote.RemoveNotesWrittenByModel(text.RemoveThinkTags());
 
         /// <summary>
         /// Shortens a text to the given number of characters, and marks the cut with three dots.
