@@ -4,7 +4,7 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// The answer before a run whose tool calls nobody sees, see ToolRunConsentService.
 /// </summary>
 /// <param name="Outcome">What the user decided.</param>
-/// <param name="ApprovedCollectionIds">The tool collections the user allowed, to put into ChatThread.RuntimeApprovedToolCollectionIds of every thread of the run.</param>
+/// <param name="ApprovedCollectionIds">The tool collections the user allowed, to put into ChatThread.ApprovedToolCollectionIds of every thread of the run.</param>
 public sealed record ToolRunConsent(ToolRunConsentOutcome Outcome, IReadOnlySet<string> ApprovedCollectionIds)
 {
     /// <summary>

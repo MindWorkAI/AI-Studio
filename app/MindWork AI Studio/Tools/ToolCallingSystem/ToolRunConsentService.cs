@@ -16,7 +16,7 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// What to ask about follows ToolRunConsentPlan: nothing, while the settings let the tools run without asking. Where
 /// an allowance given beforehand does not count, because the organization forbids it or a tool asks before every
 /// call, the user learns that the work runs without these tools, or that it cannot start.<br/><br/>
-/// The caller puts the allowed collections into ChatThread.RuntimeApprovedToolCollectionIds of every thread of the
+/// The caller puts the allowed collections into ChatThread.ApprovedToolCollectionIds of every thread of the
 /// work, and decides how long the consent holds, e.g., for one run or for one thread.
 /// </remarks>
 public sealed class ToolRunConsentService(ToolRegistry toolRegistry, SettingsManager settingsManager, MessageBus messageBus)

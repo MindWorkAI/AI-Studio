@@ -87,7 +87,7 @@ public sealed class ToolCallingLoopContext
 
         var collectionId = this.ToolApproval.GetCollectionId(definition.Id);
         var mayApproveForWholeChat = ToolApprovalRules.MayApproveForWholeChat(this.ToolApproval, implementation);
-        if (mayApproveForWholeChat && this.ChatThread.RuntimeApprovedToolCollectionIds.Contains(collectionId))
+        if (mayApproveForWholeChat && this.ChatThread.ApprovedToolCollectionIds.Contains(collectionId))
         {
             await this.ShowApprovedToolAsync(implementation, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT);
             return ToolCallApproval.Allowed(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT);
@@ -124,7 +124,7 @@ public sealed class ToolCallingLoopContext
         {
             case ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT:
                 if (mayApproveForWholeChat)
-                    this.ChatThread.RuntimeApprovedToolCollectionIds.Add(collectionId);
+                    this.ChatThread.ApprovedToolCollectionIds.Add(collectionId);
 
                 await this.ShowApprovedToolAsync(implementation, decision);
                 return ToolCallApproval.Allowed(decision);

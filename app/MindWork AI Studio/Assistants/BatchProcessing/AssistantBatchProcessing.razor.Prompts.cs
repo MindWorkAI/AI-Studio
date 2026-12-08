@@ -130,7 +130,7 @@ public partial class AssistantBatchProcessing
             RuntimeToolsAreAssistantManaged = true,
 
             // Nobody sees the answer for a single file, so the tools were allowed once, for the whole run:
-            RuntimeApprovedToolCollectionIds = new(this.approvedToolCollectionIds, StringComparer.Ordinal),
+            ApprovedToolCollectionIds = new(this.approvedToolCollectionIds, StringComparer.Ordinal),
         };
 
         this.AssignRuntimeIdentity(chatThread);

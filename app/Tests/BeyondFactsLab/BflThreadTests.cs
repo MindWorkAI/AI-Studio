@@ -142,7 +142,7 @@ public sealed class BflThreadTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(hidden.RuntimeApprovedToolCollectionIds, Is.EquivalentTo(new[] { "web_search" }), "Nobody can confirm a call in a hidden chat, so only an allowance given beforehand lets the web search run.");
+            Assert.That(hidden.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { "web_search" }), "Nobody can confirm a call in a hidden chat, so only an allowance given beforehand lets the web search run.");
             Assert.That(hidden.RuntimeAsksForToolApproval, Is.False, "A call in a hidden chat must never wait for an answer which never comes.");
         }
     }
@@ -151,12 +151,28 @@ public sealed class BflThreadTests
     public void AChatKeepsWhatThePersonAllowedInIt()
     {
         var thread = BflThreadFactory.Create(new BflStepThreadLocation(PROJECT_ID, BflStep.KNOWLEDGE));
-        thread.RuntimeApprovedToolCollectionIds.Add("read_web_page");
+        thread.ApprovedToolCollectionIds.Add("read_web_page");
         var provider = new AIStudio.Settings.Provider(1, "provider-1", "Test", LLMProviders.SELF_HOSTED, new Model("model", null));
 
         BflThreadFactory.PrepareForRequest(thread, provider, "Prompt");
-        BflThreadFactory.PrepareForRequest(thread, provider, "Prompt", approvedToolCollectionIds: ["web_search"]);
 
-        Assert.That(thread.RuntimeApprovedToolCollectionIds, Is.EquivalentTo(new[] { "read_web_page", "web_search" }), "Readying the next request must not take back what the person allowed for the rest of the chat.");
+        Assert.That(thread.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { "read_web_page" }), "Readying the next request must not take back what the person allowed for the rest of the chat.");
+    }
+
+    [Test]
+    public void AHiddenCopyOfAConversationRunsOnlyWithTheConsentOfItsRun()
+    {
+        var conversation = BflThreadFactory.Create(new BflStepThreadLocation(PROJECT_ID, BflStep.KNOWLEDGE));
+        conversation.ApprovedToolCollectionIds.Add("read_web_page");
+        var hidden = conversation with { Blocks = [] };
+        var provider = new AIStudio.Settings.Provider(1, "provider-1", "Test", LLMProviders.SELF_HOSTED, new Model("model", null));
+
+        BflThreadFactory.PrepareForRequest(hidden, provider, "Prompt", BflResearchRunner.TOOL_IDS, ["web_search"]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(hidden.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { "web_search" }), "What the person allowed in the conversation is not what they allowed for this run.");
+            Assert.That(conversation.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { "read_web_page" }), "The lab stores the conversation, which must not keep the consent for a run.");
+        }
     }
 }

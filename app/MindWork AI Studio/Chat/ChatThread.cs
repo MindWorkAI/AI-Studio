@@ -280,22 +280,26 @@ public sealed record ChatThread
     /// <remarks>
     /// Set by the chat and by the assistants for the threads they show. A thread which nobody sees,
     /// such as one of the batch processing, keeps it false: a call which needs confirmation then
-    /// runs only when its collection was allowed beforehand, see RuntimeApprovedToolCollectionIds,
+    /// runs only when its collection was allowed beforehand, see ApprovedToolCollectionIds,
     /// rather than waiting for an answer which never comes. See ToolApprovalRules.
     /// </remarks>
     [JsonIgnore]
     public bool RuntimeAsksForToolApproval { get; set; }
 
     /// <summary>
-    /// The tool collections the user allowed for this chat, so their calls run without asking.
+    /// The tool collections the user allowed for the rest of this chat, so their calls run without asking.
     /// </summary>
     /// <remarks>
-    /// Not stored: after a restart, the user confirms again. Counts only while the organization
-    /// permits such an allowance, and never for a tool which asks for every call, see
-    /// ToolApprovalRules.MayApproveForWholeChat.
+    /// Stored with the chat, so the allowance holds when the user comes back to the chat, also after a
+    /// restart. Counts only while the organization permits such an allowance, and never for a tool which
+    /// asks for every call, see ToolApprovalRules.MayApproveForWholeChat.<br/><br/>
+    /// A copy made with a with expression shares this set. That is right for a copy which stays the same
+    /// chat, such as one with another profile, since an allowance given while an answer is written then
+    /// reaches the chat. A copy which starts another chat gets a set of its own, see AssistantBase.SendToAssistant,
+    /// and so does a hidden thread of a run, which holds only what the user allowed for that run, see
+    /// BflThreadFactory.PrepareForRequest.
     /// </remarks>
-    [JsonIgnore]
-    public HashSet<string> RuntimeApprovedToolCollectionIds { get; set; } = new(StringComparer.Ordinal);
+    public HashSet<string> ApprovedToolCollectionIds { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The web addresses tools returned in this chat since it was opened, as request keys, see

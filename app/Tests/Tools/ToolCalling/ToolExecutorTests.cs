@@ -296,7 +296,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     /// </remarks>
     private ToolCallingLoopContext LoopContext(TestTool tool, ChatThread thread, ContentText? answer = null)
     {
-        thread.RuntimeApprovedToolCollectionIds.Add(tool.GetDefinition().Id);
+        thread.ApprovedToolCollectionIds.Add(tool.GetDefinition().Id);
         return new()
         {
             ChatThread = thread,

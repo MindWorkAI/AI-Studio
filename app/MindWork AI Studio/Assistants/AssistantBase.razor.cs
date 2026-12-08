@@ -746,7 +746,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// <remarks>
     /// A request out of sight, such as one document of a batch or the research of the SWOT analysis,
     /// cannot show a single tool call for confirmation, see ToolRunConsentService. The caller puts
-    /// the allowed collections into ChatThread.RuntimeApprovedToolCollectionIds of each thread of the run.
+    /// the allowed collections into ChatThread.ApprovedToolCollectionIds of each thread of the run.
     /// </remarks>
     /// <param name="runnableToolIds">The tools the requests may use.</param>
     /// <param name="options">How to ask; by default, the run may start without the tools, and the user may cancel it.</param>
@@ -769,7 +769,9 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// <remarks>
     /// An assistant which hides its answers, such as the Slide Assistant, often asks again right
     /// away to repair an answer. Asking the user each time would not tell them anything new, so a
-    /// collection once asked about counts as decided for the thread, also when the user declined.
+    /// collection once asked about counts as decided for the thread, also when the user declined.<br/><br/>
+    /// The thread is the assistant's own, so what the user allows here holds for the rest of the
+    /// assistant, like an allowance given while confirming a call in it.
     /// </remarks>
     private async Task ApproveToolsForHiddenAnswerAsync(ChatThread thread)
     {
@@ -780,12 +782,12 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         }
 
         var decided = new HashSet<string>(this.toolApprovalAskedCollectionIds, StringComparer.Ordinal);
-        decided.UnionWith(thread.RuntimeApprovedToolCollectionIds);
+        decided.UnionWith(thread.ApprovedToolCollectionIds);
 
         // The request is on its way already, so the user may only allow the tools or go on without them:
         var asked = this.ToolRegistry.NormalizeSelection(thread.RuntimeSelectedToolIds);
         var consent = await this.ToolRunConsentService.AskAsync(this.DialogService, thread.RuntimeSelectedToolIds, new() { MayCancel = false }, decided);
-        thread.RuntimeApprovedToolCollectionIds.UnionWith(consent.ApprovedCollectionIds);
+        thread.ApprovedToolCollectionIds.UnionWith(consent.ApprovedCollectionIds);
         this.toolApprovalAskedCollectionIds.UnionWith(asked);
     }
 
@@ -1204,7 +1206,16 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         // The chat starts from the conversation of this assistant, unless it only takes the text for the next message:
         if (destination is Tools.Components.CHAT && !sendToButton.SendToChatAsInput)
         {
-            var convertedChatThread = this.WithChatSystemPrompt(this.ConvertToChatThread with { SelectedProvider = this.ProviderSettings.Id });
+            //
+            // A chat of its own, so it starts without the tools the user allowed for the rest of this assistant: a
+            // set shared with the thread of the assistant would carry what the user allows in the chat back into
+            // the assistant, and the other way round:
+            //
+            var convertedChatThread = this.WithChatSystemPrompt(this.ConvertToChatThread with
+            {
+                SelectedProvider = this.ProviderSettings.Id,
+                ApprovedToolCollectionIds = new(StringComparer.Ordinal),
+            });
 
             //
             // The chat holds what this assistant held, whichever thread the assistant builds it from: some

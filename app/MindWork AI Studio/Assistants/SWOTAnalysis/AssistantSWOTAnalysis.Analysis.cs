@@ -373,7 +373,7 @@ public partial class AssistantSWOTAnalysis
             Blocks = [],
             RuntimeSelectedToolIds = [.. runnableToolIds],
             RuntimeToolsAreAssistantManaged = this.AssistantManagedToolIds is not null,
-            RuntimeApprovedToolCollectionIds = new(this.approvedToolCollectionIds, StringComparer.Ordinal),
+            ApprovedToolCollectionIds = new(this.approvedToolCollectionIds, StringComparer.Ordinal),
         };
 
         this.AssignRuntimeIdentity(thread);

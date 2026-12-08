@@ -22,7 +22,7 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// IToolImplementation.ApprovalRequirement, which comes before everything else.<br/><br/>
 /// The loop asks the user, see ToolCallingLoopContext.ApproveToolCallAsync. Where nobody could
 /// answer, such as in a request an assistant runs out of sight, a call runs only when the user
-/// allowed its collection beforehand, see ChatThread.RuntimeApprovedToolCollectionIds.
+/// allowed its collection beforehand, see ChatThread.ApprovedToolCollectionIds.
 /// </remarks>
 public static class ToolApprovalRules
 {
@@ -100,7 +100,7 @@ public static class ToolApprovalRules
     /// </summary>
     /// <remarks>
     /// The same holds for an allowance given once before an assistant runs the tool out of sight, which the
-    /// assistant keeps in the same place, see ChatThread.RuntimeApprovedToolCollectionIds. The organization may
+    /// assistant keeps in the same place, see ChatThread.ApprovedToolCollectionIds. The organization may
     /// forbid both, and a tool which asks for every single call never permits them.
     /// </remarks>
     /// <param name="policy">What the settings say about confirming tool calls.</param>

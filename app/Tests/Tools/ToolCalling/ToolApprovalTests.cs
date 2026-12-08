@@ -57,7 +57,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         {
             Assert.That(ran(), Is.EqualTo(2));
             Assert.That(run.Questions, Is.EqualTo(2), "A single confirmation holds for a single call.");
-            Assert.That(run.Thread.RuntimeApprovedToolCollectionIds, Is.Empty);
+            Assert.That(run.Thread.ApprovedToolCollectionIds, Is.Empty);
             Assert.That(run.Answer.ToolInvocations.Select(invocation => invocation.Approval), Is.EqualTo(new[] { ToolApprovalDecision.RUN, ToolApprovalDecision.RUN }), "The answer keeps saying that the user allowed each call.");
         }
     }
@@ -72,7 +72,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         {
             Assert.That(ran(), Is.EqualTo(2));
             Assert.That(run.Questions, Is.EqualTo(1), "Allowed for the chat, the tool runs on without asking.");
-            Assert.That(run.Thread.RuntimeApprovedToolCollectionIds, Is.EquivalentTo(new[] { TOOL_ID }));
+            Assert.That(run.Thread.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { TOOL_ID }));
             Assert.That(run.Answer.ToolInvocations.Select(invocation => invocation.Approval), Has.All.EqualTo(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT), "Also the call which ran without asking says why it could.");
         }
     }
@@ -82,7 +82,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     {
         var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
         var thread = new ChatThread { RuntimeAsksForToolApproval = true };
-        thread.RuntimeApprovedToolCollectionIds.Add(TOOL_ID);
+        thread.ApprovedToolCollectionIds.Add(TOOL_ID);
 
         var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2, thread, mayApproveForWholeChat: false);
 
@@ -91,7 +91,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
             Assert.That(ran(), Is.EqualTo(2));
             Assert.That(run.Questions, Is.EqualTo(2), "Neither an allowance given before nor one given now spares a question.");
             Assert.That(run.QuestionsOfferedTheAllowance, Is.False, "The button for the allowance must not even appear.");
-            Assert.That(run.Thread.RuntimeApprovedToolCollectionIds, Is.EquivalentTo(new[] { TOOL_ID }), "Only the one from before is there, and it does not count.");
+            Assert.That(run.Thread.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { TOOL_ID }), "Only the one from before is there, and it does not count.");
         }
     }
 
@@ -116,7 +116,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     {
         var (tool, ran) = CountingTool(ToolOutboundData.MODEL_CHOSEN_ADDRESSES);
         var thread = new ChatThread { RuntimeAsksForToolApproval = false };
-        thread.RuntimeApprovedToolCollectionIds.Add(TOOL_ID);
+        thread.ApprovedToolCollectionIds.Add(TOOL_ID);
 
         var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, thread);
 
@@ -278,7 +278,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     {
         var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, ToolApprovalRequirement.EVERY_CALL);
         var thread = new ChatThread { RuntimeAsksForToolApproval = true };
-        thread.RuntimeApprovedToolCollectionIds.Add(TOOL_ID);
+        thread.ApprovedToolCollectionIds.Add(TOOL_ID);
 
         var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2, thread);
 
@@ -296,7 +296,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     {
         var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.EVERY_CALL);
         var thread = new ChatThread { RuntimeAsksForToolApproval = false };
-        thread.RuntimeApprovedToolCollectionIds.Add(TOOL_ID);
+        thread.ApprovedToolCollectionIds.Add(TOOL_ID);
 
         var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1, thread, mode: ToolApprovalMode.NEVER_ASK);
 
