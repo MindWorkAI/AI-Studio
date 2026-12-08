@@ -214,7 +214,7 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
     /// per-result minimum for it would let a page nobody could read shorten one somebody can.
     /// The snippets are capped on their own instead.
     /// </remarks>
-    private static void ApplyContentBudget(List<WebSearchPageResult> results, int maxTotalContentCharacters, int minContentCharactersPerResult)
+    internal static void ApplyContentBudget(List<WebSearchPageResult> results, int maxTotalContentCharacters, int minContentCharactersPerResult)
     {
         var pageResults = results.Where(result => result.HasPageContent).ToList();
         var remainingBudget = maxTotalContentCharacters;

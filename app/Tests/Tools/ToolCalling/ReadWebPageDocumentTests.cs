@@ -94,6 +94,31 @@ public sealed class ReadWebPageDocumentTests
         });
     }
 
+    [Test]
+    public void TheRefusalOfADocumentNamesWhatTheSettingAllows()
+    {
+        var off = ReadWebPageTool.DescribeDocumentRefusal(DocumentAccess.OFF);
+        var configuredServices = ReadWebPageTool.DescribeDocumentRefusal(DocumentAccess.ONLY_CONFIGURED_SERVICES);
+        var linksFromChat = ReadWebPageTool.DescribeDocumentRefusal(DocumentAccess.ONLY_LINKS_FROM_CHAT);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(off, Does.Contain("switched off"));
+            Assert.That(configuredServices, Does.Contain("allowed private hosts").And.Not.Contain("word for word"), "Writing the address into the chat would not help on this level.");
+            Assert.That(linksFromChat, Does.Contain("word for word in the chat").And.Contain("the user can write its address into the chat"), "On this level, the user can still let the document through.");
+        });
+    }
+
+    [TestCase(WebContentKind.DOCUMENT, "https://wiki.example.org/confluence/download/attachments/42/guideline.pdf", false, ConfidenceLevel.NONE, ConfidenceLevel.HIGH)]
+    [TestCase(WebContentKind.HTML_PAGE, "https://wiki.example.org/confluence/display/HR/Travel", false, ConfidenceLevel.NONE, ConfidenceLevel.NONE)]
+    [TestCase(WebContentKind.DOCUMENT, "https://example.org/report.pdf", false, ConfidenceLevel.NONE, ConfidenceLevel.NONE)]
+    [TestCase(WebContentKind.DOCUMENT, "https://intranet.example.org/files/form.docx", true, ConfidenceLevel.HIGH, ConfidenceLevel.HIGH)]
+    public void AnInternalDocumentKeepsTheChatWithHighConfidenceProviders(WebContentKind contentKind, string address, bool reachedNonPublicAddress, ConfidenceLevel retrievalConfidence, ConfidenceLevel expected)
+    {
+        // A wiki on a public address raises nothing for its pages, but for its documents, which were checked against the provider before the download:
+        Assert.That(ReadWebPageTool.GetRequiredProviderConfidence(contentKind, new Uri(address), reachedNonPublicAddress, WIKI, retrievalConfidence), Is.EqualTo(expected));
+    }
+
     [TestCase("https://wiki.example.org/confluence/download/attachments/42/guideline.pdf", false, true)]
     [TestCase("https://example.org/report.pdf", false, false)]
     [TestCase("https://intranet.example.org/files/form.docx", true, true)]

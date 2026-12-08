@@ -1,3 +1,4 @@
+using AIStudio.Tools;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 using AIStudio.Tools.Web;
@@ -51,4 +52,59 @@ public sealed class WebSearchDocumentTests
             Assert.That(create(FOUND), Is.Null, "The search found it, so the chat did not give it.");
         });
     }
+
+    [TestCase(false, false, false)]
+    [TestCase(true, false, true)]
+    [TestCase(false, true, true)]
+    public void ADocumentCutWhileItWasReadIsTruncatedAlthoughItFitsTheBudget(bool isCutAtCharacterLimit, bool hasUnreadableParts, bool expected)
+    {
+        var result = new WebSearchPageResult(Candidate(FOUND), Document(FOUND, "The beginning of a long report.", isCutAtCharacterLimit, hasUnreadableParts), WebSearchPageRetrievalOutcome.RETRIEVED);
+
+        WebSearchResultRetrievalService.ApplyContentBudget([result], maxTotalContentCharacters: 100_000, minContentCharactersPerResult: 1_000);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.ReturnedMarkdown, Is.EqualTo("The beginning of a long report."), "The text fits the budget, so it is returned whole.");
+            Assert.That(result.ContentTruncated, Is.EqualTo(expected), "The model must learn that the document goes on, or misses parts, even when its text fits.");
+        });
+    }
+
+    private static SearchCandidate Candidate(Uri url) => new()
+    {
+        Rank = 1,
+        RetrievalUrl = url,
+        OriginalUrls = [url.AbsoluteUri],
+        Backends = [],
+        Title = "Report",
+        Snippet = string.Empty,
+        PublishedDate = string.Empty,
+    };
+
+    private static RetrievedWebPage Document(Uri url, string text, bool isCutAtCharacterLimit, bool hasUnreadableParts) => new()
+    {
+        Page = new HTMLParserWebPage
+        {
+            RequestedUrl = url,
+            FinalUrl = url,
+            ContentType = "application/pdf",
+            Body = string.Empty,
+        },
+        ContentKind = WebContentKind.DOCUMENT,
+        ExtractedPage = new ExtractedWebPage
+        {
+            Title = "report.pdf",
+            Description = string.Empty,
+            Authors = [],
+            PublishedTime = string.Empty,
+            ModifiedTime = string.Empty,
+            Language = string.Empty,
+            SiteName = string.Empty,
+            CanonicalUrl = null,
+            Markdown = text,
+            Outline = [],
+        },
+        RetrievedAtUtc = DateTimeOffset.UtcNow,
+        IsCutAtCharacterLimit = isCutAtCharacterLimit,
+        HasUnreadableParts = hasUnreadableParts,
+    };
 }

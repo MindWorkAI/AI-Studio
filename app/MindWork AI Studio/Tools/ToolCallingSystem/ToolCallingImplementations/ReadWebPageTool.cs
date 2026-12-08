@@ -360,6 +360,38 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         reachedNonPublicAddress || (wiki is not null && ConfluenceSearchTool.IsWithinWiki(wiki, finalUrl));
 
     /// <summary>
+    /// The provider confidence which a chat keeps once it read this content.
+    /// </summary>
+    /// <remarks>
+    /// An internal document keeps the chat with High-confidence providers, also from a wiki on a
+    /// public address, whose pages do not: their documents were checked against the provider before
+    /// the download, see MayReadDocument, and must not reach a less trusted one later either.
+    /// </remarks>
+    /// <param name="contentKind">What the address returned.</param>
+    /// <param name="finalUrl">The address the content was read from, after every redirect.</param>
+    /// <param name="reachedNonPublicAddress">Whether that address was a non-public one.</param>
+    /// <param name="wiki">The configured wiki, or null when none is.</param>
+    /// <param name="retrievalConfidence">What the retrieval requires already, see RetrievedWebPage.RequiredProviderConfidence.</param>
+    internal static ConfidenceLevel GetRequiredProviderConfidence(WebContentKind contentKind, Uri finalUrl, bool reachedNonPublicAddress, Uri? wiki, ConfidenceLevel retrievalConfidence) =>
+        contentKind is WebContentKind.DOCUMENT && IsInternalAddress(finalUrl, reachedNonPublicAddress, wiki)
+            ? ConfidenceLevel.HIGH
+            : retrievalConfidence;
+
+    /// <summary>
+    /// Why a document was refused, as the model and the user learn it.
+    /// </summary>
+    /// <remarks>
+    /// It names no address, so the refusal does not make one an address given in the chat.
+    /// </remarks>
+    /// <param name="documentAccess">From where documents are read.</param>
+    internal static string DescribeDocumentRefusal(DocumentAccess documentAccess) => documentAccess switch
+    {
+        DocumentAccess.OFF => TB("This address returned a document, such as a PDF. Reading documents is switched off in the settings of Read Web Page."),
+        DocumentAccess.ONLY_LINKS_FROM_CHAT => TB("This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and from addresses which stand word for word in the chat. This address is none of them. If the document is needed, the user can write its address into the chat."),
+        _ => TB("This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and this address is none of them."),
+    };
+
+    /// <summary>
     /// Whether reading an internal page would take away a web search which the request offers.
     /// </summary>
     /// <remarks>
@@ -588,12 +620,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         }
         catch (WebPageAccessBlockedException exception) when (exception.Reason is WebPageAccessBlockReason.DOCUMENT_NOT_ALLOWED)
         {
-            throw new ToolExecutionBlockedException(documentAccess switch
-            {
-                DocumentAccess.OFF => TB("This address returned a document, such as a PDF. Reading documents is switched off in the settings of Read Web Page."),
-                DocumentAccess.ONLY_LINKS_FROM_CHAT => TB("This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and from addresses which stand word for word in the chat. This address is none of them. If the document is needed, the user can write its address into the chat."),
-                _ => TB("This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and this address is none of them."),
-            });
+            throw new ToolExecutionBlockedException(DescribeDocumentRefusal(documentAccess));
         }
         catch (WebPageAccessBlockedException exception) when (exception.Reason is WebPageAccessBlockReason.PUBLIC_TARGET_NOT_ALLOWED)
         {
@@ -668,10 +695,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
             ReadInternalPageOutboundDataRestriction(context.SettingsValues.GetValueOrDefault(INTERNAL_PAGE_OUTBOUND_DATA_RESTRICTION_SETTING)),
             configuredWiki);
 
-        // An internal document keeps the chat with High-confidence providers, also from a wiki on a public address:
-        var requiredProviderConfidence = isDocument && IsInternalAddress(page.FinalUrl, retrievedPage.ReachedNonPublicAddress, configuredWiki)
-            ? ConfidenceLevel.HIGH
-            : retrievedPage.RequiredProviderConfidence;
+        var requiredProviderConfidence = GetRequiredProviderConfidence(retrievedPage.ContentKind, page.FinalUrl, retrievedPage.ReachedNonPublicAddress, configuredWiki, retrievedPage.RequiredProviderConfidence);
 
         //
         // A page without readable content is no source. One with content is, together with what the
