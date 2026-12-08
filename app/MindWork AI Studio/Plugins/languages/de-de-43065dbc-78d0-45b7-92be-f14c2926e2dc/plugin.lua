@@ -26409,9 +26409,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTE
 -- Tool calling support is not enabled by default for this model, but you can enable this capability in the expert settings of the provider if you are sure the model supports it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTENSIONS::T3805542503::INFORMAL"] = "Die Unterstützung für Werkzeug-Aufrufe ist für dieses Modell standardmäßig nicht aktiviert, aber du kannst diese Funktion in den Experten-Einstellungen des Anbieters aktivieren, wenn du sicher bist, dass das Modell dies unterstützt."
 
--- Content Characters of the Results Read Along
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1269309227"] = "Inhaltszeichen der mitgelesenen Ergebnisse"
-
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1391527409"] = "Die Einstellung „{0}“ muss kleiner oder gleich {1} sein."
 
@@ -26423,6 +26420,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- (Optional) How many of the best results the search reads right away, wiki pages and attachments alike, at most {0}. The AI then needs no further step per result, and an answer which needs several searches does not run out of tool calls. 0 switches this off.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1473453300"] = "(Optional) Wie viele der besten Ergebnisse die Suche gleich mitliest, Wiki-Seiten wie Anhänge, höchstens {0}. Die KI braucht dann keinen weiteren Schritt je Ergebnis, und einer Antwort, die mehrere Suchen braucht, gehen die Werkzeug-Aufrufe nicht aus. 0 schaltet dies ab."
+
+-- All Pages Retrieval Timeout Seconds
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1633427398"] = "Zeitlimit für den Abruf aller Seiten in Sekunden"
 
 -- Confluence asked for a sign-in instead of showing search results. AI Studio signs in with your operating system account only when your wiki has a private or VPN address, and either the wiki did not accept that sign-in or its address is public. Open the wiki in your browser to check your access.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2220129199"] = "Confluence hat eine Anmeldung verlangt, statt Suchergebnisse anzuzeigen. AI Studio meldet sich nur dann über Ihr Betriebssystem an, wenn Ihr Wiki eine private oder VPN-Adresse hat. Entweder hat das Wiki diese Anmeldung nicht akzeptiert, oder seine Adresse ist öffentlich. Öffnen Sie das Wiki in Ihrem Browser, um Ihren Zugang zu prüfen."
@@ -26442,6 +26442,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Confluence returned a search page without readable results.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2900295830"] = "Confluence hat eine Suchseite ohne lesbare Ergebnisse zurückgegeben."
 
+-- (Optional) Overall timeout for reading all results read along in seconds, at most {0}. A result which is not read by then counts as failed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2956709950"] = "(Optional) Gesamtzeitlimit für das Lesen aller mitgelesenen Ergebnisse in Sekunden, höchstens {0}. Ein Ergebnis, das bis dahin nicht gelesen wurde, gilt als gescheitert."
+
 -- Confluence redirected the search outside the configured wiki.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3023598641"] = "Confluence hat die Suche auf eine Adresse außerhalb des konfigurierten Wikis umgeleitet."
 
@@ -26457,14 +26460,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Timeout Seconds
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3567699845"] = "Zeitlimit in Sekunden"
 
+-- Maximum Total Content Characters
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T366488298"] = "Maximale Gesamtanzahl Zeichen"
+
 -- (Optional) Search request timeout in seconds.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3778965668"] = "(Optional) Zeitlimit der Suchanfrage in Sekunden."
 
--- (Optional) How many characters of content the results read along bring together, at most {0}. The results share them, and a result which fails or is short leaves the rest to the others.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3933012389"] = "(Optional) Wie viele Zeichen des Inhalts die Ergebnisse maximal zusammen lesen, {0}. Die Ergebnisse teilen sie sich, und ein Ergebnis, das scheitert oder zu kurz ist, überlässt den Rest den anderen."
-
 -- The setting '{0}' must be a positive integer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T4199432074"] = "Die Einstellung „{0}“ muss eine positive ganze Zahl sein."
+
+-- (Optional) Total character budget shared by all results read along, at most {0}. A result which fails or is short leaves the rest to the others.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T519526907"] = "(Optional) Gesamtzeichenkontingent, das sich alle mitgelesenen Ergebnisse teilen, höchstens {0}. Ein Ergebnis, das scheitert oder kurz ist, überlässt den Rest den anderen."
 
 -- The HTTPS address of your Confluence Data Center wiki, including its path if present, such as https://wiki.example.org/confluence/. Confluence Cloud is not supported yet. When your wiki has a private or VPN address, also add its host to the allowed private hosts of Read Web Page, which opens the pages found. Where a chat may send data after a search is decided by the setting 'Where a chat may send data after reading internal pages' of Read Web Page, which applies to wiki pages as well.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T557398291"] = "Die HTTPS-Adresse Ihres Confluence-Data-Center-Wikis, gegebenenfalls einschließlich ihres Pfads, z. B. https://wiki.example.org/confluence/. Confluence Cloud wird noch nicht unterstützt. Hat Ihr Wiki eine private oder VPN-Adresse, fügen Sie seinen Host auch zu den zulässigen privaten Hosts von „Webseite lesen“ hinzu, damit sich die gefundenen Seiten öffnen lassen. Wohin ein Chat nach einer Suche Daten senden darf, legt die Einstellung „Wohin ein Chat Daten senden darf, nachdem er interne Seiten gelesen hat“ von „Webseite lesen“ fest, die auch für die Seiten des Wikis gilt."
@@ -26604,6 +26610,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- This page lies on an allowed private host, but it or one of its redirects leads to a public address. This chat read internal content, so it may not follow such an address.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1492035627"] = "Diese Seite liegt auf einem zulässigen privaten Host, aber sie oder eine ihrer Weiterleitungen führt zu einer öffentlichen Adresse. Dieser Chat hat interne Inhalte gelesen und darf einer solchen Adresse deshalb nicht folgen."
 
+-- (Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1595201712"] = "(Optional) Von wo die KI Dokumente wie PDF-, Word-, PowerPoint- oder Excel-Dateien lesen darf, z. B. die Formulare und Richtlinien Ihres Intranets. Mit „{0}“, der Standardeinstellung, liest sie diese nur von den Diensten, die in AI Studio konfiguriert sind, etwa von den zulässigen privaten Hosts. Mit „{1}“ liest sie auch Dokumente, deren Adresse im Chat steht, von Ihnen geschrieben oder von einem Werkzeug zurückgegeben, und mit „{2}“ Dokumente von jeder Adresse. Die Ergebnisse von „Websuche“ und „Confluence durchsuchen“ folgen dieser Einstellung ebenfalls. Dokumente der konfigurierten Dienste sind intern: Für das Lesen ist ein Anbieter mit dem Vertrauensniveau „Hoch“ erforderlich, und der Chat hält sie danach von weniger vertrauenswürdigen Anbietern fern. Lange Dokumente werden bei der maximalen Anzahl an Inhaltszeichen abgeschnitten."
+
+-- (Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1595201712::INFORMAL"] = "(Optional) Von wo die KI Dokumente wie PDF-, Word-, PowerPoint- oder Excel-Dateien lesen darf, z. B. die Formulare und Richtlinien deines Intranets. Mit „{0}“, der Standardeinstellung, liest sie diese nur von den Diensten, die in AI Studio konfiguriert sind, etwa von den zulässigen privaten Hosts. Mit „{1}“ liest sie auch Dokumente, deren Adresse im Chat steht, von dir geschrieben oder von einem Werkzeug zurückgegeben, und mit „{2}“ Dokumente von jeder Adresse. Die Ergebnisse von „Websuche“ und „Confluence durchsuchen“ folgen dieser Einstellung ebenfalls. Dokumente der konfigurierten Dienste sind intern: Für das Lesen ist ein Anbieter mit dem Vertrauensniveau „Hoch“ erforderlich, und der Chat hält sie danach von weniger vertrauenswürdigen Anbietern fern. Lange Dokumente werden bei der maximalen Anzahl an Inhaltszeichen abgeschnitten."
+
 -- The wiki redirected this page to an address outside of it. This chat holds internal content, so it may not follow such a redirect.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1662103425"] = "Das Wiki hat diese Seite auf eine Adresse außerhalb des Wikis weitergeleitet. Dieser Chat enthält interne Inhalte und darf einer solchen Weiterleitung deshalb nicht folgen."
 
@@ -26615,9 +26627,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- (Optional) With free address choice off, the AI reads only web addresses that appear in the chat, such as in your messages, attached documents, or data sources, or that a tool returned. AI Studio refuses every other address. With it on, the AI may also choose addresses itself. Off is the default.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2016138446::INFORMAL"] = "(Optional) Ist die freie Adresswahl aus, öffnet die KI nur Webadressen, die im Chat vorkommen, etwa in deinen Nachrichten, angehängten Dokumenten oder Datenquellen, oder die ein Werkzeug zurückgegeben hat. Alle anderen Adressen lehnt AI Studio ab. Ist sie an, darf die KI Adressen auch selbst wählen. Standardmäßig ist sie aus."
-
--- (Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. By default, it reads them only from your Confluence wiki and the allowed private hosts. Such documents are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2088741740"] = "(Optional) Von wo die KI Dokumente wie PDF-, Word-, PowerPoint- oder Excel-Dateien lesen darf, z. B. die Formulare und Richtlinien Ihres Intranets. Standardmäßig liest sie diese nur aus Ihrem Confluence-Wiki und von den zulässigen privaten Hosts. Solche Dokumente sind intern: Für das Lesen ist ein Anbieter mit dem Vertrauensniveau „Hoch“ erforderlich, und der Chat hält sie danach von weniger vertrauenswürdigen Anbietern fern. Lange Dokumente werden bei der maximalen Anzahl an Inhaltszeichen abgeschnitten."
 
 -- Allowed private hosts must be host names only, without scheme or path.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2196457612"] = "Zulässige private Hosts dürfen nur Hostnamen enthalten, ohne Schema oder Pfad."
@@ -26669,6 +26678,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The setting '{0}' must be a positive integer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T4199432074"] = "Die Einstellung „{0}“ muss eine positive ganze Zahl sein."
+
+-- This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and from addresses which stand word for word in the chat. This address is none of them. If the document is needed, the user can write its address into the chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T4204760216"] = "Diese Adresse hat ein Dokument zurückgegeben, etwa eine PDF-Datei. Dokumente werden nur aus dem Wiki und von den zulässigen privaten Hosts gelesen, die in AI Studio konfiguriert sind, sowie von Adressen, die wörtlich im Chat stehen. Diese Adresse gehört nicht dazu. Wird das Dokument benötigt, kann der Benutzer seine Adresse in den Chat schreiben."
 
 -- Where a chat may send data after reading internal pages
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T644445659"] = "Wohin ein Chat Daten senden darf, nachdem er interne Seiten gelesen hat"
@@ -26958,17 +26970,11 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 -- One after another, until one answers
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T4261738929"] = "Nacheinander, bis einer antwortet"
 
--- From every address the tool may read
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T448075968"] = "Von jeder Adresse, die das Werkzeug lesen darf"
-
 -- Any language
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T747012729"] = "Beliebige Sprache"
 
 -- On: the AI may also choose web addresses itself
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T841557705"] = "An: Die KI darf Webadressen auch selbst wählen"
-
--- Only from the wiki and the allowed private hosts
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T928935580"] = "Nur aus dem Wiki und von den zulässigen privaten Hosts"
 
 -- The tool's minimum provider confidence level is invalid.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T2093219126"] = "Das minimale Vertrauensniveau für Anbieter dieses Werkzeugs ist ungültig."
