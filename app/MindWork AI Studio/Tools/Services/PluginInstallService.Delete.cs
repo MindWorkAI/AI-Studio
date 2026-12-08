@@ -1,6 +1,6 @@
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
-using AIStudio.Tools.Media;
+using AIStudio.Tools.Imports;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
 
@@ -53,6 +53,7 @@ public sealed partial class PluginInstallService
             ChatTemplates: CountObjects(PluginConfigurationObjectType.CHAT_TEMPLATE),
             Profiles: CountObjects(PluginConfigurationObjectType.PROFILE),
             DocumentAnalysisPolicies: CountObjects(PluginConfigurationObjectType.DOCUMENT_ANALYSIS_POLICY),
+            DocumentTemplates: CountObjects(PluginConfigurationObjectType.DOCUMENT_TEMPLATE),
             LockedSettings: lockedSettings,
             MandatoryInfos: configurationPlugin.MandatoryInfos.Count,
             Introductions: configurationPlugin.Introductions.Count,
@@ -72,7 +73,7 @@ public sealed partial class PluginInstallService
 
         var ownerIdSuffix = $":{instanceId}";
         return this.mediaTranscriptionService.GetSnapshots().Any(snapshot =>
-            snapshot is { IsBusy: true, Owner.Kind: MediaImportOwnerKind.ASSISTANT } &&
+            snapshot is { IsBusy: true, Owner.Kind: ImportOwnerKind.ASSISTANT } &&
             snapshot.Owner.Id.EndsWith(ownerIdSuffix, StringComparison.Ordinal));
     }
 
@@ -183,7 +184,7 @@ public sealed partial class PluginInstallService
         // alongside them in a subdirectory.
         //
         if (PluginFactory.IsOrganizationConfigurationPath(plugin.LocalPath))
-            return TB("Plugins deployed by your organization cannot be deleted.");
+            return TA("Plugins deployed by your organization cannot be deleted.");
 
         //
         // Organizations also roll plugins out past these directories, e.g. through their MDM
@@ -193,7 +194,7 @@ public sealed partial class PluginInstallService
         // manual placement as the only way in, and the file system as the way back out.
         //
         if (plugin.IsManagedByConfigServer)
-            return TB("Plugins deployed by your organization cannot be deleted.");
+            return TA("Plugins deployed by your organization cannot be deleted.");
 
         if (!PluginFactory.IsInsidePluginsRoot(plugin.LocalPath) || PluginFactory.IsPluginsRoot(plugin.LocalPath))
             return TB("This individual plugin’s directory is outside the expected plugins directory.");

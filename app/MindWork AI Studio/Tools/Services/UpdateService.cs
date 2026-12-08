@@ -9,6 +9,8 @@ namespace AIStudio.Tools.Services;
 public sealed class UpdateService : BackgroundService, IMessageBusReceiver
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(UpdateService).Namespace, nameof(UpdateService));
+
+    private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(UpdateService).Namespace, nameof(UpdateService));
     
     private static bool IS_INITIALIZED;
 
@@ -100,7 +102,7 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
 
             if (notifyUserWhenNoUpdate)
             {
-                await this.messageBus.SendError(new(Icons.Material.Filled.Error, TB("Failed to check for updates. Please try again later.")));
+                await this.messageBus.SendError(new(AppIcons.ERROR, TA("Failed to check for updates. Please try again later.")));
             }
 
             return;
@@ -120,15 +122,8 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
                 if (!this.updatePolicy.AllowsInstallations)
                     return;
 
-                try
-                {
-                    await this.messageBus.SendMessage<bool>(null, Event.INSTALL_UPDATE);
-                    await this.rust.InstallUpdate();
-                }
-                catch (Exception)
-                {
-                    await this.messageBus.SendError(new(Icons.Material.Filled.Error, TB("Failed to install update automatically. Please try again manually.")));
-                }
+                // The main layout installs the update, since it hides the app meanwhile and reports a failure:
+                await this.messageBus.SendMessage<bool>(null, Event.INSTALL_UPDATE);
             }
             else
                 await this.messageBus.SendMessage(null, Event.UPDATE_AVAILABLE, response);
@@ -137,7 +132,7 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
         {
             if (notifyUserWhenNoUpdate)
             {
-                await this.messageBus.SendInfo(new(Icons.Material.Filled.Update, TB("No update found.")));
+                await this.messageBus.SendInfo(new(AppIcons.APP_UPDATE, TB("No update found.")));
             }
         }
     }

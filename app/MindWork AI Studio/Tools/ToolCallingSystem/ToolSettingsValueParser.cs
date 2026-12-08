@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace AIStudio.Tools.ToolCallingSystem;
 
 internal static class ToolSettingsValueParser
@@ -44,7 +46,7 @@ internal static class ToolSettingsValueParser
         if (!settingsValues.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value))
             return null;
 
-        return int.TryParse(value, out var parsedValue) && parsedValue >= minimum ? parsedValue : null;
+        return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedValue) && parsedValue >= minimum ? parsedValue : null;
     }
 
     private static bool TryReadOptionalInt(
@@ -61,7 +63,7 @@ internal static class ToolSettingsValueParser
         if (!settingsValues.TryGetValue(key, out var rawValue) || string.IsNullOrWhiteSpace(rawValue))
             return true;
 
-        if (int.TryParse(rawValue, out var parsedValue) && parsedValue >= minimum)
+        if (int.TryParse(rawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedValue) && parsedValue >= minimum)
         {
             value = parsedValue;
             return true;

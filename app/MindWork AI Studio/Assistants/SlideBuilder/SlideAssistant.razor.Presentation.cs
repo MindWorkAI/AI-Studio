@@ -3,9 +3,11 @@ using System.Globalization;
 using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.PowerPoint;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.TemplatePlaceholders;
 
 namespace AIStudio.Assistants.SlideBuilder;
 
@@ -29,11 +31,27 @@ public partial class SlideAssistant
     /// </remarks>
     private const int MAX_REPORTED_ISSUES = 12;
 
+    /// <summary>
+    /// The ID of the chosen document template; empty for none.
+    /// </summary>
+    private string templateId = string.Empty;
+
+    /// <summary>
+    /// The file of the chosen template, as LoadTemplate read it; empty for none, and for an ID which names no
+    /// PowerPoint template.
+    /// </summary>
     private string templatePath = string.Empty;
+
     private string footerText = string.Empty;
     private bool keepEmptyPicturePlaceholders;
     private string? variantLabel;
     private PresentationTemplate? template;
+
+    /// <summary>
+    /// Why the chosen template was not read, when its XML would not fit into the memory of this computer; null otherwise.
+    /// </summary>
+    private DocumentTooLargeException? tooLargeTemplate;
+
     private SlideDeckSpec? slideDeck;
     private bool isWritingPresentation;
 
@@ -85,7 +103,12 @@ public partial class SlideAssistant
     /// </remarks>
     private readonly Dictionary<string, string> slideDeckBasis = new(StringComparer.Ordinal);
 
-    private static readonly AssistantSessionStateKey<string> TEMPLATE_PATH_STATE_KEY = new(nameof(templatePath));
+    /// <summary>
+    /// The placeholders of AI Studio whose values the planning under way asks for, while the system prompt is written for it.
+    /// </summary>
+    private IReadOnlyList<TemplatePlaceholder> planningPlaceholders = [];
+
+    private static readonly AssistantSessionStateKey<string> TEMPLATE_ID_STATE_KEY = new(nameof(templateId));
     private static readonly AssistantSessionStateKey<string> FOOTER_TEXT_STATE_KEY = new(nameof(footerText));
     private static readonly AssistantSessionStateKey<bool> KEEP_EMPTY_PICTURE_PLACEHOLDERS_STATE_KEY = new(nameof(keepEmptyPicturePlaceholders));
     private static readonly AssistantSessionStateKey<string> VARIANT_LABEL_STATE_KEY = new(nameof(variantLabel));
@@ -102,25 +125,6 @@ public partial class SlideAssistant
     /// The layouts the model plans with: those of the chosen template, or those of a plain presentation.
     /// </summary>
     private PresentationTemplate Catalog => this.template ?? DEFAULT_CATALOG;
-
-    /// <summary>
-    /// Whether the organization dictates the template.
-    /// </summary>
-    /// <remarks>
-    /// The template is a preselection, so a lock binds only while preselection is enabled. Without
-    /// preselection, the assistant starts without a template, and the user may choose one.
-    /// </remarks>
-    private bool IsTemplateLocked => this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions && ManagedConfiguration.TryGet(x => x.SlideBuilder, x => x.TemplatePath, out var meta) && meta.IsLocked;
-
-    /// <summary>
-    /// Whether the template of the organization is locked, but cannot be read right now, e.g.,
-    /// because its network drive cannot be reached.
-    /// </summary>
-    /// <remarks>
-    /// The user cannot choose another template then, so it must not block the form. The assistant
-    /// plans an outline instead, as without a template, and the form says why.
-    /// </remarks>
-    private bool IsLockedTemplateUnavailable => this.IsTemplateLocked && !string.IsNullOrWhiteSpace(this.templatePath) && this.template is null;
 
     /// <summary>
     /// Whether the organization locked the layouts for kinds of slides.
@@ -142,7 +146,7 @@ public partial class SlideAssistant
     /// <summary>
     /// Whether preselection is enabled and the chosen template is the preselected one.
     /// </summary>
-    private bool IsPreselectedTemplate => this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions && this.template is not null && string.Equals(this.templatePath, this.SettingsManager.ConfigurationData.SlideBuilder.TemplatePath, StringComparison.Ordinal);
+    private bool IsPreselectedTemplate => this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions && this.template is not null && string.Equals(this.templateId, this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedDocumentTemplate, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// What the user chose for the slides of the template, as the model and the check of its answer see it; empty without a template.
@@ -176,15 +180,15 @@ public partial class SlideAssistant
         get
         {
             if (this.slideDeck is null)
-                return T("Please plan the slides first.");
+                return TA("Please plan the slides first.");
 
             if (this.template is null)
-                return T("Please choose a PowerPoint template to create a file from the slides.");
+                return TA("Please choose a PowerPoint template to create a file from the slides.");
 
             if (!this.PlannedForCurrentTemplate)
-                return T("The slides were planned for another template. Please plan them again.");
+                return TA("The slides were planned for another template. Please plan them again.");
 
-            return T("Creates a PowerPoint file in the design of your template.");
+            return TA("Creates a PowerPoint file in the design of your template.");
         }
     }
 
@@ -193,11 +197,14 @@ public partial class SlideAssistant
     /// </summary>
     /// <remarks>
     /// A template which cannot be read leaves no template at all. The form then says why, and
-    /// nothing is planned for layouts nobody can write.
+    /// nothing is planned for layouts nobody can write. The file is the one the document template
+    /// names now; whatever the assistant plans and writes uses this file until it reads again.
     /// </remarks>
     private void LoadTemplate()
     {
         this.template = null;
+        this.tooLargeTemplate = null;
+        this.templatePath = this.SettingsManager.ConfigurationData.DocumentTemplates.FindServing(FileTypes.POWER_POINT_TEMPLATE, this.templateId)?.FilePath ?? string.Empty;
         if (string.IsNullOrWhiteSpace(this.templatePath))
             return;
 
@@ -209,7 +216,13 @@ public partial class SlideAssistant
 
         try
         {
-            this.template = PresentationTemplate.ReadFile(this.templatePath);
+            this.template = PresentationTemplate.ReadFile(this.templatePath, this.Logger);
+        }
+        catch (DocumentTooLargeException e)
+        {
+            this.Logger.LogWarning("The PowerPoint template '{TemplatePath}' does not fit into the memory of this computer: {Reason}", this.templatePath, e.Message);
+            this.tooLargeTemplate = e;
+            return;
         }
         catch (Exception e)
         {
@@ -238,9 +251,9 @@ public partial class SlideAssistant
             this.templateSlideUses = DefaultTemplateSlideUsesOf(this.template);
     }
 
-    private async Task OnTemplateChanged(string path)
+    private async Task OnTemplateChanged(string documentTemplateId)
     {
-        this.templatePath = path;
+        this.templateId = documentTemplateId;
         this.templateSlideUses = [];
         this.LoadTemplate();
         this.ApplyPreselectedTemplateSlideUses();
@@ -288,7 +301,7 @@ public partial class SlideAssistant
     private string? ValidateTemplateSlideUse(TemplateSlide slide, TemplateSlideUse use)
     {
         if (use is TemplateSlideUse.EDIT && !slide.IsEditable)
-            return T("The LLM cannot edit this slide, because its layout has no placeholders for content. Please keep it unchanged or leave it out.");
+            return TA("The LLM cannot edit this slide, because its layout has no placeholders for content. Please keep it unchanged or leave it out.");
 
         return null;
     }
@@ -312,19 +325,23 @@ public partial class SlideAssistant
     /// </summary>
     private string PromptChosenLayouts() => this.ChosenLayoutsOfTemplate.ToPromptRules();
 
-    private async Task UseNoTemplate() => await this.OnTemplateChanged(string.Empty);
-
-    private string? ValidateTemplate(string path)
+    private string? ValidateTemplate(string documentTemplateId)
     {
-        // The warning below the field explains this case, since the user cannot change the template:
-        if (string.IsNullOrWhiteSpace(path) || this.IsLockedTemplateUnavailable)
+        if (string.IsNullOrWhiteSpace(documentTemplateId))
             return null;
 
-        if (!File.Exists(path))
-            return T("The template file does not exist.");
+        // An ID which names no PowerPoint template counts as no template, and the selection shows it so:
+        if (this.templatePath.Length == 0)
+            return null;
+
+        if (!File.Exists(this.templatePath))
+            return T("The template file cannot be found.");
+
+        if (this.tooLargeTemplate is not null)
+            return SlideAssistantTexts.WhyTheTemplateIsTooLarge(this.tooLargeTemplate);
 
         if (this.template is null)
-            return T("The template cannot be read. Please choose a PowerPoint presentation or template (.pptx, .potx).");
+            return TA("The template cannot be read. Please choose a PowerPoint presentation or template (.pptx, .potx).");
 
         if (this.template.Families.Count == 0)
             return T("The template has no layouts with room for content.");
@@ -357,7 +374,7 @@ public partial class SlideAssistant
         if (this.SourceImagesOfRequest().Count > 0)
             rules.Add("    - Images attached as source material are for reading only. Never place them on a slide.");
 
-        return string.Join(Environment.NewLine, rules);
+        return string.Join('\n',rules);
     }
 
     /// <summary>
@@ -376,7 +393,7 @@ public partial class SlideAssistant
         if (pictures.Count == 0)
             return string.Empty;
 
-        var list = string.Join(Environment.NewLine, pictures.Select((picture, index) => $"- Picture {index + 1}: {picture.FileName}"));
+        var list = string.Join('\n',pictures.Select((picture, index) => $"- Picture {index + 1}: {picture.FileName}"));
         var seeing = modelSeesPictures
             ? "The images attached to this request start with these pictures, in this order."
             : "You cannot see these pictures. Place them by what their names say.";
@@ -426,6 +443,40 @@ public partial class SlideAssistant
                      - Example: "slides": [{ "template_slide": 1 }, { "layout": "L3", "title": "..." }, { "template_slide": 3, "title": "...", "texts": [["..."]], "remove": ["element 1"] }]
                  """;
     }
+
+    /// <summary>
+    /// The rules for the placeholders of AI Studio which the presentation shows; empty when it shows none.
+    /// </summary>
+    /// <remarks>
+    /// The placeholders themselves come with the user's request, as PLACEHOLDERS, next to the template slides which may
+    /// show them.
+    /// </remarks>
+    private string PromptPlaceholderRules() => this.planningPlaceholders.Count == 0
+        ? string.Empty
+        : """
+
+             # Placeholders
+             The template shows placeholders, which PLACEHOLDERS lists by their names, each with its kind and what it stands for, e.g., the name of the project in a corner of every slide. AI Studio writes their values into the slides.
+                 - Give every placeholder of PLACEHOLDERS its value in "placeholders", by its name, e.g., "placeholders": { "project.name": "...", "date": "2026-03-14", "meeting.participants": ["...", "..."] }.
+                 - Take the values from the source material and from these instructions, e.g., today's date for the date of the presentation. Write "" when neither gives a value, and never make one up.
+                 - Write a date as YYYY-MM-DD and a time as HH:mm, since AI Studio writes them in the language of the presentation. Write a list as an array of strings, and every other value as one string, in one line unless its kind is lines or content.
+                 - A value appears on the slides exactly as written, without Markdown.
+             """;
+
+    /// <summary>
+    /// The placeholders of AI Studio which the presentation shows, for the user's request; empty when it shows none.
+    /// </summary>
+    /// <remarks>
+    /// The list holds only the names and descriptions of the catalog of AI Studio, never a text of the template, so it
+    /// needs no prompt injection filter.
+    /// </remarks>
+    private static string PromptPlaceholderList(IReadOnlyList<TemplatePlaceholder> placeholders) => placeholders.Count == 0
+        ? string.Empty
+        : $"""
+
+           # PLACEHOLDERS
+           {string.Join('\n', placeholders.Select(placeholder => $"- {placeholder.Name} ({placeholder.Kind.ToString().ToLowerInvariant()}): {placeholder.Description}"))}
+           """;
 
     /// <summary>
     /// The rule for the field listing what an edited template slide removes; empty when the user
@@ -506,17 +557,17 @@ public partial class SlideAssistant
     /// Reads the slide deck out of an answer and checks it against the layouts it was planned for.
     /// </summary>
     /// <returns>The deck, or none when the answer cannot be read, with the issues, written for the model.</returns>
-    private CheckedAnswer CheckAnswer(string answer, PresentationTemplate catalog, int pictureCount, LibraryPictures libraryPictures, IReadOnlyList<TemplateSlideUse> chosenTemplateSlideUses, ChosenLayouts chosenLayouts)
+    private CheckedAnswer CheckAnswer(string answer, PresentationTemplate catalog, int pictureCount, LibraryPictures libraryPictures, IReadOnlyList<TemplateSlideUse> chosenTemplateSlideUses, ChosenLayouts chosenLayouts, IReadOnlyList<TemplatePlaceholder> placeholders)
     {
         if (!SlideDeckSpec.TryParse(answer, out var deck, out var issue))
             return new CheckedAnswer(null, [issue]);
 
-        return new CheckedAnswer(deck, SlideDeckSpecValidator.Validate(deck, catalog, pictureCount, this.ExpectedSlideCount, chosenTemplateSlideUses, chosenLayouts, this.numberOfBulletPoints, libraryPictures));
+        return new CheckedAnswer(deck, SlideDeckSpecValidator.Validate(deck, catalog, pictureCount, this.ExpectedSlideCount, chosenTemplateSlideUses, chosenLayouts, this.numberOfBulletPoints, libraryPictures, placeholders));
     }
 
     private static string RepairPromptOf(IReadOnlyList<string> issues)
     {
-        var listedIssues = string.Join(Environment.NewLine, issues.Take(MAX_REPORTED_ISSUES).Select(issue => $"- {issue}"));
+        var listedIssues = string.Join('\n',issues.Take(MAX_REPORTED_ISSUES).Select(issue => $"- {issue}"));
         return $"""
                 Your JSON does not fit the layouts yet:
                 {listedIssues}
@@ -568,13 +619,19 @@ public partial class SlideAssistant
         feedback.ShowRunning(targetPath);
         try
         {
-            var options = new PresentationWriteOptions(this.variantLabel, this.footerText.Trim(), this.keepEmptyPicturePlaceholders);
+            // The slides speak the language the user chose for them, and so do their dates; a language of their own falls back to that of the app:
+            var culture = this.selectedTargetLanguage.IETFTag is { Length: > 0 } languageTag ? CommonTools.DeriveActiveCultureOrInvariant(languageTag) : Tools.PluginSystem.I18N.I.Culture;
+            var options = new PresentationWriteOptions(this.variantLabel, this.footerText.Trim(), this.keepEmptyPicturePlaceholders)
+            {
+                PlaceholderValues = PresentationPlaceholderValues.Of(deck.Placeholders, culture),
+            };
+
             var pictures = new RustPictureSource(this.RustService, this.slideDeckPicturePaths, this.slideDeckIconNumbers);
             var result = await PresentationFile.CreateAsync(this.slideDeckTemplatePath, targetPath, deck, this.slideDeckBasis, options, pictures, this.Logger, CancellationToken.None);
             if (!result.IsWritten)
             {
-                this.Logger.LogWarning("The PowerPoint template '{TemplatePath}' changed since the slides were planned, and they no longer fit it.", this.slideDeckTemplatePath);
-                await this.MessageBus.SendError(new(Icons.Material.Filled.Slideshow, T("The template has changed since the slides were planned. Please create the slides again.")));
+                this.Logger.LogWarning("The PowerPoint template '{TemplatePath}' changed since the slides were planned.", this.slideDeckTemplatePath);
+                await this.MessageBus.SendError(new(AppIcons.SLIDES, TA("The template has changed since the slides were planned. Please create the slides again.")));
                 return;
             }
 
@@ -583,15 +640,21 @@ public partial class SlideAssistant
             if (result.SkippedPictures.Count > 0)
             {
                 var names = result.SkippedPictures.Select(number => this.slideDeckPicturePaths.TryGetValue(number, out var picturePath) ? Path.GetFileName(picturePath) : number.ToString(CultureInfo.InvariantCulture));
-                await this.MessageBus.SendWarning(new(Icons.Material.Filled.HideImage, string.Format(T("These pictures could not be placed, because PowerPoint cannot show their format or they cannot be read: {0}"), string.Join(", ", names))));
+                await this.MessageBus.SendWarning(new(AppIcons.IMAGE_NOT_SUPPORTED, string.Format(T("These pictures could not be placed, because PowerPoint cannot show their format or they cannot be read: {0}"), string.Join(", ", names))));
             }
 
-            await feedback.SucceededAsync(Icons.Material.Filled.Slideshow, T("The PowerPoint file was created."), targetPath, true);
+            if (result.UnfilledPlaceholders.Count > 0)
+            {
+                this.Logger.LogInformation("The slide assistant removed {UnfilledCount} placeholders of the template which got no value.", result.UnfilledPlaceholders.Count);
+                await this.MessageBus.SendWarning(new(AppIcons.SLIDES, string.Format(T("These placeholders of the template got no value, so AI Studio removed them from the slides: {0}"), string.Join(", ", result.UnfilledPlaceholders.Select(name => $"{{{{{name}}}}}")))));
+            }
+
+            await feedback.SucceededAsync(AppIcons.SLIDES, T("The PowerPoint file was created."), targetPath, true);
         }
         catch (Exception e)
         {
             this.Logger.LogError(e, "Creating the PowerPoint file '{FilePath}' failed.", targetPath);
-            await this.MessageBus.SendError(new(Icons.Material.Filled.Slideshow, T("The PowerPoint file could not be created. Please check that the template can be read and that the target file is not open in another program.")));
+            await this.MessageBus.SendError(new(AppIcons.SLIDES, TA("The PowerPoint file could not be created. Please check that the template can be read and that the target file is not open in another program.")));
         }
         finally
         {

@@ -15,5 +15,5 @@ Schreibe jetzt die Fragen und Antwortansätze der Person: die kritischen Nachfra
 # Form
 
 - Beginne mit einer Überschrift erster Ebene, die das Material benennt, gliedere die beiden Teile mit Überschriften zweiter Ebene und jede Frage mit einer Überschrift dritter Ebene.
-- Schreibe die Antwortansätze in der ersten Person, so wie die Person sie sagen würde, ohne Anrede an die Person und in der Sprache des Gesprächs.
+- Schreibe die Antwortansätze in der ersten Person, so wie die Person sie sagen würde, ohne Anrede an die Person und in der Sprache, die der Abschnitt „Sprache und Anrede“ festlegt.
 - Antworte nur mit den Fragen und Antwortansätzen in Markdown, ohne Einleitung und ohne Nachsatz, und setze sie nicht in einen Codeblock.

@@ -197,6 +197,50 @@ public static partial class ManagedConfiguration
         bool dryRun,
         Func<string, string?>? convert = null)
     {
+        return TryProcessStringConfiguration(configSelection, propertyExpression, configuredType, configPluginId, settings, dryRun, convert, ReadManagedConfigurationMode(propertyExpression, settings));
+    }
+
+    /// <summary>
+    /// Attempts to process the ID of a configuration object which a configuration plugin presets, e.g., the
+    /// document template of an assistant.
+    /// </summary>
+    /// <remarks>
+    /// Users choose among configuration objects freely, wherever they use them, so a plugin only presets
+    /// the choice: the value is always a default which users can change, and the plugin cannot lock it. Its
+    /// <c>.AllowUserOverride</c> companion has no effect, which the log says when a plugin sets it to false.
+    /// An empty text presets no object.
+    /// </remarks>
+    /// <param name="configSelection">The expression to select the configuration class.</param>
+    /// <param name="propertyExpression">The expression to select the property within the configuration class.</param>
+    /// <param name="configPluginId">The ID of the related configuration plugin.</param>
+    /// <param name="settings">The Lua table containing the settings to process.</param>
+    /// <param name="dryRun">When true, the method will not apply any changes, but only check if the configuration can be read.</param>
+    /// <typeparam name="TClass">The type of the configuration class.</typeparam>
+    /// <returns>True when the configuration was successfully processed, otherwise false.</returns>
+    public static bool TryProcessEditableDefaultId<TClass>(
+        Expression<Func<Data, TClass>> configSelection,
+        Expression<Func<TClass, string>> propertyExpression,
+        Guid configPluginId,
+        LuaTable settings,
+        bool dryRun)
+    {
+        // A dry run comes before the actual one, so only the actual one reports the companion:
+        if (!dryRun && ReadManagedConfigurationMode(propertyExpression, settings) is ManagedConfigurationMode.LOCKED && settings.TryGetValue($"{SettingsManager.ToSettingName(propertyExpression)}.AllowUserOverride", out _))
+            Log.LogWarning($"The configuration plugin '{configPluginId}' sets '{SettingsManager.ToSettingName(propertyExpression)}.AllowUserOverride' to false. That setting is always a default which users can change, so the companion has no effect.");
+
+        return TryProcessStringConfiguration(configSelection, propertyExpression, Guid.Empty, configPluginId, settings, dryRun, null, ManagedConfigurationMode.EDITABLE_DEFAULT);
+    }
+
+    private static bool TryProcessStringConfiguration<TClass, TDataType>(
+        Expression<Func<Data, TClass>> configSelection,
+        Expression<Func<TClass, string>> propertyExpression,
+        TDataType configuredType,
+        Guid configPluginId,
+        LuaTable settings,
+        bool dryRun,
+        Func<string, string?>? convert,
+        ManagedConfigurationMode managedMode)
+    {
         //
         // Handle configured string values
         //
@@ -249,7 +293,6 @@ public static partial class ManagedConfiguration
         }
 
         var settingName = SettingName(propertyExpression);
-        var managedMode = ReadManagedConfigurationMode(propertyExpression, settings);
         return HandleParsedScalarValue(configPluginId, dryRun, successful, configMeta, configuredValue, managedMode, settingName);
     }
 
@@ -1264,15 +1307,29 @@ public static partial class ManagedConfiguration
 
         System.Collections.IDictionary dictionary => string.Join(";", dictionary.Keys
             .Cast<object>()
-            .OrderBy(key => key.ToString(), StringComparer.Ordinal)
-            .Select(key => $"{key}:{dictionary[key]}")),
+            .OrderBy(SerializeManagedItem, StringComparer.Ordinal)
+            .Select(key => $"{SerializeManagedItem(key)}:{SerializeManagedItem(dictionary[key])}")),
         System.Collections.IEnumerable enumerable => string.Join(";", enumerable
             .Cast<object>()
-            .Select(item => item.ToString() ?? string.Empty)
+            .Select(SerializeManagedItem)
             .Order(StringComparer.Ordinal)),
         IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
 
         _ => value.ToString() ?? string.Empty,
+    };
+
+    /// <summary>
+    /// Writes a key, a value, or an item of a collection the same way on every computer, as the scalars above.
+    /// </summary>
+    /// <remarks>
+    /// For the types of today's settings, i.e., whole numbers, enums, and texts, this is the form they were stored in
+    /// before; a number with a fraction or a date would otherwise follow the region settings of the computer.
+    /// </remarks>
+    private static string SerializeManagedItem(object? item) => item switch
+    {
+        null => string.Empty,
+        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+        _ => item.ToString() ?? string.Empty,
     };
 
     private static Dictionary<string, string> CloneStringDictionary(IDictionary<string, string> values) => new(values, StringComparer.Ordinal);

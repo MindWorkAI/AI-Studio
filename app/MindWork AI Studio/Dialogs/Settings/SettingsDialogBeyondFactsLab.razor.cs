@@ -1,7 +1,6 @@
 using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Provider;
 using AIStudio.Settings;
-using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
 
 using Microsoft.AspNetCore.Components;
@@ -18,12 +17,6 @@ public partial class SettingsDialogBeyondFactsLab : SettingsDialogBase
 
     [Inject]
     private ILogger<SettingsDialogBeyondFactsLab> Logger { get; init; } = null!;
-
-    /// <summary>
-    /// Whether the language of the app tells a formal address from an informal one, so that the form of address
-    /// is a choice at all.
-    /// </summary>
-    private bool offersFormOfAddress;
 
     /// <summary>
     /// Whether the settings for the further development of the lab are unfolded.
@@ -45,13 +38,6 @@ public partial class SettingsDialogBeyondFactsLab : SettingsDialogBase
     /// purpose.
     /// </summary>
     private bool ArePromptOverridesLockedOff => IsPromptOverridesLocked && !this.SettingsManager.ConfigurationData.BeyondFactsLab.AllowPromptOverrides;
-
-    /// <inheritdoc />
-    protected override async Task OnInitializedAsync()
-    {
-        await base.OnInitializedAsync();
-        this.offersFormOfAddress = (await this.SettingsManager.GetActiveLanguagePlugin()).HasInformalAddress();
-    }
 
     /// <summary>
     /// Shows the minimum confidence which applies, never one below the floor of the lab.
@@ -79,7 +65,7 @@ public partial class SettingsDialogBeyondFactsLab : SettingsDialogBase
         catch (Exception exception)
         {
             this.Logger.LogWarning(exception, "Could not open the test folder of the BeyondFacts Lab.");
-            await this.MessageBus.SendError(new(Icons.Material.Filled.FolderOpen, T("Could not open the test folder.")));
+            await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, T("Could not open the test folder.")));
             return;
         }
 
@@ -87,7 +73,7 @@ public partial class SettingsDialogBeyondFactsLab : SettingsDialogBase
             return;
 
         var issue = string.IsNullOrWhiteSpace(response.Issue) ? T("Unknown error") : response.Issue;
-        await this.MessageBus.SendError(new(Icons.Material.Filled.FolderOpen, string.Format(T("Could not open the test folder: {0}"), issue)));
+        await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, string.Format(T("Could not open the test folder: {0}"), issue)));
     }
 
     /// <summary>
@@ -100,14 +86,14 @@ public partial class SettingsDialogBeyondFactsLab : SettingsDialogBase
         try
         {
             var copied = await BflPromptOverrides.CopyBuiltInAsync(this.Store.PromptOverridesDirectory);
-            await this.MessageBus.SendSuccess(new(Icons.Material.Filled.ContentCopy, copied is 0
+            await this.MessageBus.SendSuccess(new(AppIcons.COPY, copied is 0
                 ? T("The test folder holds every prompt already. AI Studio changed no file.")
                 : string.Format(T("Files copied into the test folder: {0}. Files which were there already stay as they are."), copied)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             this.Logger.LogWarning(exception, "Could not copy the prompts of the BeyondFacts Lab into the test folder.");
-            await this.MessageBus.SendError(new(Icons.Material.Filled.ContentCopy, T("Could not copy the prompts into the test folder.")));
+            await this.MessageBus.SendError(new(AppIcons.COPY, T("Could not copy the prompts into the test folder.")));
         }
         finally
         {

@@ -1,34 +1,48 @@
-using AIStudio.Agents;
-using AIStudio.Chat;
-using AIStudio.Tools.Security;
+using AIStudio.AIOperations;
+using AIStudio.AIOperations.TextContentCleaning;
+using AIStudio.Provider;
+using AIStudio.Tools.Imports;
 using AIStudio.Tools.Web;
 
 using Microsoft.AspNetCore.Components;
 
 namespace AIStudio.Components;
 
+/// <summary>
+/// Loads the content of a web page into a text field of an assistant.
+/// </summary>
+/// <remarks>
+/// The loading itself runs in WebContentImportService, so that it goes on while the user is elsewhere: this
+/// reader goes away together with its assistant. The reader starts the import, shows its progress, and takes
+/// its result, also when it is new and the import ran while the user was away.
+/// </remarks>
 public partial class ReadWebContent : MSGComponentBase
 {
     /// <summary>
-    /// How long loading one page may take.
+    /// The owner of the imports of a reader outside an assistant, which cascades no owner.
+    /// </summary>
+    private readonly ImportOwner fallbackImportOwner = new(ImportOwnerKind.ASSISTANT, $"read-web-content:{Guid.NewGuid():N}");
+
+    [Inject]
+    private WebContentImportService WebContentImportService { get; init; } = null!;
+
+    [Inject]
+    private AIOperationProviderResolver ProviderResolver { get; init; } = null!;
+
+    /// <summary>
+    /// The assistant around this reader, which owns its imports.
+    /// </summary>
+    [CascadingParameter]
+    private ImportOwner? ImportOwner { get; set; }
+
+    /// <summary>
+    /// Tells the readers of one assistant apart, e.g., by the name of the component of an assistant plugin.
     /// </summary>
     /// <remarks>
-    /// The user is watching a progress indicator while this runs, so it is shorter than what the
-    /// tools allow themselves for a page fetched in the background.
+    /// An assistant with a single reader keeps the default.
     /// </remarks>
-    private const int TIMEOUT_SECONDS = 60;
-
-    [Inject]
-    private WebPageRetrievalService WebPageRetrievalService { get; init; } = null!;
-
-    [Inject]
-    private ILogger<ReadWebContent> Logger { get; init; } = null!;
-
-    [Inject]
-    private AgentTextContentCleaner AgentTextContentCleaner { get; init; } = null!;
-
-    [Inject]
-    private PromptInjectionGuardService PromptInjectionGuardService { get; init; } = null!;
+    [Parameter]
+    public string ImportTargetId { get; set; } = "primary";
 
     [Parameter]
     public string Content { get; set; } = string.Empty;
@@ -53,10 +67,10 @@ public partial class ReadWebContent : MSGComponentBase
     public AIStudio.Settings.Provider ProviderSettings { get; set; } = AIStudio.Settings.Provider.NONE;
     
     [Parameter]
-    public bool AgentIsRunning { get; set; }
+    public bool CleanerIsRunning { get; set; }
     
     [Parameter]
-    public EventCallback<bool> AgentIsRunningChanged { get; set; }
+    public EventCallback<bool> CleanerIsRunningChanged { get; set; }
     
     [Parameter]
     public bool Preselect { get; set; }
@@ -65,33 +79,34 @@ public partial class ReadWebContent : MSGComponentBase
     public EventCallback<bool> PreselectChanged { get; set; }
     
     [Parameter]
-    public bool PreselectContentCleanerAgent { get; set; }
+    public bool PreselectContentCleaner { get; set; }
     
     [Parameter]
-    public EventCallback<bool> PreselectContentCleanerAgentChanged { get; set; }
+    public EventCallback<bool> PreselectContentCleanerChanged { get; set; }
 
     private readonly Process<ReadWebContentSteps> process = Process<ReadWebContentSteps>.INSTANCE;
-    private ProcessStepValue processStep;
 
     /// <summary>
-    /// The model the content cleaner runs with.
+    /// The model the content cleaner would run with, and why others were not chosen.
     /// </summary>
     /// <remarks>
     /// This is a resolved value, not a chosen one: the reader has no model selection of its own,
-    /// it takes what the assistant around it uses, unless a dedicated one for the cleaner or an
-    /// app-wide default takes precedence. Because the assistant's model can change at any moment,
-    /// this is resolved again on every render instead of being remembered from the first one.
+    /// it takes what the assistant around it uses, unless a dedicated one for the cleaner takes
+    /// precedence, or the app-wide default fills in. Because the assistant's model can change at any
+    /// moment, this is resolved again on every render instead of being remembered from the first one.
     /// </remarks>
-    private AIStudio.Settings.Provider providerSettings = AIStudio.Settings.Provider.NONE;
+    private AIOperationProviderChoice cleanerChoice = new(AIStudio.Settings.Provider.NONE, AIOperationProviderIssue.NOT_SET, AIOperationProviderIssue.NOT_SET);
 
     #region Overrides of ComponentBase
 
     protected override async Task OnInitializedAsync()
     {
+        this.WebContentImportService.StateChanged += this.OnImportStateChanged;
         this.ApplyFilters([], [ Event.CONFIGURATION_CHANGED ]);
         this.ResolveProvider();
 
         await base.OnInitializedAsync();
+        await this.SyncWithImportAsync();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -120,6 +135,15 @@ public partial class ReadWebContent : MSGComponentBase
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Stops following the imports. An import keeps running, and its result waits for the next reader of this field.
+    /// </summary>
+    protected override void DisposeResources()
+    {
+        this.WebContentImportService.StateChanged -= this.OnImportStateChanged;
+        base.DisposeResources();
+    }
+
     #endregion
 
     /// <summary>
@@ -130,99 +154,130 @@ public partial class ReadWebContent : MSGComponentBase
     /// parameter, and a parameter arrives whenever the parent renders. Resolving only once would
     /// leave the cleaner with whatever was set the first time this component was built.
     /// </remarks>
-    private void ResolveProvider() => this.providerSettings = this.SettingsManager.GetPreselectedProvider(Tools.Components.AGENT_TEXT_CONTENT_CLEANER, this.ProviderSettings.Id, true);
+    private void ResolveProvider() => this.cleanerChoice = this.ProviderResolver.Preview(TextContentCleaningOperation.GetProviderSettings(this.SettingsManager), ConfidenceLevel.NONE, WebContentImportService.GetCleanerProviderOptions(this.SettingsManager, this.ProviderSettings));
 
-    private async Task LoadFromWeb()
+    private ImportOwner EffectiveImportOwner => this.ImportOwner ?? this.fallbackImportOwner;
+
+    private ImportTarget EffectiveImportTarget => new(this.EffectiveImportOwner, this.ImportTargetId);
+
+    /// <summary>
+    /// The import which fills this field, while it runs.
+    /// </summary>
+    private WebContentImportSnapshot? CurrentImport => this.WebContentImportService.GetSnapshot(this.EffectiveImportTarget);
+
+    /// <summary>
+    /// Whether the content of this field is being loaded. The controls of the reader wait for the whole import,
+    /// from loading the page to cleaning it.
+    /// </summary>
+    private bool IsImporting => this.CurrentImport is not null;
+
+    private ProcessStepValue ProcessStep => this.process[this.CurrentImport?.Step ?? ReadWebContentSteps.START];
+
+    private void LoadFromWeb()
     {
-        if(!this.IsReady)
+        if(!this.IsReady || this.IsImporting)
             return;
-        
-        var markdown = string.Empty;
-        try
+
+        this.WebContentImportService.TryStart(this.EffectiveImportTarget, new(this.URL, this.PreselectContentCleaner, this.ProviderSettings));
+    }
+
+    private void OnImportStateChanged(ImportOwner owner)
+    {
+        if (owner == this.EffectiveImportOwner)
+            this.InvokeAsync(async () =>
+            {
+                await this.SyncWithImportAsync();
+                this.StateHasChanged();
+            }).Observe($"{nameof(ReadWebContent)}: following the web content import");
+    }
+
+    /// <summary>
+    /// Takes over what the import of this field reached: its options while it runs, its result once it ended, and
+    /// whether it cleans.
+    /// </summary>
+    /// <remarks>
+    /// This runs when the reader starts, too: the user may have left the assistant while the import ran. The
+    /// assistant restores its draft in OnInitializedAsync, before its first render creates this reader, so the
+    /// result lands on the draft and not under it, as the transcripts of ReadFileContent do. The assistant hears
+    /// about the cleaning only, as before, e.g., to lock its input field while the cleaner prepares the text
+    /// which replaces it.
+    /// </remarks>
+    private async Task SyncWithImportAsync()
+    {
+        var result = this.WebContentImportService.TryTakeResult(this.EffectiveImportTarget);
+        var currentImport = this.CurrentImport;
+        if (currentImport is not null)
+            await this.ShowRunningImportAsync(currentImport);
+
+        var isCleaning = currentImport?.Step is ReadWebContentSteps.CLEANING;
+        if (isCleaning != this.CleanerIsRunning)
         {
-            this.processStep = this.process[ReadWebContentSteps.LOADING];
-            this.StateHasChanged();
-
-            //
-            // The same retrieval the read web page tool uses, so a page is fetched and read one
-            // way throughout AI Studio. The difference is the target policy: here the user typed
-            // the URL, so their own network is not off limits.
-            //
-            var retrievedPage = await this.WebPageRetrievalService.RetrieveAsync(
-                new Uri(this.URL),
-                new WebPageRetrievalOptions
-                {
-                    TimeoutSeconds = TIMEOUT_SECONDS,
-                    TargetChosenByUser = true,
-                });
-
-            this.processStep = this.process[ReadWebContentSteps.PARSING];
-            this.StateHasChanged();
-            markdown = retrievedPage.ExtractedPage.Markdown;
-            markdown = await this.PromptInjectionGuardService.SanitizeAsync(markdown, PromptInjectionSource.WebContent(this.URL));
-            
-            if (this.PreselectContentCleanerAgent && this.providerSettings == AIStudio.Settings.Provider.NONE)
-            {
-                //
-                // Say that the cleaning did not happen. The user asked for it, the page arrives,
-                // and without a word they would take the raw markdown -- navigation, cookie banner
-                // and advertising included -- for the cleaned result.
-                //
-                await this.MessageBus.SendError(new(Icons.Material.Filled.SettingsSuggest, T("The content was loaded, but not cleaned: no model is available for the content cleaner.")));
-            }
-
-            if (this.PreselectContentCleanerAgent && this.providerSettings != AIStudio.Settings.Provider.NONE)
-            {
-                this.AgentTextContentCleaner.ProviderSettings = this.providerSettings;
-                var additionalData = new Dictionary<string, string>
-                {
-                    { "sourceURL", this.URL },
-                };
-            
-                this.processStep = this.process[ReadWebContentSteps.CLEANING];
-                this.AgentIsRunning = true;
-                await this.AgentIsRunningChanged.InvokeAsync(this.AgentIsRunning);
-                this.StateHasChanged();
-            
-                var contentBlock = await this.AgentTextContentCleaner.ProcessInput(new ContentBlock
-                {
-                    Time = DateTimeOffset.UtcNow,
-                    ContentType = ContentType.TEXT,
-                    Role = ChatRole.USER,
-                    Content = new ContentText
-                    {
-                        Text = markdown,
-                    },
-                }, additionalData);
-            
-                markdown = contentBlock.Content is ContentText text ? text.Text : markdown;
-            
-                this.processStep = this.process[ReadWebContentSteps.DONE];
-                this.AgentIsRunning = false;
-                await this.AgentIsRunningChanged.InvokeAsync(this.AgentIsRunning);
-                this.StateHasChanged();
-            }
+            this.CleanerIsRunning = isCleaning;
+            await this.CleanerIsRunningChanged.InvokeAsync(this.CleanerIsRunning);
         }
-        catch (Exception exception)
+
+        if (result is not null)
+            await this.ApplyResultAsync(result);
+    }
+
+    /// <summary>
+    /// Shows the options with which the import of this field runs: the reader expanded, the address it loads,
+    /// and whether it cleans the page.
+    /// </summary>
+    /// <remarks>
+    /// An assistant which starts anew when the user comes back, see AssistantInputsWhenLeaving.DISCARD_INPUTS,
+    /// holds its preselected values instead. The reader would then stay collapsed, with its switch locked and
+    /// the progress of the import hidden. The options belong to the assistant, so they go there as well.
+    /// </remarks>
+    private async Task ShowRunningImportAsync(WebContentImportSnapshot import)
+    {
+        if (!this.Preselect)
         {
-            if (this.AgentIsRunning)
-            {
-                this.processStep = this.process[ReadWebContentSteps.START];
-                this.AgentIsRunning = false;
-                await this.AgentIsRunningChanged.InvokeAsync(this.AgentIsRunning);
-                this.StateHasChanged();
-            }
+            this.Preselect = true;
+            await this.PreselectChanged.InvokeAsync(this.Preselect);
+        }
+
+        if (this.URL != import.Url)
+        {
+            this.URL = import.Url;
+            await this.URLChanged.InvokeAsync(this.URL);
+        }
+
+        if (this.PreselectContentCleaner != import.CleanContent)
+        {
+            this.PreselectContentCleaner = import.CleanContent;
+            await this.PreselectContentCleanerChanged.InvokeAsync(this.PreselectContentCleaner);
+        }
+    }
+
+    private async Task ApplyResultAsync(WebContentImportResult result)
+    {
+        switch (result.Issue)
+        {
+            //
+            // Say that the cleaning did not happen. The user asked for it, the page arrives,
+            // and without a word they would take the raw markdown -- navigation, cookie banner
+            // and advertising included -- for the cleaned result.
+            //
+            case WebContentImportIssue.NOT_CLEANED_NO_MODEL:
+                await this.MessageBus.SendError(new(AppIcons.AI_OPERATION, T("The content was loaded, but not cleaned: no model is available for the content cleaner.")));
+                break;
+
+            case WebContentImportIssue.NOT_CLEANED_NO_ANSWER:
+                await this.MessageBus.SendWarning(new(AppIcons.AI_OPERATION, T("The content was loaded, but not cleaned: the model of the content cleaner gave no answer.")));
+                break;
 
             //
             // Say why nothing was loaded. An empty text field looks like a page without content,
             // and the reasons a page cannot be read are things the user can act on: a link to a
             // PDF rather than a page, a host that does not answer, a server refusing the request.
             //
-            this.Logger.LogWarning(exception, "Could not load the web content from '{ProvidedUrl}'.", this.URL);
-            await this.MessageBus.SendError(new(Icons.Material.Filled.CloudOff, string.Format(this.T("The content of '{0}' could not be loaded: {1}"), this.URL, exception.Message)));
+            case WebContentImportIssue.LOAD_FAILED:
+                await this.MessageBus.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(T("The content of '{0}' could not be loaded: {1}"), result.Url, result.ErrorMessage)));
+                break;
         }
 
-        this.Content = markdown;
+        this.Content = result.Markdown;
         await this.ContentChanged.InvokeAsync(this.Content);
     }
 
@@ -257,9 +312,9 @@ public partial class ReadWebContent : MSGComponentBase
         await this.PreselectChanged.InvokeAsync(state);
     }
     
-    private async Task UseContentCleanerAgentChanged(bool state)
+    private async Task UseContentCleanerChanged(bool state)
     {
-        await this.PreselectContentCleanerAgentChanged.InvokeAsync(state);
+        await this.PreselectContentCleanerChanged.InvokeAsync(state);
     }
     
     /// <summary>
@@ -269,34 +324,38 @@ public partial class ReadWebContent : MSGComponentBase
     /// This is a hint, not a validation: the cleaner is an option of the reader, and an option
     /// nobody can use yet must not keep the assistant around it from running. It is also stated
     /// rather than remembered, so that choosing a model below makes it disappear at once.
-    /// The two causes lead to different places, which is why they are told apart: either no model
-    /// was chosen at all, or the chosen one is not trusted enough for this agent.
+    /// The causes lead to different places, which is why they are told apart: no model was chosen
+    /// at all, the organization does not allow the chosen one, or it is not trusted enough for the
+    /// cleaner. The reason comes from the choice itself, where the first named fallback is the model
+    /// of the assistant, or the app-wide default when the assistant has none.
     /// </remarks>
     private string? ContentCleanerHint
     {
         get
         {
-            if(!this.PreselectContentCleanerAgent || this.providerSettings != AIStudio.Settings.Provider.NONE)
+            if(!this.PreselectContentCleaner || this.cleanerChoice.HasProvider)
                 return null;
 
-            if(this.ProviderSettings == AIStudio.Settings.Provider.NONE)
-                return T("The content cleaner uses the model of this assistant. Please select one below.");
-
-            return T("The selected model does not meet the confidence requirements of the content cleaner. Please select another model, or configure an eligible one in the app settings.");
+            return this.cleanerChoice.FallbackIssue switch
+            {
+                AIOperationProviderIssue.NOT_SET => TA("The content cleaner uses the model of this assistant. Please select one below."),
+                AIOperationProviderIssue.PROHIBITED => TA("Your organization does not allow the selected model. Please select another model, or configure an eligible one in the app settings."),
+                _ => TA("The selected model does not meet the confidence requirements of the content cleaner. Please select another model, or configure an eligible one in the app settings."),
+            };
         }
     }
 
     private string? ValidateURL(string url)
     {
         if(string.IsNullOrWhiteSpace(url))
-            return T("Please provide a URL to load the content from.");
+            return TA("Please provide a URL to load the content from.");
 
         var urlParsingResult = Uri.TryCreate(url, UriKind.Absolute, out var uriResult);
         if(!urlParsingResult)
-            return T("Please provide a valid URL.");
+            return TA("Please provide a valid URL.");
 
         if(uriResult is not { Scheme: "http" or "https" })
-            return T("Please provide a valid HTTP or HTTPS URL.");
+            return TA("Please provide a valid HTTP or HTTPS URL.");
 
         return null;
     }

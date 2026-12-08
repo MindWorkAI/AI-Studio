@@ -1,5 +1,5 @@
 using System.Text;
-using AIStudio.Agents.AssistantAudit;
+using AIStudio.AIOperations.PluginAudit;
 using AIStudio.Chat;
 using AIStudio.Dialogs;
 using AIStudio.Dialogs.Settings;
@@ -88,9 +88,9 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
     private static readonly AssistantSessionStateKey<HashSet<string>?> ASSISTANT_TOOL_IDS_STATE_KEY = new(nameof(assistantToolIds));
     private static readonly AssistantSessionStateKey<PluginAssistants?> ASSISTANT_PLUGIN_STATE_KEY = new(nameof(assistantPlugin));
     private static readonly AssistantSessionStateKey<AssistantState> ASSISTANT_STATE_STATE_KEY = new(nameof(assistantState));
-    private static readonly AssistantSessionStateKey<Dictionary<string, string>> IMAGE_CACHE_STATE_KEY = new(nameof(imageCache));
-    private static readonly AssistantSessionStateKey<HashSet<string>> EXECUTING_BUTTON_ACTIONS_STATE_KEY = new(nameof(executingButtonActions));
-    private static readonly AssistantSessionStateKey<HashSet<string>> EXECUTING_SWITCH_ACTIONS_STATE_KEY = new(nameof(executingSwitchActions));
+    private static readonly AssistantSessionStateKey<Dictionary<string, string>> IMAGE_CACHE_STATE_KEY = new(nameof(imageCache), isDerived: true);
+    private static readonly AssistantSessionStateKey<HashSet<string>> EXECUTING_BUTTON_ACTIONS_STATE_KEY = new(nameof(executingButtonActions), isKeptOutOfDrafts: true);
+    private static readonly AssistantSessionStateKey<HashSet<string>> EXECUTING_SWITCH_ACTIONS_STATE_KEY = new(nameof(executingSwitchActions), isKeptOutOfDrafts: true);
     private static readonly AssistantSessionStateKey<string> PLUGIN_PATH_STATE_KEY = new(nameof(pluginPath));
     private static readonly AssistantSessionStateKey<PluginAssistantAudit?> AUDIT_STATE_KEY = new(nameof(audit));
     private static readonly AssistantSessionStateKey<string> SECURITY_MESSAGE_STATE_KEY = new(nameof(securityMessage));
@@ -124,6 +124,12 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
     /// <inheritdoc />
     protected override void RestoreCustomAssistantSessionState(AssistantSessionStateReader state)
     {
+        if (state.IsDraft)
+        {
+            this.RestoreDraftState(state);
+            return;
+        }
+
         state.Restore(TITLE_STATE_KEY, value => this.title = value);
         state.Restore(DESCRIPTION_STATE_KEY, value => this.description = value);
         state.Restore(SYSTEM_PROMPT_STATE_KEY, value => this.systemPrompt = value);
@@ -141,6 +147,40 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
         state.Restore(SECURITY_MESSAGE_STATE_KEY, value => this.securityMessage = value);
         state.Restore(IS_SECURITY_BLOCKED_STATE_KEY, value => this.isSecurityBlocked = value);
         state.Restore(SHARES_ASSISTANT_NAME_STATE_KEY, value => this.sharesAssistantName = value);
+    }
+
+    /// <summary>
+    /// Restores from a draft what the user entered into the form.
+    /// </summary>
+    /// <remarks>
+    /// Everything else follows from the plugin as it is now, see OnInitialized: while the user was elsewhere,
+    /// the plugin may have changed, or the organization may have withdrawn its approval. A draft therefore
+    /// brings back neither the plugin, its audit, its security state, nor its system prompt, so that a
+    /// blocked assistant stays blocked. What the user entered comes back only into the same version of a
+    /// plugin which may start: the components of another version may differ, and a blocked assistant shows
+    /// no form. Flags of work in progress inside the form, such as a running content cleaner, stay cleared.
+    /// </remarks>
+    /// <param name="draft">The reader of the draft.</param>
+    private void RestoreDraftState(AssistantSessionStateReader draft)
+    {
+        if (this.isSecurityBlocked || this.assistantPlugin is not { } currentPlugin)
+            return;
+
+        PluginAssistants? pluginOfDraft = null;
+        draft.Restore(ASSISTANT_PLUGIN_STATE_KEY, value => pluginOfDraft = value);
+        if (pluginOfDraft is null || pluginOfDraft.Id != currentPlugin.Id)
+            return;
+
+        if (!ReferenceEquals(pluginOfDraft, currentPlugin) && !string.Equals(pluginOfDraft.ComputeAuditHash(), currentPlugin.ComputeAuditHash(), StringComparison.Ordinal))
+            return;
+
+        draft.Restore(ASSISTANT_STATE_STATE_KEY, value =>
+        {
+            this.assistantState.CopyFrom(value);
+            this.assistantState.ClearFlagsOfWorkInProgress();
+        });
+
+        draft.RestoreDictionary(IMAGE_CACHE_STATE_KEY, this.imageCache);
     }
 
     #region Implementation of AssistantBase
@@ -242,7 +282,7 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
     private PluginAssistants? ResolveAssistantPlugin()
     {
         var pluginAssistants = PluginFactory.RunningPlugins.OfType<PluginAssistants>()
-            .Where(plugin => this.SettingsManager.IsPluginEnabled(plugin))
+            .Where(plugin => this.SettingsManager.IsAssistantPluginAvailable(plugin))
             .ToList();
         if (pluginAssistants.Count == 0)
             return null;
@@ -304,12 +344,12 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
         if (result.Data is not AssistantPluginRevisionDialogResult revisionResult)
             return;
 
-        this.Logger.LogInformation($"AssistantDynamic of plugin '{revisionResult.PluginName}' ({revisionResult.PluginName}) was successfully revised with audit result {revisionResult.Audit?.Level ?? AssistantAuditLevel.UNKNOWN}.");
+        this.Logger.LogInformation($"AssistantDynamic of plugin '{revisionResult.PluginName}' ({revisionResult.PluginName}) was successfully revised with audit result {revisionResult.Audit?.Level ?? PluginAuditLevel.UNKNOWN}.");
         var updatedPlugin = PluginFactory.RunningPlugins.OfType<PluginAssistants>().FirstOrDefault(x => x.Id == revisionResult.PluginId);
         if (updatedPlugin is not null && !updatedPlugin.StartsChatDirectly)
             this.ApplyUpdatedAssistantPlugin(updatedPlugin);
 
-        await this.MessageBus.SendSuccess(new(Icons.Material.Filled.AutoFixHigh, string.Format(this.T("The assistant '{0}' has been updated."), revisionResult.PluginName)));
+        await this.MessageBus.SendSuccess(new(AppIcons.REVISE_ASSISTANT, string.Format(this.T("The assistant '{0}' has been updated."), revisionResult.PluginName)));
         await this.MessageBus.SendMessage<bool>(this, Event.PLUGINS_RELOADED);
         await this.MessageBus.SendMessage<bool>(this, Event.CONFIGURATION_CHANGED);
 
@@ -327,7 +367,7 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
         var result = await this.DirectChatService.TryCreateAssistantChatAsync(launcherPlugin);
         if (result.Request is null)
         {
-            await this.MessageBus.SendError(new(Icons.Material.Filled.ReportProblem, result.ErrorMessage));
+            await this.MessageBus.SendError(new(AppIcons.ERROR, result.ErrorMessage));
             this.NavigationManager.NavigateTo(Routes.ASSISTANTS);
             return;
         }
@@ -345,24 +385,24 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
             var componentSummary = this.assistantPlugin.CreateAuditComponentSummary();
             if (!string.IsNullOrWhiteSpace(componentSummary))
             {
-                builder.AppendLine("Current component overview:");
-                builder.AppendLine(componentSummary);
-                builder.AppendLine();
+                builder.AppendLineLF("Current component overview:");
+                builder.AppendLineLF(componentSummary);
+                builder.AppendLineLF();
             }
         }
 
         var promptPreview = await this.CollectUserPromptAsync();
         if (!string.IsNullOrWhiteSpace(promptPreview))
         {
-            builder.AppendLine("Current prompt preview from the assistant form:");
-            builder.AppendLine(promptPreview);
-            builder.AppendLine();
+            builder.AppendLineLF("Current prompt preview from the assistant form:");
+            builder.AppendLineLF(promptPreview);
+            builder.AppendLineLF();
         }
 
         if (this.ResultingContentBlock?.Content is ContentText text && !string.IsNullOrWhiteSpace(text.Text))
         {
-            builder.AppendLine("Last assistant response visible in this session:");
-            builder.AppendLine(text.Text);
+            builder.AppendLineLF("Last assistant response visible in this session:");
+            builder.AppendLineLF(text.Text);
         }
 
         return builder.ToString().Trim();
@@ -663,6 +703,15 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
             if (!prop.Key.TryRead<string>(out var propName) || string.IsNullOrWhiteSpace(propName))
                 continue;
 
+            // A plugin may still use a former name of a prop. The current name wins when the update holds both:
+            if (propSpec is not null)
+            {
+                if (!propSpec.TryGetCurrentName(propName, propsTable, out var currentName))
+                    continue;
+
+                propName = currentName;
+            }
+
             if (propSpec is not null && propSpec.NonWriteable.Contains(propName, StringComparer.Ordinal))
             {
                 this.Logger.LogWarning($"Assistant {sourceType} callback tried to update non-writeable prop '{propName}' on component '{GetComponentName(component)}'. The value is ignored.");
@@ -708,7 +757,7 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
     private string? ValidateProfileSelection(AssistantProfileSelection profileSelection, Profile? profile)
     {
         if (profile != null && profile != Profile.NO_PROFILE) return null;
-        return !string.IsNullOrWhiteSpace(profileSelection.ValidationMessage) ? profileSelection.ValidationMessage : this.T("Please select one of your profiles.");
+        return !string.IsNullOrWhiteSpace(profileSelection.ValidationMessage) ? profileSelection.ValidationMessage : this.TA("Please select one of your profiles.");
     }
     
     private async Task Submit()
@@ -740,6 +789,6 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
             }
         }
         
-        return prompt.Append(Environment.NewLine).ToString();
+        return prompt.AppendLineLF().ToString();
     }
 }

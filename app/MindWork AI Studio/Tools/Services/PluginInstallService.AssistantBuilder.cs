@@ -84,7 +84,7 @@ public sealed partial class PluginInstallService
             return PluginValidationResult.Failure(TB("The plugin system is not initialized yet."));
 
         var pluginCode = lua.Trim();
-        if (!this.TryCreateStagingDirectory(ASSISTANT_BUILDER_DIRECTORY_PREFIX, out var stagingDirectory, out var stagingIssue))
+        if (!this.TryCreateStagingDirectory(out var stagingDirectory, out var stagingIssue))
             return PluginValidationResult.Failure(stagingIssue);
 
         try

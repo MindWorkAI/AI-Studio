@@ -1,3 +1,4 @@
+using AIStudio.Chat.Embedded;
 using AIStudio.Models;
 
 namespace AIStudio.Assistants.BeyondFactsLab;
@@ -16,7 +17,7 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// <para>
 /// A shortened material is the beginning of the text which passed the prompt injection filter when the person added
 /// it. It does not pass the filter again: cutting off the end of a text adds nothing which the filter did not see,
-/// unlike IRetrievalContextExtensions.ShortenToFitAsync, which cuts the unfiltered text of a data source.
+/// unlike RetrievalContextExtensions.ShortenToFitAsync, which cuts the unfiltered text of a data source.
 /// </para>
 /// <para>
 /// An image takes no characters: as many images as the model takes at once go along with the first message of the
@@ -83,7 +84,7 @@ public static class BflMaterialBudget
         if (!contextWindow.IsKnown)
             return CHARACTERS_WITHOUT_A_KNOWN_CONTEXT_WINDOW;
 
-        var freeTokens = (long)contextWindow.DefaultTokens - BflTokenBudget.RESERVE_TOKENS - (long)Math.Max(0, sentImages) * TOKENS_PER_IMAGE;
+        var freeTokens = (long)contextWindow.DefaultTokens - EmbeddedChatTokenBudget.RESERVE_TOKENS - (long)Math.Max(0, sentImages) * TOKENS_PER_IMAGE;
         var freeCharacters = freeTokens * CHARACTERS_PER_TOKEN - promptCharacters;
         return (int)Math.Clamp((long)(freeCharacters * SHARE_OF_THE_FREE_CONTEXT), 0, MAX_CHARACTERS);
     }

@@ -38,8 +38,8 @@ public static class BflEventVisibility
     public static bool IsNotPublic(BflStepFormData eventDetails) => string.Equals(eventDetails.Get(BflFieldCatalog.EVENT_VISIBILITY), BflFieldCatalog.EVENT_NOT_PUBLIC, StringComparison.Ordinal);
 
     /// <summary>
-    /// Tells whether the work state of the event details suggests whether the event is public, while the person has not
-    /// decided yet.
+    /// Tells whether the lab suggests whether the event is public, from the work state of the event details or from the
+    /// material, while the person has not decided yet.
     /// </summary>
     /// <remarks>
     /// The research must not start on its own meanwhile: the person may confirm the work state before they look at the

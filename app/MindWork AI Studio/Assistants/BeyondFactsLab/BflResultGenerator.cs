@@ -94,7 +94,7 @@ public sealed class BflResultGenerator(BeyondFactsLabStore store, BflConversatio
             sessionId = (await sessionService.TryBeginAsync(sessionKey, Tools.Components.BEYOND_FACTS_LAB_ASSISTANT.Name, cancellation, null, new(StringComparer.Ordinal))).SessionId;
             await this.NotifyAsync(location);
 
-            var text = BflResultText.Read(await BflHiddenRequest.AskAsync(hidden, provider, request, requestMaterial.Images, cancellation.Token));
+            var text = BflResultText.Read(await BflHiddenRequest.AskAsync(hidden, provider, request, requestMaterial.Images, requestMaterial.OrganizationRules, cancellation.Token));
             if (cancellation.IsCancellationRequested)
             {
                 status = AssistantSessionStatus.CANCELED;
@@ -104,7 +104,7 @@ public sealed class BflResultGenerator(BeyondFactsLabStore store, BflConversatio
             if (text.Length is 0)
             {
                 logger.LogWarning("The model wrote no text for the result '{Location}' of the BeyondFacts Lab.", location.Key);
-                await messageBus.SendError(new(Icons.Material.Filled.ErrorOutline, TA("The model did not write this material. Please try again, or try another provider.")));
+                await messageBus.SendError(new(AppIcons.ERROR, TA("The model did not write this material. Please try again, or try another provider.")));
                 return;
             }
 
@@ -118,12 +118,12 @@ public sealed class BflResultGenerator(BeyondFactsLabStore store, BflConversatio
         catch (BflPromptOverrideException exception)
         {
             logger.LogWarning(exception, "A prompt override of the BeyondFacts Lab has a placeholder which the lab does not fill.");
-            await messageBus.SendError(new(Icons.Material.Filled.ErrorOutline, string.Format(TA("The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again."), exception.FileName, exception.Placeholder)));
+            await messageBus.SendError(new(AppIcons.ERROR, string.Format(TA("The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again."), exception.FileName, exception.Placeholder)));
         }
         catch (ProviderRequestException exception)
         {
             logger.LogError(exception, "The provider request for a result of the BeyondFacts Lab failed. Status={StatusCode}, Reason='{ReasonPhrase}'.", exception.StatusCode, exception.ReasonPhrase);
-            await messageBus.SendError(new(Icons.Material.Filled.CloudOff, exception.UserMessage));
+            await messageBus.SendError(new(AppIcons.PROVIDER_ERROR, exception.UserMessage));
         }
         catch (FileNotFoundException)
         {
@@ -132,7 +132,7 @@ public sealed class BflResultGenerator(BeyondFactsLabStore store, BflConversatio
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or FormatException)
         {
             logger.LogError(exception, "The BeyondFacts Lab could not write the result '{Location}'.", location.Key);
-            await messageBus.SendError(new(Icons.Material.Filled.SaveAs, TA("AI Studio could not create this material. Please try again.")));
+            await messageBus.SendError(new(AppIcons.SAVE_FAILED, TA("AI Studio could not create this material. Please try again.")));
         }
         finally
         {
@@ -177,7 +177,7 @@ public sealed class BflResultGenerator(BeyondFactsLabStore store, BflConversatio
                 }
             }
 
-            var text = BflReflectionFolder.Build(new BflReflectionFolderInput(projectName, workStates, forms, materials, messages, includePersonalDisclosures, Tools.PluginSystem.I18N.I.Culture));
+            var text = BflReflectionFolder.Build(new BflReflectionFolderInput(projectName, workStates, forms, materials, messages, includePersonalDisclosures, Tools.PluginSystem.I18N.I.Culture, await this.LoadStoriesAsync(projectId)));
             await this.StoreDraftAsync(location, text, BflStaleness.ConfirmedRevisionsOf(workStates));
         }
         catch (FileNotFoundException)
@@ -187,11 +187,29 @@ public sealed class BflResultGenerator(BeyondFactsLabStore store, BflConversatio
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             logger.LogError(exception, "The BeyondFacts Lab could not put the reflection folder of '{ProjectId}' together.", projectId);
-            await messageBus.SendError(new(Icons.Material.Filled.SaveAs, TA("AI Studio could not create this material. Please try again.")));
+            await messageBus.SendError(new(AppIcons.SAVE_FAILED, TA("AI Studio could not create this material. Please try again.")));
         }
         finally
         {
             await this.NotifyAsync(location);
+        }
+    }
+
+    /// <summary>
+    /// Reads the stories of the window "Another reality" for the reflection folder.
+    /// </summary>
+    /// <param name="projectId">The ID of the preparation.</param>
+    /// <returns>The stories, or null when this version cannot read them; the folder then says so.</returns>
+    private async Task<BflStoryCollection?> LoadStoriesAsync(Guid projectId)
+    {
+        try
+        {
+            return await store.LoadStoriesAsync(projectId);
+        }
+        catch (InvalidDataException exception)
+        {
+            logger.LogWarning(exception, "The BeyondFacts Lab could not read the stories of '{ProjectId}' for the reflection folder.", projectId);
+            return null;
         }
     }
 

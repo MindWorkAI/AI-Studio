@@ -9,7 +9,7 @@ namespace Build.Commands;
 
 public static class Pdfium
 {
-    private const int MAX_DOWNLOAD_ATTEMPTS = 3;
+    private const int MAX_INSTALL_ATTEMPTS = 3;
 
     private static readonly TimeSpan CONNECT_TIMEOUT = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RESPONSE_TIMEOUT = TimeSpan.FromSeconds(60);
@@ -77,7 +77,7 @@ public static class Pdfium
             return;
         }
 
-        for (var attempt = 1; attempt <= MAX_DOWNLOAD_ATTEMPTS; attempt++)
+        for (var attempt = 1; attempt <= MAX_INSTALL_ATTEMPTS; attempt++)
         {
             try
             {
@@ -85,10 +85,10 @@ public static class Pdfium
                 Console.WriteLine(" done.");
                 return;
             }
-            catch (Exception exception) when (IsTransientFailure(exception))
+            catch (Exception exception) when (TransferFailures.IsTransient(exception))
             {
-                Console.Write($" failed: {DescribeFailure(exception)}");
-                if (attempt < MAX_DOWNLOAD_ATTEMPTS)
+                Console.Write($" failed: {TransferFailures.Describe(exception)}");
+                if (attempt < MAX_INSTALL_ATTEMPTS)
                 {
                     Console.Write($" Retrying in {RETRY_DELAY.TotalSeconds:0} seconds ...");
                     await Task.Delay(RETRY_DELAY);
@@ -97,7 +97,7 @@ public static class Pdfium
         }
 
         Console.WriteLine();
-        Console.WriteLine($"- Error: Could not download Pdfium {version} for {rid.UserFriendlyName} from {pdfiumUrl} in {MAX_DOWNLOAD_ATTEMPTS} attempts.");
+        Console.WriteLine($"- Error: Could not install Pdfium {version} for {rid.UserFriendlyName} from {pdfiumUrl} in {MAX_INSTALL_ATTEMPTS} attempts.");
         if (File.Exists(pdfiumLibTargetPath))
             Console.WriteLine("  To build with the library which is already present, use --offline.");
 
@@ -109,8 +109,8 @@ public static class Pdfium
     /// </summary>
     /// <remarks>
     /// A failure which the next attempt might not run into, such as a broken connection or a timeout, leaves this
-    /// method as an exception, which IsTransientFailure recognizes. A failure which every attempt would run into,
-    /// such as an unknown version, ends the build right here.
+    /// method as an exception, which TransferFailures.IsTransient recognizes. A failure which every attempt would
+    /// run into, such as an unknown version, ends the build right here.
     /// </remarks>
     /// <param name="pdfiumUrl">The address of the Pdfium archive.</param>
     /// <param name="pdfiumLibArchivePath">The path of the library inside the archive, with forward slashes.</param>
@@ -172,12 +172,14 @@ public static class Pdfium
 
             //
             // Deploy the library. The marker goes first, so that it never describes a library
-            // which was only half replaced:
+            // which was only half replaced. The directory of the marker does not exist before the
+            // first Rust build, which comes after this step on a fresh clone, and File.Delete
+            // throws when a directory is missing:
             //
             Console.Write(" deploying ...");
+            Directory.CreateDirectory(Path.GetDirectoryName(versionMarkerPath)!);
             File.Delete(versionMarkerPath);
             File.Move(pdfiumLibTmpTargetPath, pdfiumLibTargetPath, true);
-            Directory.CreateDirectory(Path.GetDirectoryName(versionMarkerPath)!);
             await File.WriteAllTextAsync(versionMarkerPath, versionMarker, Environment.UTF8_NO_BOM);
         }
         catch (OperationCanceledException) when (attemptTimeout.IsCancellationRequested)
@@ -196,31 +198,6 @@ public static class Pdfium
             if (File.Exists(pdfiumLibTmpTargetPath))
                 File.Delete(pdfiumLibTmpTargetPath);
         }
-    }
-
-    /// <summary>
-    /// Whether another attempt may succeed where a download attempt failed with the given exception.
-    /// </summary>
-    /// <param name="exception">The exception the attempt failed with.</param>
-    /// <returns>True, when the download is worth another attempt.</returns>
-    private static bool IsTransientFailure(Exception exception) => exception is HttpRequestException or OperationCanceledException or TimeoutException or IOException or InvalidDataException;
-
-    /// <summary>
-    /// Describes why a download attempt failed, in one line.
-    /// </summary>
-    /// <remarks>
-    /// The innermost exception names the actual cause, such as the socket error behind an HttpRequestException
-    /// or the timeout behind a canceled connection attempt, while the outer one often names the host.
-    /// </remarks>
-    /// <param name="exception">The exception the attempt failed with.</param>
-    /// <returns>The reason of the failure.</returns>
-    private static string DescribeFailure(Exception exception)
-    {
-        var innermost = exception.GetBaseException();
-        if (innermost == exception || exception is OperationCanceledException)
-            return innermost.Message;
-
-        return $"{exception.Message} {innermost.Message}";
     }
 
     private static async Task<string> ReadVersionMarkerAsync(string versionMarkerPath)

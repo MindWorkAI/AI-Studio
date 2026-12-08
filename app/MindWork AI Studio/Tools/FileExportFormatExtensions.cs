@@ -85,15 +85,15 @@ public static class FileExportFormatExtensions
         /// <value>The icon of the format.</value>
         public string Icon => format switch
         {
-            FileExportFormat.MICROSOFT_WORD => Icons.Custom.FileFormats.FileWord,
-            FileExportFormat.OPEN_DOCUMENT_TEXT => Icons.Custom.FileFormats.FileDocument,
-            FileExportFormat.LATEX => Icons.Material.Filled.Functions,
-            FileExportFormat.MARKDOWN => Icons.Material.Filled.TextFields,
-            FileExportFormat.HTML => Icons.Material.Filled.Html,
-            FileExportFormat.CSV or FileExportFormat.TSV => Icons.Material.Filled.TableChart,
-            FileExportFormat.SOURCE_CODE => Icons.Material.Filled.Code,
+            FileExportFormat.MICROSOFT_WORD => AppIcons.FILE_FORMAT_WORD,
+            FileExportFormat.OPEN_DOCUMENT_TEXT => AppIcons.FILE_FORMAT_ODT,
+            FileExportFormat.LATEX => AppIcons.FILE_FORMAT_LATEX,
+            FileExportFormat.MARKDOWN => AppIcons.FILE_FORMAT_MARKDOWN,
+            FileExportFormat.HTML => AppIcons.FILE_FORMAT_HTML,
+            FileExportFormat.CSV or FileExportFormat.TSV => AppIcons.FILE_FORMAT_TABLE,
+            FileExportFormat.SOURCE_CODE => AppIcons.CODE,
 
-            _ => Icons.Material.Filled.Help,
+            _ => AppIcons.UNKNOWN,
         };
 
         /// <summary>
@@ -165,6 +165,21 @@ public static class FileExportFormatExtensions
         };
 
         /// <summary>
+        /// Returns which document templates the format can be exported into.
+        /// </summary>
+        /// <remarks>
+        /// A format with a filter gets a menu of its own in the export menu, which lists the document
+        /// templates of this kind; see DocumentTemplate.Serves.
+        /// </remarks>
+        /// <value>The filter of the document templates, or null when the format takes none.</value>
+        public FileTypeFilter? DocumentTemplateFilter => format switch
+        {
+            FileExportFormat.MICROSOFT_WORD => FileTypes.MS_WORD_TEMPLATE,
+
+            _ => null,
+        };
+
+        /// <summary>
         /// Returns the encoding the file gets written with.
         /// </summary>
         /// <remarks>
@@ -202,12 +217,12 @@ public static class FileExportFormatExtensions
             switch (format)
             {
                 case FileExportFormat.HTML or FileExportFormat.MARKDOWN:
-                    var commentText = string.Join(Environment.NewLine, lines).Replace("-->", "-- >").Replace("--!>", "--! >");
-                    comment = $"<!--{Environment.NewLine}{commentText}{Environment.NewLine}-->";
+                    var commentText = string.Join('\n', lines).Replace("-->", "-- >").Replace("--!>", "--! >");
+                    comment = $"<!--\n{commentText}\n-->";
                     return true;
 
                 case FileExportFormat.LATEX:
-                    comment = string.Join(Environment.NewLine, lines.Select(line => line.Length is 0 ? "%" : $"% {line}"));
+                    comment = string.Join('\n', lines.Select(line => line.Length is 0 ? "%" : $"% {line}"));
                     return true;
 
                 default:

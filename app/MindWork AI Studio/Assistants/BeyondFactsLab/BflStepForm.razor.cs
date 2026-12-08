@@ -37,7 +37,38 @@ public partial class BflStepForm : MSGComponentBase
     [Parameter]
     public EventCallback FormChanged { get; set; }
 
+    /// <summary>
+    /// Gets or sets the window "Another reality", which the form shows below the fields of its section; the page passes
+    /// it, since it belongs to the preparation rather than to the form.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? OtherReality { get; set; }
+
     private IReadOnlyList<BflFieldDefinition> Fields => BflFieldCatalog.ForStep(this.Step);
+
+    /// <summary>
+    /// Gets the sections of the form, in the order of their first fields; a form without sections has NONE only.
+    /// </summary>
+    private IReadOnlyList<BflFormSection> Sections => [.. this.Fields.Select(definition => definition.Section).Distinct()];
+
+    /// <summary>
+    /// Gets the fields of a section of the form, in the order the catalog lists them.
+    /// </summary>
+    /// <param name="section">The section.</param>
+    private IEnumerable<BflFieldDefinition> FieldsOf(BflFormSection section) => this.Fields.Where(field => field.Section == section);
+
+    /// <summary>
+    /// Gets the shadow of a section: the one of the dashed frame for a section, none for the fields without one.
+    /// </summary>
+    /// <param name="section">The section.</param>
+    private static int SectionElevation(BflFormSection section) => section is BflFormSection.NONE ? 0 : 1;
+
+    /// <summary>
+    /// Gets the CSS classes of a section: the dashed frame which groups related fields, none for the fields without a
+    /// section.
+    /// </summary>
+    /// <param name="section">The section.</param>
+    private static string SectionClass(BflFormSection section) => section is BflFormSection.NONE ? string.Empty : "pa-3 border-dashed border rounded-lg";
 
     private IReadOnlyList<BflFieldDefinition> MissingFields => BflMissingDetails.Of(this.Step, this.Form);
 
@@ -46,7 +77,7 @@ public partial class BflStepForm : MSGComponentBase
     /// <summary>
     /// The symbol which marks a field whose value the research of the lab receives.
     /// </summary>
-    private const string PUBLIC_DETAIL_ICON = Icons.Material.Filled.TravelExplore;
+    private const string PUBLIC_DETAIL_ICON = AppIcons.WEB_RESEARCH;
 
     /// <summary>
     /// Gets whether the step has fields whose values the research receives, so that the form explains their symbol.

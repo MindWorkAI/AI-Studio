@@ -36,17 +36,16 @@ public sealed record ManagedTranscriptAttachment(string FileName, string FilePat
     /// <inheritdoc />
     public override FileAttachment WithFilePath(string filePath) => new ManagedTranscriptAttachment(this.FileName, filePath, this.FileSizeBytes, this.OriginalFileName, this.IsStaged) { ProvenanceId = this.ProvenanceId, Version = this.Version };
 
-    /// <summary>Creates a transcript in an operation-specific staging directory.</summary>
+    /// <summary>Creates a transcript in an operation-specific folder of the temporary folder of AI Studio, see TemporaryFiles.</summary>
     /// <param name="originalPath">Original media path.</param>
     /// <param name="transcript">Provider transcript.</param>
     /// <returns>The staged managed attachment.</returns>
     public static async Task<ManagedTranscriptAttachment> CreateStagedAsync(string originalPath, string transcript)
     {
-        var operationDirectory = Path.Combine(SettingsManager.DataDirectory!, "media-staging", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(operationDirectory);
+        var operationDirectory = TemporaryFiles.CreateDirectory();
         var originalFileName = Path.GetFileName(originalPath);
         var stagingPath = Path.Combine(operationDirectory, $"{Guid.NewGuid():N}.md");
-        await WriteMarkdownAsync(stagingPath, originalFileName, transcript);
+        await File.WriteAllTextAsync(stagingPath, BuildMarkdown(originalFileName, transcript), new UTF8Encoding(false));
         return FromPath(stagingPath, originalFileName, isStaged: true);
     }
 
@@ -58,18 +57,8 @@ public sealed record ManagedTranscriptAttachment(string FileName, string FilePat
     internal static async Task<ManagedTranscriptAttachment> CreateAtomicAsync(string targetPath, string originalFileName, string transcript)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-        var temporaryPath = Path.Combine(Path.GetDirectoryName(targetPath)!, $".{Guid.NewGuid():N}.tmp");
-        try
-        {
-            await WriteMarkdownAsync(temporaryPath, originalFileName, transcript);
-            File.Move(temporaryPath, targetPath);
-            return FromPath(targetPath, originalFileName, isStaged: false);
-        }
-        finally
-        {
-            if (File.Exists(temporaryPath))
-                File.Delete(temporaryPath);
-        }
+        await AtomicFile.WriteTextAsync(targetPath, BuildMarkdown(originalFileName, transcript), new UTF8Encoding(false), CancellationToken.None, overwrite: false);
+        return FromPath(targetPath, originalFileName, isStaged: false);
     }
 
     /// <summary>Deletes a file only when its canonical path has an exact managed structure.</summary>
@@ -92,7 +81,7 @@ public sealed record ManagedTranscriptAttachment(string FileName, string FilePat
             return false;
 
         var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var isStaging = segments is ["media-staging", _, _]
+        var isStaging = segments is [TemporaryFiles.FOLDER_NAME, _, _]
                         && Guid.TryParseExact(segments[1], "N", out _)
                         && !string.IsNullOrWhiteSpace(segments[2]);
         
@@ -162,15 +151,11 @@ public sealed record ManagedTranscriptAttachment(string FileName, string FilePat
         originalFileName,
         isStaged);
 
-    /// <summary>Writes localized transcript Markdown without a UTF-8 byte-order mark.</summary>
-    private static async Task WriteMarkdownAsync(string path, string originalFileName, string transcript)
-    {
-        var markdown = $"""
-                        # Transcription: {originalFileName}
-                        
-                        {transcript.Trim()}
-                        """;
-        
-        await File.WriteAllTextAsync(path, markdown, new UTF8Encoding(false));
-    }
+    /// <summary>Builds the Markdown of a transcript; both callers write it without a UTF-8 byte-order mark.</summary>
+    private static string BuildMarkdown(string originalFileName, string transcript) =>
+        $"""
+         # Transcription: {originalFileName}
+
+         {transcript.Trim()}
+         """;
 }

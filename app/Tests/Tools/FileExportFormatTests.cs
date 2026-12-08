@@ -1,4 +1,5 @@
 using AIStudio.Tools;
+using AIStudio.Tools.Rust;
 
 namespace AIStudio.Tests.Tools;
 
@@ -161,7 +162,17 @@ public sealed class FileExportFormatTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(found, Is.True);
-            Assert.That(comment.Split(Environment.NewLine), Is.EqualTo(new[] { "% # Sources", "%", "% - [1] A title with 100 % and a_b" }), "LaTeX has no end of a comment, only the end of a line.");
+            Assert.That(comment.Split('\n'), Is.EqualTo(new[] { "% # Sources", "%", "% - [1] A title with 100 % and a_b" }), "LaTeX has no end of a comment, only the end of a line.");
+        }
+    }
+
+    [Test]
+    public void OnlyWordTakesADocumentTemplate()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FileExportFormat.MICROSOFT_WORD.DocumentTemplateFilter, Is.SameAs(FileTypes.MS_WORD_TEMPLATE));
+            Assert.That(FileExportFormat.AnswerFormats.Where(format => format is not FileExportFormat.MICROSOFT_WORD).Select(format => format.DocumentTemplateFilter), Is.All.Null, "A format which takes a template gets a menu of its own: say which templates it takes, then name it here.");
         }
     }
 
@@ -177,5 +188,5 @@ public sealed class FileExportFormatTests
         }
     }
 
-    private static string Lines(params string[] lines) => string.Join(Environment.NewLine, lines);
+    private static string Lines(params string[] lines) => string.Join('\n', lines);
 }

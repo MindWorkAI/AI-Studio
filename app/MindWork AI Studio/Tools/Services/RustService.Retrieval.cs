@@ -286,7 +286,7 @@ public sealed partial class RustService
             var room = maxCharacters - resultBuilder.Length;
             if (text.Length <= room)
             {
-                resultBuilder.AppendLine(text);
+                resultBuilder.AppendLineLF(text);
                 return;
             }
 

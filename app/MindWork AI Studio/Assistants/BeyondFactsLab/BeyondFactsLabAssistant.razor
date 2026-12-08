@@ -10,18 +10,26 @@
         <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-3 mr-3" StretchItems="StretchItems.Start">
             <MudText Typo="Typo.h3">@T("BeyondFacts Lab")</MudText>
             <MudSpacer/>
-            <MudIconButton Variant="Variant.Text" Icon="@Icons.Material.Filled.Settings" OnClick="@this.OpenSettingsDialogAsync"/>
+            <MudIconButton Variant="Variant.Text" Icon="@AppIcons.SETTINGS" OnClick="@this.OpenSettingsDialogAsync"/>
         </MudStack>
 
         <InnerScrolling>
-            @* How to work with the lab opens by itself while there is no preparation yet. *@
+            @* How to work with the lab opens by itself while there is no preparation yet. The guidelines of the
+               organization appear only when a configuration plugin sets them, and open with every visit. *@
             <MudExpansionPanels MultiExpansion="@true" Class="mb-6 mr-3">
-                <ExpansionPanel HeaderIcon="@Icons.Material.Filled.School" HeaderText="@T("Working with the lab")" IsExpanded="@this.introductionExpanded" ExpandedChanged="@this.IntroductionExpandedChanged">
+                <ExpansionPanel HeaderIcon="@AppIcons.INTRODUCTION" HeaderText="@T("Working with the lab")" IsExpanded="@this.introductionExpanded" ExpandedChanged="@this.IntroductionExpandedChanged">
                     <BflIntroduction/>
                 </ExpansionPanel>
-                <ExpansionPanel HeaderIcon="@Icons.Material.Filled.HelpOutline" HeaderText="@T("Is the lab right for my task?")">
+                <ExpansionPanel HeaderIcon="@AppIcons.HELP" HeaderText="@T("Is the lab right for my task?")">
                     <BflOnboarding/>
                 </ExpansionPanel>
+                @if (!string.IsNullOrWhiteSpace(this.OrganizationRules))
+                {
+                    <ExpansionPanel HeaderIcon="@AppIcons.ORGANIZATION" HeaderText="@TA("Guidelines from your organization")" IsExpanded="@this.organizationRulesExpanded" ExpandedChanged="@this.OrganizationRulesExpandedChanged">
+                        <MudText Typo="Typo.body2" Class="mb-3">@string.Format(Culture, TA("Your organization has set these guidelines for public appearances. The conversations of the steps know them as well, and the material '{0}' ends with them."), BflResultKind.OPEN_POINTS.Title)</MudText>
+                        <MudMarkdown Value="@this.OrganizationRules" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.SAFE_MARKDOWN_PIPELINE"/>
+                    </ExpansionPanel>
+                }
             </MudExpansionPanels>
 
             <MudText Typo="Typo.h5" Class="mb-1">@TA("Your preparations")</MudText>
@@ -56,7 +64,7 @@
                 </MudList>
             }
 
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@this.CreateProjectAsync" Disabled="@this.isBusy" Class="mt-1">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AppIcons.ADD" OnClick="@this.CreateProjectAsync" Disabled="@this.isBusy" Class="mt-1">
                 @T("New preparation")
             </MudButton>
 
@@ -76,7 +84,7 @@
                             <MudCopyClipboardButton TooltipMessage="@T("Copy preparation ID")" StringContent="@unavailableProject.ProjectId.ToString("D")"/>
                         </MudStack>
                         <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
-                            <MudButton Variant="Variant.Filled" StartIcon="@Icons.Material.Filled.DeleteForever" Color="Color.Error" OnClick="@this.DeleteProjectAsync" Disabled="@this.isBusy">@T("Delete")</MudButton>
+                            <MudButton Variant="Variant.Filled" StartIcon="@AppIcons.DELETE" Color="Color.Error" OnClick="@this.DeleteProjectAsync" Disabled="@this.isBusy">@T("Delete")</MudButton>
                         </MudStack>
                     </MudStack>
                 </MudPaper>
@@ -102,8 +110,9 @@
                             <MudSwitch T="bool" Value="@(project.HappenedAtUtc is not null)" ValueChanged="@this.SetHappenedAsync" Disabled="@this.isBusy" Color="Color.Primary" Class="mr-2">
                                 @T("The event has taken place")
                             </MudSwitch>
-                            <MudButton StartIcon="@Icons.Material.Filled.DriveFileRenameOutline" OnClick="@this.RenameProjectAsync" Disabled="@this.isBusy">@T("Rename")</MudButton>
-                            <MudButton StartIcon="@Icons.Material.Filled.DeleteForever" Color="Color.Error" OnClick="@this.DeleteProjectAsync" Disabled="@this.isBusy">@T("Delete")</MudButton>
+                            <MudButton StartIcon="@AppIcons.SHARE_WITH_RESEARCH" OnClick="@this.ShareAsync" Disabled="@this.isBusy">@T("Share with the research team")</MudButton>
+                            <MudButton StartIcon="@AppIcons.RENAME" OnClick="@this.RenameProjectAsync" Disabled="@this.isBusy">@T("Rename")</MudButton>
+                            <MudButton StartIcon="@AppIcons.DELETE" Color="Color.Error" OnClick="@this.DeleteProjectAsync" Disabled="@this.isBusy">@T("Delete")</MudButton>
                         </MudStack>
                     </MudStack>
 
@@ -137,7 +146,33 @@
                                 @if (this.forms.TryGetValue(this.activeStep, out var form))
                                 {
                                     var step = this.activeStep;
-                                    <BflStepForm Step="@step" Form="@form" FormChanged="@(() => this.SaveFormAsync(step))"/>
+                                    <BflStepForm Step="@step" Form="@form" FormChanged="@(() => this.SaveFormAsync(step))">
+                                        <OtherReality>
+                                            <BflOtherReality ProjectId="@project.ProjectId"
+                                                             Forms="@this.forms"
+                                                             Provider="@this.providerSettings"
+                                                             ProviderIssue="@this.ValidateProvider(this.providerSettings)"
+                                                             SendMessageAsync="@this.SendToStepChatAsync"
+                                                             StoriesStored="@this.StoriesStoredAsync"/>
+                                        </OtherReality>
+                                    </BflStepForm>
+                                    @if (step is BflStep.TEST_SITUATION)
+                                    {
+                                        <BflSimulationChoice ProjectId="@project.ProjectId"
+                                                             Forms="@this.forms"
+                                                             Form="@form"
+                                                             FormChanged="@(() => this.SaveFormAsync(step))"
+                                                             Provider="@this.providerSettings"
+                                                             Class="mt-3"/>
+                                    }
+
+                                    <BflFieldSuggestions Location="@(new BflStepThreadLocation(project.ProjectId, step))"
+                                                         WorkStates="@this.workStates"
+                                                         Form="@form"
+                                                         FormChanged="@(() => this.SaveFormAsync(step))"
+                                                         WorkStateStored="@this.ProjectStoredAsync"
+                                                         Provider="@this.providerSettings"
+                                                         ProviderIssue="@this.ValidateProvider(this.providerSettings)"/>
                                 }
                                 else
                                 {
@@ -155,12 +190,11 @@
                                                       ProviderIssue="@this.ValidateProvider(this.providerSettings)"/>
                                 }
 
-                                <BflChat Location="@(new BflStepThreadLocation(project.ProjectId, this.activeStep))" Provider="@this.providerSettings" ProviderIssue="@this.ValidateProvider(this.providerSettings)"/>
+                                <BflChat @ref="@this.stepChat" Location="@(new BflStepThreadLocation(project.ProjectId, this.activeStep))" Provider="@this.providerSettings" ProviderIssue="@this.ValidateProvider(this.providerSettings)" DetailsVersion="@this.ChatDetailsVersion"/>
 
                                 <BflWorkStatePanel Location="@(new BflStepThreadLocation(project.ProjectId, this.activeStep))"
                                                    WorkStates="@this.workStates"
                                                    Forms="@this.forms"
-                                                   FormChanged="@(() => this.SaveFormAsync(this.activeStep))"
                                                    WorkStateStored="@this.ProjectStoredAsync"
                                                    WorkStateConfirmed="@this.WorkStateConfirmedAsync"
                                                    Provider="@this.providerSettings"

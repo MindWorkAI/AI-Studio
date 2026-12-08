@@ -9,6 +9,8 @@ using AIStudio.Tools.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using SharedTools.Text;
+
 namespace AIStudio.Tests.Tools.PluginSystem;
 
 /// <summary>
@@ -54,7 +56,6 @@ public sealed class ManagedSettingsCoverageTests
     /// </remarks>
     private static readonly IReadOnlyDictionary<string, string> SAMPLE_TEXTS_BY_SETTING = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["DataSlideBuilder.TemplatePath"] = Path.Combine(Path.GetTempPath(), "Corporate.potx").Replace('\\', '/'),
         ["DataSlideBuilder.PreselectedPictureLibraryPath"] = Path.Combine(Path.GetTempPath(), "Pictures").Replace('\\', '/'),
         ["DataPromptOptimizer.PreselectedCustomPromptGuidePath"] = Path.Combine(Path.GetTempPath(), "Prompting-Guide.md").Replace('\\', '/'),
     };
@@ -204,7 +205,7 @@ public sealed class ManagedSettingsCoverageTests
             """);
 
         foreach (var setting in ManagedConfiguration.RegisteredSettings)
-            code.AppendLine($"""CONFIG["SETTINGS"]["{setting.SettingName}"] = {ToLuaValue(setting)}""");
+            code.AppendLineLF($"""CONFIG["SETTINGS"]["{setting.SettingName}"] = {ToLuaValue(setting)}""");
 
         var plugin = await PluginFactory.Load(null, code.ToString());
         if (plugin is not PluginConfiguration { IsValid: true } configurationPlugin)
@@ -263,5 +264,9 @@ public sealed class ManagedSettingsCoverageTests
     /// <summary>
     /// Checks whether the plugin of this test manages a setting: by locking it, or by contributing to it.
     /// </summary>
-    private static bool IsManagedByThePlugin(ConfigMetaBase setting) => (setting.IsLocked && setting.LockedByConfigPluginId == PLUGIN_ID) || setting.ContributingConfigPluginIds.Contains(PLUGIN_ID);
+    /// <summary>
+    /// Whether the plugin of this test manages a setting: it locks it, presets it as a default which users can
+    /// change, e.g., the ID of a document template, or contributes to it.
+    /// </summary>
+    private static bool IsManagedByThePlugin(ConfigMetaBase setting) => (setting.IsLocked && setting.LockedByConfigPluginId == PLUGIN_ID) || setting.EditableDefaultByConfigPluginId == PLUGIN_ID || setting.ContributingConfigPluginIds.Contains(PLUGIN_ID);
 }

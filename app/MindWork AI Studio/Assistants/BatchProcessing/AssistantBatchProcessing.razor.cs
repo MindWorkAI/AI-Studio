@@ -1,7 +1,10 @@
 using AIStudio.Components;
 using AIStudio.Dialogs.Settings;
 using AIStudio.Provider;
+using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -18,6 +21,12 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
 
     [Inject]
     private ModelImageService ModelImageService { get; init; } = null!;
+
+    [Inject]
+    private DocumentTemplateFillingService TemplateFillingService { get; init; } = null!;
+
+    [Inject]
+    private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
     private const string DEFAULT_OUTPUT_DIRECTORY_NAME = "ai-results";
     private const string DEFAULT_RESULTS_FILENAME = "batch-results.csv";
@@ -52,9 +61,14 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
     /// </summary>
     private HashSet<string> PolicyToolIds => this.selectedPolicy is null ? [] : [..this.selectedPolicy.AllowedToolIds];
 
+    /// <summary>
+    /// The minimum confidence of the assistant, or the stricter one of the selected policy, as in the selection of the provider.
+    /// </summary>
+    protected override ConfidenceLevel MinimumConfidenceOfProviders => this.GetMinimumConfidenceLevel();
+
     protected override string Title => T("Batch Processing Assistant");
 
-    protected override string Description => T("Process all documents and media files of a folder in one batch run: documents are converted to Markdown, while audio and video files are transcribed automatically, before their content is sent to the AI along with your instructions. You choose whether each answer is stored as its own Markdown file or whether all answers are collected in one CSV results table. A log records what happened to every file, so a run which was interrupted or produced errors can be continued later. A single failing file never stops the entire run.");
+    protected override string Description => TA("Process all documents and media files of a folder in one batch run: documents are converted to Markdown, while audio and video files are transcribed automatically, before their content is sent to the AI along with your instructions. You choose whether each answer is stored as its own Markdown file or whether all answers are collected in one CSV results table. A log records what happened to every file, so a run which was interrupted or produced errors can be continued later. A single failing file never stops the entire run.");
 
     // The results of this assistant go into files, so no chat continues its conversations:
     protected override ChatSystemPromptChoice ChatSystemPrompt => ChatSystemPromptChoice.AI_STUDIO_DEFAULT;
@@ -121,6 +135,16 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
     private DataDocumentAnalysisPolicy? selectedPolicy;
     private BatchProcessingOutputMode outputMode = BatchProcessingOutputMode.INDIVIDUAL_FILES;
     private FileExportFormat resultFileFormat = FileExportFormat.MARKDOWN;
+
+    /// <summary>
+    /// The ID of the document template the result files are written into; empty for none.
+    /// </summary>
+    /// <remarks>
+    /// It stays when the user switches to a format which takes no template, so that it is back when they switch
+    /// again; ResultFilesTemplatePath tells whether it applies.
+    /// </remarks>
+    private string resultDocumentTemplateId = string.Empty;
+
     private string resultColumnHeader = string.Empty;
     private string csvFileName = string.Empty;
     private BatchProcessingCsvSeparator csvSeparator = BatchProcessingCsvSeparator.SEMICOLON;
@@ -141,6 +165,22 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
     /// How many matching files the last search left out for their size, cf. FindInputFiles.
     /// </summary>
     private int numTooLargeFiles;
+
+    /// <summary>
+    /// The chosen document template of the format of the result files; null for none, for a format which takes no
+    /// template, and for an ID which names no template of that format.
+    /// </summary>
+    private DocumentTemplate? ResultDocumentTemplate => this.resultFileFormat.DocumentTemplateFilter is { } kind ? this.SettingsManager.ConfigurationData.DocumentTemplates.FindServing(kind, this.resultDocumentTemplateId) : null;
+
+    /// <summary>
+    /// The file of the document template the result files of this run are written into; empty when Pandoc or
+    /// AI Studio itself writes them without one.
+    /// </summary>
+    /// <remarks>
+    /// A template applies only to individual result files of a format which takes templates, see
+    /// FileExportFormatExtensions.DocumentTemplateFilter.
+    /// </remarks>
+    private string ResultFilesTemplatePath => this.outputMode is BatchProcessingOutputMode.INDIVIDUAL_FILES ? this.ResultDocumentTemplate?.FilePath ?? string.Empty : string.Empty;
 
     /// <summary>
     /// The header of the column of the results table that holds the AI answer.
@@ -209,12 +249,13 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
             this.selectedPolicy = null;
             this.outputMode = BatchProcessingOutputMode.INDIVIDUAL_FILES;
             this.resultFileFormat = FileExportFormat.MARKDOWN;
+            this.resultDocumentTemplateId = string.Empty;
             this.resultColumnHeader = string.Empty;
             this.csvFileName = string.Empty;
             this.csvSeparator = BatchProcessingCsvSeparator.SEMICOLON;
             this.customCsvSeparator = string.Empty;
-            this.minimumDelaySeconds = MinimumDelayIsManaged ? this.ManagedMinimumDelaySeconds : DataBatchProcessing.DEFAULT_MIN_DELAY_SECONDS;
-            this.maximumDelaySeconds = Math.Clamp(DataBatchProcessing.DEFAULT_MAX_DELAY_SECONDS, this.minimumDelaySeconds, DataBatchProcessing.MAX_DELAY_SECONDS);
+            this.minimumDelaySeconds = DataBatchProcessing.DEFAULT_MIN_DELAY_SECONDS;
+            this.maximumDelaySeconds = DataBatchProcessing.DEFAULT_MAX_DELAY_SECONDS;
             return;
         }
 
@@ -232,13 +273,13 @@ public partial class AssistantBatchProcessing : AssistantBaseCore<SettingsDialog
             .FirstOrDefault(policy => policy.Id == settings.PreselectedPolicyId);
         this.outputMode = settings.OutputMode;
         this.resultFileFormat = settings.ResultFileFormat;
+        this.resultDocumentTemplateId = settings.ResultDocumentTemplate;
         this.resultColumnHeader = settings.ResultColumnHeader;
         this.csvFileName = settings.CsvFileName;
         this.csvSeparator = settings.CsvSeparator;
         this.customCsvSeparator = settings.CustomCsvSeparator;
-        this.minimumDelaySeconds = MinimumDelayIsManaged ? this.ManagedMinimumDelaySeconds
-            : Math.Clamp(settings.MinimumDelaySeconds, DataBatchProcessing.MIN_DELAY_SECONDS, DataBatchProcessing.MAX_DELAY_SECONDS);
-        this.maximumDelaySeconds = Math.Clamp(settings.MaximumDelaySeconds, this.minimumDelaySeconds, DataBatchProcessing.MAX_DELAY_SECONDS);
+        this.minimumDelaySeconds = settings.MinimumDelaySeconds;
+        this.maximumDelaySeconds = settings.MaximumDelaySeconds;
     }
 
     private async Task LoadConfiguredPromptFileAsync()

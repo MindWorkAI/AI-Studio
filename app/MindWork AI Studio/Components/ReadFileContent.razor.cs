@@ -1,4 +1,5 @@
 using AIStudio.Dialogs;
+using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
@@ -10,13 +11,13 @@ namespace AIStudio.Components;
 
 public partial class ReadFileContent : MSGComponentBase
 {
-    private readonly MediaImportOwner fallbackMediaImportOwner = new(MediaImportOwnerKind.ASSISTANT, $"read-file-content:{Guid.NewGuid():N}");
+    private readonly ImportOwner fallbackImportOwner = new(ImportOwnerKind.ASSISTANT, $"read-file-content:{Guid.NewGuid():N}");
 
     [CascadingParameter]
-    private MediaImportOwner? ImportOwner { get; set; }
+    private ImportOwner? ImportOwner { get; set; }
 
     [Parameter]
-    public string MediaImportTargetId { get; set; } = string.Empty;
+    public string ImportTargetId { get; set; } = string.Empty;
 
     [Parameter]
     public string Text { get; set; } = string.Empty;
@@ -85,17 +86,17 @@ public partial class ReadFileContent : MSGComponentBase
     private string loadedFileName = string.Empty;
     
     private bool IsCurrentTargetBusy => this.MediaTranscriptionService.GetSnapshot(this.EffectiveImportOwner) is { IsBusy: true } snapshot
-                                        && snapshot.Target == this.EffectiveMediaImportTarget;
+                                        && snapshot.Target == this.EffectiveImportTarget;
     
     private bool IsUnavailable => this.Disabled || this.isFileDialogOpen || this.MediaTranscriptionService.IsBusy(this.EffectiveImportOwner);
 
-    private MediaImportOwner EffectiveImportOwner => this.ImportOwner ?? this.fallbackMediaImportOwner;
+    private ImportOwner EffectiveImportOwner => this.ImportOwner ?? this.fallbackImportOwner;
     
-    private string EffectiveMediaImportTargetId => string.IsNullOrWhiteSpace(this.MediaImportTargetId)
+    private string EffectiveImportTargetId => string.IsNullOrWhiteSpace(this.ImportTargetId)
         ? string.IsNullOrWhiteSpace(this.Text) ? "primary" : this.Text
-        : this.MediaImportTargetId;
+        : this.ImportTargetId;
 
-    private MediaImportTarget EffectiveMediaImportTarget => new(this.EffectiveImportOwner, this.EffectiveMediaImportTargetId);
+    private ImportTarget EffectiveImportTarget => new(this.EffectiveImportOwner, this.EffectiveImportTargetId);
     
     #region Overrides of MSGComponentBase
 
@@ -120,7 +121,7 @@ public partial class ReadFileContent : MSGComponentBase
     }
 
     /// <summary>Refreshes disabled controls when the shared import lane changes.</summary>
-    private void OnMediaImportStateChanged(MediaImportOwner owner)
+    private void OnMediaImportStateChanged(ImportOwner owner)
     {
         if (owner == this.EffectiveImportOwner)
             this.InvokeAsync(async () =>
@@ -143,23 +144,23 @@ public partial class ReadFileContent : MSGComponentBase
 
         if (outcome.Failures.Count > 0)
         {
-            var message = string.Join(Environment.NewLine, outcome.Failures.Select(failure => $"{failure.FileName}: {failure.UserMessage}"));
-            await this.MessageBus.SendError(new(Icons.Material.Filled.VoiceChat, message));
+            var message = string.Join('\n',outcome.Failures.Select(failure => $"{failure.FileName}: {failure.UserMessage}"));
+            await this.MessageBus.SendError(new(AppIcons.VOICE_TRANSCRIPTION, message));
         }
         else if (outcome.Status is MediaImportStatus.FAILED)
         {
-            await this.MessageBus.SendError(new(Icons.Material.Filled.VoiceChat, this.T("The media file could not be transcribed.")));
+            await this.MessageBus.SendError(new(AppIcons.VOICE_TRANSCRIPTION, this.T("The media file could not be transcribed.")));
         }
 
         if (outcome.Warnings.Count > 0)
         {
-            var message = string.Join(Environment.NewLine, outcome.Warnings.Select(warning => $"{warning.FileName}: {warning.UserMessage}"));
-            await this.MessageBus.SendWarning(new(Icons.Material.Filled.VoiceChat, message));
+            var message = string.Join('\n',outcome.Warnings.Select(warning => $"{warning.FileName}: {warning.UserMessage}"));
+            await this.MessageBus.SendWarning(new(AppIcons.VOICE_TRANSCRIPTION, message));
         }
 
         if (outcome.Status is MediaImportStatus.CANCELLED)
         {
-            await this.MessageBus.SendWarning(new(Icons.Material.Filled.VoiceChat, this.T("The media transcription was canceled.")));
+            await this.MessageBus.SendWarning(new(AppIcons.VOICE_TRANSCRIPTION, this.T("The media transcription was canceled.")));
         }
     }
 
@@ -167,12 +168,12 @@ public partial class ReadFileContent : MSGComponentBase
     /// <remarks>The transcript arrives filtered for prompt injections, cf. MediaTranscriptionService.</remarks>
     private async Task SyncCompletedMediaTextAsync()
     {
-        var delivery = this.MediaTranscriptionService.GetPendingDelivery(this.EffectiveMediaImportTarget);
+        var delivery = this.MediaTranscriptionService.GetPendingDelivery(this.EffectiveImportTarget);
         if (delivery is null || delivery.Text is not { } text)
             return;
 
         var fileName = this.MediaTranscriptionService.GetSnapshot(this.EffectiveImportOwner) is { Target: var target } snapshot
-                       && target == this.EffectiveMediaImportTarget
+                       && target == this.EffectiveImportTarget
             ? snapshot.CurrentFileName
             : string.Empty;
         await this.ApplyFileContentAsync(text, fileName);
@@ -218,8 +219,8 @@ public partial class ReadFileContent : MSGComponentBase
         {
             this.Logger.LogWarning("Could not access {Count} dropped file(s): {Paths}", inaccessiblePaths.Count, string.Join(", ", inaccessiblePaths));
             await this.MessageBus.SendWarning(new(
-                Icons.Material.Filled.Warning,
-                this.T("Some dropped files could not be accessed. Please select them with the file chooser instead.")));
+                AppIcons.WARNING,
+                this.TA("Some dropped files could not be accessed. Please select them with the file chooser instead.")));
         }
 
         foreach (var path in paths)
@@ -240,7 +241,7 @@ public partial class ReadFileContent : MSGComponentBase
         if (this.Filter is { Length: > 0 } && !FileTypes.IsAllowedPath(filePath, this.Filter))
         {
             this.Logger.LogWarning("Selected file does not match the configured file type filter: '{FilePath}'", filePath);
-            await this.MessageBus.SendWarning(new(Icons.Material.Filled.Warning, this.T("Please select a file with a supported file type.")));
+            await this.MessageBus.SendWarning(new(AppIcons.WARNING, this.TA("Please select a file with a supported file type.")));
             return false;
         }
 
@@ -273,7 +274,7 @@ public partial class ReadFileContent : MSGComponentBase
         catch (Exception ex)
         {
             this.Logger.LogError(ex, "Failed to load file content: {FilePath}", filePath);
-            await MessageBus.INSTANCE.SendError(new(Icons.Material.Filled.Error, T("Failed to load file content")));
+            await MessageBus.INSTANCE.SendError(new(AppIcons.ERROR, T("Failed to load file content")));
             return false;
         }
     }
@@ -291,8 +292,8 @@ public partial class ReadFileContent : MSGComponentBase
         if (string.IsNullOrWhiteSpace(this.SettingsManager.ConfigurationData.App.UseTranscriptionProvider))
         {
             await this.MessageBus.SendWarning(new(
-                Icons.Material.Filled.VoiceChat,
-                this.T("Media files require a configured transcription provider. Configure one in the transcription settings.")));
+                AppIcons.VOICE_TRANSCRIPTION,
+                this.TA("Media files require a configured transcription provider. Configure one in the transcription settings.")));
             return false;
         }
 
@@ -319,7 +320,7 @@ public partial class ReadFileContent : MSGComponentBase
 
         return this.MediaTranscriptionService.TryStartTextImport(
             filePath,
-            this.EffectiveMediaImportTarget);
+            this.EffectiveImportTarget);
     }
 
     private string FileLoadedTooltip()

@@ -1,3 +1,7 @@
+using AIStudio.Tools.DocumentSegments;
+using AIStudio.Tools.OpenXml;
+using AIStudio.Tools.TemplatePlaceholders;
+
 using DocumentFormat.OpenXml.Packaging;
 
 using A = DocumentFormat.OpenXml.Drawing;
@@ -57,29 +61,45 @@ internal sealed partial class PresentationTemplate
     private const int READING_ROWS = 50;
 
     /// <summary>
-    /// How a template file is opened for reading.
-    /// </summary>
-    /// <remarks>
-    /// Other programs may go on writing or deleting the file meanwhile. PowerPoint keeps a file open
-    /// for writing as long as it shows it, and a template which is still open there has to be
-    /// readable all the same.
-    /// </remarks>
-    public const FileShare FILE_SHARE = FileShare.ReadWrite | FileShare.Delete;
-
-    /// <summary>
     /// Reads the template file at the given path, as Read does with a stream.
     /// </summary>
     /// <remarks>
     /// Throws when the file is missing, cannot be opened, or is no presentation at all; the caller
-    /// decides what the user hears about it.
+    /// decides what the user hears about it. The template is read through a PackageSkeleton, which
+    /// holds only its XML: the Open XML SDK copies a file it opens for reading into the temporary
+    /// folder, and the pictures and videos of a template take hundreds of megabytes.
     /// </remarks>
     /// <param name="path">The path of the template file.</param>
+    /// <param name="logger">Where to report a skeleton which cannot be removed.</param>
     /// <returns>The template.</returns>
-    public static PresentationTemplate ReadFile(string path)
+    /// <exception cref="DocumentTooLargeException">The XML of the template would not fit into the memory of this computer.</exception>
+    public static PresentationTemplate ReadFile(string path, ILogger logger) => ReadFile(path, MaxTemplateXmlSize, logger);
+
+    /// <summary>
+    /// Reads the template file at the given path, unless its XML is larger than the given size.
+    /// </summary>
+    /// <remarks>
+    /// The XML comes into memory as the DOM of the SDK, many times its size, so a template whose XML is too large
+    /// is refused before its skeleton is written.
+    /// </remarks>
+    /// <param name="path">The path of the template file.</param>
+    /// <param name="maxXmlSize">The size of the largest XML of a template to read, in bytes, see MaxTemplateXmlSize.</param>
+    /// <param name="logger">Where to report a skeleton which cannot be removed.</param>
+    /// <returns>The template.</returns>
+    /// <exception cref="DocumentTooLargeException">The XML of the template is larger than maxXmlSize.</exception>
+    public static PresentationTemplate ReadFile(string path, long maxXmlSize, ILogger logger)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FILE_SHARE);
+        PackageSkeleton.RefuseTooLargeXml(path, maxXmlSize);
+        using var skeleton = PackageSkeleton.Create(path, Path.GetExtension(path), logger, CancellationToken.None);
+        using var stream = skeleton.OpenRead();
         return Read(stream);
     }
+
+    /// <summary>
+    /// The size of the largest XML of a template which AI Studio reads on this computer, in bytes, see
+    /// PackageSkeleton.XmlSizeOf.
+    /// </summary>
+    public static long MaxTemplateXmlSize => DocumentMemoryBudget.MaxTextSize(DocumentMemoryBudget.OPEN_XML_MEMORY_FACTOR);
 
     /// <summary>
     /// Reads the layouts of a template, and the slides it carries.
@@ -102,39 +122,59 @@ internal sealed partial class PresentationTemplate
         var defaultFontSize = FontSizeOf(presentation.DefaultTextStyle?.Level1ParagraphProperties) ?? DEFAULT_FONT_SIZE;
 
         var layouts = new List<TemplateLayout>();
+        var placeholders = new PresentationPlaceholders();
         foreach (var masterId in presentation.SlideMasterIdList?.Elements<P.SlideMasterId>() ?? [])
         {
             if (masterId.RelationshipId?.Value is not { } masterRelationshipId || !presentationPart.TryGetPartById(masterRelationshipId, out var masterCandidate) || masterCandidate is not SlideMasterPart { SlideMaster: { } slideMaster } masterPart)
                 continue;
 
-            var master = MasterOf(slideMaster, defaultFontSize);
+            var master = MasterOf(slideMaster, defaultFontSize, placeholders);
+            placeholders.VisitShapes(slideMaster.CommonSlideData, PlaceholderPlace.MASTER, masterPart.Uri);
             foreach (var layoutId in slideMaster.SlideLayoutIdList?.Elements<P.SlideLayoutId>() ?? [])
             {
                 if (layoutId.RelationshipId?.Value is not { } layoutRelationshipId || !masterPart.TryGetPartById(layoutRelationshipId, out var layoutCandidate) || layoutCandidate is not SlideLayoutPart { SlideLayout: { } slideLayout } layoutPart)
                     continue;
 
-                layouts.Add(ReadLayout(slideLayout, layoutPart.Uri, master, slideWidth, slideHeight));
+                layouts.Add(ReadLayout(slideLayout, layoutPart.Uri, master, slideWidth, slideHeight, placeholders));
+                placeholders.VisitShapes(slideLayout.CommonSlideData, PlaceholderPlace.LAYOUT, layoutPart.Uri);
             }
         }
 
         var (families, variantLabels) = GroupIntoFamilies(layouts, slideWidth, slideHeight);
         var slides = ReadSlides(presentationPart, presentation, layouts, families, slideWidth, slideHeight);
-        return new PresentationTemplate(slideWidth, slideHeight, families, variantLabels, slides);
+        var slideParts = presentationPart.SlideParts.ToDictionary(part => part.Uri);
+        foreach (var slide in slides)
+        {
+            if (slideParts.TryGetValue(slide.PartUri, out var slidePart) && slidePart.Slide is { } slideElement)
+                placeholders.VisitSlide(slideElement, slide.PartUri, slide.Number);
+        }
+
+        return new PresentationTemplate(slideWidth, slideHeight, families, variantLabels, slides)
+        {
+            Placeholders = placeholders.Placeholders,
+            PlaceholderIssues = placeholders.Issues,
+        };
     }
 
-    private static MasterStyles MasterOf(P.SlideMaster master, int defaultFontSize)
+    private static MasterStyles MasterOf(P.SlideMaster master, int defaultFontSize, PresentationPlaceholders presentationPlaceholders)
     {
+        var masterName = master.CommonSlideData?.Name?.Value ?? string.Empty;
         var placeholders = new Dictionary<string, PlaceholderInfo>(StringComparer.Ordinal);
         foreach (var placeholder in PlaceholdersOf(master.CommonSlideData))
+        {
+            // Slides never show the prompt texts of a slide master, so no placeholder of AI Studio works there:
+            presentationPlaceholders.ReadPromptText(placeholder.PromptText, false, PlaceholderPlace.MASTER, masterName);
             placeholders.TryAdd(MasterTypeOf(placeholder.Type), placeholder);
+        }
 
         var titleFontSize = FontSizeOf(master.TextStyles?.TitleStyle?.Level1ParagraphProperties) ?? defaultFontSize;
         var bodyFontSize = FontSizeOf(master.TextStyles?.BodyStyle?.Level1ParagraphProperties) ?? defaultFontSize;
         return new MasterStyles(placeholders, titleFontSize, bodyFontSize, defaultFontSize);
     }
 
-    private static TemplateLayout ReadLayout(P.SlideLayout layout, Uri partUri, MasterStyles master, long slideWidth, long slideHeight)
+    private static TemplateLayout ReadLayout(P.SlideLayout layout, Uri partUri, MasterStyles master, long slideWidth, long slideHeight, PresentationPlaceholders placeholders)
     {
+        var name = layout.CommonSlideData?.Name?.Value ?? string.Empty;
         var slideArea = (double)slideWidth * slideHeight;
         var slots = new List<TemplateSlot>();
         foreach (var placeholder in PlaceholdersOf(layout.CommonSlideData))
@@ -144,11 +184,12 @@ internal sealed partial class PresentationTemplate
             // says so. PowerPoint then takes the place from the master, and so do we:
             //
             master.Placeholders.TryGetValue(MasterTypeOf(placeholder.Type), out var inherited);
-            if ((placeholder.Bounds ?? inherited?.Bounds) is not { } bounds)
-                continue;
+            var bounds = placeholder.Bounds ?? inherited?.Bounds;
+            var role = bounds is { } known ? RoleOf(placeholder.Type, known, slideArea) : PlaceholderRole.UNSUPPORTED;
 
-            var role = RoleOf(placeholder.Type, bounds, slideArea);
-            if (!role.IsSlot)
+            // A prompt text such as {{minutes.decisions}} tells what a slot for text or a table is meant for:
+            var meaning = placeholders.ReadPromptText(placeholder.PromptText, role.IsSlot && role is not PlaceholderRole.PICTURE, PlaceholderPlace.LAYOUT, name);
+            if (bounds is not { } slotBounds || !role.IsSlot)
                 continue;
 
             //
@@ -162,11 +203,11 @@ internal sealed partial class PresentationTemplate
                 _ => placeholder.FontSize ?? inherited?.FontSize ?? master.BodyFontSize,
             };
 
-            slots.Add(new TemplateSlot(role, 0, bounds, placeholder.Type, placeholder.Index, CapacityOf(role, bounds, fontSize, placeholder.Insets)));
+            slots.Add(new TemplateSlot(role, 0, slotBounds, placeholder.Type, placeholder.Index, CapacityOf(role, slotBounds, fontSize, placeholder.Insets)) { Meaning = meaning });
         }
 
         return new TemplateLayout(
-            layout.CommonSlideData?.Name?.Value ?? string.Empty,
+            name,
             partUri,
             layout.Type?.InnerText ?? string.Empty,
             InReadingOrder(slots, slideHeight));
@@ -210,7 +251,8 @@ internal sealed partial class PresentationTemplate
                 placeholder.Index?.Value,
                 bounds,
                 FontSizeOf(textBody?.ListStyle?.Level1ParagraphProperties),
-                InsetsOf(textBody?.BodyProperties));
+                InsetsOf(textBody?.BodyProperties),
+                PresentationPlaceholders.PromptTextOf(textBody));
         }
     }
 
@@ -310,7 +352,8 @@ internal sealed partial class PresentationTemplate
     /// <summary>
     /// A placeholder as the slide, the layout or the slide master states it, before anything is inherited.
     /// </summary>
-    private sealed record PlaceholderInfo(string Type, uint? Index, SlotBounds? Bounds, int? FontSize, TextInsets Insets);
+    /// <param name="PromptText">The text the placeholder shows until something fills it, see PresentationPlaceholders.PromptTextOf; empty for none.</param>
+    private sealed record PlaceholderInfo(string Type, uint? Index, SlotBounds? Bounds, int? FontSize, TextInsets Insets, string PromptText);
 
     /// <summary>
     /// What the layouts of one slide master inherit from it: its placeholders, keyed by the type

@@ -15,7 +15,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     
     protected override string Title => T("Slide Assistant");
     
-    protected override string Description => T("This assistant helps you create clear, structured slides from long texts or documents. Enter a presentation title and provide the content either as text or with one or more documents. Important aspects allow you to add instructions to the LLM regarding output or formatting. Set the number of slides either directly or based on your desired presentation duration. You can also limit the number of bullet points per slide. If the default value of 0 is not changed, the LLM will independently determine how many slides or bullet points to generate. The output can be flexibly generated in various languages and tailored to a specific audience. When you choose a PowerPoint template, the slides use its layouts, and you can create a PowerPoint file in its design from the result.");
+    protected override string Description => TA("This assistant helps you create clear, structured slides from long texts or documents. Enter a presentation title and provide the content either as text or with one or more documents. Important aspects allow you to add instructions to the LLM regarding output or formatting. Set the number of slides either directly or based on your desired presentation duration. You can also limit the number of bullet points per slide. If the default value of 0 is not changed, the LLM will independently determine how many slides or bullet points to generate. The output can be flexibly generated in various languages and tailored to a specific audience. When you choose a PowerPoint template, the slides use its layouts, and you can create a PowerPoint file in its design from the result.");
     
     // The prompt of this assistant demands JSON for the layouts, so the chat gets a prompt of its own, which keeps the limits of the slides:
     protected override ChatSystemPromptChoice ChatSystemPrompt => ChatSystemPromptChoice.Custom(this.CreateChatSystemPrompt);
@@ -47,6 +47,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             - Set "starts_chapter" to true on each slide which opens a new part of the presentation. Where a layout is meant for chapters or sections, use it for these slides.
         {{{this.PromptChosenLayouts()}}}
         {{{this.PromptTemplateSlides()}}}
+        {{{this.PromptPlaceholderRules()}}}
 
         # Pictures
         {{{this.PromptPictures()}}}
@@ -148,7 +149,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     
     protected override IReadOnlyList<IButtonData> FooterButtons =>
     [
-        new ButtonData(T("Create PowerPoint file"), Icons.Material.Filled.Slideshow, Color.Default, this.CreatePresentationTooltip, this.CreatePresentationFileAsync, () => !this.CanCreatePresentation),
+        new ButtonData(T("Create PowerPoint file"), AppIcons.SLIDES, Color.Default, this.CreatePresentationTooltip, this.CreatePresentationFileAsync, () => !this.CanCreatePresentation),
     ];
 
     //
@@ -192,7 +193,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
                         ContentType = ContentType.TEXT,
                         Content = new ContentText
                         {
-                            Text = this.T("The result of your previous Slide Assistant session."),
+                            Text = this.TA("The result of your previous Slide Assistant session."),
                             FileAttachments = [..this.loadedDocumentPaths, ..this.slidePictures],
                         }
                     },
@@ -265,7 +266,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             this.numberOfBulletPoints = 0;
             this.pictureLibraryPath = string.Empty;
             this.StartCountingPictureLibrary();
-            this.templatePath = string.Empty;
+            this.templateId = string.Empty;
             this.LoadTemplate();
         }
     }
@@ -274,7 +275,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     {
         if (this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions)
         {
-            this.templatePath = this.SettingsManager.ConfigurationData.SlideBuilder.TemplatePath;
+            this.templateId = this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedDocumentTemplate;
             this.LoadTemplate();
             this.ApplyPreselectedTemplateSlideUses();
             this.footerText = this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedFooterText;
@@ -365,7 +366,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         state.Set(IMPORTANT_ASPECTS_STATE_KEY, this.importantAspects);
         state.SetHashSet(LOADED_DOCUMENT_PATHS_STATE_KEY, this.loadedDocumentPaths);
         state.SetHashSet(SLIDE_PICTURES_STATE_KEY, this.slidePictures);
-        state.Set(TEMPLATE_PATH_STATE_KEY, this.templatePath);
+        state.Set(TEMPLATE_ID_STATE_KEY, this.templateId);
         state.Set(FOOTER_TEXT_STATE_KEY, this.footerText);
         state.Set(KEEP_EMPTY_PICTURE_PLACEHOLDERS_STATE_KEY, this.keepEmptyPicturePlaceholders);
         state.Set(VARIANT_LABEL_STATE_KEY, this.variantLabel ?? string.Empty);
@@ -384,7 +385,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     /// <inheritdoc />
     protected override void RestoreCustomAssistantSessionState(AssistantSessionStateReader state)
     {
-        var previousTemplatePath = this.templatePath;
+        var previousTemplateId = this.templateId;
         var previousSlideDeckAnswer = this.slideDeckAnswer;
         var previousPictureLibraryPath = this.pictureLibraryPath;
 
@@ -404,7 +405,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         state.Restore(IMPORTANT_ASPECTS_STATE_KEY, value => this.importantAspects = value);
         state.RestoreHashSet(LOADED_DOCUMENT_PATHS_STATE_KEY, this.loadedDocumentPaths);
         state.RestoreHashSet(SLIDE_PICTURES_STATE_KEY, this.slidePictures);
-        state.Restore(TEMPLATE_PATH_STATE_KEY, value => this.templatePath = value);
+        state.Restore(TEMPLATE_ID_STATE_KEY, value => this.templateId = value);
         state.Restore(FOOTER_TEXT_STATE_KEY, value => this.footerText = value);
         state.Restore(KEEP_EMPTY_PICTURE_PLACEHOLDERS_STATE_KEY, value => this.keepEmptyPicturePlaceholders = value);
         state.Restore(VARIANT_LABEL_STATE_KEY, value => this.variantLabel = value.Length > 0 ? value : null);
@@ -425,7 +426,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         // template is read on the thread of the renderer, maybe from a network drive. So each one is
         // read again only when what it was read from has changed:
         //
-        if (string.Equals(previousTemplatePath, this.templatePath, StringComparison.Ordinal))
+        if (string.Equals(previousTemplateId, this.templateId, StringComparison.Ordinal))
             this.FitChoicesToTemplate();
         else
             this.LoadTemplate();
@@ -446,14 +447,14 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     private string? ValidatingTitle(string text)
     {
         if(string.IsNullOrWhiteSpace(text))
-            return T("Please provide a title");
+            return TA("Please provide a title");
         
         return null;
     }
     private string? ValidatingContext(string text)
     {
         if(string.IsNullOrWhiteSpace(text) && !this.HasValidInputDocuments())
-            return T("Please provide a text or at least one valid document or image.");
+            return TA("Please provide a text or at least one valid document or image.");
         
         return null;
     }
@@ -491,13 +492,13 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             return;
 
         this.loadedDocumentPaths.ExceptWith(displaced);
-        await this.MessageBus.SendWarning(new(Icons.Material.Filled.Warning, string.Format(T("These files are already attached as pictures for the slides and were removed from the documents: {0}"), string.Join(", ", displaced.Select(document => document.FileName)))));
+        await this.MessageBus.SendWarning(new(AppIcons.WARNING, string.Format(T("These files are already attached as pictures for the slides and were removed from the documents: {0}"), string.Join(", ", displaced.Select(document => document.FileName)))));
     }
     
     private string? ValidateCustomLanguage(string language)
     {
         if(this.selectedTargetLanguage == CommonLanguages.OTHER && string.IsNullOrWhiteSpace(language))
-            return T("Please provide a custom language.");
+            return TA("Please provide a custom language.");
         
         return null;
     }
@@ -505,7 +506,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     private string? ValidateCustomOccasion(string occasion)
     {
         if(this.selectedOccasion == PresentationOccasion.OTHER && string.IsNullOrWhiteSpace(occasion))
-            return T("Please describe the occasion.");
+            return TA("Please describe the occasion.");
 
         return null;
     }
@@ -542,7 +543,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         if (prompts.Count == 0)
             return "            - Do not tailor the text to a specific audience.";
 
-        return string.Join(Environment.NewLine, prompts.Select(prompt => $"            - {prompt}"));
+        return string.Join('\n',prompts.Select(prompt => $"            - {prompt}"));
     }
     
     private string GetDocumentTaskDescription()
@@ -577,7 +578,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
 
         if (documents.Count > 0)
         {
-            sb.AppendLine("""
+            sb.AppendLineLF("""
                           # DOCUMENTS:
 
                           """);
@@ -596,25 +597,25 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             if (!extraction.HasUsableContent)
             {
                 this.Logger.LogError("Reading the document '{FilePath}' failed and it will not be used: code={ErrorCode}, message='{ErrorMessage}'.", document.FilePath, extraction.ErrorCode, extraction.ErrorMessage);
-                await this.MessageBus.SendError(new(Icons.Material.Filled.Description, extraction.ToUserMessage(document.FileName)));
+                await this.MessageBus.SendError(new(AppIcons.DOCUMENT, extraction.ToUserMessage(document.FileName)));
                 continue;
             }
 
             if (extraction.Outcome is FileExtractionOutcome.PARTIAL)
             {
                 this.Logger.LogWarning("Parts of the document '{FilePath}' could not be read: pages={FailedPages}.", document.FilePath, string.Join(", ", extraction.FailedPages));
-                await this.MessageBus.SendWarning(new(Icons.Material.Filled.Description, extraction.ToPartialUserMessage(document.FileName)));
+                await this.MessageBus.SendWarning(new(AppIcons.DOCUMENT, extraction.ToPartialUserMessage(document.FileName)));
             }
 
             // The file was read correctly, but its extension lies about what it contains:
             if (extraction.HasExtensionMismatch)
             {
                 this.Logger.LogWarning("The document '{FilePath}' is actually a '{DetectedFormat}'.", document.FilePath, extraction.DetectedFormat);
-                await this.MessageBus.SendWarning(new(Icons.Material.Filled.RuleFolder, extraction.ToExtensionMismatchUserMessage(document.FileName)));
+                await this.MessageBus.SendWarning(new(AppIcons.FILE_TYPE_MISMATCH, extraction.ToExtensionMismatchUserMessage(document.FileName)));
             }
 
             var fileContent = extraction.Content;
-            sb.AppendLine($"""
+            sb.AppendLineLF($"""
                            
                            ## DOCUMENT {numDocuments}:
                            File path: {document.FilePath}
@@ -634,7 +635,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         {
             if (documents.Count == 0)
             {
-                sb.AppendLine($"""
+                sb.AppendLineLF($"""
 
                                There are {numImages} image file(s) attached as source material.
                                Please consider them as documents as well and use them to
@@ -644,7 +645,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             }
             else
             {
-                sb.AppendLine($"""
+                sb.AppendLineLF($"""
 
                                Additionally, there are {numImages} image file(s) attached as source material.
                                Please consider them as documents as well and use them to
@@ -679,6 +680,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         var plannedTemplatePath = this.template is null ? string.Empty : this.templatePath;
         var chosenTemplateSlideUses = this.ChosenTemplateSlideUses;
         var chosenLayouts = this.ChosenLayoutsOfTemplate;
+        var placeholders = catalog.PlaceholdersFor(chosenTemplateSlideUses, this.footerText);
         var imageAttachments = this.PicturesOfRequest();
 
         //
@@ -690,8 +692,10 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         var firstLibraryNumber = imageAttachments.Count + 1;
         var libraryPictures = new LibraryPictures(library.Pictures.Count, library.Pictures.Select((picture, index) => (Picture: picture, Number: firstLibraryNumber + index)).Where(entry => entry.Picture.IsIcon).Select(entry => entry.Number).ToHashSet());
         this.planningLibrary = library;
+        this.planningPlaceholders = placeholders;
         this.CreateChatThread();
         this.planningLibrary = PictureLibraryContent.NONE;
+        this.planningPlaceholders = [];
 
         //
         // One report for the whole request: reading twenty documents must produce one dialog
@@ -729,6 +733,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
              {PromptPictureList(imageAttachments, this.ProviderSettings.SupportsImageInput())}
              {pictureLibrary}
              {templateSlides}
+             {PromptPlaceholderList(placeholders)}
          """;
 
         //
@@ -744,7 +749,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         if (string.IsNullOrWhiteSpace(answer))
             return;
 
-        var (deck, issues) = this.CheckAnswer(answer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts);
+        var (deck, issues) = this.CheckAnswer(answer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts, placeholders);
         var neededRepairRound = deck is null || issues.Count > 0;
         if (neededRepairRound)
         {
@@ -756,7 +761,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             var repairTime = this.AddUserRequest(RepairPromptOf(issues), hideContentFromUser: true);
             this.planningStep = PlanningStep.REPAIRING;
             var repairedAnswer = await this.AddAIResponseAsync(repairTime, hideContentFromUser: true);
-            var (repairedDeck, repairedIssues) = string.IsNullOrWhiteSpace(repairedAnswer) ? new CheckedAnswer(null, issues) : this.CheckAnswer(repairedAnswer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts);
+            var (repairedDeck, repairedIssues) = string.IsNullOrWhiteSpace(repairedAnswer) ? new CheckedAnswer(null, issues) : this.CheckAnswer(repairedAnswer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts, placeholders);
             if (repairedDeck is not null)
             {
                 answer = repairedAnswer;
@@ -777,14 +782,14 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         if (deck is null || deck.Slides.Count == 0 || deck.Slides.Any(slide => !SlideDeckSpecValidator.CanWrite(slide, catalog, chosenTemplateSlideUses)))
         {
             this.Logger.LogWarning("The slides the model planned cannot be used: {Issues}", string.Join(" | ", issues));
-            await this.MessageBus.SendError(new(Icons.Material.Filled.Slideshow, T("The LLM did not describe the slides in a usable form, even after a second request. Please try again, or choose another model.")));
+            await this.MessageBus.SendError(new(AppIcons.SLIDES, TA("The LLM did not describe the slides in a usable form, even after a second request. Please try again, or choose another model.")));
             return;
         }
 
         if (issues.Count > 0)
         {
             this.Logger.LogInformation("The slides the model planned still have issues after the repair round: {Issues}", string.Join(" | ", issues));
-            await this.MessageBus.SendWarning(new(Icons.Material.Filled.Slideshow, T("Not every slide fits its layout as planned; for example, a text may run long. Please check the slides before presenting.")));
+            await this.MessageBus.SendWarning(new(AppIcons.SLIDES, TA("Not every slide fits its layout as planned; for example, a text may run long. Please check the slides before presenting.")));
         }
 
         this.slideDeck = deck;

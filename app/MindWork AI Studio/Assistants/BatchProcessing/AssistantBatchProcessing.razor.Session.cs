@@ -20,6 +20,7 @@ public partial class AssistantBatchProcessing
     private static readonly AssistantSessionStateKey<DataDocumentAnalysisPolicy?> SELECTED_POLICY_STATE_KEY = new(nameof(selectedPolicy));
     private static readonly AssistantSessionStateKey<BatchProcessingOutputMode> OUTPUT_MODE_STATE_KEY = new(nameof(outputMode));
     private static readonly AssistantSessionStateKey<FileExportFormat> RESULT_FILE_FORMAT_STATE_KEY = new(nameof(resultFileFormat));
+    private static readonly AssistantSessionStateKey<string> RESULT_DOCUMENT_TEMPLATE_ID_STATE_KEY = new(nameof(resultDocumentTemplateId));
     private static readonly AssistantSessionStateKey<string> RESULT_COLUMN_HEADER_STATE_KEY = new(nameof(resultColumnHeader));
     private static readonly AssistantSessionStateKey<string> CSV_FILE_NAME_STATE_KEY = new(nameof(csvFileName));
     private static readonly AssistantSessionStateKey<BatchProcessingCsvSeparator> CSV_SEPARATOR_STATE_KEY = new(nameof(csvSeparator));
@@ -28,7 +29,7 @@ public partial class AssistantBatchProcessing
     private static readonly AssistantSessionStateKey<int> MAXIMUM_DELAY_SECONDS_STATE_KEY = new(nameof(maximumDelaySeconds));
     private static readonly AssistantSessionStateKey<List<BatchProcessingFileResult>> FILE_RESULTS_STATE_KEY = new(nameof(fileResults));
     private static readonly AssistantSessionStateKey<HashSet<string>> USED_RESULT_FILE_NAMES_STATE_KEY = new(nameof(usedResultFileNames));
-    private static readonly AssistantSessionStateKey<bool> IS_PROCESSING_BATCH_STATE_KEY = new(nameof(isProcessingBatch));
+    private static readonly AssistantSessionStateKey<bool> IS_PROCESSING_BATCH_STATE_KEY = new(nameof(isProcessingBatch), isKeptOutOfDrafts: true);
     private static readonly AssistantSessionStateKey<bool> HAS_REPORTED_WRITE_FAILURE_STATE_KEY = new(nameof(hasReportedWriteFailure));
     private static readonly AssistantSessionStateKey<int> NUM_PROCESSED_FILES_STATE_KEY = new(nameof(numProcessedFiles));
     private static readonly AssistantSessionStateKey<int> NUM_TOO_LARGE_FILES_STATE_KEY = new(nameof(numTooLargeFiles));
@@ -52,6 +53,7 @@ public partial class AssistantBatchProcessing
         state.Set(SELECTED_POLICY_STATE_KEY, this.selectedPolicy);
         state.Set(OUTPUT_MODE_STATE_KEY, this.outputMode);
         state.Set(RESULT_FILE_FORMAT_STATE_KEY, this.resultFileFormat);
+        state.Set(RESULT_DOCUMENT_TEMPLATE_ID_STATE_KEY, this.resultDocumentTemplateId);
         state.Set(RESULT_COLUMN_HEADER_STATE_KEY, this.resultColumnHeader);
         state.Set(CSV_FILE_NAME_STATE_KEY, this.csvFileName);
         state.Set(CSV_SEPARATOR_STATE_KEY, this.csvSeparator);
@@ -85,6 +87,7 @@ public partial class AssistantBatchProcessing
         state.Restore(SELECTED_POLICY_STATE_KEY, value => this.selectedPolicy = value);
         state.Restore(OUTPUT_MODE_STATE_KEY, value => this.outputMode = value);
         state.Restore(RESULT_FILE_FORMAT_STATE_KEY, value => this.resultFileFormat = value);
+        state.Restore(RESULT_DOCUMENT_TEMPLATE_ID_STATE_KEY, value => this.resultDocumentTemplateId = value);
         state.Restore(RESULT_COLUMN_HEADER_STATE_KEY, value => this.resultColumnHeader = value);
         state.Restore(CSV_FILE_NAME_STATE_KEY, value => this.csvFileName = value);
         state.Restore(CSV_SEPARATOR_STATE_KEY, value => this.csvSeparator = value);
@@ -115,7 +118,9 @@ public partial class AssistantBatchProcessing
             Message = source.Message,
             ResultText = source.ResultText,
             ModelName = source.ModelName,
+            UsedTools = source.UsedTools,
             ProcessedAt = source.ProcessedAt,
+            Notice = source.Notice,
         };
     }
 }
