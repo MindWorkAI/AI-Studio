@@ -13,7 +13,8 @@ namespace AIStudio.Tools.ToolCallingSystem;
 public enum ToolApprovalRequirement
 {
     /// <summary>
-    /// The tool asks as ToolApprovalMode says, together with IToolImplementation.RequiresApproval. The default.
+    /// The tool asks as ToolApprovalMode says, and as the user and the organization decided for its collection, see
+    /// ToolRegistry.GetApprovalNeedResolution. The default.
     /// </summary>
     BY_MODE,
 

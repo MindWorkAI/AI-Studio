@@ -48,13 +48,15 @@ public sealed class ToolApprovalSettingsTests
     }
 
     [Test]
-    public void TheDefaultsAskForCriticalToolsAndAllowApprovingForTheWholeChat()
+    public void TheDefaultsAskForToolsRequiringConfirmationAndAllowApprovingForTheWholeChat()
     {
         var settings = new DataTools();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(settings.ToolApprovalMode, Is.EqualTo(ToolApprovalMode.ASK_FOR_CRITICAL_TOOLS));
+            Assert.That(settings.ToolApprovalMode, Is.EqualTo(ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL));
             Assert.That(settings.AllowApprovingToolsForWholeChat, Is.True);
+            Assert.That(settings.ToolApprovalByToolId, Is.Empty, "Without an organization, the defaults of the tools decide.");
+            Assert.That(settings.UserToolApprovalByToolId, Is.Empty);
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json;
 
 using AIStudio.Provider;
@@ -20,6 +21,8 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// </remarks>
 public sealed class ToolRegistry
 {
+    private static readonly IReadOnlyDictionary<string, string> NO_USER_CHOICES = FrozenDictionary<string, string>.Empty;
+
     private readonly ILogger<ToolRegistry> logger;
     private readonly SettingsManager settingsManager;
     private readonly ToolSettingsService toolSettingsService;
@@ -433,6 +436,77 @@ public sealed class ToolRegistry
 
         return this.GetDefinition(collectionId)?.MinimumProviderConfidence ?? ConfidenceLevel.NONE;
     }
+
+    /// <summary>
+    /// Whether the calls of the collection of a tool require confirmation, and who decided it.
+    /// </summary>
+    /// <remarks>
+    /// Counts while DataTools.ToolApprovalMode asks for the tools which require confirmation, see ToolApprovalRules.
+    /// A tool which asks whatever the settings say, see IToolImplementation.ApprovalRequirement, asks also when this
+    /// says NOT_REQUIRED.
+    /// </remarks>
+    /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
+    public ToolApprovalNeedResolution GetApprovalNeedResolution(string toolOrCollectionId) =>
+        this.ResolveApprovalNeed(this.GetCollectionId(toolOrCollectionId), this.settingsManager.ConfigurationData.Tools.UserToolApprovalByToolId);
+
+    /// <summary>
+    /// Stores whether the calls of the collection of a tool require confirmation, as the user chose it.
+    /// </summary>
+    /// <remarks>
+    /// Whatever tool of a collection the user chose this for, it is stored for the collection. Changes nothing when
+    /// the organization fixed the collection, since the user cannot change what it decided.
+    /// </remarks>
+    /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
+    /// <param name="need">What the user chose.</param>
+    public void SetApprovalNeed(string toolOrCollectionId, ToolApprovalNeed need)
+    {
+        var collectionId = this.GetCollectionId(toolOrCollectionId);
+        var withoutUserChoice = this.ResolveApprovalNeed(collectionId, NO_USER_CHOICES);
+        if (withoutUserChoice.IsLocked)
+            return;
+
+        ToolApprovalNeeds.Store(this.GetSettingsIds(collectionId), need, withoutUserChoice.Need, this.settingsManager.ConfigurationData.Tools.UserToolApprovalByToolId);
+    }
+
+    /// <summary>
+    /// The collections whose need for confirmation somebody decided, by their IDs.
+    /// </summary>
+    /// <remarks>
+    /// The other collections follow the kind of outbound data of each of their tools, which ToolApprovalRules asks
+    /// for each call, see ToolApprovalPolicy.NeedByCollectionId.
+    /// </remarks>
+    public IReadOnlyDictionary<string, ToolApprovalNeed> GetDecidedApprovalNeeds()
+    {
+        var needs = new Dictionary<string, ToolApprovalNeed>(StringComparer.Ordinal);
+        foreach (var collectionId in this.definitionsById.Keys.Select(this.GetCollectionId).Distinct(StringComparer.Ordinal))
+        {
+            var resolution = this.GetApprovalNeedResolution(collectionId);
+            if (resolution.Source is not ToolApprovalNeedSource.DEFAULT)
+                needs[collectionId] = resolution.Need;
+        }
+
+        return needs;
+    }
+
+    private ToolApprovalNeedResolution ResolveApprovalNeed(string collectionId, IReadOnlyDictionary<string, string> userTable)
+    {
+        // Asked first, since it also brings back a locked table which somebody changed meanwhile:
+        var isOrganizationTableLocked = ManagedConfiguration.TryGet(x => x.Tools, x => x.ToolApprovalByToolId, out var configMeta) && configMeta.IsLocked;
+        return ToolApprovalNeeds.Resolve(this.GetSettingsIds(collectionId), this.settingsManager.ConfigurationData.Tools.ToolApprovalByToolId, isOrganizationTableLocked, userTable, this.GetDefaultApprovalNeed(collectionId));
+    }
+
+    /// <summary>
+    /// Whether a collection requires confirmation when nobody decided: when one of its tools sends its arguments
+    /// beyond AI Studio and the services configured in it, see ToolApprovalRules.RequiresApprovalByDefault.
+    /// </summary>
+    private ToolApprovalNeed GetDefaultApprovalNeed(string collectionId) => this.GetToolIdsOfCollection(collectionId)
+        .Select(this.GetDefinition)
+        .OfType<ToolDefinition>()
+        .Select(definition => this.GetImplementation(definition.ImplementationKey))
+        .OfType<IToolImplementation>()
+        .Any(implementation => ToolApprovalRules.RequiresApprovalByDefault(implementation.OutboundData))
+        ? ToolApprovalNeed.REQUIRED
+        : ToolApprovalNeed.NOT_REQUIRED;
 
     /// <summary>
     /// The IDs which stand for a collection in the settings: its own first, then those of its tools.

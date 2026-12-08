@@ -116,18 +116,13 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
     /// it, such as a hit of the wiki search. Asking for each of those would make the search of the
     /// wiki, which runs without confirmation, ask after all whenever it opens a page.
     /// </remarks>
-    public bool RequiresApproval(JsonElement arguments, ChatThread chatThread)
-    {
-        if (arguments.ValueKind is JsonValueKind.Object
-            && arguments.TryGetProperty(URL_ARGUMENT, out var urlElement)
-            && urlElement.ValueKind is JsonValueKind.String
-            && Uri.TryCreate(urlElement.GetString(), UriKind.Absolute, out var url)
-            && url is { Scheme: "http" or "https" }
-            && chatThread.IsWebAddressGivenToTheModel(url))
-            return false;
-
-        return ToolApprovalRules.RequiresApprovalByDefault(this.OutboundData);
-    }
+    public bool IsCallExemptFromApproval(JsonElement arguments, ChatThread chatThread) =>
+        arguments.ValueKind is JsonValueKind.Object
+        && arguments.TryGetProperty(URL_ARGUMENT, out var urlElement)
+        && urlElement.ValueKind is JsonValueKind.String
+        && Uri.TryCreate(urlElement.GetString(), UriKind.Absolute, out var url)
+        && url is { Scheme: "http" or "https" }
+        && chatThread.IsWebAddressGivenToTheModel(url);
 
     public IReadOnlySet<string> SensitiveTraceArgumentNames => new HashSet<string>(StringComparer.Ordinal);
 

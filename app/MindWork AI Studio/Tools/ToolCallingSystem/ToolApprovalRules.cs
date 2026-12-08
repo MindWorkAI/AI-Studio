@@ -10,13 +10,16 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// </summary>
 /// <remarks>
 /// The user chooses how much is asked, see DataTools.ToolApprovalMode: every call, none, or only
-/// the critical ones, which is the default. A call is critical when its arguments, which the model
-/// wrote, leave for somebody else: a web search engine gets the query, and a web page the model
-/// chose gets its address, which can carry data out as well. Tools which stay with AI Studio or with
-/// a service configured in it, such as the wiki or the data sources, are not critical. A tool which
-/// knows better for a single call says so in IToolImplementation.RequiresApproval, as Read Web Page
-/// does for an address the model was given. A tool which must ask whatever the mode says states so in
-/// IToolImplementation.ApprovalRequirement, which comes before the mode.<br/><br/>
+/// those of the tools which require confirmation, which is the default. Which tools these are, the
+/// user and the organization decide per collection, see ToolRegistry.GetApprovalNeedResolution. By
+/// default, a tool requires confirmation when its arguments, which the model wrote, leave for
+/// somebody else: a web search engine gets the query, and a web page the model chose gets its
+/// address, which can carry data out as well. Tools which stay with AI Studio or with a service
+/// configured in it, such as the wiki or the data sources, do not, since whether such a service is
+/// worth protecting depends on where it runs. A tool may exempt a single call which cannot carry
+/// anything out, see IToolImplementation.IsCallExemptFromApproval, as Read Web Page does for an
+/// address the model was given. A tool which must ask whatever the settings say states so in
+/// IToolImplementation.ApprovalRequirement, which comes before everything else.<br/><br/>
 /// The loop asks the user, see ToolCallingLoopContext.ApproveToolCallAsync. Where nobody could
 /// answer, such as in a request an assistant runs out of sight, a call runs only when the user
 /// allowed its collection beforehand, see ChatThread.RuntimeApprovedToolCollectionIds.
@@ -41,24 +44,18 @@ public static class ToolApprovalRules
     /// <summary>
     /// Whether the user has to confirm this call before it runs.
     /// </summary>
-    /// <param name="mode">How much the user wants to be asked.</param>
+    /// <param name="policy">What the settings say about confirming tool calls.</param>
+    /// <param name="toolId">The ID of the tool.</param>
     /// <param name="implementation">The tool.</param>
     /// <param name="arguments">The arguments the model passed.</param>
     /// <param name="chatThread">The chat the call belongs to.</param>
     /// <returns>True when the user has to confirm the call.</returns>
-    public static bool RequiresApproval(ToolApprovalMode mode, IToolImplementation implementation, JsonElement arguments, ChatThread chatThread) => AsksInEveryMode(implementation) || mode switch
+    public static bool RequiresApproval(ToolApprovalPolicy policy, string toolId, IToolImplementation implementation, JsonElement arguments, ChatThread chatThread) => AsksInEveryMode(implementation) || policy.Mode switch
     {
         ToolApprovalMode.ASK_FOR_EVERY_TOOL => true,
         ToolApprovalMode.NEVER_ASK => false,
-        _ => implementation.RequiresApproval(arguments, chatThread),
+        _ => IsApprovalRequiredForTool(policy, toolId, implementation) && !implementation.IsCallExemptFromApproval(arguments, chatThread),
     };
-
-    /// <summary>
-    /// Whether calls of a tool with this kind of outbound data are critical, unless the tool knows better for a call.
-    /// </summary>
-    /// <param name="outboundData">Where the arguments of the tool go.</param>
-    /// <returns>True when its calls need confirmation.</returns>
-    public static bool RequiresApprovalByDefault(ToolOutboundData outboundData) => outboundData is ToolOutboundData.THIRD_PARTY_QUERIES or ToolOutboundData.MODEL_CHOSEN_ADDRESSES;
 
     /// <summary>
     /// Whether some calls of this tool may need confirmation.
@@ -67,12 +64,36 @@ public static class ToolApprovalRules
     /// For work which cannot ask for each call and asks once beforehand instead, see
     /// ToolRunConsentPlan.
     /// </remarks>
-    public static bool MayRequireApproval(ToolApprovalMode mode, IToolImplementation implementation) => AsksInEveryMode(implementation) || mode switch
+    /// <param name="policy">What the settings say about confirming tool calls.</param>
+    /// <param name="toolId">The ID of the tool.</param>
+    /// <param name="implementation">The tool.</param>
+    /// <returns>True when a call of the tool may have to be confirmed.</returns>
+    public static bool MayRequireApproval(ToolApprovalPolicy policy, string toolId, IToolImplementation implementation) => AsksInEveryMode(implementation) || policy.Mode switch
     {
         ToolApprovalMode.ASK_FOR_EVERY_TOOL => true,
         ToolApprovalMode.NEVER_ASK => false,
-        _ => RequiresApprovalByDefault(implementation.OutboundData),
+        _ => IsApprovalRequiredForTool(policy, toolId, implementation),
     };
+
+    /// <summary>
+    /// Whether the tool requires confirmation in the default mode: as the user or the organization decided for its
+    /// collection, otherwise by the kind of its outbound data.
+    /// </summary>
+    /// <param name="policy">What the settings say about confirming tool calls.</param>
+    /// <param name="toolId">The ID of the tool.</param>
+    /// <param name="implementation">The tool.</param>
+    /// <returns>True when the calls of the tool require confirmation, unless the tool exempts a single call.</returns>
+    public static bool IsApprovalRequiredForTool(ToolApprovalPolicy policy, string toolId, IToolImplementation implementation) =>
+        policy.NeedByCollectionId.TryGetValue(policy.GetCollectionId(toolId), out var need)
+            ? need is ToolApprovalNeed.REQUIRED
+            : RequiresApprovalByDefault(implementation.OutboundData);
+
+    /// <summary>
+    /// Whether a tool with this kind of outbound data requires confirmation when nobody decided otherwise.
+    /// </summary>
+    /// <param name="outboundData">Where the arguments of the tool go.</param>
+    /// <returns>True when its calls need confirmation by default.</returns>
+    public static bool RequiresApprovalByDefault(ToolOutboundData outboundData) => outboundData is ToolOutboundData.THIRD_PARTY_QUERIES or ToolOutboundData.MODEL_CHOSEN_ADDRESSES;
 
     /// <summary>
     /// Whether the user may allow this tool for the rest of the chat, and whether such an allowance counts.

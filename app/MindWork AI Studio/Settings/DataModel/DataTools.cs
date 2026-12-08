@@ -29,15 +29,43 @@ public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection
     /// Which tool calls the user confirms before they run.
     /// </summary>
     /// <remarks>
-    /// Asking for critical calls only is the default: a web search sends the query the AI wrote to
-    /// a third party, while the search of the wiki or the data sources stays within the
-    /// organization. An organization which wants every call confirmed locks this to
-    /// ASK_FOR_EVERY_TOOL. See ToolApprovalRules.
+    /// Asking only for the tools which require confirmation is the default, see ToolApprovalByToolId:
+    /// by default, a web search requires it, since it sends the query the AI wrote to a third party,
+    /// while the search of the wiki or the data sources stays within the organization. An
+    /// organization which wants every call confirmed locks this to ASK_FOR_EVERY_TOOL. See
+    /// ToolApprovalRules.
     /// </remarks>
     public ToolApprovalMode ToolApprovalMode { get; set; } = ManagedConfiguration.Register(
         configSelection,
         x => x.ToolApprovalMode,
-        ToolApprovalMode.ASK_FOR_CRITICAL_TOOLS);
+        ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL);
+
+    /// <summary>
+    /// Which tool collections require confirmation, as the organization decided, by the names of ToolApprovalNeed;
+    /// see DisabledToolIds for the IDs.
+    /// </summary>
+    /// <remarks>
+    /// Only a configuration plugin fills this: the choices of the user go into UserToolApprovalByToolId, so that
+    /// the organization may decide some collections and leave the others to the user. A plugin which locks the
+    /// table fixes the collections it names, and only these; with AllowUserOverride, they are defaults which the
+    /// user may change. A collection nobody names follows the kind of outbound data of its tools. See
+    /// ToolRegistry.GetApprovalNeedResolution, and ToolApprovalNeed for why both decide this.
+    /// </remarks>
+    public Dictionary<string, string> ToolApprovalByToolId { get; set; } = ManagedConfiguration.Register(
+        configSelection,
+        x => x.ToolApprovalByToolId,
+        new Dictionary<string, string>(StringComparer.Ordinal));
+
+    /// <summary>
+    /// Which tool collections require confirmation, as the user chose in the settings of each tool, by the names of
+    /// ToolApprovalNeed; see DisabledToolIds for the IDs.
+    /// </summary>
+    /// <remarks>
+    /// The counterpart to ToolApprovalByToolId for the user, and deliberately not managed: the organization fixes
+    /// single collections there, which then win over what this holds, while it leaves the rest to the user. Holds
+    /// only what differs from the default, see ToolRegistry.SetApprovalNeed.
+    /// </remarks>
+    public Dictionary<string, string> UserToolApprovalByToolId { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Whether the user may allow a tool which needs confirmation for a whole chat, instead of

@@ -155,7 +155,59 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     }
 
     [Test]
-    public async Task NeverAskingRunsACriticalToolWithoutAsking()
+    public async Task AUserWhoTrustsTheWebSearchIsNotAskedForIt()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
+        var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, needs: new Dictionary<string, ToolApprovalNeed> { [TOOL_ID] = ToolApprovalNeed.NOT_REQUIRED });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1), "The user decided that this search needs no confirmation, whatever its default.");
+            Assert.That(run.Questions, Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichKeepsItsDataInsideAsksOnceItRequiresConfirmation()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.CONFIGURED_SERVICE);
+        var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, needs: new Dictionary<string, ToolApprovalNeed> { [TOOL_ID] = ToolApprovalNeed.REQUIRED });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.Zero, "Where the mailboxes live with a provider in the cloud, the organization wants every search of them confirmed.");
+            Assert.That(run.Questions, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task AnExemptCallRunsWithoutAsking()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.MODEL_CHOSEN_ADDRESSES, exemptsEveryCall: true);
+        var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1), "The tool knows that this call carries nothing out.");
+            Assert.That(run.Questions, Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task AskingForEveryToolAsksAlsoForAnExemptCall()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.MODEL_CHOSEN_ADDRESSES, exemptsEveryCall: true);
+        var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, mode: ToolApprovalMode.ASK_FOR_EVERY_TOOL);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.Zero, "Whoever wants to confirm every call means every call; a tool cannot talk them out of it.");
+            Assert.That(run.Questions, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task NeverAskingRunsAToolWhichRequiresConfirmationWithoutAsking()
     {
         var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
         var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, new ChatThread { RuntimeAsksForToolApproval = false }, mode: ToolApprovalMode.NEVER_ASK);
@@ -168,17 +220,30 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         }
     }
 
-    [TestCase(ToolApprovalMode.ASK_FOR_CRITICAL_TOOLS, ToolOutboundData.THIRD_PARTY_QUERIES, ExpectedResult = true)]
-    [TestCase(ToolApprovalMode.ASK_FOR_CRITICAL_TOOLS, ToolOutboundData.CONFIGURED_SERVICE, ExpectedResult = false)]
+    [TestCase(ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, ToolOutboundData.THIRD_PARTY_QUERIES, ExpectedResult = true)]
+    [TestCase(ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, ToolOutboundData.CONFIGURED_SERVICE, ExpectedResult = false)]
     [TestCase(ToolApprovalMode.ASK_FOR_EVERY_TOOL, ToolOutboundData.NONE, ExpectedResult = true)]
     [TestCase(ToolApprovalMode.NEVER_ASK, ToolOutboundData.MODEL_CHOSEN_ADDRESSES, ExpectedResult = false)]
     public bool ARunOutOfSightAsksBeforehandForWhatTheModeWouldAskFor(ToolApprovalMode mode, ToolOutboundData outboundData) =>
-        ToolApprovalRules.MayRequireApproval(mode, CountingTool(outboundData).Tool);
+        ToolApprovalRules.MayRequireApproval(ToolApprovalPolicy.DEFAULT with { Mode = mode }, TOOL_ID, CountingTool(outboundData).Tool);
+
+    [TestCase(ToolOutboundData.THIRD_PARTY_QUERIES, ToolApprovalNeed.NOT_REQUIRED, ExpectedResult = false)]
+    [TestCase(ToolOutboundData.CONFIGURED_SERVICE, ToolApprovalNeed.REQUIRED, ExpectedResult = true)]
+    public bool ARunOutOfSightAsksBeforehandForWhatTheUserDecided(ToolOutboundData outboundData, ToolApprovalNeed need) =>
+        ToolApprovalRules.MayRequireApproval(ToolApprovalPolicy.DEFAULT with { NeedByCollectionId = new Dictionary<string, ToolApprovalNeed> { [TOOL_ID] = need } }, TOOL_ID, CountingTool(outboundData).Tool);
 
     [TestCase(ToolApprovalRequirement.ALWAYS)]
     [TestCase(ToolApprovalRequirement.EVERY_CALL)]
-    public void ARunOutOfSightAsksBeforehandForAToolWhichAlwaysAsks(ToolApprovalRequirement requirement) =>
-        Assert.That(ToolApprovalRules.MayRequireApproval(ToolApprovalMode.NEVER_ASK, CountingTool(ToolOutboundData.NONE, requirement).Tool), Is.True, "The tool insists on being asked, whatever the user chose.");
+    public void ARunOutOfSightAsksBeforehandForAToolWhichAlwaysAsks(ToolApprovalRequirement requirement)
+    {
+        var policy = ToolApprovalPolicy.DEFAULT with
+        {
+            Mode = ToolApprovalMode.NEVER_ASK,
+            NeedByCollectionId = new Dictionary<string, ToolApprovalNeed> { [TOOL_ID] = ToolApprovalNeed.NOT_REQUIRED },
+        };
+
+        Assert.That(ToolApprovalRules.MayRequireApproval(policy, TOOL_ID, CountingTool(ToolOutboundData.NONE, requirement).Tool), Is.True, "The tool insists on being asked, whatever the user chose.");
+    }
 
     [Test]
     public async Task AToolWhichAlwaysAsksAsksAlsoWhenTheUserChoseNeverToBeAsked()
@@ -270,7 +335,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     }
 
     [Test]
-    public void ReadWebPageAsksOnlyForAnAddressTheModelChoseItself()
+    public void ReadWebPageExemptsOnlyAnAddressTheModelWasGiven()
     {
         var tool = new ReadWebPageTool(null!, null!, null!, NullLogger<ReadWebPageTool>.Instance);
         var thread = new ChatThread();
@@ -282,13 +347,13 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(tool.RequiresApproval(foundByTheWikiSearch.RootElement, thread), Is.False, "The wiki search runs without asking, and so does opening what it found.");
-            Assert.That(tool.RequiresApproval(madeUp.RootElement, thread), Is.True, "The address alone can carry data out.");
-            Assert.That(tool.RequiresApproval(broken.RootElement, thread), Is.True, "What cannot be read is asked about.");
+            Assert.That(tool.IsCallExemptFromApproval(foundByTheWikiSearch.RootElement, thread), Is.True, "The wiki search runs without asking, and so does opening what it found.");
+            Assert.That(tool.IsCallExemptFromApproval(madeUp.RootElement, thread), Is.False, "The address alone can carry data out.");
+            Assert.That(tool.IsCallExemptFromApproval(broken.RootElement, thread), Is.False, "What cannot be read is asked about.");
         }
     }
 
-    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData, ToolApprovalRequirement requirement = ToolApprovalRequirement.BY_MODE)
+    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData, ToolApprovalRequirement requirement = ToolApprovalRequirement.BY_MODE, bool exemptsEveryCall = false)
     {
         var count = 0;
         var tool = new TestTool(Definition(), execute: _ =>
@@ -299,12 +364,13 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         {
             OutboundData = outboundData,
             ApprovalRequirement = requirement,
+            ExemptsEveryCallFromApproval = exemptsEveryCall,
         };
 
         return (tool, () => count);
     }
 
-    private async Task<Run> RunAsync(TestTool tool, ToolApprovalDecision decision, int calls, ChatThread? thread = null, bool mayApproveForWholeChat = true, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_CRITICAL_TOOLS)
+    private async Task<Run> RunAsync(TestTool tool, ToolApprovalDecision decision, int calls, ChatThread? thread = null, bool mayApproveForWholeChat = true, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null)
     {
         thread ??= new ChatThread { RuntimeAsksForToolApproval = true };
         var answer = new ContentText();
@@ -325,11 +391,11 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
             return Task.CompletedTask;
         };
 
-        await Drain(new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(adapter, this.Context(tool, thread, answer, mayApproveForWholeChat, mode)));
+        await Drain(new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(adapter, this.Context(tool, thread, answer, mayApproveForWholeChat, mode, needs)));
         return new Run(adapter, answer, thread, questions, offeredTheAllowance, saidTheToolAlwaysAsks);
     }
 
-    private ToolCallingLoopContext Context(TestTool tool, ChatThread thread, ContentText answer, bool mayApproveForWholeChat, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_CRITICAL_TOOLS) => new()
+    private ToolCallingLoopContext Context(TestTool tool, ChatThread thread, ContentText answer, bool mayApproveForWholeChat, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null) => new()
     {
         ChatThread = thread,
         RunnableTools = [(tool.GetDefinition(), tool)],
@@ -339,7 +405,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         ProviderInstanceName = "Test provider",
         ProviderType = LLMProviders.NONE,
         ModelId = "test-model",
-        ToolApproval = ToolApprovalPolicy.DEFAULT with { Mode = mode, MayApproveForWholeChat = mayApproveForWholeChat },
+        ToolApproval = ToolApprovalPolicy.DEFAULT with { Mode = mode, MayApproveForWholeChat = mayApproveForWholeChat, NeedByCollectionId = needs ?? ToolApprovalPolicy.DEFAULT.NeedByCollectionId },
     };
 
     private static async Task Drain(IAsyncEnumerable<ContentStreamChunk> chunks)

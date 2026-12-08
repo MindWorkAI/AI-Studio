@@ -18,7 +18,7 @@ public sealed class ToolRunConsentPlanTests : ToolRegistryTestBase
     private const string WEB_COLLECTION = "web";
 
     [Test]
-    public void ACriticalToolIsAskedAbout()
+    public void AToolWhichRequiresConfirmationIsAskedAbout()
     {
         var plan = Plan(Policy(), [Tool("search", ToolOutboundData.THIRD_PARTY_QUERIES)]);
         using (Assert.EnterMultipleScope())
@@ -36,6 +36,30 @@ public sealed class ToolRunConsentPlanTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(plan.CollectionsToAsk, Is.Empty);
+            Assert.That(plan.CollectionsWhichCannotRun, Is.Empty);
+        }
+    }
+
+    [Test]
+    public void WhatTheUserDecidedForACollectionCountsOverItsDefault()
+    {
+        var tools = new[]
+        {
+            Tool("web_search", ToolOutboundData.THIRD_PARTY_QUERIES),
+            Tool("web_read_page", ToolOutboundData.MODEL_CHOSEN_ADDRESSES),
+            Tool("mailboxes", ToolOutboundData.CONFIGURED_SERVICE),
+        };
+
+        var needs = new Dictionary<string, ToolApprovalNeed>(StringComparer.Ordinal)
+        {
+            [WEB_COLLECTION] = ToolApprovalNeed.NOT_REQUIRED,
+            ["mailboxes"] = ToolApprovalNeed.REQUIRED,
+        };
+
+        var plan = Plan(Policy(needs: needs), tools);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(plan.CollectionsToAsk, Is.EquivalentTo(new[] { "mailboxes" }), "The web needs no confirmation for this user, the mailboxes do.");
             Assert.That(plan.CollectionsWhichCannotRun, Is.Empty);
         }
     }
@@ -152,8 +176,11 @@ public sealed class ToolRunConsentPlanTests : ToolRegistryTestBase
     };
 
     // The tools whose IDs start with "web_" form one collection; every other tool forms one of its own:
-    private static ToolApprovalPolicy Policy(ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_CRITICAL_TOOLS, bool mayApproveForWholeChat = true) =>
-        new(mode, mayApproveForWholeChat, toolId => toolId.StartsWith("web_", StringComparison.Ordinal) ? WEB_COLLECTION : toolId);
+    private static ToolApprovalPolicy Policy(ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, bool mayApproveForWholeChat = true, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null) =>
+        new(mode, mayApproveForWholeChat, toolId => toolId.StartsWith("web_", StringComparison.Ordinal) ? WEB_COLLECTION : toolId)
+        {
+            NeedByCollectionId = needs ?? ToolApprovalPolicy.DEFAULT.NeedByCollectionId,
+        };
 
     private static ToolRunConsentPlan Plan(ToolApprovalPolicy policy, IEnumerable<TestTool> tools, IReadOnlySet<string>? alreadyDecided = null) =>
         ToolRunConsentPlan.Of(policy, tools.ToDictionary(tool => tool.GetDefinition().Id, IToolImplementation (tool) => tool, StringComparer.Ordinal), alreadyDecided);

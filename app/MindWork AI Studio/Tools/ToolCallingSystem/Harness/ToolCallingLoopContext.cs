@@ -50,7 +50,7 @@ public sealed class ToolCallingLoopContext
     /// </summary>
     /// <remarks>
     /// ToolApprovalPolicy.DEFAULT unless the caller says otherwise, so a context which forgets the settings asks
-    /// for every critical call rather than letting an allowance count which the organization forbade.
+    /// for every call the defaults ask for rather than letting an allowance count which the organization forbade.
     /// </remarks>
     public ToolApprovalPolicy ToolApproval { get; init; } = ToolApprovalPolicy.DEFAULT;
 
@@ -74,7 +74,7 @@ public sealed class ToolCallingLoopContext
         try
         {
             using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
-            requiresApproval = ToolApprovalRules.RequiresApproval(this.ToolApproval.Mode, implementation, document.RootElement, this.ChatThread);
+            requiresApproval = ToolApprovalRules.RequiresApproval(this.ToolApproval, definition.Id, implementation, document.RootElement, this.ChatThread);
         }
         catch (JsonException)
         {

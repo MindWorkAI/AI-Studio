@@ -27,7 +27,7 @@ public sealed record ToolRunConsentPlan(IReadOnlySet<string> CollectionsToAsk, I
         var cannotRun = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (toolId, implementation) in implementationsByToolId)
         {
-            if (!ToolApprovalRules.MayRequireApproval(policy.Mode, implementation))
+            if (!ToolApprovalRules.MayRequireApproval(policy, toolId, implementation))
                 continue;
 
             var collectionId = policy.GetCollectionId(toolId);

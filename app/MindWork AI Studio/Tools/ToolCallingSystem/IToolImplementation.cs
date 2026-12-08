@@ -120,17 +120,20 @@ public interface IToolImplementation
     public bool EnforcesOutboundDataRestriction => false;
 
     /// <summary>
-    /// Whether the user has to confirm this call before it runs.
+    /// Whether this single call runs without confirmation, although the tool requires confirmation.
     /// </summary>
     /// <remarks>
-    /// Follows OutboundData unless a tool knows better for a single call, see ToolApprovalRules.
-    /// Asked before the call runs, with arguments nobody checked yet, so a tool which reads them
-    /// here treats arguments it cannot read as needing confirmation.
+    /// For a call which cannot carry anything out, such as an address the model was given, see ToolApprovalRules.
+    /// Whether the tool requires confirmation at all follows OutboundData by default, and the user and the
+    /// organization decide it per collection; a tool can only exempt single calls, never insist on being asked,
+    /// which is what ApprovalRequirement is for. Counts in the default mode only: whoever wants every call
+    /// confirmed gets asked for this one as well. Asked before the call runs, with arguments nobody checked yet, so
+    /// a tool which reads them here exempts no call whose arguments it cannot read.
     /// </remarks>
     /// <param name="arguments">The arguments the model passed.</param>
     /// <param name="chatThread">The chat the call belongs to.</param>
-    /// <returns>True when the user has to confirm the call.</returns>
-    public bool RequiresApproval(JsonElement arguments, ChatThread chatThread) => ToolApprovalRules.RequiresApprovalByDefault(this.OutboundData);
+    /// <returns>True when the call runs without confirmation.</returns>
+    public bool IsCallExemptFromApproval(JsonElement arguments, ChatThread chatThread) => false;
 
     /// <summary>
     /// How firmly this tool insists that the user confirms its calls.
