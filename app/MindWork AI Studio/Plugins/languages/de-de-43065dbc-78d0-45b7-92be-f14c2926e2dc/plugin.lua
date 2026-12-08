@@ -11976,8 +11976,8 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1112962504
 -- Settings
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1258653480"] = "Einstellungen"
 
--- Allow a tool for the rest of the chat?
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1600974426"] = "Ein Werkzeug für den restlichen Chat erlauben?"
+-- works without these tools
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T168265585"] = "arbeitet ohne diese Werkzeuge"
 
 -- Description
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1725856265"] = "Beschreibung"
@@ -11985,20 +11985,17 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1725856265
 -- Icon
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1759955728"] = "Symbol"
 
--- When enabled, you can allow a tool for the rest of a chat while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, such assistants cannot use tools which need your confirmation.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1930936061"] = "Wenn diese Option aktiviert ist, können Sie beim Bestätigen eines Werkzeugaufrufs festlegen, dass das Werkzeug für den restlichen Chat erlaubt bleibt. Assistenten, die im Hintergrund arbeiten, fragen einmal nach, bevor sie starten. Wenn die Option deaktiviert ist, können solche Assistenten keine Werkzeuge verwenden, für die Ihre Bestätigung erforderlich ist."
-
--- When enabled, you can allow a tool for the rest of a chat while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, such assistants cannot use tools which need your confirmation.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1930936061::INFORMAL"] = "Wenn diese Option aktiviert ist, kannst du beim Bestätigen eines Werkzeugaufrufs festlegen, dass das Werkzeug für den restlichen Chat erlaubt bleibt. Assistenten, die im Hintergrund arbeiten, fragen einmal nach, bevor sie starten. Wenn die Option deaktiviert ist, können solche Assistenten keine Werkzeuge verwenden, für die deine Bestätigung erforderlich ist."
+-- Allow a tool for the rest of the chat or for the assistant?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1942977831"] = "Ein Werkzeug für den restlichen Chat bzw. den Assistenten erlauben?"
 
 -- This tool still needs to be configured.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1958939818"] = "Dieses Werkzeug muss noch konfiguriert werden."
 
--- Decide which tool calls you confirm before they run. Critical calls send what the AI wrote to third parties, such as the query of a web search. Tools which stay within your organization, such as the search of your data sources, are not critical. In every case, a chat which holds internal content does not use tools which would carry it outside.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2057241883"] = "Legen Sie fest, welche Werkzeugaufrufe Sie vorher bestätigen möchten. Kritische Aufrufe schicken Text der KI an Dritte, zum Beispiel die Suchanfrage einer Websuche. Werkzeuge, die innerhalb Ihrer Organisation bleiben, wie die Suche in Ihren Datenquellen, sind nicht kritisch. Ein Chat mit internen Inhalten nutzt nie Werkzeuge, die diese Inhalte nach außen tragen würden."
+-- You confirm the calls of this tool before they run.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2076919763"] = "Sie bestätigen die Aufrufe dieses Werkzeugs, bevor sie ausgeführt werden."
 
--- Decide which tool calls you confirm before they run. Critical calls send what the AI wrote to third parties, such as the query of a web search. Tools which stay within your organization, such as the search of your data sources, are not critical. In every case, a chat which holds internal content does not use tools which would carry it outside.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2057241883::INFORMAL"] = "Lege fest, welche Werkzeugaufrufe du vorher bestätigen möchtest. Kritische Aufrufe schicken Text der KI an Dritte, zum Beispiel die Suchanfrage einer Websuche. Werkzeuge, die innerhalb deiner Organisation bleiben, wie die Suche in deinen Datenquellen, sind nicht kritisch. Ein Chat mit internen Inhalten nutzt nie Werkzeuge, die diese Inhalte nach außen tragen würden."
+-- You confirm the calls of this tool before they run.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2076919763::INFORMAL"] = "Du bestätigst die Aufrufe dieses Werkzeugs, bevor sie ausgeführt werden."
 
 -- Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2160193517"] = "Deaktivieren Sie die Werkzeuge, die Sie nie benötigen. Diese erscheinen dann in keiner Werkzeugauswahl, und die KI kann sie nicht verwenden."
@@ -12006,11 +12003,23 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2160193517
 -- Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2160193517::INFORMAL"] = "Deaktiviere die Werkzeuge, die du nie benötigst. Diese erscheinen dann in keiner Werkzeugauswahl, und die KI kann sie nicht verwenden."
 
+-- Right now, no tool requires your confirmation, so this matters only once one does.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2187451622"] = "Derzeit ist kein Werkzeug bestätigungspflichtig. Das wirkt sich also erst aus, sobald eines bestätigungspflichtig wird."
+
+-- Right now, no tool requires your confirmation, so this matters only once one does.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2187451622::INFORMAL"] = "Derzeit ist kein Werkzeug bestätigungspflichtig. Das wirkt sich also erst aus, sobald eines bestätigungspflichtig wird."
+
 -- Every call must be confirmed individually
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2203278705"] = "Jeder Aufruf muss einzeln bestätigt werden"
 
--- A confirmation may allow the tool for the rest of the chat
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2543907790"] = "Eine Bestätigung darf das Werkzeug für den restlichen Chat erlauben"
+-- Confirm Every Tool Call Individually
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2316048814"] = "Jeden Werkzeugaufruf einzeln bestätigen"
+
+-- Assistants which work in the background cannot show a tool call for confirmation. Once you confirm every call individually, they no longer use the tools which require your confirmation:
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2347358565"] = "Assistenten, die im Hintergrund arbeiten, können keinen Werkzeugaufruf zur Bestätigung anzeigen. Sobald Sie jeden Aufruf einzeln bestätigen, nutzen sie keine bestätigungspflichtigen Werkzeuge mehr:"
+
+-- Assistants which work in the background cannot show a tool call for confirmation. Once you confirm every call individually, they no longer use the tools which require your confirmation:
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2347358565::INFORMAL"] = "Assistenten, die im Hintergrund arbeiten, können keinen Werkzeugaufruf zur Bestätigung anzeigen. Sobald du jeden Aufruf einzeln bestätigst, nutzen sie keine bestätigungspflichtigen Werkzeuge mehr:"
 
 -- Missing required settings: {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2588115579"] = "Fehlende erforderliche Einstellungen: {0}"
@@ -12018,8 +12027,20 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2588115579
 -- Enabled
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2626085950"] = "Aktiviert"
 
+-- These tools require your confirmation right now: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2631284264"] = "Derzeit sind diese Werkzeuge bestätigungspflichtig: {0}."
+
+-- These tools require your confirmation right now: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2631284264::INFORMAL"] = "Derzeit sind diese Werkzeuge bestätigungspflichtig: {0}."
+
 -- Name
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T266367750"] = "Name"
+
+-- Here you can set general settings for tools. Below the general settings, you can also configure each tool individually.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2747633749"] = "Hier können Sie allgemeine Einstellungen für Werkzeuge festlegen. Nach den allgemeinen Einstellungen können Sie jedes Werkzeug auch individuell konfigurieren."
+
+-- Here you can set general settings for tools. Below the general settings, you can also configure each tool individually.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2747633749::INFORMAL"] = "Hier kannst du allgemeine Einstellungen für Werkzeuge festlegen. Nach den allgemeinen Einstellungen kannst du jedes Werkzeug auch individuell konfigurieren."
 
 -- Switch this tool on to use it again.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2805631051"] = "Aktivieren Sie dieses Werkzeug, um es wieder zu verwenden."
@@ -12033,14 +12054,20 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3035030488
 -- You switched off this tool. It appears in no tool selection, and the AI cannot use it.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3035030488::INFORMAL"] = "Du hast dieses Werkzeug deaktiviert. Es erscheint in keiner Werkzeugauswahl, und die KI kann es nicht verwenden."
 
+-- When enabled, you can allow a tool for the rest of a chat or for the assistant while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, you confirm every call individually: assistants which work in the background then use no tools which require your confirmation, and some of them cannot start at all.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3268916502"] = "Wenn diese Option aktiviert ist, können Sie beim Bestätigen eines Aufrufs das Werkzeug für den restlichen Chat bzw. den Assistenten erlauben, und Assistenten, die im Hintergrund arbeiten, fragen einmal nach, bevor sie starten. Wenn die Option deaktiviert ist, bestätigen Sie jeden Aufruf einzeln: Assistenten, die im Hintergrund arbeiten, nutzen dann keine bestätigungspflichtigen Werkzeuge, und manche von ihnen können gar nicht starten."
+
+-- When enabled, you can allow a tool for the rest of a chat or for the assistant while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, you confirm every call individually: assistants which work in the background then use no tools which require your confirmation, and some of them cannot start at all.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3268916502::INFORMAL"] = "Wenn diese Option aktiviert ist, kannst du beim Bestätigen eines Aufrufs das Werkzeug für den restlichen Chat bzw. den Assistenten erlauben, und Assistenten, die im Hintergrund arbeiten, fragen einmal nach, bevor sie starten. Wenn die Option deaktiviert ist, bestätigst du jeden Aufruf einzeln: Assistenten, die im Hintergrund arbeiten, nutzen dann keine bestätigungspflichtigen Werkzeuge, und manche von ihnen können gar nicht starten."
+
+-- You confirm the calls of this tool before they run. You can change this in its settings.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3426423126"] = "Sie bestätigen die Aufrufe dieses Werkzeugs, bevor sie ausgeführt werden. Sie können das in seinen Einstellungen ändern."
+
+-- You confirm the calls of this tool before they run. You can change this in its settings.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3426423126::INFORMAL"] = "Du bestätigst die Aufrufe dieses Werkzeugs, bevor sie ausgeführt werden. Du kannst das in seinen Einstellungen ändern."
+
 -- Minimum provider confidence
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3461070436"] = "Minimales Vertrauensniveau für Anbieter"
-
--- Configure global settings for each tool.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3728248397"] = "Konfigurieren Sie globale Einstellungen für jedes Werkzeug."
-
--- Configure global settings for each tool.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3728248397::INFORMAL"] = "Konfiguriere globale Einstellungen für jedes Werkzeug."
 
 -- Tool Settings
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3730473128"] = "Werkzeugeinstellungen"
@@ -12051,8 +12078,26 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3794167684
 -- This tool has been disabled by your organization.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3794167684::INFORMAL"] = "Dieses Werkzeug wurde von deiner Organisation deaktiviert."
 
+-- Do you want to confirm every tool call individually from now on?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4188510143"] = "Möchten Sie ab jetzt jeden Werkzeugaufruf einzeln bestätigen?"
+
+-- Do you want to confirm every tool call individually from now on?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4188510143::INFORMAL"] = "Möchtest du ab jetzt jeden Werkzeugaufruf einzeln bestätigen?"
+
+-- cannot start, because it needs these tools
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T433951446"] = "kann ohne diese Werkzeuge nicht starten"
+
+-- Decide which tool calls you confirm before they run. Whether a tool requires confirmation, you decide in its settings. By default, these are the tools which send what the AI wrote to third parties, such as the query of a web search. In every case, a chat which holds internal content does not use tools which would carry it outside.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T479022333"] = "Legen Sie fest, welche Werkzeugaufrufe Sie bestätigen, bevor sie ausgeführt werden. Ob ein Werkzeug bestätigungspflichtig ist, entscheiden Sie in seinen Einstellungen. Standardmäßig sind das die Werkzeuge, die von der KI Geschriebenes an Dritte schicken, zum Beispiel die Suchanfrage einer Websuche. In jedem Fall nutzt ein Chat mit internen Inhalten keine Werkzeuge, die diese Inhalte nach außen tragen würden."
+
+-- Decide which tool calls you confirm before they run. Whether a tool requires confirmation, you decide in its settings. By default, these are the tools which send what the AI wrote to third parties, such as the query of a web search. In every case, a chat which holds internal content does not use tools which would carry it outside.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T479022333::INFORMAL"] = "Lege fest, welche Werkzeugaufrufe du bestätigst, bevor sie ausgeführt werden. Ob ein Werkzeug bestätigungspflichtig ist, entscheidest du in seinen Einstellungen. Standardmäßig sind das die Werkzeuge, die von der KI Geschriebenes an Dritte schicken, zum Beispiel die Suchanfrage einer Websuche. In jedem Fall nutzt ein Chat mit internen Inhalten keine Werkzeuge, die diese Inhalte nach außen tragen würden."
+
 -- Status
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T6222351"] = "Status"
+
+-- A confirmation may allow a tool for the rest of the chat or for the assistant
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T627870243"] = "Eine Bestätigung darf ein Werkzeug für den restlichen Chat bzw. den Assistenten erlauben"
 
 -- No minimum
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T671311234"] = "Kein Minimum"
@@ -18684,14 +18729,44 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGWRITINGEMAILS::T3832
 -- Save
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T1294818664"] = "Speichern"
 
+-- By default, this tool requires no confirmation, since it sends nothing beyond AI Studio and the services set up in it.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T1314134196"] = "Standardmäßig ist dieses Werkzeug nicht bestätigungspflichtig, weil es nichts über AI Studio und die darin eingerichteten Dienste hinaus schickt."
+
 -- General
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T1432485131"] = "Allgemein"
+
+-- Decide whether you confirm each call of this tool before it runs. Whether a tool needs this depends on where its data goes: a search of your mailboxes, for example, sends queries to a provider in the cloud when your mails are stored there, but stays on your own servers when you run them yourself.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T1485519134"] = "Legen Sie fest, ob Sie jeden Aufruf dieses Werkzeugs bestätigen, bevor er ausgeführt wird. Ob ein Werkzeug das braucht, hängt davon ab, wohin seine Daten gehen: Eine Suche in Ihren Postfächern zum Beispiel schickt Anfragen an einen Anbieter in der Cloud, wenn Ihre E-Mails dort liegen, bleibt aber auf Ihren eigenen Servern, wenn Sie diese selbst betreiben."
+
+-- Decide whether you confirm each call of this tool before it runs. Whether a tool needs this depends on where its data goes: a search of your mailboxes, for example, sends queries to a provider in the cloud when your mails are stored there, but stays on your own servers when you run them yourself.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T1485519134::INFORMAL"] = "Lege fest, ob du jeden Aufruf dieses Werkzeugs bestätigst, bevor er ausgeführt wird. Ob ein Werkzeug das braucht, hängt davon ab, wohin seine Daten gehen: Eine Suche in deinen Postfächern zum Beispiel schickt Anfragen an einen Anbieter in der Cloud, wenn deine E-Mails dort liegen, bleibt aber auf deinen eigenen Servern, wenn du diese selbst betreibst."
+
+-- Calls of this tool require your confirmation
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2337007994"] = "Aufrufe dieses Werkzeugs sind bestätigungspflichtig"
+
+-- Calls of this tool require your confirmation
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2337007994::INFORMAL"] = "Aufrufe dieses Werkzeugs sind bestätigungspflichtig"
 
 -- Please configure the required settings: {0}
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2412603418"] = "Bitte konfigurieren Sie die erforderlichen Einstellungen: {0}"
 
 -- Please configure the required settings: {0}
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2412603418::INFORMAL"] = "Bitte konfiguriere die erforderlichen Einstellungen: {0}"
+
+-- This choice counts only while the setting "Confirm tool calls" asks only for tools which require confirmation. Right now, it says "{0}".
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T27866081"] = "Diese Auswahl gilt nur, solange die Einstellung „Werkzeugaufrufe bestätigen“ nur bei bestätigungspflichtigen Werkzeugen nachfragt. Derzeit steht sie auf „{0}“."
+
+-- This choice counts only while the setting "Confirm tool calls" asks only for tools which require confirmation. Right now, it says "{0}".
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T27866081::INFORMAL"] = "Diese Auswahl gilt nur, solange die Einstellung „Werkzeugaufrufe bestätigen“ nur bei bestätigungspflichtigen Werkzeugen nachfragt. Derzeit steht sie auf „{0}“."
+
+-- By default, this tool requires confirmation, since it sends what the AI wrote to third parties, such as a search engine.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T3092913058"] = "Standardmäßig ist dieses Werkzeug bestätigungspflichtig, weil es von der KI Geschriebenes an Dritte schickt, zum Beispiel an eine Suchmaschine."
+
+-- This tool asks for your confirmation in any case, since it acts in a way which no setting should allow on its own.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T324775763"] = "Dieses Werkzeug fragt Sie in jedem Fall nach Ihrer Bestätigung, weil es auf eine Weise handelt, die keine Einstellung allein erlauben sollte."
+
+-- This tool asks for your confirmation in any case, since it acts in a way which no setting should allow on its own.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T324775763::INFORMAL"] = "Dieses Werkzeug fragt dich in jedem Fall nach deiner Bestätigung, weil es auf eine Weise handelt, die keine Einstellung allein erlauben sollte."
 
 -- Not set
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T3616903110"] = "Nicht festgelegt"
@@ -18717,6 +18792,18 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4131368882"] 
 -- You switched off this tool. It appears in no tool selection, and the AI cannot use it. You can switch it on again in the tool settings.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4131368882::INFORMAL"] = "Du hast dieses Werkzeug deaktiviert. Es erscheint in keiner Werkzeugauswahl, und die KI kann es nicht verwenden. Du kannst es in den Werkzeugeinstellungen wieder aktivieren."
 
+-- Your organization decides whether this tool requires confirmation.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4219288380"] = "Ihre Organisation legt fest, ob dieses Werkzeug bestätigungspflichtig ist."
+
+-- Your organization decides whether this tool requires confirmation.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4219288380::INFORMAL"] = "Deine Organisation legt fest, ob dieses Werkzeug bestätigungspflichtig ist."
+
+-- Your organization suggests this choice. You can change it.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T451748803"] = "Ihre Organisation schlägt diese Auswahl vor. Sie können sie ändern."
+
+-- Your organization suggests this choice. You can change it.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T451748803::INFORMAL"] = "Deine Organisation schlägt diese Auswahl vor. Du kannst sie ändern."
+
 -- Cancel
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T900713019"] = "Abbrechen"
 
@@ -18728,6 +18815,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T1064444
 
 -- The selected areas contain no configured API keys or other secrets.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T1362677286"] = "Die ausgewählten Bereiche enthalten keine konfigurierten API-Schlüssel oder sonstigen Geheimnisse."
+
+-- This setting is always locked and applies to the entire tool. Unlike the minimum provider confidence, it locks only the tools the configuration plugin names; users decide the others themselves.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T1460872208"] = "Diese Einstellung ist immer gesperrt und gilt für das gesamte Werkzeug. Anders als die minimalen Vertrauensniveaus für Anbieter sperrt sie nur die Werkzeuge, die das Konfigurations-Plugin nennt; über die übrigen entscheiden die Benutzer selbst."
 
 -- Loading tool configuration...
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T1750745869"] = "Werkzeugkonfiguration wird geladen …"
@@ -18749,6 +18839,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T2051465
 
 -- Editable defaults
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T2389486789"] = "Bearbeitbare Standardwerte"
+
+-- Current choice: {0}
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T2482041883"] = "Aktuelle Auswahl: {0}"
 
 -- {0} of the selected settings are empty and are exported as empty locked values. Users cannot change a locked setting, so an empty required one leaves the tool unusable. Deselect the areas you have not configured, or export them as editable defaults.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T2555293033"] = "{0} der ausgewählten Einstellungen sind leer und werden als leere, gesperrte Werte exportiert. Benutzer können eine gesperrte Einstellung nicht ändern. Ist eine erforderliche Einstellung leer und gesperrt, kann das Werkzeug nicht verwendet werden. Wählen Sie die Bereiche ab, die Sie nicht konfiguriert haben, oder exportieren Sie sie als bearbeitbare Standardwerte."
@@ -18774,6 +18867,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3758205
 -- Export mode
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3810275878"] = "Exportmodus"
 
+-- Requires confirmation
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3813460514"] = "Bestätigungspflichtig"
+
 -- The selected tool could not be loaded.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3907843187"] = "Das ausgewählte Werkzeug konnte nicht geladen werden."
 
@@ -18783,11 +18879,14 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3911375
 -- Each area is independent. Select general settings separately if you want to include them.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3911375461::INFORMAL"] = "Jeder Bereich ist unabhängig. Wähle die allgemeinen Einstellungen separat aus, wenn du sie einbeziehen möchtest."
 
--- This choice applies to settings other than secrets and the minimum provider confidence.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T4236004495"] = "Diese Auswahl gilt für Einstellungen mit Ausnahme von Geheimnissen und dem minimalen Vertrauensniveau für Anbieter."
+-- Include whether the tool requires confirmation
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T4175267076"] = "Bestätigungspflicht des Werkzeugs einbeziehen"
 
 -- Export to clipboard
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T508399334"] = "In die Zwischenablage exportieren"
+
+-- This choice applies to settings other than secrets, the minimum provider confidence, and whether the tool requires confirmation.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T557119818"] = "Diese Auswahl gilt für Einstellungen mit Ausnahme von Geheimnissen, dem minimalen Vertrauensniveau für Anbieter und der Bestätigungspflicht des Werkzeugs."
 
 -- No enterprise encryption secret is configured. API keys and other secrets cannot be exported.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T633982489"] = "Es ist kein Geheimnis für die Verschlüsselung konfiguriert. API-Schlüssel und andere Geheimnisse können nicht exportiert werden."
@@ -18809,6 +18908,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T9007130
 
 -- Current requirement: {0}
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T982466527"] = "Aktuelle Anforderung: {0}"
+
+-- Requires no confirmation
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T989849617"] = "Nicht bestätigungspflichtig"
 
 -- Save
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SHORTCUTDIALOG::T1294818664"] = "Speichern"
@@ -21306,6 +21408,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2091731959
 -- Use the latest LLM provider, which was used before; use the default chat provider initially
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2128088682"] = "Den zuletzt verwendeten LLM-Anbieter verwenden; anfangs den Standardanbieter auswählen"
 
+-- Ask only for tools which require confirmation
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2137132127"] = "Nur bei bestätigungspflichtigen Werkzeugen nachfragen"
+
 -- Navigation expands on mouse hover
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2195945406"] = "Die Navigationsleiste wird ausgeklappt, wenn sich die Maus darüber befindet"
 
@@ -21413,9 +21518,6 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T453866521"
 
 -- Ask before every tool call
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T475236"] = "Vor jedem Werkzeugaufruf nachfragen"
-
--- Ask only for critical tool calls, such as a web search
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T542889847"] = "Nur bei kritischen Werkzeugaufrufen nachfragen, z. B. bei einer Websuche"
 
 -- Chat
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T578410699"] = "Chat"
@@ -27054,6 +27156,18 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T457
 -- Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T457213652::INFORMAL"] = "Deine Organisation verlangt, dass du jeden Aufruf dieser Werkzeuge bestätigst: {0}. Dieser Assistent kann einzelne Aufrufe nicht zur Bestätigung anzeigen und läuft daher ohne diese Werkzeuge."
 
+-- Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools. You can change this in the tool settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T789296895"] = "Ihre Einstellungen verlangen, dass Sie jeden Aufruf dieser Werkzeuge bestätigen: {0}. Dieser Assistent kann einzelne Aufrufe nicht zur Bestätigung anzeigen und läuft daher ohne diese Werkzeuge. Sie können das in den Werkzeugeinstellungen ändern."
+
+-- Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools. You can change this in the tool settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T789296895::INFORMAL"] = "Deine Einstellungen verlangen, dass du jeden Aufruf dieser Werkzeuge bestätigst: {0}. Dieser Assistent kann einzelne Aufrufe nicht zur Bestätigung anzeigen und läuft daher ohne diese Werkzeuge. Du kannst das in den Werkzeugeinstellungen ändern."
+
+-- Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start. You can change this in the tool settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T941840028"] = "Ihre Einstellungen verlangen, dass Sie jeden Aufruf dieser Werkzeuge bestätigen: {0}. Dieser Assistent kann einzelne Aufrufe nicht zur Bestätigung anzeigen und kann daher nicht starten. Sie können das in den Werkzeugeinstellungen ändern."
+
+-- Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start. You can change this in the tool settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T941840028::INFORMAL"] = "Deine Einstellungen verlangen, dass du jeden Aufruf dieser Werkzeuge bestätigst: {0}. Dieser Assistent kann einzelne Aufrufe nicht zur Bestätigung anzeigen und kann daher nicht starten. Du kannst das in den Werkzeugeinstellungen ändern."
+
 -- Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T949875371"] = "Ihre Organisation verlangt, dass Sie jeden Aufruf dieser Werkzeuge bestätigen: {0}. Dieser Assistent kann einzelne Aufrufe nicht zur Bestätigung anzeigen und kann daher nicht starten."
 
@@ -27104,6 +27218,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 
 -- On: the AI may also choose web addresses itself
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T841557705"] = "An: Die KI darf Webadressen auch selbst wählen"
+
+-- Whether the tool requires confirmation is unknown.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T167396352"] = "Ob das Werkzeug bestätigungspflichtig ist, ist unbekannt."
 
 -- The tool's minimum provider confidence level is invalid.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T2093219126"] = "Das minimale Vertrauensniveau für Anbieter dieses Werkzeugs ist ungültig."
