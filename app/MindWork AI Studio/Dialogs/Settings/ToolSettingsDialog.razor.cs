@@ -84,6 +84,14 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// </summary>
     private bool IsApprovalNeedLocked => this.item is null || this.item.ApprovalNeed.IsLocked || this.item.AsksInEveryMode;
 
+    /// <summary>
+    /// Whether the organization decided whether this tool requires confirmation. The dialog then marks the switch with
+    /// a lock, like every other setting the organization manages; a tool which asks in any case gets none.
+    /// </summary>
+    private bool IsApprovalNeedLockedByOrganization => this.item?.ApprovalNeed.IsLocked is true;
+
+    private string OrganizationDecidesApprovalNeedText => TA("Your organization decides whether this tool requires confirmation.");
+
     private void ChangeApprovalNeed(bool requiresApproval) => this.approvalNeed = requiresApproval ? ToolApprovalNeed.REQUIRED : ToolApprovalNeed.NOT_REQUIRED;
 
     /// <summary>
@@ -109,7 +117,7 @@ public partial class ToolSettingsDialog : SettingsDialogBase
             return TA("This tool asks for your confirmation in any case, since it acts in a way which no setting should allow on its own.");
 
         if (this.item.ApprovalNeed.IsLocked)
-            return TA("Your organization decides whether this tool requires confirmation.");
+            return this.OrganizationDecidesApprovalNeedText;
 
         var mode = this.SettingsManager.ConfigurationData.Tools.ToolApprovalMode;
         if (mode is not ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL)
