@@ -72,22 +72,39 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
     }
 
     /// <summary>
-    /// From where documents are read and how large they may be, as the settings of this tool have it.
+    /// What a search may read of its hits itself, on behalf of this tool.
     /// </summary>
     /// <remarks>
-    /// Also what a search applies when it reads its best hits itself, see SearchHitReader: the
-    /// documents it reads are the ones this tool would read, and an organization sets them once.
+    /// A search which reads its hits itself, such as Web Search or Search Confluence, reads what this
+    /// tool would: the documents follow its settings, so an organization sets them once, and while
+    /// the user or the organization switched this tool off, a search reads none of its hits.<br/><br/>
+    /// The registry and the settings come from the service provider rather than a constructor: the
+    /// registry is built from all tool implementations, the searches among them, so a search which
+    /// took the registry in its constructor would depend on itself. Without them, such as in a test,
+    /// a search reads none of its hits either.
     /// </remarks>
-    internal static async Task<(DocumentAccess Access, long MaxBytes)> ReadDocumentSettingsAsync(ToolSettingsService toolSettingsService) =>
-        ReadDocumentSettings(await toolSettingsService.GetSettingsAsync(CreateDefinition()));
+    /// <returns>From where documents are read and how large they may be, or null when a search reads none of its hits.</returns>
+    internal static async Task<WebDocumentSettings?> ReadSearchHitSettingsAsync()
+    {
+        // Declared as never null, but it is null until the app has started its services:
+        // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
+        if (Program.SERVICE_PROVIDER?.GetService<ToolRegistry>() is not { } toolRegistry || !toolRegistry.IsToolActive(ToolSelectionRules.READ_WEB_PAGE_TOOL_ID))
+            return null;
+
+        if (Program.SERVICE_PROVIDER.GetService<ToolSettingsService>() is not { } toolSettingsService)
+            return null;
+
+        return ReadDocumentSettings(await toolSettingsService.GetSettingsAsync(CreateDefinition()));
+    }
 
     /// <summary>
     /// From where documents are read and how large they may be, read from the stored values of this tool.
     /// </summary>
-    private static (DocumentAccess Access, long MaxBytes) ReadDocumentSettings(IReadOnlyDictionary<string, string> settingsValues)
+    /// <param name="settingsValues">The stored values of this tool; an empty set reads as the defaults.</param>
+    internal static WebDocumentSettings ReadDocumentSettings(IReadOnlyDictionary<string, string> settingsValues)
     {
         var maxDocumentMegabytes = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(settingsValues, MAX_DOCUMENT_MEGABYTES_SETTING) ?? DEFAULT_MAX_DOCUMENT_MEGABYTES, MAX_DOCUMENT_MEGABYTES);
-        return (ReadDocumentAccess(settingsValues.GetValueOrDefault(DOCUMENT_ACCESS_SETTING)), maxDocumentMegabytes * 1024L * 1024L);
+        return new(ReadDocumentAccess(settingsValues.GetValueOrDefault(DOCUMENT_ACCESS_SETTING)), maxDocumentMegabytes * 1024L * 1024L);
     }
 
     private static ToolDefinition CreateDefinition() => new()
@@ -590,13 +607,13 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
 
         var timeoutSeconds = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, TIMEOUT_SECONDS_SETTING) ?? DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS);
         var maxContentCharacters = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, MAX_CONTENT_CHARACTERS_SETTING) ?? DEFAULT_MAX_CONTENT_CHARACTERS, MAX_CONTENT_CHARACTERS);
-        var (documentAccess, maxDocumentBytes) = ReadDocumentSettings(context.SettingsValues);
+        var documentSettings = ReadDocumentSettings(context.SettingsValues);
 
         // Whatever the restriction, the wiki decides which content is internal:
         var configuredWiki = outboundDataRestriction is OutboundDataRestriction.UNRESTRICTED ? await ConfluenceSearchTool.ReadConfiguredWikiAsync(toolSettingsService) : wiki;
 
         // The address requested counts, not one a redirect leads to, as with the free address choice:
-        var isGivenInChat = documentAccess is DocumentAccess.ONLY_LINKS_FROM_CHAT && context.ChatThread.IsWebAddressGivenToTheModel(url);
+        var isGivenInChat = documentSettings.Access is DocumentAccess.ONLY_LINKS_FROM_CHAT && context.ChatThread.IsWebAddressGivenToTheModel(url);
 
         logger.LogInformation(
             "Starting web page retrieval. ToolCallId={ToolCallId}, Url={Url}, TimeoutSeconds={TimeoutSeconds}, MaxContentCharacters={MaxContentCharacters}",
@@ -625,8 +642,8 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
                     // Always passed, even with documents switched off, so a refusal can say why:
                     Documents = new WebDocumentOptions
                     {
-                        IsAllowed = (finalUrl, reachedNonPublicAddress) => MayReadDocument(documentAccess, finalUrl, reachedNonPublicAddress, configuredWiki, context.ProviderConfidence, isGivenInChat),
-                        MaxBytes = maxDocumentBytes,
+                        IsAllowed = (finalUrl, reachedNonPublicAddress) => MayReadDocument(documentSettings.Access, finalUrl, reachedNonPublicAddress, configuredWiki, context.ProviderConfidence, isGivenInChat),
+                        MaxBytes = documentSettings.MaxBytes,
                         MaxCharacters = maxContentCharacters,
                         ReportingScope = reportingScope,
                     },
@@ -635,7 +652,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         }
         catch (WebPageAccessBlockedException exception) when (exception.Reason is WebPageAccessBlockReason.DOCUMENT_NOT_ALLOWED)
         {
-            throw new ToolExecutionBlockedException(DescribeDocumentRefusal(documentAccess));
+            throw new ToolExecutionBlockedException(DescribeDocumentRefusal(documentSettings.Access));
         }
         catch (WebPageAccessBlockedException exception) when (exception.Reason is WebPageAccessBlockReason.PUBLIC_TARGET_NOT_ALLOWED)
         {

@@ -29,7 +29,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 /// rather than of every page. A hit which cannot be read costs that hit only, whatever went wrong:
 /// the model learns why and may still open it with Read Web Page.
 /// </remarks>
-public sealed class SearchHitReader(WebPageRetrievalService webPageRetrievalService, PromptInjectionGuardService promptInjectionGuardService, ToolSettingsService toolSettingsService, ILogger<SearchHitReader> logger)
+public sealed class SearchHitReader(WebPageRetrievalService webPageRetrievalService, PromptInjectionGuardService promptInjectionGuardService, ILogger<SearchHitReader> logger)
 {
     // The defaults and the budget limit of web search, so a search of the wiki brings about as much as one of the web:
     public const int DEFAULT_HITS_TO_READ = 5;
@@ -46,23 +46,23 @@ public sealed class SearchHitReader(WebPageRetrievalService webPageRetrievalServ
     /// Reads the given hits, each to its share of the character budget.
     /// </summary>
     /// <param name="hits">The hits to read, in the order of their relevance. All must lie within the searched site.</param>
+    /// <param name="documentSettings">From where documents are read and how large they may be, see ReadWebPageTool.ReadSearchHitSettingsAsync.</param>
     /// <param name="maxContentCharacters">The character budget of all hits together.</param>
     /// <param name="createOptions">Builds the options of the request for one hit, given the document options to pass on. They keep the request within the site.</param>
     /// <param name="maxDuration">How long reading all hits may take, or null for no limit beyond the timeout of each request.</param>
     /// <param name="reportingScope">The action of the search, or null to report what the filter removed right away.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>What came of each hit, in the order of the hits.</returns>
-    public async Task<IReadOnlyList<SearchHitContent>> ReadAsync(IReadOnlyList<Uri> hits, int maxContentCharacters, Func<Uri, WebDocumentOptions, WebPageRetrievalOptions> createOptions, TimeSpan? maxDuration = null, PromptInjectionReportingScope? reportingScope = null, CancellationToken token = default)
+    public async Task<IReadOnlyList<SearchHitContent>> ReadAsync(IReadOnlyList<Uri> hits, WebDocumentSettings documentSettings, int maxContentCharacters, Func<Uri, WebDocumentOptions, WebPageRetrievalOptions> createOptions, TimeSpan? maxDuration = null, PromptInjectionReportingScope? reportingScope = null, CancellationToken token = default)
     {
         if (hits.Count is 0 || maxContentCharacters <= 0)
             return [];
 
-        var (documentAccess, maxDocumentBytes) = await ReadWebPageTool.ReadDocumentSettingsAsync(toolSettingsService);
         var documents = new WebDocumentOptions
         {
             // A hit lies within the site, so it is internal; the request cannot leave the site:
-            IsAllowed = (_, _) => ReadWebPageTool.IsDocumentAllowed(documentAccess, isInternal: true),
-            MaxBytes = maxDocumentBytes,
+            IsAllowed = (_, _) => ReadWebPageTool.IsDocumentAllowed(documentSettings.Access, isInternal: true),
+            MaxBytes = documentSettings.MaxBytes,
 
             // The whole budget, since a document may get it all when the other hits fail:
             MaxCharacters = maxContentCharacters,

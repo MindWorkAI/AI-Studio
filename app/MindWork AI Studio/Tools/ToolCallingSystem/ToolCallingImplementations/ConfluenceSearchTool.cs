@@ -305,15 +305,15 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
         //
         // The best results are read right away, under the rules of the search itself, so the
         // model needs no call of Read Web Page per result. That reads what Read Web Page would,
-        // so nothing is read once the user or the organization switched that tool off. Without the
-        // registry, such as in a test, nothing is read either, as with the documents of Web Search:
+        // so nothing is read once the user or the organization switched that tool off, see
+        // ReadWebPageTool.ReadSearchHitSettingsAsync:
         //
-        var mayReadHits = Program.SERVICE_PROVIDER?.GetService<ToolRegistry>()?.IsToolActive(ToolSelectionRules.READ_WEB_PAGE_TOOL_ID) is true;
-        var hitsToRead = mayReadHits ? Math.Min(ToolSettingsValueParser.ReadOptionalNonNegativeInt(context.SettingsValues, READ_TOP_HITS_SETTING) ?? SearchHitReader.DEFAULT_HITS_TO_READ, SearchHitReader.MAX_HITS_TO_READ) : 0;
+        var hitSettings = await ReadWebPageTool.ReadSearchHitSettingsAsync();
+        var hitsToRead = hitSettings is not null ? Math.Min(ToolSettingsValueParser.ReadOptionalNonNegativeInt(context.SettingsValues, READ_TOP_HITS_SETTING) ?? SearchHitReader.DEFAULT_HITS_TO_READ, SearchHitReader.MAX_HITS_TO_READ) : 0;
         var hitContentCharacters = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, MAX_TOTAL_CONTENT_CHARACTERS_SETTING) ?? SearchHitReader.DEFAULT_CONTENT_CHARACTERS, SearchHitReader.MAX_CONTENT_CHARACTERS);
         var allPagesTimeoutSeconds = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS_SETTING) ?? DEFAULT_ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS, MAX_ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS);
         List<Uri> hitUrls = hitsToRead is 0 ? [] : FindHitUrls(page.Body, baseUrl, page.FinalUrl).Take(hitsToRead).ToList();
-        var readContents = await searchHitReader.ReadAsync(hitUrls, hitContentCharacters, (_, documents) => new WebPageRetrievalOptions
+        IReadOnlyList<SearchHitContent> readContents = hitSettings is not { } documentSettings ? [] : await searchHitReader.ReadAsync(hitUrls, documentSettings, hitContentCharacters, (_, documents) => new WebPageRetrievalOptions
         {
             TimeoutSeconds = timeoutSeconds,
             ProviderConfidence = context.ProviderConfidence,

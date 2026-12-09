@@ -691,7 +691,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
     /// read_web_page.maxDocumentMegabytes, so that one setting decides for every tool from where
     /// the AI reads documents. Reading a hit reads what Read Web Page would, so no document is read
     /// while that tool is switched off, by the user or by the organization, as for the hits of
-    /// Search Confluence. A hit lies on a public address, since this tool reads no other, so it is
+    /// Search Confluence, see ReadWebPageTool.ReadSearchHitSettingsAsync. A hit lies on a public address, since this tool reads no other, so it is
     /// never internal: only UNRESTRICTED lets its document through, and
     /// ONLY_LINKS_FROM_CHAT when the address of the hit was given in the chat already.
     /// </remarks>
@@ -699,36 +699,29 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
     /// <param name="maxContentCharacters">The character budget of all hits, which a document may take as a whole when the other hits fail.</param>
     /// <param name="reportingScope">The action of the search.</param>
     /// <returns>The decision per hit, or null when no document is read at all.</returns>
-    private static async Task<Func<Uri, WebDocumentOptions?>?> CreateDocumentOptionsAsync(ToolExecutionContext context, int maxContentCharacters, PromptInjectionReportingScope reportingScope)
-    {
-        var toolRegistry = Program.SERVICE_PROVIDER?.GetService<ToolRegistry>();
-        var toolSettingsService = Program.SERVICE_PROVIDER?.GetService<ToolSettingsService>();
-        if (toolRegistry is null || toolSettingsService is null || !toolRegistry.IsToolActive(ToolSelectionRules.READ_WEB_PAGE_TOOL_ID))
-            return null;
-
-        var (documentAccess, maxDocumentBytes) = await ReadWebPageTool.ReadDocumentSettingsAsync(toolSettingsService);
-        return CreateDocumentOptions(documentAccess, maxDocumentBytes, maxContentCharacters, context.ChatThread.IsWebAddressGivenToTheModel, reportingScope);
-    }
+    private static async Task<Func<Uri, WebDocumentOptions?>?> CreateDocumentOptionsAsync(ToolExecutionContext context, int maxContentCharacters, PromptInjectionReportingScope reportingScope) =>
+        await ReadWebPageTool.ReadSearchHitSettingsAsync() is { } documentSettings
+            ? CreateDocumentOptions(documentSettings, maxContentCharacters, context.ChatThread.IsWebAddressGivenToTheModel, reportingScope)
+            : null;
 
     /// <summary>
     /// Decides for each hit whether a document there is read, given the settings, see CreateDocumentOptionsAsync.
     /// </summary>
-    /// <param name="documentAccess">From where documents are read.</param>
-    /// <param name="maxDocumentBytes">The largest document which is downloaded.</param>
+    /// <param name="documentSettings">From where documents are read and how large they may be.</param>
     /// <param name="maxContentCharacters">The character budget of all hits.</param>
     /// <param name="isGivenInChat">Whether an address was given in the chat, see ChatThread.IsWebAddressGivenToTheModel.</param>
     /// <param name="reportingScope">The action of the search.</param>
     /// <returns>The decision per hit, or null when no document is read at all.</returns>
-    internal static Func<Uri, WebDocumentOptions?>? CreateDocumentOptions(DocumentAccess documentAccess, long maxDocumentBytes, int maxContentCharacters, Func<Uri, bool> isGivenInChat, PromptInjectionReportingScope? reportingScope)
+    internal static Func<Uri, WebDocumentOptions?>? CreateDocumentOptions(WebDocumentSettings documentSettings, int maxContentCharacters, Func<Uri, bool> isGivenInChat, PromptInjectionReportingScope? reportingScope)
     {
-        if (documentAccess is not (DocumentAccess.UNRESTRICTED or DocumentAccess.ONLY_LINKS_FROM_CHAT))
+        if (documentSettings.Access is not (DocumentAccess.UNRESTRICTED or DocumentAccess.ONLY_LINKS_FROM_CHAT))
             return null;
 
-        return hit => ReadWebPageTool.IsDocumentAllowed(documentAccess, isInternal: false, isGivenInChat: isGivenInChat(hit))
+        return hit => ReadWebPageTool.IsDocumentAllowed(documentSettings.Access, isInternal: false, isGivenInChat: isGivenInChat(hit))
             ? new WebDocumentOptions
             {
                 IsAllowed = (_, _) => true,
-                MaxBytes = maxDocumentBytes,
+                MaxBytes = documentSettings.MaxBytes,
                 MaxCharacters = maxContentCharacters,
                 ReportingScope = reportingScope,
             }

@@ -20,7 +20,7 @@ public sealed class WebSearchDocumentTests
     private static readonly Uri FOUND = new("https://example.org/found.pdf");
 
     private static Func<Uri, WebDocumentOptions?>? Create(DocumentAccess documentAccess) =>
-        WebSearchTool.CreateDocumentOptions(documentAccess, 1024, 100_000, hit => hit == GIVEN, reportingScope: null);
+        WebSearchTool.CreateDocumentOptions(new WebDocumentSettings(documentAccess, 1024), 100_000, hit => hit == GIVEN, reportingScope: null);
 
     [TestCase(DocumentAccess.OFF)]
     [TestCase(DocumentAccess.ONLY_CONFIGURED_SERVICES)]
