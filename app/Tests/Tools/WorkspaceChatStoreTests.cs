@@ -89,6 +89,29 @@ public sealed class WorkspaceChatStoreTests
         }
     }
 
+    [Test]
+    public async Task AStagedTranscriptKeepsItsStoredTextWhenItMovesIntoTheChat()
+    {
+        var workspace = await WorkspaceBehaviour.TryCreateWorkspaceAsync("Projects");
+        Assert.That(workspace.Success, Is.True, "The workspace could not be created.");
+
+        // A transcript which was sent before the chat was stored, so its text lies in the provenance store:
+        var chat = new ChatThread { WorkspaceId = workspace.Workspace.WorkspaceId, ChatId = Guid.NewGuid(), Name = "Meeting notes" };
+        var staged = await ManagedTranscriptAttachment.CreateStagedAsync(Path.Combine(this.testDirectory, "meeting.mp4"), "Hello and welcome.");
+        var provenanceId = Guid.NewGuid();
+        chat.Draft.AddAttachments([staged with { ProvenanceId = provenanceId, Version = FileVersion.Of(staged.FilePath) }]);
+
+        Assert.That(await WorkspaceBehaviour.StoreChatAsync(chat), Is.True, "The chat could not be stored.");
+
+        var transcript = chat.Draft.ManagedAttachments.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(transcript.IsStaged, Is.False, "The chat owns the transcript now.");
+            Assert.That(transcript.ProvenanceId, Is.EqualTo(provenanceId), "The file holds the same text, so the chat sends what it stored instead of reading the file again.");
+            Assert.That(transcript.Version, Is.Null, "The moved file has a state of its own, which must not count as a change of the text.");
+        }
+    }
+
     /// <summary>
     /// Storing writes each file of the chat next to it first and replaces it then, so that a crash while storing
     /// leaves the chat as it was stored before. The files keep the encoding they always had.

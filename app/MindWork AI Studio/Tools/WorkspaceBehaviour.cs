@@ -1329,7 +1329,8 @@ public static partial class WorkspaceBehaviour
         if (sourceDirectory is not null && Directory.Exists(sourceDirectory) && !Directory.EnumerateFileSystemEntries(sourceDirectory).Any())
             Directory.Delete(sourceDirectory);
 
-        return staged.KeptAt(targetPath) with { ProvenanceId = null };
+        // The file holds the same text as before, so it keeps the entry of the text it was sent with:
+        return staged.KeptAt(targetPath);
     }
 
     /// <summary>Raises the persisted counter to the highest transcript suffix found chat-wide.</summary>
