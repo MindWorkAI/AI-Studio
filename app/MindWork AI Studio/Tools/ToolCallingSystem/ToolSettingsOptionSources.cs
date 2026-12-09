@@ -77,7 +77,12 @@ public static class ToolSettingsOptionSources
     /// </remarks>
     public const string OUTBOUND_DATA_RESTRICTION = "outbound_data_restriction";
 
-    public static bool IsKnown(string optionSource) => optionSource is COMMON_LANGUAGES or SAFE_SEARCH or WEB_SEARCH_BACKENDS or WEB_SEARCH_BACKEND_STRATEGY or FREE_ADDRESS_CHOICE or OUTBOUND_DATA_RESTRICTION;
+    /// <summary>
+    /// From where Read Web Page reads documents such as PDFs.
+    /// </summary>
+    public const string DOCUMENT_ACCESS = "document_access";
+
+    public static bool IsKnown(string optionSource) => optionSource is COMMON_LANGUAGES or SAFE_SEARCH or WEB_SEARCH_BACKENDS or WEB_SEARCH_BACKEND_STRATEGY or FREE_ADDRESS_CHOICE or OUTBOUND_DATA_RESTRICTION or DOCUMENT_ACCESS;
 
     /// <summary>
     /// Resolves one option source to its current values and names.
@@ -115,6 +120,15 @@ public static class ToolSettingsOptionSources
         ],
 
         OUTBOUND_DATA_RESTRICTION => Enum.GetValues<OutboundDataRestriction>().Select(restriction => new ToolSettingsOption(restriction.ToString(), restriction.Name)).ToList(),
+
+        // The names of the outbound data restriction, whose levels these follow, see DocumentAccess:
+        DOCUMENT_ACCESS =>
+        [
+            new(nameof(DocumentAccess.OFF), TB("Off: only web pages and text formats")),
+            new(nameof(DocumentAccess.ONLY_CONFIGURED_SERVICES), OutboundDataRestriction.ONLY_CONFIGURED_SERVICES.Name),
+            new(nameof(DocumentAccess.ONLY_LINKS_FROM_CHAT), OutboundDataRestriction.ONLY_LINKS_FROM_CHAT.Name),
+            new(nameof(DocumentAccess.UNRESTRICTED), OutboundDataRestriction.UNRESTRICTED.Name),
+        ],
 
         _ => [],
     };

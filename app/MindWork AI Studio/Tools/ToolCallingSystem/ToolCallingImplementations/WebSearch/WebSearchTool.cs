@@ -556,13 +556,17 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
                 searchTimeoutSeconds),
             context.SettingsValues,
             token);
+
+        // Documents are filtered while the runtime reads them and once more below; the user hears of both together:
+        await using var reportingScope = promptInjectionGuardService.BeginAction();
         var retrievalResult = await this.pageRetrievalService.RetrieveAsync(
             searchResponse.Candidates,
             pageTimeoutSeconds,
             allPagesRetrievalTimeoutSeconds,
             maxTotalContentCharacters,
             minContentCharactersPerResult,
-            token);
+            token,
+            await CreateDocumentOptionsAsync(context, maxTotalContentCharacters, reportingScope));
 
         //
         // Everything a result carries is untrusted material from the public web, so all of it is
@@ -578,7 +582,8 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
                 .Select(result => (
                     Content: BuildModelContent(result),
                     Source: PromptInjectionSource.WebContent(result.CitationUrl.ToString())))
-                .ToList());
+                .ToList(),
+            reportingScope);
 
         var resultArray = new JsonArray();
         var sources = new List<Source>();
@@ -676,6 +681,51 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
             Sources = sources,
             Passages = passages,
         };
+    }
+
+    /// <summary>
+    /// Decides for each hit whether a document there is read, such as a PDF.
+    /// </summary>
+    /// <remarks>
+    /// Documents follow the settings of Read Web Page, read_web_page.documentAccess and
+    /// read_web_page.maxDocumentMegabytes, so that one setting decides for every tool from where
+    /// the AI reads documents. Reading a hit reads what Read Web Page would, so no document is read
+    /// while that tool is switched off, by the user or by the organization, as for the hits of
+    /// Search Confluence, see ReadWebPageTool.ReadSearchHitSettingsAsync. A hit lies on a public address, since this tool reads no other, so it is
+    /// never internal: only UNRESTRICTED lets its document through, and
+    /// ONLY_LINKS_FROM_CHAT when the address of the hit was given in the chat already.
+    /// </remarks>
+    /// <param name="context">The context of the call, for the chat.</param>
+    /// <param name="maxContentCharacters">The character budget of all hits, which a document may take as a whole when the other hits fail.</param>
+    /// <param name="reportingScope">The action of the search.</param>
+    /// <returns>The decision per hit, or null when no document is read at all.</returns>
+    private static async Task<Func<Uri, WebDocumentOptions?>?> CreateDocumentOptionsAsync(ToolExecutionContext context, int maxContentCharacters, PromptInjectionReportingScope reportingScope) =>
+        await ReadWebPageTool.ReadSearchHitSettingsAsync() is { } documentSettings
+            ? CreateDocumentOptions(documentSettings, maxContentCharacters, context.ChatThread.IsWebAddressGivenToTheModel, reportingScope)
+            : null;
+
+    /// <summary>
+    /// Decides for each hit whether a document there is read, given the settings, see CreateDocumentOptionsAsync.
+    /// </summary>
+    /// <param name="documentSettings">From where documents are read and how large they may be.</param>
+    /// <param name="maxContentCharacters">The character budget of all hits.</param>
+    /// <param name="isGivenInChat">Whether an address was given in the chat, see ChatThread.IsWebAddressGivenToTheModel.</param>
+    /// <param name="reportingScope">The action of the search.</param>
+    /// <returns>The decision per hit, or null when no document is read at all.</returns>
+    internal static Func<Uri, WebDocumentOptions?>? CreateDocumentOptions(WebDocumentSettings documentSettings, int maxContentCharacters, Func<Uri, bool> isGivenInChat, PromptInjectionReportingScope? reportingScope)
+    {
+        if (documentSettings.Access is not (DocumentAccess.UNRESTRICTED or DocumentAccess.ONLY_LINKS_FROM_CHAT))
+            return null;
+
+        return hit => ReadWebPageTool.IsDocumentAllowed(documentSettings.Access, isInternal: false, isGivenInChat: isGivenInChat(hit))
+            ? new WebDocumentOptions
+            {
+                IsAllowed = (_, _) => true,
+                MaxBytes = documentSettings.MaxBytes,
+                MaxCharacters = maxContentCharacters,
+                ReportingScope = reportingScope,
+            }
+            : null;
     }
 
     /// <summary>
@@ -792,6 +842,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
         WebSearchPageRetrievalOutcome.PAGE_TIMED_OUT => "Loading the page timed out.",
         WebSearchPageRetrievalOutcome.RETRIEVAL_TIMED_OUT => "The time budget for loading all result pages ran out before this one was loaded.",
         WebSearchPageRetrievalOutcome.NO_READABLE_CONTENT => "The page was loaded but held no readable static content, which is what a page assembled in the browser looks like from here.",
+        WebSearchPageRetrievalOutcome.UNREADABLE_DOCUMENT => "The result is a document whose text could not be read, such as a scanned or protected PDF, a format AI Studio does not read, or one above the size limit.",
         _ => "The page could not be loaded.",
     };
 

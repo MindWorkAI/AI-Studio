@@ -18,13 +18,21 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
     /// </remarks>
     private const int MAX_SNIPPET_CHARACTERS = 1000;
 
+    /// <param name="candidates">The hits of the search.</param>
+    /// <param name="pageTimeoutSeconds">The timeout of each page, and of reading the text of a document once more.</param>
+    /// <param name="allPagesRetrievalTimeoutSeconds">The timeout of all pages together.</param>
+    /// <param name="maxTotalContentCharacters">The character budget of all pages together.</param>
+    /// <param name="minContentCharactersPerResult">The characters reserved for each page.</param>
+    /// <param name="createDocumentOptions">Decides for the address of a hit whether a document there is read, and how, or null when documents are refused everywhere, as before Web Search could read them.</param>
+    /// <param name="token">The cancellation token.</param>
     public async Task<WebSearchPageRetrievalResult> RetrieveAsync(
         IReadOnlyList<SearchCandidate> candidates,
         int pageTimeoutSeconds,
         int allPagesRetrievalTimeoutSeconds,
         int maxTotalContentCharacters,
         int minContentCharactersPerResult,
-        CancellationToken token)
+        CancellationToken token,
+        Func<Uri, WebDocumentOptions?>? createDocumentOptions = null)
     {
         var counters = new RetrievalCounters();
         using var retrievalTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -38,7 +46,7 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
         //
         var retrievalTasks = new List<Task<WebSearchPageResult>>(candidates.Count);
         foreach (var candidate in candidates)
-            retrievalTasks.Add(this.RetrieveCandidateAsync(candidate, pageTimeoutSeconds, retrievalSemaphore, retrievalTimeoutCts, counters, token));
+            retrievalTasks.Add(this.RetrieveCandidateAsync(candidate, pageTimeoutSeconds, createDocumentOptions?.Invoke(candidate.RetrievalUrl), retrievalSemaphore, retrievalTimeoutCts, counters, token));
 
         var retrievedPages = await Task.WhenAll(retrievalTasks);
         token.ThrowIfCancellationRequested();
@@ -71,6 +79,7 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
     private async Task<WebSearchPageResult> RetrieveCandidateAsync(
         SearchCandidate candidate,
         int pageTimeoutSeconds,
+        WebDocumentOptions? documents,
         SemaphoreSlim retrievalSemaphore,
         CancellationTokenSource retrievalTimeoutCts,
         RetrievalCounters counters,
@@ -88,6 +97,7 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
                 {
                     TimeoutSeconds = pageTimeoutSeconds,
                     PublicTargetsOnly = true,
+                    Documents = documents,
                 },
                 retrievalTimeoutCts.Token);
             if (string.IsNullOrWhiteSpace(retrievedPage.ExtractedPage.Markdown))
@@ -112,6 +122,18 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
         {
             Interlocked.Increment(ref counters.PageTimedOut);
             return new(candidate, null, WebSearchPageRetrievalOutcome.PAGE_TIMED_OUT);
+        }
+        catch (WebDocumentUnreadableException exception)
+        {
+            //
+            // Before the general case below: a scanned PDF or a document above the size limit is
+            // what reading documents of the web brings along, not something going wrong. It holds
+            // no readable content, like a page assembled in the browser, and is logged without the
+            // stack trace an error gets:
+            //
+            Interlocked.Increment(ref counters.EmptyContent);
+            LOGGER.LogInformation("Could not read the document of a search result. Reason={Reason}", exception.Message);
+            return new(candidate, null, WebSearchPageRetrievalOutcome.UNREADABLE_DOCUMENT);
         }
         catch (WebPageHttpErrorException exception)
         {
@@ -206,7 +228,7 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
     /// per-result minimum for it would let a page nobody could read shorten one somebody can.
     /// The snippets are capped on their own instead.
     /// </remarks>
-    private static void ApplyContentBudget(List<WebSearchPageResult> results, int maxTotalContentCharacters, int minContentCharactersPerResult)
+    internal static void ApplyContentBudget(List<WebSearchPageResult> results, int maxTotalContentCharacters, int minContentCharactersPerResult)
     {
         var pageResults = results.Where(result => result.HasPageContent).ToList();
         var remainingBudget = maxTotalContentCharacters;
@@ -224,6 +246,9 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
             else
             {
                 result.ReturnedMarkdown = originalMarkdown;
+
+                // A document was cut while its text was read, at the whole budget, or lost parts the runtime could not read, so it may fit here and still be incomplete:
+                result.ContentTruncated = result.RetrievedPage.IsCutAtCharacterLimit || result.RetrievedPage.HasUnreadableParts;
             }
 
             remainingBudget -= result.ReturnedMarkdown.Length;

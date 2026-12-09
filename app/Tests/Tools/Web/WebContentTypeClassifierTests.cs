@@ -56,4 +56,47 @@ public sealed class WebContentTypeClassifierTests
     {
         Assert.That(WebContentTypeClassifier.Classify(mediaType), Is.Null, "Binary content decoded as text is noise to a model, and it has to be refused before its body is downloaded. The +xml suffix counts for application types only, which keeps an SVG image out.");
     }
+
+    [TestCase("application/pdf", "https://intranet.example.org/download?id=7")]
+    [TestCase("application/octet-stream", "https://intranet.example.org/download?id=7")]
+    [TestCase("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "https://intranet.example.org/travel")]
+    [TestCase("application/zip", "https://intranet.example.org/files/travel.docx")]
+    [TestCase("application/x-msdownload", "https://intranet.example.org/files/travel.pdf")]
+    [TestCase("", "https://intranet.example.org/files/travel%20guideline.pdf")]
+    [TestCase("", "https://intranet.example.org/files/budget.xlsb")]
+    public void ResponsesWhichMayHoldADocumentGoToTheRuntime(string mediaType, string finalUrl)
+    {
+        Assert.That(WebContentTypeClassifier.IsDocumentCandidate(mediaType, new Uri(finalUrl)), Is.True, "The runtime decides by the content; a server often declares a document as octet-stream or as the archive it is inside.");
+    }
+
+    [TestCase("text/html", "https://intranet.example.org/files/travel.pdf")]
+    [TestCase("image/png", "https://intranet.example.org/files/travel.pdf")]
+    [TestCase("video/mp4", "https://intranet.example.org/files/talk")]
+    [TestCase("application/zip", "https://intranet.example.org/files/archive.zip")]
+    [TestCase("application/x-msdownload", "https://intranet.example.org/files/setup.exe")]
+    [TestCase("", "https://intranet.example.org/travel")]
+    public void ResponsesWhichHoldNoDocumentAreNotDownloadedAsOne(string mediaType, string finalUrl)
+    {
+        Assert.That(WebContentTypeClassifier.IsDocumentCandidate(mediaType, new Uri(finalUrl)), Is.False, "A page stays a page, and an image, an archive, or a program would cost up to the size limit of documents before the runtime refused it.");
+    }
+
+    [TestCase("/files/travel.pdf", true)]
+    [TestCase("/files/TRAVEL.PDF", true)]
+    [TestCase("/files/travel.docx", true)]
+    [TestCase("/files/travel.odt", true)]
+    [TestCase("/files/slides.pptx", true)]
+    [TestCase("/files/slides.odp", true)]
+    [TestCase("/files/budget.xlsx", true)]
+    [TestCase("/files/budget.xlsb", true)]
+    [TestCase("/files/budget.ods", true)]
+    [TestCase("/files/travel%20guideline.pdf", true)]
+    [TestCase("/files/travel.doc", false)]
+    [TestCase("/files/slides.ppt", false)]
+    [TestCase("/files/photo.png", false)]
+    [TestCase("/files/setup.exe", false)]
+    [TestCase("/files/travel", false)]
+    public void TheFileNameNamesADocumentWhichTheRuntimeReads(string path, bool expected)
+    {
+        Assert.That(WebContentTypeClassifier.NamesDocument(path), Is.EqualTo(expected), "The extensions are those of the attachments of the chat; the legacy binary Word and PowerPoint formats have no reader.");
+    }
 }

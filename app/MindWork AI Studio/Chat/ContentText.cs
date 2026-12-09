@@ -579,7 +579,7 @@ public sealed class ContentText : IContent
             else
                 LOGGER.LogInformation("The model '{ModelId}' from '{ProviderInstanceName}' sent no answer within {RequestSeconds:F1} s.", chatModel.Id, provider.InstanceName, requestDuration.TotalSeconds);
 
-            this.Text = this.Text.RemoveThinkTags().Trim();
+            this.Text = this.Text.RemoveTextNotMeantForUser().Trim();
             this.EndToolRun();
 
             // Before whoever is told next stores the chat, so that it refers to what the AI received instead of holding it:

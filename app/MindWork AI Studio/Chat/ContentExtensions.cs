@@ -1,3 +1,5 @@
+using AIStudio.Tools.ToolCallingSystem;
+
 namespace AIStudio.Chat;
 
 public static class ContentExtensions
@@ -67,7 +69,8 @@ public static class ContentExtensions
                 return false;
             }
 
-            markdown = AppendSources(text.Text.Trim(), text.Sources.ToExportMarkdown(keepPageAnchors));
+            // An answer stored before AI Studio removed them may still hold a note which the model wrote itself, see StringExtensions.RemoveTextNotMeantForUser:
+            markdown = AppendSources(ToolCallHistoryNote.RemoveNotesWrittenByModel(text.Text).Trim(), text.Sources.ToExportMarkdown(keepPageAnchors));
             return true;
         }
 

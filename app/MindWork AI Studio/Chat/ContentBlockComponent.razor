@@ -242,13 +242,13 @@
                         else if (this.Content.IsStreaming)
                         {
                             @*
-                                Nothing written yet, e.g., while a tool call waits for confirmation: an
-                                empty paragraph would only leave a gap above it.
+                                Nothing written yet, e.g., while a tool call waits for confirmation, or only a
+                                note which the model wrote itself: an empty paragraph would only leave a gap above it.
                             *@
-                            @if (!string.IsNullOrWhiteSpace(textContent.Text))
+                            @if (textContent.Text.RemoveTextNotMeantForUser() is var visibleText && !string.IsNullOrWhiteSpace(visibleText))
                             {
                                 <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
-                                    @textContent.Text.RemoveThinkTags()
+                                    @visibleText
                                 </MudText>
                             }
                         }

@@ -1451,8 +1451,9 @@ CONFIG["SETTINGS"] = {}
 --   minContentCharactersPerResult    Per-result content allocation.
 --
 -- Field names of the Read Web Page tool:
---   timeoutSeconds        Page-loading timeout in seconds.
---   maxContentCharacters  Content-character limit.
+--   timeoutSeconds        Page-loading timeout in seconds. Reading the text of a document has the
+--                         same timeout once more.
+--   maxContentCharacters  Content-character limit, at most 100000. Default: 80000.
 --   freeAddressChoice     Whether the AI may read web addresses it chose itself. Allowed values are:
 --                           OFF -> the AI reads only addresses which appear in the chat, such as in
 --                                  a message, an attached document, or a data source, or which a
@@ -1488,6 +1489,38 @@ CONFIG["SETTINGS"] = {}
 --                           UNRESTRICTED             -> no restriction beyond the ones of each tool.
 --                         Lock it to ONLY_CONFIGURED_SERVICES when the AI must not even choose which
 --                         of the given links to follow.
+--   documentAccess        From where the AI reads documents such as PDF, Word, PowerPoint, Excel,
+--                         or OpenDocument files. AI Studio recognizes the format by the content,
+--                         filters the text for prompt injections, and cuts it at
+--                         maxContentCharacters. Documents from a private or VPN address or from the
+--                         Confluence wiki require a provider with HIGH confidence and raise the
+--                         chat to HIGH. The values besides OFF carry the names of
+--                         internalPageOutboundDataRestriction, whose configured services are the
+--                         same: the Confluence wiki and the allowed private hosts. Allowed values are:
+--                           OFF                      -> no documents, only web pages and text formats.
+--                           ONLY_CONFIGURED_SERVICES -> only documents of the services configured in
+--                                                       AI Studio. This is the default.
+--                           ONLY_LINKS_FROM_CHAT     -> documents of the configured services, and
+--                                                       documents whose address stands in the chat,
+--                                                       written by the user or returned by a tool,
+--                                                       exactly as it stands there. These are the
+--                                                       same addresses ONLY_LINKS_FROM_CHAT of
+--                                                       internalPageOutboundDataRestriction lets a
+--                                                       chat read as pages. While freeAddressChoice
+--                                                       is OFF, the tool reads such addresses only,
+--                                                       so this level then reads the same documents
+--                                                       as UNRESTRICTED.
+--                           UNRESTRICTED             -> documents from every address the tool may read.
+--                         The results which web_search and search_confluence read follow this
+--                         setting and maxDocumentMegabytes as well, while read_web_page is switched
+--                         on. A result of web_search lies on a public address, so web_search reads
+--                         its document with UNRESTRICTED, and with ONLY_LINKS_FROM_CHAT when its
+--                         address stood in the chat already.
+--                         Requires AI Studio v26.12.1 or newer; older versions ignore it.
+--   maxDocumentMegabytes  The largest document the AI may download, in megabytes, as an integer
+--                         string, at most 200. Default: 50. The document lands in a temporary file
+--                         while its text is read and is deleted right after. Requires AI Studio
+--                         v26.12.1 or newer; older versions ignore it.
 --
 -- Field names of the Search Confluence tool, which supports Confluence Data Center. Confluence
 -- Cloud is not supported yet.
@@ -1497,7 +1530,25 @@ CONFIG["SETTINGS"] = {}
 --                    read_web_page and uses the current user's operating-system sign-in when the
 --                    wiki has a private or VPN address. Redirects outside this URL are refused. A
 --                    provider must have HIGH confidence to receive search results.
---   timeoutSeconds   Search request timeout in seconds, at most 120. Default: 30.
+--   timeoutSeconds   Search request timeout in seconds, at most 120. Default: 30. Each result
+--                    read right away gets the same timeout.
+--   readTopHits      How many of the best results the search reads right away, wiki pages and
+--                    attachments alike, as an integer string from 0 to 10. Default: 5, as many as
+--                    web_search reads. 0 switches this off, and so does switching read_web_page
+--                    off, since these are the pages it would read. Only results within the wiki
+--                    are read, and documents follow read_web_page.documentAccess and
+--                    read_web_page.maxDocumentMegabytes. Requires AI Studio v26.12.1 or newer;
+--                    older versions ignore it.
+--   maxTotalContentCharacters
+--                    Total character budget shared by the results read right away, at most 200000.
+--                    Default: 100000, the same name and values as for web_search. A result which
+--                    fails or is short leaves the rest to the others. Requires AI Studio v26.12.1
+--                    or newer; older versions ignore it.
+--   allPagesRetrievalTimeoutSeconds
+--                    Overall timeout in seconds for reading the results right away, at most 120.
+--                    Default: 60, the same name and values as for web_search. A result which is
+--                    not read by then counts as failed. Requires AI Studio v26.12.1 or newer;
+--                    older versions ignore it.
 -- Selecting search_confluence also selects read_web_page, which opens the pages found. If your
 -- wiki has a private or VPN address, add its host to read_web_page.allowedPrivateHosts as well.
 -- Where a chat may send data after a search is set by read_web_page.internalPageOutboundDataRestriction.
@@ -1510,6 +1561,7 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.freeAddressChoice"] = "OFF",
 --     ["read_web_page.allowedPrivateHosts"] = "example.org, *.example.org",
 --     ["read_web_page.internalPageOutboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
+--     ["read_web_page.documentAccess"] = "ONLY_CONFIGURED_SERVICES",
 --     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/"
 -- }
 --
@@ -1518,6 +1570,7 @@ CONFIG["SETTINGS"] = {}
 --     ["web_search.defaultSafeSearch"] = "MODERATE",
 --     ["web_search.tavily.searchDepth"] = "basic",
 --     ["read_web_page.timeoutSeconds"] = "30",
+--     ["read_web_page.maxDocumentMegabytes"] = "50",
 --     ["search_confluence.timeoutSeconds"] = "30"
 -- }
 
