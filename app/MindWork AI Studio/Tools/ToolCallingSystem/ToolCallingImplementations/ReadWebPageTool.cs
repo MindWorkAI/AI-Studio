@@ -376,7 +376,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
             return false;
 
         if (isInternal && providerConfidence < ConfidenceLevel.HIGH)
-            throw new WebPageAccessBlockedException("Internal documents require a High-confidence provider.", WebPageAccessBlockReason.INSUFFICIENT_PROVIDER_CONFIDENCE);
+            throw new WebPageAccessBlockedException("Internal documents require a High-confidence provider.", WebPageAccessBlockReason.INTERNAL_DOCUMENT_NEEDS_HIGH_CONFIDENCE);
 
         return true;
     }
@@ -422,6 +422,11 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         DocumentAccess.ONLY_LINKS_FROM_CHAT => TB("This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and from addresses which stand word for word in the chat. This address is none of them. If the document is needed, the user can write its address into the chat."),
         _ => TB("This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and this address is none of them."),
     };
+
+    /// <summary>
+    /// Why an internal document was refused for the provider of the chat, as the model and the user learn it.
+    /// </summary>
+    internal static string DescribeInternalDocumentRefusal() => TB("The document was not loaded because documents from the wiki and the allowed private hosts configured in AI Studio require a High-confidence provider.");
 
     /// <summary>
     /// Whether reading an internal page would take away a web search which the request offers.
@@ -653,6 +658,10 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         catch (WebPageAccessBlockedException exception) when (exception.Reason is WebPageAccessBlockReason.DOCUMENT_NOT_ALLOWED)
         {
             throw new ToolExecutionBlockedException(DescribeDocumentRefusal(documentSettings.Access));
+        }
+        catch (WebPageAccessBlockedException exception) when (exception.Reason is WebPageAccessBlockReason.INTERNAL_DOCUMENT_NEEDS_HIGH_CONFIDENCE)
+        {
+            throw await this.RefuseInternalDocumentAsync(context.ProviderConfidence);
         }
         catch (WebPageAccessBlockedException exception) when (exception.Reason is WebPageAccessBlockReason.PUBLIC_TARGET_NOT_ALLOWED)
         {
@@ -961,6 +970,26 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         foreach (var value in values)
             array.Add(value);
         target[propertyName] = array;
+    }
+
+    /// <summary>
+    /// Tells the user that an internal document needs a High-confidence provider, and makes up the refusal for the model.
+    /// </summary>
+    /// <remarks>
+    /// A private address is refused before its request, and the user hears of it, see
+    /// ReportPrivateHostProviderBlockAsync. A wiki on a public address is internal all the same, but
+    /// whether it returns a document shows only once its response arrives. Without this notice, the
+    /// user would learn why only from the details of the tool call.
+    /// </remarks>
+    /// <param name="providerConfidence">The confidence of the provider the document would have reached.</param>
+    /// <returns>The refusal, which the caller throws.</returns>
+    internal async Task<ToolExecutionBlockedException> RefuseInternalDocumentAsync(ConfidenceLevel providerConfidence)
+    {
+        logger.LogWarning("Refused an internal document because provider confidence '{ProviderConfidence}' is below HIGH.", providerConfidence);
+
+        var refusal = DescribeInternalDocumentRefusal();
+        await MessageBus.INSTANCE.SendError(new DataErrorMessage(AppIcons.PROVIDER_CONFIDENCE, refusal));
+        return new ToolExecutionBlockedException(refusal);
     }
 
     private async Task ReportPrivateHostProviderBlockAsync(Uri url, ConfidenceLevel providerConfidence)

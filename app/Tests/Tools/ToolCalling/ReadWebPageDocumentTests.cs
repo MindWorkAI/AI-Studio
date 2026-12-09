@@ -1,5 +1,6 @@
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 using AIStudio.Tools.Web;
@@ -52,7 +53,7 @@ public sealed class ReadWebPageDocumentTests
     {
         var url = new Uri("https://wiki.example.org/confluence/download/attachments/42/guideline.pdf");
         var exception = Assert.Throws<WebPageAccessBlockedException>(() => ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.MEDIUM, isGivenInChat: true));
-        Assert.That(exception!.Reason, Is.EqualTo(WebPageAccessBlockReason.INSUFFICIENT_PROVIDER_CONFIDENCE));
+        Assert.That(exception!.Reason, Is.EqualTo(WebPageAccessBlockReason.INTERNAL_DOCUMENT_NEEDS_HIGH_CONFIDENCE));
     }
 
     [Test]
@@ -137,10 +138,34 @@ public sealed class ReadWebPageDocumentTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(exception!.Reason, Is.EqualTo(WebPageAccessBlockReason.INSUFFICIENT_PROVIDER_CONFIDENCE), "The wiki is internal even on a public address.");
-            Assert.That(exceptionForAllAddresses!.Reason, Is.EqualTo(WebPageAccessBlockReason.INSUFFICIENT_PROVIDER_CONFIDENCE), "Allowing every address does not lift the confidence check.");
+            Assert.That(exception!.Reason, Is.EqualTo(WebPageAccessBlockReason.INTERNAL_DOCUMENT_NEEDS_HIGH_CONFIDENCE), "The wiki is internal even on a public address.");
+            Assert.That(exceptionForAllAddresses!.Reason, Is.EqualTo(WebPageAccessBlockReason.INTERNAL_DOCUMENT_NEEDS_HIGH_CONFIDENCE), "Allowing every address does not lift the confidence check.");
             Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_CONFIGURED_SERVICES, url, false, WIKI, ConfidenceLevel.HIGH), Is.True);
         });
+    }
+
+    [Test]
+    public async Task TheUserLearnsWhyAnInternalDocumentWasRefusedForTheProvider()
+    {
+        var tool = new ReadWebPageTool(null!, null!, null!, NullLogger<ReadWebPageTool>.Instance);
+        var collector = new ErrorCollector(ReadWebPageTool.DescribeInternalDocumentRefusal());
+        MessageBus.INSTANCE.RegisterComponent(collector);
+        MessageBus.INSTANCE.ApplyFilters(collector, [], [Event.SHOW_ERROR]);
+
+        try
+        {
+            var refusal = await tool.RefuseInternalDocumentAsync(ConfidenceLevel.MEDIUM);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(collector.Count, Is.EqualTo(1), "A wiki on a public address is refused only once its response arrives; without the notice, the user learned why only from the details of the tool call.");
+                Assert.That(refusal.Message, Is.EqualTo(ReadWebPageTool.DescribeInternalDocumentRefusal()), "The model learns the same as the user.");
+            }
+        }
+        finally
+        {
+            MessageBus.INSTANCE.Unregister(collector);
+        }
     }
 
     [Test]
