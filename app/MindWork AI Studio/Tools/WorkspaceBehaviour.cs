@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -1312,6 +1313,7 @@ public static partial class WorkspaceBehaviour
     private static void FinalizeStagedAttachments(ChatThread chat, string chatDirectory)
     {
         ReconcileTranscriptCounter(chat, ManagedTranscriptAttachment.GetTranscriptDirectory(chatDirectory));
+        ReconcileWebDocumentCounter(chat, ManagedWebDocumentAttachment.GetWebDocumentDirectory(chatDirectory));
         chat.ReplaceAttachments(attachment => attachment is ManagedAttachment { IsStaged: true } staged && File.Exists(staged.FilePath)
             ? FinalizeStagedAttachment(chat, staged, chatDirectory)
             : attachment);
@@ -1356,6 +1358,7 @@ public static partial class WorkspaceBehaviour
     private static string NextManagedPath(ChatThread chat, ManagedAttachment attachment, string directory) => attachment switch
     {
         ManagedTranscriptAttachment transcript => NextTranscriptPath(chat, directory, transcript.OriginalFileName),
+        ManagedWebDocumentAttachment webDocument => NextWebDocumentPath(chat, directory, webDocument.Title, Path.GetExtension(webDocument.FilePath)),
         _ => throw new NotSupportedException($"AI Studio cannot name the file of a managed attachment of the kind '{attachment.GetType().Name}'."),
     };
 
@@ -1370,6 +1373,43 @@ public static partial class WorkspaceBehaviour
             targetPath = Path.Combine(transcriptDirectory, $"{stem}-transcript-{chat.LastMediaTranscriptNumber:D4}.md");
         } while (File.Exists(targetPath));
         
+        return targetPath;
+    }
+
+    /// <summary>Raises the persisted counter to the highest number of a document the AI loaded from the web, found chat-wide.</summary>
+    private static void ReconcileWebDocumentCounter(ChatThread chat, string webDocumentDirectory)
+    {
+        if (!Directory.Exists(webDocumentDirectory))
+            return;
+
+        ulong highest = 0;
+        foreach (var path in Directory.EnumerateFiles(webDocumentDirectory, "*-*", SearchOption.TopDirectoryOnly))
+        {
+            var name = Path.GetFileNameWithoutExtension(path);
+            var marker = name.LastIndexOf('-');
+
+            if (marker >= 0 && ulong.TryParse(name[(marker + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+                highest = Math.Max(highest, number);
+        }
+
+        chat.LastWebDocumentNumber = Math.Max(chat.LastWebDocumentNumber, highest);
+    }
+
+    /// <summary>Allocates the next globally monotonic path for a document the AI loaded from the web, in one chat.</summary>
+    /// <param name="chat">The chat, which counts the documents.</param>
+    /// <param name="webDocumentDirectory">The directory of the documents in the chat.</param>
+    /// <param name="title">The title of the document, which names the file.</param>
+    /// <param name="extension">The extension of the file, with its dot, which tells the type of the document.</param>
+    private static string NextWebDocumentPath(ChatThread chat, string webDocumentDirectory, string title, string extension)
+    {
+        var stem = ManagedWebDocumentAttachment.NormalizeTitleStem(title);
+        string targetPath;
+        do
+        {
+            chat.LastWebDocumentNumber++;
+            targetPath = Path.Combine(webDocumentDirectory, $"{stem}-{chat.LastWebDocumentNumber:D4}{extension}");
+        } while (File.Exists(targetPath));
+
         return targetPath;
     }
 

@@ -49,6 +49,19 @@ public sealed class ContentBlockApartFromChatTests
     }
 
     [Test]
+    public void ADocumentTheAILoadedFromTheWebStaysWithItsChat()
+    {
+        var minutes = new FileAttachment(FileAttachmentType.DOCUMENT, "minutes.txt", "/tmp/minutes.txt", 24);
+        var webDocument = new ManagedWebDocumentAttachment("paper-0001.pdf", "/data/tempChats/paper-0001.pdf", 2_048, "https://example.org/paper.pdf", "paper", false) { ProvenanceId = Guid.NewGuid() };
+        var block = new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "Summarize the paper.", FileAttachments = [minutes, webDocument] } };
+
+        var clone = block.CloneApartFromChat();
+
+        // It came in under the restrictions of its chat, which a chat template does not carry into the chats made from it:
+        Assert.That(clone.Content!.FileAttachments, Is.EqualTo(new[] { minutes }));
+    }
+
+    [Test]
     public void ABlockApartFromItsChatCanBeHidden()
     {
         var visible = new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "Hello" } };

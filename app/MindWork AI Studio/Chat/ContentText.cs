@@ -998,7 +998,16 @@ public sealed class ContentText : IContent
 
                     documentBlocks.AppendLineLF();
                     documentBlocks.AppendLineLF("---------------------------------------");
-                    documentBlocks.AppendLineLF($"File path: {document.FilePath}");
+                    if (document is ManagedWebDocumentAttachment webDocument)
+                    {
+                        // Its path holds nothing of use for the AI, only the user name of the system:
+                        documentBlocks.AppendLineLF($"File name: {webDocument.FileName}");
+                        documentBlocks.AppendLineLF($"Loaded by the AI from: {webDocument.SourceAddress}");
+                    }
+                    else
+                        documentBlocks.AppendLineLF($"File path: {document.FilePath}");
+
+
                     documentBlocks.AppendLineLF("File content:");
                     documentBlocks.AppendLineLF("````");
                     documentBlocks.AppendLineLF(content);

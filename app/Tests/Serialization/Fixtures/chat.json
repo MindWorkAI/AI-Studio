@@ -2,6 +2,7 @@
   "chat_id": "00000000-0000-4000-8000-000000000001",
   "workspace_id": "00000000-0000-4000-8000-000000000002",
   "last_media_transcript_number": 9000000000,
+  "last_web_document_number": 9000000001,
   "draft": {
     "text": "text sample 3",
     "file_attachments": [
@@ -54,6 +55,25 @@
         "version": {
           "last_write_utc": "2026-10-29T11:21:00Z",
           "length": 4000000022
+        }
+      },
+      {
+        "$type": "managed_web_document",
+        "source_address": "https://samples.example/SourceAddress-23.pdf",
+        "title": "Title sample 24",
+        "is_staged": true,
+        "type": "DOCUMENT",
+        "file_name": "FileName sample 25",
+        "file_path": "/samples/FilePath-26.pdf",
+        "file_size_bytes": 4000000027,
+        "is_forbidden": false,
+        "is_valid": true,
+        "is_image": false,
+        "file_path_as_url": "/local/file?path=%2Fsamples%2FFilePath-26.pdf",
+        "provenance_id": "00000000-0000-4000-8000-000000000028",
+        "version": {
+          "last_write_utc": "2026-10-29T11:28:00Z",
+          "length": 4000000029
         }
       },
       {

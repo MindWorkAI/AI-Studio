@@ -1331,6 +1331,9 @@ public static class AppIcons
     /// <summary>Marks a website, such as the homepage of MindWork AI.</summary>
     public const string WEBSITE = LucideIcons.GLOBE;
 
+    /// <summary>Marks a document the AI loaded from the web and attached to a question of the chat.</summary>
+    public const string WEB_DOCUMENT = LucideIcons.GLOBE;
+
     /// <summary>Marks the research of the BeyondFacts Lab on the web and the report it writes from it.</summary>
     public const string WEB_RESEARCH = LucideIcons.SCROLL_TEXT;
 

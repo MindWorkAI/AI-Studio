@@ -59,31 +59,10 @@ public sealed record ManagedTranscriptAttachment(string FileName, string FilePat
         return FromPath(targetPath, originalFileName, isStaged: false);
     }
 
-    /// <summary>Normalizes an original stem using Unicode scalar values and cross-platform rules.</summary>
+    /// <summary>Normalizes the stem of an original media file name for the name of its transcript.</summary>
     /// <param name="originalFileName">Original media file name.</param>
     /// <returns>A non-empty stem containing at most 80 Unicode text characters.</returns>
-    internal static string NormalizeOriginalStem(string originalFileName)
-    {
-        var stem = Path.GetFileNameWithoutExtension(originalFileName).Normalize(NormalizationForm.FormC);
-        var normalized = new StringBuilder();
-        
-        var textCharacters = 0;
-        foreach (var rune in stem.EnumerateRunes())
-        {
-            if (textCharacters == 80)
-                break;
-            
-            var replacement = Rune.IsControl(rune) || rune.Value is '/' or '\\' or '<' or '>' or ':' or '"' or '|' or '?' or '*'
-                ? new Rune('-')
-                : rune;
-            
-            normalized.Append(replacement);
-            textCharacters++;
-        }
-
-        var result = normalized.ToString().Trim(' ', '.', '-');
-        return string.IsNullOrWhiteSpace(result) ? "media" : result;
-    }
+    internal static string NormalizeOriginalStem(string originalFileName) => NormalizeStem(Path.GetFileNameWithoutExtension(originalFileName), "media");
 
     /// <summary>Creates an attachment record from a file already written to disk.</summary>
     private static ManagedTranscriptAttachment FromPath(string path, string originalFileName, bool isStaged) => new(

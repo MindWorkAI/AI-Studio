@@ -124,6 +124,22 @@ public partial class ReviewAttachmentsDialog : MSGComponentBase
         .ToHashSet();
 
     /// <summary>
+    /// Says where an attachment came from, for its tooltip.
+    /// </summary>
+    /// <param name="attachment">The attachment.</param>
+    /// <returns>The address of a document the AI loaded from the web, or that the user attached the file.</returns>
+    private string Origin(FileAttachment attachment) => attachment is ManagedWebDocumentAttachment webDocument
+        ? string.Format(T("Loaded by the AI from {0}."), webDocument.SourceAddress)
+        : TA("Your attached file.");
+
+    /// <summary>
+    /// The icon of an attachment, which tells a document the AI loaded from the web from a file of the user.
+    /// </summary>
+    /// <param name="attachment">The attachment.</param>
+    /// <returns>The icon.</returns>
+    private static string IconOf(FileAttachment attachment) => attachment is ManagedWebDocumentAttachment ? AppIcons.WEB_DOCUMENT : AppIcons.ATTACH_FILE;
+
+    /// <summary>
     /// Tells apart the versions of a file which the list holds more than once, by the time their file was saved.
     /// </summary>
     /// <param name="attachment">The attachment.</param>

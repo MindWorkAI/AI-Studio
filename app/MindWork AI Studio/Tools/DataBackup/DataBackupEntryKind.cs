@@ -11,12 +11,12 @@ public enum DataBackupEntryKind
     SETTINGS,
 
     /// <summary>
-    /// The chats of the workspaces, with their transcripts.
+    /// The chats of the workspaces, with their managed attachments, such as transcripts.
     /// </summary>
     WORKSPACES,
 
     /// <summary>
-    /// The temporary chats, with their transcripts.
+    /// The temporary chats, with their managed attachments, such as transcripts.
     /// </summary>
     TEMPORARY_CHATS,
 

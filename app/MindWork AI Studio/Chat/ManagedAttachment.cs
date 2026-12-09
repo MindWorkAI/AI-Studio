@@ -1,3 +1,5 @@
+using System.Text;
+
 using AIStudio.Settings;
 
 namespace AIStudio.Chat;
@@ -118,6 +120,32 @@ public abstract record ManagedAttachment(string FileName, string FilePath, long 
 
     /// <summary>Whether a folder name is the ID of the given chat.</summary>
     private static bool IsChat(string folderName, Guid? chatId) => chatId is { } expected && Guid.TryParse(folderName, out var folderChatId) && folderChatId == expected;
+
+    /// <summary>Normalizes a stem for the name of a file using Unicode scalar values and cross-platform rules.</summary>
+    /// <param name="stem">The stem, such as the name of a media file without its extension, or the title of a document.</param>
+    /// <param name="fallback">The stem when nothing of the given one remains.</param>
+    /// <returns>A non-empty stem containing at most 80 Unicode text characters.</returns>
+    internal static string NormalizeStem(string stem, string fallback)
+    {
+        var normalized = new StringBuilder();
+        
+        var textCharacters = 0;
+        foreach (var rune in stem.Normalize(NormalizationForm.FormC).EnumerateRunes())
+        {
+            if (textCharacters == 80)
+                break;
+            
+            var replacement = Rune.IsControl(rune) || rune.Value is '/' or '\\' or '<' or '>' or ':' or '"' or '|' or '?' or '*'
+                ? new Rune('-')
+                : rune;
+            
+            normalized.Append(replacement);
+            textCharacters++;
+        }
+
+        var result = normalized.ToString().Trim(' ', '.', '-');
+        return string.IsNullOrWhiteSpace(result) ? fallback : result;
+    }
 
     /// <summary>Rejects paths traversing any symbolic-link or junction directory below the data root.</summary>
     private static bool HasLinkedDirectory(DirectoryInfo? directory, string fullDataRoot)

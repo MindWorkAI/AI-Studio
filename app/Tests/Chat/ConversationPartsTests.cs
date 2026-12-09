@@ -229,6 +229,20 @@ public sealed class ConversationPartsTests
     }
 
     [Test]
+    public void ADocumentWithAStoredTextCountsAfterItsFileIsGone()
+    {
+        //
+        // Its stored text goes out whether its file is still there or not, which is how the documents the AI
+        // loaded from the web keep counting once their file is removed:
+        //
+        var webDocument = new ManagedWebDocumentAttachment("paper-0001.pdf", Path.Combine(this.directory, "paper-0001.pdf"), 2_048, "https://example.org/paper.pdf", "paper", false) { ProvenanceId = Guid.NewGuid() };
+
+        var parts = ConversationParts.Of(null, string.Empty, "Here", [webDocument], imagesAreSent: true, toolDefinitions: null);
+
+        Assert.That(parts.DraftDocuments, Is.EqualTo(new[] { webDocument }));
+    }
+
+    [Test]
     public void ImagesAreCountedSeparatelyFromDocuments()
     {
         var document = this.WriteFile("notes.txt", "content");

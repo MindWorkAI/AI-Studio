@@ -36,6 +36,11 @@ public sealed record ChatThread
     public ulong LastMediaTranscriptNumber { get; set; }
 
     /// <summary>
+    /// The monotonically increasing number used for the filenames of the documents the AI loaded from the web.
+    /// </summary>
+    public ulong LastWebDocumentNumber { get; set; }
+
+    /// <summary>
     /// The message the user is writing in this chat and has not sent yet.
     /// </summary>
     /// <remarks>
