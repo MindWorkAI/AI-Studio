@@ -161,7 +161,7 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
     {
         BASE_URL_SETTING => TB("Confluence Base URL"),
         TIMEOUT_SECONDS_SETTING => TB("Timeout Seconds"),
-        READ_TOP_HITS_SETTING => TB("Results Read Along"),
+        READ_TOP_HITS_SETTING => TB("Results Read Right Away"),
         MAX_TOTAL_CONTENT_CHARACTERS_SETTING => TB("Maximum Total Content Characters"),
         ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS_SETTING => TB("All Pages Retrieval Timeout Seconds"),
         _ => TB(fieldDefinition.Title),
@@ -172,8 +172,8 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
         BASE_URL_SETTING => TA("The HTTPS address of your Confluence Data Center wiki, including its path if present, such as https://wiki.example.org/confluence/. Confluence Cloud is not supported yet. When your wiki has a private or VPN address, also add its host to the allowed private hosts of Read Web Page, which opens the pages found. Where a chat may send data after a search is decided by the setting 'Where a chat may send data after reading internal pages' of Read Web Page, which applies to wiki pages as well."),
         TIMEOUT_SECONDS_SETTING => TB("(Optional) Search request timeout in seconds."),
         READ_TOP_HITS_SETTING => string.Format(TB("(Optional) How many of the best results the search reads right away, wiki pages and attachments alike, at most {0}. The AI then needs no further step per result, and an answer which needs several searches does not run out of tool calls. 0 switches this off."), SearchHitReader.MAX_HITS_TO_READ),
-        MAX_TOTAL_CONTENT_CHARACTERS_SETTING => string.Format(TB("(Optional) Total character budget shared by all results read along, at most {0}. A result which fails or is short leaves the rest to the others."), SearchHitReader.MAX_CONTENT_CHARACTERS),
-        ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS_SETTING => string.Format(TB("(Optional) Overall timeout for reading all results read along in seconds, at most {0}. A result which is not read by then counts as failed."), MAX_ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS),
+        MAX_TOTAL_CONTENT_CHARACTERS_SETTING => string.Format(TB("(Optional) Total character budget shared by all results read right away, at most {0}. A result which fails or is short leaves the rest to the others."), SearchHitReader.MAX_CONTENT_CHARACTERS),
+        ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS_SETTING => string.Format(TB("(Optional) Overall timeout in seconds for reading the results right away, at most {0}. A result which is not read by then counts as failed."), MAX_ALL_PAGES_RETRIEVAL_TIMEOUT_SECONDS),
         _ => TB(fieldDefinition.Description),
     };
 
@@ -294,7 +294,7 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
         if (markdown.Length > MAX_CONTENT_CHARACTERS)
             markdown = MarkdownTruncator.Truncate(markdown, MAX_CONTENT_CHARACTERS);
 
-        // The search page and the results read along are one search, which the user hears of once:
+        // The search page and the results read right away are one search, which the user hears of once:
         await using var reportingScope = promptInjectionGuardService.BeginAction();
         var modelContent = await WebPageContentSanitizer.SanitizeAsync(
             promptInjectionGuardService,
@@ -340,7 +340,7 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
         }
 
         //
-        // The search page is what AI Studio actually read, and so are the results read along.
+        // The search page is what AI Studio actually read, and so are the results read right away.
         // Other pages found on it become sources once read_web_page loads them. What the model
         // read of each source can be read under it:
         //
