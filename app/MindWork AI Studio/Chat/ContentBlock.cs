@@ -45,7 +45,11 @@ public class ContentBlock
     /// <remarks>
     /// Without anything which refers to the provenance store: its entries belong to the chat and are
     /// deleted with it. The passages of an answer stay behind, and every chat which receives an
-    /// attached document reads it anew from its file, cf. FileAttachment.ProvenanceId.
+    /// attached document reads it anew from its file, cf. FileAttachment.ProvenanceId.<br/><br/>
+    ///
+    /// A managed attachment, such as a transcript, becomes an ordinary attachment of its file: the file
+    /// belongs to the chat, which deletes it whenever it deletes the attachment, or the chat. Should the
+    /// file be gone later on, the clone shows that like for any other file.
     /// </remarks>
     public ContentBlock CloneApartFromChat(bool changeHideState = false, bool hideFromUser = true)
     {
@@ -54,8 +58,15 @@ public class ContentBlock
             text.SourcePassages = [];
 
         if (clone.Content is not null)
-            clone.Content.FileAttachments = clone.Content.FileAttachments.Select(attachment => attachment.WithoutStoredText()).ToList();
+            clone.Content.FileAttachments = clone.Content.FileAttachments.Select(ApartFromChat).ToList();
 
         return clone;
     }
+
+    /// <summary>
+    /// The attachment for a place apart from its chat, see CloneApartFromChat.
+    /// </summary>
+    private static FileAttachment ApartFromChat(FileAttachment attachment) => attachment is ManagedAttachment managed
+        ? new FileAttachment(managed.Type, managed.FileName, managed.FilePath, managed.FileSizeBytes)
+        : attachment.WithoutStoredText();
 }

@@ -289,7 +289,7 @@ public partial class AttachDocuments : MSGComponentBase
         this.DocumentPaths = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.DocumentPaths, this.AttachDroppedPathsAsync, () => this.IsUnavailable, this.KeepPreviewedText);
         var removedAttachments = previousAttachments.Except(this.DocumentPaths).ToList();
         foreach (var removedAttachment in removedAttachments)
-            ManagedAttachment.TryDeleteOwnedFile(removedAttachment);
+            ManagedAttachment.TryDeleteOwnedFile(removedAttachment, this.OwnerChat?.ChatId);
 
         this.RemoveFromOwnerDraft(removedAttachments);
 
@@ -309,7 +309,7 @@ public partial class AttachDocuments : MSGComponentBase
 
         var removedAttachments = this.DocumentPaths.ToList();
         foreach (var attachment in removedAttachments)
-            ManagedAttachment.TryDeleteOwnedFile(attachment);
+            ManagedAttachment.TryDeleteOwnedFile(attachment, this.OwnerChat?.ChatId);
 
         this.DocumentPaths.Clear();
         this.RemoveFromOwnerDraft(removedAttachments);
@@ -323,7 +323,7 @@ public partial class AttachDocuments : MSGComponentBase
             return;
 
         this.DocumentPaths.Remove(fileAttachment);
-        ManagedAttachment.TryDeleteOwnedFile(fileAttachment);
+        ManagedAttachment.TryDeleteOwnedFile(fileAttachment, this.OwnerChat?.ChatId);
         this.RemoveFromOwnerDraft([fileAttachment]);
 
         await this.DocumentPathsChanged.InvokeAsync(this.DocumentPaths);

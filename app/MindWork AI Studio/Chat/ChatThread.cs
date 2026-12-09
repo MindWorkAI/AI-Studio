@@ -638,13 +638,13 @@ public sealed record ChatThread
                 var previousBlock = sortedBlocks[index - 1];
                 if (previousBlock.Role is ChatRole.USER && previousBlock.HideFromUser)
                 {
-                    DeleteManagedAttachments(previousBlock);
+                    this.DeleteManagedAttachments(previousBlock);
                     this.Blocks.Remove(previousBlock);
                 }
             }
         }
 
-        DeleteManagedAttachments(block);
+        this.DeleteManagedAttachments(block);
 
         // Remove the block from the chat thread:
         this.Blocks.Remove(block);
@@ -746,7 +746,7 @@ public sealed record ChatThread
 
         foreach (var block in sortedBlocks.Skip(blockIndex + 1))
         {
-            DeleteManagedAttachments(block);
+            this.DeleteManagedAttachments(block);
             this.Blocks.Remove(block);
         }
 
@@ -917,16 +917,16 @@ public sealed record ChatThread
     {
         var keptPaths = this.ManagedAttachments().Select(managed => managed.FilePath).ToHashSet(PathTools.COMPARER);
         foreach (var managed in formerAttachments.Where(managed => !keptPaths.Contains(managed.FilePath)))
-            ManagedAttachment.TryDeleteOwnedFile(managed);
+            ManagedAttachment.TryDeleteOwnedFile(managed, this.ChatId);
     }
 
-    private static void DeleteManagedAttachments(ContentBlock block)
+    private void DeleteManagedAttachments(ContentBlock block)
     {
         if (block.Content is not ContentText textContent)
             return;
             
         foreach (var attachment in textContent.FileAttachments)
-            ManagedAttachment.TryDeleteOwnedFile(attachment);
+            ManagedAttachment.TryDeleteOwnedFile(attachment, this.ChatId);
     }
 
     /// <summary>

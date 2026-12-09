@@ -18,6 +18,7 @@ public sealed class ChatThreadTranscriptCleanupTests
     private string? previousDataDirectory;
     private string testDirectory = string.Empty;
     private string transcriptDirectory = string.Empty;
+    private Guid chatId;
 
     [SetUp]
     public void PrepareDataDirectory()
@@ -28,7 +29,8 @@ public sealed class ChatThreadTranscriptCleanupTests
         Directory.CreateDirectory(this.testDirectory);
         SettingsManager.DataDirectory = this.testDirectory;
 
-        var chatDirectory = Path.Combine(this.testDirectory, "workspaces", Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        this.chatId = Guid.NewGuid();
+        var chatDirectory = Path.Combine(this.testDirectory, "workspaces", Guid.NewGuid().ToString(), this.chatId.ToString());
         this.transcriptDirectory = ManagedTranscriptAttachment.GetTranscriptDirectory(chatDirectory);
     }
 
@@ -53,7 +55,7 @@ public sealed class ChatThreadTranscriptCleanupTests
         var summarized = this.WriteTranscript("summarized.md");
         var kept = this.WriteTranscript("kept.md");
         var drafted = this.WriteTranscript("drafted.md");
-        var chat = new ChatThread { Blocks = [Block(ChatRole.USER, summarized, 1), Block(ChatRole.USER, kept, 2)] };
+        var chat = new ChatThread { ChatId = this.chatId, Blocks = [Block(ChatRole.USER, summarized, 1), Block(ChatRole.USER, kept, 2)] };
         chat.Draft.AddAttachments([drafted]);
 
         var formerTranscripts = chat.ManagedAttachments();
@@ -73,11 +75,24 @@ public sealed class ChatThreadTranscriptCleanupTests
     public void NothingIsDeletedWhileEveryTranscriptIsStillReferenced()
     {
         var transcript = this.WriteTranscript("transcript.md");
-        var chat = new ChatThread { Blocks = [Block(ChatRole.USER, transcript, 1)] };
+        var chat = new ChatThread { ChatId = this.chatId, Blocks = [Block(ChatRole.USER, transcript, 1)] };
 
         chat.DeleteManagedAttachmentsNoLongerReferenced(chat.ManagedAttachments());
 
         Assert.That(File.Exists(transcript.FilePath), Is.True);
+    }
+
+    [Test]
+    public void TheTranscriptOfAnotherChatStaysWhenItsMessageIsRemoved()
+    {
+        // A chat made from a chat template starts with the example conversation, which may name the transcript of the chat the template came from:
+        var transcript = this.WriteTranscript("template.md");
+        var block = Block(ChatRole.USER, transcript, 1);
+        var chatFromTemplate = new ChatThread { ChatId = Guid.NewGuid(), Blocks = [block] };
+
+        chatFromTemplate.Remove(block.Content!);
+
+        Assert.That(File.Exists(transcript.FilePath), Is.True, "The transcript belongs to the chat the template came from.");
     }
 
     private ManagedTranscriptAttachment WriteTranscript(string fileName)

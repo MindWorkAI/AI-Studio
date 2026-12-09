@@ -31,6 +31,24 @@ public sealed class ContentBlockApartFromChatTests
     }
 
     [Test]
+    public void ATranscriptApartFromItsChatBecomesAnOrdinaryAttachment()
+    {
+        var transcript = new ManagedTranscriptAttachment("meeting-transcript-0001.md", "/data/tempChats/meeting-transcript-0001.md", 512, "meeting.mp4", false) { ProvenanceId = Guid.NewGuid() };
+        var block = new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "Summarize the meeting.", FileAttachments = [transcript] } };
+
+        var attachment = block.CloneApartFromChat().Content!.FileAttachments.Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(attachment, Is.TypeOf<FileAttachment>(), "The file belongs to the chat, which deletes it with the attachment: a chat made from the template must not.");
+            Assert.That(attachment.FilePath, Is.EqualTo(transcript.FilePath), "The template still names the file, and shows it as missing once it is gone.");
+            Assert.That(attachment.Type, Is.EqualTo(FileAttachmentType.DOCUMENT));
+            Assert.That(attachment.ProvenanceId, Is.Null, "The file is read anew by every chat it reaches.");
+            Assert.That(block.Content!.FileAttachments.Single(), Is.SameAs(transcript), "The chat itself keeps its transcript.");
+        }
+    }
+
+    [Test]
     public void ABlockApartFromItsChatCanBeHidden()
     {
         var visible = new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "Hello" } };

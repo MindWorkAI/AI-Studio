@@ -155,7 +155,7 @@ public sealed class MediaTranscriptionService(
         }
 
         foreach (var attachment in discardedAttachments)
-            ManagedAttachment.TryDeleteOwnedFile(attachment);
+            ManagedAttachment.TryDeleteOwnedFile(attachment, owner.ChatId);
 
         this.NotifyStateChanged(owner);
     }

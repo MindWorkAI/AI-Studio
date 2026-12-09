@@ -67,11 +67,14 @@ public abstract record ManagedAttachment(string FileName, string FilePath, long 
     /// <summary>Deletes a file only when its canonical path has an exact managed structure.</summary>
     /// <remarks>
     /// The structures are the folder of the file below the temporary folder of AI Studio, and the folder of its kind
-    /// in the attachments folder of a chat.
+    /// in the attachments folder of the given chat. A file in the folder of another chat stays: a message which
+    /// came from elsewhere, such as the example conversation of a chat template, may still name the file of the
+    /// chat it came from, which deleting would take away from that chat.
     /// </remarks>
     /// <param name="attachment">Candidate managed attachment.</param>
+    /// <param name="owningChatId">The chat which owns the attachment, or null when no chat does: then only a staged file is deleted.</param>
     /// <returns>Whether an owned file was deleted.</returns>
-    public static bool TryDeleteOwnedFile(FileAttachment attachment)
+    public static bool TryDeleteOwnedFile(FileAttachment attachment, Guid? owningChatId)
     {
         if (attachment is not ManagedAttachment managed || !File.Exists(managed.FilePath))
             return false;
@@ -95,12 +98,12 @@ public abstract record ManagedAttachment(string FileName, string FilePath, long 
 
         var isTemporaryChatAttachment = segments is ["tempChats", _, ATTACHMENTS_FOLDER, _, _]
                                         && segments[3] == kindFolder
-                                        && Guid.TryParse(segments[1], out _);
+                                        && IsChat(segments[1], owningChatId);
 
         var isWorkspaceChatAttachment = segments is ["workspaces", _, _, ATTACHMENTS_FOLDER, _, _]
                                         && segments[4] == kindFolder
                                         && Guid.TryParse(segments[1], out _)
-                                        && Guid.TryParse(segments[2], out _);
+                                        && IsChat(segments[2], owningChatId);
 
         if (!isStaging && !isTemporaryChatAttachment && !isWorkspaceChatAttachment)
             return false;
@@ -112,6 +115,9 @@ public abstract record ManagedAttachment(string FileName, string FilePath, long 
 
         return true;
     }
+
+    /// <summary>Whether a folder name is the ID of the given chat.</summary>
+    private static bool IsChat(string folderName, Guid? chatId) => chatId is { } expected && Guid.TryParse(folderName, out var folderChatId) && folderChatId == expected;
 
     /// <summary>Rejects paths traversing any symbolic-link or junction directory below the data root.</summary>
     private static bool HasLinkedDirectory(DirectoryInfo? directory, string fullDataRoot)
