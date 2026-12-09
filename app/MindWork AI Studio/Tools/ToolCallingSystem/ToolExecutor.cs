@@ -145,6 +145,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
         IProvider provider,
         ChatThread chatThread,
         int order,
+        AIStudio.Settings.Provider? providerSettings = null,
         CancellationToken token = default)
     {
         var runnableTool = runnableTools.FirstOrDefault(x => x.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal));
@@ -214,6 +215,8 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
                 Definition = definition,
                 ChatThread = chatThread,
                 Provider = provider,
+                ProviderSettings = providerSettings ?? AIStudio.Settings.Provider.NONE,
+                OfferedToolDefinitions = runnableTools.Select(tool => tool.Definition).ToList(),
                 ToolCallId = toolCallId,
                 SettingsManager = settingsManager,
                 SettingsValues = settingsValues,

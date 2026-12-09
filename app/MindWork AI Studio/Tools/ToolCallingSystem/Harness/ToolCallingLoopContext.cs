@@ -30,6 +30,15 @@ public sealed class ToolCallingLoopContext
     public required IProvider Provider { get; init; }
 
     /// <summary>
+    /// The settings of the provider and model of the request, see IProvider.CreateSettingsProvider.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which has to know the model, such as the context window it measures its result against, see
+    /// ContextWindowRoom. Settings.Provider.NONE unless the caller says otherwise, so such a tool keeps to its limits.
+    /// </remarks>
+    public Settings.Provider ProviderSettings { get; init; } = Settings.Provider.NONE;
+
+    /// <summary>
     /// The assistant message being built, or null when there is none to update.
     /// </summary>
     /// <remarks>

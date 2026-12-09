@@ -231,6 +231,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolDefinitionSource, CodeToolDefinitionSource>();
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();
+        builder.Services.AddSingleton<ContextWindowRoom>();
         builder.Services.AddSingleton<IToolCallingLoop, ToolCallingLoop>();
         builder.Services.AddSingleton<ToolRunConsentService>();
         builder.Services.AddSingleton<ThreadSafeRandom>();

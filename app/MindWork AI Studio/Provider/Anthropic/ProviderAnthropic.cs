@@ -105,6 +105,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
                 RunnableTools = runnableTools,
                 ToolExecutor = toolExecutor,
                 Provider = this,
+                ProviderSettings = this.CreateSettingsProvider(chatModel),
                 CurrentAssistantContent = currentAssistantContent,
                 ProviderInstanceName = this.InstanceName,
                 ProviderType = this.Provider,

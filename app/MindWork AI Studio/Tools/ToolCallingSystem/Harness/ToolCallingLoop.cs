@@ -259,6 +259,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                         context.Provider,
                         context.ChatThread,
                         toolCallCount,
+                        context.ProviderSettings,
                         token);
 
                     // The answer keeps saying that the user allowed what the tool sent:
