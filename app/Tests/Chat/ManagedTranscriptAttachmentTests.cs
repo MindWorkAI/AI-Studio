@@ -59,7 +59,7 @@ public sealed class ManagedTranscriptAttachmentTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Path.GetDirectoryName(folder), Is.EqualTo(Path.Combine(this.testDirectory, "tmp")), "The transcript waits in the temporary folder of AI Studio.");
-            Assert.That(ManagedTranscriptAttachment.TryDeleteOwnedFile(transcript), Is.True);
+            Assert.That(ManagedAttachment.TryDeleteOwnedFile(transcript), Is.True);
             Assert.That(File.Exists(transcript.FilePath), Is.False);
             Assert.That(Directory.Exists(folder), Is.False);
         }
@@ -72,7 +72,7 @@ public sealed class ManagedTranscriptAttachmentTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ManagedTranscriptAttachment.TryDeleteOwnedFile(file), Is.False, "A staged transcript has a folder of its own.");
+            Assert.That(ManagedAttachment.TryDeleteOwnedFile(file), Is.False, "A staged transcript has a folder of its own.");
             Assert.That(File.Exists(file.FilePath), Is.True);
         }
     }
@@ -85,7 +85,7 @@ public sealed class ManagedTranscriptAttachmentTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ManagedTranscriptAttachment.TryDeleteOwnedFile(transcript), Is.True);
+            Assert.That(ManagedAttachment.TryDeleteOwnedFile(transcript), Is.True);
             Assert.That(File.Exists(transcript.FilePath), Is.False);
         }
     }
@@ -98,7 +98,7 @@ public sealed class ManagedTranscriptAttachmentTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ManagedTranscriptAttachment.TryDeleteOwnedFile(file), Is.False, "Only the transcript folder belongs to the transcripts.");
+            Assert.That(ManagedAttachment.TryDeleteOwnedFile(file), Is.False, "Only the transcript folder belongs to the transcripts.");
             Assert.That(File.Exists(file.FilePath), Is.True);
         }
     }
@@ -113,7 +113,7 @@ public sealed class ManagedTranscriptAttachmentTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(ManagedTranscriptAttachment.TryDeleteOwnedFile(file), Is.False, "The same folders elsewhere belong to somebody else.");
+                Assert.That(ManagedAttachment.TryDeleteOwnedFile(file), Is.False, "The same folders elsewhere belong to somebody else.");
                 Assert.That(File.Exists(file.FilePath), Is.True);
             }
         }

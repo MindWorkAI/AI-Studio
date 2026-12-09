@@ -654,11 +654,11 @@ public sealed record ChatThread
     /// Removes a user message whose text and attachments went back into the composer for editing.
     /// </summary>
     /// <remarks>
-    /// Unlike Remove, this keeps the files of the managed transcripts. The composer still carries
-    /// them, so deleting the files would leave the edited message pointing at nothing, and the user
-    /// would have to transcribe the media all over again.<br/><br/>
+    /// Unlike Remove, this keeps the files of the managed attachments, such as transcripts. The composer
+    /// still carries them, so deleting the files would leave the edited message pointing at nothing, and
+    /// the user would have to transcribe the media all over again.<br/><br/>
     ///
-    /// A transcript always belongs to exactly one owner: to a sent message, or to the draft in the
+    /// A managed attachment always belongs to exactly one owner: to a sent message, or to the draft in the
     /// composer, which this thread keeps in Draft. Sending hands the attachments of the draft to the
     /// new message; editing is the way back, so the message becomes the draft again. From then on, the
     /// rules of the draft apply: removing the attachment from the composer deletes its file, and
@@ -722,7 +722,7 @@ public sealed record ChatThread
     /// such as the prompts an assistant sends into a chat: the user can neither see nor remove them,
     /// so leaving them behind would continue the chat with messages nobody knows about. Hidden blocks
     /// before the content stay, e.g. the example conversation of a chat template. The managed
-    /// transcripts of the removed blocks are deleted with them.<br/><br/>
+    /// attachments of the removed blocks, such as transcripts, are deleted with them.<br/><br/>
     ///
     /// The augmented data and the AI-selected data sources are reset, too. Both describe the last
     /// retrieval, not a certain message, so after a rollback nobody knows whether they belong to a
@@ -883,41 +883,41 @@ public sealed record ChatThread
     }
 
     /// <summary>
-    /// The managed transcripts this chat refers to, in its messages and in its draft.
+    /// The managed attachments this chat refers to, such as transcripts, in its messages and in its draft.
     /// </summary>
     /// <remarks>
     /// Walks the chat through ReplaceAttachments, which knows every place a chat keeps attachments; nothing is replaced.
     /// </remarks>
-    /// <returns>The transcripts, in the order of the chat.</returns>
-    public List<ManagedTranscriptAttachment> ManagedTranscripts()
+    /// <returns>The attachments, in the order of the chat.</returns>
+    public List<ManagedAttachment> ManagedAttachments()
     {
-        var transcripts = new List<ManagedTranscriptAttachment>();
+        var managedAttachments = new List<ManagedAttachment>();
         this.ReplaceAttachments(attachment =>
         {
-            if (attachment is ManagedTranscriptAttachment transcript)
-                transcripts.Add(transcript);
+            if (attachment is ManagedAttachment managed)
+                managedAttachments.Add(managed);
 
             return attachment;
         });
 
-        return transcripts;
+        return managedAttachments;
     }
 
     /// <summary>
-    /// Deletes the files of those given transcripts which this chat no longer refers to.
+    /// Deletes the files of those given managed attachments which this chat no longer refers to.
     /// </summary>
     /// <remarks>
     /// For a chat whose messages were replaced at once, e.g., by their summary when compressing in place, see
-    /// ChatCompressionTarget.SAME_CHAT: nothing refers to the transcripts of the summarized messages anymore, so their
-    /// files would stay behind in the folder of the chat. Take the transcripts with ManagedTranscripts before the
+    /// ChatCompressionTarget.SAME_CHAT: nothing refers to the attachments of the summarized messages anymore, so their
+    /// files would stay behind in the folder of the chat. Take the attachments with ManagedAttachments before the
     /// messages change.
     /// </remarks>
-    /// <param name="formerTranscripts">The transcripts the chat referred to before its messages changed.</param>
-    public void DeleteTranscriptsNoLongerReferenced(IEnumerable<ManagedTranscriptAttachment> formerTranscripts)
+    /// <param name="formerAttachments">The managed attachments the chat referred to before its messages changed.</param>
+    public void DeleteManagedAttachmentsNoLongerReferenced(IEnumerable<ManagedAttachment> formerAttachments)
     {
-        var keptPaths = this.ManagedTranscripts().Select(transcript => transcript.FilePath).ToHashSet(PathTools.COMPARER);
-        foreach (var transcript in formerTranscripts.Where(transcript => !keptPaths.Contains(transcript.FilePath)))
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(transcript);
+        var keptPaths = this.ManagedAttachments().Select(managed => managed.FilePath).ToHashSet(PathTools.COMPARER);
+        foreach (var managed in formerAttachments.Where(managed => !keptPaths.Contains(managed.FilePath)))
+            ManagedAttachment.TryDeleteOwnedFile(managed);
     }
 
     private static void DeleteManagedAttachments(ContentBlock block)
@@ -926,7 +926,7 @@ public sealed record ChatThread
             return;
             
         foreach (var attachment in textContent.FileAttachments)
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(attachment);
+            ManagedAttachment.TryDeleteOwnedFile(attachment);
     }
 
     /// <summary>

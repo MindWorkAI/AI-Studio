@@ -9,10 +9,10 @@ namespace AIStudio.Chat;
 /// The draft is stored with its chat, so the message is still there when the user comes back to the
 /// chat.<br/><br/>
 ///
-/// A managed transcript always belongs to exactly one owner: to a sent message, or to the draft.
-/// Sending hands the attachments of the draft to the new message, and editing a message is the way
-/// back. While a transcript belongs to the draft, removing it from the composer deletes its file, and
-/// opening the chat again brings it back into the composer.<br/><br/>
+/// A managed attachment, such as a transcript, always belongs to exactly one owner: to a sent message,
+/// or to the draft. Sending hands the attachments of the draft to the new message, and editing a
+/// message is the way back. While a managed attachment belongs to the draft, removing it from the
+/// composer deletes its file, and opening the chat again brings it back into the composer.<br/><br/>
 ///
 /// The draft is a class rather than a record on purpose. A copy of its thread made with a with
 /// expression is still the same chat, e.g., after the user picked another profile, so both copies have
@@ -42,7 +42,7 @@ public sealed class ChatDraft
     /// </summary>
     /// <remarks>
     /// Declared with the base type, so every attachment is stored together with its kind, and a
-    /// transcript is still a transcript after the chat was loaded again.
+    /// managed attachment, such as a transcript, is still one after the chat was loaded again.
     /// </remarks>
     [JsonInclude]
     public IReadOnlyList<FileAttachment> FileAttachments { get; internal set; } = [];
@@ -67,10 +67,10 @@ public sealed class ChatDraft
     public bool IsEmpty => string.IsNullOrWhiteSpace(this.Text) && this.FileAttachments.Count == 0;
 
     /// <summary>
-    /// The transcripts among the attachments, whose files the chat manages itself.
+    /// The managed attachments among the attachments, such as transcripts, whose files the chat manages itself.
     /// </summary>
     [JsonIgnore]
-    public IReadOnlyList<ManagedTranscriptAttachment> MediaTranscripts => this.FileAttachments.OfType<ManagedTranscriptAttachment>().ToList();
+    public IReadOnlyList<ManagedAttachment> ManagedAttachments => this.FileAttachments.OfType<ManagedAttachment>().ToList();
 
     /// <summary>
     /// Replaces the text of the message.
@@ -86,16 +86,16 @@ public sealed class ChatDraft
     /// Takes over the attachments the composer shows.
     /// </summary>
     /// <remarks>
-    /// Transcripts are only ever added here, never removed. The media transcription service hands a
-    /// finished transcript to the draft before the composer shows it, so a draft which simply took over
+    /// Managed attachments are only ever added here, never removed. The media transcription service hands
+    /// a finished transcript to the draft before the composer shows it, so a draft which simply took over
     /// what the composer shows would lose such a transcript, and its file would stay behind without an
-    /// owner. A transcript leaves the draft when the user removes it, see RemoveAttachments.
+    /// owner. A managed attachment leaves the draft when the user removes it, see RemoveAttachments.
     /// </remarks>
     /// <param name="composerAttachments">The attachments the composer shows.</param>
     public void MirrorAttachments(IEnumerable<FileAttachment> composerAttachments)
     {
         lock (this.stateLock)
-            this.FileAttachments = Combine(composerAttachments, this.MediaTranscripts);
+            this.FileAttachments = Combine(composerAttachments, this.ManagedAttachments);
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public sealed class ChatDraft
     /// </summary>
     /// <remarks>
     /// Meant for files which changed their place, e.g., because the chat moved into another workspace
-    /// or was copied, together with its transcripts.
+    /// or was copied, together with its managed attachments.
     /// </remarks>
     /// <param name="replace">Gives the attachment to keep in place of the given one, or the given one itself when nothing changes.</param>
     public void ReplaceAttachments(Func<FileAttachment, FileAttachment> replace)
@@ -145,8 +145,9 @@ public sealed class ChatDraft
     /// Makes a sent message the draft again, which is what editing a message does.
     /// </summary>
     /// <remarks>
-    /// Text and attachments of the message replace what the draft held so far, except for its
-    /// transcripts: the draft is their only owner, so dropping them would leave their files behind.
+    /// Text and attachments of the message replace what the draft held so far, except for its managed
+    /// attachments, such as transcripts: the draft is their only owner, so dropping them would leave their
+    /// files behind.
     /// </remarks>
     /// <param name="message">The message to edit.</param>
     public void RestoreFromMessage(ContentText message)
@@ -154,7 +155,7 @@ public sealed class ChatDraft
         lock (this.stateLock)
         {
             this.Text = message.Text;
-            this.FileAttachments = Combine(message.FileAttachments, this.MediaTranscripts);
+            this.FileAttachments = Combine(message.FileAttachments, this.ManagedAttachments);
         }
     }
 

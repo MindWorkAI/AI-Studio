@@ -76,7 +76,7 @@ public sealed class WorkspaceChatStoreTests
         Assert.That(await WorkspaceBehaviour.StoreChatAsync(chat), Is.True, "The chat could not be stored.");
 
         var chatDirectory = WorkspaceBehaviour.GetChatDirectory(chat.WorkspaceId, chat.ChatId);
-        var transcript = chat.Draft.MediaTranscripts.Single();
+        var transcript = chat.Draft.ManagedAttachments.Single();
         var stored = JsonSerializer.Deserialize<ChatThread>(await File.ReadAllTextAsync(Path.Combine(chatDirectory, "thread.json")), WorkspaceBehaviour.JSON_OPTIONS)!;
 
         using (Assert.EnterMultipleScope())
@@ -85,7 +85,7 @@ public sealed class WorkspaceChatStoreTests
             Assert.That(File.Exists(transcript.FilePath), Is.True, "Otherwise the transcript drops out of the message which is still being written.");
             Assert.That(transcript.IsStaged, Is.False, "The chat owns the transcript now, so deleting the chat deletes its file as well.");
             Assert.That(File.Exists(staged.FilePath), Is.False, "The transcript moves, so there is only one file to own.");
-            Assert.That(stored.Draft.MediaTranscripts.Single().FilePath, Is.EqualTo(transcript.FilePath), "Opening the chat again brings the draft back from the stored chat, so that has to know the new path as well.");
+            Assert.That(stored.Draft.ManagedAttachments.Single().FilePath, Is.EqualTo(transcript.FilePath), "Opening the chat again brings the draft back from the stored chat, so that has to know the new path as well.");
         }
     }
 

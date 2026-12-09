@@ -155,7 +155,7 @@ public sealed class MediaTranscriptionService(
         }
 
         foreach (var attachment in discardedAttachments)
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(attachment);
+            ManagedAttachment.TryDeleteOwnedFile(attachment);
 
         this.NotifyStateChanged(owner);
     }

@@ -1,11 +1,9 @@
 using System.Text;
 
-using AIStudio.Settings;
-
 namespace AIStudio.Chat;
 
 /// <summary>
-/// Attachment whose Markdown file is owned and lifecycle-managed by the media feature.
+/// The transcript of a media file, made by the media feature and kept by its chat.
 /// </summary>
 /// <param name="FileName">Display file name.</param>
 /// <param name="FilePath">Absolute staged or chat-owned path.</param>
@@ -13,28 +11,28 @@ namespace AIStudio.Chat;
 /// <param name="OriginalFileName">Original media file name used in the title and stem.</param>
 /// <param name="IsStaged">Whether the file still lives in operation staging.</param>
 public sealed record ManagedTranscriptAttachment(string FileName, string FilePath, long FileSizeBytes, string OriginalFileName, bool IsStaged)
-    : FileAttachment(FileAttachmentType.DOCUMENT, FileName, FilePath, FileSizeBytes)
+    : ManagedAttachment(FileName, FilePath, FileSizeBytes)
 {
-    /// <summary>The folder within a chat directory which holds the attachments AI Studio made for the chat.</summary>
-    private const string ATTACHMENTS_FOLDER = "attachments";
-
     /// <summary>The folder within the attachments folder which holds the transcripts.</summary>
     private const string TRANSCRIPTS_FOLDER = "transcripts";
+
+    /// <inheritdoc />
+    protected override string KindFolder => TRANSCRIPTS_FOLDER;
 
     /// <summary>Gets the directory which holds the transcripts of a chat.</summary>
     /// <param name="chatDirectory">The directory of the chat.</param>
     /// <returns>The transcript directory, which may not exist yet.</returns>
-    public static string GetTranscriptDirectory(string chatDirectory) => Path.Combine(chatDirectory, ATTACHMENTS_FOLDER, TRANSCRIPTS_FOLDER);
+    public static string GetTranscriptDirectory(string chatDirectory) => GetDirectory(chatDirectory, TRANSCRIPTS_FOLDER);
 
     /// <summary>Refreshes the path-derived name and current file size.</summary>
-    public override FileAttachment Normalize()
+    public override ManagedAttachment Normalize()
     {
         var size = File.Exists(this.FilePath) ? new FileInfo(this.FilePath).Length : 0;
         return this with { FileName = Path.GetFileName(this.FilePath), FileSizeBytes = size };
     }
 
     /// <inheritdoc />
-    public override FileAttachment WithFilePath(string filePath) => new ManagedTranscriptAttachment(this.FileName, filePath, this.FileSizeBytes, this.OriginalFileName, this.IsStaged) { ProvenanceId = this.ProvenanceId, Version = this.Version };
+    public override ManagedAttachment WithFilePath(string filePath) => new ManagedTranscriptAttachment(this.FileName, filePath, this.FileSizeBytes, this.OriginalFileName, this.IsStaged) { ProvenanceId = this.ProvenanceId, Version = this.Version };
 
     /// <summary>Creates a transcript in an operation-specific folder of the temporary folder of AI Studio, see TemporaryFiles.</summary>
     /// <param name="originalPath">Original media path.</param>
@@ -59,62 +57,6 @@ public sealed record ManagedTranscriptAttachment(string FileName, string FilePat
         Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
         await AtomicFile.WriteTextAsync(targetPath, BuildMarkdown(originalFileName, transcript), new UTF8Encoding(false), CancellationToken.None, overwrite: false);
         return FromPath(targetPath, originalFileName, isStaged: false);
-    }
-
-    /// <summary>Deletes a file only when its canonical path has an exact managed structure.</summary>
-    /// <param name="attachment">Candidate managed attachment.</param>
-    /// <returns>Whether an owned file was deleted.</returns>
-    public static bool TryDeleteOwnedFile(FileAttachment attachment)
-    {
-        if (attachment is not ManagedTranscriptAttachment managed || !File.Exists(managed.FilePath))
-            return false;
-
-        var fileInfo = new FileInfo(managed.FilePath);
-        var fullFilePath = Path.GetFullPath(fileInfo.FullName);
-        var fullDataRoot = Path.GetFullPath(SettingsManager.DataDirectory!);
-        var relative = Path.GetRelativePath(fullDataRoot, fullFilePath);
-        
-        if (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith($"..{Path.DirectorySeparatorChar}", PathTools.COMPARISON))
-            return false;
-        
-        if (fileInfo.LinkTarget is not null || HasLinkedDirectory(fileInfo.Directory, fullDataRoot))
-            return false;
-
-        var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var isStaging = segments is [TemporaryFiles.FOLDER_NAME, _, _]
-                        && Guid.TryParseExact(segments[1], "N", out _)
-                        && !string.IsNullOrWhiteSpace(segments[2]);
-        
-        var isTemporaryChatTranscript = segments is ["tempChats", _, ATTACHMENTS_FOLDER, TRANSCRIPTS_FOLDER, _]
-                                        && Guid.TryParse(segments[1], out _);
-
-        var isWorkspaceChatTranscript = segments is ["workspaces", _, _, ATTACHMENTS_FOLDER, TRANSCRIPTS_FOLDER, _]
-                                        && Guid.TryParse(segments[1], out _)
-                                        && Guid.TryParse(segments[2], out _);
-        
-        if (!isStaging && !isTemporaryChatTranscript && !isWorkspaceChatTranscript)
-            return false;
-
-        File.Delete(fullFilePath);
-        var parent = Path.GetDirectoryName(fullFilePath);
-        if (isStaging && parent is not null && Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any())
-            Directory.Delete(parent);
-        
-        return true;
-    }
-
-    /// <summary>Rejects paths traversing any symbolic-link or junction directory below the data root.</summary>
-    private static bool HasLinkedDirectory(DirectoryInfo? directory, string fullDataRoot)
-    {
-        while (directory is not null && !string.Equals(Path.GetFullPath(directory.FullName), fullDataRoot, PathTools.COMPARISON))
-        {
-            if (directory.LinkTarget is not null)
-                return true;
-            
-            directory = directory.Parent;
-        }
-        
-        return directory is null;
     }
 
     /// <summary>Normalizes an original stem using Unicode scalar values and cross-platform rules.</summary>

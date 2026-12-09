@@ -56,9 +56,9 @@ public sealed class ChatThreadTranscriptCleanupTests
         var chat = new ChatThread { Blocks = [Block(ChatRole.USER, summarized, 1), Block(ChatRole.USER, kept, 2)] };
         chat.Draft.AddAttachments([drafted]);
 
-        var formerTranscripts = chat.ManagedTranscripts();
+        var formerTranscripts = chat.ManagedAttachments();
         chat.Blocks = [chat.Blocks[1]];
-        chat.DeleteTranscriptsNoLongerReferenced(formerTranscripts);
+        chat.DeleteManagedAttachmentsNoLongerReferenced(formerTranscripts);
 
         using (Assert.EnterMultipleScope())
         {
@@ -75,7 +75,7 @@ public sealed class ChatThreadTranscriptCleanupTests
         var transcript = this.WriteTranscript("transcript.md");
         var chat = new ChatThread { Blocks = [Block(ChatRole.USER, transcript, 1)] };
 
-        chat.DeleteTranscriptsNoLongerReferenced(chat.ManagedTranscripts());
+        chat.DeleteManagedAttachmentsNoLongerReferenced(chat.ManagedAttachments());
 
         Assert.That(File.Exists(transcript.FilePath), Is.True);
     }
