@@ -29,10 +29,15 @@ internal static class ToolSettingsValueParser
     public static int? ReadOptionalNonNegativeInt(IReadOnlyDictionary<string, string> settingsValues, string key) => ReadOptionalInt(settingsValues, key, minimum: 0);
 
     /// <summary>
-    /// Checks an optional count which may be zero and has an upper bound, see ReadOptionalNonNegativeInt.
+    /// Checks an optional count which may be zero and has an upper bound, see <see cref="ReadOptionalNonNegativeInt"/>.
     /// </summary>
+    /// <param name="settingsValues">The values of the tool settings.</param>
+    /// <param name="key">The key of the setting to check.</param>
+    /// <param name="maximum">The largest value allowed.</param>
     /// <param name="invalidValueErrorFormat">The error for a value which is no whole number of zero or more. Receives the key as {0}.</param>
     /// <param name="maximumErrorFormat">The error for a value above the maximum. Receives the key as {0} and the maximum as {1}.</param>
+    /// <param name="error">The error when the value cannot be used; empty when it is not set or valid.</param>
+    /// <returns>True when the setting is not set or holds a valid count.</returns>
     public static bool TryReadBoundedOptionalNonNegativeInt(
         IReadOnlyDictionary<string, string> settingsValues,
         string key,
