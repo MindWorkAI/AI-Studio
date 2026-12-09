@@ -176,7 +176,7 @@ public sealed class WebDocumentRetrievalTests
         using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
         this.runtime.ReadDelay = TimeSpan.FromSeconds(30);
 
-        var exception = await Assert.ThrowsAsync<TimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1)));
+        var exception = await Assert.ThrowsAsync<WebPageTimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1)));
 
         using (Assert.EnterMultipleScope())
         {
@@ -348,7 +348,7 @@ public sealed class WebDocumentRetrievalTests
         using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
         this.runtime.ReadDelay = TimeSpan.FromSeconds(30);
 
-        await Assert.ThrowsAsync<TimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1, keepFile: true)));
+        await Assert.ThrowsAsync<WebPageTimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1, keepFile: true)));
 
         Assert.That(this.LeftAFileBehind(), Is.False, "Only a document which was read is handed over; nobody else would delete the file.");
     }

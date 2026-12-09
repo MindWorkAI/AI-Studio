@@ -11,6 +11,7 @@ using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.Web;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
@@ -93,6 +94,48 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         {
             Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.ERROR));
             AssertDemandsNothing(outcome);
+        }
+    }
+
+    [TestCase("timeout", TestName = "A web page which takes too long is logged as a warning")]
+    [TestCase("unreadable", TestName = "A document without readable text is logged as a warning")]
+    public async Task WhatTheWebBringsAlongIsLoggedAsAWarningWithoutAStackTrace(string failure)
+    {
+        //
+        // A slow server or a scanned PDF happens all the time on the web, and the stack trace of an
+        // error would only say where AI Studio waited or read:
+        //
+        Exception exception = failure is "timeout"
+            ? new WebPageTimeoutException("Loading the web page timed out after 60 seconds.")
+            : new WebDocumentUnreadableException("The document has no text layer.");
+        var tool = new TestTool(Definition(), execute: _ => throw exception);
+        var log = new LogRecorder();
+
+        var outcome = await this.Execute(tool, new ChatThread(), logger: log);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.ERROR), "The model still learns that the call failed.");
+            Assert.That(outcome.Content, Does.Contain(exception.Message), "It also learns why, so it can try another page.");
+            Assert.That(log.Entries.Select(entry => entry.Level), Is.EqualTo(new[] { LogLevel.Warning }));
+            Assert.That(log.Entries.Single().Exception, Is.Null, "No stack trace.");
+            Assert.That(log.Entries.Single().Message, Does.Contain(exception.Message));
+        }
+    }
+
+    [Test]
+    public async Task AFailureOfAIStudioIsStillLoggedAsAnErrorWithItsStackTrace()
+    {
+        var exception = new InvalidOperationException("The index could not be read.");
+        var tool = new TestTool(Definition(), execute: _ => throw exception);
+        var log = new LogRecorder();
+
+        await this.Execute(tool, new ChatThread(), logger: log);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(log.Entries.Select(entry => entry.Level), Is.EqualTo(new[] { LogLevel.Error }));
+            Assert.That(log.Entries.Single().Exception, Is.SameAs(exception));
         }
     }
 
@@ -311,9 +354,9 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         };
     }
 
-    private Task<ToolCallOutcome> Execute(TestTool tool, ChatThread thread, string argumentsJson = "{}")
+    private Task<ToolCallOutcome> Execute(TestTool tool, ChatThread thread, string argumentsJson = "{}", ILogger<ToolExecutor>? logger = null)
     {
-        var executor = new ToolExecutor(this.CreateToolSettingsService(), NullLogger<ToolExecutor>.Instance);
+        var executor = new ToolExecutor(this.CreateToolSettingsService(), logger ?? NullLogger<ToolExecutor>.Instance);
         return executor.ExecuteAsync("call-1", TOOL_ID, argumentsJson, [(tool.GetDefinition(), tool)], new NoProvider(), thread, order: 1);
     }
 
@@ -347,5 +390,43 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
 
         /// <inheritdoc />
         public void RecordToolResult(string callId, string content, bool isError = false) => this.RecordedResults.Add(content);
+    }
+
+    /// <summary>
+    /// What the executor wrote to the log about a call.
+    /// </summary>
+    /// <param name="Level">The level of the entry.</param>
+    /// <param name="Message">The formatted message.</param>
+    /// <param name="Exception">The exception logged with the entry, whose stack trace the log shows.</param>
+    private sealed record LogEntry(LogLevel Level, string Message, Exception? Exception);
+
+    /// <summary>
+    /// Records what the executor writes to the log above the level Information.
+    /// </summary>
+    /// <remarks>
+    /// Information is left out, because the executor writes it for calls which succeed or are cancelled, which says
+    /// nothing about how a failure is logged.
+    /// </remarks>
+    private sealed class LogRecorder : ILogger<ToolExecutor>
+    {
+        private readonly List<LogEntry> entries = [];
+
+        /// <summary>
+        /// The entries above Information, in the order they were written.
+        /// </summary>
+        public IReadOnlyList<LogEntry> Entries => this.entries;
+
+        /// <inheritdoc />
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        /// <inheritdoc />
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        /// <inheritdoc />
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel > LogLevel.Information)
+                this.entries.Add(new LogEntry(logLevel, formatter(state, exception), exception));
+        }
     }
 }

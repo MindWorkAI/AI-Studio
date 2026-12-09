@@ -107,7 +107,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            throw new TimeoutException($"Loading the web page timed out after {options.TimeoutSeconds} seconds.");
+            throw new WebPageTimeoutException($"Loading the web page timed out after {options.TimeoutSeconds} seconds.");
         }
         catch (HttpRequestException exception)
         {
@@ -160,7 +160,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
         {
             token.ThrowIfCancellationRequested();
             if (timeoutCts.IsCancellationRequested)
-                throw new TimeoutException($"Reading the text of the document timed out after {timeoutSeconds} seconds.");
+                throw new WebPageTimeoutException($"Reading the text of the document timed out after {timeoutSeconds} seconds.");
 
             // A document AI Studio cannot read is an expected outcome; a failure of the runtime or the disk is none:
             var failure = WebDocumentReader.DescribeFailure(extraction);
