@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -306,6 +307,34 @@ public sealed class ContentText : IContent
     /// </remarks>
     [JsonIgnore]
     public IReadOnlyList<string> PendingToolConversation { get; set; } = [];
+
+    /// <summary>
+    /// The attachments the tools of the running request handed over, see ToolExecutionResult.Attachments.
+    /// </summary>
+    private readonly ConcurrentQueue<ManagedAttachment> attachmentsFromTools = new();
+
+    /// <summary>
+    /// Keeps attachments a tool handed over, until the answer ends and its question gets them.
+    /// </summary>
+    /// <param name="attachments">The attachments.</param>
+    public void KeepAttachmentsFromTools(IEnumerable<ManagedAttachment> attachments)
+    {
+        foreach (var attachment in attachments)
+            this.attachmentsFromTools.Enqueue(attachment);
+    }
+
+    /// <summary>
+    /// Takes the attachments the tools handed over, which the question of the answer gets, see ChatThread.AttachToQuestion.
+    /// </summary>
+    /// <returns>The attachments, in the order the tools handed them over. Each is taken once.</returns>
+    public IReadOnlyList<ManagedAttachment> TakeAttachmentsFromTools()
+    {
+        var taken = new List<ManagedAttachment>();
+        while (this.attachmentsFromTools.TryDequeue(out var attachment))
+            taken.Add(attachment);
+
+        return taken;
+    }
 
     /// <summary>
     /// Clears what the previous run of the tools left behind.

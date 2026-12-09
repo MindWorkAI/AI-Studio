@@ -249,6 +249,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
                 Sources = result.Sources,
                 Passages = result.Passages,
                 ReturnedWebAddresses = FindReturnedWebAddresses(result, document.RootElement),
+                Attachments = result.Attachments,
             };
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

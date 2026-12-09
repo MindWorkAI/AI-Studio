@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.RAG;
@@ -66,6 +67,18 @@ public sealed class ToolExecutionResult
     /// and the chat stays as it was.
     /// </remarks>
     public OutboundDataRequirement RequiredOutboundDataRestriction { get; init; } = OutboundDataRequirement.NONE;
+
+    /// <summary>
+    /// Files the chat keeps as attachments of the question the answer belongs to, such as a whole document.
+    /// </summary>
+    /// <remarks>
+    /// Staged in the temporary folder of AI Studio, with their text in the provenance store, see ManagedAttachment.
+    /// Until the answer ends, the result carries their text to the model; then the question gets them, however the
+    /// answer ends, see ChatThread.AttachToQuestion. Only the job of a chat takes them, so a tool hands them over only
+    /// in a chat. The result of such a call counts not against the budget of the tool results, see
+    /// ToolCallOutcome.ResultBudgetCharacters.
+    /// </remarks>
+    public IReadOnlyList<ManagedAttachment> Attachments { get; init; } = [];
 
     public string ToModelContent()
     {

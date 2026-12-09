@@ -1,3 +1,4 @@
+using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.RAG;
@@ -52,4 +53,19 @@ public sealed record ToolCallOutcome(string Content, ToolInvocationTrace Trace)
     /// hides the sensitive ones.
     /// </remarks>
     public IReadOnlyCollection<string> ReturnedWebAddresses { get; init; } = [];
+
+    /// <summary>
+    /// The files the question of the answer gets once the answer ends, see ToolExecutionResult.Attachments.
+    /// </summary>
+    public IReadOnlyList<ManagedAttachment> Attachments { get; init; } = [];
+
+    /// <summary>
+    /// How many characters of the result count against ToolSelectionRules.MAX_TOOL_RESULT_CHARACTERS.
+    /// </summary>
+    /// <remarks>
+    /// None for a result which brings a whole document the chat attaches: the tool measured it against the room left
+    /// in the context window, see ContextWindowRoom, and the model may still call other tools afterward. A result
+    /// which the tool cut to its own limit counts in full.
+    /// </remarks>
+    public long ResultBudgetCharacters => this.Attachments.Count > 0 ? 0 : this.Content.Length;
 }

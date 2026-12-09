@@ -265,7 +265,8 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // The answer keeps saying that the user allowed what the tool sent:
                     outcome.Trace.Approval = approval.Decision;
 
-                    toolResultCharacterCount += outcome.Content.Length;
+                    toolResultCharacterCount += outcome.ResultBudgetCharacters;
+                    context.KeepAttachmentsFromTools(outcome.Attachments);
                     context.ChatThread.RequireProviderConfidence(outcome.RequiredProviderConfidence);
                     context.ChatThread.RequireDataSecurity(outcome.RequiredDataSecurity);
                     context.ChatThread.RequireOutboundDataRestriction(outcome.RequiredOutboundDataRestriction);

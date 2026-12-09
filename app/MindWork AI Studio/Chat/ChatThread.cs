@@ -909,6 +909,70 @@ public sealed record ChatThread
     }
 
     /// <summary>
+    /// Attaches files which the tools of an answer handed over to the question the answer belongs to, see ToolExecutionResult.Attachments.
+    /// </summary>
+    /// <remarks>
+    /// The question is the last message of the user before the answer, or the last one of the chat when the answer is
+    /// gone, e.g., because it stayed empty when the user stopped it. Its list is replaced as a whole, since the chat
+    /// may render it meanwhile.<br/><br/>
+    ///
+    /// A document from an address of which a message of the chat already holds a document the AI loaded is left out:
+    /// two calls of one answer may read the same address, and the chat sends each document once.
+    /// </remarks>
+    /// <param name="answer">The answer whose tools handed over the attachments.</param>
+    /// <param name="attachments">The attachments.</param>
+    /// <returns>The attachments left out, whose files the caller deletes: all of them when the chat holds no question.</returns>
+    public IReadOnlyList<ManagedAttachment> AttachToQuestion(IContent answer, IReadOnlyList<ManagedAttachment> attachments)
+    {
+        if (attachments.Count is 0)
+            return [];
+
+        var question = this.QuestionOf(answer);
+        if (question is null)
+            return attachments;
+
+        var loadedAddresses = this.Blocks
+            .Select(block => block.Content)
+            .OfType<IContent>()
+            .SelectMany(content => content.FileAttachments)
+            .OfType<ManagedWebDocumentAttachment>()
+            .Select(document => SourceKey(document.SourceAddress))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var keptAttachments = new List<FileAttachment>(question.FileAttachments);
+        var leftOut = new List<ManagedAttachment>();
+        foreach (var attachment in attachments)
+        {
+            if (attachment is ManagedWebDocumentAttachment document && !loadedAddresses.Add(SourceKey(document.SourceAddress)))
+                leftOut.Add(attachment);
+            else
+                keptAttachments.Add(attachment);
+        }
+
+        question.FileAttachments = keptAttachments;
+        return leftOut;
+
+        static string SourceKey(string address) => WebAddresses.TryCreateRequestKey(address, out var requestKey) ? requestKey : address;
+    }
+
+    /// <summary>
+    /// Finds the question an answer belongs to, see AttachToQuestion.
+    /// </summary>
+    /// <param name="answer">The answer.</param>
+    /// <returns>The question, or null when the chat holds none before the answer.</returns>
+    private IContent? QuestionOf(IContent answer)
+    {
+        var answerIndex = this.Blocks.FindLastIndex(block => ReferenceEquals(block.Content, answer));
+        for (var index = (answerIndex >= 0 ? answerIndex : this.Blocks.Count) - 1; index >= 0; index--)
+        {
+            if (this.Blocks[index] is { Role: ChatRole.USER, Content: ContentText question })
+                return question;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Deletes the files of those given managed attachments which this chat no longer refers to.
     /// </summary>
     /// <remarks>
