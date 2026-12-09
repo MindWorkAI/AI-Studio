@@ -131,7 +131,7 @@ public partial class BeyondFactsLabAssistant
             return;
         }
 
-        var started = await this.ResearchRunner.StartWhenDueAsync(project.ProjectId, this.providerSettings, this.forms);
+        var started = await this.ResearchRunner.StartWhenDueAsync(project.ProjectId, this.providerSettings, this.forms, () => this.WebResearchConsent.AskAsync(this.DialogService, project.ProjectId));
         if (started.Count > 0)
             await this.MessageBus.SendInfo(new(AppIcons.WEB_RESEARCH, string.Format(TA("The lab now researches the event on the web, with the public details about it only. You find the result in the step '{0}'."), BflStep.STRATEGY.Title)));
     }

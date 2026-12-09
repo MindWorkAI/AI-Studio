@@ -32,9 +32,10 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// <param name="toolRegistry">The registry of the tools.</param>
 /// <param name="settingsManager">The settings.</param>
 /// <param name="sessionService">The registry of running assistant sessions.</param>
+/// <param name="webResearchConsent">What the person allowed the agents beforehand, since nobody can confirm a call in a hidden chat.</param>
 /// <param name="messageBus">The message bus, for errors.</param>
 /// <param name="logger">The logger.</param>
-public sealed partial class BflResearchRunner(BeyondFactsLabStore store, BflConversationService conversations, ToolRegistry toolRegistry, SettingsManager settingsManager, AssistantSessionService sessionService, MessageBus messageBus, ILogger<BflResearchRunner> logger)
+public sealed partial class BflResearchRunner(BeyondFactsLabStore store, BflConversationService conversations, ToolRegistry toolRegistry, SettingsManager settingsManager, AssistantSessionService sessionService, BflWebResearchConsent webResearchConsent, MessageBus messageBus, ILogger<BflResearchRunner> logger)
 {
     /// <summary>
     /// The request which lets an agent start its research. German, like the prompts.
@@ -101,23 +102,27 @@ public sealed partial class BflResearchRunner(BeyondFactsLabStore store, BflConv
     /// </summary>
     /// <remarks>
     /// It starts nothing and tells nothing while the event is not public, while the research cannot search the web, or
-    /// while the person entered no public detail yet: then the area "Research" says why. It returns once the agents
-    /// started, not when they are done; what goes wrong in their work is reported through the message bus.
+    /// while the person entered no public detail yet: then the area "Research" says why. Only when a topic is due does
+    /// it ask whether the research may search the web, see BflWebResearchConsent, so that confirming a work state asks
+    /// nothing while there is nothing to research. It returns once the agents started, not when they are done; what goes
+    /// wrong in their work is reported through the message bus.
     /// </remarks>
     /// <param name="projectId">The ID of the preparation.</param>
     /// <param name="provider">The provider of the preparation.</param>
     /// <param name="forms">The forms of the preparation, by their steps.</param>
+    /// <param name="mayStartAsync">Asks the person whether the research may search the web; true when it may start.</param>
     /// <returns>The topics whose research started.</returns>
-    public async Task<IReadOnlyList<BflResearchTopic>> StartWhenDueAsync(Guid projectId, AIStudio.Settings.Provider provider, IReadOnlyDictionary<BflStep, BflStepFormData> forms)
+    public async Task<IReadOnlyList<BflResearchTopic>> StartWhenDueAsync(Guid projectId, AIStudio.Settings.Provider provider, IReadOnlyDictionary<BflStep, BflStepFormData> forms, Func<Task<bool>> mayStartAsync)
     {
         var details = BflPromptComposer.PublicDetailsOf(forms);
         if (BflEventVisibility.IsNotPublic(forms) || details.Count is 0 || !(await this.CheckAvailabilityAsync(provider)).CanResearch)
             return [];
 
         var topics = TopicsDue(await store.LoadAllResearchAsync(projectId), details).Where(topic => !this.IsRunning(new BflResearchLocation(projectId, topic))).ToList();
-        if (topics.Count > 0)
-            _ = this.RunInBackgroundAsync(projectId, topics, provider);
+        if (topics.Count is 0 || !await mayStartAsync())
+            return [];
 
+        _ = this.RunInBackgroundAsync(projectId, topics, provider);
         return topics;
     }
 
@@ -189,7 +194,7 @@ public sealed partial class BflResearchRunner(BeyondFactsLabStore store, BflConv
 
             var language = (await settingsManager.GetActiveLanguagePlugin()).LangName;
             var parts = await BflPromptLibrary.LoadResearchPartsAsync(location.Topic, conversations.PromptOverridesDirectory);
-            BflThreadFactory.PrepareForRequest(hidden, provider, BflPromptComposer.ComposeResearch(parts, details, language), TOOL_IDS);
+            BflThreadFactory.PrepareForRequest(hidden, provider, BflPromptComposer.ComposeResearch(parts, details, language), TOOL_IDS, webResearchConsent.ApprovedCollectionIdsOf(location.ProjectId));
 
             var cancellation = new CancellationTokenSource();
             sessionId = (await sessionService.TryBeginAsync(sessionKey, Tools.Components.BEYOND_FACTS_LAB_ASSISTANT.Name, cancellation, null, new(StringComparer.Ordinal))).SessionId;

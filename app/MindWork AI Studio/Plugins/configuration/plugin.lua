@@ -1288,6 +1288,36 @@ CONFIG["SETTINGS"] = {}
 -- but the global tool settings remain available to administrators.
 -- CONFIG["SETTINGS"]["DataTools.EnableTools"] = false
 
+-- Configure which tool calls the user confirms before they run.
+-- Allowed values are: ASK_FOR_TOOLS_REQUIRING_APPROVAL, ASK_FOR_EVERY_TOOL, NEVER_ASK
+-- ASK_FOR_TOOLS_REQUIRING_APPROVAL, the default, asks for the tools which require confirmation,
+-- see DataTools.ToolApprovalByToolId below. By default, these are the tools which send data the AI
+-- wrote to third parties, such as the web search, or which open web addresses the AI chose itself,
+-- while tools which stay within your organization, such as the Confluence search or the data
+-- sources, run without asking. ASK_FOR_EVERY_TOOL asks for every call of every tool. NEVER_ASK asks
+-- for none. In every mode, a chat which holds internal content keeps tools from running whose data
+-- would go too far.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalMode"] = "ASK_FOR_EVERY_TOOL"
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured mode becomes the organization default,
+-- but users can still choose another mode in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalMode.AllowUserOverride"] = true
+
+-- Confirming a call may also allow the tool for the rest of the chat, and assistants which work in
+-- the background, such as the batch processing or the SWOT analysis, ask once before they start
+-- whether their tools may run. Set this to false when every single call has to be confirmed. Such
+-- assistants then run without these tools, or do not start when they need them, since nobody could
+-- confirm a call there. The default is true.
+-- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat"] = false
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured value becomes the organization default,
+-- but users can still switch it on or off in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat.AllowUserOverride"] = true
+
 -- Tools and tool collections:
 -- Some tools only make sense together, e.g., searching, reading, and counting mails. They form a
 -- tool collection: users select it as one, it needs one minimum provider confidence, and you
@@ -1333,6 +1363,31 @@ CONFIG["SETTINGS"] = {}
 --     ["mailboxes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE"
 -- }
+
+-- Configure which tools or tool collections require confirmation. This counts while
+-- DataTools.ToolApprovalMode is ASK_FOR_TOOLS_REQUIRING_APPROVAL, the default. Whether a tool is
+-- worth protecting depends on where its data goes: when your mails live with a provider in the
+-- cloud, a search of the mailboxes sends queries there, while it stays on your own servers when
+-- you run them yourself.
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
+-- Collection IDs include: mailboxes, mathematics
+-- Allowed values are: REQUIRED, NOT_REQUIRED
+-- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, every other tool = NOT_REQUIRED
+-- read_web_page never asks for a web address which stands in the chat, such as one the user wrote
+-- or one a search returned, since such an address carries nothing the AI chose.
+-- Tools which delete or change something may ask for every call, whatever is set here.
+-- You decide only the tools you name: users decide the others themselves, in the settings of
+-- each tool. Without AllowUserOverride, users cannot change the tools you name.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId"] = {
+--     ["mailboxes"] = "REQUIRED",
+--     ["web_search"] = "NOT_REQUIRED"
+-- }
+--
+-- Allow users to change these settings locally.
+-- Allowed values are: true, false
+-- When set to true, the tools you name get your value as a default, but users can still change
+-- it in the settings of each tool.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId.AllowUserOverride"] = true
 
 -- Configure the settings of individual tools. Keys are "<tool ID>.<field name>", values are
 -- always strings. This works for every tool, including tools added by plugins, because nothing

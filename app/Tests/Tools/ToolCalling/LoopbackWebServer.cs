@@ -10,7 +10,7 @@ namespace AIStudio.Tests.Tools.ToolCalling;
 /// </summary>
 /// <remarks>
 /// /redirect sends the client on, to /page of this server unless the test names another address,
-/// and every other path answers with a small HTML page.
+/// /missing answers with HTTP 404, and every other path answers with a small HTML page.
 /// </remarks>
 internal sealed class LoopbackWebServer : IDisposable
 {
@@ -39,9 +39,12 @@ internal sealed class LoopbackWebServer : IDisposable
                 using var client = await this.listener.AcceptTcpClientAsync(this.stop.Token);
                 await using var stream = client.GetStream();
                 var request = await ReadRequestHeadAsync(stream, this.stop.Token);
-                var response = request.StartsWith("GET /redirect ", StringComparison.Ordinal)
-                    ? $"HTTP/1.1 302 Found\r\nLocation: {this.redirectLocation ?? this.Address("/page").ToString()}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                    : Page("<html><head><title>Travel</title></head><body><main><p>The travel policy of the intranet.</p></main></body></html>");
+                var response = request switch
+                {
+                    _ when request.StartsWith("GET /redirect ", StringComparison.Ordinal) => $"HTTP/1.1 302 Found\r\nLocation: {this.redirectLocation ?? this.Address("/page").ToString()}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    _ when request.StartsWith("GET /missing ", StringComparison.Ordinal) => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    _ => Page("<html><head><title>Travel</title></head><body><main><p>The travel policy of the intranet.</p></main></body></html>"),
+                };
 
                 await stream.WriteAsync(Encoding.UTF8.GetBytes(response), this.stop.Token);
             }

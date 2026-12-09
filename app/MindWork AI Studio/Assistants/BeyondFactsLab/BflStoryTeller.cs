@@ -28,9 +28,10 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// <param name="toolRegistry">The registry of the tools.</param>
 /// <param name="settingsManager">The settings.</param>
 /// <param name="sessionService">The registry of running assistant sessions.</param>
+/// <param name="webResearchConsent">What the person allowed the search for literature beforehand, since nobody can confirm a call in a hidden chat.</param>
 /// <param name="messageBus">The message bus, for errors.</param>
 /// <param name="logger">The logger.</param>
-public sealed class BflStoryTeller(BeyondFactsLabStore store, BflConversationService conversations, ToolRegistry toolRegistry, SettingsManager settingsManager, AssistantSessionService sessionService, MessageBus messageBus, ILogger<BflStoryTeller> logger)
+public sealed class BflStoryTeller(BeyondFactsLabStore store, BflConversationService conversations, ToolRegistry toolRegistry, SettingsManager settingsManager, AssistantSessionService sessionService, BflWebResearchConsent webResearchConsent, MessageBus messageBus, ILogger<BflStoryTeller> logger)
 {
     /// <summary>
     /// The request which lets the model suggest a perspective. German, like the prompts.
@@ -174,7 +175,7 @@ public sealed class BflStoryTeller(BeyondFactsLabStore store, BflConversationSer
             BflLiteratureSearch? search = null;
             if (availability.CanResearch)
             {
-                search = await this.SearchLiteratureAsync(chosen, forms, provider, language, token);
+                search = await this.SearchLiteratureAsync(projectId, chosen, forms, provider, language, token);
                 if (token.IsCancellationRequested)
                     return AssistantSessionStatus.CANCELED;
 
@@ -244,19 +245,20 @@ public sealed class BflStoryTeller(BeyondFactsLabStore store, BflConversationSer
     /// <summary>
     /// Lets an agent search the web for a published text from a perspective, and checks the source of what it found.
     /// </summary>
+    /// <param name="projectId">The ID of the preparation, whose consent to the web search counts, see BflWebResearchConsent.</param>
     /// <param name="perspective">The perspective.</param>
     /// <param name="forms">The forms of the preparation, of which the search receives the public topic of the event only.</param>
     /// <param name="provider">The provider of the preparation.</param>
     /// <param name="language">The name of the language the agent writes in.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>What the search did and found; null when the provider failed.</returns>
-    private async Task<BflLiteratureSearch?> SearchLiteratureAsync(string perspective, IReadOnlyDictionary<BflStep, BflStepFormData> forms, AIStudio.Settings.Provider provider, string language, CancellationToken token)
+    private async Task<BflLiteratureSearch?> SearchLiteratureAsync(Guid projectId, string perspective, IReadOnlyDictionary<BflStep, BflStepFormData> forms, AIStudio.Settings.Provider provider, string language, CancellationToken token)
     {
         var eventTopic = BflPromptComposer.StorySearchTopicOf(forms);
         var template = await BflPromptLibrary.ReadAsync(BflPromptLibrary.LITERATURE_PATH, conversations.PromptOverridesDirectory, token);
 
         var hidden = BflThreadFactory.CreateHidden("stories-literature");
-        BflThreadFactory.PrepareForRequest(hidden, provider, BflPromptComposer.ComposeLiterature(template, perspective, eventTopic, language), BflResearchRunner.TOOL_IDS);
+        BflThreadFactory.PrepareForRequest(hidden, provider, BflPromptComposer.ComposeLiterature(template, perspective, eventTopic, language), BflResearchRunner.TOOL_IDS, webResearchConsent.ApprovedCollectionIdsOf(projectId));
 
         // Neither the material nor the guidelines of the organization: the search learns the perspective and the public topic only.
         var answer = await BflHiddenRequest.AskForAnswerAsync(hidden, provider, LITERATURE_REQUEST, [], string.Empty, token);

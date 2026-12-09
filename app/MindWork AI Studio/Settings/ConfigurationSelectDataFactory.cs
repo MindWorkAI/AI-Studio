@@ -111,6 +111,13 @@ public static class ConfigurationSelectDataFactory
             yield return option;
     }
 
+    public static IEnumerable<ConfigurationSelectData<ToolApprovalMode>> GetToolApprovalModeData()
+    {
+        yield return new(TB("Ask only for tools which require confirmation"), ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL);
+        yield return new(TB("Ask before every tool call"), ToolApprovalMode.ASK_FOR_EVERY_TOOL);
+        yield return new(TB("Never ask: allow every tool call which data protection permits"), ToolApprovalMode.NEVER_ASK);
+    }
+
     public static IEnumerable<ConfigurationSelectData<UpdateInstallation>> GetUpdateBehaviourData()
     {
         yield return new(TB("Install updates manually"), UpdateInstallation.MANUAL);
