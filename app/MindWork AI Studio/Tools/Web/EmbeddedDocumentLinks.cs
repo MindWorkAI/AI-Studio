@@ -27,23 +27,6 @@ internal static class EmbeddedDocumentLinks
 {
     private const int MAX_LINK_TEXT_CHARACTERS = 200;
 
-    private static readonly HashSet<string> DOCUMENT_EXTENSIONS = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".pdf", ".docx", ".odt", ".pptx", ".odp", ".xlsx", ".xlsm", ".xls", ".ods",
-    };
-
-    private static readonly HashSet<string> DOCUMENT_MEDIA_TYPES = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "application/pdf",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "application/vnd.oasis.opendocument.text",
-        "application/vnd.oasis.opendocument.presentation",
-        "application/vnd.oasis.opendocument.spreadsheet",
-        "application/vnd.ms-excel",
-    };
-
     /// <summary>
     /// Replaces every frame, object, and embed holding a document with a link to it.
     /// </summary>
@@ -90,7 +73,7 @@ internal static class EmbeddedDocumentLinks
         if (source.Length is 0 || HtmlContentRules.IsScriptOrDataUrl(source) || !TryResolve(baseUrl, source, out var url))
             return null;
 
-        if (DOCUMENT_MEDIA_TYPES.Contains(node.GetAttributeValue("type", string.Empty).Trim()) || NamesDocument(url.AbsolutePath))
+        if (WebContentTypeClassifier.IsDocumentMediaType(node.GetAttributeValue("type", string.Empty)) || WebContentTypeClassifier.NamesDocument(url.AbsolutePath))
             return url;
 
         // A viewer names the document in a parameter, e.g. viewer.html?file=/files/guideline.pdf:
@@ -101,18 +84,13 @@ internal static class EmbeddedDocumentLinks
             {
                 var candidate = value.Trim();
                 var isAddress = candidate.StartsWith('/') || candidate.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || candidate.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-                if (isAddress && TryResolve(url, candidate, out var documentUrl) && NamesDocument(documentUrl.AbsolutePath))
+                if (isAddress && TryResolve(url, candidate, out var documentUrl) && WebContentTypeClassifier.NamesDocument(documentUrl.AbsolutePath))
                     return documentUrl;
             }
         }
 
         return null;
     }
-
-    /// <summary>
-    /// Whether the file name of an address path has the extension of a document, such as .pdf.
-    /// </summary>
-    internal static bool NamesDocument(string path) => DOCUMENT_EXTENSIONS.Contains(Path.GetExtension(Uri.UnescapeDataString(path)));
 
     private static bool TryResolve(Uri baseUrl, string value, [NotNullWhen(true)] out Uri? url) =>
         Uri.TryCreate(baseUrl, value, out url) && url is { Scheme: "http" or "https" };

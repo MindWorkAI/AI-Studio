@@ -57,7 +57,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
             {
                 // Pages and text formats are read as before, wherever they come from, and images,
                 // audio, or video are refused by the media type check before their body is downloaded:
-                if (!MayBeDocument(mediaType, finalUrl))
+                if (!WebContentTypeClassifier.IsDocumentCandidate(mediaType, finalUrl))
                     return null;
 
                 // The text names no address, so a caller may hand it on without repeating one:
@@ -158,8 +158,8 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
                 throw new TimeoutException($"Reading the text of the document timed out after {timeoutSeconds} seconds.");
 
             // A document AI Studio cannot read is an expected outcome; a failure of the runtime or the disk is none:
-            var failure = DescribeFailure(extraction);
-            throw IsFailureOfTheDocument(extraction.ErrorCode) ? new WebDocumentUnreadableException(failure) : new InvalidOperationException(failure);
+            var failure = WebDocumentReader.DescribeFailure(extraction);
+            throw WebDocumentReader.IsFailureOfTheDocument(extraction.ErrorCode) ? new WebDocumentUnreadableException(failure) : new InvalidOperationException(failure);
         }
 
         return new RetrievedWebPage
@@ -185,80 +185,6 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
             IsCutAtCharacterLimit = extraction.IsShortened,
             HasUnreadableParts = extraction.Outcome is FileExtractionOutcome.PARTIAL,
         };
-    }
-
-    /// <summary>
-    /// Why the text of a document could not be read, as the model learns it.
-    /// </summary>
-    /// <remarks>
-    /// English, like every other failure here, because it reaches the model. Only the code of the
-    /// failure decides the text, never the message of the runtime: that one may name the path of
-    /// the temporary file, such as when a virus scanner removed it before it was read, and with it
-    /// the data directory and the user name of this computer. RustService logs the message.
-    /// </remarks>
-    /// <param name="extraction">The failed extraction.</param>
-    internal static string DescribeFailure(FileExtractionResult extraction) => extraction.ErrorCode switch
-    {
-        FileExtractionErrorCode.UNSUPPORTED when extraction.DetectedFormat is not null => $"The document is a {extraction.DetectedFormat}, which AI Studio cannot read.",
-        FileExtractionErrorCode.UNSUPPORTED => "The document has a format which AI Studio cannot read.",
-        FileExtractionErrorCode.EXECUTABLE_REJECTED => "The address returned a program instead of a document, which is never read.",
-        FileExtractionErrorCode.PDF_ENCRYPTED => "The document is protected and cannot be opened.",
-        FileExtractionErrorCode.NO_TEXT_EXTRACTED or FileExtractionErrorCode.NO_CONTENT => "No text could be read from the document. It might contain images only, such as a scanned PDF without a text layer.",
-        FileExtractionErrorCode.NOT_A_VALID_PDF or FileExtractionErrorCode.NOT_A_VALID_SPREADSHEET or FileExtractionErrorCode.NOT_A_VALID_DOCUMENT or FileExtractionErrorCode.NOT_TEXT_CONTENT => "The document is damaged or not what it claims to be, so its text cannot be read.",
-        FileExtractionErrorCode.TIMEOUT => "Reading the text of the document took too long.",
-        _ => "AI Studio could not read the text of the document.",
-    };
-
-    /// <summary>
-    /// Whether a failed extraction lies with the document itself, such as its format or a missing
-    /// text layer, rather than with the runtime or the disk.
-    /// </summary>
-    /// <param name="errorCode">The code of the failed extraction.</param>
-    internal static bool IsFailureOfTheDocument(FileExtractionErrorCode errorCode) => errorCode is
-        FileExtractionErrorCode.UNSUPPORTED or FileExtractionErrorCode.EXECUTABLE_REJECTED or FileExtractionErrorCode.PDF_ENCRYPTED or
-        FileExtractionErrorCode.NO_TEXT_EXTRACTED or FileExtractionErrorCode.NO_CONTENT or
-        FileExtractionErrorCode.NOT_A_VALID_PDF or FileExtractionErrorCode.NOT_A_VALID_SPREADSHEET or FileExtractionErrorCode.NOT_A_VALID_DOCUMENT or FileExtractionErrorCode.NOT_TEXT_CONTENT;
-
-    /// <summary>
-    /// The media types of archives, programs, and installers, which declare themselves as no document.
-    /// </summary>
-    private static readonly HashSet<string> NO_DOCUMENT_MEDIA_TYPES = new(StringComparer.OrdinalIgnoreCase)
-    {
-        // Archives:
-        "application/zip", "application/x-zip-compressed", "application/x-7z-compressed", "application/x-rar-compressed",
-        "application/vnd.rar", "application/gzip", "application/x-gzip", "application/x-tar", "application/x-bzip2",
-        "application/x-xz", "application/zstd", "application/x-iso9660-image", "application/x-apple-diskimage",
-
-        // Programs and installers:
-        "application/x-msdownload", "application/x-msdos-program", "application/vnd.microsoft.portable-executable",
-        "application/x-executable", "application/x-elf", "application/x-mach-binary", "application/x-msi",
-        "application/x-ms-installer", "application/vnd.android.package-archive", "application/java-archive",
-        "application/x-sh", "application/wasm",
-    };
-
-    /// <summary>
-    /// Whether a response of this media type may hold a document such as a PDF.
-    /// </summary>
-    /// <remarks>
-    /// Documents arrive as application/*, often as application/octet-stream, and sometimes without
-    /// any media type. The runtime decides by the content which of them it reads. An image, a
-    /// recording, or a video is none, and neither is an archive, a program, or an installer which
-    /// declares itself as one: downloading it first would cost up to the size limit of documents
-    /// before the runtime refused it. Such a response is refused as an unsupported content type
-    /// before its body is downloaded, unless the file name of its address names a document, since a
-    /// server may send a Word or OpenDocument file, an archive inside, as application/zip. A response
-    /// without a media type is read as HTML, unless the file name of its address names a document,
-    /// see EmbeddedDocumentLinks.NamesDocument.
-    /// </remarks>
-    /// <param name="mediaType">The media type of the response, or an empty one when it has none.</param>
-    /// <param name="finalUrl">The address which returned it, after every redirect.</param>
-    private static bool MayBeDocument(string mediaType, Uri finalUrl)
-    {
-        mediaType = mediaType.Trim();
-        if (mediaType.Length is 0 || NO_DOCUMENT_MEDIA_TYPES.Contains(mediaType))
-            return EmbeddedDocumentLinks.NamesDocument(finalUrl.AbsolutePath);
-
-        return WebContentTypeClassifier.Classify(mediaType) is null && mediaType.StartsWith("application/", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string GetFileName(Uri url)
