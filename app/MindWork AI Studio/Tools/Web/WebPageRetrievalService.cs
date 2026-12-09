@@ -21,7 +21,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
     /// A document is read only when the options allow documents for the address which returned
     /// it, see WebDocumentOptions. It streams into a file of its own, which the runtime reads and
     /// which is deleted right after, whether reading succeeded, failed, or was cancelled. Reading
-    /// its text has the timeout of the options, as the download has. Whether a response counts as
+    /// its text has the timeout of the options, as the download has, see WebDocumentOptions.WaitWhileDataArrives. Whether a response counts as
     /// a document is decided by its media type, or by the file name of its address when it has
     /// none, as everything else is read as HTML or text; what kind of document it is, the runtime
     /// decides by its content.<br/><br/>
@@ -72,7 +72,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
                 var path = documentReader.CreatePath();
                 rememberDocumentPath(path);
                 return path;
-            }, documents.MaxBytes)
+            }, documents.MaxBytes, documents.WaitWhileDataArrives ? TimeSpan.FromSeconds(options.TimeoutSeconds) : null)
             : null;
 
         HTMLParserWebPage page;

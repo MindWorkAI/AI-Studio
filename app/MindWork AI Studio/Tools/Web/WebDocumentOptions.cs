@@ -42,4 +42,15 @@ public sealed class WebDocumentOptions
     /// the same. Only Read Web Page keeps documents, see ReadWebPageTool; the searches which read their hits never do.
     /// </remarks>
     public bool KeepFile { get; init; }
+
+    /// <summary>
+    /// Whether the download of the document goes on beyond the timeout of the request as long as its data keeps arriving.
+    /// </summary>
+    /// <remarks>
+    /// The timeout then covers the redirects and the headers, and after them the longest pause in the data. A document
+    /// of 15 MB from a server which sends 300 KB per second takes about 50 seconds, so a timeout for the whole download
+    /// fails on documents well below the size limit. Only Read Web Page waits so, see ReadWebPageTool: the searches
+    /// read several hits within a time budget of their own, which one slow document must not use up.
+    /// </remarks>
+    public bool WaitWhileDataArrives { get; init; }
 }

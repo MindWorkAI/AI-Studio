@@ -199,7 +199,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
 
     public string GetSettingsFieldDescription(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => fieldName switch
     {
-        TIMEOUT_SECONDS_SETTING => TB("(Optional) HTTP timeout for loading a web page in seconds."),
+        TIMEOUT_SECONDS_SETTING => TB("(Optional) HTTP timeout for loading a web page in seconds. For a document, it is the longest pause while downloading, so a large document may take longer."),
         MAX_CONTENT_CHARACTERS_SETTING => TB("(Optional) Global truncation limit for extracted characters returned to the model. A document which AI Studio attaches to the chat in full is not cut."),
         ALLOWED_PRIVATE_HOSTS_SETTING => TA("(Optional) Host allowlist for private or VPN web pages. For security reasons, private or VPN web pages aren't allowed to be read by default. Separate host patterns with commas, such as example.de, *.example.de. Allowed private hosts require a High-confidence provider. For allowed HTTPS internal hosts, AI Studio also tries the operating system's default sign-in automatically when the server responds with integrated authentication."),
         FREE_ADDRESS_CHOICE_SETTING => TA("(Optional) With free address choice off, the AI reads only web addresses that appear in the chat, such as in your messages, attached documents, or data sources, or that a tool returned. AI Studio refuses every other address. With it on, the AI may also choose addresses itself. Off is the default."),
@@ -751,6 +751,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
                         MaxCharacters = documentRoom is { } room ? WebDocumentAttacher.MaxCharactersFor(room, maxContentCharacters) : maxContentCharacters,
                         ReportingScope = reportingScope,
                         KeepFile = documentRoom is not null,
+                        WaitWhileDataArrives = true,
                     },
                 },
                 token);

@@ -51,25 +51,41 @@ public static class HttpContentReader
     /// <remarks>
     /// Counted the same way as ReadAsStringWithLimitAsync, but the bytes go to the disk as they
     /// arrive, so a document never sits in memory as a whole. A body beyond the limit leaves a
-    /// partial file behind, which the caller deletes along with every other.
+    /// partial file behind, which the caller deletes along with every other.<br/><br/>
+    /// With a longest pause, each read gets that much time, so a download takes as long as its data keeps arriving.
     /// </remarks>
     /// <param name="content">The response body.</param>
     /// <param name="path">The file to create. It must not exist yet.</param>
     /// <param name="maxResponseBytes">The most that may be read.</param>
+    /// <param name="maxPause">The longest pause in the data, or null when only the token limits the time.</param>
     /// <param name="token">The cancellation token.</param>
     /// <exception cref="WebDocumentUnreadableException">The body exceeds the limit. Not an HttpRequestException, because a document too large is an expected outcome rather than a failure of the request.</exception>
-    public static async Task CopyToFileWithLimitAsync(HttpContent content, string path, long maxResponseBytes, CancellationToken token)
+    /// <exception cref="WebPageTimeoutException">No data arrived for longer than the longest pause.</exception>
+    public static async Task CopyToFileWithLimitAsync(HttpContent content, string path, long maxResponseBytes, TimeSpan? maxPause, CancellationToken token)
     {
         if (content.Headers.ContentLength is { } contentLength && contentLength > maxResponseBytes)
             throw new WebDocumentUnreadableException($"The document is too large. Maximum allowed size is {maxResponseBytes} bytes.");
 
+        using var pauseCts = CancellationTokenSource.CreateLinkedTokenSource(token);
         await using var stream = await content.ReadAsStreamAsync(token);
         await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, CHUNK_SIZE, useAsync: true);
         var chunk = new byte[CHUNK_SIZE];
         long written = 0;
         while (true)
         {
-            var read = await stream.ReadAsync(chunk, token);
+            int read;
+            try
+            {
+                if (maxPause is { } pause)
+                    pauseCts.CancelAfter(pause);
+
+                read = await stream.ReadAsync(chunk, pauseCts.Token);
+            }
+            catch (OperationCanceledException) when (maxPause is { } pause && !token.IsCancellationRequested)
+            {
+                throw new WebPageTimeoutException($"Downloading the document stopped, because no data arrived for {pause.TotalSeconds:0} seconds.");
+            }
+
             if (read is 0)
                 break;
 

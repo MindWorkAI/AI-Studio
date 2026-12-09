@@ -1451,8 +1451,10 @@ CONFIG["SETTINGS"] = {}
 --   minContentCharactersPerResult    Per-result content allocation.
 --
 -- Field names of the Read Web Page tool:
---   timeoutSeconds        Page-loading timeout in seconds. Reading the text of a document has the
---                         same timeout once more.
+--   timeoutSeconds        Page-loading timeout in seconds. For a document, it covers the wait for
+--                         the server's answer and then the longest pause while downloading, so a
+--                         large document from a slow server may take longer. Reading the text of a
+--                         document has the same timeout once more.
 --   maxContentCharacters  Content-character limit, at most 100000. Default: 80000.
 --   freeAddressChoice     Whether the AI may read web addresses it chose itself. Allowed values are:
 --                           OFF -> the AI reads only addresses which appear in the chat, such as in
