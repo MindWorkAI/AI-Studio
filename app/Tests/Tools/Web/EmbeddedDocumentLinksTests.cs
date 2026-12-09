@@ -59,11 +59,11 @@ public sealed class EmbeddedDocumentLinksTests
     public void AFrameWithoutADocumentIsRemovedAsBefore()
     {
         var markdown = ExtractMarkdown("""<iframe src="https://video.example.com/embed/123" title="Welcome video"></iframe><iframe src="/viewer.aspx?file=form.docx"></iframe>""");
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(markdown, Does.Not.Contain("Embedded document"), "A video or a viewer whose parameter is only a file name holds nothing to read.");
             Assert.That(markdown, Does.Not.Contain("video.example.com"));
-        });
+        }
     }
 
     [Test]

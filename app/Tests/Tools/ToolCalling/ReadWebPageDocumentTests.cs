@@ -41,11 +41,11 @@ public sealed class ReadWebPageDocumentTests
     public void APublicDocumentWhoseAddressStandsInTheChatIsReadAtTheLevelOfLinksFromTheChat()
     {
         var url = new Uri("https://example.org/report.pdf");
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.LOW, isGivenInChat: true), Is.True, "A public document needs no High-confidence provider.");
             Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_LINKS_FROM_CHAT, url, false, WIKI, ConfidenceLevel.HIGH, isGivenInChat: false), Is.False, "An address the model chose itself is refused, whatever the provider.");
-        });
+        }
     }
 
     [Test]
@@ -61,11 +61,11 @@ public sealed class ReadWebPageDocumentTests
     {
         var withWiki = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.ON, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.ONLY_LINKS_FROM_CHAT);
         var withoutWiki = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.ON, OutboundDataRestriction.UNRESTRICTED, wiki: null, documentAccess: DocumentAccess.ONLY_LINKS_FROM_CHAT);
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(withWiki, Does.Contain("the wiki configured in AI Studio").And.Contain("stands word for word in the chat"));
             Assert.That(withoutWiki, Does.Contain("only when their address stands word for word in the chat"), "Without internal sources, the links of the chat still count.");
-        });
+        }
     }
 
     [TestCase(null, DocumentAccess.ONLY_CONFIGURED_SERVICES)]
@@ -87,12 +87,12 @@ public sealed class ReadWebPageDocumentTests
         var outboundNames = Enum.GetValues<OutboundDataRestriction>().ToDictionary(restriction => restriction.ToString(), restriction => restriction.Name);
 
         // A configured service means the same in both settings, so an organization reads one wording for both:
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(options.Keys, Is.EquivalentTo(Enum.GetNames<DocumentAccess>()));
             foreach (var (value, name) in outboundNames)
                 Assert.That(options[value], Is.EqualTo(name), $"The document option {value} shows the name of the outbound data restriction.");
-        });
+        }
     }
 
     [Test]
@@ -102,12 +102,12 @@ public sealed class ReadWebPageDocumentTests
         var configuredServices = ReadWebPageTool.DescribeDocumentRefusal(DocumentAccess.ONLY_CONFIGURED_SERVICES);
         var linksFromChat = ReadWebPageTool.DescribeDocumentRefusal(DocumentAccess.ONLY_LINKS_FROM_CHAT);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(off, Does.Contain("switched off"));
             Assert.That(configuredServices, Does.Contain("allowed private hosts").And.Not.Contain("word for word"), "Writing the address into the chat would not help on this level.");
             Assert.That(linksFromChat, Does.Contain("word for word in the chat").And.Contain("the user can write its address into the chat"), "On this level, the user can still let the document through.");
-        });
+        }
     }
 
     [TestCase(WebContentKind.DOCUMENT, "https://wiki.example.org/confluence/download/attachments/42/guideline.pdf", false, ConfidenceLevel.NONE, ConfidenceLevel.HIGH)]
@@ -136,12 +136,12 @@ public sealed class ReadWebPageDocumentTests
         var exception = Assert.Throws<WebPageAccessBlockedException>(() => ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_CONFIGURED_SERVICES, url, false, WIKI, ConfidenceLevel.MEDIUM));
         var exceptionForAllAddresses = Assert.Throws<WebPageAccessBlockedException>(() => ReadWebPageTool.MayReadDocument(DocumentAccess.UNRESTRICTED, url, false, WIKI, ConfidenceLevel.MEDIUM));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Reason, Is.EqualTo(WebPageAccessBlockReason.INTERNAL_DOCUMENT_NEEDS_HIGH_CONFIDENCE), "The wiki is internal even on a public address.");
             Assert.That(exceptionForAllAddresses!.Reason, Is.EqualTo(WebPageAccessBlockReason.INTERNAL_DOCUMENT_NEEDS_HIGH_CONFIDENCE), "Allowing every address does not lift the confidence check.");
             Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_CONFIGURED_SERVICES, url, false, WIKI, ConfidenceLevel.HIGH), Is.True);
-        });
+        }
     }
 
     [Test]
@@ -172,11 +172,11 @@ public sealed class ReadWebPageDocumentTests
     public void APublicDocumentNeedsNoHighConfidenceProvider()
     {
         var url = new Uri("https://example.org/report.pdf");
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.UNRESTRICTED, url, false, WIKI, ConfidenceLevel.LOW), Is.True);
             Assert.That(ReadWebPageTool.MayReadDocument(DocumentAccess.ONLY_CONFIGURED_SERVICES, url, false, WIKI, ConfidenceLevel.HIGH), Is.False, "Refused by the setting, whatever the provider.");
-        });
+        }
     }
 
     [Test]
@@ -186,12 +186,12 @@ public sealed class ReadWebPageDocumentTests
         var allAddresses = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.UNRESTRICTED);
         var off = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.OFF);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(internalOnly, Does.Contain("return their text only when they come from the wiki and the internal hosts configured in AI Studio"));
             Assert.That(allAddresses, Does.Contain("return their text as well"));
             Assert.That(off, Does.Contain("cannot be read"));
-        });
+        }
     }
 
     [Test]

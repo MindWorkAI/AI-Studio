@@ -33,24 +33,24 @@ public sealed class WebSearchDocumentTests
     public void WithAllAddressesEveryHitReadsItsDocument()
     {
         var create = Create(DocumentAccess.UNRESTRICTED)!;
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(create(GIVEN), Is.Not.Null);
             Assert.That(create(FOUND), Is.Not.Null);
             Assert.That(create(FOUND)!.MaxBytes, Is.EqualTo(1024), "The size limit of Read Web Page applies.");
             Assert.That(create(FOUND)!.MaxCharacters, Is.EqualTo(100_000), "A document may take the whole budget when the other hits fail.");
-        });
+        }
     }
 
     [Test]
     public void WithTheLinksOfTheChatOnlyAGivenHitReadsItsDocument()
     {
         var create = Create(DocumentAccess.ONLY_LINKS_FROM_CHAT)!;
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(create(GIVEN), Is.Not.Null, "The address stood in the chat before the search found it.");
             Assert.That(create(FOUND), Is.Null, "The search found it, so the chat did not give it.");
-        });
+        }
     }
 
     [TestCase(false, false, false)]
@@ -62,11 +62,11 @@ public sealed class WebSearchDocumentTests
 
         WebSearchResultRetrievalService.ApplyContentBudget([result], maxTotalContentCharacters: 100_000, minContentCharactersPerResult: 1_000);
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(result.ReturnedMarkdown, Is.EqualTo("The beginning of a long report."), "The text fits the budget, so it is returned whole.");
             Assert.That(result.ContentTruncated, Is.EqualTo(expected), "The model must learn that the document goes on, or misses parts, even when its text fits.");
-        });
+        }
     }
 
     private static SearchCandidate Candidate(Uri url) => new()

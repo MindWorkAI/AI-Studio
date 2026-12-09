@@ -397,13 +397,14 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
 
         // HtmlAgilityPack returns null when nothing matches, despite its annotations:
         // ReSharper disable ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
+        // ReSharper disable ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         var links = document.DocumentNode.SelectNodes("//a[contains(concat(' ', normalize-space(@class), ' '), ' search-result-link ')]")?.ToList();
         if (links is not { Count: > 0 })
             links = document.DocumentNode.SelectNodes("//*[contains(concat(' ', normalize-space(@class), ' '), ' search-result ')]")?
                 .Select(result => result.SelectSingleNode(".//a[@href]"))
                 .Where(link => link is not null)
-                .Select(link => link!)
                 .ToList();
+        // ReSharper restore ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         // ReSharper restore ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
 
         List<Uri> hits = [];

@@ -80,14 +80,14 @@ public sealed class SearchHitReaderTests
 
         var contents = await this.reader.ReadAsync(hits, DEFAULT_DOCUMENTS, 10_000, (_, documents) => Options(documents));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(contents, Has.Count.EqualTo(2));
             Assert.That(contents.Select(content => content.Url), Is.EqualTo(hits), "The order of relevance stays.");
             Assert.That(contents.All(content => content.Failure is null && content.Markdown.Contains("travel policy")), Is.True);
             Assert.That(contents[0].Title, Is.EqualTo("Travel"));
             Assert.That(this.runtime.FilteredTexts, Has.Some.Contains("travel policy"), "The content passes the filter for prompt injections.");
-        });
+        }
     }
 
     [Test]
@@ -97,11 +97,11 @@ public sealed class SearchHitReaderTests
 
         var contents = await this.reader.ReadAsync([server.Address("/a"), server.Address("/b")], DEFAULT_DOCUMENTS, 20, (_, documents) => Options(documents));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(contents.All(content => content.Markdown.Length <= 10), Is.True, "Each hit gets its share, so several hits are no larger than one page.");
             Assert.That(contents.All(content => content.IsPartial), Is.True, "A hit cut to its share is reported as partial.");
-        });
+        }
     }
 
     [Test]
@@ -112,12 +112,12 @@ public sealed class SearchHitReaderTests
 
         var contents = await this.reader.ReadAsync([refused, server.Address("/page")], DEFAULT_DOCUMENTS, 20, (_, documents) => Options(documents, target => target != refused));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(contents[0].Failure, Is.Not.Null);
             Assert.That(contents[1].Markdown.Length, Is.GreaterThan(10), "The hit which was read gets the share of the one which failed.");
             Assert.That(contents[1].Markdown.Length, Is.LessThanOrEqualTo(20), "The budget of all hits still holds.");
-        });
+        }
     }
 
     [Test]
@@ -126,18 +126,18 @@ public sealed class SearchHitReaderTests
         using var server = new LoopbackWebServer(document: new("application/pdf", System.Text.Encoding.UTF8.GetBytes("The travel guideline.")));
         var directory = Path.Combine(Path.GetTempPath(), $"ai-studio-search-hits-{Guid.NewGuid():N}");
         var documentReader = new WebDocumentReader(this.rustService, NullLogger<WebDocumentReader>.Instance, () => WebDocumentRetrievalTests.CreatePathIn(directory));
-        var reader = new SearchHitReader(new WebPageRetrievalService(new HTMLParser(), documentReader), this.guardService, NullLogger<SearchHitReader>.Instance);
+        var slowReader = new SearchHitReader(new WebPageRetrievalService(new HTMLParser(), documentReader), this.guardService, NullLogger<SearchHitReader>.Instance);
         this.runtime.ReadDelay = TimeSpan.FromSeconds(30);
 
         try
         {
-            var contents = await reader.ReadAsync([server.Address("/document"), server.Address("/page")], DEFAULT_DOCUMENTS, 10_000, (_, documents) => Options(documents), maxDuration: TimeSpan.FromSeconds(2));
+            var contents = await slowReader.ReadAsync([server.Address("/document"), server.Address("/page")], DEFAULT_DOCUMENTS, 10_000, (_, documents) => Options(documents), maxDuration: TimeSpan.FromSeconds(2));
 
-            Assert.Multiple(() =>
+            using (Assert.EnterMultipleScope())
             {
                 Assert.That(contents[0].Failure, Does.Contain("time"), "A slow document must not hold up the search beyond its time.");
                 Assert.That(contents[1].Failure, Is.Null, "The other hits are read all the same.");
-            });
+            }
         }
         finally
         {
@@ -152,14 +152,14 @@ public sealed class SearchHitReaderTests
         using var server = new LoopbackWebServer();
         var refused = server.Address("/refused");
 
-        var contents = await this.reader.ReadAsync([refused, server.Address("/page")], DEFAULT_DOCUMENTS, 10_000, (hit, documents) => Options(documents, target => target != refused));
+        var contents = await this.reader.ReadAsync([refused, server.Address("/page")], DEFAULT_DOCUMENTS, 10_000, (_, documents) => Options(documents, target => target != refused));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(contents[0].Failure, Is.Not.Null);
             Assert.That(contents[0].Markdown, Is.Empty);
             Assert.That(contents[1].Failure, Is.Null, "The other hits are read all the same.");
-        });
+        }
     }
 
     [Test]
@@ -169,15 +169,15 @@ public sealed class SearchHitReaderTests
 
         // A path which the file system refuses, so the document fails in a way no page does:
         var documentReader = new WebDocumentReader(this.rustService, NullLogger<WebDocumentReader>.Instance, () => WebDocumentRetrievalTests.CreatePathIn("invalid\0folder"));
-        var reader = new SearchHitReader(new WebPageRetrievalService(new HTMLParser(), documentReader), this.guardService, NullLogger<SearchHitReader>.Instance);
+        var failingReader = new SearchHitReader(new WebPageRetrievalService(new HTMLParser(), documentReader), this.guardService, NullLogger<SearchHitReader>.Instance);
 
-        var contents = await reader.ReadAsync([server.Address("/document"), server.Address("/page")], DEFAULT_DOCUMENTS, 10_000, (_, documents) => Options(documents));
+        var contents = await failingReader.ReadAsync([server.Address("/document"), server.Address("/page")], DEFAULT_DOCUMENTS, 10_000, (_, documents) => Options(documents));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(contents[0].Failure, Is.EqualTo("The hit could not be read."), "The search was read, and one hit must not cost it.");
             Assert.That(contents[1].Failure, Is.Null, "The other hits are read all the same.");
-        });
+        }
     }
 
     [Test]
@@ -195,11 +195,11 @@ public sealed class SearchHitReaderTests
 
         var contents = await this.reader.ReadAsync([server.Address("/redirect")], DEFAULT_DOCUMENTS, 10_000, (_, documents) => Options(documents, target => target.Host is "127.0.0.1"));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(contents[0].Failure, Is.Not.Null);
             Assert.That(contents[0].Failure, Does.Not.Contain("login.example.org"), "An address in a tool result counts as given in the chat, and the model must not get one the server chose.");
-        });
+        }
     }
 
     [Test]

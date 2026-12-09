@@ -106,7 +106,7 @@ public sealed class WebDocumentRetrievalTests
             return true;
         }));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(retrieved.ContentKind, Is.EqualTo(WebContentKind.DOCUMENT));
             Assert.That(retrieved.ExtractedPage.Markdown, Is.EqualTo(DOCUMENT_TEXT));
@@ -117,7 +117,7 @@ public sealed class WebDocumentRetrievalTests
             Assert.That(this.runtime.ReadFiles, Has.Count.EqualTo(1));
             Assert.That(Path.GetDirectoryName(this.runtime.ReadFiles[0]), Is.EqualTo(this.directoryPath));
             Assert.That(this.LeftAFileBehind(), Is.False, "A document must not stay on the disk once it was read.");
-        });
+        }
     }
 
     [Test]
@@ -148,11 +148,11 @@ public sealed class WebDocumentRetrievalTests
 
         var retrieved = await this.service.RetrieveAsync(server.Address("/document.pdf"), Options());
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(retrieved.ContentKind, Is.EqualTo(WebContentKind.DOCUMENT), "A server which names no media type still names the file.");
             Assert.That(retrieved.ExtractedPage.Markdown, Is.EqualTo(DOCUMENT_TEXT));
-        });
+        }
     }
 
     [Test]
@@ -162,11 +162,11 @@ public sealed class WebDocumentRetrievalTests
 
         var retrieved = await this.service.RetrieveAsync(server.Address("/document"), Options());
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(retrieved.ContentKind, Is.EqualTo(WebContentKind.HTML_PAGE), "A response without a media type is a page, as before.");
             Assert.That(this.runtime.ReadFiles, Is.Empty);
-        });
+        }
     }
 
     [Test]
@@ -177,11 +177,11 @@ public sealed class WebDocumentRetrievalTests
 
         var exception = await Assert.ThrowsAsync<TimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1)));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Does.Contain("1 seconds"), "The runtime's own timeout of several minutes would hold up the chat far longer.");
             Assert.That(this.LeftAFileBehind(), Is.False);
-        });
+        }
     }
 
     [Test]
@@ -191,13 +191,13 @@ public sealed class WebDocumentRetrievalTests
 
         var exception = await Assert.ThrowsAsync<WebPageAccessBlockedException>(() => this.service.RetrieveAsync(server.Address("/document"), Options((_, _) => false)));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Reason, Is.EqualTo(WebPageAccessBlockReason.DOCUMENT_NOT_ALLOWED));
             Assert.That(exception.Message, Does.Not.Contain("127.0.0.1"), "The refusal reaches the model and must not hand it an address.");
             Assert.That(this.runtime.ReadFiles, Is.Empty);
             Assert.That(this.LeftAFileBehind(), Is.False);
-        });
+        }
     }
 
     [TestCase("image/png")]
@@ -210,13 +210,13 @@ public sealed class WebDocumentRetrievalTests
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => this.service.RetrieveAsync(server.Address("/document"), Options((_, _) => asked = true)));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Does.Contain("Unsupported content type"), "Such content is no document, so it gets no document's refusal either.");
             Assert.That(asked, Is.False, "Whether a document may be read is not even asked.");
             Assert.That(this.runtime.ReadFiles, Is.Empty);
             Assert.That(this.LeftAFileBehind(), Is.False);
-        });
+        }
     }
 
     [TestCase("application/zip")]
@@ -229,13 +229,13 @@ public sealed class WebDocumentRetrievalTests
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => this.service.RetrieveAsync(server.Address("/document"), Options((_, _) => asked = true)));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Does.Contain("Unsupported content type"), "It declares itself as no document, so it gets no document's refusal either, and costs no download up to the size limit.");
             Assert.That(asked, Is.False);
             Assert.That(this.runtime.ReadFiles, Is.Empty);
             Assert.That(this.LeftAFileBehind(), Is.False);
-        });
+        }
     }
 
     [Test]
@@ -260,11 +260,11 @@ public sealed class WebDocumentRetrievalTests
             TargetChosenByUser = true,
         }));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Does.Contain("Unsupported content type"), "Web search and the assistants read pages and text only.");
             Assert.That(this.runtime.ReadFiles, Is.Empty);
-        });
+        }
     }
 
     [Test]
@@ -275,12 +275,12 @@ public sealed class WebDocumentRetrievalTests
         // Its own type, so a search counts it as an expected outcome instead of logging an error:
         var exception = await Assert.ThrowsAsync<WebDocumentUnreadableException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(maxBytes: 1024)));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Does.Contain("too large"));
             Assert.That(this.runtime.ReadFiles, Is.Empty);
             Assert.That(this.LeftAFileBehind(), Is.False, "A partial download is deleted as well.");
-        });
+        }
     }
 
     [Test]
@@ -290,11 +290,11 @@ public sealed class WebDocumentRetrievalTests
 
         var retrieved = await this.service.RetrieveAsync(server.Address("/document"), Options(maxCharacters: 40));
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(retrieved.ExtractedPage.Markdown, Is.EqualTo(new string('a', 40)));
             Assert.That(retrieved.IsCutAtCharacterLimit, Is.True);
-        });
+        }
     }
 
     [Test]
@@ -304,10 +304,10 @@ public sealed class WebDocumentRetrievalTests
 
         var retrieved = await this.service.RetrieveAsync(server.Address("/page"), Options());
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(retrieved.ContentKind, Is.EqualTo(WebContentKind.HTML_PAGE));
             Assert.That(this.runtime.ReadFiles, Is.Empty);
-        });
+        }
     }
 }

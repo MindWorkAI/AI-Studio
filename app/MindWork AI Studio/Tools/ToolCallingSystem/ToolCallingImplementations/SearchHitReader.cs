@@ -74,7 +74,11 @@ public sealed class SearchHitReader(WebPageRetrievalService webPageRetrievalServ
             deadline.CancelAfter(duration);
 
         using var semaphore = new SemaphoreSlim(MAX_PARALLEL_READS);
+
+        // Task.WhenAll starts every read at once and waits for all of them, before the semaphore and the deadline are disposed:
+        // ReSharper disable AccessToDisposedClosure
         var reads = await Task.WhenAll(hits.Select((hit, index) => this.ReadHitAsync(hit, index, createOptions(hit, documents), semaphore, deadline.Token, token)));
+        // ReSharper restore AccessToDisposedClosure
         reads = ShareBudget(reads, maxContentCharacters);
 
         //

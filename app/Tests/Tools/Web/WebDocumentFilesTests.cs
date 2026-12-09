@@ -41,13 +41,13 @@ public sealed class WebDocumentFilesTests
         var first = WebDocumentFiles.CreatePath();
         var second = WebDocumentFiles.CreatePath();
 
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
             Assert.That(Path.GetDirectoryName(first), Is.EqualTo(Path.Join(this.dataDirectory, TemporaryFiles.FOLDER_NAME)));
             Assert.That(first, Is.Not.EqualTo(second));
             Assert.That(Path.GetExtension(first), Is.Empty, "Without an extension, the runtime decides the format by the content alone.");
             Assert.That(File.Exists(first), Is.False);
-        });
+        }
     }
 
     [Test]
