@@ -42,7 +42,7 @@
                     @if (this.IsApprovalNeedLockedByOrganization)
                     {
                         @* MudTooltip.RootStyle is set as a workaround for issue -> https://github.com/MudBlazor/MudBlazor/issues/10882 *@
-                        <MudTooltip Text="@this.OrganizationDecidesApprovalNeedText" Arrow="@true" Placement="Placement.Right" RootStyle="display:inline-flex;">
+                        <MudTooltip Text="@TA("Your organization decides whether this tool requires confirmation.")" Arrow="@true" Placement="Placement.Right" RootStyle="display:inline-flex;">
                             <MudIcon Icon="@AppIcons.LOCK" Color="Color.Error" Size="Size.Small" Class="mr-1"/>
                         </MudTooltip>
                     }

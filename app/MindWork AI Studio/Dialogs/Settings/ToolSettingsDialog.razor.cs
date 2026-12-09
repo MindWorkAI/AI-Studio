@@ -90,8 +90,6 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// </summary>
     private bool IsApprovalNeedLockedByOrganization => this.item?.ApprovalNeed.IsLocked is true;
 
-    private string OrganizationDecidesApprovalNeedText => TA("Your organization decides whether this tool requires confirmation.");
-
     private void ChangeApprovalNeed(bool requiresApproval) => this.approvalNeed = requiresApproval ? ToolApprovalNeed.REQUIRED : ToolApprovalNeed.NOT_REQUIRED;
 
     /// <summary>
@@ -106,7 +104,8 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// </summary>
     /// <remarks>
     /// Only the most important limit is shown: a tool which always asks makes every other one meaningless, and a
-    /// choice which the organization fixed cannot be changed whatever the mode says.
+    /// choice which the organization fixed cannot be changed whatever the mode says. That one needs no notice, since
+    /// the lock at the switch tells it, as at every other setting the organization manages.
     /// </remarks>
     private string GetApprovalNeedNotice()
     {
@@ -117,7 +116,7 @@ public partial class ToolSettingsDialog : SettingsDialogBase
             return TA("This tool asks for your confirmation in any case, since it acts in a way which no setting should allow on its own.");
 
         if (this.item.ApprovalNeed.IsLocked)
-            return this.OrganizationDecidesApprovalNeedText;
+            return string.Empty;
 
         var mode = this.SettingsManager.ConfigurationData.Tools.ToolApprovalMode;
         if (mode is not ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL)
