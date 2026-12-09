@@ -26898,6 +26898,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Read Documents
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2233190715"] = "Dokumente lesen"
 
+-- (Optional) HTTP timeout for loading a web page in seconds. For a document, it is the longest pause while downloading, so a large document may take longer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2470270848"] = "(Optional) HTTP-Zeitlimit zum Laden einer Webseite in Sekunden. Bei einem Dokument ist es die längste Pause beim Herunterladen, sodass ein großes Dokument länger dauern kann."
+
 -- This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and this address is none of them.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2555293834"] = "Diese Adresse hat ein Dokument zurückgegeben, etwa eine PDF-Datei. Dokumente werden nur aus dem Wiki und von den zulässigen privaten Hosts gelesen, die in AI Studio konfiguriert sind, und diese Adresse gehört nicht dazu."
 
@@ -26945,9 +26948,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- (Optional) Whether AI Studio attaches a document the AI read, such as a PDF, to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the document being loaded again. AI Studio does so only in a chat, and only when the whole text fits the context window of the model, up to the share at which AI Studio asks before sending. Otherwise, the AI gets the beginning of the document, cut at the maximum content characters, for the current answer only. The chat keeps a copy of each attached document in its folder. By default, AI Studio attaches every document. Internal documents, those of the wiki and of the allowed private hosts, can be kept out of the folders of chats.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3914518191::INFORMAL"] = "(Optional) Ob AI Studio ein Dokument, das die KI gelesen hat, z. B. eine PDF-Datei, vollständig an deine Nachricht anhängt, als hättest du die Datei selbst angehängt. Du kannst dann Folgefragen dazu stellen, ohne dass das Dokument erneut geladen wird. AI Studio tut das nur in einem Chat und nur, wenn der ganze Text in das Kontextfenster des Modells passt, bis zu dem Anteil, ab dem AI Studio vor dem Senden nachfragt. Andernfalls erhält die KI nur für die aktuelle Antwort den Anfang des Dokuments, abgeschnitten bei der maximalen Anzahl an Inhaltszeichen. Der Chat bewahrt eine Kopie jedes angehängten Dokuments in seinem Ordner auf. Standardmäßig hängt AI Studio jedes Dokument an. Interne Dokumente, also die des Wikis und der zulässigen privaten Hosts, lassen sich aus den Ordnern der Chats heraushalten."
-
--- (Optional) HTTP timeout for loading a web page in seconds.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T4126164830"] = "(Optional) HTTP-Zeitlimit zum Laden einer Webseite in Sekunden."
 
 -- The setting '{0}' must be a positive integer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T4199432074"] = "Die Einstellung „{0}“ muss eine positive ganze Zahl sein."
