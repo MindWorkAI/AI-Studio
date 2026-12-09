@@ -200,7 +200,7 @@ pub enum ExtractionErrorCode {
     /// The file was read as text, but its bytes are not text.
     NotTextContent,
 
-    /// The file is an executable, no matter what its extension claims.
+    /// The file is a program, an installer, or an app package, no matter what its extension claims.
     ExecutableRejected,
 
     Unsupported,
@@ -777,7 +777,7 @@ enum ExtractionRoute {
     Text,
     Image,
 
-    /// The file is an executable and is never read.
+    /// The file is a program, an installer, or an app package, and is never read.
     Executable,
 
     /// A format we recognize but have no reader for, e.g. the legacy binary Office formats.
@@ -836,7 +836,11 @@ fn route_from_content(fmt: FileFormat) -> Option<ExtractionRoute> {
         FileFormat::MicrosoftWordDocument | FileFormat::MicrosoftPowerpointPresentation => Some(ExtractionRoute::Unsupported),
 
         _ => match fmt.kind() {
-            Kind::Executable => Some(ExtractionRoute::Executable),
+            //
+            // An installer or an app package, such as an MSI, a DEB, or an APK, installs a program
+            // once it is opened, so it counts as one:
+            //
+            Kind::Executable | Kind::Package => Some(ExtractionRoute::Executable),
             Kind::Image => Some(ExtractionRoute::Image),
             Kind::Ebook | Kind::Archive | Kind::Compressed => Some(ExtractionRoute::Unsupported),
             _ => None,
@@ -2239,6 +2243,21 @@ mod tests {
     async fn a_program_without_an_extension_is_refused() {
         assert_eq!(error_codes_of("guideline", &ms_dos_program()).await, vec!["EXECUTABLE_REJECTED"]);
         assert_eq!(error_codes_of("guideline", b"\x7FELF\x02\x01\x01\x00").await, vec!["EXECUTABLE_REJECTED"]);
+    }
+
+    #[test]
+    fn installers_and_app_packages_count_as_programs() {
+        for format in [FileFormat::MicrosoftSoftwareInstaller, FileFormat::DebianPackage, FileFormat::RedHatPackageManager, FileFormat::AndroidPackage, FileFormat::Appimage, FileFormat::WindowsAppPackage, FileFormat::JavaArchive] {
+            assert!(is_executable_content(format), "{format:?} installs or starts a program once it is opened");
+        }
+
+        assert!(!is_executable_content(FileFormat::OfficeOpenXmlDocument), "a document is no program");
+    }
+
+    #[tokio::test]
+    async fn an_installer_is_refused_whatever_its_name() {
+        assert_eq!(error_codes_of("guideline", b"!<arch>\ndebian-binary   ").await, vec!["EXECUTABLE_REJECTED"]);
+        assert_eq!(error_codes_of("guideline.pdf", b"\xED\xAB\xEE\xDB\x03\x00\x00\x00").await, vec!["EXECUTABLE_REJECTED"]);
     }
 
     #[tokio::test]
