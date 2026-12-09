@@ -1492,7 +1492,8 @@ CONFIG["SETTINGS"] = {}
 --   documentAccess        From where the AI reads documents such as PDF, Word, PowerPoint, Excel,
 --                         or OpenDocument files. AI Studio recognizes the format by the content,
 --                         filters the text for prompt injections, and cuts it at
---                         maxContentCharacters. Documents from a private or VPN address or from the
+--                         maxContentCharacters, unless it attaches the whole document to the chat,
+--                         see attachDocuments. Documents from a private or VPN address or from the
 --                         Confluence wiki require a provider with HIGH confidence and raise the
 --                         chat to HIGH. The values besides OFF carry the names of
 --                         internalPageOutboundDataRestriction, whose configured services are the
@@ -1519,8 +1520,28 @@ CONFIG["SETTINGS"] = {}
 --                         Requires AI Studio v26.12.1 or newer; older versions ignore it.
 --   maxDocumentMegabytes  The largest document the AI may download, in megabytes, as an integer
 --                         string, at most 200. Default: 50. The document lands in a temporary file
---                         while its text is read and is deleted right after. Requires AI Studio
---                         v26.12.1 or newer; older versions ignore it.
+--                         while its text is read and is deleted right after, unless AI Studio
+--                         attaches it to the chat, see attachDocuments. Requires AI Studio v26.12.1
+--                         or newer; older versions ignore it.
+--   attachDocuments       Whether AI Studio attaches a document which read_web_page reads to the
+--                         chat, in a chat only, not in an assistant. When the whole text fits the
+--                         room left in the context window of the model, up to the share from which
+--                         AI Studio asks before sending, the AI gets the whole text instead of the
+--                         first maxContentCharacters characters, and AI Studio attaches the file to
+--                         the latest message of the user once the answer ends. Later requests send
+--                         its text along, and the AI does not load the same address again. The chat
+--                         folder keeps a copy of the file. A document which does not fit, or whose
+--                         model has no known context window, is cut as before. Allowed values are:
+--                           OFF                   -> the AI reads documents for the current answer
+--                                                    only, cut at maxContentCharacters.
+--                           ONLY_PUBLIC_DOCUMENTS -> only documents from public addresses; internal
+--                                                    ones, as documentAccess defines them, stay out
+--                                                    of the chat folders.
+--                           ALL_DOCUMENTS         -> all documents, internal ones included. This is
+--                                                    the default.
+--                         An unknown value counts as OFF. Documents which web_search and
+--                         search_confluence read are never attached. Requires AI Studio v26.12.1 or
+--                         newer; older versions ignore it.
 --
 -- Field names of the Search Confluence tool, which supports Confluence Data Center. Confluence
 -- Cloud is not supported yet.
@@ -1562,6 +1583,7 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.allowedPrivateHosts"] = "example.org, *.example.org",
 --     ["read_web_page.internalPageOutboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
 --     ["read_web_page.documentAccess"] = "ONLY_CONFIGURED_SERVICES",
+--     ["read_web_page.attachDocuments"] = "ONLY_PUBLIC_DOCUMENTS",
 --     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/"
 -- }
 --

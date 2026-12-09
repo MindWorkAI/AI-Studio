@@ -32,4 +32,14 @@ public sealed class WebDocumentOptions
     /// it together with the rest of that action. Null reports it right away.
     /// </summary>
     public PromptInjectionReportingScope? ReportingScope { get; init; }
+
+    /// <summary>
+    /// Whether the file the document was downloaded to stays once its text was read, for the caller to keep.
+    /// </summary>
+    /// <remarks>
+    /// The caller then owns the file, see RetrievedWebPage.DocumentPath, and deletes it once it does not keep it, such
+    /// as when the document is too long to keep in a chat. A retrieval which fails or is cancelled deletes the file all
+    /// the same. Only Read Web Page keeps documents, see ReadWebPageTool; the searches which read their hits never do.
+    /// </remarks>
+    public bool KeepFile { get; init; }
 }

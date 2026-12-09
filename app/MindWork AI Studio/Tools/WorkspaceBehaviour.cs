@@ -1402,7 +1402,7 @@ public static partial class WorkspaceBehaviour
     /// <param name="extension">The extension of the file, with its dot, which tells the type of the document.</param>
     private static string NextWebDocumentPath(ChatThread chat, string webDocumentDirectory, string title, string extension)
     {
-        var stem = ManagedWebDocumentAttachment.NormalizeTitleStem(title);
+        var stem = ManagedWebDocumentAttachment.NormalizeTitleStem(title, extension);
         string targetPath;
         do
         {

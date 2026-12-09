@@ -209,6 +209,29 @@ public sealed class AttachmentsFromToolsTests
         }
     }
 
+    [TestCase(ADDRESS, true)]
+    [TestCase("https://EXAMPLE.org/papers/attention.pdf#page=3", true)]
+    [TestCase("https://example.org/papers/attention.pdf?version=2", false)]
+    public void TheChatFindsTheDocumentItHoldsForAnAddress(string address, bool expected)
+    {
+        var question = Text("Summarize the paper.");
+        question.FileAttachments = [Document(ADDRESS)];
+        var chat = Chat(Block(ChatRole.USER, question), Block(ChatRole.AI, Text("The paper says ...")));
+
+        Assert.That(chat.FindLoadedWebDocument(new Uri(address)) is not null, Is.EqualTo(expected), "Only what a server never sees may differ.");
+    }
+
+    [Test]
+    public void ADocumentWhoseTextIsGoneIsNotFound()
+    {
+        // Neither its file nor its stored text is left:
+        var question = Text("Summarize the paper.");
+        question.FileAttachments = [Document(ADDRESS) with { ProvenanceId = null }];
+        var chat = Chat(Block(ChatRole.USER, question));
+
+        Assert.That(chat.FindLoadedWebDocument(new Uri(ADDRESS)), Is.Null, "Nothing of it reaches the model anymore, so it has to be loaded again.");
+    }
+
     private static ContentText Text(string text) => new() { Text = text };
 
     private static ContentBlock Block(ChatRole role, ContentText content) => new() { ContentType = ContentType.TEXT, Role = role, Content = content };

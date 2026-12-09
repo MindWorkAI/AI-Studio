@@ -24,7 +24,10 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
     /// its text has the timeout of the options, as the download has. Whether a response counts as
     /// a document is decided by its media type, or by the file name of its address when it has
     /// none, as everything else is read as HTML or text; what kind of document it is, the runtime
-    /// decides by its content.
+    /// decides by its content.<br/><br/>
+    /// A caller which asks to keep the file, see WebDocumentOptions.KeepFile, gets it with the
+    /// document and deletes it itself. Only a document which was read is handed over: a failed or
+    /// cancelled retrieval deletes its file here.
     /// </remarks>
     public async Task<RetrievedWebPage> RetrieveAsync(
         Uri url,
@@ -32,13 +35,15 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
         CancellationToken token = default)
     {
         string? documentPath = null;
+        RetrievedWebPage? retrievedPage = null;
         try
         {
-            return await this.RetrieveCoreAsync(url, options, path => documentPath = path, token);
+            retrievedPage = await this.RetrieveCoreAsync(url, options, path => documentPath = path, token);
+            return retrievedPage;
         }
         finally
         {
-            if (documentPath is not null)
+            if (documentPath is not null && retrievedPage?.DocumentPath != documentPath)
                 documentReader?.Delete(documentPath);
         }
     }
@@ -184,6 +189,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
             ReachedNonPublicAddress = reachedNonPublicAddress,
             IsCutAtCharacterLimit = extraction.IsShortened,
             HasUnreadableParts = extraction.Outcome is FileExtractionOutcome.PARTIAL,
+            DocumentPath = documents.KeepFile ? path : null,
         };
     }
 

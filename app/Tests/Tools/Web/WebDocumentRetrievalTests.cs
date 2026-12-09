@@ -78,7 +78,7 @@ public sealed class WebDocumentRetrievalTests
 
     private static LoopbackDocument Pdf(string text, string? fileName = null) => new("application/pdf", Encoding.UTF8.GetBytes(text), fileName);
 
-    private static WebPageRetrievalOptions Options(Func<Uri, bool, bool>? isAllowed = null, long maxBytes = 1024 * 1024, int maxCharacters = 10_000, int timeoutSeconds = 10) => new()
+    private static WebPageRetrievalOptions Options(Func<Uri, bool, bool>? isAllowed = null, long maxBytes = 1024 * 1024, int maxCharacters = 10_000, int timeoutSeconds = 10, bool keepFile = false) => new()
     {
         TimeoutSeconds = timeoutSeconds,
         TargetChosenByUser = true,
@@ -87,6 +87,7 @@ public sealed class WebDocumentRetrievalTests
             IsAllowed = isAllowed ?? ((_, _) => true),
             MaxBytes = maxBytes,
             MaxCharacters = maxCharacters,
+            KeepFile = keepFile,
         },
     };
 
@@ -309,5 +310,56 @@ public sealed class WebDocumentRetrievalTests
             Assert.That(retrieved.ContentKind, Is.EqualTo(WebContentKind.HTML_PAGE));
             Assert.That(this.runtime.ReadFiles, Is.Empty);
         }
+    }
+
+    [Test]
+    public async Task ADocumentWhoseFileTheCallerKeepsStaysForTheCaller()
+    {
+        using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
+
+        var retrieved = await this.service.RetrieveAsync(server.Address("/document"), Options(keepFile: true));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(retrieved.DocumentPath, Is.Not.Null);
+            Assert.That(Path.GetDirectoryName(retrieved.DocumentPath), Is.EqualTo(this.directoryPath));
+            Assert.That(File.Exists(retrieved.DocumentPath), Is.True, "The caller owns the file now and decides whether to keep it.");
+            Assert.That(retrieved.ExtractedPage.Markdown, Is.EqualTo(DOCUMENT_TEXT));
+        }
+    }
+
+    [Test]
+    public async Task WithoutKeepingADocumentNoFileIsHandedOver()
+    {
+        using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
+
+        var retrieved = await this.service.RetrieveAsync(server.Address("/document"), Options());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(retrieved.DocumentPath, Is.Null);
+            Assert.That(this.LeftAFileBehind(), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task AKeptDocumentWhichCannotBeReadInTimeIsDeletedAllTheSame()
+    {
+        using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
+        this.runtime.ReadDelay = TimeSpan.FromSeconds(30);
+
+        await Assert.ThrowsAsync<TimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1, keepFile: true)));
+
+        Assert.That(this.LeftAFileBehind(), Is.False, "Only a document which was read is handed over; nobody else would delete the file.");
+    }
+
+    [Test]
+    public async Task APageHasNoFileToKeep()
+    {
+        using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
+
+        var retrieved = await this.service.RetrieveAsync(server.Address("/page"), Options(keepFile: true));
+
+        Assert.That(retrieved.DocumentPath, Is.Null);
     }
 }

@@ -74,4 +74,31 @@ public sealed class ContextWindowRoom(ConversationTokenCounter tokenCounter, ILo
             return null;
         }
     }
+
+    /// <summary>
+    /// Counts a text with the tokenizer which measures the room, such as the text of a document a tool read.
+    /// </summary>
+    /// <param name="context">The context of the call, with the settings of its provider.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="token">Ends the count when nobody needs it anymore.</param>
+    /// <returns>The tokens of the text, or null when it could not be counted.</returns>
+    public async Task<int?> CountAsync(ToolExecutionContext context, string text, CancellationToken token)
+    {
+        if (context.ProviderSettings.UsedLLMProvider is LLMProviders.NONE)
+            return null;
+
+        try
+        {
+            return await tokenCounter.CountTextAsync(context.ProviderSettings, text, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Could not count the text of the result of the tool '{ToolId}'.", context.Definition.Id);
+            return null;
+        }
+    }
 }

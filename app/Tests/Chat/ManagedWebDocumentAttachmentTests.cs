@@ -4,6 +4,8 @@ using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Tools;
 
+using Microsoft.Extensions.Logging.Abstractions;
+
 namespace AIStudio.Tests.Chat;
 
 /// <summary>
@@ -29,6 +31,9 @@ public sealed class ManagedWebDocumentAttachmentTests
         SettingsManager.DataDirectory = this.testDirectory;
         WorkspaceBehaviour.TestDataDirectory = this.testDirectory;
 
+        // Read Web Page stages its documents in the temporary folder below the data directory:
+        TemporaryFiles.Initialize(this.testDirectory, NullLogger.Instance);
+
         await WorkspaceBehaviour.ForceReloadWorkspaceTreeAsync();
     }
 
@@ -37,6 +42,7 @@ public sealed class ManagedWebDocumentAttachmentTests
     {
         SettingsManager.DataDirectory = this.previousDataDirectory;
         WorkspaceBehaviour.TestDataDirectory = null;
+        TemporaryFiles.Initialize(TestHost.DATA_DIRECTORY, NullLogger.Instance);
 
         // Whoever reads the cache next must not get the chats of this test:
         WorkspaceBehaviour.InvalidateWorkspaceTreeCache();
@@ -49,6 +55,37 @@ public sealed class ManagedWebDocumentAttachmentTests
         {
             // A temporary directory we could not remove says nothing about the code under test.
         }
+    }
+
+    [Test]
+    public void ADownloadedDocumentIsStagedUnderItsTitle()
+    {
+        var download = Path.Combine(this.testDirectory, "download");
+        File.WriteAllText(download, "%PDF-1.7 attention");
+
+        var staged = ManagedWebDocumentAttachment.CreateStaged(download, ".pdf", ADDRESS, "Attention is all you need.PDF");
+        var folder = Path.GetRelativePath(this.testDirectory, staged.FilePath).Split(Path.DirectorySeparatorChar)[0];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.Exists(download), Is.False, "The download is moved, not copied.");
+            Assert.That(staged.IsStaged, Is.True);
+            Assert.That(staged.FileName, Is.EqualTo("Attention is all you need.pdf"), "A title which is a file name names its file with one extension.");
+            Assert.That(folder, Is.EqualTo(TemporaryFiles.FOLDER_NAME));
+            Assert.That(File.ReadAllText(staged.FilePath), Is.EqualTo("%PDF-1.7 attention"));
+            Assert.That(staged.SourceAddress, Is.EqualTo(ADDRESS));
+            Assert.That(ManagedAttachment.TryDeleteOwnedFile(staged, Guid.NewGuid()), Is.True, "Nobody would delete a staged document which its chat never takes.");
+        }
+    }
+
+    [TestCase("report.pdf", ".pdf", "report")]
+    [TestCase("report.PDF", ".pdf", "report")]
+    [TestCase("Version 2.1 of the guideline", ".pdf", "Version 2.1 of the guideline")]
+    [TestCase("report.pdf", ".docx", "report.pdf")]
+    [TestCase(".pdf", ".pdf", "document")]
+    public void TheTitleOfADocumentNamesItsFile(string title, string extension, string expected)
+    {
+        Assert.That(ManagedWebDocumentAttachment.NormalizeTitleStem(title, extension), Is.EqualTo(expected), "Only the extension of the file is taken from a title, never a part of the title which merely holds a period.");
     }
 
     [Test]

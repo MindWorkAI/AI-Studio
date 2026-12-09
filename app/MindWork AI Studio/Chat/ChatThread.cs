@@ -931,19 +931,15 @@ public sealed record ChatThread
         if (question is null)
             return attachments;
 
-        var loadedAddresses = this.Blocks
-            .Select(block => block.Content)
-            .OfType<IContent>()
-            .SelectMany(content => content.FileAttachments)
-            .OfType<ManagedWebDocumentAttachment>()
-            .Select(document => SourceKey(document.SourceAddress))
+        var loadedAddresses = this.LoadedWebDocuments()
+            .Select(document => WebDocumentKey(document.SourceAddress))
             .ToHashSet(StringComparer.Ordinal);
 
         var keptAttachments = new List<FileAttachment>(question.FileAttachments);
         var leftOut = new List<ManagedAttachment>();
         foreach (var attachment in attachments)
         {
-            if (attachment is ManagedWebDocumentAttachment document && !loadedAddresses.Add(SourceKey(document.SourceAddress)))
+            if (attachment is ManagedWebDocumentAttachment document && !loadedAddresses.Add(WebDocumentKey(document.SourceAddress)))
                 leftOut.Add(attachment);
             else
                 keptAttachments.Add(attachment);
@@ -951,9 +947,40 @@ public sealed record ChatThread
 
         question.FileAttachments = keptAttachments;
         return leftOut;
-
-        static string SourceKey(string address) => WebAddresses.TryCreateRequestKey(address, out var requestKey) ? requestKey : address;
     }
+
+    /// <summary>
+    /// Finds the document the AI loaded from an address, which a message of this chat holds already, see ManagedWebDocumentAttachment.
+    /// </summary>
+    /// <remarks>
+    /// Addresses which differ only in what a server never sees, such as the case of the host or a fragment, count as
+    /// one, see WebAddresses.CreateRequestKey. A document whose file is gone and whose text was never stored counts as
+    /// none, since nothing of it reaches the model anymore.<br/><br/>
+    ///
+    /// Only messages count. A document which a call of the running answer loaded waits at that answer until it ends,
+    /// see AttachToQuestion, so the same answer may load it once more.
+    /// </remarks>
+    /// <param name="address">The address the AI asks for.</param>
+    /// <returns>The document, or null when no message of the chat holds one from this address.</returns>
+    public ManagedWebDocumentAttachment? FindLoadedWebDocument(Uri address)
+    {
+        var key = WebDocumentKey(address.ToString());
+        return this.LoadedWebDocuments().LastOrDefault(document => (document.ProvenanceId is not null || document.Exists) && WebDocumentKey(document.SourceAddress) == key);
+    }
+
+    /// <summary>
+    /// The documents the AI loaded which the messages of this chat hold, see ManagedWebDocumentAttachment.
+    /// </summary>
+    private IEnumerable<ManagedWebDocumentAttachment> LoadedWebDocuments() => this.Blocks
+        .Select(block => block.Content)
+        .OfType<IContent>()
+        .SelectMany(content => content.FileAttachments)
+        .OfType<ManagedWebDocumentAttachment>();
+
+    /// <summary>
+    /// Under which key the documents the AI loaded are told apart, see FindLoadedWebDocument.
+    /// </summary>
+    private static string WebDocumentKey(string address) => WebAddresses.TryCreateRequestKey(address, out var requestKey) ? requestKey : address;
 
     /// <summary>
     /// Finds the question an answer belongs to, see AttachToQuestion.
