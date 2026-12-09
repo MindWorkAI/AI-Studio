@@ -83,6 +83,29 @@ public sealed class ChatThreadTranscriptCleanupTests
     }
 
     [Test]
+    public void TheTranscriptRemovedFromASentMessageIsDeletedUnlessTheDraftHoldsItAsWell()
+    {
+        var removed = this.WriteTranscript("removed.md");
+        var drafted = this.WriteTranscript("drafted.md");
+        var question = Block(ChatRole.USER, removed, 1);
+        question.Content!.FileAttachments.Add(drafted);
+        var chat = new ChatThread { ChatId = this.chatId, Blocks = [question] };
+        chat.Draft.AddAttachments([drafted]);
+
+        // What the chat does once the user removed both in the attachments dialog of the message, and the chat was stored:
+        var wasRemoved = new ChatBlockActions(_ => false).TryRemoveAttachments(chat, question.Content, [removed, drafted]);
+        chat.DeleteManagedAttachmentsNoLongerReferenced([removed, drafted]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(wasRemoved, Is.True);
+            Assert.That(question.Content.FileAttachments, Is.Empty);
+            Assert.That(File.Exists(removed.FilePath), Is.False, "Nothing names the transcript anymore.");
+            Assert.That(File.Exists(drafted.FilePath), Is.True, "The message being written still holds the transcript.");
+        }
+    }
+
+    [Test]
     public void TheTranscriptOfAnotherChatStaysWhenItsMessageIsRemoved()
     {
         // A chat made from a chat template starts with the example conversation, which may name the transcript of the chat the template came from:

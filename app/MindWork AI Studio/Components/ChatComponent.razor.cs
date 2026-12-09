@@ -2876,6 +2876,22 @@ public partial class ChatComponent : MSGComponentBase
         this.StateHasChanged();
     }
 
+    private async Task RemoveAttachments(IContent content, IReadOnlyList<FileAttachment> removedAttachments)
+    {
+        var chat = this.ChatThread;
+        if (!this.blockActions.TryRemoveAttachments(chat, content, removedAttachments))
+            return;
+
+        // Like every other change, stored right away only while chats are stored automatically:
+        this.hasUnsavedChanges = true;
+        if (this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
+            await this.SaveThread();
+
+        // The chat no longer names these files, so they go, unless another message or the draft still holds them:
+        chat.DeleteManagedAttachmentsNoLongerReferenced(removedAttachments.OfType<ManagedAttachment>());
+        this.StateHasChanged();
+    }
+
     private async Task RegenerateBlock(IContent aiBlock)
     {
         if(!this.ChatThread.IsLLMProviderAllowed(this.Provider))
