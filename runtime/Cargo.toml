@@ -78,6 +78,11 @@ cfg-if = "1.0.5"
 pptx-to-md = "2.0.0"
 docx-to-md = "0.2.0"
 
+# Reads the table of contents of an Office package before one of the readers above unpacks it, see
+# office_package.rs. The same version and features as these readers and calamine use, so the build
+# gains no crate.
+zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
+
 # Reads the sections of OneNote notebooks (.one) page by page. It reads the file on demand instead of
 # loading it into memory, and so does every image it hands out. It is licensed under the MPL-2.0, which
 # is why its notices ship with the app, cf. resources/notices/THIRD_PARTY_DOCUMENT_NOTICES.md. Packages

@@ -30,6 +30,7 @@ use tokio_stream::wrappers::ReceiverStream;
 use tokenizers::tokenizer::Tokenizer;
 use typed_path::{PathType, TypedPath};
 use crate::onenote_markdown;
+use crate::office_package;
 
 #[derive(Debug, Serialize)]
 pub struct Chunk {
@@ -202,6 +203,10 @@ pub enum ExtractionErrorCode {
 
     /// The file is a program, an installer, or an app package, no matter what its extension claims.
     ExecutableRejected,
+
+    /// The package of an Office document has too many parts, or would take up too much memory when
+    /// unpacked, see `office_package`.
+    PackageTooLarge,
 
     Unsupported,
 
@@ -958,6 +963,14 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str) -> 
         },
 
         _ => {},
+    }
+
+    //
+    // The readers of these formats unpack the parts of the package into memory, so its table of
+    // contents is checked first:
+    //
+    if matches!(route, ExtractionRoute::Docx | ExtractionRoute::Odt | ExtractionRoute::PresentationPptx | ExtractionRoute::PresentationOdp | ExtractionRoute::Spreadsheet) {
+        office_package::check_off_worker(file_path).await?;
     }
 
     let stream = match route {
@@ -2258,6 +2271,20 @@ mod tests {
     async fn an_installer_is_refused_whatever_its_name() {
         assert_eq!(error_codes_of("guideline", b"!<arch>\ndebian-binary   ").await, vec!["EXECUTABLE_REJECTED"]);
         assert_eq!(error_codes_of("guideline.pdf", b"\xED\xAB\xEE\xDB\x03\x00\x00\x00").await, vec!["EXECUTABLE_REJECTED"]);
+    }
+
+    /// A package whose table of contents states a part too large is refused before a reader unpacks it.
+    #[tokio::test]
+    async fn a_document_whose_package_states_a_huge_part_is_refused() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("report.docx");
+        crate::office_package::tests::write_document_stating_size(&path, 4_000_000_000);
+
+        let codes: Vec<String> = extracted_events(&path, false).await.iter()
+            .filter_map(|event| event["metadata"].get("Error").map(|error| error["code"].as_str().expect("an error must carry its code").to_string()))
+            .collect();
+
+        assert_eq!(codes, vec!["PACKAGE_TOO_LARGE"]);
     }
 
     #[tokio::test]

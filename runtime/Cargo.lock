@@ -4398,6 +4398,7 @@ dependencies = [
  "windows-collections",
  "windows-native-keyring-store",
  "windows-registry",
+ "zip",
 ]
 
 [[package]]

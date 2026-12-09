@@ -31,6 +31,7 @@ public sealed class WebDocumentReaderTests
 
     [TestCase(FileExtractionErrorCode.UNSUPPORTED, true)]
     [TestCase(FileExtractionErrorCode.EXECUTABLE_REJECTED, true)]
+    [TestCase(FileExtractionErrorCode.PACKAGE_TOO_LARGE, true)]
     [TestCase(FileExtractionErrorCode.PDF_ENCRYPTED, true)]
     [TestCase(FileExtractionErrorCode.NO_TEXT_EXTRACTED, true)]
     [TestCase(FileExtractionErrorCode.NOT_A_VALID_PDF, true)]
@@ -41,5 +42,19 @@ public sealed class WebDocumentReaderTests
     {
         // A scanned PDF is what documents of the web bring along; a failure of the runtime or the disk is something going wrong:
         Assert.That(WebDocumentReader.IsFailureOfTheDocument(errorCode), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void AnOfficeDocumentTooLargeToUnpackIsNamedAsSuch()
+    {
+        // The code as the runtime sends it:
+        var code = new ContentStreamErrorDetails { Code = "PACKAGE_TOO_LARGE" }.ParsedCode;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(code, Is.EqualTo(FileExtractionErrorCode.PACKAGE_TOO_LARGE));
+            Assert.That(code.IsPermanentIndexingFailure, Is.True, "The same file fails the same way on every run.");
+            Assert.That(WebDocumentReader.DescribeFailure(FileExtractionResult.Failed(code, null)), Does.Contain("memory"), "Without its own text, the model only learns that the document could not be read.");
+        }
     }
 }

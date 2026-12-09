@@ -51,6 +51,7 @@ public sealed class WebDocumentReader(RustService rustService, ILogger<WebDocume
         FileExtractionErrorCode.UNSUPPORTED when extraction.DetectedFormat is not null => $"The document is a {extraction.DetectedFormat}, which AI Studio cannot read.",
         FileExtractionErrorCode.UNSUPPORTED => "The document has a format which AI Studio cannot read.",
         FileExtractionErrorCode.EXECUTABLE_REJECTED => "The address returned a program instead of a document, which is never read.",
+        FileExtractionErrorCode.PACKAGE_TOO_LARGE => "The document would take up too much memory when unpacked, so its text cannot be read.",
         FileExtractionErrorCode.PDF_ENCRYPTED => "The document is protected and cannot be opened.",
         FileExtractionErrorCode.NO_TEXT_EXTRACTED or FileExtractionErrorCode.NO_CONTENT => "No text could be read from the document. It might contain images only, such as a scanned PDF without a text layer.",
         FileExtractionErrorCode.NOT_A_VALID_PDF or FileExtractionErrorCode.NOT_A_VALID_SPREADSHEET or FileExtractionErrorCode.NOT_A_VALID_DOCUMENT or FileExtractionErrorCode.NOT_TEXT_CONTENT => "The document is damaged or not what it claims to be, so its text cannot be read.",
@@ -64,7 +65,7 @@ public sealed class WebDocumentReader(RustService rustService, ILogger<WebDocume
     /// </summary>
     /// <param name="errorCode">The code of the failed extraction.</param>
     internal static bool IsFailureOfTheDocument(FileExtractionErrorCode errorCode) => errorCode is
-        FileExtractionErrorCode.UNSUPPORTED or FileExtractionErrorCode.EXECUTABLE_REJECTED or FileExtractionErrorCode.PDF_ENCRYPTED or
+        FileExtractionErrorCode.UNSUPPORTED or FileExtractionErrorCode.EXECUTABLE_REJECTED or FileExtractionErrorCode.PACKAGE_TOO_LARGE or FileExtractionErrorCode.PDF_ENCRYPTED or
         FileExtractionErrorCode.NO_TEXT_EXTRACTED or FileExtractionErrorCode.NO_CONTENT or
         FileExtractionErrorCode.NOT_A_VALID_PDF or FileExtractionErrorCode.NOT_A_VALID_SPREADSHEET or FileExtractionErrorCode.NOT_A_VALID_DOCUMENT or FileExtractionErrorCode.NOT_TEXT_CONTENT;
 
