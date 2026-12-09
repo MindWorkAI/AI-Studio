@@ -1499,6 +1499,7 @@ public abstract class BaseProvider : IProvider, ISecretId
                     ProviderInstanceName = this.InstanceName,
                     ProviderType = this.Provider,
                     ModelId = chatModel.Id,
+                    ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
                 };
 
                 await foreach (var content in loop.RunAsync(adapter, loopContext, token))

@@ -658,7 +658,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
 
         var retrievalStatistics = retrievalResult.ErrorStatistics;
         logger.LogInformation(
-            "Completed web search. ToolCallId={ToolCallId}, Strategy={Strategy}, Backends={Backends}, CandidateCount={CandidateCount}, ResultCount={ResultCount}, RetrievedPageCount={RetrievedPageCount}, BlockedPageCount={BlockedPageCount}, PageTimeoutCount={PageTimeoutCount}, FailedPageCount={FailedPageCount}, EmptyContentCount={EmptyContentCount}, RetrievalTimedOut={RetrievalTimedOut}, ReturnedContentCharacters={ReturnedContentCharacters}, TruncatedResultCount={TruncatedResultCount}, Notes={Notes}",
+            "Completed web search. ToolCallId={ToolCallId}, Strategy={Strategy}, Backends={Backends}, CandidateCount={CandidateCount}, ResultCount={ResultCount}, RetrievedPageCount={RetrievedPageCount}, BlockedPageCount={BlockedPageCount}, PageTimeoutCount={PageTimeoutCount}, HttpErrorPageCount={HttpErrorPageCount}, FailedPageCount={FailedPageCount}, EmptyContentCount={EmptyContentCount}, RetrievalTimedOut={RetrievalTimedOut}, ReturnedContentCharacters={ReturnedContentCharacters}, TruncatedResultCount={TruncatedResultCount}, Notes={Notes}",
             context.ToolCallId,
             backendStrategy,
             string.Join(", ", searchResponse.Backends.Select(backend => backend.Name)),
@@ -667,6 +667,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
             retrievedPageCount,
             retrievalStatistics.BlockedCount,
             retrievalStatistics.PageTimedOutCount,
+            retrievalStatistics.HttpErrorCount,
             retrievalStatistics.FailedCount,
             retrievalStatistics.EmptyContentCount,
             retrievalResult.RetrievalTimedOut,

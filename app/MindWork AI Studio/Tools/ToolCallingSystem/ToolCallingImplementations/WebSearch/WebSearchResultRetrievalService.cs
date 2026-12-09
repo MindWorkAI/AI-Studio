@@ -57,6 +57,7 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
             counters.Attempted,
             counters.Blocked,
             counters.PageTimedOut,
+            counters.HttpError,
             counters.Failed,
             counters.EmptyContent);
 
@@ -134,11 +135,24 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
             LOGGER.LogInformation("Could not read the document of a search result. Reason={Reason}", exception.Message);
             return new(candidate, null, WebSearchPageRetrievalOutcome.UNREADABLE_DOCUMENT);
         }
+        catch (WebPageHttpErrorException exception)
+        {
+            //
+            // Expected on the web: search services list pages which are gone or refuse readers
+            // without a browser. Several pages of one search often answer like this, so only the
+            // first one is logged, without a stack trace; the summary of the search counts them all.
+            //
+            if (Interlocked.Increment(ref counters.HttpError) == 1)
+                LOGGER.LogWarning("A search result page answered with HTTP {HttpStatusCode}; the summary of the search counts any further ones. Url={Url}", (int)exception.StatusCode, candidate.RetrievalUrl);
+
+            return new(candidate, null, WebSearchPageRetrievalOutcome.FAILED);
+        }
         catch (InvalidOperationException exception)
         {
             //
             // The only outcome here which is not an expected one: a page was blocked on purpose,
-            // and a timeout is a limit the user set, but this is something going wrong. It is
+            // a timeout is a limit the user set, and an HTTP error is the doing of the server,
+            // but this is something going wrong. It is
             // logged rather than only counted, because a search which quietly returns one result
             // fewer is a search nobody can tell was incomplete.
             //
@@ -255,6 +269,7 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
         public int Attempted;
         public int Blocked;
         public int PageTimedOut;
+        public int HttpError;
         public int Failed;
         public int EmptyContent;
         public int RetrievalTimedOut;

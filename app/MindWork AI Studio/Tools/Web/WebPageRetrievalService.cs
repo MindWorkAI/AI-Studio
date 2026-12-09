@@ -111,10 +111,15 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
 
             if (triedOsSso && exception.StatusCode is HttpStatusCode.Unauthorized)
             {
-                throw new InvalidOperationException(
+                throw new WebPageHttpErrorException(
                     $"Loading the web page failed: The server returned HTTP 401 (Unauthorized) for '{url}'. The host is reachable and AI Studio already tried your operating system's default sign-in, but the server did not accept it or requires an additional browser session/cookies.",
+                    HttpStatusCode.Unauthorized,
                     exception);
             }
+
+            // The server answered, but not with the page, e.g., because it is gone:
+            if (exception.StatusCode is { } statusCode)
+                throw new WebPageHttpErrorException($"Loading the web page failed: {exception.Message}", statusCode, exception);
 
             throw new InvalidOperationException($"Loading the web page failed: {exception.Message}", exception);
         }

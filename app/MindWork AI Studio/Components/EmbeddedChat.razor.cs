@@ -254,6 +254,16 @@ public partial class EmbeddedChat : MSGComponentBase
     private CancellationToken countToken;
 
     /// <summary>
+    /// The chat this component counts as showing, see EmbeddedChatService.SetShown; null while it shows none.
+    /// </summary>
+    /// <remarks>
+    /// Blazor may dispose the component while it still loads a chat. It then counts as showing that chat no more, and
+    /// it stops counting only once it started: otherwise, the chat would count as shown forever, and a confirmation
+    /// which waits there would notify nobody.
+    /// </remarks>
+    private EmbeddedConversation? shownConversation;
+
+    /// <summary>
     /// What the next request carries, as far as it was counted.
     /// </summary>
     private ConversationTokens tokens = ConversationTokens.UNAVAILABLE;
@@ -374,7 +384,11 @@ public partial class EmbeddedChat : MSGComponentBase
             this.attachments = [];
             this.revealedMessageIndex = null;
             this.scrollsToRevealedMessage = false;
+            this.CountAsShown(null);
             this.conversation = await this.ChatService.GetAsync(this.Store, this.Component, this.ChatId, this.CreateThread);
+            if (!this.countToken.IsCancellationRequested)
+                this.CountAsShown(this.conversation);
+
             await this.RecountAsync();
         }
         else if (this.countedProviderId != this.Provider.Id || this.countedContextVersion != this.ContextVersion)
@@ -403,12 +417,30 @@ public partial class EmbeddedChat : MSGComponentBase
     protected override void DisposeResources()
     {
         this.ChatService.ConversationChanged -= this.OnConversationChangedAsync;
+        this.CountAsShown(null);
         this.countCancellation.Cancel();
         this.countCancellation.Dispose();
         base.DisposeResources();
     }
 
     #endregion
+
+    /// <summary>
+    /// Counts this component as showing another chat, or none, see shownConversation.
+    /// </summary>
+    /// <param name="next">The chat this component shows from now on; null for none.</param>
+    private void CountAsShown(EmbeddedConversation? next)
+    {
+        if (ReferenceEquals(this.shownConversation, next))
+            return;
+
+        if (this.shownConversation is { } previous)
+            this.ChatService.SetShown(previous, false);
+
+        this.shownConversation = next;
+        if (next is not null)
+            this.ChatService.SetShown(next, true);
+    }
 
     /// <summary>
     /// Renders the chat again when the service changed it, and counts again once an answer is complete.

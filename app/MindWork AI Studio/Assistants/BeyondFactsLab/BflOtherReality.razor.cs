@@ -31,6 +31,9 @@ public partial class BflOtherReality : MSGComponentBase
     private BflStoryTeller Teller { get; init; } = null!;
 
     [Inject]
+    private BflWebResearchConsent WebResearchConsent { get; init; } = null!;
+
+    [Inject]
     private IDialogService DialogService { get; init; } = null!;
 
     [Inject]
@@ -232,10 +235,17 @@ public partial class BflOtherReality : MSGComponentBase
         this.Teller.StartPerspectiveSuggestion(this.ProjectId, this.Provider);
     }
 
-    private void ReadStory()
+    private async Task ReadStory()
     {
-        if (this.CanTell)
-            this.Teller.StartStory(this.ProjectId, this.Provider, this.perspective);
+        if (!this.CanTell)
+            return;
+
+        // The story searches the web for literature unless the provider cannot, see BflStoryTeller.TellAsync:
+        var perspectiveToTell = this.perspective;
+        if (this.availability is not { CanResearch: false } && !await this.WebResearchConsent.AskAsync(this.DialogService, this.ProjectId))
+            return;
+
+        this.Teller.StartStory(this.ProjectId, this.Provider, perspectiveToTell);
     }
 
     private Task CancelAsync() => this.Teller.CancelAsync(this.ProjectId);

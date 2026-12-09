@@ -11,7 +11,7 @@ namespace AIStudio.Tests.Tools.ToolCalling;
 /// <remarks>
 /// /redirect sends the client on, to /page of this server unless the test names another address,
 /// /document, also with a file extension such as /document.pdf, answers with the document the test
-/// hands in, and every other path answers with a small HTML page.
+/// hands in, /missing answers with HTTP 404, and every other path answers with a small HTML page.
 /// </remarks>
 internal sealed class LoopbackWebServer : IDisposable
 {
@@ -53,9 +53,12 @@ internal sealed class LoopbackWebServer : IDisposable
                     continue;
                 }
 
-                var response = request.StartsWith("GET /redirect ", StringComparison.Ordinal)
-                    ? $"HTTP/1.1 302 Found\r\nLocation: {this.redirectLocation ?? this.Address("/page").ToString()}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                    : Page("<html><head><title>Travel</title></head><body><main><p>The travel policy of the intranet.</p></main></body></html>");
+                var response = request switch
+                {
+                    _ when request.StartsWith("GET /redirect ", StringComparison.Ordinal) => $"HTTP/1.1 302 Found\r\nLocation: {this.redirectLocation ?? this.Address("/page").ToString()}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    _ when request.StartsWith("GET /missing ", StringComparison.Ordinal) => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    _ => Page("<html><head><title>Travel</title></head><body><main><p>The travel policy of the intranet.</p></main></body></html>"),
+                };
 
                 await stream.WriteAsync(Encoding.UTF8.GetBytes(response), this.stop.Token);
             }

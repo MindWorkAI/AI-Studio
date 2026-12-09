@@ -232,6 +232,7 @@ internal sealed class Program
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();
         builder.Services.AddSingleton<IToolCallingLoop, ToolCallingLoop>();
+        builder.Services.AddSingleton<ToolRunConsentService>();
         builder.Services.AddSingleton<ThreadSafeRandom>();
         builder.Services.AddSingleton<AIJobService>();
         builder.Services.AddSingleton<AssistantSessionService>();
@@ -253,6 +254,7 @@ internal sealed class Program
         builder.Services.AddSingleton<BflWorkStateGenerator>();
         builder.Services.AddSingleton<BflFieldSuggestionGenerator>();
         builder.Services.AddSingleton<BflResultGenerator>();
+        builder.Services.AddSingleton<BflWebResearchConsent>();
         builder.Services.AddSingleton<BflResearchRunner>();
         builder.Services.AddSingleton<BflStoryTeller>();
         builder.Services.AddSingleton<BflMaterialService>();

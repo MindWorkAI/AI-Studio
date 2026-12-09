@@ -481,6 +481,10 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.IsThinking);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
+
+                // The instance, not only whether there is one: a call may wait right after the one before.
+                hash.Add(text.PendingToolApproval);
+                hash.Add(text.PendingToolApproval?.IsAnswered);
                 hash.Add(this.showToolTrace);
                 hash.Add(this.expandedToolInvocations.Count);
                 foreach (var expandedInvocation in this.expandedToolInvocations.Order())
@@ -490,6 +494,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                     hash.Add(invocation.Order);
                     hash.Add(invocation.ToolId);
                     hash.Add(invocation.Status);
+                    hash.Add(invocation.Approval);
                     hash.Add(invocation.StatusMessage);
                     hash.Add(invocation.Result);
                     hash.Add(invocation.JsonResult is not null);
@@ -522,6 +527,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         ToolInvocationTraceStatus.SUCCESS => Color.Success,
         ToolInvocationTraceStatus.ERROR => Color.Error,
         ToolInvocationTraceStatus.BLOCKED => Color.Warning,
+        ToolInvocationTraceStatus.DECLINED => Color.Error,
         _ => Color.Default,
     };
 
@@ -530,6 +536,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         ToolInvocationTraceStatus.SUCCESS => this.T("Executed"),
         ToolInvocationTraceStatus.ERROR => this.T("Failed"),
         ToolInvocationTraceStatus.BLOCKED => this.T("Blocked"),
+        ToolInvocationTraceStatus.DECLINED => this.T("Declined"),
         _ => this.T("Unknown"),
     };
 
