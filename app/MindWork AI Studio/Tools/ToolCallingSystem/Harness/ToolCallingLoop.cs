@@ -129,7 +129,11 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             }
             
             var roundAnswered = roundStreamedText || !string.IsNullOrWhiteSpace(round.TextOutput);
-            toolSources.MergeSources(round.Sources);
+            if (round.Sources.Count > 0)
+            {
+                toolSources.MergeSources(round.Sources);
+                context.CurrentAssistantContent?.KeepWhatTheToolsContributed(WithWhatTheToolsContributed(string.Empty));
+            }
 
             //
             // A call without an ID cannot be answered: the provider correlates the result by that
@@ -274,6 +278,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     context.CurrentAssistantContent?.KeepWebAddressesFromTools(outcome.ReturnedWebAddresses);
                     toolSources.MergeSources(outcome.Sources);
                     toolPassages.MergePassages(outcome.Passages);
+                    context.CurrentAssistantContent?.KeepWhatTheToolsContributed(WithWhatTheToolsContributed(string.Empty));
                     await context.AddToolInvocationAsync(outcome.Trace);
 
                     // A blocked call counts as a failure towards the model as much as an errored
@@ -291,7 +296,8 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         //
         // What the tools contributed goes out with the last chunk of the conversation: the sources,
         // and the passages the model received from them. One way out for every way the conversation
-        // ends, so none of them hands over the sources and forgets the passages.
+        // ends, so none of them hands over the sources and forgets the passages. The answer keeps it
+        // as well, for a conversation whose last chunk never arrives, see ContentText.KeepWhatTheToolsContributed.
         //
         ContentStreamChunk WithWhatTheToolsContributed(string content) => new(content, [..toolSources]) { Passages = [..toolPassages] };
 

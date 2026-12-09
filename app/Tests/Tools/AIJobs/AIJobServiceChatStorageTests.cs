@@ -6,6 +6,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.AIJobs;
+using AIStudio.Tools.RAG;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -195,6 +196,51 @@ public sealed class AIJobServiceChatStorageTests
             Assert.That(chat.Blocks[1].Content!.FileAttachments, Is.Empty, "The chat sends each document once.");
             Assert.That(File.Exists(again.FilePath), Is.False);
             Assert.That(File.Exists(earlier.FilePath), Is.True);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TheSourcesOfTheToolsStayWhenTheLastChunkNeverArrives(bool stop)
+    {
+        //
+        // The provider fails here, since the chat has none; a stop makes the job refuse every chunk after it. Either
+        // way, the chunk which brings what the tools contributed never reaches the answer:
+        //
+        var chat = NewChat("How is the weather?");
+        var answer = await this.AnswerAsync(chat, WorkspaceStorageBehavior.STORE_CHATS_MANUALLY, aiText =>
+        {
+            aiText.Text = "According to the weather service, it is sunny.";
+            aiText.KeepWhatTheToolsContributed(new ContentStreamChunk(string.Empty, [new Source("Weather", "https://example.org/weather", SourceOrigin.TOOL)])
+            {
+                Passages = [new SourcePassage { SourceUrl = "https://example.org/weather", Text = "Sunny, 24 degrees." }],
+            });
+        }, stop);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Sources.Select(source => source.URL), Is.EqualTo(new[] { "https://example.org/weather" }), "The answer rests on what the tools read, so it has to name it.");
+            Assert.That(answer.SourcePassages, Has.Count.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void WhatTheLastChunkBroughtIsNotAddedTwice()
+    {
+        var source = new Source("Weather", "https://example.org/weather", SourceOrigin.TOOL);
+        var passage = new SourcePassage { SourceUrl = "https://example.org/weather", Text = "Sunny, 24 degrees." };
+        var answer = new ContentText();
+        answer.BeginToolRun();
+        answer.KeepWhatTheToolsContributed(new ContentStreamChunk(string.Empty, [source]) { Passages = [passage] });
+        answer.ApplyStreamChunk(new ContentStreamChunk("It is sunny.", [source]) { Passages = [passage] }, "model-of-a-test", 2);
+
+        answer.EndToolRun();
+        answer.EndToolRun();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Sources, Has.Count.EqualTo(1));
+            Assert.That(answer.SourcePassages, Has.Count.EqualTo(1));
         }
     }
 
