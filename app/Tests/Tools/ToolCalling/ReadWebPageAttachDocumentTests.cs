@@ -16,6 +16,7 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 using AIStudio.Tools.Web;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
@@ -52,6 +53,7 @@ public sealed class ReadWebPageAttachDocumentTests
     private TemporaryProvenanceStore store = null!;
     private bool hasStore;
     private WebDocumentAttacher attacher = null!;
+    private LogRecorder log = null!;
     private ReadWebPageTool tool = null!;
 
     [SetUp]
@@ -79,7 +81,8 @@ public sealed class ReadWebPageAttachDocumentTests
         this.store = await TemporaryProvenanceStore.CreateAsync();
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         this.attacher = new WebDocumentAttacher(new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance), NullLogger<WebDocumentAttacher>.Instance, () => Task.FromResult<ProvenanceStoreClient?>(this.hasStore ? this.store.Client : null));
-        this.tool = new ReadWebPageTool(null!, this.guardService, null!, NullLogger<ReadWebPageTool>.Instance, this.attacher);
+        this.log = new LogRecorder();
+        this.tool = new ReadWebPageTool(null!, this.guardService, null!, this.log, this.attacher);
     }
 
     [TearDown]
@@ -137,7 +140,7 @@ public sealed class ReadWebPageAttachDocumentTests
     {
         var retrievedPage = this.Document(new string('a', 1_000));
 
-        var result = await this.CompleteAsync(retrievedPage, documentRoom: 100);
+        var result = await this.CompleteAsync(retrievedPage, DocumentRoom.Of(100));
 
         using (Assert.EnterMultipleScope())
         {
@@ -209,7 +212,7 @@ public sealed class ReadWebPageAttachDocumentTests
     [Test]
     public async Task WithoutRoomADocumentIsCutAsBefore()
     {
-        var result = await this.CompleteAsync(this.Document(new string('a', 1_000), keepFile: false), documentRoom: null);
+        var result = await this.CompleteAsync(this.Document(new string('a', 1_000), keepFile: false), DocumentRoom.None(DocumentNotAttachedReason.UNKNOWN_CONTEXT_WINDOW));
 
         using (Assert.EnterMultipleScope())
         {
@@ -226,7 +229,9 @@ public sealed class ReadWebPageAttachDocumentTests
         var chat = Chat();
         chat.RuntimeComponent = AIStudio.Tools.Components.TRANSLATION_ASSISTANT;
 
-        Assert.That(await this.attacher.MeasureRoomAsync(this.Context(chat), CancellationToken.None), Is.Null, "An assistant makes its messages anew with every run, so nothing would send the document again.");
+        var room = await this.attacher.MeasureRoomAsync(this.Context(chat), CancellationToken.None);
+
+        AssertNoRoom(room, DocumentNotAttachedReason.NOT_A_CHAT, "An assistant makes its messages anew with every run, so nothing would send the document again.");
     }
 
     [Test]
@@ -234,7 +239,9 @@ public sealed class ReadWebPageAttachDocumentTests
     {
         this.hasStore = false;
 
-        Assert.That(await this.attacher.MeasureRoomAsync(this.Context(Chat()), CancellationToken.None), Is.Null, "Every later request would read the file again.");
+        var room = await this.attacher.MeasureRoomAsync(this.Context(Chat()), CancellationToken.None);
+
+        AssertNoRoom(room, DocumentNotAttachedReason.NO_PROVENANCE_STORE, "Every later request would read the file again.");
     }
 
     [Test]
@@ -242,13 +249,105 @@ public sealed class ReadWebPageAttachDocumentTests
     {
         var withoutWindow = AIStudio.Settings.Provider.NONE with { UsedLLMProvider = LLMProviders.SELF_HOSTED, IsSelfHosted = true, Model = CHAT_MODEL };
 
-        Assert.That(await this.attacher.MeasureRoomAsync(this.Context(Chat(), withoutWindow), CancellationToken.None), Is.Null);
+        var room = await this.attacher.MeasureRoomAsync(this.Context(Chat(), withoutWindow), CancellationToken.None);
+
+        AssertNoRoom(room, DocumentNotAttachedReason.UNKNOWN_CONTEXT_WINDOW, "Nobody knows whether a document fits a window nobody stated.");
+    }
+
+    [Test]
+    public async Task WithoutAProviderNobodyCountsTheRoomForADocument()
+    {
+        var room = await this.attacher.MeasureRoomAsync(this.Context(Chat(), AIStudio.Settings.Provider.NONE), CancellationToken.None);
+
+        AssertNoRoom(room, DocumentNotAttachedReason.NOT_COUNTED, "Without a provider, nothing could be counted either.");
+    }
+
+    [Test]
+    public async Task AChatWhichFillsItsWindowLeavesNoRoomForADocument()
+    {
+        var question = new ContentText { Text = new string('q', 8_000) };
+        var chat = Chat(new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question });
+
+        var room = await this.attacher.MeasureRoomAsync(this.Context(chat, KnownWindow(1_000)), CancellationToken.None);
+
+        AssertNoRoom(room, DocumentNotAttachedReason.NO_ROOM_LEFT, "The chat is beyond the share from which AI Studio asks before it sends.");
     }
 
     [Test]
     public async Task InAChatWithAKnownWindowTheRoomIsMeasured()
     {
-        Assert.That(await this.attacher.MeasureRoomAsync(this.Context(Chat()), CancellationToken.None), Is.Positive);
+        var room = await this.attacher.MeasureRoomAsync(this.Context(Chat()), CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(room.Tokens, Is.Positive);
+            Assert.That(room.NotAttachedBecause, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task TheLogSaysThatADocumentWasAttached()
+    {
+        await this.CompleteAsync(this.Document(new string('a', 1_000)));
+
+        Assert.That(this.CompletedLine(), Does.Contain("AttachedInFull=True"));
+    }
+
+    [Test]
+    public async Task TheLogSaysThatADocumentDidNotFit()
+    {
+        await this.CompleteAsync(this.Document(new string('a', 1_000)), DocumentRoom.Of(100));
+
+        Assert.That(this.CompletedLine(), Does.Contain("AttachedInFull=False").And.Contain("NotAttachedReason=DOES_NOT_FIT"));
+    }
+
+    [Test]
+    public async Task TheLogSaysThatTheWindowOfTheModelIsUnknown()
+    {
+        // As in a chat with a model whose window nobody stated:
+        var withoutWindow = AIStudio.Settings.Provider.NONE with { UsedLLMProvider = LLMProviders.SELF_HOSTED, IsSelfHosted = true, Model = CHAT_MODEL };
+        var context = this.Context(Chat(), withoutWindow);
+        var room = await this.attacher.MeasureRoomAsync(context, CancellationToken.None);
+
+        await this.CompleteAsync(this.Document(new string('a', 1_000), keepFile: false), context, room, AttachedDocuments.ALL_DOCUMENTS);
+
+        Assert.That(this.CompletedLine(), Does.Contain("AttachedInFull=False").And.Contain("NotAttachedReason=UNKNOWN_CONTEXT_WINDOW"), "The person who reads the log learns what to set.");
+    }
+
+    [Test]
+    public async Task TheLogNamesTheSettingBeforeTheWindow()
+    {
+        // More room would change nothing about a setting which keeps internal documents out:
+        var result = await this.CompleteAsync(this.Document(new string('a', 1_000), keepFile: false, nonPublic: true), DocumentRoom.None(DocumentNotAttachedReason.UNKNOWN_CONTEXT_WINDOW), AttachedDocuments.ONLY_PUBLIC_DOCUMENTS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Attachments, Is.Empty);
+            Assert.That(this.CompletedLine(), Does.Contain("NotAttachedReason=INTERNAL_DOCUMENT"));
+        }
+    }
+
+    [TestCase(AttachedDocuments.OFF, false, "SWITCHED_OFF")]
+    [TestCase(AttachedDocuments.ONLY_PUBLIC_DOCUMENTS, true, "INTERNAL_DOCUMENT")]
+    public async Task TheLogNamesTheSettingWhichKeepsADocumentOut(AttachedDocuments attachedDocuments, bool isInternal, string expectedReason)
+    {
+        await this.CompleteAsync(this.Document(new string('a', 1_000), nonPublic: isInternal), attachedDocuments: attachedDocuments);
+
+        Assert.That(this.CompletedLine(), Does.Contain($"NotAttachedReason={expectedReason}"));
+    }
+
+    [Test]
+    public async Task TheLogOfAWebPageSaysNothingAboutAttaching()
+    {
+        await this.CompleteAsync(this.Document("<p>Travel guideline</p>", keepFile: false, contentKind: WebContentKind.HTML_PAGE, mediaType: "text/html"));
+
+        Assert.That(this.CompletedLine(), Does.Not.Contain("AttachedInFull").And.Not.Contain("NotAttachedReason"), "Only a document can be attached.");
+    }
+
+    [Test]
+    public void ARoomForADocumentHoldsTokens()
+    {
+        Assert.That(() => DocumentRoom.Of(0), Throws.InstanceOf<ArgumentOutOfRangeException>(), "A chat without room has a reason instead, see NO_ROOM_LEFT.");
     }
 
     [TestCase(100, 80_000, 80_000)]
@@ -280,10 +379,10 @@ public sealed class ReadWebPageAttachDocumentTests
         }
     }
 
-    private Task<ToolExecutionResult> CompleteAsync(RetrievedWebPage retrievedPage, int? documentRoom = LARGE_ROOM, AttachedDocuments attachedDocuments = AttachedDocuments.ALL_DOCUMENTS) =>
-        this.CompleteAsync(retrievedPage, this.Context(Chat()), documentRoom, attachedDocuments);
+    private Task<ToolExecutionResult> CompleteAsync(RetrievedWebPage retrievedPage, DocumentRoom? documentRoom = null, AttachedDocuments attachedDocuments = AttachedDocuments.ALL_DOCUMENTS) =>
+        this.CompleteAsync(retrievedPage, this.Context(Chat()), documentRoom ?? DocumentRoom.Of(LARGE_ROOM), attachedDocuments);
 
-    private async Task<ToolExecutionResult> CompleteAsync(RetrievedWebPage retrievedPage, ToolExecutionContext context, int? documentRoom, AttachedDocuments attachedDocuments)
+    private async Task<ToolExecutionResult> CompleteAsync(RetrievedWebPage retrievedPage, ToolExecutionContext context, DocumentRoom documentRoom, AttachedDocuments attachedDocuments)
     {
         await using var reportingScope = this.guardService.BeginAction();
         return await this.tool.CompleteRetrievalAsync(retrievedPage, context, reportingScope, MAX_CONTENT_CHARACTERS, null, attachedDocuments, documentRoom, CancellationToken.None);
@@ -292,7 +391,7 @@ public sealed class ReadWebPageAttachDocumentTests
     /// <summary>
     /// What a retrieval returns for a document, with the file it kept, see WebDocumentOptions.KeepFile.
     /// </summary>
-    private RetrievedWebPage Document(string text, bool keepFile = true, bool nonPublic = false, bool cutWhileRead = false, string? fileName = "Travel guideline.pdf", string mediaType = "application/pdf")
+    private RetrievedWebPage Document(string text, bool keepFile = true, bool nonPublic = false, bool cutWhileRead = false, string? fileName = "Travel guideline.pdf", string mediaType = "application/pdf", WebContentKind contentKind = WebContentKind.DOCUMENT)
     {
         string? path = null;
         if (keepFile)
@@ -305,7 +404,7 @@ public sealed class ReadWebPageAttachDocumentTests
         return new RetrievedWebPage
         {
             Page = new HTMLParserWebPage { RequestedUrl = url, FinalUrl = url, ContentType = mediaType, Body = string.Empty, DocumentPath = path, FileName = fileName },
-            ContentKind = WebContentKind.DOCUMENT,
+            ContentKind = contentKind,
             ExtractedPage = new ExtractedWebPage
             {
                 Title = fileName ?? "travel-guideline",
@@ -358,4 +457,50 @@ public sealed class ReadWebPageAttachDocumentTests
     /// Whether a downloaded or staged file stayed, below the data directory of the test.
     /// </summary>
     private bool LeftAFileBehind() => Directory.EnumerateFiles(this.dataDirectory, "*", SearchOption.AllDirectories).Any();
+
+    /// <summary>
+    /// The line the tool logged when it completed the retrieval of the test.
+    /// </summary>
+    private string CompletedLine() => this.log.Messages.Single(message => message.StartsWith("Completed web page retrieval.", StringComparison.Ordinal));
+
+    /// <summary>
+    /// Checks that no document is attached, for the reason given.
+    /// </summary>
+    /// <param name="room">What the measurement returned.</param>
+    /// <param name="expectedReason">Why no document should be attached.</param>
+    /// <param name="message">What the reason says.</param>
+    private static void AssertNoRoom(DocumentRoom room, DocumentNotAttachedReason expectedReason, string message)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(room.Tokens, Is.Null, "Without room, the tool reads as far as its own limit only.");
+            Assert.That(room.NotAttachedBecause, Is.EqualTo(expectedReason), message);
+        }
+    }
+
+    /// <summary>
+    /// Records what the tool writes to the log, from the level Information on.
+    /// </summary>
+    private sealed class LogRecorder : ILogger<ReadWebPageTool>
+    {
+        private readonly List<string> messages = [];
+
+        /// <summary>
+        /// The messages, in the order they were written.
+        /// </summary>
+        public IReadOnlyList<string> Messages => this.messages;
+
+        /// <inheritdoc />
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        /// <inheritdoc />
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Information;
+
+        /// <inheritdoc />
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (this.IsEnabled(logLevel))
+                this.messages.Add(formatter(state, exception));
+        }
+    }
 }

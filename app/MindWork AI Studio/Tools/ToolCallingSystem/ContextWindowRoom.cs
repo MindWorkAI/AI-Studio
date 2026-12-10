@@ -34,20 +34,20 @@ public sealed class ContextWindowRoom(ConversationTokenCounter tokenCounter, ILo
     /// <param name="token">Ends the count when nobody needs it anymore.</param>
     /// <returns>
     /// The tokens left before the share of the window from which AI Studio asks before it sends, zero when nothing is
-    /// left, or null when nobody knows: the window of the model is unknown, the conversation could not be counted, or
-    /// the call has no provider.
+    /// left, or why nobody knows: the window of the model is unknown, the conversation could not be counted, or the
+    /// call has no provider.
     /// </returns>
-    public async Task<int?> MeasureAsync(ToolExecutionContext context, CancellationToken token)
+    public async Task<MeasuredRoom> MeasureAsync(ToolExecutionContext context, CancellationToken token)
     {
         var provider = context.ProviderSettings;
         if (provider.UsedLLMProvider is LLMProviders.NONE)
-            return null;
+            return MeasuredRoom.Unmeasured(UnmeasuredRoomReason.NO_PROVIDER);
 
         try
         {
             var window = provider.GetModelProfile().Context;
             if (!window.IsKnown || window.DefaultTokens <= 0)
-                return null;
+                return MeasuredRoom.Unmeasured(UnmeasuredRoomReason.UNKNOWN_CONTEXT_WINDOW);
 
             //
             // Built rather than prepared: preparing the system prompt changes the thread, which belongs to the request.
@@ -58,20 +58,20 @@ public sealed class ContextWindowRoom(ConversationTokenCounter tokenCounter, ILo
             var parts = ConversationParts.Of(thread, systemPrompt, string.Empty, null, provider.SupportsImageInput(), context.OfferedToolDefinitions);
             var counted = await tokenCounter.CountAsync(provider, parts, ReportedHistory.UNKNOWN, token);
             if (!counted.IsKnown)
-                return null;
+                return MeasuredRoom.Unmeasured(UnmeasuredRoomReason.NOT_COUNTED);
 
             var shareToAsk = ChatCompressionOptions.Of(context.SettingsManager.ConfigurationData.ChatCompression).ShareToAsk;
             var limit = (long)Math.Floor(window.DefaultTokens * shareToAsk);
-            return (int)Math.Max(0, limit - counted.Tokens);
+            return MeasuredRoom.Of((int)Math.Max(0, limit - counted.Tokens));
         }
         catch (OperationCanceledException)
         {
-            return null;
+            return MeasuredRoom.Unmeasured(UnmeasuredRoomReason.NOT_COUNTED);
         }
         catch (Exception e)
         {
             logger.LogWarning(e, "Could not measure the room left in the context window for the result of the tool '{ToolId}'.", context.Definition.Id);
-            return null;
+            return MeasuredRoom.Unmeasured(UnmeasuredRoomReason.NOT_COUNTED);
         }
     }
 

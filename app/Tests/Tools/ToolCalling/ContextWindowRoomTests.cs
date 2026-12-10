@@ -60,7 +60,7 @@ public sealed class ContextWindowRoomTests
         var measured = await this.room.MeasureAsync(this.Context(thread, KnownWindow(CONTEXT_WINDOW)), CancellationToken.None);
 
         // The model still has to answer, and the user to ask the next question:
-        Assert.That(measured, Is.EqualTo(SHARE_TO_ASK_TOKENS - FakeRuntime.CountTokens(systemPrompt)));
+        Assert.That(measured.Tokens, Is.EqualTo(SHARE_TO_ASK_TOKENS - FakeRuntime.CountTokens(systemPrompt)));
     }
 
     [Test]
@@ -71,9 +71,9 @@ public sealed class ContextWindowRoomTests
         var withoutTools = Conversation(question, []);
         var withTools = Conversation(question, [toolResult]);
 
-        var empty = await this.room.MeasureAsync(this.Context(new ChatThread(), KnownWindow(CONTEXT_WINDOW)), CancellationToken.None);
-        var beforeTheTools = await this.room.MeasureAsync(this.Context(withoutTools, KnownWindow(CONTEXT_WINDOW)), CancellationToken.None);
-        var afterTheTools = await this.room.MeasureAsync(this.Context(withTools, KnownWindow(CONTEXT_WINDOW)), CancellationToken.None);
+        var empty = (await this.room.MeasureAsync(this.Context(new ChatThread(), KnownWindow(CONTEXT_WINDOW)), CancellationToken.None)).Tokens;
+        var beforeTheTools = (await this.room.MeasureAsync(this.Context(withoutTools, KnownWindow(CONTEXT_WINDOW)), CancellationToken.None)).Tokens;
+        var afterTheTools = (await this.room.MeasureAsync(this.Context(withTools, KnownWindow(CONTEXT_WINDOW)), CancellationToken.None)).Tokens;
 
         using (Assert.EnterMultipleScope())
         {
@@ -88,8 +88,8 @@ public sealed class ContextWindowRoomTests
         var tool = new ReadWebPageTool(null!, null!, null!, NullLogger<ReadWebPageTool>.Instance).GetDefinition();
         var thread = new ChatThread();
 
-        var withoutTools = await this.room.MeasureAsync(this.Context(thread, KnownWindow(CONTEXT_WINDOW)), CancellationToken.None);
-        var withTools = await this.room.MeasureAsync(this.Context(thread, KnownWindow(CONTEXT_WINDOW), [tool]), CancellationToken.None);
+        var withoutTools = (await this.room.MeasureAsync(this.Context(thread, KnownWindow(CONTEXT_WINDOW)), CancellationToken.None)).Tokens;
+        var withTools = (await this.room.MeasureAsync(this.Context(thread, KnownWindow(CONTEXT_WINDOW), [tool]), CancellationToken.None)).Tokens;
 
         Assert.That(withoutTools - withTools, Is.Positive);
     }
@@ -99,7 +99,7 @@ public sealed class ContextWindowRoomTests
     {
         var measured = await this.room.MeasureAsync(this.Context(Conversation(new string('q', 8_000), []), KnownWindow(1_000)), CancellationToken.None);
 
-        Assert.That(measured, Is.Zero);
+        Assert.That(measured.Tokens, Is.Zero);
     }
 
     [Test]
@@ -109,7 +109,7 @@ public sealed class ContextWindowRoomTests
 
         var measured = await this.room.MeasureAsync(this.Context(new ChatThread(), withoutWindow), CancellationToken.None);
 
-        Assert.That(measured, Is.Null, "A share of an unknown window would be a number made up on the spot.");
+        AssertUnmeasured(measured, UnmeasuredRoomReason.UNKNOWN_CONTEXT_WINDOW, "A share of an unknown window would be a number made up on the spot.");
     }
 
     [Test]
@@ -117,7 +117,7 @@ public sealed class ContextWindowRoomTests
     {
         var measured = await this.room.MeasureAsync(this.Context(new ChatThread(), AIStudio.Settings.Provider.NONE), CancellationToken.None);
 
-        Assert.That(measured, Is.Null);
+        AssertUnmeasured(measured, UnmeasuredRoomReason.NO_PROVIDER, "Without a provider, there is no model whose window could be measured.");
     }
 
     [Test]
@@ -128,7 +128,7 @@ public sealed class ContextWindowRoomTests
 
         var measured = await withoutTokenizer.MeasureAsync(this.Context(Conversation("Summarize the paper.", []), KnownWindow(CONTEXT_WINDOW)), CancellationToken.None);
 
-        Assert.That(measured, Is.Null);
+        AssertUnmeasured(measured, UnmeasuredRoomReason.NOT_COUNTED, "The window is known, the conversation is not.");
     }
 
     [Test]
@@ -137,7 +137,28 @@ public sealed class ContextWindowRoomTests
         // As when a stop takes the thread apart while the tool measures:
         var measured = await this.room.MeasureAsync(this.Context(null!, KnownWindow(CONTEXT_WINDOW)), CancellationToken.None);
 
-        Assert.That(measured, Is.Null);
+        AssertUnmeasured(measured, UnmeasuredRoomReason.NOT_COUNTED, "The window is known, the conversation is not.");
+    }
+
+    [Test]
+    public void ARoomCannotBeNegative()
+    {
+        Assert.That(() => MeasuredRoom.Of(-1), Throws.InstanceOf<ArgumentOutOfRangeException>(), "A conversation beyond the share leaves zero tokens, never fewer.");
+    }
+
+    /// <summary>
+    /// Checks that nobody knows the room, for the reason given.
+    /// </summary>
+    /// <param name="measured">What the measurement returned.</param>
+    /// <param name="expectedReason">Why nobody should know the room.</param>
+    /// <param name="message">What the reason says.</param>
+    private static void AssertUnmeasured(MeasuredRoom measured, UnmeasuredRoomReason expectedReason, string message)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(measured.Tokens, Is.Null, "Nobody knows the room, so no number stands for it.");
+            Assert.That(measured.UnmeasuredBecause, Is.EqualTo(expectedReason), message);
+        }
     }
 
     /// <summary>

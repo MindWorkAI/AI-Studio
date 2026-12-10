@@ -682,7 +682,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         var freeAddressChoice = ReadFreeAddressChoice(context.SettingsValues.GetValueOrDefault(FREE_ADDRESS_CHOICE_SETTING));
         if (!IsAllowedByFreeAddressChoice(url, freeAddressChoice, context.ChatThread))
         {
-            logger.LogInformation("Refused a web page because its address was not given to the model and the free address choice is off. ToolCallId={ToolCallId}", context.ToolCallId);
+            logger.LogInformation("Refused a web page because its address was not given to the model and the free address choice is off. ToolCallId={ToolCallId}, Url={Url}", context.ToolCallId, FormatRefusedUrlForLog(url, outboundDataRestriction));
             //
             // The text reaches the model and the user alike, so it states what happened and gives no
             // instructions. Those stand in the system prompt, see BuildSystemPromptInstructions:
@@ -715,9 +715,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         // read as far as the limit of this tool, and its file is deleted right after:
         //
         var attachedDocuments = ReadAttachedDocuments(context.SettingsValues.GetValueOrDefault(ATTACH_DOCUMENTS_SETTING));
-        var documentRoom = documentAttacher is not null && documentSettings.Access is not DocumentAccess.OFF && this.AttachesDocuments(context.ChatThread, attachedDocuments)
-            ? await documentAttacher.MeasureRoomAsync(context, token)
-            : null;
+        var documentRoom = await this.MeasureDocumentRoomAsync(context, documentSettings.Access, attachedDocuments, token);
 
         logger.LogInformation(
             "Starting web page retrieval. ToolCallId={ToolCallId}, Url={Url}, TimeoutSeconds={TimeoutSeconds}, MaxContentCharacters={MaxContentCharacters}",
@@ -748,9 +746,9 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
                     {
                         IsAllowed = (finalUrl, reachedNonPublicAddress) => MayReadDocument(documentSettings.Access, finalUrl, reachedNonPublicAddress, configuredWiki, context.ProviderConfidence, isGivenInChat),
                         MaxBytes = documentSettings.MaxBytes,
-                        MaxCharacters = documentRoom is { } room ? WebDocumentAttacher.MaxCharactersFor(room, maxContentCharacters) : maxContentCharacters,
+                        MaxCharacters = documentRoom.Tokens is { } room ? WebDocumentAttacher.MaxCharactersFor(room, maxContentCharacters) : maxContentCharacters,
                         ReportingScope = reportingScope,
-                        KeepFile = documentRoom is not null,
+                        KeepFile = documentRoom.Tokens is not null,
                         WaitWhileDataArrives = true,
                     },
                 },
@@ -795,9 +793,9 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
     /// <param name="maxContentCharacters">How many characters the model gets of what is not attached.</param>
     /// <param name="configuredWiki">The configured wiki, or null when none is.</param>
     /// <param name="attachedDocuments">Which documents the settings attach.</param>
-    /// <param name="documentRoom">The room for a whole document, or null when none is attached, see WebDocumentAttacher.MeasureRoomAsync.</param>
+    /// <param name="documentRoom">The room for a whole document, or why none is attached, see MeasureDocumentRoomAsync.</param>
     /// <param name="token">The cancellation token.</param>
-    internal async Task<ToolExecutionResult> CompleteRetrievalAsync(RetrievedWebPage retrievedPage, ToolExecutionContext context, PromptInjectionReportingScope reportingScope, int maxContentCharacters, Uri? configuredWiki, AttachedDocuments attachedDocuments, int? documentRoom, CancellationToken token)
+    internal async Task<ToolExecutionResult> CompleteRetrievalAsync(RetrievedWebPage retrievedPage, ToolExecutionContext context, PromptInjectionReportingScope reportingScope, int maxContentCharacters, Uri? configuredWiki, AttachedDocuments attachedDocuments, DocumentRoom documentRoom, CancellationToken token)
     {
         try
         {
@@ -813,7 +811,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
     /// <summary>
     /// Makes up the result, see CompleteRetrievalAsync, which deletes the file of the document afterward.
     /// </summary>
-    private async Task<ToolExecutionResult> BuildRetrievalResultAsync(RetrievedWebPage retrievedPage, ToolExecutionContext context, PromptInjectionReportingScope reportingScope, int maxContentCharacters, Uri? configuredWiki, AttachedDocuments attachedDocuments, int? documentRoom, CancellationToken token)
+    private async Task<ToolExecutionResult> BuildRetrievalResultAsync(RetrievedWebPage retrievedPage, ToolExecutionContext context, PromptInjectionReportingScope reportingScope, int maxContentCharacters, Uri? configuredWiki, AttachedDocuments attachedDocuments, DocumentRoom documentRoom, CancellationToken token)
     {
         var page = retrievedPage.Page;
         var extractedPage = retrievedPage.ExtractedPage;
@@ -831,15 +829,19 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
 
         //
         // A document stays in the chat when the settings allow it from where it came, and when its whole text fits the
-        // room. Counted before the filter, which only removes text, and before anything is cut:
+        // room. Counted before the filter, which only removes text, and before anything is cut. The log names why
+        // another document was not attached:
         //
-        var documentExtension = retrievedPage.DocumentPath is not null && documentRoom is not null && MayAttachDocument(attachedDocuments, IsInternalAddress(page.FinalUrl, retrievedPage.ReachedNonPublicAddress, configuredWiki))
+        var documentExtension = isDocument && retrievedPage.DocumentPath is not null
             ? WebContentTypeClassifier.FindDocumentExtension(page.FileName, page.FinalUrl, page.ContentType)
             : null;
 
-        var mayAttach = documentExtension is not null && !string.IsNullOrWhiteSpace(markdown);
-        var attachInFull = mayAttach && !isCutWhileRead && await documentAttacher!.FitsAsync(context, markdown, documentRoom!.Value, token);
-        if (mayAttach && !attachInFull)
+        var notAttachedBecause = isDocument
+            ? await this.FindWhyNotAttachedAsync(retrievedPage, context, markdown, configuredWiki, attachedDocuments, documentRoom, documentExtension, token)
+            : null;
+
+        var attachInFull = isDocument && notAttachedBecause is null;
+        if (notAttachedBecause is DocumentNotAttachedReason.CUT_WHILE_READ or DocumentNotAttachedReason.DOES_NOT_FIT)
             warnings.Add("The whole document does not fit the room left in the context window of the model, so AI Studio does not attach it to the chat.");
 
         var contentTruncated = false;
@@ -879,24 +881,44 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
             : null;
 
         // A document which could not be kept gets what any other one gets:
-        if (attachInFull && attachment is null && modelContent.Markdown.Length > maxContentCharacters)
+        if (attachInFull && attachment is null)
         {
-            modelContent = modelContent with { Markdown = MarkdownTruncator.Truncate(modelContent.Markdown, maxContentCharacters) };
-            contentTruncated = true;
-            warnings.Add($"The extracted page content was truncated from {originalContentCharacters} to {modelContent.Markdown.Length} characters.");
+            notAttachedBecause = DocumentNotAttachedReason.NOT_STORED;
+            if (modelContent.Markdown.Length > maxContentCharacters)
+            {
+                modelContent = modelContent with { Markdown = MarkdownTruncator.Truncate(modelContent.Markdown, maxContentCharacters) };
+                contentTruncated = true;
+                warnings.Add($"The extracted page content was truncated from {originalContentCharacters} to {modelContent.Markdown.Length} characters.");
+            }
         }
 
-        logger.LogInformation(
-            "Completed web page retrieval. ToolCallId={ToolCallId}, RequestedUrl={RequestedUrl}, FinalUrl={FinalUrl}, WasRedirected={WasRedirected}, ContentType={ContentType}, OriginalContentCharacters={OriginalContentCharacters}, ReturnedContentCharacters={ReturnedContentCharacters}, ContentTruncated={ContentTruncated}, RequiredProviderConfidence={RequiredProviderConfidence}",
-            context.ToolCallId,
-            FormatUrlForLog(page.RequestedUrl),
-            FormatUrlForLog(page.FinalUrl),
-            !page.RequestedUrl.Equals(page.FinalUrl),
-            page.ContentType,
-            originalContentCharacters,
-            modelContent.Markdown.Length,
-            contentTruncated,
-            retrievedPage.RequiredProviderConfidence);
+        // Only a document can be attached, so only its line says whether it was:
+        if (isDocument)
+            logger.LogInformation(
+                "Completed web page retrieval. ToolCallId={ToolCallId}, RequestedUrl={RequestedUrl}, FinalUrl={FinalUrl}, WasRedirected={WasRedirected}, ContentType={ContentType}, OriginalContentCharacters={OriginalContentCharacters}, ReturnedContentCharacters={ReturnedContentCharacters}, ContentTruncated={ContentTruncated}, RequiredProviderConfidence={RequiredProviderConfidence}, AttachedInFull={AttachedInFull}, NotAttachedReason={NotAttachedReason}",
+                context.ToolCallId,
+                FormatUrlForLog(page.RequestedUrl),
+                FormatUrlForLog(page.FinalUrl),
+                !page.RequestedUrl.Equals(page.FinalUrl),
+                page.ContentType,
+                originalContentCharacters,
+                modelContent.Markdown.Length,
+                contentTruncated,
+                retrievedPage.RequiredProviderConfidence,
+                attachment is not null,
+                notAttachedBecause);
+        else
+            logger.LogInformation(
+                "Completed web page retrieval. ToolCallId={ToolCallId}, RequestedUrl={RequestedUrl}, FinalUrl={FinalUrl}, WasRedirected={WasRedirected}, ContentType={ContentType}, OriginalContentCharacters={OriginalContentCharacters}, ReturnedContentCharacters={ReturnedContentCharacters}, ContentTruncated={ContentTruncated}, RequiredProviderConfidence={RequiredProviderConfidence}",
+                context.ToolCallId,
+                FormatUrlForLog(page.RequestedUrl),
+                FormatUrlForLog(page.FinalUrl),
+                !page.RequestedUrl.Equals(page.FinalUrl),
+                page.ContentType,
+                originalContentCharacters,
+                modelContent.Markdown.Length,
+                contentTruncated,
+                retrievedPage.RequiredProviderConfidence);
 
         var outboundDataRequirement = GetOutboundDataRequirement(
             page.FinalUrl,
@@ -927,6 +949,69 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
             RequiredOutboundDataRestriction = outboundDataRequirement,
             Attachments = attachment is null ? [] : [attachment],
         };
+    }
+
+    /// <summary>
+    /// Measures the room for a whole document in the chat of a call, or finds why no document is attached there.
+    /// </summary>
+    /// <param name="context">The context of the call.</param>
+    /// <param name="documentAccess">Which documents the settings read.</param>
+    /// <param name="attachedDocuments">Which documents the settings attach.</param>
+    /// <param name="token">Ends the count when nobody needs it anymore.</param>
+    /// <returns>The room, see WebDocumentAttacher.MeasureRoomAsync.</returns>
+    private async Task<DocumentRoom> MeasureDocumentRoomAsync(ToolExecutionContext context, DocumentAccess documentAccess, AttachedDocuments attachedDocuments, CancellationToken token)
+    {
+        if (documentAccess is DocumentAccess.OFF || attachedDocuments is AttachedDocuments.OFF)
+            return DocumentRoom.None(DocumentNotAttachedReason.SWITCHED_OFF);
+
+        // Without the attacher, nothing could keep a document for the chat:
+        if (documentAttacher is null)
+            return DocumentRoom.None(DocumentNotAttachedReason.NOT_STORED);
+
+        return await documentAttacher.MeasureRoomAsync(context, token);
+    }
+
+    /// <summary>
+    /// Finds why a document which was read is not attached to the chat.
+    /// </summary>
+    /// <remarks>
+    /// The settings come first, because more room in the context window would change nothing about them. Then comes
+    /// the room, and last the document itself.
+    /// </remarks>
+    /// <param name="retrievedPage">What the address returned, a document.</param>
+    /// <param name="context">The context of the call.</param>
+    /// <param name="markdown">The whole text of the document, before it is filtered or cut.</param>
+    /// <param name="configuredWiki">The configured wiki, or null when none is.</param>
+    /// <param name="attachedDocuments">Which documents the settings attach.</param>
+    /// <param name="documentRoom">The room for a whole document, or why none is attached.</param>
+    /// <param name="documentExtension">The extension of the document format, or null when none is known.</param>
+    /// <param name="token">Ends the count when nobody needs it anymore.</param>
+    /// <returns>Why the document is not attached, or null when it fits and may be attached.</returns>
+    private async Task<DocumentNotAttachedReason?> FindWhyNotAttachedAsync(RetrievedWebPage retrievedPage, ToolExecutionContext context, string markdown, Uri? configuredWiki, AttachedDocuments attachedDocuments, DocumentRoom documentRoom, string? documentExtension, CancellationToken token)
+    {
+        if (attachedDocuments is AttachedDocuments.OFF || documentRoom.NotAttachedBecause is DocumentNotAttachedReason.SWITCHED_OFF)
+            return DocumentNotAttachedReason.SWITCHED_OFF;
+
+        if (!MayAttachDocument(attachedDocuments, IsInternalAddress(retrievedPage.Page.FinalUrl, retrievedPage.ReachedNonPublicAddress, configuredWiki)))
+            return DocumentNotAttachedReason.INTERNAL_DOCUMENT;
+
+        if (documentRoom.NotAttachedBecause is { } reason)
+            return reason;
+
+        if (retrievedPage.DocumentPath is null)
+            return DocumentNotAttachedReason.NOT_STORED;
+
+        if (documentExtension is null)
+            return DocumentNotAttachedReason.NO_DOCUMENT_EXTENSION;
+
+        if (string.IsNullOrWhiteSpace(markdown))
+            return DocumentNotAttachedReason.EMPTY;
+
+        if (retrievedPage.IsCutAtCharacterLimit)
+            return DocumentNotAttachedReason.CUT_WHILE_READ;
+
+        // A room without a reason holds tokens, and only an attacher measures it:
+        return await documentAttacher!.FitsAsync(context, markdown, documentRoom.Tokens!.Value, token) ? null : DocumentNotAttachedReason.DOES_NOT_FIT;
     }
 
     /// <summary>
@@ -1284,6 +1369,18 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
             ? formattedUrl
             : $"{formattedUrl[..MAX_LOG_URL_LENGTH]}...";
     }
+
+    /// <summary>
+    /// The address of a call which was refused, as the log shows it.
+    /// </summary>
+    /// <remarks>
+    /// The model made the address up. In a chat which holds internal content, its path may carry some of that
+    /// content, so the log shows the host only there. Elsewhere, it shows the address as FormatUrlForLog does.
+    /// </remarks>
+    /// <param name="url">The address the model asked for.</param>
+    /// <param name="outboundDataRestriction">Where the chat may still send data.</param>
+    internal static string FormatRefusedUrlForLog(Uri url, OutboundDataRestriction outboundDataRestriction) =>
+        outboundDataRestriction is OutboundDataRestriction.UNRESTRICTED ? FormatUrlForLog(url) : url.Host;
 
     private readonly record struct AllowedPrivateHostPattern(string Host, bool IsWildcard)
     {

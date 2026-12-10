@@ -33,13 +33,21 @@ public sealed class WebDocumentAttacher(ContextWindowRoom contextWindowRoom, ILo
     /// </summary>
     /// <param name="context">The context of the call.</param>
     /// <param name="token">Ends the count when nobody needs it anymore.</param>
-    /// <returns>The tokens a document may take, or null when no document can be attached: outside a chat, without a provenance store, without a known context window, or without any room.</returns>
-    public async Task<int?> MeasureRoomAsync(ToolExecutionContext context, CancellationToken token)
+    /// <returns>The tokens a document may take, or why no document can be attached: outside a chat, without a provenance store, without a known context window, or without any room.</returns>
+    public async Task<DocumentRoom> MeasureRoomAsync(ToolExecutionContext context, CancellationToken token)
     {
-        if (context.ChatThread.RuntimeComponent is not Components.CHAT || await this.GetProvenanceStoreAsync() is null)
-            return null;
+        if (context.ChatThread.RuntimeComponent is not Components.CHAT)
+            return DocumentRoom.None(DocumentNotAttachedReason.NOT_A_CHAT);
 
-        return await contextWindowRoom.MeasureAsync(context, token) is { } room and > 0 ? room : null;
+        if (await this.GetProvenanceStoreAsync() is null)
+            return DocumentRoom.None(DocumentNotAttachedReason.NO_PROVENANCE_STORE);
+
+        var measured = await contextWindowRoom.MeasureAsync(context, token);
+        if (measured.Tokens is { } tokens)
+            return tokens > 0 ? DocumentRoom.Of(tokens) : DocumentRoom.None(DocumentNotAttachedReason.NO_ROOM_LEFT);
+
+        // Without a provider, nothing could be counted either:
+        return DocumentRoom.None(measured.UnmeasuredBecause is UnmeasuredRoomReason.UNKNOWN_CONTEXT_WINDOW ? DocumentNotAttachedReason.UNKNOWN_CONTEXT_WINDOW : DocumentNotAttachedReason.NOT_COUNTED);
     }
 
     /// <summary>
