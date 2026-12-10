@@ -95,6 +95,7 @@ namespace AIStudio.Provider;
 [JsonSerializable(typeof(GroqModelsResponse))]
 [JsonSerializable(typeof(HetznerModelsResponse))]
 [JsonSerializable(typeof(LiteLLMModelsResponse))]
+[JsonSerializable(typeof(AnthropicModelsResponse))]
 
 // The lines of streamed answers, with the annotations:
 [JsonSerializable(typeof(ChatCompletionDeltaStreamLine))]

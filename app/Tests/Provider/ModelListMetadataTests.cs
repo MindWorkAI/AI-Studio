@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using AIStudio.Provider;
+using AIStudio.Provider.Anthropic;
 using AIStudio.Provider.Groq;
 using AIStudio.Provider.LiteLLM;
 using AIStudio.Provider.OpenRouter;
@@ -141,6 +142,37 @@ public sealed class ModelListMetadataTests
         {
             Assert.That(response.Data[0].ContextWindowTokens, Is.EqualTo(262_144));
             Assert.That(response.Data[1].ContextWindowTokens, Is.Null, "An older proxy states no window, which has to stay unknown.");
+        }
+    }
+
+    [Test]
+    public void AnthropicStatesTheWindowAsTheMaximumInput()
+    {
+        var response = JsonSerializer.Deserialize<AnthropicModelsResponse>("""
+                                                                          {
+                                                                              "data": [
+                                                                                  {
+                                                                                      "id": "claude-opus-5-5",
+                                                                                      "type": "model",
+                                                                                      "display_name": "Claude Opus 5.5",
+                                                                                      "created_at": "2026-09-01T00:00:00Z",
+                                                                                      "max_input_tokens": 1000000,
+                                                                                      "max_tokens": 128000,
+                                                                                      "capabilities": { "image_input": { "supported": true } }
+                                                                                  },
+                                                                                  { "id": "claude-3-haiku-20240307", "type": "model", "display_name": "Claude Haiku 3", "created_at": "2024-03-07T00:00:00Z" }
+                                                                              ],
+                                                                              "has_more": false,
+                                                                              "first_id": "claude-opus-5-5",
+                                                                              "last_id": "claude-3-haiku-20240307"
+                                                                          }
+                                                                          """, ProviderJsonOptions.OPTIONS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.Data[0].ContextWindowTokens, Is.EqualTo(1_000_000));
+            Assert.That(response.Data[0].DisplayName, Is.EqualTo("Claude Opus 5.5"), "The display name keeps arriving next to the window.");
+            Assert.That(response.Data[1].ContextWindowTokens, Is.Null, "An answer without the window leaves it unknown.");
         }
     }
 

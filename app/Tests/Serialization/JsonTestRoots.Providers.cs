@@ -71,6 +71,7 @@ public static partial class JsonTestRoots
         yield return CaseWithNamespace(typeof(GroqModelsResponse), options);
         yield return CaseWithNamespace(typeof(HetznerModelsResponse), options);
         yield return CaseWithNamespace(typeof(LiteLLMModelsResponse), options);
+        yield return CaseWithNamespace(typeof(AnthropicModelsResponse), options);
 
         // The lines of streamed answers:
         yield return CaseWithNamespace(typeof(ChatCompletionDeltaStreamLine), options);
