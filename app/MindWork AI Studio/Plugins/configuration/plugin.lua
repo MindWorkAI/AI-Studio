@@ -1533,7 +1533,10 @@ CONFIG["SETTINGS"] = {}
 --                         the latest message of the user once the answer ends. Later requests send
 --                         its text along, and the AI does not load the same address again. The chat
 --                         folder keeps a copy of the file. A document which does not fit, or whose
---                         model has no known context window, is cut as before. Allowed values are:
+--                         model has no known context window, is cut as before. For a model which
+--                         AI Studio does not know, state the window through CONTEXT_WINDOW in the
+--                         CapabilityOverrides of its provider, see above; the log names why a
+--                         document was not attached. Allowed values are:
 --                           OFF                   -> the AI reads documents for the current answer
 --                                                    only, cut at maxContentCharacters.
 --                           ONLY_PUBLIC_DOCUMENTS -> only documents from public addresses; internal
