@@ -18759,6 +18759,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2412603418"] 
 -- Please configure the required settings: {0}
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2412603418::INFORMAL"] = "Bitte konfiguriere die erforderlichen Einstellungen: {0}"
 
+-- AI Studio could not save the field '{0}' in the secure storage of your operating system. Your other settings were saved.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2618984457"] = "AI Studio konnte das Feld „{0}“ nicht im sicheren Speicher Ihres Betriebssystems ablegen. Ihre übrigen Einstellungen wurden gespeichert."
+
+-- AI Studio could not save the field '{0}' in the secure storage of your operating system. Your other settings were saved.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2618984457::INFORMAL"] = "AI Studio konnte das Feld „{0}“ nicht im sicheren Speicher deines Betriebssystems ablegen. Deine übrigen Einstellungen wurden gespeichert."
+
 -- This choice counts only while the setting "Confirm tool calls" asks only for tools which require confirmation. Right now, it says "{0}".
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T27866081"] = "Diese Auswahl gilt nur, solange die Einstellung „Werkzeugaufrufe bestätigen“ nur bei bestätigungspflichtigen Werkzeugen nachfragt. Derzeit steht sie auf „{0}“."
 
@@ -25095,11 +25101,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS:
 -- Data source description
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T1553588912"] = "Beschreibung der Datenquelle"
 
+-- Tool definition
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T1674949152"] = "Werkzeugdefinition"
+
 -- AI answer
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T2066071095"] = "KI-Antwort"
 
 -- Web content
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T2626468388"] = "Webinhalte"
+
+-- Tool result
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T2695263140"] = "Werkzeugergebnis"
 
 -- Retrieved context
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T3347144620"] = "Abgerufener Kontext"
@@ -27233,6 +27245,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T935060005::INFORMAL"] = "Wie die von dir konfigurierten Suchdienste verwendet werden sollen. Wenn sie nacheinander abgefragt werden, wird zum nächsten Dienst gewechselt, sobald der vorherige keine Ergebnisse gefunden hat. Das ist für die meisten Menschen die sinnvollste Wahl. Wenn alle gleichzeitig abgefragt werden, werden ihre Ergebnisse kombiniert und für jede Suche eine Anfrage an jeden Dienst gesendet. Dadurch werden zwar mehr Ergebnisse gefunden, aber deine kostenlosen Anfragen werden um ein Vielfaches schneller aufgebraucht. Wenn nichts festgelegt ist, werden die Dienste nacheinander abgefragt."
+
+-- This tool is no longer available, so AI Studio did not run it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T494528326"] = "Dieses Werkzeug ist nicht mehr verfügbar, daher hat AI Studio es nicht ausgeführt."
+
+-- The tool did not finish within {0} seconds, so AI Studio stopped waiting for it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T80820277"] = "Das Werkzeug ist nicht innerhalb von {0} Sekunden fertig geworden, daher hat AI Studio nicht länger darauf gewartet."
 
 -- These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T3087526495"] = "Diese Werkzeuge verlangen, dass Sie jeden einzelnen Aufruf bestätigen: {0}. Dieser Assistent kann einzelne Aufrufe nicht zur Bestätigung anzeigen und läuft daher ohne diese Werkzeuge."
