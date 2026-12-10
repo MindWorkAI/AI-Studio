@@ -1,0 +1,7 @@
+@using AIStudio.Tools.ToolCallingSystem
+@foreach (var notice in ToolApprovalNoticeBuilder.Build(this.Invocations))
+{
+    <MudAlert Dense="@true" Severity="@notice.Severity" Variant="Variant.Outlined" Class="mt-4">
+        @notice.Message
+    </MudAlert>
+}

@@ -1,6 +1,7 @@
 using System.Text;
 
 using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 
 using SharedTools;
@@ -12,6 +13,7 @@ public sealed partial class ToolSettingsService
     private const string LOCKED_SETTINGS = "DataTools.LockedToolSettings";
     private const string DEFAULT_SETTINGS = "DataTools.DefaultToolSettings";
     private const string MINIMUM_CONFIDENCE = "DataTools.MinimumProviderConfidenceByToolId";
+    private const string APPROVAL_NEED = "DataTools.ToolApprovalByToolId";
 
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ToolSettingsService).Namespace, nameof(ToolSettingsService));
 
@@ -53,15 +55,17 @@ public sealed partial class ToolSettingsService
     /// explicitly empty non-secret values stay empty, and runtime defaults are not filled in.
     /// Secrets require opt-in and enterprise encryption, and are always locked, even in a
     /// default-value export. The optional minimum provider confidence is also always a fixed
-    /// requirement.<br/><br/>
-    /// That confidence belongs to the collection, which only the tool registry knows. The registry
-    /// depends on this service, so the caller asks it and passes it in.
+    /// requirement, and so is the optional need for confirmation, which however fixes only the
+    /// collections a plugin names.<br/><br/>
+    /// The confidence and the need belong to the collection, which only the tool registry knows. The
+    /// registry depends on this service, so the caller asks it and passes both in.
     /// </remarks>
     /// <param name="tools">The tools of the collection.</param>
     /// <param name="options">What the administrator chose to export.</param>
-    /// <param name="collectionId">The ID of the collection, under which the confidence is exported.</param>
+    /// <param name="collectionId">The ID of the collection, under which the confidence and the need are exported.</param>
     /// <param name="minimumProviderConfidence">The confidence the collection needs, as the tool registry resolves it.</param>
-    public async Task<ToolSettingsExportResult> ExportAsync(IReadOnlyList<ToolCatalogTool> tools, ToolSettingsExportOptions options, string collectionId, ConfidenceLevel minimumProviderConfidence)
+    /// <param name="approvalNeed">Whether the calls of the collection require confirmation, as the tool registry resolves it.</param>
+    public async Task<ToolSettingsExportResult> ExportAsync(IReadOnlyList<ToolCatalogTool> tools, ToolSettingsExportOptions options, string collectionId, ConfidenceLevel minimumProviderConfidence, ToolApprovalNeed approvalNeed)
     {
         var lockedValues = new Dictionary<string, string>(StringComparer.Ordinal);
         var defaultValues = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -78,7 +82,7 @@ public sealed partial class ToolSettingsService
                 return new(ErrorMessage: issue);
         }
 
-        return BuildConfigurationSection(lockedValues, defaultValues, options, collectionId, minimumProviderConfidence);
+        return BuildConfigurationSection(lockedValues, defaultValues, options, collectionId, minimumProviderConfidence, approvalNeed);
     }
 
     /// <summary>
@@ -133,13 +137,16 @@ public sealed partial class ToolSettingsService
     /// when other fields had already been processed, so the caller cannot copy a partial export by
     /// accident.
     /// </summary>
-    private static ToolSettingsExportResult BuildConfigurationSection(IReadOnlyDictionary<string, string> lockedValues, IReadOnlyDictionary<string, string> defaultValues, ToolSettingsExportOptions options, string collectionId, ConfidenceLevel minimumProviderConfidence)
+    private static ToolSettingsExportResult BuildConfigurationSection(IReadOnlyDictionary<string, string> lockedValues, IReadOnlyDictionary<string, string> defaultValues, ToolSettingsExportOptions options, string collectionId, ConfidenceLevel minimumProviderConfidence, ToolApprovalNeed approvalNeed)
     {
-        if (lockedValues.Count is 0 && defaultValues.Count is 0 && !options.IncludeMinimumProviderConfidence)
+        if (lockedValues.Count is 0 && defaultValues.Count is 0 && !options.IncludeMinimumProviderConfidence && !options.IncludeApprovalNeed)
             return new();
 
         if (options.IncludeMinimumProviderConfidence && (!Enum.IsDefined(minimumProviderConfidence) || minimumProviderConfidence is ConfidenceLevel.UNKNOWN))
             return new(ErrorMessage: TB("The tool's minimum provider confidence level is invalid."));
+
+        if (options.IncludeApprovalNeed && !Enum.IsDefined(approvalNeed))
+            return new(ErrorMessage: TB("Whether the tool requires confirmation is unknown."));
 
         var lua = new StringBuilder();
         AppendSettings(lua, LOCKED_SETTINGS, lockedValues);
@@ -160,6 +167,18 @@ public sealed partial class ToolSettingsService
             // overwriting anything:
             //
             lua.AppendLineLF($"-- The whole table is locked unless you set CONFIG[\"SETTINGS\"][\"{MINIMUM_CONFIDENCE}.AllowUserOverride\"] = true");
+        }
+
+        if (options.IncludeApprovalNeed)
+        {
+            AppendSettings(lua, APPROVAL_NEED, new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [collectionId] = approvalNeed.ToString(),
+            });
+
+            // As above, a comment rather than a flag, which would apply to the whole table:
+            lua.AppendLineLF("-- Users decide the tools this table does not name themselves.");
+            lua.AppendLineLF($"-- The named tools are locked unless you set CONFIG[\"SETTINGS\"][\"{APPROVAL_NEED}.AllowUserOverride\"] = true");
         }
 
         return new(LuaCode: lua.ToString());

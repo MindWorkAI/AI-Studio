@@ -94,6 +94,7 @@ internal static class FileExtractionResultExtensions
         FileExtractionErrorCode.NOT_TEXT_CONTENT => TB("The file '{0}' is not a text file and was not sent. Its content could not be read as text, so it might have a wrong file extension."),
 
         FileExtractionErrorCode.EXECUTABLE_REJECTED => TB("The file '{0}' is an executable program and was not sent, regardless of its file extension."),
+        FileExtractionErrorCode.PACKAGE_TOO_LARGE => TB("The file '{0}' would take up too much memory when unpacked and was not sent."),
         FileExtractionErrorCode.FORMAT_DETECTION_FAILED => TB("The file type of '{0}' could not be determined, so the file was not sent."),
         FileExtractionErrorCode.UNSUPPORTED => TB("The file type of '{0}' is not supported, so the file was not sent."),
 

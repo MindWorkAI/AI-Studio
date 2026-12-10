@@ -1,4 +1,5 @@
 using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -31,6 +32,7 @@ public partial class ToolSettingsExportDialog : SettingsDialogBase
     private ToolSettingsExportMode mode = ToolSettingsExportMode.LOCKED;
     private bool includeSecrets;
     private bool includeMinimumProviderConfidence = true;
+    private bool includeApprovalNeed;
     private bool isLoading = true;
     private bool isExporting;
     private bool isDisposed;
@@ -66,7 +68,7 @@ public partial class ToolSettingsExportDialog : SettingsDialogBase
     private bool WarnAboutEmptyLockedSettings => this.mode is ToolSettingsExportMode.LOCKED && this.EmptySelectedFieldCount > 0;
 
     private bool CanExport => this.IsAdmin && !this.isLoading && !this.isExporting && !this.isDisposed &&
-        this.item is not null && (this.selectedAreaIds.Count > 0 || this.includeMinimumProviderConfidence);
+        this.item is not null && (this.selectedAreaIds.Count > 0 || this.includeMinimumProviderConfidence || this.includeApprovalNeed);
 
     protected override async Task OnInitializedAsync()
     {
@@ -85,6 +87,9 @@ public partial class ToolSettingsExportDialog : SettingsDialogBase
 
             this.areas = ToolSettingsService.GetExportAreas(this.item.Tools);
             this.selectedAreaIds = this.areas.Select(area => area.Id).ToHashSet(StringComparer.Ordinal);
+
+            // Preselected once somebody decided it, since only then is there a choice worth handing on:
+            this.includeApprovalNeed = this.item.ApprovalNeed.Source is not ToolApprovalNeedSource.DEFAULT;
 
             // Retain only field names, never the values themselves, so no plaintext secret lives
             // in this component. ExportAsync reads effective settings again when the
@@ -151,6 +156,10 @@ public partial class ToolSettingsExportDialog : SettingsDialogBase
         return confidence is ConfidenceLevel.NONE ? T("No minimum confidence level chosen") : confidence.Name;
     }
 
+    private string GetApprovalNeedName() => this.item?.ApprovalNeed.Need is ToolApprovalNeed.REQUIRED
+        ? T("Requires confirmation")
+        : T("Requires no confirmation");
+
     private async Task Export()
     {
         if (!this.CanExport || this.item is null)
@@ -167,9 +176,10 @@ public partial class ToolSettingsExportDialog : SettingsDialogBase
                 Mode = this.mode,
                 IncludeSecrets = this.includeSecrets,
                 IncludeMinimumProviderConfidence = this.includeMinimumProviderConfidence,
+                IncludeApprovalNeed = this.includeApprovalNeed,
             };
 
-            var result = await this.ToolSettingsService.ExportAsync(this.item.Tools, options, this.item.Id, this.ToolRegistry.GetMinimumProviderConfidence(this.item.Id));
+            var result = await this.ToolSettingsService.ExportAsync(this.item.Tools, options, this.item.Id, this.ToolRegistry.GetMinimumProviderConfidence(this.item.Id), this.ToolRegistry.GetApprovalNeedResolution(this.item.Id).Need);
             if (this.isDisposed || !this.IsAdmin)
                 return;
 

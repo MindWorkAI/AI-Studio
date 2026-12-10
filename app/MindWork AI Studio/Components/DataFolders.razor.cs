@@ -76,8 +76,8 @@ public partial class DataFolders : MSGComponentBase
     private string Describe(DataBackupEntryKind kind) => kind switch
     {
         DataBackupEntryKind.SETTINGS => TA("Your settings."),
-        DataBackupEntryKind.WORKSPACES => TA("Your chats in workspaces, along with their transcripts."),
-        DataBackupEntryKind.TEMPORARY_CHATS => TA("Your temporary chats, along with their transcripts."),
+        DataBackupEntryKind.WORKSPACES => TA("Your chats in workspaces, along with their transcripts and the documents the AI loaded from the web."),
+        DataBackupEntryKind.TEMPORARY_CHATS => TA("Your temporary chats, along with their transcripts and the documents the AI loaded from the web."),
         DataBackupEntryKind.CHAT_PROVENANCE => TA("What the AI received in your chats besides your messages, such as the content of attached files, the results of tools, and passages of your data sources. It is part of your chats."),
         DataBackupEntryKind.PLUGINS => TA("Your plugins, such as the assistants you built, apart from the folders listed below."),
         DataBackupEntryKind.TOKENIZERS => TA("The tokenizers you chose for your providers."),

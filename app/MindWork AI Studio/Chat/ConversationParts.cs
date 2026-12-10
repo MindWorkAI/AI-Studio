@@ -217,13 +217,14 @@ public sealed record ConversationParts
     /// <remarks>
     /// An attachment whose file is gone is left out of both. It is not sent either: the message
     /// builder drops it and tells the person about it, so counting it would promise a request which
-    /// is never made.
+    /// is never made. A document which was sent before stays: its stored text goes out whether its
+    /// file is still there or not, see FileAttachment.ProvenanceId, and the count reads that text.
     /// </remarks>
     private static void Sort(IEnumerable<FileAttachment> attachments, List<FileAttachment> documents, ref int images)
     {
         foreach (var attachment in attachments)
         {
-            if (!attachment.Exists)
+            if (!attachment.Exists && attachment is not { Type: FileAttachmentType.DOCUMENT, ProvenanceId: not null })
                 continue;
 
             switch (attachment.Type)

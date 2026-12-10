@@ -39,6 +39,26 @@
                 <MudAlert Severity="Severity.Warning" Class="mb-4">@warning</MudAlert>
             }
 
+            <MudPaper Class="pa-3 mb-4 border-dashed border rounded-lg">
+                <MudStack Row="@true" AlignItems="AlignItems.Center" Justify="Justify.FlexStart" Wrap="Wrap.NoWrap" Spacing="0">
+                    @if (this.IsApprovalNeedLockedByOrganization)
+                    {
+                        @* MudTooltip.RootStyle is set as a workaround for issue -> https://github.com/MudBlazor/MudBlazor/issues/10882 *@
+                        <MudTooltip Text="@TA("Your organization decides whether this tool requires confirmation.")" Arrow="@true" Placement="Placement.Right" RootStyle="display:inline-flex;">
+                            <MudIcon Icon="@AppIcons.LOCK" Color="Color.Error" Size="Size.Small" Class="mr-1"/>
+                        </MudTooltip>
+                    }
+                    <MudSwitch T="bool" Value="@this.RequiresApproval" ValueChanged="@this.ChangeApprovalNeed" Disabled="@this.IsApprovalNeedLocked" Color="Color.Primary" Label="@TA("Calls of this tool require your confirmation")" />
+                </MudStack>
+                <MudJustifiedText Typo="Typo.body2" Class="mt-2">
+                    @TA("Decide whether you confirm each call of this tool before it runs. Whether a tool needs this depends on where its data goes: a search of your mailboxes, for example, sends queries to a provider in the cloud when your mails are stored there, but stays on your own servers when you run them yourself.") @this.GetDefaultApprovalNeedText()
+                </MudJustifiedText>
+                @if (this.GetApprovalNeedNotice() is { Length: > 0 } notice)
+                {
+                    <MudJustifiedText Typo="Typo.body2" Class="mt-2">@notice</MudJustifiedText>
+                }
+            </MudPaper>
+
             @foreach (var ownerSection in this.sections)
             {
                 var visibleGroups = BuildVisibleFieldGroups(ownerSection);

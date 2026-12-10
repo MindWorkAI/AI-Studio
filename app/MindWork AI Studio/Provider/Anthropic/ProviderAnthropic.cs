@@ -105,10 +105,12 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
                 RunnableTools = runnableTools,
                 ToolExecutor = toolExecutor,
                 Provider = this,
+                ProviderSettings = this.CreateSettingsProvider(chatModel),
                 CurrentAssistantContent = currentAssistantContent,
                 ProviderInstanceName = this.InstanceName,
                 ProviderType = this.Provider,
                 ModelId = chatModel.Id,
+                ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
             };
 
             await foreach (var content in loop.RunAsync(adapter, loopContext, token))

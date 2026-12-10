@@ -28,6 +28,20 @@ public sealed class ToolExecutionContext
     /// </remarks>
     public required IProvider Provider { get; init; }
 
+    /// <summary>
+    /// The settings of the provider and model the call came from, see IProvider.CreateSettingsProvider.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which measures its result against the context window of the model, see ContextWindowRoom.
+    /// Settings.Provider.NONE when the caller does not know them, and the window then counts as unknown.
+    /// </remarks>
+    public AIStudio.Settings.Provider ProviderSettings { get; init; } = AIStudio.Settings.Provider.NONE;
+
+    /// <summary>
+    /// The tools offered in the request of the call, whose schemas take their share of the context window.
+    /// </summary>
+    public IReadOnlyList<ToolDefinition> OfferedToolDefinitions { get; init; } = [];
+
     public string ToolCallId { get; init; } = string.Empty;
 
     public required SettingsManager SettingsManager { get; init; }

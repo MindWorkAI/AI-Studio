@@ -111,6 +111,13 @@ public static class ConfigurationSelectDataFactory
             yield return option;
     }
 
+    public static IEnumerable<ConfigurationSelectData<ToolApprovalMode>> GetToolApprovalModeData()
+    {
+        yield return new(TB("Ask only for tools which require confirmation"), ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL);
+        yield return new(TB("Ask before every tool call"), ToolApprovalMode.ASK_FOR_EVERY_TOOL);
+        yield return new(TB("Never ask: allow every tool call which data protection permits"), ToolApprovalMode.NEVER_ASK);
+    }
+
     public static IEnumerable<ConfigurationSelectData<UpdateInstallation>> GetUpdateBehaviourData()
     {
         yield return new(TB("Install updates manually"), UpdateInstallation.MANUAL);
@@ -163,6 +170,12 @@ public static class ConfigurationSelectDataFactory
             yield return new(behavior.Description, behavior);
     }
     
+    public static IEnumerable<ConfigurationSelectData<ChatPageReturnBehavior>> GetChatPageReturnBehaviorData()
+    {
+        foreach (var behavior in Enum.GetValues<ChatPageReturnBehavior>())
+            yield return new(behavior.Description, behavior);
+    }
+
     public static IEnumerable<ConfigurationSelectData<NavBehavior>> GetNavBehaviorData()
     {
         yield return new(TB("Navigation expands on mouse hover"), NavBehavior.EXPAND_ON_HOVER);

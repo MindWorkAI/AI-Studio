@@ -9,6 +9,7 @@ using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
@@ -73,10 +74,11 @@ public abstract class ToolRegistryTestBase
     /// A tool executor around the settings of this test.
     /// </summary>
     /// <param name="runtime">What filters a result for prompt injections; when left out, a runtime which cannot be reached.</param>
-    protected ToolExecutor CreateToolExecutor(RustService? runtime = null) => new(
+    /// <param name="logger">What the executor writes to; when left out, nowhere.</param>
+    protected ToolExecutor CreateToolExecutor(RustService? runtime = null, ILogger<ToolExecutor>? logger = null) => new(
         this.CreateToolSettingsService(),
         new PromptInjectionGuardService(runtime ?? this.rustService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance),
-        NullLogger<ToolExecutor>.Instance);
+        logger ?? NullLogger<ToolExecutor>.Instance);
 
     protected ToolResolutionContext ContextFor(AIStudio.Settings.Provider provider) => new()
     {
@@ -147,6 +149,19 @@ public abstract class ToolRegistryTestBase
         /// What a call does instead of what the constructor says, for a call which has to take its time; when left out, nothing.
         /// </summary>
         public Func<CancellationToken, Task<ToolExecutionResult>>? ExecuteSlowly { get; init; }
+
+        /// <summary>
+        /// How firmly the tool insists on confirmation; when left out, as the mode says, as for most tools.
+        /// </summary>
+        public ToolApprovalRequirement ApprovalRequirement { get; init; } = ToolApprovalRequirement.BY_MODE;
+
+        /// <summary>
+        /// Whether the tool exempts every call from confirmation, as Read Web Page does for an address the model
+        /// was given; when left out, none, as for most tools.
+        /// </summary>
+        public bool ExemptsEveryCallFromApproval { get; init; }
+
+        public bool IsCallExemptFromApproval(JsonElement arguments, ChatThread chatThread) => this.ExemptsEveryCallFromApproval;
 
         /// <summary>
         /// Whether the tool exists right now. Settable, so a test can switch its preview off and on again.

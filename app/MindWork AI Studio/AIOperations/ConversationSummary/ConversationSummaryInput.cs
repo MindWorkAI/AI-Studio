@@ -208,6 +208,7 @@ public static class ConversationSummaryInput
     private static string Describe(FileAttachment attachment) => attachment switch
     {
         ManagedTranscriptAttachment transcript => $"{transcript.OriginalFileName} (transcript)",
+        ManagedWebDocumentAttachment webDocument => $"{webDocument.FileName} (loaded by the AI from {webDocument.SourceAddress})",
         { Type: FileAttachmentType.IMAGE } => $"{attachment.FileName} (image)",
         { Type: FileAttachmentType.AUDIO } => $"{attachment.FileName} (audio)",
 

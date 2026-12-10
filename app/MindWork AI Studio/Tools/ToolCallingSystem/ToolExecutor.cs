@@ -60,6 +60,58 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
         });
     }
 
+    /// <summary>
+    /// The outcome of a call which did not run, because the user declined it or nobody could confirm it.
+    /// </summary>
+    /// <param name="toolCallId">The ID of the call.</param>
+    /// <param name="definition">The definition of the tool.</param>
+    /// <param name="implementation">The implementation of the tool.</param>
+    /// <param name="argumentsJson">The arguments the model passed.</param>
+    /// <param name="order">The number of the call in this answer.</param>
+    /// <param name="messageForModel">What the model reads instead of a result, see ToolApprovalRules.</param>
+    /// <param name="approval">DECLINE when the user declined, NONE when nobody could confirm the call.</param>
+    /// <returns>The outcome, with a trace in the state DECLINED.</returns>
+    public ToolCallOutcome CreateDeclinedResult(string toolCallId, ToolDefinition definition, IToolImplementation implementation, string argumentsJson, int order, string messageForModel, ToolApprovalDecision approval)
+    {
+        logger.LogInformation("Tool execution was declined. ToolName={ToolName}, ToolCallId={ToolCallId}, Status={Status}", definition.Function.Name, toolCallId, ToolInvocationTraceStatus.DECLINED);
+        return new ToolCallOutcome(messageForModel, new ToolInvocationTrace
+        {
+            Order = order,
+            ToolId = definition.Id,
+            ToolName = implementation.GetDisplayName(),
+            ToolIcon = implementation.Icon,
+            ToolCallId = toolCallId,
+            Status = ToolInvocationTraceStatus.DECLINED,
+            Approval = approval,
+
+            //
+            // No status message: the message is meant for the model, and it already stands as the
+            // result. The user learns what happened from the status and the notice of the answer.
+            //
+            Arguments = FormatTraceArguments(argumentsJson, implementation),
+            Result = messageForModel,
+        });
+    }
+
+    /// <summary>
+    /// The arguments of a call the way the user sees them, with the sensitive ones masked.
+    /// </summary>
+    /// <param name="argumentsJson">The arguments the model passed.</param>
+    /// <param name="implementation">The tool, which names its sensitive arguments.</param>
+    /// <returns>The arguments by name, or none when they cannot be read.</returns>
+    public static Dictionary<string, string> FormatTraceArguments(string argumentsJson, IToolImplementation implementation)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
+            return FormatArguments(document.RootElement, implementation.SensitiveTraceArgumentNames);
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
     public static bool IsValidArgumentsJson(string? argumentsJson)
     {
         if (string.IsNullOrWhiteSpace(argumentsJson))
@@ -98,6 +150,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
         IProvider provider,
         ChatThread chatThread,
         int order,
+        AIStudio.Settings.Provider? providerSettings = null,
         CancellationToken token = default)
     {
         var runnableTool = runnableTools.FirstOrDefault(x => x.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal));
@@ -183,6 +236,8 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
                 Definition = definition,
                 ChatThread = chatThread,
                 Provider = provider,
+                ProviderSettings = providerSettings ?? AIStudio.Settings.Provider.NONE,
+                OfferedToolDefinitions = runnableTools.Select(tool => tool.Definition).ToList(),
                 ToolCallId = toolCallId,
                 SettingsManager = settingsManager,
                 SettingsValues = settingsValues,
@@ -221,6 +276,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
                 Sources = result.Sources,
                 Passages = result.Passages,
                 ReturnedWebAddresses = FindReturnedWebAddresses(result, document.RootElement),
+                Attachments = result.Attachments,
             };
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -245,7 +301,15 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Tool execution failed. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR);
+            // A web page which answers with an HTTP error, e.g., one which is gone, is the doing of its server, and a stack trace would only say where AI Studio read the answer:
+            if (exception is WebPageHttpErrorException httpError)
+                logger.LogWarning("Tool execution failed, because a web page answered with HTTP {HttpStatusCode}. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", (int)httpError.StatusCode, toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, httpError.Message);
+
+            // So are a server which takes too long and a document without readable text, such as a scanned PDF:
+            else if (exception is WebPageTimeoutException or WebDocumentUnreadableException)
+                logger.LogWarning("Tool execution failed, because a web page or document could not be read in time or at all. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, exception.Message);
+            else
+                logger.LogError(exception, "Tool execution failed. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR);
 
             var message = isToolRunning && reportingScope is not null
                 ? await ToolResultHostFilter.FilterMessageAsync(exception.Message, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope)

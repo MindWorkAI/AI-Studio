@@ -50,6 +50,15 @@ public static class ListContentBlockExtensions
             var messageTaskList = new List<Task<IMessageBase>>(blocks.Count);
             foreach (var block in blocks)
             {
+                //
+                // The answer being written right now is no message of the conversation yet. What it holds
+                // so far, the text the model wrote before a tool call, travels with that call in the tool
+                // conversation of its request, see ChatCompletionToolCallingAdapter, which builds the
+                // messages anew for every round. Sent here as well, the model read its own words twice.
+                //
+                if (block.Content is { IsStreaming: true })
+                    continue;
+
                 switch (block.Content)
                 {
                     // The prompt may or may not contain image(s), but the provider/model cannot process images.

@@ -101,5 +101,30 @@ public sealed class ChatBlockActions(Func<Guid, bool> isAnswerBeingWritten)
         return true;
     }
 
+    /// <summary>
+    /// Takes attachments away from a message, which the user does in the attachments dialog of the message.
+    /// </summary>
+    /// <remarks>
+    /// Only the message changes here. The files of its managed attachments stay until the chat was stored
+    /// without them, see ChatThread.DeleteManagedAttachmentsNoLongerReferenced.
+    /// </remarks>
+    /// <param name="chat">The chat.</param>
+    /// <param name="content">The content of the message.</param>
+    /// <param name="attachments">The attachments to take away. They are found by their path.</param>
+    /// <returns>True when the message lost at least one attachment.</returns>
+    public bool TryRemoveAttachments([NotNullWhen(true)] ChatThread? chat, IContent content, IReadOnlyCollection<FileAttachment> attachments)
+    {
+        if (!this.AreAllowed(chat) || !Holds(chat, content))
+            return false;
+
+        var removedPaths = attachments.Select(attachment => attachment.FilePath).ToHashSet(StringComparer.Ordinal);
+        var keptAttachments = content.FileAttachments.Where(attachment => !removedPaths.Contains(attachment.FilePath)).ToList();
+        if (keptAttachments.Count == content.FileAttachments.Count)
+            return false;
+
+        content.FileAttachments = keptAttachments;
+        return true;
+    }
+
     private static bool Holds(ChatThread chat, IContent content) => chat.Blocks.Any(block => block.Content == content);
 }

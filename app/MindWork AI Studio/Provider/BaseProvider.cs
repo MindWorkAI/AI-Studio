@@ -1495,10 +1495,12 @@ public abstract class BaseProvider : IProvider, ISecretId
                     RunnableTools = runnableTools,
                     ToolExecutor = toolExecutor,
                     Provider = this,
+                    ProviderSettings = providerSettings,
                     CurrentAssistantContent = currentAssistantContent,
                     ProviderInstanceName = this.InstanceName,
                     ProviderType = this.Provider,
                     ModelId = chatModel.Id,
+                    ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
                 };
 
                 await foreach (var content in loop.RunAsync(adapter, loopContext, token))

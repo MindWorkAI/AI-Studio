@@ -111,7 +111,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         IToolImplementation[] tools =
         [
             new ReadWebPageTool(null!, null!, toolSettingsService, NullLogger<ReadWebPageTool>.Instance),
-            new ConfluenceSearchTool(null!, null!, toolSettingsService),
+            new ConfluenceSearchTool(null!, null!, toolSettingsService, null!),
             new WebSearchTool([new SearXNGSearchBackend(), new StaanSearchBackend(), new TavilySearchBackend()], null!, null!, NullLogger<WebSearchTool>.Instance),
             new SemanticSearchTool(this.SettingsManager, null!, null!, null!, NullLogger<SemanticSearchTool>.Instance),
             new SearchMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance),

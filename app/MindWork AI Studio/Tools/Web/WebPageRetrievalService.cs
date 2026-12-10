@@ -5,14 +5,50 @@ using HtmlAgilityPack;
 
 namespace AIStudio.Tools.Web;
 
-public sealed class WebPageRetrievalService(HTMLParser htmlParser)
+/// <summary>
+/// Reads web pages, text documents, and, where the caller allows it, documents such as PDFs.
+/// </summary>
+/// <param name="htmlParser">Performs the requests.</param>
+/// <param name="documentReader">Reads documents through the runtime, or null where no document is ever read.</param>
+public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentReader? documentReader = null)
 {
     private const int MAX_RESPONSE_BYTES = 5 * 1024 * 1024; // 5MB
 
+    /// <summary>
+    /// Reads the page or document at an address.
+    /// </summary>
+    /// <remarks>
+    /// A document is read only when the options allow documents for the address which returned
+    /// it, see WebDocumentOptions. It streams into a file of its own, which the runtime reads and
+    /// which is deleted right after, whether reading succeeded, failed, or was cancelled. Reading
+    /// its text has the timeout of the options, as the download has, see WebDocumentOptions.WaitWhileDataArrives. Whether a response counts as
+    /// a document is decided by its media type, or by the file name of its address when it has
+    /// none, as everything else is read as HTML or text; what kind of document it is, the runtime
+    /// decides by its content.<br/><br/>
+    /// A caller which asks to keep the file, see WebDocumentOptions.KeepFile, gets it with the
+    /// document and deletes it itself. Only a document which was read is handed over: a failed or
+    /// cancelled retrieval deletes its file here.
+    /// </remarks>
     public async Task<RetrievedWebPage> RetrieveAsync(
         Uri url,
         WebPageRetrievalOptions options,
         CancellationToken token = default)
+    {
+        string? documentPath = null;
+        RetrievedWebPage? retrievedPage = null;
+        try
+        {
+            retrievedPage = await this.RetrieveCoreAsync(url, options, path => documentPath = path, token);
+            return retrievedPage;
+        }
+        finally
+        {
+            if (documentPath is not null && retrievedPage?.DocumentPath != documentPath)
+                documentReader?.Delete(documentPath);
+        }
+    }
+
+    private async Task<RetrievedWebPage> RetrieveCoreAsync(Uri url, WebPageRetrievalOptions options, Action<string> rememberDocumentPath, CancellationToken token)
     {
         var triedOsSso = false;
         var requiredProviderConfidence = ConfidenceLevel.NONE;
@@ -21,6 +57,24 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser)
         // Always overwritten: the media type is validated before the body is read, so no page
         // arrives without the check having decided what it is.
         var contentKind = WebContentKind.HTML_PAGE;
+        var documentDownload = options.Documents is { } documents && documentReader is not null
+            ? new HTMLParserDocumentDownload((mediaType, finalUrl) =>
+            {
+                // Pages and text formats are read as before, wherever they come from, and images,
+                // audio, or video are refused by the media type check before their body is downloaded:
+                if (!WebContentTypeClassifier.IsDocumentCandidate(mediaType, finalUrl))
+                    return null;
+
+                // The text names no address, so a caller may hand it on without repeating one:
+                if (!documents.IsAllowed(finalUrl, lastAddressIsNonPublic))
+                    throw new WebPageAccessBlockedException("The address returned a document, such as a PDF, which may not be read from there.", WebPageAccessBlockReason.DOCUMENT_NOT_ALLOWED);
+
+                var path = documentReader.CreatePath();
+                rememberDocumentPath(path);
+                return path;
+            }, documents.MaxBytes, documents.WaitWhileDataArrives ? TimeSpan.FromSeconds(options.TimeoutSeconds) : null)
+            : null;
+
         HTMLParserWebPage page;
         try
         {
@@ -48,11 +102,12 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser)
                 },
                 validateMediaType: mediaType => contentKind = WebContentTypeClassifier.Classify(mediaType) ??
                     throw new InvalidOperationException($"Unsupported content type '{mediaType}'. Only HTML pages and text formats such as plain text, JSON, XML, or CSV are supported."),
+                documentDownload: documentDownload,
                 token: token);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            throw new TimeoutException($"Loading the web page timed out after {options.TimeoutSeconds} seconds.");
+            throw new WebPageTimeoutException($"Loading the web page timed out after {options.TimeoutSeconds} seconds.");
         }
         catch (HttpRequestException exception)
         {
@@ -61,13 +116,21 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser)
 
             if (triedOsSso && exception.StatusCode is HttpStatusCode.Unauthorized)
             {
-                throw new InvalidOperationException(
+                throw new WebPageHttpErrorException(
                     $"Loading the web page failed: The server returned HTTP 401 (Unauthorized) for '{url}'. The host is reachable and AI Studio already tried your operating system's default sign-in, but the server did not accept it or requires an additional browser session/cookies.",
+                    HttpStatusCode.Unauthorized,
                     exception);
             }
 
+            // The server answered, but not with the page, e.g., because it is gone:
+            if (exception.StatusCode is { } statusCode)
+                throw new WebPageHttpErrorException($"Loading the web page failed: {exception.Message}", statusCode, exception);
+
             throw new InvalidOperationException($"Loading the web page failed: {exception.Message}", exception);
         }
+
+        if (page.DocumentPath is { } downloadedPath && documentReader is not null && options.Documents is not null)
+            return await ReadDocumentAsync(documentReader, page, downloadedPath, options.Documents, options.TimeoutSeconds, requiredProviderConfidence, lastAddressIsNonPublic, token);
 
         return new RetrievedWebPage
         {
@@ -82,6 +145,58 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser)
             RequiredProviderConfidence = requiredProviderConfidence,
             ReachedNonPublicAddress = lastAddressIsNonPublic,
         };
+    }
+
+    private static async Task<RetrievedWebPage> ReadDocumentAsync(WebDocumentReader reader, HTMLParserWebPage page, string path, WebDocumentOptions documents, int timeoutSeconds, ConfidenceLevel requiredProviderConfidence, bool reachedNonPublicAddress, CancellationToken token)
+    {
+        //
+        // The runtime would take up to its own extraction timeout of several minutes, which would
+        // hold up the chat far beyond the timeout its user set for the tool:
+        //
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+        var extraction = await reader.ReadAsync(path, page.FinalUrl, documents.MaxCharacters, documents.ReportingScope, timeoutCts.Token);
+        if (!extraction.HasUsableContent)
+        {
+            token.ThrowIfCancellationRequested();
+            if (timeoutCts.IsCancellationRequested)
+                throw new WebPageTimeoutException($"Reading the text of the document timed out after {timeoutSeconds} seconds.");
+
+            // A document AI Studio cannot read is an expected outcome; a failure of the runtime or the disk is none:
+            var failure = WebDocumentReader.DescribeFailure(extraction);
+            throw WebDocumentReader.IsFailureOfTheDocument(extraction.ErrorCode) ? new WebDocumentUnreadableException(failure) : new InvalidOperationException(failure);
+        }
+
+        return new RetrievedWebPage
+        {
+            Page = page,
+            ContentKind = WebContentKind.DOCUMENT,
+            ExtractedPage = new ExtractedWebPage
+            {
+                Title = page.FileName ?? GetFileName(page.FinalUrl),
+                Description = string.Empty,
+                Authors = [],
+                PublishedTime = string.Empty,
+                ModifiedTime = string.Empty,
+                Language = string.Empty,
+                SiteName = string.Empty,
+                CanonicalUrl = null,
+                Markdown = extraction.Content.Replace("\r\n", "\n", StringComparison.Ordinal).Trim(),
+                Outline = [],
+            },
+            RetrievedAtUtc = DateTimeOffset.UtcNow,
+            RequiredProviderConfidence = requiredProviderConfidence,
+            ReachedNonPublicAddress = reachedNonPublicAddress,
+            IsCutAtCharacterLimit = extraction.IsShortened,
+            HasUnreadableParts = extraction.Outcome is FileExtractionOutcome.PARTIAL,
+            DocumentPath = documents.KeepFile ? path : null,
+        };
+    }
+
+    private static string GetFileName(Uri url)
+    {
+        var fileName = Path.GetFileName(Uri.UnescapeDataString(url.AbsolutePath));
+        return string.IsNullOrWhiteSpace(fileName) ? url.Host : fileName;
     }
 
     private static HtmlDocument ParseHtml(string html)

@@ -35,6 +35,12 @@ public static class AppIcons
     /// <summary>Marks the data sources that the AI selected for a question.</summary>
     public const string AI_SELECTED_DATA_SOURCES = LucideIcons.LIST_FILTER;
 
+    /// <summary>Lets a tool call which waits for a confirmation run once.</summary>
+    public const string ALLOW_TOOL_CALL = LucideIcons.PLAY;
+
+    /// <summary>Lets a tool run for the rest of a chat without asking again.</summary>
+    public const string ALLOW_TOOL_IN_CHAT = LucideIcons.CHECK_CHECK;
+
     /// <summary>Sets the goal of an analysis, such as of a SWOT analysis.</summary>
     public const string ANALYSIS_GOAL = LucideIcons.TARGET;
 
@@ -355,6 +361,9 @@ public static class AppIcons
 
     /// <summary>Marks a period, such as a date range field or the date range picker component.</summary>
     public const string DATE_RANGE = LucideIcons.CALENDAR_RANGE;
+
+    /// <summary>Declines a tool call which waits for a confirmation, so the tool does not run.</summary>
+    public const string DECLINE_TOOL_CALL = LucideIcons.BAN;
 
     /// <summary>Deletes or removes an item, such as a chat, a provider, or an attachment.</summary>
     public const string DELETE = LucideIcons.TRASH;
@@ -1217,6 +1226,12 @@ public static class AppIcons
     /// <summary>Marks a tool that the AI can call, or the tool settings.</summary>
     public const string TOOL = LucideIcons.WRENCH;
 
+    /// <summary>Marks a tool call which waits for the user to confirm it, such as in a workspace or on an assistant tile.</summary>
+    public const string TOOL_CALL_AWAITS_CONFIRMATION = LucideIcons.TRIANGLE_EXCLAMATION_POINT;
+
+    /// <summary>Marks a tool whose calls the user confirms before they run, such as in the tool settings.</summary>
+    public const string TOOL_REQUIRES_CONFIRMATION = LucideIcons.HAND;
+
     /// <summary>Marks the tool that computes mathematical expressions symbolically.</summary>
     public const string TOOL_SYMBOLIC_MATH = LucideIcons.SQUARE_FUNCTION;
 
@@ -1315,6 +1330,9 @@ public static class AppIcons
 
     /// <summary>Marks a website, such as the homepage of MindWork AI.</summary>
     public const string WEBSITE = LucideIcons.GLOBE;
+
+    /// <summary>Marks a document the AI loaded from the web and attached to a question of the chat.</summary>
+    public const string WEB_DOCUMENT = LucideIcons.GLOBE;
 
     /// <summary>Marks the research of the BeyondFacts Lab on the web and the report it writes from it.</summary>
     public const string WEB_RESEARCH = LucideIcons.SCROLL_TEXT;

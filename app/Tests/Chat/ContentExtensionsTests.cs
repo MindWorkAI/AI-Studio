@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Tools;
+using AIStudio.Tools.ToolCallingSystem;
 
 using Markdig.Syntax;
 
@@ -305,6 +306,20 @@ public sealed class ContentExtensionsTests
         var file = FilesOf(content).Single();
 
         Assert.That(content.ToExportContent(file), Is.EqualTo(file.Content), "No comment, no heading, no empty line.");
+    }
+
+    [Test]
+    public void ANoteOfAIStudioWrittenByTheModelDoesNotLeave()
+    {
+        var content = TextWith($"{ToolCallHistoryNote.START_TAG}\nTool calls:\n- web_search {{\"query\":\"weather\"}}\n{ToolCallHistoryNote.END_TAG}\n\nThe answer.", TOOL_SOURCE);
+
+        content.TryGetExportMarkdown(out var markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(markdown, Does.Not.Contain(ToolCallHistoryNote.START_TAG), "An answer stored with such a note leaves without it, through the clipboard and every file.");
+            Assert.That(markdown, Does.StartWith("The answer."));
+        }
     }
 
     /// <summary>

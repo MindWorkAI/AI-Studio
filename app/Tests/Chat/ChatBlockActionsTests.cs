@@ -216,6 +216,42 @@ public sealed class ChatBlockActionsTests
     }
 
     [Test]
+    public void RemovingAnAttachmentTakesItAwayFromTheMessage()
+    {
+        var minutes = new FileAttachment(FileAttachmentType.DOCUMENT, "minutes.txt", "/docs/minutes.txt", 24);
+        var agenda = new FileAttachment(FileAttachmentType.DOCUMENT, "agenda.txt", "/docs/agenda.txt", 12);
+        var question = Block(ChatRole.USER, "Question", 1);
+        question.Content!.FileAttachments = [minutes, agenda];
+        var chat = Chat(question, Block(ChatRole.AI, "Answer", 2));
+
+        // The dialog may give back another state of the same file, which counts by its path:
+        var removed = Done().TryRemoveAttachments(chat, question.Content, [agenda with { FileSizeBytes = 13 }]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(removed, Is.True);
+            Assert.That(question.Content.FileAttachments, Is.EqualTo(new[] { minutes }));
+            Assert.That(Done().TryRemoveAttachments(chat, question.Content, [agenda]), Is.False, "Nothing changes once the attachment is gone, so there is nothing to store.");
+        }
+    }
+
+    [Test]
+    public void AttachmentsStayWhileAnAnswerIsBeingWritten()
+    {
+        var minutes = new FileAttachment(FileAttachmentType.DOCUMENT, "minutes.txt", "/docs/minutes.txt", 24);
+        var question = Block(ChatRole.USER, "Question", 1);
+        question.Content!.FileAttachments = [minutes];
+        var chat = Chat(question, Block(ChatRole.AI, "Answer being", 2));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(WhileWriting(chat).TryRemoveAttachments(chat, question.Content, [minutes]), Is.False);
+            Assert.That(question.Content.FileAttachments, Is.EqualTo(new[] { minutes }), "The job may add the documents the AI loaded to the question meanwhile.");
+            Assert.That(Done().TryRemoveAttachments(Chat(), question.Content, [minutes]), Is.False, "A message of another chat stays as it is.");
+        }
+    }
+
+    [Test]
     public void WithoutAChatNothingIsAllowed()
     {
         var actions = Done();
@@ -229,6 +265,7 @@ public sealed class ChatBlockActionsTests
             Assert.That(actions.TryRollBack(null, content), Is.False);
             Assert.That(actions.TryEditLastUserBlock(null, content), Is.False);
             Assert.That(actions.TryEditLastBlock(null, content), Is.False);
+            Assert.That(actions.TryRemoveAttachments(null, content, []), Is.False);
         }
     }
 

@@ -1,4 +1,5 @@
 @using AIStudio.Tools
+@using AIStudio.Tools.ToolCallingSystem
 @using MudBlazor
 @using AIStudio.Components
 @inherits AIStudio.Components.MSGComponentBase
@@ -240,9 +241,16 @@
                         }
                         else if (this.Content.IsStreaming)
                         {
-                            <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
-                                @textContent.Text.RemoveThinkTags()
-                            </MudText>
+                            @*
+                                Nothing written yet, e.g., while a tool call waits for confirmation, or only a
+                                note which the model wrote itself: an empty paragraph would only leave a gap above it.
+                            *@
+                            @if (textContent.Text.RemoveTextNotMeantForUser() is var visibleText && !string.IsNullOrWhiteSpace(visibleText))
+                            {
+                                <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
+                                    @visibleText
+                                </MudText>
+                            }
                         }
                         else
                         {
@@ -275,7 +283,16 @@
                             </div>
                         }
 
-                        @if (this.Role is ChatRole.AI && !string.IsNullOrWhiteSpace(textContent.ToolRuntimeStatus.Message))
+                        @if (this.Role is ChatRole.AI)
+                        {
+                            <ToolApprovalNotices Invocations="@this.GetToolInvocations()"/>
+                        }
+
+                        @if (this.Role is ChatRole.AI && textContent.PendingToolApproval is { IsAnswered: false } approval)
+                        {
+                            <ToolCallApproval Request="@approval" Class="@(string.IsNullOrWhiteSpace(textContent.Text) ? string.Empty : "mt-4")" Answered="@this.StateHasChanged"/>
+                        }
+                        else if (this.Role is ChatRole.AI && !string.IsNullOrWhiteSpace(textContent.ToolRuntimeStatus.Message))
                         {
                             <MudAlert Dense="@true" Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-4">
                                 @textContent.ToolRuntimeStatus.Message

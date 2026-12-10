@@ -56,9 +56,15 @@ public enum FileExtractionErrorCode
     NOT_TEXT_CONTENT,
 
     /// <summary>
-    /// The file is an executable, no matter what its extension claims.
+    /// The file is a program, an installer, or an app package, no matter what its extension claims.
     /// </summary>
     EXECUTABLE_REJECTED,
+
+    /// <summary>
+    /// The package of an Office document has too many parts, or would take up too much memory when
+    /// unpacked.
+    /// </summary>
+    PACKAGE_TOO_LARGE,
     UNSUPPORTED,
     INTERNAL,
 

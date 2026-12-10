@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using AIStudio.Chat;
 using AIStudio.Tools.PluginSystem;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -129,6 +130,33 @@ public interface IToolImplementation
     /// and refuse what goes too far.
     /// </remarks>
     public bool EnforcesOutboundDataRestriction => false;
+
+    /// <summary>
+    /// Whether this single call runs without confirmation, although the tool requires confirmation.
+    /// </summary>
+    /// <remarks>
+    /// For a call which cannot carry anything out, such as an address the model was given, see ToolApprovalRules.
+    /// Whether the tool requires confirmation at all follows OutboundData by default, and the user and the
+    /// organization decide it per collection; a tool can only exempt single calls, never insist on being asked,
+    /// which is what ApprovalRequirement is for. Counts in the default mode only: whoever wants every call
+    /// confirmed gets asked for this one as well. Asked before the call runs, with arguments nobody checked yet, so
+    /// a tool which reads them here exempts no call whose arguments it cannot read.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="chatThread">The chat the call belongs to.</param>
+    /// <returns>True when the call runs without confirmation.</returns>
+    public bool IsCallExemptFromApproval(JsonElement arguments, ChatThread chatThread) => false;
+
+    /// <summary>
+    /// How firmly this tool insists that the user confirms its calls.
+    /// </summary>
+    /// <remarks>
+    /// BY_MODE for most tools: the user and the organization decide how much they are asked. A tool which acts in a
+    /// way nobody should allow by a setting alone asks in every mode: a search of the computer of the user, say, with
+    /// ALWAYS, and a tool which changes or deletes files with EVERY_CALL. Neither the user nor the organization can
+    /// switch that off. See ToolApprovalRequirement and ToolApprovalRules.
+    /// </remarks>
+    public ToolApprovalRequirement ApprovalRequirement => ToolApprovalRequirement.BY_MODE;
 
     public string GetDisplayName() => TB("Tool");
 

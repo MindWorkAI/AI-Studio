@@ -61,4 +61,31 @@ public sealed class ChatComposerStateTests
             Assert.That(composer.HasUserDraft, Is.False, "Leaving the chat must not warn about a message the user never wrote.");
         }
     }
+
+    [Test]
+    public void ACopyOfTheMessageStaysAsTheUserLeftIt()
+    {
+        var composer = new ChatComposerState();
+        composer.SetUserInput("Summarize the meeting");
+        composer.ReplaceFileAttachments([new FileAttachment(FileAttachmentType.DOCUMENT, "agenda.pdf", "/documents/agenda.pdf", 1024)]);
+
+        var copy = composer.CopyUserDraft();
+        composer.Clear();
+
+        Assert.That(copy, Is.Not.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(copy!.Text, Is.EqualTo("Summarize the meeting"));
+            Assert.That(copy.FileAttachments.Select(attachment => attachment.FilePath), Is.EqualTo(new[] { "/documents/agenda.pdf" }), "The page may clear its composer once the copy was made.");
+        }
+    }
+
+    [Test]
+    public void TheMessageOfAChatTemplateIsNotCopied()
+    {
+        var composer = new ChatComposerState();
+        composer.ApplyTemplate(new ChatTemplate { PredefinedUserPrompt = "Translate the following text:" });
+
+        Assert.That(composer.CopyUserDraft(), Is.Null, "The chat template puts its message there again.");
+    }
 }

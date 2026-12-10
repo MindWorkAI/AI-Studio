@@ -60,6 +60,17 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Parameter]
     public Func<IContent, Task>? RemoveBlockFunc { get; set; }
+
+    /// <summary>
+    /// Takes the given attachments away from the message, after the user removed them in its attachments dialog.
+    /// </summary>
+    /// <remarks>
+    /// Removing needs whoever keeps the message: the chat stores itself without the attachments, or else they would
+    /// come back when the chat is opened again, and only then deletes the files of its managed attachments. Without
+    /// it, the dialog only shows the attachments.
+    /// </remarks>
+    [Parameter]
+    public Func<IContent, IReadOnlyList<FileAttachment>, Task>? RemoveAttachmentsFunc { get; set; }
     
     [Parameter]
     public Func<IContent, Task>? RegenerateFunc { get; set; }
@@ -481,6 +492,10 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.IsThinking);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
+
+                // The instance, not only whether there is one: a call may wait right after the one before.
+                hash.Add(text.PendingToolApproval);
+                hash.Add(text.PendingToolApproval?.IsAnswered);
                 hash.Add(this.showToolTrace);
                 hash.Add(this.expandedToolInvocations.Count);
                 foreach (var expandedInvocation in this.expandedToolInvocations.Order())
@@ -490,6 +505,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                     hash.Add(invocation.Order);
                     hash.Add(invocation.ToolId);
                     hash.Add(invocation.Status);
+                    hash.Add(invocation.Approval);
                     hash.Add(invocation.StatusMessage);
                     hash.Add(invocation.Result);
                     hash.Add(invocation.JsonResult is not null);
@@ -522,6 +538,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         ToolInvocationTraceStatus.SUCCESS => Color.Success,
         ToolInvocationTraceStatus.ERROR => Color.Error,
         ToolInvocationTraceStatus.BLOCKED => Color.Warning,
+        ToolInvocationTraceStatus.DECLINED => Color.Error,
         _ => Color.Default,
     };
 
@@ -530,6 +547,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         ToolInvocationTraceStatus.SUCCESS => this.T("Executed"),
         ToolInvocationTraceStatus.ERROR => this.T("Failed"),
         ToolInvocationTraceStatus.BLOCKED => this.T("Blocked"),
+        ToolInvocationTraceStatus.DECLINED => this.T("Declined"),
         _ => this.T("Unknown"),
     };
 
@@ -794,8 +812,13 @@ public partial class ContentBlockComponent : MSGComponentBase
     
     private async Task OpenAttachmentsDialog()
     {
-        var result = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.Content.FileAttachments.ToHashSet());
-        this.Content.FileAttachments = [.. result];
+        // Like every other change to a message, not while an answer is being written into the chat:
+        var canRemove = this.RemoveAttachmentsFunc is not null && this.BlockActionsEnabled();
+        var attachments = this.Content.FileAttachments.ToList();
+        var keptAttachments = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, attachments.ToHashSet(), canRemove: canRemove);
+        var removedAttachments = attachments.Where(attachment => !keptAttachments.Contains(attachment)).ToList();
+        if (removedAttachments.Count > 0 && this.RemoveAttachmentsFunc is not null)
+            await this.RemoveAttachmentsFunc(this.Content, removedAttachments);
     }
 
     /// <summary>

@@ -1,0 +1,54 @@
+using System.Collections.Frozen;
+
+using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
+
+namespace AIStudio.Tools.ToolCallingSystem;
+
+/// <summary>
+/// What the settings say about confirming tool calls, read once per request.
+/// </summary>
+/// <remarks>
+/// Every provider which runs the tool calling loop reads the same settings, so they are read here, in one
+/// place, and travel with the request in ToolCallingLoopContext.ToolApproval. See ToolApprovalRules.
+/// </remarks>
+/// <param name="Mode">How much the user wants to be asked, see DataTools.ToolApprovalMode.</param>
+/// <param name="MayApproveForWholeChat">Whether the user may allow a tool for the rest of a chat, or for a whole run of an assistant, see DataTools.AllowApprovingToolsForWholeChat.</param>
+/// <param name="GetCollectionId">Finds the collection of a tool, see ToolRegistry.GetCollectionId. An allowance for the chat holds for a whole collection.</param>
+public sealed record ToolApprovalPolicy(ToolApprovalMode Mode, bool MayApproveForWholeChat, Func<string, string> GetCollectionId)
+{
+    /// <summary>
+    /// The policy of a context which says nothing about the settings.
+    /// </summary>
+    /// <remarks>
+    /// It asks for the tools which require confirmation by default, as the default mode does, and lets no
+    /// allowance for the chat count: a context which forgets the settings asks for every such call rather than
+    /// letting an allowance count which the organization forbade. Without a registry, every tool forms a
+    /// collection of its own.
+    /// </remarks>
+    public static readonly ToolApprovalPolicy DEFAULT = new(ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, false, toolId => toolId);
+
+    /// <summary>
+    /// Whether the collections require confirmation, for those whose need somebody decided, by their IDs.
+    /// </summary>
+    /// <remarks>
+    /// A collection missing here follows the kind of outbound data of each of its tools, see
+    /// ToolApprovalRules.IsApprovalRequiredForTool. Empty unless the caller says otherwise, so that a context
+    /// which forgets the settings asks for what the defaults ask for.
+    /// </remarks>
+    public IReadOnlyDictionary<string, ToolApprovalNeed> NeedByCollectionId { get; init; } = FrozenDictionary<string, ToolApprovalNeed>.Empty;
+
+    /// <summary>
+    /// Reads the policy from the settings of the user and of the organization.
+    /// </summary>
+    /// <param name="settingsManager">The settings.</param>
+    /// <param name="toolRegistry">The registry which knows the collections of the tools; null where there is none, so that every tool forms a collection of its own and follows its default.</param>
+    /// <returns>The policy for one request.</returns>
+    public static ToolApprovalPolicy From(SettingsManager settingsManager, ToolRegistry? toolRegistry) => new(
+        settingsManager.ConfigurationData.Tools.ToolApprovalMode,
+        settingsManager.ConfigurationData.Tools.AllowApprovingToolsForWholeChat,
+        toolRegistry is null ? DEFAULT.GetCollectionId : toolRegistry.GetCollectionId)
+    {
+        NeedByCollectionId = toolRegistry?.GetDecidedApprovalNeeds() ?? DEFAULT.NeedByCollectionId,
+    };
+}

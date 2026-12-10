@@ -692,6 +692,15 @@ CONFIG["SETTINGS"] = {}
 -- Allowed values are: true, false
 -- CONFIG["SETTINGS"]["DataChat.ReadChangedAttachmentsAgain"] = true
 --
+-- Configure what the chat page shows when users return to it, e.g., from an assistant or the settings.
+-- START_NEW_CHAT shows a new, empty chat. REOPEN_LAST_CHAT, the default, shows the chat which was open
+-- when they left the page; a chat which is not saved is kept until AI Studio closes.
+-- REOPEN_LAST_CHAT_AFTER_RESTART does the same and, after a restart, shows the saved chat which was open
+-- last. Whatever an assistant sends to the chat, and a direct chat launcher tile, always show their own
+-- chat instead.
+-- Allowed values are: START_NEW_CHAT, REOPEN_LAST_CHAT, REOPEN_LAST_CHAT_AFTER_RESTART
+-- CONFIG["SETTINGS"]["DataChat.ReturnBehavior"] = "START_NEW_CHAT"
+--
 -- Allow users to change any configured chat default locally.
 -- Allowed values are: true, false
 -- CONFIG["SETTINGS"]["DataChat.PreselectOptions.AllowUserOverride"] = true
@@ -705,6 +714,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataChat.PreselectedDataSourceIds.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChat.SendToChatDataSourceBehavior.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChat.ReadChangedAttachmentsAgain.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataChat.ReturnBehavior.AllowUserOverride"] = true
 
 -- Configure defaults for the Slide Assistant.
 -- Preselection must be enabled for the template, the picture library, and the other defaults
@@ -1278,6 +1288,36 @@ CONFIG["SETTINGS"] = {}
 -- but the global tool settings remain available to administrators.
 -- CONFIG["SETTINGS"]["DataTools.EnableTools"] = false
 
+-- Configure which tool calls the user confirms before they run.
+-- Allowed values are: ASK_FOR_TOOLS_REQUIRING_APPROVAL, ASK_FOR_EVERY_TOOL, NEVER_ASK
+-- ASK_FOR_TOOLS_REQUIRING_APPROVAL, the default, asks for the tools which require confirmation,
+-- see DataTools.ToolApprovalByToolId below. By default, these are the tools which send data the AI
+-- wrote to third parties, such as the web search, or which open web addresses the AI chose itself,
+-- while tools which stay within your organization, such as the Confluence search or the data
+-- sources, run without asking. ASK_FOR_EVERY_TOOL asks for every call of every tool. NEVER_ASK asks
+-- for none. In every mode, a chat which holds internal content keeps tools from running whose data
+-- would go too far.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalMode"] = "ASK_FOR_EVERY_TOOL"
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured mode becomes the organization default,
+-- but users can still choose another mode in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalMode.AllowUserOverride"] = true
+
+-- Confirming a call may also allow the tool for the rest of the chat, and assistants which work in
+-- the background, such as the batch processing or the SWOT analysis, ask once before they start
+-- whether their tools may run. Set this to false when every single call has to be confirmed. Such
+-- assistants then run without these tools, or do not start when they need them, since nobody could
+-- confirm a call there. The default is true.
+-- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat"] = false
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured value becomes the organization default,
+-- but users can still switch it on or off in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat.AllowUserOverride"] = true
+
 -- Tools and tool collections:
 -- Some tools only make sense together, e.g., searching, reading, and counting mails. They form a
 -- tool collection: users select it as one, it needs one minimum provider confidence, and you
@@ -1323,6 +1363,31 @@ CONFIG["SETTINGS"] = {}
 --     ["mailboxes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE"
 -- }
+
+-- Configure which tools or tool collections require confirmation. This counts while
+-- DataTools.ToolApprovalMode is ASK_FOR_TOOLS_REQUIRING_APPROVAL, the default. Whether a tool is
+-- worth protecting depends on where its data goes: when your mails live with a provider in the
+-- cloud, a search of the mailboxes sends queries there, while it stays on your own servers when
+-- you run them yourself.
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
+-- Collection IDs include: mailboxes, mathematics
+-- Allowed values are: REQUIRED, NOT_REQUIRED
+-- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, every other tool = NOT_REQUIRED
+-- read_web_page never asks for a web address which stands in the chat, such as one the user wrote
+-- or one a search returned, since such an address carries nothing the AI chose.
+-- Tools which delete or change something may ask for every call, whatever is set here.
+-- You decide only the tools you name: users decide the others themselves, in the settings of
+-- each tool. Without AllowUserOverride, users cannot change the tools you name.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId"] = {
+--     ["mailboxes"] = "REQUIRED",
+--     ["web_search"] = "NOT_REQUIRED"
+-- }
+--
+-- Allow users to change these settings locally.
+-- Allowed values are: true, false
+-- When set to true, the tools you name get your value as a default, but users can still change
+-- it in the settings of each tool.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId.AllowUserOverride"] = true
 
 -- Configure the settings of individual tools. Keys are "<tool ID>.<field name>", values are
 -- always strings. This works for every tool, including tools added by plugins, because nothing
@@ -1386,8 +1451,11 @@ CONFIG["SETTINGS"] = {}
 --   minContentCharactersPerResult    Per-result content allocation.
 --
 -- Field names of the Read Web Page tool:
---   timeoutSeconds        Page-loading timeout in seconds.
---   maxContentCharacters  Content-character limit.
+--   timeoutSeconds        Page-loading timeout in seconds. For a document, it covers the wait for
+--                         the server's answer and then the longest pause while downloading, so a
+--                         large document from a slow server may take longer. Reading the text of a
+--                         document has the same timeout once more.
+--   maxContentCharacters  Content-character limit, at most 100000. Default: 80000.
 --   freeAddressChoice     Whether the AI may read web addresses it chose itself. Allowed values are:
 --                           OFF -> the AI reads only addresses which appear in the chat, such as in
 --                                  a message, an attached document, or a data source, or which a
@@ -1423,6 +1491,62 @@ CONFIG["SETTINGS"] = {}
 --                           UNRESTRICTED             -> no restriction beyond the ones of each tool.
 --                         Lock it to ONLY_CONFIGURED_SERVICES when the AI must not even choose which
 --                         of the given links to follow.
+--   documentAccess        From where the AI reads documents such as PDF, Word, PowerPoint, Excel,
+--                         or OpenDocument files. AI Studio recognizes the format by the content,
+--                         filters the text for prompt injections, and cuts it at
+--                         maxContentCharacters, unless it attaches the whole document to the chat,
+--                         see attachDocuments. Documents from a private or VPN address or from the
+--                         Confluence wiki require a provider with HIGH confidence and raise the
+--                         chat to HIGH. The values besides OFF carry the names of
+--                         internalPageOutboundDataRestriction, whose configured services are the
+--                         same: the Confluence wiki and the allowed private hosts. Allowed values are:
+--                           OFF                      -> no documents, only web pages and text formats.
+--                           ONLY_CONFIGURED_SERVICES -> only documents of the services configured in
+--                                                       AI Studio. This is the default.
+--                           ONLY_LINKS_FROM_CHAT     -> documents of the configured services, and
+--                                                       documents whose address stands in the chat,
+--                                                       written by the user or returned by a tool,
+--                                                       exactly as it stands there. These are the
+--                                                       same addresses ONLY_LINKS_FROM_CHAT of
+--                                                       internalPageOutboundDataRestriction lets a
+--                                                       chat read as pages. While freeAddressChoice
+--                                                       is OFF, the tool reads such addresses only,
+--                                                       so this level then reads the same documents
+--                                                       as UNRESTRICTED.
+--                           UNRESTRICTED             -> documents from every address the tool may read.
+--                         The results which web_search and search_confluence read follow this
+--                         setting and maxDocumentMegabytes as well, while read_web_page is switched
+--                         on. A result of web_search lies on a public address, so web_search reads
+--                         its document with UNRESTRICTED, and with ONLY_LINKS_FROM_CHAT when its
+--                         address stood in the chat already.
+--                         Requires AI Studio v26.12.1 or newer; older versions ignore it.
+--   maxDocumentMegabytes  The largest document the AI may download, in megabytes, as an integer
+--                         string, at most 200. Default: 50. The document lands in a temporary file
+--                         while its text is read and is deleted right after, unless AI Studio
+--                         attaches it to the chat, see attachDocuments. Requires AI Studio v26.12.1
+--                         or newer; older versions ignore it.
+--   attachDocuments       Whether AI Studio attaches a document which read_web_page reads to the
+--                         chat, in a chat only, not in an assistant. When the whole text fits the
+--                         room left in the context window of the model, up to the share from which
+--                         AI Studio asks before sending, the AI gets the whole text instead of the
+--                         first maxContentCharacters characters, and AI Studio attaches the file to
+--                         the latest message of the user once the answer ends. Later requests send
+--                         its text along, and the AI does not load the same address again. The chat
+--                         folder keeps a copy of the file. A document which does not fit, or whose
+--                         model has no known context window, is cut as before. For a model which
+--                         AI Studio does not know, state the window through CONTEXT_WINDOW in the
+--                         CapabilityOverrides of its provider, see above; the log names why a
+--                         document was not attached. Allowed values are:
+--                           OFF                   -> the AI reads documents for the current answer
+--                                                    only, cut at maxContentCharacters.
+--                           ONLY_PUBLIC_DOCUMENTS -> only documents from public addresses; internal
+--                                                    ones, as documentAccess defines them, stay out
+--                                                    of the chat folders.
+--                           ALL_DOCUMENTS         -> all documents, internal ones included. This is
+--                                                    the default.
+--                         An unknown value counts as OFF. Documents which web_search and
+--                         search_confluence read are never attached. Requires AI Studio v26.12.1 or
+--                         newer; older versions ignore it.
 --
 -- Field names of the Search Confluence tool, which supports Confluence Data Center. Confluence
 -- Cloud is not supported yet.
@@ -1432,7 +1556,25 @@ CONFIG["SETTINGS"] = {}
 --                    read_web_page and uses the current user's operating-system sign-in when the
 --                    wiki has a private or VPN address. Redirects outside this URL are refused. A
 --                    provider must have HIGH confidence to receive search results.
---   timeoutSeconds   Search request timeout in seconds, at most 120. Default: 30.
+--   timeoutSeconds   Search request timeout in seconds, at most 120. Default: 30. Each result
+--                    read right away gets the same timeout.
+--   readTopHits      How many of the best results the search reads right away, wiki pages and
+--                    attachments alike, as an integer string from 0 to 10. Default: 5, as many as
+--                    web_search reads. 0 switches this off, and so does switching read_web_page
+--                    off, since these are the pages it would read. Only results within the wiki
+--                    are read, and documents follow read_web_page.documentAccess and
+--                    read_web_page.maxDocumentMegabytes. Requires AI Studio v26.12.1 or newer;
+--                    older versions ignore it.
+--   maxTotalContentCharacters
+--                    Total character budget shared by the results read right away, at most 200000.
+--                    Default: 100000, the same name and values as for web_search. A result which
+--                    fails or is short leaves the rest to the others. Requires AI Studio v26.12.1
+--                    or newer; older versions ignore it.
+--   allPagesRetrievalTimeoutSeconds
+--                    Overall timeout in seconds for reading the results right away, at most 120.
+--                    Default: 60, the same name and values as for web_search. A result which is
+--                    not read by then counts as failed. Requires AI Studio v26.12.1 or newer;
+--                    older versions ignore it.
 -- Selecting search_confluence also selects read_web_page, which opens the pages found. If your
 -- wiki has a private or VPN address, add its host to read_web_page.allowedPrivateHosts as well.
 -- Where a chat may send data after a search is set by read_web_page.internalPageOutboundDataRestriction.
@@ -1445,6 +1587,8 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.freeAddressChoice"] = "OFF",
 --     ["read_web_page.allowedPrivateHosts"] = "example.org, *.example.org",
 --     ["read_web_page.internalPageOutboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
+--     ["read_web_page.documentAccess"] = "ONLY_CONFIGURED_SERVICES",
+--     ["read_web_page.attachDocuments"] = "ONLY_PUBLIC_DOCUMENTS",
 --     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/"
 -- }
 --
@@ -1453,6 +1597,7 @@ CONFIG["SETTINGS"] = {}
 --     ["web_search.defaultSafeSearch"] = "MODERATE",
 --     ["web_search.tavily.searchDepth"] = "basic",
 --     ["read_web_page.timeoutSeconds"] = "30",
+--     ["read_web_page.maxDocumentMegabytes"] = "50",
 --     ["search_confluence.timeoutSeconds"] = "30"
 -- }
 

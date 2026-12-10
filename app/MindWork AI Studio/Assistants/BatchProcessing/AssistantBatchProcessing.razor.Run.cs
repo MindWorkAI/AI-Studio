@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
@@ -50,6 +51,16 @@ public partial class AssistantBatchProcessing
 
             (previousLog, previousResults) = previousRun.Value;
         }
+
+        //
+        // Nobody sees the answers for single files, so no tool call could be confirmed there. The
+        // user allows the tools which need confirmation once, for the whole run:
+        //
+        var toolConsent = await this.AskForToolRunConsentAsync(this.GetRunnableToolIds(OutboundDataRestriction.UNRESTRICTED));
+        if (!toolConsent.MayStart)
+            return;
+
+        this.approvedToolCollectionIds = [..toolConsent.ApprovedCollectionIds];
 
         this.PrepareFileResults(resolvedOutputDirectory, files, previousLog, previousResults);
         await this.WarnAboutUnreadableImagesAsync();
