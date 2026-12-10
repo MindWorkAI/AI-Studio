@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 
 using AIStudio.Chat;
@@ -35,6 +36,22 @@ public sealed class InlineThinkingSeparator
     /// The marker of the block of thinking which the model is in, or was in last.
     /// </summary>
     private ThinkingMarker? marker;
+
+    /// <summary>
+    /// Separates a whole message while it streams.
+    /// </summary>
+    /// <param name="message">The chunks of one message of the model, as the provider sends them.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The chunks without the thinking, cf. Separate.</returns>
+    public static async IAsyncEnumerable<ContentStreamChunk> SeparateAsync(IAsyncEnumerable<ContentStreamChunk> message, [EnumeratorCancellation] CancellationToken token = default)
+    {
+        var separator = new InlineThinkingSeparator();
+        await foreach (var chunk in message.WithCancellation(token))
+            yield return separator.Separate(chunk);
+
+        if (separator.Complete() is { } heldBack)
+            yield return heldBack;
+    }
 
     /// <summary>
     /// Separates one chunk of the message.

@@ -81,6 +81,28 @@ public sealed class ContentTextThinkingTests
     }
 
     [Test]
+    public async Task ThinkingWhichTheServerLeavesInTheAnswerLetsTheModelThinkUntilTheAnswer()
+    {
+        //
+        // Mistral writes its thinking between [THINK] and [/THINK], and a server without a reasoning parser passes
+        // it on as text. The stream takes it out before it reaches the answer, and says that the model reasons:
+        //
+        var answer = new ContentText { InitialRemoteWait = true };
+        var thinking = new List<bool>();
+        await foreach (var chunk in InlineThinkingSeparator.SeparateAsync(Stream("[THINK]Let me", " consider this.[/THINK]", "\n\n", "The answer.")))
+        {
+            Apply(answer, chunk);
+            thinking.Add(answer.IsThinking);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(thinking, Is.EqualTo(new[] { true, true, true, false }), "The thinking and the line breaks after it are no answer yet.");
+            Assert.That(answer.Text, Is.EqualTo("The answer."), "The thinking never reaches the text of the answer.");
+        }
+    }
+
+    [Test]
     public void ReasoningLaterInTheAnswerShowsAgain()
     {
         var answer = new ContentText { InitialRemoteWait = true };
@@ -115,6 +137,15 @@ public sealed class ContentTextThinkingTests
     }
 
     private static ContentStreamChunk Reasoning() => new(string.Empty, []) { IsReasoning = true };
+
+    private static async IAsyncEnumerable<ContentStreamChunk> Stream(params string[] contents)
+    {
+        foreach (var content in contents)
+        {
+            await Task.Yield();
+            yield return new ContentStreamChunk(content, []);
+        }
+    }
 
     private static void Apply(ContentText answer, ContentStreamChunk chunk) => answer.ApplyStreamChunk(chunk, MODEL_ID, blockCount: 2);
 }
