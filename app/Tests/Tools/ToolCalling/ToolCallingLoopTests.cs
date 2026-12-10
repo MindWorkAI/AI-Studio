@@ -332,6 +332,48 @@ public sealed class ToolCallingLoopTests
         }
     }
 
+    [Test]
+    public async Task ThinkingInALaterRoundNeverReachesTheText()
+    {
+        //
+        // A server which leaves the thinking of a model in its answer does so in every round. Only the first round
+        // used to stand at the beginning of the text, where the chat looked for thinking.
+        //
+        const string FIRST = "[THINK]I should look this up.[/THINK]";
+        const string SECOND = "[THINK]Now I know.[/THINK]\n\n";
+        var chunks = await Collect(new ScriptedAdapter(
+            [Text(FIRST), Completed(FIRST, [Call("call-1")])],
+            [Text(SECOND), Text(ANSWER), Completed(SECOND + ANSWER)]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(string.Concat(chunks.Select(chunk => chunk.Content)), Is.EqualTo(ANSWER), "Neither round shows its thinking, and a round which only thought gets no separator.");
+            Assert.That(chunks.Where(chunk => chunk.IsReasoning).Select(chunk => chunk.Content), Is.EqualTo(new[] { string.Empty, string.Empty }), "Each round tells the user that the model is thinking.");
+        }
+    }
+
+    [Test]
+    public async Task ThinkingAfterAPreambleGetsNoSeparatorOfItsOwn()
+    {
+        const string THINKING = "<think>Now I know.</think>";
+        var written = await Run(new ScriptedAdapter(
+            [Text(PREAMBLE), Completed(PREAMBLE, [Call("call-1")])],
+            [Text(THINKING), Text(ANSWER), Completed(THINKING + ANSWER)]));
+
+        Assert.That(written, Is.EqualTo($"{PREAMBLE}{SEPARATOR}{ANSWER}"), "The separator goes out once, in front of the answer, not in front of the thinking.");
+    }
+
+    [Test]
+    public async Task ARoundWhichOnlyThoughtGaveNoAnswer()
+    {
+        const string THINKING = "[THINK]Nothing came of it.[/THINK]";
+        var written = await Run(new ScriptedAdapter(
+            [Completed(string.Empty, [Call("call-1")])],
+            [Text(THINKING), Completed(THINKING)]));
+
+        Assert.That(written, Does.Contain(NO_ANSWER), "Thinking is no answer, so the user has to be told that none came.");
+    }
+
     /// <summary>
     /// As many rounds calling one tool each as it takes to use up the tool budget.
     /// </summary>

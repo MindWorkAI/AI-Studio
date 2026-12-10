@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 
+using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Tools.RAG;
 
@@ -53,6 +54,12 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             var roundStreamedText = false;
 
             //
+            // Every round is a message of its own, which the model may open with thinking. Only the
+            // answer goes on, so that neither the text nor the separator below shows any thinking:
+            //
+            var thinking = new InlineThinkingSeparator();
+
+            //
             // Only the first round passes on what its request cost. Its prompt is the conversation up
             // to the question, which is exactly what the next question will be sent after. Every later
             // round carries the tool calls and their results on top, and none of that is sent again
@@ -82,7 +89,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 if (streamEvent.Delta is null)
                     continue;
 
-                var delta = streamEvent.Delta;
+                var delta = thinking.Separate(streamEvent.Delta);
                 if (!passesOnUsage && delta.Usage.IsKnown)
                 {
                     // A delta which carried nothing but the usage has nothing left to hand over:
@@ -92,22 +99,21 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     delta = delta with { Usage = TokenUsage.UNKNOWN };
                 }
 
-                if (!string.IsNullOrWhiteSpace(delta.Content))
-                {
-                    //
-                    // The separator goes out once the new round actually has something to say:
-                    // otherwise it would trail a round which only called a tool.
-                    //
-                    if (!roundStreamedText && hasStreamedTextBefore)
-                        yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
-
-                    roundStreamedText = true;
-                    hasStreamedTextBefore = true;
-                }
+                if (NeedsSeparatorBefore(delta, ref roundStreamedText, ref hasStreamedTextBefore))
+                    yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
 
                 yield return delta;
             }
-            
+
+            // What the separator held back, because it might have become a marker, is answer after all:
+            if (thinking.Complete() is { } heldBack)
+            {
+                if (NeedsSeparatorBefore(heldBack, ref roundStreamedText, ref hasStreamedTextBefore))
+                    yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
+
+                yield return heldBack;
+            }
+
             //
             // No outcome means the round failed: its request errored out, or a stop, a timeout, or
             // a broken connection cut off its stream. The user has been told about an error
@@ -128,7 +134,8 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 yield break;
             }
             
-            var roundAnswered = roundStreamedText || !string.IsNullOrWhiteSpace(round.TextOutput);
+            // A round which only thought gave no answer, even though its text is not empty:
+            var roundAnswered = roundStreamedText || round.TextOutput.HasTextBeyondThinkTags;
             if (round.Sources.Count > 0)
             {
                 toolSources.MergeSources(round.Sources);
@@ -306,6 +313,28 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         // the two apart without reading the text:
         //
         ContentStreamChunk WithoutAnswer(string notice) => WithWhatTheToolsContributed(notice) with { EndsWithoutAnswer = true };
+    }
+
+    /// <summary>
+    /// Tells whether the separator has to go out in front of a delta, and notes whether the delta brings text.
+    /// </summary>
+    /// <remarks>
+    /// The separator goes out once the new round actually has something to say: otherwise it would trail a round
+    /// which only called a tool, or which only thought.
+    /// </remarks>
+    /// <param name="delta">The delta, without thinking.</param>
+    /// <param name="roundStreamedText">Whether the current round brought text already.</param>
+    /// <param name="hasStreamedTextBefore">Whether any round brought text already.</param>
+    /// <returns>True, when the delta starts the text of its round after an earlier round which brought text.</returns>
+    private static bool NeedsSeparatorBefore(ContentStreamChunk delta, ref bool roundStreamedText, ref bool hasStreamedTextBefore)
+    {
+        if (string.IsNullOrWhiteSpace(delta.Content))
+            return false;
+
+        var needsSeparator = !roundStreamedText && hasStreamedTextBefore;
+        roundStreamedText = true;
+        hasStreamedTextBefore = true;
+        return needsSeparator;
     }
 
     private static string GetDisplayName(ToolCallingLoopContext context, string toolName) => FindRunnableTool(context, toolName).Implementation?.GetDisplayName() ?? toolName;

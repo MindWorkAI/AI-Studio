@@ -11,7 +11,9 @@ namespace AIStudio.Chat;
 /// gpt-oss the channels of its Harmony format.<br/><br/>
 /// Thinking counts only at the beginning of a message of the model, where one or several blocks may stand.
 /// Thinking in the middle of an answer, or in plain text, as Granite 3.2 writes it, cannot be told apart from an
-/// answer which merely mentions it.
+/// answer which merely mentions it.<br/><br/>
+/// While an answer streams, InlineThinkingSeparator takes the thinking out of every message, so that it never
+/// reaches the text of the answer. FindAnswer looks at a text which is complete, such as an answer stored before.
 /// </remarks>
 public static class InlineThinking
 {
@@ -57,6 +59,22 @@ public static class InlineThinking
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Whether a text may still grow into the opening of a marker, so that whoever streams it has to wait for more.
+    /// </summary>
+    /// <param name="text">The text, from where a message of the model or a block of its thinking may start.</param>
+    /// <returns>True, when the text is the beginning of the opening of a marker, without being all of it.</returns>
+    public static bool MayBecomeOpening(ReadOnlySpan<char> text)
+    {
+        foreach (var marker in MARKERS)
+        {
+            if (text.Length < marker.Open.Length && marker.Open.AsSpan().StartsWith(text, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
