@@ -16738,6 +16738,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T2713115684"] = "He
 -- Here you can see all attached files. Files that can no longer be found (deleted, renamed, or moved) are marked with a warning icon and a strikethrough name.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T2713115684::INFORMAL"] = "Here you can see all attached files. Files that can no longer be found (deleted, renamed, or moved) are marked with a warning icon and a strikethrough name."
 
+-- Transcribed by AI Studio from {0}.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T2743214599"] = "Transcribed by AI Studio from {0}."
+
 -- Document Preview
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T285154968"] = "Document Preview"
 
@@ -21846,6 +21849,27 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T373499115"] = "Your dat
 
 -- Your data sources could not be used. This answer was created without them.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T373499115::INFORMAL"] = "Your data sources could not be used. This answer was created without them."
+
+-- Files of a plugin
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T1081637357"] = "Files of a plugin"
+
+-- Documents from the web saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T1551584868"] = "Documents from the web saved with your chat"
+
+-- Documents from the web saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T1551584868::INFORMAL"] = "Documents from the web saved with your chat"
+
+-- Data folder of AI Studio
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T2751557996"] = "Data folder of AI Studio"
+
+-- Transcripts saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T3258013562"] = "Transcripts saved with your chat"
+
+-- Transcripts saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T3258013562::INFORMAL"] = "Transcripts saved with your chat"
+
+-- Temporary folder of AI Studio
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T3267031789"] = "Temporary folder of AI Studio"
 
 -- This assistant is already running. AI Studio opens the running session instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::ASSISTANTLAUNCH::ASSISTANTLAUNCHSERVICE::T2575715765"] = "This assistant is already running. AI Studio opens the running session instead."
