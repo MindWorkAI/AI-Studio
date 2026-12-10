@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -385,7 +386,9 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
     /// other link on the page. Confluence Data Center marks the title link of every result with the
     /// class search-result-link. Where a version marks none, the first link of every element whose
     /// class names a search result counts instead. Only addresses within the wiki count, and never
-    /// the search or the login page, so a link in the navigation is not read as a result.
+    /// the search or the login page, so a link in the navigation is not read as a result. A result
+    /// which is an attachment links to the preview on its page; it counts as the download of the
+    /// attachment instead, see FindAttachmentDownload.
     /// </remarks>
     /// <param name="html">The HTML of the search page.</param>
     /// <param name="baseUrl">The configured wiki.</param>
@@ -415,12 +418,51 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
                 url.AbsolutePath.EndsWith("/dosearchsite.action", StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            if (!hits.Contains(url))
-                hits.Add(url);
+            var hit = FindAttachmentDownload(baseUrl, url) ?? url;
+            if (!hits.Contains(hit))
+                hits.Add(hit);
         }
 
         return hits;
     }
+
+    /// <summary>
+    /// The download address of the attachment a result previews, or null when the result previews none.
+    /// </summary>
+    /// <remarks>
+    /// Confluence links a result which is an attachment to the page holding it, with the parameter
+    /// preview set to "/&lt;page ID&gt;/&lt;attachment ID&gt;/&lt;file name&gt;": in Confluence 9 below
+    /// /spaces/&lt;space key&gt;/pages/, in older versions below /display/ or with viewpage.action.
+    /// Reading such a link returns the page, not the attachment. The download address holds the ID
+    /// of the page and the name of the file, as the links of Confluence itself do, together with
+    /// api=v2. The name keeps its Unicode normalization, because Confluence finds the file by the
+    /// name it stored. A value of any other form leaves the link to the page as it is.
+    /// </remarks>
+    /// <param name="baseUrl">The configured wiki.</param>
+    /// <param name="url">The address of a result within the wiki.</param>
+    internal static Uri? FindAttachmentDownload(Uri baseUrl, Uri url)
+    {
+        foreach (var parameter in url.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var separatorIndex = parameter.IndexOf('=');
+            if (separatorIndex < 0 || WebUtility.UrlDecode(parameter[..separatorIndex]) is not "preview")
+                continue;
+
+            // The value is encoded like a form field, with a plus sign for a space:
+            if (WebUtility.UrlDecode(parameter[(separatorIndex + 1)..]).Split('/') is not ["", var pageId, var attachmentId, var fileName] ||
+                !IsConfluenceId(pageId) || !IsConfluenceId(attachmentId) ||
+                string.IsNullOrWhiteSpace(fileName) || fileName is "." or ".." || fileName.Any(char.IsControl))
+                return null;
+
+            var download = new Uri(baseUrl, $"download/attachments/{pageId}/{Uri.EscapeDataString(fileName)}?api=v2");
+            return IsWithinWiki(baseUrl, download) ? download : null;
+        }
+
+        return null;
+    }
+
+    // Confluence keeps its IDs as numbers of type long:
+    private static bool IsConfluenceId(string value) => long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _);
 
     private static bool IsWikiHost(Uri baseUrl, string host) => WebHostHelper.Normalize(host) == WebHostHelper.Normalize(baseUrl.Host);
 

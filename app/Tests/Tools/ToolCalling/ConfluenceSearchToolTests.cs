@@ -199,6 +199,97 @@ public sealed class ConfluenceSearchToolTests
         Assert.That(ConfluenceSearchTool.FindHitUrls("<html><body><p>No results</p><a href=\"/confluence/display/HELP\">Help</a></body></html>", WIKI, WIKI), Is.Empty);
     }
 
+    [TestCase("/confluence/spaces/HR/pages/42/Travel+Policy?preview=%2F42%2F1001%2FTravel%20form.pdf")]
+    [TestCase("/confluence/spaces/HR/pages/42/Travel+Policy?preview=/42/1001/Travel+form.pdf")]
+    [TestCase("/confluence/display/HR/Travel+Policy?preview=%2F42%2F1001%2FTravel+form.pdf")]
+    [TestCase("/confluence/pages/viewpage.action?pageId=42&amp;preview=%2F42%2F1001%2FTravel%20form.pdf")]
+    public void AnAttachmentIsReadFromItsDownloadInsteadOfItsPage(string href)
+    {
+        var html = $"""<li class="search-result"><a class="search-result-link" href="{href}">Travel form.pdf</a></li>""";
+
+        var hits = ConfluenceSearchTool.FindHitUrls(html, WIKI, WIKI);
+
+        Assert.That(hits.Select(hit => hit.AbsoluteUri), Is.EqualTo(new[] { "https://wiki.example.org/confluence/download/attachments/42/Travel%20form.pdf?api=v2" }), "The page around the preview holds none of the text of the attachment.");
+    }
+
+    [Test]
+    public void TheDownloadOfAnAttachmentLiesBelowAWikiAtTheRootOfItsHost()
+    {
+        var wiki = ParseBaseUrl("https://wiki.example.org");
+        var preview = new Uri("https://wiki.example.org/spaces/HR/pages/42/Travel+Policy?preview=%2F42%2F1001%2FTravel%20form.pdf");
+
+        Assert.That(ConfluenceSearchTool.FindAttachmentDownload(wiki, preview)?.AbsoluteUri, Is.EqualTo("https://wiki.example.org/download/attachments/42/Travel%20form.pdf?api=v2"));
+    }
+
+    [TestCase("Reise ä ß € é ø ş ł ж 日本 한.pdf")]
+    [TestCase("Reise ä.pdf")]
+    [TestCase("Plan 100% + Budget #2 & more.xlsx")]
+    public void TheNameOfAnAttachmentReachesItsDownloadUnchanged(string fileName)
+    {
+        var preview = new Uri($"https://wiki.example.org/confluence/display/HR/Travel+Policy?preview={Uri.EscapeDataString($"/42/1001/{fileName}")}");
+
+        var download = ConfluenceSearchTool.FindAttachmentDownload(WIKI, preview);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(download, Is.Not.Null);
+            Assert.That(download!.AbsolutePath, Does.StartWith("/confluence/download/attachments/42/"));
+            Assert.That(Uri.UnescapeDataString(download.AbsolutePath["/confluence/download/attachments/42/".Length..]), Is.EqualTo(fileName), "Confluence finds the file by the name it stored, a decomposed ä included.");
+            Assert.That(download.Query, Is.EqualTo("?api=v2"), "A character of the name never starts a parameter or a fragment.");
+        }
+    }
+
+    [TestCase("preview=%2F42%2Fabc%2FTravel%20form.pdf", Description = "An attachment ID which is no number")]
+    [TestCase("preview=%2F-42%2F1001%2FTravel%20form.pdf", Description = "A page ID with a sign")]
+    [TestCase("preview=%2F%D9%A4%D9%A2%2F1001%2FTravel%20form.pdf", Description = "A page ID in digits of another script")]
+    [TestCase("preview=42%2F1001%2FTravel%20form.pdf", Description = "Without the leading slash")]
+    [TestCase("preview=%2F42%2F1001%2F", Description = "Without a file name")]
+    [TestCase("preview=%2F42%2F1001%2F%20", Description = "With a blank file name")]
+    [TestCase("preview=%2F42%2F1001%2F..", Description = "A file name which leads one folder up")]
+    [TestCase("preview=%2F42%2F1001%2Fsub%2FTravel%20form.pdf", Description = "More parts than an attachment has")]
+    [TestCase("preview=%2F42%2F1001%2FTravel%0Aform.pdf", Description = "A control character in the file name")]
+    [TestCase("preview", Description = "Without a value")]
+    [TestCase("pageId=42", Description = "Without a preview")]
+    public void APreviewOfAnyOtherFormKeepsTheLinkToThePage(string query)
+    {
+        var page = new Uri($"https://wiki.example.org/confluence/pages/viewpage.action?{query}");
+        var html = $"""<li class="search-result"><a class="search-result-link" href="{page.AbsoluteUri}">Travel Policy</a></li>""";
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ConfluenceSearchTool.FindAttachmentDownload(WIKI, page), Is.Null);
+            Assert.That(ConfluenceSearchTool.FindHitUrls(html, WIKI, WIKI), Is.EqualTo(new[] { page }), "The page is still a result, as before.");
+        }
+    }
+
+    [Test]
+    public void TwoResultsPreviewingTheSameAttachmentAreReadOnce()
+    {
+        const string HTML = """
+            <ol class="search-results">
+              <li class="search-result"><a class="search-result-link" href="/confluence/spaces/HR/pages/42/Travel+Policy?preview=%2F42%2F1001%2FTravel%20form.pdf">Travel form.pdf</a></li>
+              <li class="search-result"><a class="search-result-link" href="/confluence/display/HR/Travel+Policy?preview=%2F42%2F1001%2FTravel%20form.pdf">Travel form.pdf</a></li>
+              <li class="search-result"><a class="search-result-link" href="/confluence/spaces/HR/pages/42/Travel+Policy">Travel Policy</a></li>
+            </ol>
+            """;
+
+        var hits = ConfluenceSearchTool.FindHitUrls(HTML, WIKI, WIKI);
+
+        Assert.That(hits.Select(hit => hit.AbsoluteUri), Is.EqualTo(new[]
+        {
+            "https://wiki.example.org/confluence/download/attachments/42/Travel%20form.pdf?api=v2",
+            "https://wiki.example.org/confluence/spaces/HR/pages/42/Travel+Policy",
+        }), "The page itself is a result of its own.");
+    }
+
+    [Test]
+    public void APreviewOutsideTheWikiIsNoResult()
+    {
+        const string HTML = """<li class="search-result"><a class="search-result-link" href="https://elsewhere.example.com/confluence/display/HR/Travel?preview=%2F42%2F1001%2FTravel%20form.pdf">Travel form.pdf</a></li>""";
+
+        Assert.That(ConfluenceSearchTool.FindHitUrls(HTML, WIKI, WIKI), Is.Empty, "Another host would get the sign-in of the user.");
+    }
+
     [TestCase("readTopHits", "maxResults")]
     [TestCase("maxTotalContentCharacters", "maxTotalContentCharacters")]
     [TestCase("allPagesRetrievalTimeoutSeconds", "allPagesRetrievalTimeoutSeconds")]
