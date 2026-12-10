@@ -292,6 +292,18 @@ public sealed class PlainFileExportTests
         }
     }
 
+    [Test]
+    public void ACellWhichStartsLikeAFormulaStaysText()
+    {
+        var files = PlainFileExport.ExtractFiles(MarkdownRenderPlanner.Build(Lines("| Formula | Result |", "|---|---|", "| =1+1 | 2 |", "| -5 | -5 |")), ',');
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(files, Has.Count.EqualTo(1));
+            Assert.That(files.FirstOrDefault()?.Content, Is.EqualTo("Formula,Result\r\n'=1+1,2\r\n-5,-5\r\n"), "A spreadsheet has to show what the model wrote instead of computing it, while a number stays a number.");
+        }
+    }
+
     private static string Lines(params string[] lines) => string.Join('\n', lines);
 
     /// <summary>
