@@ -451,7 +451,7 @@ public static class DocumentExport
     {
         try
         {
-            var headingLevels = content.TryGetMarkdownText(out var answer) ? MarkdownWordConverter.HeadingLevelsOf(answer) : WordHeadingLevels.AS_THEY_ARE;
+            var headingLevels = content.TryGetMarkdownText(out var answer) ? MarkdownWordConverter.HeadingLevelsOf(answer.RemoveTextNotMeantForUser()) : WordHeadingLevels.AS_THEY_ARE;
             WordFillResult? result = null;
             bool isWritten;
             if (wordContent is not null && filling is not null)

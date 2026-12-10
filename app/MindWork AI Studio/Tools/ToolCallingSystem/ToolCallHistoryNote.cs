@@ -104,9 +104,13 @@ public static partial class ToolCallHistoryNote
     /// </summary>
     /// <remarks>
     /// An earlier answer loses any note the model wrote into it itself, see RemoveNotesWrittenByModel,
-    /// and gets its own note in front. Every other block keeps its text. The message builder, the
-    /// estimate of the tokens, and the report of the last answer all ask here, so that each of them
-    /// deals with the text which is actually sent.
+    /// and the thinking which an answer stored by an older version of AI Studio may still hold, see
+    /// StringExtensions.RemoveTextNotMeantForUser. It gets its own note in front. Every other block
+    /// keeps its text. The message builder, the estimate of the tokens, and the report of the last
+    /// answer all ask here, so that each of them deals with the text which is actually sent.
+    ///
+    /// An answer which holds nothing but thinking, e.g., one stopped while the model was still
+    /// thinking, keeps it: several providers refuse a message without text.
     /// </remarks>
     /// <param name="block">The block.</param>
     /// <param name="preparedText">The text of the block as prepared for the model, see ContentText.PrepareTextContentForAI.</param>
@@ -116,7 +120,10 @@ public static partial class ToolCallHistoryNote
         if (!IsEarlierAnswer(block, out var answer))
             return preparedText;
 
-        var text = RemoveNotesWrittenByModel(preparedText);
+        var text = preparedText.RemoveTextNotMeantForUser().TrimStart();
+        if (text.Length is 0)
+            text = RemoveNotesWrittenByModel(preparedText);
+
         var note = Build(answer, block.Time);
         return note is null ? text : $"{note}\n\n{text}";
     }

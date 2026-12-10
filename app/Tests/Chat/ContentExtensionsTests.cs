@@ -322,6 +322,20 @@ public sealed class ContentExtensionsTests
         }
     }
 
+    [Test]
+    public void TheThinkingOfAnOlderAnswerDoesNotLeave()
+    {
+        var content = TextWith("[THINK]Let me consider this.[/THINK]\n\nThe answer.", TOOL_SOURCE);
+
+        content.TryGetExportMarkdown(out var markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(markdown, Does.Not.Contain("[THINK]"), "An answer stored by an older version of AI Studio may still hold the thinking of the model. It leaves without it, as the chat shows it, through the clipboard and every file.");
+            Assert.That(markdown, Does.StartWith("The answer."));
+        }
+    }
+
     /// <summary>
     /// A text message with the given sources hanging on it.
     /// </summary>
