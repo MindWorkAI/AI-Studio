@@ -176,6 +176,38 @@ public sealed class ChatCompletionToolCallAccumulatorTests
     }
 
     [Test]
+    public void ThinkingOfMistralSaysThatTheModelReasons()
+    {
+        var accumulator = new ChatCompletionToolCallAccumulator();
+        var parts = Lines(
+                """{"choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"Let me consider this."}]}]}}]}""",
+                """{"choices":[{"index":0,"delta":{"content":[{"type":"text","text":"The answer."}]}}]}""")
+            .Select(accumulator.Process)
+            .ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(parts[0].IsReasoning, Is.True, "Mistral's API sends the thinking as a part of the content, which tells the user why no text arrives yet.");
+            Assert.That(parts[0].HasContent, Is.False, "The thinking itself still does not show.");
+            Assert.That(parts[1].IsReasoning, Is.False, "Text is the answer, not reasoning.");
+        }
+    }
+
+    [Test]
+    public void ThinkingOfMistralStaysOutOfTheAnswer()
+    {
+        var message = Read(
+            """{"choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"Let me consider this."}]}]}}]}""",
+            """{"choices":[{"index":0,"delta":{"content":[{"type":"text","text":"The answer."}]}}]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(message!.Content, Is.EqualTo("The answer."), "The thinking is no part of what the model answered.");
+            Assert.That(message.ReasoningContent, Is.Null, "Nor does it go back as reasoning, which Mistral's API never sends in a field of its own.");
+        }
+    }
+
+    [Test]
     public void ReasoningWhichIsNoTextBreaksNothing()
     {
         var accumulator = new ChatCompletionToolCallAccumulator();
