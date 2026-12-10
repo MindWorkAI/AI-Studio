@@ -26,6 +26,6 @@ Code which reads, saves, locks, exports, or restores the settings of a tool keys
 
 A tool which offers itself from the context of a chat instead of being selected, such as `semantic_search`, sets `Activation = ToolActivation.CONTEXT` and tailors its function to each request in `ResolveFunctionAsync`.
 
-`ToolRegistry.Rebuild` replaces what the registry knows while the app runs, as one `ToolRegistrySnapshot`. A public method of `ToolRegistry` reads `this.snapshot` exactly once and passes it to every private method it calls; a second read could meet the state of another rebuild. A rebuild cleans no stored selection up, so code which reacts to it must not remove the IDs of tools which are gone.
+`ToolRegistry.Rebuild` replaces what the registry knows while the app runs, as one `ToolRegistrySnapshot`. A public method of `ToolRegistry` reads `this.currentSnapshot` exactly once and passes it to every private method it calls; a second read could meet the state of another rebuild. A rebuild cleans no stored selection up, so code which reacts to it must not remove the IDs of tools which are gone.
 
 A tool needs nothing of its own to be switched off by the user or by an organization: `ToolRegistry.IsToolActive` checks both `DataTools.UserDisabledToolIds` and `DataTools.DisabledToolIds` for every tool, and the organization comes first. Keep it that way; a check which asks only one of the two lists lets a switched-off tool through. "Switched-Off Tools" in `documentation/Tools.md` explains the rest.

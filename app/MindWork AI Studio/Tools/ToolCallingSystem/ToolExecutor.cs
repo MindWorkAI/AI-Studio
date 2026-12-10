@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Diagnostics;
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -369,7 +368,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
     /// A tool which did not finish within its own time limit.
     /// </summary>
     /// <param name="timeLimit">The time limit of the tool.</param>
-    private sealed class TimeLimitExceededException(TimeSpan timeLimit) : Exception(string.Format(TB("The tool did not finish within {0} seconds, so AI Studio stopped waiting for it."), timeLimit.TotalSeconds.ToString("0.##", CultureInfo.CurrentCulture)))
+    private sealed class TimeLimitExceededException(TimeSpan timeLimit) : Exception(string.Format(TB("The tool did not finish within {0} seconds, so AI Studio stopped waiting for it."), timeLimit.TotalSeconds.ToString("0.##", I18N.I.Culture)))
     {
         public TimeSpan TimeLimit => timeLimit;
     }

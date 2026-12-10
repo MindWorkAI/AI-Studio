@@ -13,10 +13,7 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// <param name="Implementations">The implementations, found by their implementation key.</param>
 /// <param name="Definitions">The definitions, each naming the implementation which runs it.</param>
 /// <param name="Collections">The collections which group some of these tools.</param>
-public sealed record ToolSourceContribution(
-    IReadOnlyList<IToolImplementation> Implementations,
-    IReadOnlyList<ToolDefinition> Definitions,
-    IReadOnlyList<IToolCollection> Collections)
+public sealed record ToolSourceContribution(IReadOnlyList<IToolImplementation> Implementations, IReadOnlyList<ToolDefinition> Definitions, IReadOnlyList<IToolCollection> Collections)
 {
     /// <summary>
     /// A contribution without any tool, e.g., of a source whose plugins are all switched off.

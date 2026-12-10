@@ -20,20 +20,12 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// <param name="implementationsByKey">The registered implementations, by their implementation key.</param>
 /// <param name="collectionsById">The declared collections, by their ID.</param>
 /// <param name="collectionIdsByToolId">The ID of the declared collection of each tool which belongs to one.</param>
-internal sealed class ToolRegistrySnapshot(
-    FrozenDictionary<string, ToolDefinition> definitionsById,
-    FrozenDictionary<string, IToolImplementation> implementationsByKey,
-    FrozenDictionary<string, RegisteredCollection> collectionsById,
-    FrozenDictionary<string, string> collectionIdsByToolId)
+internal sealed class ToolRegistrySnapshot(FrozenDictionary<string, ToolDefinition> definitionsById, FrozenDictionary<string, IToolImplementation> implementationsByKey, FrozenDictionary<string, RegisteredCollection> collectionsById, FrozenDictionary<string, string> collectionIdsByToolId)
 {
     /// <summary>
     /// The state before the first build, which knows no tool.
     /// </summary>
-    public static readonly ToolRegistrySnapshot EMPTY = new(
-        FrozenDictionary<string, ToolDefinition>.Empty,
-        FrozenDictionary<string, IToolImplementation>.Empty,
-        FrozenDictionary<string, RegisteredCollection>.Empty,
-        FrozenDictionary<string, string>.Empty);
+    public static readonly ToolRegistrySnapshot EMPTY = new(FrozenDictionary<string, ToolDefinition>.Empty, FrozenDictionary<string, IToolImplementation>.Empty, FrozenDictionary<string, RegisteredCollection>.Empty, FrozenDictionary<string, string>.Empty);
 
     public FrozenDictionary<string, ToolDefinition> DefinitionsById => definitionsById;
 

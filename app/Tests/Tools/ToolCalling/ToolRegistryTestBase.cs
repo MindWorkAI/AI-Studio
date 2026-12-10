@@ -75,10 +75,7 @@ public abstract class ToolRegistryTestBase
     /// </summary>
     /// <param name="runtime">What filters a result for prompt injections; when left out, a runtime which cannot be reached.</param>
     /// <param name="logger">What the executor writes to; when left out, nowhere.</param>
-    protected ToolExecutor CreateToolExecutor(RustService? runtime = null, ILogger<ToolExecutor>? logger = null) => new(
-        this.CreateToolSettingsService(),
-        new PromptInjectionGuardService(runtime ?? this.rustService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance),
-        logger ?? NullLogger<ToolExecutor>.Instance);
+    protected ToolExecutor CreateToolExecutor(RustService? runtime = null, ILogger<ToolExecutor>? logger = null) => new(this.CreateToolSettingsService(), new PromptInjectionGuardService(runtime ?? this.rustService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), logger ?? NullLogger<ToolExecutor>.Instance);
 
     protected ToolResolutionContext ContextFor(AIStudio.Settings.Provider provider) => new()
     {

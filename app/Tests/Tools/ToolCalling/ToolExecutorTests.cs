@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -8,6 +7,7 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
+using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
@@ -379,7 +379,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.ERROR));
-            Assert.That(outcome.Content, Does.Contain(timeLimit.TotalSeconds.ToString("0.##", CultureInfo.CurrentCulture)), "The model learns how long the tool had.");
+            Assert.That(outcome.Content, Does.Contain(timeLimit.TotalSeconds.ToString("0.##", I18N.I.Culture)), "The model learns how long the tool had.");
             AssertDemandsNothing(outcome);
         }
     }
@@ -403,21 +403,27 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     public async Task StoppingTheAnswerIsNoTimeLimit()
     {
         using var stop = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var tool = new TestTool(Definition())
         {
             ExecutionTimeout = TimeSpan.FromMinutes(1),
             ExecuteSlowly = async token =>
             {
-                await stop.CancelAsync();
+                started.SetResult();
                 await Task.Delay(Timeout.Infinite, token);
                 return new ToolExecutionResult();
             },
         };
 
+        // The user stops the answer while the tool runs:
+        var execution = this.Execute(tool, new ChatThread(), token: stop.Token);
+        await started.Task.WaitAsync(PATIENCE);
+        await stop.CancelAsync();
+
         OperationCanceledException? canceled = null;
         try
         {
-            await this.Execute(tool, new ChatThread(), token: stop.Token).WaitAsync(PATIENCE);
+            await execution.WaitAsync(PATIENCE);
         }
         catch (OperationCanceledException exception)
         {
