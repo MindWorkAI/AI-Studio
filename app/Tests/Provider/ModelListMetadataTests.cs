@@ -49,6 +49,27 @@ public sealed class ModelListMetadataTests
     }
 
     [Test]
+    public void LiteLLMBehindTheSelfHostedProviderStatesTheWindowAsTheMaximumInput()
+    {
+        var response = JsonSerializer.Deserialize<SelfHostedModelsResponse>("""
+                                                                           {
+                                                                               "object": "list",
+                                                                               "data": [
+                                                                                   { "id": "Qwen/Qwen3.8-27B-FP8", "object": "model", "owned_by": "openai", "mode": "chat", "max_input_tokens": 262144, "max_output_tokens": 262144 },
+                                                                                   { "id": "Qwen/Qwen3-32B", "object": "model", "owned_by": "vllm", "max_model_len": 32768, "max_input_tokens": 40960 }
+                                                                               ]
+                                                                           }
+                                                                           """, ProviderJsonOptions.OPTIONS);
+
+        Assert.That(response.Data, Is.Not.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.Data![0].ContextWindowTokens, Is.EqualTo(262_144));
+            Assert.That(response.Data[1].ContextWindowTokens, Is.EqualTo(32_768), "The window vLLM was started with comes first.");
+        }
+    }
+
+    [Test]
     public void AnEngineWhichStatesNoWindowLeavesItUnknown()
     {
         //
