@@ -6,6 +6,7 @@ using AIStudio.Provider.Groq;
 using AIStudio.Provider.LiteLLM;
 using AIStudio.Provider.OpenRouter;
 using AIStudio.Provider.Requesty;
+using AIStudio.Provider.X;
 
 using MistralModelsResponse = AIStudio.Provider.Mistral.ModelsResponse;
 using SelfHostedModelsResponse = AIStudio.Provider.SelfHosted.ModelsResponse;
@@ -173,6 +174,26 @@ public sealed class ModelListMetadataTests
             Assert.That(response.Data[0].ContextWindowTokens, Is.EqualTo(1_000_000));
             Assert.That(response.Data[0].DisplayName, Is.EqualTo("Claude Opus 5.5"), "The display name keeps arriving next to the window.");
             Assert.That(response.Data[1].ContextWindowTokens, Is.Null, "An answer without the window leaves it unknown.");
+        }
+    }
+
+    [Test]
+    public void XStatesTheWindowAsTheContextLength()
+    {
+        var response = JsonSerializer.Deserialize<XModelsResponse>("""
+                                                                  {
+                                                                      "object": "list",
+                                                                      "data": [
+                                                                          { "id": "grok-4", "object": "model", "created": 1752019200, "owned_by": "xai", "context_length": 256000, "aliases": [ "grok-4-latest" ] },
+                                                                          { "id": "grok-imagine-image", "object": "model", "created": 1752019200, "owned_by": "xai", "context_length": null }
+                                                                      ]
+                                                                  }
+                                                                  """, ProviderJsonOptions.OPTIONS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.Data[0].ContextWindowTokens, Is.EqualTo(256_000));
+            Assert.That(response.Data[1].ContextWindowTokens, Is.Null);
         }
     }
 

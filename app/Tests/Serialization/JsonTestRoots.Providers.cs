@@ -10,6 +10,7 @@ using AIStudio.Provider.LiteLLM;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Provider.OpenRouter;
 using AIStudio.Provider.Requesty;
+using AIStudio.Provider.X;
 
 using AnthropicResponseStreamLine = AIStudio.Provider.Anthropic.ResponseStreamLine;
 using FireworksResponseStreamLine = AIStudio.Provider.Fireworks.ResponseStreamLine;
@@ -72,6 +73,7 @@ public static partial class JsonTestRoots
         yield return CaseWithNamespace(typeof(HetznerModelsResponse), options);
         yield return CaseWithNamespace(typeof(LiteLLMModelsResponse), options);
         yield return CaseWithNamespace(typeof(AnthropicModelsResponse), options);
+        yield return CaseWithNamespace(typeof(XModelsResponse), options);
 
         // The lines of streamed answers:
         yield return CaseWithNamespace(typeof(ChatCompletionDeltaStreamLine), options);

@@ -10,6 +10,7 @@ using AIStudio.Provider.LiteLLM;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Provider.OpenRouter;
 using AIStudio.Provider.Requesty;
+using AIStudio.Provider.X;
 
 using AnthropicDelta = AIStudio.Provider.Anthropic.Delta;
 using AnthropicImageUrl = AIStudio.Provider.Anthropic.SubContentImageUrl;
@@ -96,6 +97,7 @@ namespace AIStudio.Provider;
 [JsonSerializable(typeof(HetznerModelsResponse))]
 [JsonSerializable(typeof(LiteLLMModelsResponse))]
 [JsonSerializable(typeof(AnthropicModelsResponse))]
+[JsonSerializable(typeof(XModelsResponse))]
 
 // The lines of streamed answers, with the annotations:
 [JsonSerializable(typeof(ChatCompletionDeltaStreamLine))]
