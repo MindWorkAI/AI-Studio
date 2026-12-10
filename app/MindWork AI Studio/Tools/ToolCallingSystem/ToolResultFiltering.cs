@@ -25,7 +25,8 @@ public enum ToolResultFiltering
     /// </summary>
     /// <remarks>
     /// For a tool which cannot filter itself, such as a tool a plugin defines. The executor shortens
-    /// the result first, then filters it, see ToolResultHostFilter.
+    /// the result first, then filters it, see ToolResultHostFilter. It drops the attachments of such
+    /// a result, see ToolExecutionResult.Attachments: their text would reach the model unfiltered.
     /// </remarks>
     BY_HOST,
 }

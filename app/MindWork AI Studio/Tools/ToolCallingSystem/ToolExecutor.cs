@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
 using AIStudio.Provider;
@@ -247,7 +246,10 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
 
             // Outside the time limit of the tool, which covers the tool alone:
             if (reportingScope is not null)
+            {
+                this.DiscardAttachments(result, toolName, toolCallId);
                 result = await ToolResultHostFilter.FilterAsync(result, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope);
+            }
 
             logger.LogInformation("Completed tool execution. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.SUCCESS);
 
@@ -375,6 +377,37 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
     private string CreateError(string toolName) => $"Tool '{toolName}' is not available.";
 
     /// <summary>
+    /// Drops the files a tool handed over, when AI Studio filters its result, see ToolResultFiltering.BY_HOST.
+    /// </summary>
+    /// <remarks>
+    /// The filter sees the result only, while the text of an attachment reaches the model beside it, see
+    /// ToolExecutionResult.Attachments, so it would arrive unchecked. ToolResultHostFilter therefore takes no
+    /// attachment over, and nobody takes their staged files anymore: they go right away, and whatever cannot be
+    /// deleted now goes when AI Studio empties its temporary folder.
+    /// </remarks>
+    /// <param name="result">What the tool returned.</param>
+    /// <param name="toolName">The function name of the tool, for the log.</param>
+    /// <param name="toolCallId">The ID of the call, for the log.</param>
+    private void DiscardAttachments(ToolExecutionResult result, string toolName, string toolCallId)
+    {
+        if (result.Attachments.Count is 0)
+            return;
+
+        logger.LogWarning("Discarded the attachments of a tool whose result AI Studio filters, since their text would reach the model unchecked. ToolName={ToolName}, ToolCallId={ToolCallId}, Count={Count}", toolName, toolCallId, result.Attachments.Count);
+        foreach (var attachment in result.Attachments)
+        {
+            try
+            {
+                ManagedAttachment.TryDeleteOwnedFile(attachment, null);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning("Could not delete the staged file of a discarded attachment. ToolName={ToolName}, ToolCallId={ToolCallId}, Reason={Reason}", toolName, toolCallId, exception.Message);
+            }
+        }
+    }
+
+    /// <summary>
     /// The web addresses in a result which did not come from the model.
     /// </summary>
     /// <remarks>
@@ -388,7 +421,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
     private static HashSet<string> FindReturnedWebAddresses(ToolExecutionResult result, JsonElement arguments)
     {
         var argumentTexts = new List<string>();
-        CollectStrings(arguments, argumentTexts);
+        JsonStringValues.Collect(arguments, argumentTexts);
 
         var argumentRequestKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var address in argumentTexts.SelectMany(WebAddresses.Find))
@@ -399,7 +432,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
         if (!string.IsNullOrWhiteSpace(result.TextContent))
             resultTexts.Add(result.TextContent);
 
-        CollectStrings(result.JsonContent, resultTexts);
+        JsonStringValues.Collect(result.JsonContent, resultTexts);
 
         var requestKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var address in resultTexts.SelectMany(WebAddresses.Find))
@@ -412,63 +445,6 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
         }
 
         return requestKeys;
-    }
-
-    /// <summary>
-    /// Collects every text value of a JSON value, also those inside arrays and objects, but no property names.
-    /// </summary>
-    /// <param name="element">The JSON value.</param>
-    /// <param name="texts">Where the texts go.</param>
-    internal static void CollectStrings(JsonElement element, List<string> texts)
-    {
-        switch (element.ValueKind)
-        {
-            case JsonValueKind.String:
-                texts.Add(element.GetString() ?? string.Empty);
-                break;
-
-            case JsonValueKind.Object:
-                foreach (var property in element.EnumerateObject())
-                    CollectStrings(property.Value, texts);
-
-                break;
-
-            case JsonValueKind.Array:
-                foreach (var item in element.EnumerateArray())
-                    CollectStrings(item, texts);
-
-                break;
-        }
-    }
-
-    /// <summary>
-    /// Collects every text value of a JSON node in document order, also those inside arrays and objects, but no property names.
-    /// </summary>
-    /// <remarks>
-    /// ToolResultHostFilter puts the filtered texts back in this very order.
-    /// </remarks>
-    /// <param name="node">The JSON node.</param>
-    /// <param name="texts">Where the texts go.</param>
-    internal static void CollectStrings(JsonNode? node, List<string> texts)
-    {
-        switch (node)
-        {
-            case JsonObject jsonObject:
-                foreach (var property in jsonObject)
-                    CollectStrings(property.Value, texts);
-
-                break;
-
-            case JsonArray jsonArray:
-                foreach (var item in jsonArray)
-                    CollectStrings(item, texts);
-
-                break;
-
-            case JsonValue jsonValue when jsonValue.GetValueKind() is JsonValueKind.String:
-                texts.Add(jsonValue.GetValue<string>());
-                break;
-        }
     }
 
     private static Dictionary<string, string> FormatArguments(JsonElement rootElement, IReadOnlySet<string> sensitiveNames)

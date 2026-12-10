@@ -15,7 +15,8 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// <remarks>
 /// ToolResultHostFilter.FilterAsync builds a new result from a filtered one and copies every
 /// property by name. A new property has to be copied there as well, or a tool whose result the host
-/// filters loses it, see ToolResultFiltering.BY_HOST.
+/// filters loses it, see ToolResultFiltering.BY_HOST. Attachments is the one it leaves out on
+/// purpose, since their text would reach the model without passing the filter.
 /// </remarks>
 public sealed class ToolExecutionResult
 {
@@ -84,7 +85,9 @@ public sealed class ToolExecutionResult
     /// Until the answer ends, the result carries their text to the model; then the question gets them, however the
     /// answer ends, see ChatThread.AttachToQuestion. Only the job of a chat takes them, so a tool hands them over only
     /// in a chat. The result of such a call counts not against the budget of the tool results, see
-    /// ToolCallOutcome.ResultBudgetCharacters.
+    /// ToolCallOutcome.ResultBudgetCharacters.<br/><br/>
+    /// The tool filters their text itself before it stores it. A tool whose result AI Studio filters hands over none:
+    /// the executor drops them, see ToolResultFiltering.BY_HOST.
     /// </remarks>
     public IReadOnlyList<ManagedAttachment> Attachments { get; init; } = [];
 

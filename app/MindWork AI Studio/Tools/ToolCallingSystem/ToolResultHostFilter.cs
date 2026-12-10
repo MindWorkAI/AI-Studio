@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
-
 using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -45,12 +42,12 @@ internal static class ToolResultHostFilter
     /// <param name="toolName">The display name of the tool, for the report shown to the user.</param>
     /// <param name="guard">The filter.</param>
     /// <param name="reportingScope">The action of the call.</param>
-    /// <returns>A new result with the shortened and filtered texts; everything else stays as the tool returned it.</returns>
+    /// <returns>A new result with the shortened and filtered texts and without attachments; everything else stays as the tool returned it.</returns>
     public static async Task<ToolExecutionResult> FilterAsync(ToolExecutionResult result, string toolName, PromptInjectionGuardService guard, PromptInjectionReportingScope reportingScope)
     {
         var textContent = result.TextContent is null ? null : Truncate(result.TextContent, MAX_CONTENT_CHARACTERS);
         var jsonTexts = new List<string>();
-        ToolExecutor.CollectStrings(result.JsonContent, jsonTexts);
+        JsonStringValues.Collect(result.JsonContent, jsonTexts);
         TruncateTogether(jsonTexts, MAX_CONTENT_CHARACTERS);
 
         //
@@ -70,10 +67,13 @@ internal static class ToolResultHostFilter
         if (textContent is not null)
             textContent = filtered[next++];
 
-        var jsonContent = ReplaceStrings(result.JsonContent, () => filtered[next++]);
+        var jsonContent = JsonStringValues.Replace(result.JsonContent, () => filtered[next++]);
         var sources = result.Sources.Select(resultSource => resultSource with { Title = filtered[next++] }).ToList();
 
-        // Every property of ToolExecutionResult, see its remarks:
+        //
+        // Every property of ToolExecutionResult, see its remarks, but the attachments: the filter never
+        // saw their text, so ToolExecutor.DiscardAttachments drops them before.
+        //
         return new ToolExecutionResult
         {
             TextContent = textContent,
@@ -144,18 +144,4 @@ internal static class ToolResultHostFilter
             remaining -= texts[index].Length;
         }
     }
-
-    /// <summary>
-    /// Copies a JSON node, with every string value replaced by the next one given, in the order of ToolExecutor.CollectStrings.
-    /// </summary>
-    /// <remarks>
-    /// A copy, so the node the tool returned stays untouched; the tool may keep it.
-    /// </remarks>
-    private static JsonNode? ReplaceStrings(JsonNode? node, Func<string> nextText) => node switch
-    {
-        JsonObject jsonObject => new JsonObject(jsonObject.Select(property => KeyValuePair.Create(property.Key, ReplaceStrings(property.Value, nextText))).ToList()),
-        JsonArray jsonArray => new JsonArray(jsonArray.Select(item => ReplaceStrings(item, nextText)).ToArray()),
-        JsonValue jsonValue when jsonValue.GetValueKind() is JsonValueKind.String => JsonValue.Create(nextText()),
-        _ => node?.DeepClone(),
-    };
 }

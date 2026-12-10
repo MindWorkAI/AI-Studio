@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.RAG;
@@ -518,6 +519,52 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         }
     }
 
+    [Test]
+    public async Task TheAppDropsTheAttachmentsOfAToolWhichCannotFilterItself()
+    {
+        //
+        // The filter sees the result, while the text of an attachment reaches the model beside it:
+        //
+        using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
+        var previousDataDirectory = SettingsManager.DataDirectory;
+        SettingsManager.DataDirectory = TestHost.DATA_DIRECTORY;
+        try
+        {
+            var stagedFile = Path.Join(TemporaryFiles.CreateDirectory(), "report.pdf");
+            await File.WriteAllTextAsync(stagedFile, SUSPICIOUS_PASSAGE);
+            var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "The report is attached.", Attachments = [StagedDocument(stagedFile)] }) { ResultFiltering = ToolResultFiltering.BY_HOST };
+            var log = new LogRecorder();
+
+            var outcome = await this.ExecuteFiltered(tool, runtime, log);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.SUCCESS), "The result itself reaches the model.");
+                Assert.That(outcome.Attachments, Is.Empty);
+                Assert.That(File.Exists(stagedFile), Is.False, "Nobody takes the staged file anymore.");
+                Assert.That(log.Entries.Select(entry => entry.Level), Is.EqualTo(new[] { LogLevel.Warning }));
+            }
+        }
+        finally
+        {
+            SettingsManager.DataDirectory = previousDataDirectory;
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichFiltersItselfKeepsItsAttachments()
+    {
+        using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
+        var attachment = StagedDocument(Path.Join(TestHost.DATA_DIRECTORY, "never-written.pdf"));
+        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "The report is attached.", Attachments = [attachment] }) { ResultFiltering = ToolResultFiltering.BY_TOOL };
+
+        var outcome = await this.ExecuteFiltered(tool, runtime);
+
+        Assert.That(outcome.Attachments, Is.EqualTo(new[] { attachment }));
+    }
+
+    private static ManagedWebDocumentAttachment StagedDocument(string filePath) => new(Path.GetFileName(filePath), filePath, SUSPICIOUS_PASSAGE.Length, "https://example.org/report.pdf", "Report", true);
+
     private static void AssertDemandsNothing(ToolCallOutcome outcome)
     {
         const string REASON = "Nothing reached the model, so there is nothing the chat has to keep.";
@@ -562,10 +609,10 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     /// <summary>
     /// Executes a tool with the given runtime, which filters the passage it was made for.
     /// </summary>
-    private async Task<ToolCallOutcome> ExecuteFiltered(TestTool tool, FakeRuntime runtime)
+    private async Task<ToolCallOutcome> ExecuteFiltered(TestTool tool, FakeRuntime runtime, ILogger<ToolExecutor>? logger = null)
     {
         using var rustService = new RustService(runtime);
-        return await this.Execute(tool, new ChatThread(), runtime: rustService);
+        return await this.Execute(tool, new ChatThread(), runtime: rustService, logger: logger);
     }
 
     /// <summary>
