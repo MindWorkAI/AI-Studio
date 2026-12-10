@@ -466,6 +466,21 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
         RemoveEmptyAIResponse(state);
 
         //
+        // What the tools of the answer handed over goes to its question, however the answer ended: a document the AI
+        // read stays worth keeping when the user stopped the answer, or when the provider failed. Before the last
+        // checkpoint, which moves the files into the folder of the chat:
+        //
+        var attachmentsFromTools = aiText.TakeAttachmentsFromTools();
+        if (attachmentsFromTools.Count > 0)
+        {
+            foreach (var leftOut in request.ChatThread.AttachToQuestion(aiText, attachmentsFromTools))
+                ManagedAttachment.TryDeleteOwnedFile(leftOut, request.ChatThread.ChatId);
+
+            // The provider reported the first round of the request, which knew nothing of the documents the next request sends, see ChatThread.ReportedHistoryFor:
+            aiText.ReportedUsage = null;
+        }
+
+        //
         // Before the last checkpoint, so that the stored chat refers to what the AI received instead
         // of holding it. An answer which was removed for being empty keeps nothing:
         //

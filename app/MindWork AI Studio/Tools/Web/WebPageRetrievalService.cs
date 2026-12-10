@@ -21,10 +21,13 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
     /// A document is read only when the options allow documents for the address which returned
     /// it, see WebDocumentOptions. It streams into a file of its own, which the runtime reads and
     /// which is deleted right after, whether reading succeeded, failed, or was cancelled. Reading
-    /// its text has the timeout of the options, as the download has. Whether a response counts as
+    /// its text has the timeout of the options, as the download has, see WebDocumentOptions.WaitWhileDataArrives. Whether a response counts as
     /// a document is decided by its media type, or by the file name of its address when it has
     /// none, as everything else is read as HTML or text; what kind of document it is, the runtime
-    /// decides by its content.
+    /// decides by its content.<br/><br/>
+    /// A caller which asks to keep the file, see WebDocumentOptions.KeepFile, gets it with the
+    /// document and deletes it itself. Only a document which was read is handed over: a failed or
+    /// cancelled retrieval deletes its file here.
     /// </remarks>
     public async Task<RetrievedWebPage> RetrieveAsync(
         Uri url,
@@ -32,13 +35,15 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
         CancellationToken token = default)
     {
         string? documentPath = null;
+        RetrievedWebPage? retrievedPage = null;
         try
         {
-            return await this.RetrieveCoreAsync(url, options, path => documentPath = path, token);
+            retrievedPage = await this.RetrieveCoreAsync(url, options, path => documentPath = path, token);
+            return retrievedPage;
         }
         finally
         {
-            if (documentPath is not null)
+            if (documentPath is not null && retrievedPage?.DocumentPath != documentPath)
                 documentReader?.Delete(documentPath);
         }
     }
@@ -67,7 +72,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
                 var path = documentReader.CreatePath();
                 rememberDocumentPath(path);
                 return path;
-            }, documents.MaxBytes)
+            }, documents.MaxBytes, documents.WaitWhileDataArrives ? TimeSpan.FromSeconds(options.TimeoutSeconds) : null)
             : null;
 
         HTMLParserWebPage page;
@@ -102,7 +107,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            throw new TimeoutException($"Loading the web page timed out after {options.TimeoutSeconds} seconds.");
+            throw new WebPageTimeoutException($"Loading the web page timed out after {options.TimeoutSeconds} seconds.");
         }
         catch (HttpRequestException exception)
         {
@@ -155,7 +160,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
         {
             token.ThrowIfCancellationRequested();
             if (timeoutCts.IsCancellationRequested)
-                throw new TimeoutException($"Reading the text of the document timed out after {timeoutSeconds} seconds.");
+                throw new WebPageTimeoutException($"Reading the text of the document timed out after {timeoutSeconds} seconds.");
 
             // A document AI Studio cannot read is an expected outcome; a failure of the runtime or the disk is none:
             var failure = WebDocumentReader.DescribeFailure(extraction);
@@ -184,6 +189,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
             ReachedNonPublicAddress = reachedNonPublicAddress,
             IsCutAtCharacterLimit = extraction.IsShortened,
             HasUnreadableParts = extraction.Outcome is FileExtractionOutcome.PARTIAL,
+            DocumentPath = documents.KeepFile ? path : null,
         };
     }
 

@@ -28,18 +28,18 @@ internal static class WebContentTypeClassifier
     };
 
     /// <summary>
-    /// The media types which declare a document the runtime reads, such as a PDF.
+    /// The media types which declare a document the runtime reads, such as a PDF, with the extension of their files.
     /// </summary>
-    private static readonly HashSet<string> DOCUMENT_MEDIA_TYPES = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> DOCUMENT_MEDIA_TYPES = new(StringComparer.OrdinalIgnoreCase)
     {
-        "application/pdf",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "application/vnd.oasis.opendocument.text",
-        "application/vnd.oasis.opendocument.presentation",
-        "application/vnd.oasis.opendocument.spreadsheet",
-        "application/vnd.ms-excel",
+        ["application/pdf"] = ".pdf",
+        ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"] = ".docx",
+        ["application/vnd.openxmlformats-officedocument.presentationml.presentation"] = ".pptx",
+        ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"] = ".xlsx",
+        ["application/vnd.oasis.opendocument.text"] = ".odt",
+        ["application/vnd.oasis.opendocument.presentation"] = ".odp",
+        ["application/vnd.oasis.opendocument.spreadsheet"] = ".ods",
+        ["application/vnd.ms-excel"] = ".xls",
     };
 
     /// <summary>
@@ -119,7 +119,31 @@ internal static class WebContentTypeClassifier
     /// Whether a media type declares a document the runtime reads, such as application/pdf.
     /// </summary>
     /// <param name="mediaType">The media type without its parameters.</param>
-    public static bool IsDocumentMediaType(string mediaType) => DOCUMENT_MEDIA_TYPES.Contains(mediaType.Trim());
+    public static bool IsDocumentMediaType(string mediaType) => DOCUMENT_MEDIA_TYPES.ContainsKey(mediaType.Trim());
+
+    /// <summary>
+    /// The extension of the file a document is kept in, such as .pdf.
+    /// </summary>
+    /// <remarks>
+    /// Taken from the file name the server gave the document, else from the file name of its address, else from its
+    /// media type, each only when it names a document, see NamesDocument. The runtime read the document by its content,
+    /// so the extension may name another kind of document than the content is; a chat which keeps the document needs
+    /// one all the same, since it tells documents from other files by their extension.
+    /// </remarks>
+    /// <param name="fileName">The file name the server gave the document in its Content-Disposition header, if any.</param>
+    /// <param name="finalUrl">The address which returned the document, after every redirect.</param>
+    /// <param name="mediaType">The media type of the response, with or without its parameters.</param>
+    /// <returns>The extension in lowercase with its leading period, or null when nothing names a document.</returns>
+    public static string? FindDocumentExtension(string? fileName, Uri finalUrl, string mediaType)
+    {
+        if (!string.IsNullOrWhiteSpace(fileName) && NamesDocument(fileName))
+            return Path.GetExtension(Uri.UnescapeDataString(fileName)).ToLowerInvariant();
+
+        if (NamesDocument(finalUrl.AbsolutePath))
+            return Path.GetExtension(Uri.UnescapeDataString(finalUrl.AbsolutePath)).ToLowerInvariant();
+
+        return DOCUMENT_MEDIA_TYPES.GetValueOrDefault(mediaType.Split(';', 2)[0].Trim());
+    }
 
     /// <summary>
     /// Whether the file name of an address path has the extension of a document, such as .pdf.

@@ -99,4 +99,17 @@ public sealed class WebContentTypeClassifierTests
     {
         Assert.That(WebContentTypeClassifier.NamesDocument(path), Is.EqualTo(expected), "The extensions are those of the attachments of the chat; the legacy binary Word and PowerPoint formats have no reader.");
     }
+
+    [TestCase("Travel guideline.PDF", "https://intranet.example.org/download?id=7", "application/octet-stream", ".pdf")]
+    [TestCase(null, "https://intranet.example.org/files/budget.xlsx", "application/octet-stream", ".xlsx")]
+    [TestCase(null, "https://intranet.example.org/files/travel%20guideline.docx", "application/zip", ".docx")]
+    [TestCase("readme.txt", "https://intranet.example.org/files/report.pdf", "application/pdf", ".pdf")]
+    [TestCase(null, "https://arxiv.org/pdf/1706.03762v7", "application/pdf; charset=binary", ".pdf")]
+    [TestCase(null, "https://intranet.example.org/download?id=7", "application/vnd.oasis.opendocument.text", ".odt")]
+    [TestCase(null, "https://intranet.example.org/download?id=7", "application/octet-stream", null)]
+    [TestCase("archive.zip", "https://intranet.example.org/download?id=7", "application/zip", null)]
+    public void TheExtensionOfAKeptDocumentComesFromItsNameItsAddressOrItsMediaType(string? fileName, string finalUrl, string mediaType, string? expected)
+    {
+        Assert.That(WebContentTypeClassifier.FindDocumentExtension(fileName, new Uri(finalUrl), mediaType), Is.EqualTo(expected), "Only an extension which names a document counts; without one, the chat could not tell the document from another file.");
+    }
 }

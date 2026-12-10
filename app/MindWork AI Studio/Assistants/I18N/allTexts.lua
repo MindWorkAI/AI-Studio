@@ -9499,12 +9499,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1259707710"] = "Your projec
 -- Your projects in the Visual Briefing Assistant.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1259707710::INFORMAL"] = "Your projects in the Visual Briefing Assistant."
 
--- Your temporary chats, along with their transcripts.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1293614512"] = "Your temporary chats, along with their transcripts."
-
--- Your temporary chats, along with their transcripts.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1293614512::INFORMAL"] = "Your temporary chats, along with their transcripts."
-
 -- What belongs into a backup
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1682175486"] = "What belongs into a backup"
 
@@ -9513,6 +9507,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T170332953"] = "The index of
 
 -- The index of your local data sources: which files AI Studio embedded, and their text.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T170332953::INFORMAL"] = "The index of your local data sources: which files AI Studio embedded, and their text."
+
+-- Your chats in workspaces, along with their transcripts and the documents the AI loaded from the web.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1910352547"] = "Your chats in workspaces, along with their transcripts and the documents the AI loaded from the web."
+
+-- Your chats in workspaces, along with their transcripts and the documents the AI loaded from the web.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1910352547::INFORMAL"] = "Your chats in workspaces, along with their transcripts and the documents the AI loaded from the web."
 
 -- Keys with which AI Studio protects data in its user interface. Only the Flatpak keeps them here, and on another computer, AI Studio creates new ones.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1981169629"] = "Keys with which AI Studio protects data in its user interface. Only the Flatpak keeps them here, and on another computer, AI Studio creates new ones."
@@ -9646,12 +9646,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T4093107108"] = "Your API ke
 -- Your API keys, tokens, and passwords are not in these folders. AI Studio keeps them in the secure storage of your OS. After you restored your data on another computer, enter them there once more.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T4093107108::INFORMAL"] = "Your API keys, tokens, and passwords are not in these folders. AI Studio keeps them in the secure storage of your OS. After you restored your data on another computer, enter them there once more."
 
--- Your chats in workspaces, along with their transcripts.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T509585668"] = "Your chats in workspaces, along with their transcripts."
-
--- Your chats in workspaces, along with their transcripts.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T509585668::INFORMAL"] = "Your chats in workspaces, along with their transcripts."
-
 -- Log files. They help when something goes wrong, but they hold none of your data.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T53143530"] = "Log files. They help when something goes wrong, but they hold none of your data."
 
@@ -9669,6 +9663,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T813925103"] = "The followin
 
 -- On this computer, the data folder lies inside the configuration folder. A backup of the configuration folder therefore takes the data folder along.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T91194331"] = "On this computer, the data folder lies inside the configuration folder. A backup of the configuration folder therefore takes the data folder along."
+
+-- Your temporary chats, along with their transcripts and the documents the AI loaded from the web.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T934498463"] = "Your temporary chats, along with their transcripts and the documents the AI loaded from the web."
+
+-- Your temporary chats, along with their transcripts and the documents the AI loaded from the web.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T934498463::INFORMAL"] = "Your temporary chats, along with their transcripts and the documents the AI loaded from the web."
 
 -- Local File, requires an embedding provider
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEADDBUTTONS::T1317002733"] = "Local File, requires an embedding provider"
@@ -16738,6 +16738,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T2713115684"] = "He
 -- Here you can see all attached files. Files that can no longer be found (deleted, renamed, or moved) are marked with a warning icon and a strikethrough name.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T2713115684::INFORMAL"] = "Here you can see all attached files. Files that can no longer be found (deleted, renamed, or moved) are marked with a warning icon and a strikethrough name."
 
+-- Transcribed by AI Studio from {0}.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T2743214599"] = "Transcribed by AI Studio from {0}."
+
 -- Document Preview
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T285154968"] = "Document Preview"
 
@@ -16767,6 +16770,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T3909191077::INFORM
 
 -- Remove this attachment.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T3933470258"] = "Remove this attachment."
+
+-- Loaded by the AI from {0}.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T609750584"] = "Loaded by the AI from {0}."
 
 -- There is no social event
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGAGENDA::T1222800281"] = "There is no social event"
@@ -21844,6 +21850,27 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T373499115"] = "Your dat
 -- Your data sources could not be used. This answer was created without them.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T373499115::INFORMAL"] = "Your data sources could not be used. This answer was created without them."
 
+-- Files of a plugin
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T1081637357"] = "Files of a plugin"
+
+-- Documents from the web saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T1551584868"] = "Documents from the web saved with your chat"
+
+-- Documents from the web saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T1551584868::INFORMAL"] = "Documents from the web saved with your chat"
+
+-- Data folder of AI Studio
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T2751557996"] = "Data folder of AI Studio"
+
+-- Transcripts saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T3258013562"] = "Transcripts saved with your chat"
+
+-- Transcripts saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T3258013562::INFORMAL"] = "Transcripts saved with your chat"
+
+-- Temporary folder of AI Studio
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T3267031789"] = "Temporary folder of AI Studio"
+
 -- This assistant is already running. AI Studio opens the running session instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::ASSISTANTLAUNCH::ASSISTANTLAUNCHSERVICE::T2575715765"] = "This assistant is already running. AI Studio opens the running session instead."
 
@@ -26857,17 +26884,8 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1391527409"] = "The setting '{0}' must be less than or equal to {1}."
 
--- (Optional) The largest document the AI may download, in megabytes, at most {0}. AI Studio writes the document to a temporary file while it reads its text and deletes it right after.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1461365667"] = "(Optional) The largest document the AI may download, in megabytes, at most {0}. AI Studio writes the document to a temporary file while it reads its text and deletes it right after."
-
 -- This page lies on an allowed private host, but it or one of its redirects leads to a public address. This chat read internal content, so it may not follow such an address.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1492035627"] = "This page lies on an allowed private host, but it or one of its redirects leads to a public address. This chat read internal content, so it may not follow such an address."
-
--- (Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1595201712"] = "(Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters."
-
--- (Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1595201712::INFORMAL"] = "(Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters."
 
 -- The wiki redirected this page to an address outside of it. This chat holds internal content, so it may not follow such a redirect.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1662103425"] = "The wiki redirected this page to an address outside of it. This chat holds internal content, so it may not follow such a redirect."
@@ -26875,11 +26893,29 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Free Address Choice
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1691759278"] = "Free Address Choice"
 
+-- (Optional) Whether AI Studio attaches a document the AI read, such as a PDF, to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the document being loaded again. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI gets the beginning of the document, cut at the maximum content characters, for the current answer only. If AI Studio does not know the context window of a model, you can enter it in the settings of the provider; your organization does so for the providers it manages. The chat keeps a copy of each attached document in its folder. By default, AI Studio attaches every document. Internal documents, those of the wiki and of the allowed private hosts, can be kept out of the folders of chats.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1831649108"] = "(Optional) Whether AI Studio attaches a document the AI read, such as a PDF, to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the document being loaded again. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI gets the beginning of the document, cut at the maximum content characters, for the current answer only. If AI Studio does not know the context window of a model, you can enter it in the settings of the provider; your organization does so for the providers it manages. The chat keeps a copy of each attached document in its folder. By default, AI Studio attaches every document. Internal documents, those of the wiki and of the allowed private hosts, can be kept out of the folders of chats."
+
+-- (Optional) Whether AI Studio attaches a document the AI read, such as a PDF, to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the document being loaded again. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI gets the beginning of the document, cut at the maximum content characters, for the current answer only. If AI Studio does not know the context window of a model, you can enter it in the settings of the provider; your organization does so for the providers it manages. The chat keeps a copy of each attached document in its folder. By default, AI Studio attaches every document. Internal documents, those of the wiki and of the allowed private hosts, can be kept out of the folders of chats.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1831649108::INFORMAL"] = "(Optional) Whether AI Studio attaches a document the AI read, such as a PDF, to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the document being loaded again. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI gets the beginning of the document, cut at the maximum content characters, for the current answer only. If AI Studio does not know the context window of a model, you can enter it in the settings of the provider; your organization does so for the providers it manages. The chat keeps a copy of each attached document in its folder. By default, AI Studio attaches every document. Internal documents, those of the wiki and of the allowed private hosts, can be kept out of the folders of chats."
+
+-- Attach Documents to the Chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1840148910"] = "Attach Documents to the Chat"
+
 -- (Optional) With free address choice off, the AI reads only web addresses that appear in the chat, such as in your messages, attached documents, or data sources, or that a tool returned. AI Studio refuses every other address. With it on, the AI may also choose addresses itself. Off is the default.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2016138446"] = "(Optional) With free address choice off, the AI reads only web addresses that appear in the chat, such as in your messages, attached documents, or data sources, or that a tool returned. AI Studio refuses every other address. With it on, the AI may also choose addresses itself. Off is the default."
 
 -- (Optional) With free address choice off, the AI reads only web addresses that appear in the chat, such as in your messages, attached documents, or data sources, or that a tool returned. AI Studio refuses every other address. With it on, the AI may also choose addresses itself. Off is the default.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2016138446::INFORMAL"] = "(Optional) With free address choice off, the AI reads only web addresses that appear in the chat, such as in your messages, attached documents, or data sources, or that a tool returned. AI Studio refuses every other address. With it on, the AI may also choose addresses itself. Off is the default."
+
+-- (Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters, unless AI Studio attaches them to the chat in full.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2017224849"] = "(Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters, unless AI Studio attaches them to the chat in full."
+
+-- (Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters, unless AI Studio attaches them to the chat in full.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2017224849::INFORMAL"] = "(Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters, unless AI Studio attaches them to the chat in full."
+
+-- (Optional) Global truncation limit for extracted characters returned to the model. A document which AI Studio attaches to the chat in full is not cut.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2045928455"] = "(Optional) Global truncation limit for extracted characters returned to the model. A document which AI Studio attaches to the chat in full is not cut."
 
 -- Allowed private hosts must be host names only, without scheme or path.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2196457612"] = "Allowed private hosts must be host names only, without scheme or path."
@@ -26889,6 +26925,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Read Documents
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2233190715"] = "Read Documents"
+
+-- (Optional) HTTP timeout for loading a web page in seconds. For a document, it is the longest pause while downloading, so a large document may take longer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2470270848"] = "(Optional) HTTP timeout for loading a web page in seconds. For a document, it is the longest pause while downloading, so a large document may take longer."
 
 -- This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and this address is none of them.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2555293834"] = "This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and this address is none of them."
@@ -26923,14 +26962,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Load a web page and extract its readable content, links, and page details.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3715690061::INFORMAL"] = "Load a web page and extract its readable content, links, and page details."
 
+-- (Optional) The largest document the AI may download, in megabytes, at most {0}. AI Studio writes the document to a temporary file while it reads its text, and deletes it right after unless it attaches the document to the chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3752373241"] = "(Optional) The largest document the AI may download, in megabytes, at most {0}. AI Studio writes the document to a temporary file while it reads its text, and deletes it right after unless it attaches the document to the chat."
+
 -- Maximum Document Size (MB)
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3781482907"] = "Maximum Document Size (MB)"
 
 -- The web page was not loaded because private or VPN web pages require a High-confidence provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3856267430"] = "The web page was not loaded because private or VPN web pages require a High-confidence provider."
-
--- (Optional) HTTP timeout for loading a web page in seconds.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T4126164830"] = "(Optional) HTTP timeout for loading a web page in seconds."
 
 -- The setting '{0}' must be a positive integer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T4199432074"] = "The setting '{0}' must be a positive integer."
@@ -26946,9 +26985,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T68683294::INFORMAL"] = "The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values."
-
--- (Optional) Global truncation limit for extracted characters returned to the model.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T900659180"] = "(Optional) Global truncation limit for extracted characters returned to the model."
 
 -- Lets the AI search the data sources of your chat itself, whenever a question calls for it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T1093293142"] = "Lets the AI search the data sources of your chat itself, whenever a question calls for it."
@@ -27265,14 +27301,23 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 -- Off: only web pages and text formats
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T241775540"] = "Off: only web pages and text formats"
 
+-- All documents, including internal ones
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T2421199335"] = "All documents, including internal ones"
+
 -- Off: only web addresses from the chat or tools
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T2504836763"] = "Off: only web addresses from the chat or tools"
 
 -- All of them at once, results combined
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T2615378810"] = "All of them at once, results combined"
 
+-- Only documents from public addresses
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3169922088"] = "Only documents from public addresses"
+
 -- One after another, until one answers
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T4261738929"] = "One after another, until one answers"
+
+-- Off: the AI reads documents for the current answer only
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T533099037"] = "Off: the AI reads documents for the current answer only"
 
 -- Any language
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T747012729"] = "Any language"

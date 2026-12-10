@@ -145,6 +145,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
         IProvider provider,
         ChatThread chatThread,
         int order,
+        AIStudio.Settings.Provider? providerSettings = null,
         CancellationToken token = default)
     {
         var runnableTool = runnableTools.FirstOrDefault(x => x.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal));
@@ -214,6 +215,8 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
                 Definition = definition,
                 ChatThread = chatThread,
                 Provider = provider,
+                ProviderSettings = providerSettings ?? AIStudio.Settings.Provider.NONE,
+                OfferedToolDefinitions = runnableTools.Select(tool => tool.Definition).ToList(),
                 ToolCallId = toolCallId,
                 SettingsManager = settingsManager,
                 SettingsValues = settingsValues,
@@ -246,6 +249,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
                 Sources = result.Sources,
                 Passages = result.Passages,
                 ReturnedWebAddresses = FindReturnedWebAddresses(result, document.RootElement),
+                Attachments = result.Attachments,
             };
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -280,6 +284,10 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ILogge
             // A web page which answers with an HTTP error, e.g., one which is gone, is the doing of its server, and a stack trace would only say where AI Studio read the answer:
             if (exception is WebPageHttpErrorException httpError)
                 logger.LogWarning("Tool execution failed, because a web page answered with HTTP {HttpStatusCode}. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", (int)httpError.StatusCode, toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, httpError.Message);
+
+            // So are a server which takes too long and a document without readable text, such as a scanned PDF:
+            else if (exception is WebPageTimeoutException or WebDocumentUnreadableException)
+                logger.LogWarning("Tool execution failed, because a web page or document could not be read in time or at all. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, exception.Message);
             else
                 logger.LogError(exception, "Tool execution failed. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR);
 

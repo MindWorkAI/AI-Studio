@@ -577,7 +577,7 @@ public static class ChatArchiveImporter
                     : path;
             });
 
-            CopyTranscriptsStoredElsewhere(thread, chatDirectory);
+            CopyManagedAttachmentsStoredElsewhere(thread, chatDirectory);
 
             //
             // The storage skips a chat whose lock another operation holds for too long. The
@@ -610,32 +610,31 @@ public static class ChatArchiveImporter
     }
 
     /// <summary>
-    /// Gives the imported chat its own copy of every transcript the backup did not carry.
+    /// Gives the imported chat its own copy of every managed attachment, such as a transcript, the backup did not carry.
     /// </summary>
     /// <remarks>
-    /// Such a transcript still names the place where it lay when the backup was made. On the
+    /// Such an attachment still names the place where it lay when the backup was made. On the
     /// same computer that is the chat the backup came from, and since a chat deletes the
-    /// transcripts it names, deleting the imported chat would take the transcripts of the
+    /// managed attachments it names, deleting the imported chat would take the files of the
     /// original along. A copied chat gets its own copies for the same reason, so this uses the
-    /// same code. A transcript which no longer exists keeps its place in the chat and shows up
-    /// as missing, again as it does in a copy.
+    /// same code. An attachment whose file no longer exists keeps its place in the chat and shows
+    /// up as missing, again as it does in a copy.
     /// </remarks>
     /// <param name="thread">The imported chat thread, after the paths of its extracted files were pointed to it.</param>
     /// <param name="chatDirectory">The directory of the imported chat.</param>
-    private static void CopyTranscriptsStoredElsewhere(ChatThread thread, string chatDirectory)
+    private static void CopyManagedAttachmentsStoredElsewhere(ChatThread thread, string chatDirectory)
     {
-        var transcriptDirectory = ManagedTranscriptAttachment.GetTranscriptDirectory(chatDirectory);
-        var copiedPaths = new Dictionary<string, ManagedTranscriptAttachment>(PathTools.COMPARER);
+        var copiedPaths = new Dictionary<string, ManagedAttachment>(PathTools.COMPARER);
 
         //
-        // Only a transcript in the data directory can belong to another chat, and only there
-        // does deleting a chat delete its transcripts. Any other path is left alone, so that a
-        // backup cannot get files from elsewhere on this computer copied into a chat:
+        // Only an attachment in the data directory can belong to another chat, and only there
+        // does deleting a chat delete its managed attachments. Any other path is left alone, so
+        // that a backup cannot get files from elsewhere on this computer copied into a chat:
         //
-        thread.ReplaceAttachments(attachment => attachment is ManagedTranscriptAttachment transcript
-                                                && !PathTools.IsInsideDirectory(chatDirectory, transcript.FilePath)
-                                                && PathTools.IsInsideDirectory(SettingsManager.DataDirectory!, transcript.FilePath)
-            ? WorkspaceBehaviour.CopyManagedTranscriptAttachment(thread, transcript, transcriptDirectory, copiedPaths)
+        thread.ReplaceAttachments(attachment => attachment is ManagedAttachment managed
+                                                && !PathTools.IsInsideDirectory(chatDirectory, managed.FilePath)
+                                                && PathTools.IsInsideDirectory(SettingsManager.DataDirectory!, managed.FilePath)
+            ? WorkspaceBehaviour.CopyManagedAttachment(thread, managed, chatDirectory, copiedPaths)
             : attachment);
     }
 

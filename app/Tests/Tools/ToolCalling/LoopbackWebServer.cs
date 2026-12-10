@@ -41,6 +41,7 @@ internal sealed class LoopbackWebServer : IDisposable
             while (!this.stop.IsCancellationRequested)
             {
                 using var client = await this.listener.AcceptTcpClientAsync(this.stop.Token);
+                client.NoDelay = true;
                 await using var stream = client.GetStream();
                 var request = await ReadRequestHeadAsync(stream, this.stop.Token);
                 if (this.document is { } served && (request.StartsWith("GET /document ", StringComparison.Ordinal) || request.StartsWith("GET /document.", StringComparison.Ordinal)))
@@ -49,7 +50,7 @@ internal sealed class LoopbackWebServer : IDisposable
                     var disposition = served.FileName is null ? string.Empty : $"Content-Disposition: attachment; filename=\"{served.FileName}\"\r\n";
                     var head = $"HTTP/1.1 200 OK\r\n{contentType}Content-Length: {served.Body.Length}\r\n{disposition}Connection: close\r\n\r\n";
                     await stream.WriteAsync(Encoding.ASCII.GetBytes(head), this.stop.Token);
-                    await stream.WriteAsync(served.Body, this.stop.Token);
+                    await WriteInPartsAsync(stream, served, this.stop.Token);
                     continue;
                 }
 
@@ -63,9 +64,22 @@ internal sealed class LoopbackWebServer : IDisposable
                 await stream.WriteAsync(Encoding.UTF8.GetBytes(response), this.stop.Token);
             }
         }
-        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException)
+        catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or IOException)
         {
-            // The test is over.
+            // The test is over, or the client gave up on a document which arrives too slowly.
+        }
+    }
+
+    private static async Task WriteInPartsAsync(NetworkStream stream, LoopbackDocument document, CancellationToken token)
+    {
+        var partLength = Math.Max(1, (document.Body.Length + document.Parts - 1) / document.Parts);
+        for (var offset = 0; offset < document.Body.Length; offset += partLength)
+        {
+            if (offset > 0)
+                await Task.Delay(document.PauseBetweenParts, token);
+
+            await stream.WriteAsync(document.Body.AsMemory(offset, Math.Min(partLength, document.Body.Length - offset)), token);
+            await stream.FlushAsync(token);
         }
     }
 
@@ -101,4 +115,6 @@ internal sealed class LoopbackWebServer : IDisposable
 /// <param name="ContentType">The media type the server claims, or an empty one to send no Content-Type header.</param>
 /// <param name="Body">The bytes of the document.</param>
 /// <param name="FileName">The file name of the Content-Disposition header, or null for none.</param>
-internal sealed record LoopbackDocument(string ContentType, byte[] Body, string? FileName = null);
+/// <param name="Parts">In how many parts the server sends the bytes, so that a test sees a slow server.</param>
+/// <param name="PauseBetweenParts">How long the server waits before it sends the next part.</param>
+internal sealed record LoopbackDocument(string ContentType, byte[] Body, string? FileName = null, int Parts = 1, TimeSpan PauseBetweenParts = default);

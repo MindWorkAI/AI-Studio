@@ -201,7 +201,52 @@ public sealed class ReadWebPageDocumentTests
         Assert.That(instructions, Does.Contain("cannot be read"), "The model must not spend its calls on documents which are refused anyway.");
     }
 
+    [TestCase(null, AttachedDocuments.ALL_DOCUMENTS)]
+    [TestCase("", AttachedDocuments.ALL_DOCUMENTS)]
+    [TestCase("ONLY_PUBLIC_DOCUMENTS", AttachedDocuments.ONLY_PUBLIC_DOCUMENTS)]
+    [TestCase("OFF", AttachedDocuments.OFF)]
+    [TestCase("EVERYTHING", AttachedDocuments.OFF)]
+    [TestCase("2", AttachedDocuments.OFF)]
+    public void AValueWhichNamesNoChoiceAttachesNoDocument(string? configuredValue, AttachedDocuments expected)
+    {
+        Assert.That(ReadWebPageTool.ReadAttachedDocuments(configuredValue), Is.EqualTo(expected), "A guess too loose would copy internal documents into the folders of chats.");
+    }
+
+    [TestCase(AttachedDocuments.ALL_DOCUMENTS, true, true)]
+    [TestCase(AttachedDocuments.ALL_DOCUMENTS, false, true)]
+    [TestCase(AttachedDocuments.ONLY_PUBLIC_DOCUMENTS, true, false)]
+    [TestCase(AttachedDocuments.ONLY_PUBLIC_DOCUMENTS, false, true)]
+    [TestCase(AttachedDocuments.OFF, true, false)]
+    [TestCase(AttachedDocuments.OFF, false, false)]
+    public void TheSettingDecidesWhichDocumentsAreAttached(AttachedDocuments attachedDocuments, bool isInternal, bool expected)
+    {
+        Assert.That(ReadWebPageTool.MayAttachDocument(attachedDocuments, isInternal), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void TheOptionsOfAttachingNameEveryChoice()
+    {
+        var options = ToolSettingsOptionSources.Resolve(ToolSettingsOptionSources.ATTACHED_DOCUMENTS);
+        Assert.That(options.Select(option => option.Value), Is.EquivalentTo(Enum.GetNames<AttachedDocuments>()));
+    }
+
+    [Test]
+    public void TheInstructionsSayWhenADocumentStaysInTheChat()
+    {
+        var attaching = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.UNRESTRICTED, attachesDocuments: true);
+        var notAttaching = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.UNRESTRICTED);
+        var withoutDocuments = ReadWebPageTool.BuildSystemPromptInstructions(FreeAddressChoice.OFF, OutboundDataRestriction.UNRESTRICTED, WIKI, documentAccess: DocumentAccess.OFF, attachesDocuments: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(attaching, Does.Contain("attaches it to the latest message of the user"));
+            Assert.That(notAttaching, Does.Contain("A long page or document returns only its beginning").And.Not.Contain("attaches"));
+            Assert.That(withoutDocuments, Does.Not.Contain("attaches"), "Where no document can be read, none can stay in the chat either.");
+        }
+    }
+
     [TestCase("documentAccess", "EVERYTHING")]
+    [TestCase("attachDocuments", "EVERYTHING")]
     [TestCase("maxDocumentMegabytes", "500")]
     [TestCase("maxDocumentMegabytes", "0")]
     public async Task AnInvalidDocumentSettingIsReported(string fieldName, string value)
@@ -214,6 +259,8 @@ public sealed class ReadWebPageDocumentTests
 
     [TestCase("documentAccess", "UNRESTRICTED")]
     [TestCase("documentAccess", "ONLY_LINKS_FROM_CHAT")]
+    [TestCase("attachDocuments", "ONLY_PUBLIC_DOCUMENTS")]
+    [TestCase("attachDocuments", "OFF")]
     [TestCase("maxDocumentMegabytes", "200")]
     public async Task AValidDocumentSettingIsAccepted(string fieldName, string value)
     {

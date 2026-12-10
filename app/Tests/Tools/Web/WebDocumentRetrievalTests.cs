@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 
 using AIStudio.Settings;
@@ -78,7 +79,7 @@ public sealed class WebDocumentRetrievalTests
 
     private static LoopbackDocument Pdf(string text, string? fileName = null) => new("application/pdf", Encoding.UTF8.GetBytes(text), fileName);
 
-    private static WebPageRetrievalOptions Options(Func<Uri, bool, bool>? isAllowed = null, long maxBytes = 1024 * 1024, int maxCharacters = 10_000, int timeoutSeconds = 10) => new()
+    private static WebPageRetrievalOptions Options(Func<Uri, bool, bool>? isAllowed = null, long maxBytes = 1024 * 1024, int maxCharacters = 10_000, int timeoutSeconds = 10, bool keepFile = false, bool waitWhileDataArrives = false) => new()
     {
         TimeoutSeconds = timeoutSeconds,
         TargetChosenByUser = true,
@@ -87,8 +88,16 @@ public sealed class WebDocumentRetrievalTests
             IsAllowed = isAllowed ?? ((_, _) => true),
             MaxBytes = maxBytes,
             MaxCharacters = maxCharacters,
+            KeepFile = keepFile,
+            WaitWhileDataArrives = waitWhileDataArrives,
         },
     };
+
+    /// <summary>
+    /// The document of the tests, sent in five parts with a pause before each but the first: 1.6 seconds in all, but no
+    /// pause as long as the timeout of one second.
+    /// </summary>
+    private static LoopbackDocument SlowPdf() => Pdf(DOCUMENT_TEXT) with { Parts = 5, PauseBetweenParts = TimeSpan.FromMilliseconds(400) };
 
     private bool LeftAFileBehind() => Directory.Exists(this.directoryPath) && Directory.EnumerateFiles(this.directoryPath).Any();
 
@@ -175,11 +184,56 @@ public sealed class WebDocumentRetrievalTests
         using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
         this.runtime.ReadDelay = TimeSpan.FromSeconds(30);
 
-        var exception = await Assert.ThrowsAsync<TimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1)));
+        var exception = await Assert.ThrowsAsync<WebPageTimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1)));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Does.Contain("1 seconds"), "The runtime's own timeout of several minutes would hold up the chat far longer.");
+            Assert.That(this.LeftAFileBehind(), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task ADocumentWhoseDataKeepsArrivingIsDownloadedBeyondTheTimeout()
+    {
+        using var server = new LoopbackWebServer(document: SlowPdf());
+
+        var retrieved = await this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1, waitWhileDataArrives: true));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(retrieved.ExtractedPage.Markdown, Is.EqualTo(DOCUMENT_TEXT), "A large document from a slow server takes longer than the timeout, although nothing went wrong.");
+            Assert.That(this.LeftAFileBehind(), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task WithoutWaitingTheTimeoutCoversTheWholeDownload()
+    {
+        using var server = new LoopbackWebServer(document: SlowPdf());
+
+        var exception = await Assert.ThrowsAsync<WebPageTimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exception!.Message, Does.Contain("Loading the web page timed out"), "The searches read several hits within a time budget, which one slow document must not use up.");
+            Assert.That(this.LeftAFileBehind(), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task ADownloadWhoseDataStopsEndsAfterTheLongestPause()
+    {
+        using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT) with { Parts = 2, PauseBetweenParts = TimeSpan.FromSeconds(30) });
+        var started = Stopwatch.StartNew();
+
+        var exception = await Assert.ThrowsAsync<WebPageTimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1, waitWhileDataArrives: true)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exception!.Message, Does.Contain("no data arrived for 1 seconds"));
+            Assert.That(started.Elapsed, Is.LessThan(TimeSpan.FromSeconds(20)), "A server which stops sending must not hold up the chat until it closes the connection.");
+            Assert.That(this.runtime.ReadFiles, Is.Empty);
             Assert.That(this.LeftAFileBehind(), Is.False);
         }
     }
@@ -309,5 +363,56 @@ public sealed class WebDocumentRetrievalTests
             Assert.That(retrieved.ContentKind, Is.EqualTo(WebContentKind.HTML_PAGE));
             Assert.That(this.runtime.ReadFiles, Is.Empty);
         }
+    }
+
+    [Test]
+    public async Task ADocumentWhoseFileTheCallerKeepsStaysForTheCaller()
+    {
+        using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
+
+        var retrieved = await this.service.RetrieveAsync(server.Address("/document"), Options(keepFile: true));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(retrieved.DocumentPath, Is.Not.Null);
+            Assert.That(Path.GetDirectoryName(retrieved.DocumentPath), Is.EqualTo(this.directoryPath));
+            Assert.That(File.Exists(retrieved.DocumentPath), Is.True, "The caller owns the file now and decides whether to keep it.");
+            Assert.That(retrieved.ExtractedPage.Markdown, Is.EqualTo(DOCUMENT_TEXT));
+        }
+    }
+
+    [Test]
+    public async Task WithoutKeepingADocumentNoFileIsHandedOver()
+    {
+        using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
+
+        var retrieved = await this.service.RetrieveAsync(server.Address("/document"), Options());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(retrieved.DocumentPath, Is.Null);
+            Assert.That(this.LeftAFileBehind(), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task AKeptDocumentWhichCannotBeReadInTimeIsDeletedAllTheSame()
+    {
+        using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
+        this.runtime.ReadDelay = TimeSpan.FromSeconds(30);
+
+        await Assert.ThrowsAsync<WebPageTimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1, keepFile: true)));
+
+        Assert.That(this.LeftAFileBehind(), Is.False, "Only a document which was read is handed over; nobody else would delete the file.");
+    }
+
+    [Test]
+    public async Task APageHasNoFileToKeep()
+    {
+        using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
+
+        var retrieved = await this.service.RetrieveAsync(server.Address("/page"), Options(keepFile: true));
+
+        Assert.That(retrieved.DocumentPath, Is.Null);
     }
 }

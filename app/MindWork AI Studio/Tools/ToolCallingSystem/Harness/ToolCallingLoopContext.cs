@@ -30,6 +30,15 @@ public sealed class ToolCallingLoopContext
     public required IProvider Provider { get; init; }
 
     /// <summary>
+    /// The settings of the provider and model of the request, see IProvider.CreateSettingsProvider.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which has to know the model, such as the context window it measures its result against, see
+    /// ContextWindowRoom. Settings.Provider.NONE unless the caller says otherwise, so such a tool keeps to its limits.
+    /// </remarks>
+    public Settings.Provider ProviderSettings { get; init; } = Settings.Provider.NONE;
+
+    /// <summary>
     /// The assistant message being built, or null when there is none to update.
     /// </summary>
     /// <remarks>
@@ -211,6 +220,30 @@ public sealed class ToolCallingLoopContext
 
         this.CurrentAssistantContent.PendingToolConversation = [..adapter.RecordedRequestTexts];
         await this.AnnounceAsync(this.CurrentAssistantContent);
+    }
+
+    /// <summary>
+    /// Keeps the attachments a tool handed over for the question of the answer, see ToolExecutionResult.Attachments.
+    /// </summary>
+    /// <remarks>
+    /// Kept with the answer rather than with the chat: a call which ends after its answer was stopped then hands
+    /// nothing to the next answer, and its files stay in the temporary folder, which AI Studio empties. Without an
+    /// answer, as in an assistant, nobody would take them, so their files go right away.
+    /// </remarks>
+    /// <param name="attachments">The attachments the tool handed over.</param>
+    public void KeepAttachmentsFromTools(IReadOnlyList<ManagedAttachment> attachments)
+    {
+        if (attachments.Count is 0)
+            return;
+
+        if (this.CurrentAssistantContent is not null)
+        {
+            this.CurrentAssistantContent.KeepAttachmentsFromTools(attachments);
+            return;
+        }
+
+        foreach (var attachment in attachments)
+            ManagedAttachment.TryDeleteOwnedFile(attachment, this.ChatThread.ChatId);
     }
 
     /// <summary>

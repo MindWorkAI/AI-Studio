@@ -36,6 +36,11 @@ public sealed record ChatThread
     public ulong LastMediaTranscriptNumber { get; set; }
 
     /// <summary>
+    /// The monotonically increasing number used for the filenames of the documents the AI loaded from the web.
+    /// </summary>
+    public ulong LastWebDocumentNumber { get; set; }
+
+    /// <summary>
     /// The message the user is writing in this chat and has not sent yet.
     /// </summary>
     /// <remarks>
@@ -638,13 +643,13 @@ public sealed record ChatThread
                 var previousBlock = sortedBlocks[index - 1];
                 if (previousBlock.Role is ChatRole.USER && previousBlock.HideFromUser)
                 {
-                    DeleteManagedAttachments(previousBlock);
+                    this.DeleteManagedAttachments(previousBlock);
                     this.Blocks.Remove(previousBlock);
                 }
             }
         }
 
-        DeleteManagedAttachments(block);
+        this.DeleteManagedAttachments(block);
 
         // Remove the block from the chat thread:
         this.Blocks.Remove(block);
@@ -654,11 +659,11 @@ public sealed record ChatThread
     /// Removes a user message whose text and attachments went back into the composer for editing.
     /// </summary>
     /// <remarks>
-    /// Unlike Remove, this keeps the files of the managed transcripts. The composer still carries
-    /// them, so deleting the files would leave the edited message pointing at nothing, and the user
-    /// would have to transcribe the media all over again.<br/><br/>
+    /// Unlike Remove, this keeps the files of the managed attachments, such as transcripts. The composer
+    /// still carries them, so deleting the files would leave the edited message pointing at nothing, and
+    /// the user would have to transcribe the media all over again.<br/><br/>
     ///
-    /// A transcript always belongs to exactly one owner: to a sent message, or to the draft in the
+    /// A managed attachment always belongs to exactly one owner: to a sent message, or to the draft in the
     /// composer, which this thread keeps in Draft. Sending hands the attachments of the draft to the
     /// new message; editing is the way back, so the message becomes the draft again. From then on, the
     /// rules of the draft apply: removing the attachment from the composer deletes its file, and
@@ -722,7 +727,7 @@ public sealed record ChatThread
     /// such as the prompts an assistant sends into a chat: the user can neither see nor remove them,
     /// so leaving them behind would continue the chat with messages nobody knows about. Hidden blocks
     /// before the content stay, e.g. the example conversation of a chat template. The managed
-    /// transcripts of the removed blocks are deleted with them.<br/><br/>
+    /// attachments of the removed blocks, such as transcripts, are deleted with them.<br/><br/>
     ///
     /// The augmented data and the AI-selected data sources are reset, too. Both describe the last
     /// retrieval, not a certain message, so after a rollback nobody knows whether they belong to a
@@ -746,7 +751,7 @@ public sealed record ChatThread
 
         foreach (var block in sortedBlocks.Skip(blockIndex + 1))
         {
-            DeleteManagedAttachments(block);
+            this.DeleteManagedAttachments(block);
             this.Blocks.Remove(block);
         }
 
@@ -883,50 +888,141 @@ public sealed record ChatThread
     }
 
     /// <summary>
-    /// The managed transcripts this chat refers to, in its messages and in its draft.
+    /// The managed attachments this chat refers to, such as transcripts, in its messages and in its draft.
     /// </summary>
     /// <remarks>
     /// Walks the chat through ReplaceAttachments, which knows every place a chat keeps attachments; nothing is replaced.
     /// </remarks>
-    /// <returns>The transcripts, in the order of the chat.</returns>
-    public List<ManagedTranscriptAttachment> ManagedTranscripts()
+    /// <returns>The attachments, in the order of the chat.</returns>
+    public List<ManagedAttachment> ManagedAttachments()
     {
-        var transcripts = new List<ManagedTranscriptAttachment>();
+        var managedAttachments = new List<ManagedAttachment>();
         this.ReplaceAttachments(attachment =>
         {
-            if (attachment is ManagedTranscriptAttachment transcript)
-                transcripts.Add(transcript);
+            if (attachment is ManagedAttachment managed)
+                managedAttachments.Add(managed);
 
             return attachment;
         });
 
-        return transcripts;
+        return managedAttachments;
     }
 
     /// <summary>
-    /// Deletes the files of those given transcripts which this chat no longer refers to.
+    /// Attaches files which the tools of an answer handed over to the question the answer belongs to, see ToolExecutionResult.Attachments.
+    /// </summary>
+    /// <remarks>
+    /// The question is the last message of the user before the answer, or the last one of the chat when the answer is
+    /// gone, e.g., because it stayed empty when the user stopped it. Its list is replaced as a whole, since the chat
+    /// may render it meanwhile.<br/><br/>
+    ///
+    /// A document from an address of which a message of the chat already holds a document the AI loaded is left out:
+    /// two calls of one answer may read the same address, and the chat sends each document once.
+    /// </remarks>
+    /// <param name="answer">The answer whose tools handed over the attachments.</param>
+    /// <param name="attachments">The attachments.</param>
+    /// <returns>The attachments left out, whose files the caller deletes: all of them when the chat holds no question.</returns>
+    public IReadOnlyList<ManagedAttachment> AttachToQuestion(IContent answer, IReadOnlyList<ManagedAttachment> attachments)
+    {
+        if (attachments.Count is 0)
+            return [];
+
+        var question = this.QuestionOf(answer);
+        if (question is null)
+            return attachments;
+
+        var loadedAddresses = this.LoadedWebDocuments()
+            .Select(document => WebDocumentKey(document.SourceAddress))
+            .ToHashSet(StringComparer.Ordinal);
+
+        var keptAttachments = new List<FileAttachment>(question.FileAttachments);
+        var leftOut = new List<ManagedAttachment>();
+        foreach (var attachment in attachments)
+        {
+            if (attachment is ManagedWebDocumentAttachment document && !loadedAddresses.Add(WebDocumentKey(document.SourceAddress)))
+                leftOut.Add(attachment);
+            else
+                keptAttachments.Add(attachment);
+        }
+
+        question.FileAttachments = keptAttachments;
+        return leftOut;
+    }
+
+    /// <summary>
+    /// Finds the document the AI loaded from an address, which a message of this chat holds already, see ManagedWebDocumentAttachment.
+    /// </summary>
+    /// <remarks>
+    /// Addresses which differ only in what a server never sees, such as the case of the host or a fragment, count as
+    /// one, see WebAddresses.CreateRequestKey. A document whose file is gone and whose text was never stored counts as
+    /// none, since nothing of it reaches the model anymore.<br/><br/>
+    ///
+    /// Only messages count. A document which a call of the running answer loaded waits at that answer until it ends,
+    /// see AttachToQuestion, so the same answer may load it once more.
+    /// </remarks>
+    /// <param name="address">The address the AI asks for.</param>
+    /// <returns>The document, or null when no message of the chat holds one from this address.</returns>
+    public ManagedWebDocumentAttachment? FindLoadedWebDocument(Uri address)
+    {
+        var key = WebDocumentKey(address.ToString());
+        return this.LoadedWebDocuments().LastOrDefault(document => (document.ProvenanceId is not null || document.Exists) && WebDocumentKey(document.SourceAddress) == key);
+    }
+
+    /// <summary>
+    /// The documents the AI loaded which the messages of this chat hold, see ManagedWebDocumentAttachment.
+    /// </summary>
+    private IEnumerable<ManagedWebDocumentAttachment> LoadedWebDocuments() => this.Blocks
+        .Select(block => block.Content)
+        .OfType<IContent>()
+        .SelectMany(content => content.FileAttachments)
+        .OfType<ManagedWebDocumentAttachment>();
+
+    /// <summary>
+    /// Under which key the documents the AI loaded are told apart, see FindLoadedWebDocument.
+    /// </summary>
+    private static string WebDocumentKey(string address) => WebAddresses.TryCreateRequestKey(address, out var requestKey) ? requestKey : address;
+
+    /// <summary>
+    /// Finds the question an answer belongs to, see AttachToQuestion.
+    /// </summary>
+    /// <param name="answer">The answer.</param>
+    /// <returns>The question, or null when the chat holds none before the answer.</returns>
+    private IContent? QuestionOf(IContent answer)
+    {
+        var answerIndex = this.Blocks.FindLastIndex(block => ReferenceEquals(block.Content, answer));
+        for (var index = (answerIndex >= 0 ? answerIndex : this.Blocks.Count) - 1; index >= 0; index--)
+        {
+            if (this.Blocks[index] is { Role: ChatRole.USER, Content: ContentText question })
+                return question;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Deletes the files of those given managed attachments which this chat no longer refers to.
     /// </summary>
     /// <remarks>
     /// For a chat whose messages were replaced at once, e.g., by their summary when compressing in place, see
-    /// ChatCompressionTarget.SAME_CHAT: nothing refers to the transcripts of the summarized messages anymore, so their
-    /// files would stay behind in the folder of the chat. Take the transcripts with ManagedTranscripts before the
+    /// ChatCompressionTarget.SAME_CHAT: nothing refers to the attachments of the summarized messages anymore, so their
+    /// files would stay behind in the folder of the chat. Take the attachments with ManagedAttachments before the
     /// messages change.
     /// </remarks>
-    /// <param name="formerTranscripts">The transcripts the chat referred to before its messages changed.</param>
-    public void DeleteTranscriptsNoLongerReferenced(IEnumerable<ManagedTranscriptAttachment> formerTranscripts)
+    /// <param name="formerAttachments">The managed attachments the chat referred to before its messages changed.</param>
+    public void DeleteManagedAttachmentsNoLongerReferenced(IEnumerable<ManagedAttachment> formerAttachments)
     {
-        var keptPaths = this.ManagedTranscripts().Select(transcript => transcript.FilePath).ToHashSet(PathTools.COMPARER);
-        foreach (var transcript in formerTranscripts.Where(transcript => !keptPaths.Contains(transcript.FilePath)))
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(transcript);
+        var keptPaths = this.ManagedAttachments().Select(managed => managed.FilePath).ToHashSet(PathTools.COMPARER);
+        foreach (var managed in formerAttachments.Where(managed => !keptPaths.Contains(managed.FilePath)))
+            ManagedAttachment.TryDeleteOwnedFile(managed, this.ChatId);
     }
 
-    private static void DeleteManagedAttachments(ContentBlock block)
+    private void DeleteManagedAttachments(ContentBlock block)
     {
         if (block.Content is not ContentText textContent)
             return;
             
         foreach (var attachment in textContent.FileAttachments)
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(attachment);
+            ManagedAttachment.TryDeleteOwnedFile(attachment, this.ChatId);
     }
 
     /// <summary>

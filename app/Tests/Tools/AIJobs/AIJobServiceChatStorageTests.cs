@@ -1,10 +1,12 @@
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.AIJobs;
+using AIStudio.Tools.RAG;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -49,6 +51,9 @@ public sealed class AIJobServiceChatStorageTests
         SettingsManager.DataDirectory = this.testDirectory;
         WorkspaceBehaviour.TestDataDirectory = this.testDirectory;
 
+        // A tool stages its files in the temporary folder below the data directory:
+        TemporaryFiles.Initialize(this.testDirectory, NullLogger.Instance);
+
         await WorkspaceBehaviour.ForceReloadWorkspaceTreeAsync();
     }
 
@@ -61,6 +66,7 @@ public sealed class AIJobServiceChatStorageTests
         this.registeredReceivers.Clear();
         SettingsManager.DataDirectory = this.previousDataDirectory;
         WorkspaceBehaviour.TestDataDirectory = null;
+        TemporaryFiles.Initialize(TestHost.DATA_DIRECTORY, NullLogger.Instance);
 
         // Whoever reads the cache next must not get the chats of this test:
         WorkspaceBehaviour.InvalidateWorkspaceTreeCache();
@@ -120,17 +126,151 @@ public sealed class AIJobServiceChatStorageTests
         Assert.That(stored.Blocks.Select(block => block.Content).OfType<ContentText>().Select(text => text.Text), Does.Contain("What is the capital of France?"), "The stored chat has to hold the message which was sent.");
     }
 
+    [Test]
+    public async Task ADocumentTheToolsHandedOverGoesToTheQuestionAndIntoTheStoredChat()
+    {
+        var chat = NewChat("Summarize the paper.");
+        var staged = await StageDocumentAsync("https://example.org/papers/attention.pdf");
+
+        var answer = await this.AnswerAsync(chat, WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY, aiText =>
+        {
+            aiText.Text = "The paper says ...";
+            aiText.RecordReportedUsage(TokenUsage.Of(1_000), "model-of-a-test", 2);
+            aiText.KeepAttachmentsFromTools([staged]);
+        });
+
+        var attached = chat.Blocks[0].Content!.FileAttachments.OfType<ManagedWebDocumentAttachment>().Single();
+        var stored = await ReadStoredChatAsync(chat);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(attached.IsStaged, Is.False, "Storing the chat moves the document into its folder.");
+            Assert.That(attached.FilePath, Does.StartWith(ManagedWebDocumentAttachment.GetWebDocumentDirectory(WorkspaceBehaviour.GetChatDirectory(chat.WorkspaceId, chat.ChatId))));
+            Assert.That(File.Exists(attached.FilePath), Is.True);
+            Assert.That(File.Exists(staged.FilePath), Is.False);
+            Assert.That(attached.ProvenanceId, Is.EqualTo(staged.ProvenanceId), "Later requests send the text the tool stored, without reading the file again.");
+            Assert.That(stored.Blocks[0].Content!.FileAttachments.OfType<ManagedWebDocumentAttachment>().Single().FilePath, Is.EqualTo(attached.FilePath));
+            Assert.That(answer.ReportedUsage, Is.Null, "The provider reported the first round of the request, which knew nothing of the document the next request sends.");
+        }
+    }
+
+    [Test]
+    public async Task ADocumentStaysStagedUntilTheUserSavesTheChat()
+    {
+        var chat = NewChat("Summarize the paper.");
+        var staged = await StageDocumentAsync("https://example.org/papers/attention.pdf");
+
+        await this.AnswerAsync(chat, WorkspaceStorageBehavior.STORE_CHATS_MANUALLY, aiText => aiText.KeepAttachmentsFromTools([staged]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chat.Blocks[0].Content!.FileAttachments, Is.EqualTo(new[] { staged }), "Even an answer which failed leaves the document with the question.");
+            Assert.That(File.Exists(staged.FilePath), Is.True, "Saving the chat moves the document into its folder.");
+            Assert.That(WorkspaceBehaviour.IsChatExisting(new LoadChat(chat.WorkspaceId, chat.ChatId)), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task StoppingTheAnswerKeepsTheDocument()
+    {
+        var chat = NewChat("Summarize the paper.");
+        var staged = await StageDocumentAsync("https://example.org/papers/attention.pdf");
+
+        await this.AnswerAsync(chat, WorkspaceStorageBehavior.STORE_CHATS_MANUALLY, aiText => aiText.KeepAttachmentsFromTools([staged]), stop: true);
+
+        Assert.That(chat.Blocks[0].Content!.FileAttachments, Is.EqualTo(new[] { staged }));
+    }
+
+    [Test]
+    public async Task ADocumentFromAnAddressTheChatHoldsAlreadyIsDeleted()
+    {
+        var chat = NewChat("Read the paper.");
+        var earlier = await StageDocumentAsync("https://example.org/papers/attention.pdf");
+        chat.Blocks[0].Content!.FileAttachments.Add(earlier);
+        AddUserMessage(chat, "And its conclusion?");
+        var again = await StageDocumentAsync("https://example.org/papers/attention.pdf#conclusion");
+
+        await this.AnswerAsync(chat, WorkspaceStorageBehavior.STORE_CHATS_MANUALLY, aiText => aiText.KeepAttachmentsFromTools([again]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chat.Blocks[1].Content!.FileAttachments, Is.Empty, "The chat sends each document once.");
+            Assert.That(File.Exists(again.FilePath), Is.False);
+            Assert.That(File.Exists(earlier.FilePath), Is.True);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TheSourcesOfTheToolsStayWhenTheLastChunkNeverArrives(bool stop)
+    {
+        //
+        // The provider fails here, since the chat has none; a stop makes the job refuse every chunk after it. Either
+        // way, the chunk which brings what the tools contributed never reaches the answer:
+        //
+        var chat = NewChat("How is the weather?");
+        var answer = await this.AnswerAsync(chat, WorkspaceStorageBehavior.STORE_CHATS_MANUALLY, aiText =>
+        {
+            aiText.Text = "According to the weather service, it is sunny.";
+            aiText.KeepWhatTheToolsContributed(new ContentStreamChunk(string.Empty, [new Source("Weather", "https://example.org/weather", SourceOrigin.TOOL)])
+            {
+                Passages = [new SourcePassage { SourceUrl = "https://example.org/weather", Text = "Sunny, 24 degrees." }],
+            });
+        }, stop);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Sources.Select(source => source.URL), Is.EqualTo(new[] { "https://example.org/weather" }), "The answer rests on what the tools read, so it has to name it.");
+            Assert.That(answer.SourcePassages, Has.Count.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void WhatTheLastChunkBroughtIsNotAddedTwice()
+    {
+        var source = new Source("Weather", "https://example.org/weather", SourceOrigin.TOOL);
+        var passage = new SourcePassage { SourceUrl = "https://example.org/weather", Text = "Sunny, 24 degrees." };
+        var answer = new ContentText();
+        answer.BeginToolRun();
+        answer.KeepWhatTheToolsContributed(new ContentStreamChunk(string.Empty, [source]) { Passages = [passage] });
+        answer.ApplyStreamChunk(new ContentStreamChunk("It is sunny.", [source]) { Passages = [passage] }, "model-of-a-test", 2);
+
+        answer.EndToolRun();
+        answer.EndToolRun();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Sources, Has.Count.EqualTo(1));
+            Assert.That(answer.SourcePassages, Has.Count.EqualTo(1));
+        }
+    }
+
+    /// <summary>
+    /// Writes a document the way a tool stages it, before the chat of the answer is stored.
+    /// </summary>
+    /// <param name="address">The address the document was loaded from.</param>
+    /// <returns>The document, as the tool hands it over.</returns>
+    private static async Task<ManagedWebDocumentAttachment> StageDocumentAsync(string address)
+    {
+        var path = Path.Combine(TemporaryFiles.CreateDirectory(), $"{Guid.NewGuid():N}.pdf");
+        await File.WriteAllTextAsync(path, "%PDF-1.7 attention");
+        return new ManagedWebDocumentAttachment(Path.GetFileName(path), path, new FileInfo(path).Length, address, "Attention", true) { ProvenanceId = Guid.NewGuid() };
+    }
+
     /// <summary>
     /// Lets the AI job answer the given chat, like sending a message does, and waits until the job is done.
     /// </summary>
     /// <param name="chat">The chat, with the message to answer as its last block.</param>
     /// <param name="storageBehavior">How the user wants their chats stored.</param>
-    private async Task AnswerAsync(ChatThread chat, WorkspaceStorageBehavior storageBehavior)
+    /// <param name="prepareAnswer">Prepares the answer, e.g., with what its tools handed over.</param>
+    /// <param name="stop">Whether the user stops the answer right after it started.</param>
+    /// <returns>The answer.</returns>
+    private async Task<ContentText> AnswerAsync(ChatThread chat, WorkspaceStorageBehavior storageBehavior, Action<ContentText>? prepareAnswer = null, bool stop = false)
     {
         var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
         settingsManager.ConfigurationData.Workspace.StorageBehavior = storageBehavior;
 
         var aiText = new ContentText { InitialRemoteWait = true };
+        prepareAnswer?.Invoke(aiText);
         chat.Blocks.Add(new ContentBlock
         {
             Time = DateTimeOffset.Now,
@@ -155,7 +295,11 @@ public sealed class AIJobServiceChatStorageTests
         });
 
         Assert.That(snapshot, Is.Not.Null, "The AI job did not start.");
+        if (stop)
+            await aiJobService.CancelChatGenerationAsync(chat.ChatId);
+
         await finishedJob.Finished.WaitAsync(WAIT_LIMIT);
+        return aiText;
     }
 
     private static ChatThread NewChat(string message)

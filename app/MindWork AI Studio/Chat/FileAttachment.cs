@@ -15,6 +15,7 @@ namespace AIStudio.Chat;
 [JsonDerivedType(typeof(FileAttachment), typeDiscriminator: "file")]
 [JsonDerivedType(typeof(FileAttachmentImage), typeDiscriminator: "image")]
 [JsonDerivedType(typeof(ManagedTranscriptAttachment), typeDiscriminator: "managed_transcript")]
+[JsonDerivedType(typeof(ManagedWebDocumentAttachment), typeDiscriminator: "managed_web_document")]
 public record FileAttachment(FileAttachmentType Type, string FileName, string FilePath, long FileSizeBytes)
 {
     //

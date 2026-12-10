@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -308,6 +309,51 @@ public sealed class ContentText : IContent
     public IReadOnlyList<string> PendingToolConversation { get; set; } = [];
 
     /// <summary>
+    /// The attachments the tools of the running request handed over, see ToolExecutionResult.Attachments.
+    /// </summary>
+    private readonly ConcurrentQueue<ManagedAttachment> attachmentsFromTools = new();
+
+    /// <summary>
+    /// The sources and passages the tools of the running request contributed so far, see KeepWhatTheToolsContributed.
+    /// </summary>
+    private ContentStreamChunk? contributionOfTools;
+
+    /// <summary>
+    /// Keeps the sources and passages the tools of the running request contributed so far, until the answer ends.
+    /// </summary>
+    /// <remarks>
+    /// They go out with the last chunk of the request, see ToolCallingLoop. That chunk never arrives when the provider
+    /// fails, and the job service refuses it once the user stopped the answer, see AIJobService. EndToolRun adds them
+    /// therefore, however the answer ended; what the last chunk brought already is not added twice. Replaced as a whole,
+    /// since the thread which runs the tools writes it and the one which ends the answer takes it.
+    /// </remarks>
+    /// <param name="contribution">The chunk which would go out last, with all sources and passages so far.</param>
+    public void KeepWhatTheToolsContributed(ContentStreamChunk contribution) => Volatile.Write(ref this.contributionOfTools, contribution);
+
+    /// <summary>
+    /// Keeps attachments a tool handed over, until the answer ends and its question gets them.
+    /// </summary>
+    /// <param name="attachments">The attachments.</param>
+    public void KeepAttachmentsFromTools(IEnumerable<ManagedAttachment> attachments)
+    {
+        foreach (var attachment in attachments)
+            this.attachmentsFromTools.Enqueue(attachment);
+    }
+
+    /// <summary>
+    /// Takes the attachments the tools handed over, which the question of the answer gets, see ChatThread.AttachToQuestion.
+    /// </summary>
+    /// <returns>The attachments, in the order the tools handed them over. Each is taken once.</returns>
+    public IReadOnlyList<ManagedAttachment> TakeAttachmentsFromTools()
+    {
+        var taken = new List<ManagedAttachment>();
+        while (this.attachmentsFromTools.TryDequeue(out var attachment))
+            taken.Add(attachment);
+
+        return taken;
+    }
+
+    /// <summary>
     /// Clears what the previous run of the tools left behind.
     /// </summary>
     /// <remarks>
@@ -317,6 +363,7 @@ public sealed class ContentText : IContent
     /// </remarks>
     public void BeginToolRun()
     {
+        this.contributionOfTools = null;
         this.ToolInvocations.Clear();
         this.WebAddressesFromTools = new(StringComparer.Ordinal);
         this.PendingWebAddressesFromTools = new(StringComparer.Ordinal);
@@ -337,6 +384,13 @@ public sealed class ContentText : IContent
     /// </remarks>
     public void EndToolRun()
     {
+        //
+        // Taken once, so that a second call adds nothing to passages which were stored meanwhile. Before the web
+        // addresses, which look at the sources:
+        //
+        if (Interlocked.Exchange(ref this.contributionOfTools, null) is { } contribution)
+            this.AddSources(contribution.Sources, contribution.Passages);
+
         this.PendingToolConversation = [];
 
         var shownLater = this.FindRequestKeysShownLater();
@@ -998,7 +1052,7 @@ public sealed class ContentText : IContent
 
                     documentBlocks.AppendLineLF();
                     documentBlocks.AppendLineLF("---------------------------------------");
-                    documentBlocks.AppendLineLF($"File path: {document.FilePath}");
+                    documentBlocks.AppendLineLF(document.DescribeForAI());
                     documentBlocks.AppendLineLF("File content:");
                     documentBlocks.AppendLineLF("````");
                     documentBlocks.AppendLineLF(content);

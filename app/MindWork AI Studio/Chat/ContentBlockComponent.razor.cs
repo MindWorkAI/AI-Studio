@@ -60,6 +60,17 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Parameter]
     public Func<IContent, Task>? RemoveBlockFunc { get; set; }
+
+    /// <summary>
+    /// Takes the given attachments away from the message, after the user removed them in its attachments dialog.
+    /// </summary>
+    /// <remarks>
+    /// Removing needs whoever keeps the message: the chat stores itself without the attachments, or else they would
+    /// come back when the chat is opened again, and only then deletes the files of its managed attachments. Without
+    /// it, the dialog only shows the attachments.
+    /// </remarks>
+    [Parameter]
+    public Func<IContent, IReadOnlyList<FileAttachment>, Task>? RemoveAttachmentsFunc { get; set; }
     
     [Parameter]
     public Func<IContent, Task>? RegenerateFunc { get; set; }
@@ -801,8 +812,13 @@ public partial class ContentBlockComponent : MSGComponentBase
     
     private async Task OpenAttachmentsDialog()
     {
-        var result = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.Content.FileAttachments.ToHashSet());
-        this.Content.FileAttachments = [.. result];
+        // Like every other change to a message, not while an answer is being written into the chat:
+        var canRemove = this.RemoveAttachmentsFunc is not null && this.BlockActionsEnabled();
+        var attachments = this.Content.FileAttachments.ToList();
+        var keptAttachments = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, attachments.ToHashSet(), canRemove: canRemove);
+        var removedAttachments = attachments.Where(attachment => !keptAttachments.Contains(attachment)).ToList();
+        if (removedAttachments.Count > 0 && this.RemoveAttachmentsFunc is not null)
+            await this.RemoveAttachmentsFunc(this.Content, removedAttachments);
     }
 
     /// <summary>

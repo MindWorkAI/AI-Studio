@@ -1495,6 +1495,7 @@ public abstract class BaseProvider : IProvider, ISecretId
                     RunnableTools = runnableTools,
                     ToolExecutor = toolExecutor,
                     Provider = this,
+                    ProviderSettings = providerSettings,
                     CurrentAssistantContent = currentAssistantContent,
                     ProviderInstanceName = this.InstanceName,
                     ProviderType = this.Provider,

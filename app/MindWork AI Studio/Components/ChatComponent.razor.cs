@@ -2101,19 +2101,19 @@ public partial class ChatComponent : MSGComponentBase
         if (!this.CanThreadBeSaved)
             return;
 
-        var stagedTranscripts = this.ChatThread.Draft.MediaTranscripts.Where(transcript => transcript.IsStaged).Select(transcript => transcript.FilePath).ToHashSet(StringComparer.Ordinal);
+        var stagedAttachments = this.ChatThread.Draft.ManagedAttachments.Where(managed => managed.IsStaged).Select(managed => managed.FilePath).ToHashSet(StringComparer.Ordinal);
         await this.StoreAndListChatAsync(this.ChatThread);
 
         //
-        // Storing moved the staged transcripts of the message being written into the chat directory,
-        // see WorkspaceBehaviour.StoreChatAsync. The composer still knows them by where they were, so
-        // sending the message would lose them:
+        // Storing moved the staged managed attachments of the message being written, such as transcripts,
+        // into the chat directory, see WorkspaceBehaviour.StoreChatAsync. The composer still knows them by
+        // where they were, so sending the message would lose them:
         //
-        if (stagedTranscripts.Count > 0)
+        if (stagedAttachments.Count > 0)
         {
-            this.ComposerState.FileAttachments.RemoveWhere(attachment => stagedTranscripts.Contains(attachment.FilePath));
-            foreach (var transcript in this.ChatThread.Draft.MediaTranscripts)
-                this.ComposerState.FileAttachments.Add(transcript);
+            this.ComposerState.FileAttachments.RemoveWhere(attachment => stagedAttachments.Contains(attachment.FilePath));
+            foreach (var managed in this.ChatThread.Draft.ManagedAttachments)
+                this.ComposerState.FileAttachments.Add(managed);
         }
 
         this.hasUnsavedChanges = false;
@@ -2398,8 +2398,8 @@ public partial class ChatComponent : MSGComponentBase
     ///
     /// The same holds for the message being written. The copy is marked as loaded right away,
     /// because the parameter update which follows would otherwise take it for another chat being
-    /// opened and clear the composer. Only the transcripts attached to that message are exchanged:
-    /// those of the original live in its directory, and the copy got copies of its own.
+    /// opened and clear the composer. Only the managed attachments of that message, such as transcripts,
+    /// are exchanged: those of the original live in its directory, and the copy got copies of its own.
     /// </remarks>
     private async Task CopyCurrentChat()
     {
@@ -2414,10 +2414,10 @@ public partial class ChatComponent : MSGComponentBase
         if (copy is null)
             return;
 
-        var transcriptsOfTheOriginal = sourceChat.Draft.MediaTranscripts.Select(transcript => transcript.FilePath).ToHashSet(StringComparer.Ordinal);
-        this.ComposerState.FileAttachments.RemoveWhere(attachment => transcriptsOfTheOriginal.Contains(attachment.FilePath));
-        foreach (var transcript in copy.Draft.MediaTranscripts)
-            this.ComposerState.FileAttachments.Add(transcript);
+        var managedAttachmentsOfTheOriginal = sourceChat.Draft.ManagedAttachments.Select(managed => managed.FilePath).ToHashSet(StringComparer.Ordinal);
+        this.ComposerState.FileAttachments.RemoveWhere(attachment => managedAttachmentsOfTheOriginal.Contains(attachment.FilePath));
+        foreach (var managed in copy.Draft.ManagedAttachments)
+            this.ComposerState.FileAttachments.Add(managed);
 
         this.ChatThread = copy;
         this.hasUnsavedChanges = false;
@@ -2613,7 +2613,7 @@ public partial class ChatComponent : MSGComponentBase
         var payload = await this.AssistantLaunchService.CreateTextPayloadAsync(summary, writtenByModel: true, chat.CaptureRestrictions(), sourceName);
         var summaryMessage = ChatCompression.SummaryMessage(ChatCompressionTarget.SAME_CHAT, sourceName, payload.Text);
 
-        var formerTranscripts = chat.ManagedTranscripts();
+        var formerAttachments = chat.ManagedAttachments();
         ChatCompression.TurnIntoContinuation(chat, exampleConversationLength, ChatCompressionTarget.SAME_CHAT, summaryMessage, payload.Restrictions, provider.Id);
 
         var storageBehavior = this.SettingsManager.ConfigurationData.Workspace.StorageBehavior;
@@ -2626,7 +2626,7 @@ public partial class ChatComponent : MSGComponentBase
         else if (storageBehavior is not WorkspaceStorageBehavior.DISABLE_WORKSPACES)
             this.hasUnsavedChanges = true;
 
-        chat.DeleteTranscriptsNoLongerReferenced(formerTranscripts);
+        chat.DeleteManagedAttachmentsNoLongerReferenced(formerAttachments);
         await this.ChatThreadChanged.InvokeAsync(chat);
 
         // The chat forgot which data sources an AI operation picked for its last request:
@@ -2873,6 +2873,22 @@ public partial class ChatComponent : MSGComponentBase
         if (this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
             await this.SaveThread();
 
+        this.StateHasChanged();
+    }
+
+    private async Task RemoveAttachments(IContent content, IReadOnlyList<FileAttachment> removedAttachments)
+    {
+        var chat = this.ChatThread;
+        if (!this.blockActions.TryRemoveAttachments(chat, content, removedAttachments))
+            return;
+
+        // Like every other change, stored right away only while chats are stored automatically:
+        this.hasUnsavedChanges = true;
+        if (this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
+            await this.SaveThread();
+
+        // The chat no longer names these files, so they go, unless another message or the draft still holds them:
+        chat.DeleteManagedAttachmentsNoLongerReferenced(removedAttachments.OfType<ManagedAttachment>());
         this.StateHasChanged();
     }
 

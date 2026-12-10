@@ -46,7 +46,11 @@ public sealed class HTMLParser
     /// A caller which reads documents names a file for the body through documentDownload. It is
     /// asked once the headers of the final response have arrived; when it names a file, the body
     /// streams there instead of into memory, and validateMediaType is not asked. The file belongs
-    /// to the caller from the moment it was named, whether the download completes or not.
+    /// to the caller from the moment it was named, whether the download completes or not.<br/><br/>
+    /// The timeout covers the redirects and the headers of every response. A document whose download names a longest
+    /// pause, see HTMLParserDocumentDownload.MaxPause, is then downloaded as long as its data keeps arriving: a large
+    /// document from a slow server would otherwise fail although nothing went wrong, while its size limit and the
+    /// cancellation of the caller still end the download.
     /// </remarks>
     public async Task<HTMLParserWebPage> LoadWebPageAsync(Uri url, int timeoutSeconds = 30,
         Func<Uri, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveUrlAddressesAsync = null,
@@ -113,7 +117,11 @@ public sealed class HTMLParser
             var finalUrl = response.RequestMessage?.RequestUri ?? currentUrl;
             if (documentDownload?.ChooseFile(mediaType, finalUrl) is { } documentPath)
             {
-                await HttpContentReader.CopyToFileWithLimitAsync(response.Content, documentPath, documentDownload.MaxBytes, timeoutCts.Token);
+                // From here on, only a pause in the data ends the download, besides its size limit and the caller:
+                if (documentDownload.MaxPause is not null)
+                    timeoutCts.CancelAfter(Timeout.InfiniteTimeSpan);
+
+                await HttpContentReader.CopyToFileWithLimitAsync(response.Content, documentPath, documentDownload.MaxBytes, documentDownload.MaxPause, timeoutCts.Token);
                 return new HTMLParserWebPage
                 {
                     RequestedUrl = url,
