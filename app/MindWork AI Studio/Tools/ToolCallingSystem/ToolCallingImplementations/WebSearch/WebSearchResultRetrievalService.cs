@@ -147,12 +147,26 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
 
             return new(candidate, null, WebSearchPageRetrievalOutcome.FAILED);
         }
+        catch (WebPageUnreachableException exception)
+        {
+            //
+            // Expected as well: a server which closes the connection, often for readers without a
+            // browser, or a host which no longer exists. It still counts as a failed page in the
+            // summary of the search. Only the first one is logged, without a stack trace, but with
+            // its reason, which the message of the request mostly leaves out.
+            //
+            Interlocked.Increment(ref counters.Failed);
+            if (Interlocked.Increment(ref counters.Unreachable) == 1)
+                LOGGER.LogWarning("A search result page could not be reached; the summary of the search counts any further ones among the failed pages. Url={Url}, Reason={Reason}", candidate.RetrievalUrl, exception.Reason);
+
+            return new(candidate, null, WebSearchPageRetrievalOutcome.FAILED);
+        }
         catch (InvalidOperationException exception)
         {
             //
             // The only outcome here which is not an expected one: a page was blocked on purpose,
-            // a timeout is a limit the user set, and an HTTP error is the doing of the server,
-            // but this is something going wrong. It is
+            // a timeout is a limit the user set, and an HTTP error or a server out of reach is the
+            // doing of the server, but this is something going wrong. It is
             // logged rather than only counted, because a search which quietly returns one result
             // fewer is a search nobody can tell was incomplete.
             //
@@ -271,6 +285,7 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
         public int PageTimedOut;
         public int HttpError;
         public int Failed;
+        public int Unreachable;
         public int EmptyContent;
         public int RetrievalTimedOut;
     }

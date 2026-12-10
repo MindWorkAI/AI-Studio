@@ -100,7 +100,7 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     public bool IsAvailable => retrievalService.AreMailboxesEnabled;
 
     // Mails are written by others, and the text of an attachment may come from anywhere:
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // Reading needs no query, so nothing leaves AI Studio but the result for the model:
     public ToolOutboundData OutboundData => ToolOutboundData.NONE;

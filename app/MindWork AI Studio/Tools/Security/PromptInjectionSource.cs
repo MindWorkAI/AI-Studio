@@ -36,4 +36,24 @@ public readonly record struct PromptInjectionSource(PromptInjectionSourceKind Ki
     /// </remarks>
     /// <param name="senderName">The name of the chat or of the assistant.</param>
     public static PromptInjectionSource ModelAnswer(string senderName) => new(PromptInjectionSourceKind.MODEL_ANSWER, senderName);
+
+    /// <summary>
+    /// What a tool returned, filtered by the tool executor for a tool which cannot filter itself.
+    /// </summary>
+    /// <remarks>
+    /// See ToolResultFiltering.BY_HOST. Named after the tool as the user knows it, so all calls of
+    /// one tool within an action report as one source.
+    /// </remarks>
+    /// <param name="toolName">The display name of the tool.</param>
+    public static PromptInjectionSource ToolResult(string toolName) => new(PromptInjectionSourceKind.TOOL_RESULT, toolName);
+
+    /// <summary>
+    /// What a tool which arrived from outside the app tells the model about itself, such as its description.
+    /// </summary>
+    /// <remarks>
+    /// The definition of a tool a plugin defines reaches the model with every request, as part of the
+    /// tools it is offered. Named after the tool as the user knows it.
+    /// </remarks>
+    /// <param name="toolName">The display name of the tool.</param>
+    public static PromptInjectionSource ToolDefinition(string toolName) => new(PromptInjectionSourceKind.TOOL_DEFINITION, toolName);
 }

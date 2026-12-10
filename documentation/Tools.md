@@ -48,8 +48,6 @@ The OpenAI Responses API may continue to return multiple function calls in one r
 
 AI Studio offers no provider-native tools, i.e., tools which the provider runs on its own servers, such as OpenAI's hosted web search. That search used to go along with every Responses API request, whatever the user had selected. Merely offering it cost about 4,300 input tokens per request — in a tool calling loop, per round — and it bypassed the rules our own tools follow: the selection below the message field, and the outbound data restriction of a chat which read a mailbox, see `ToolOutboundData`. Nor did it show up in the tool trace. A provider-native tool belongs into the tool selection instead, as a choice the user makes, so that the selection, the minimum provider confidence, and the outbound data restriction apply to it. Its results never reach AI Studio, though, so the prompt injection filter cannot check them; whoever adds such a tool has to decide how to deal with that.
 
-If a tool throws `ToolExecutionBlockedException`, `ToolExecutor` returns the exception message as plain text to the model and records the trace as `BLOCKED`. Other exceptions are logged with details and returned to the model as plain text in the form `Tool execution failed: ...`, with the trace recorded as `ERROR`.
-
 ## Writing A Tool
 
 User-visible names, descriptions, and icons come from the implementation's own members, never from the definition — only those can be translated.
@@ -83,6 +81,18 @@ Below `UNRESTRICTED`, only the first two may run, see `ToolSelectionRules.IsOutb
 
 A result in `JsonContent` reaches the model the way `ToolExecutionResult.ToModelContent` writes it, which escapes only what JSON requires. Umlauts and other characters outside ASCII stay as they are rather than costing six characters each.
 
+## Running A Tool
+
+`ToolExecutor` runs every call of a tool. If a tool throws `ToolExecutionBlockedException`, the executor returns the exception message as plain text to the model and records the trace as `BLOCKED`. Other exceptions are logged with details and returned to the model as plain text in the form `Tool execution failed: ...`, with the trace recorded as `ERROR`. A web page which answers with an HTTP error, cannot be reached, takes too long, or returns a document without readable text is the doing of its server, not of AI Studio: the executor logs it as a warning without a stack trace, as do the web search for the pages of its results and the import of web content. `WebPageRetrievalService` tells these cases apart by `WebPageHttpErrorException`, `WebPageUnreachableException`, `WebPageTimeoutException`, and `WebDocumentUnreadableException`.
+
+Right before a tool runs, `ToolExecutor` asks `IToolImplementation.IsAvailable` once more. The tools of a request are chosen before its first round, and a tool may go away in the middle of it, e.g., when its plugin is removed; the call is then `BLOCKED`, and the tool does not run.
+
+### Time Limits
+
+`IToolImplementation.ExecutionTimeout` is a budget for the whole call, meant for a tool which cannot bound its own requests, such as one a plugin defines. Once it passes, the executor cancels the token of the tool and stops waiting for it, even when the tool ignores the token, and returns an `ERROR` which names the limit, so the chat goes on without the tool. The task of such a tool may still run on in the background; the executor cannot stop it. A stopped answer stays a cancellation, as for every tool. The budget covers `ExecuteAsync` only: waiting for the user to confirm the call, see "Confirming Tool Calls", and reading the settings of the tool come before it, and filtering a `BY_HOST` result comes after it.
+
+A budget for the whole call is wrong for a tool which streams data of a size nobody knows beforehand, such as a document from the web: a slow but steady download would end at the limit, although its data keeps arriving. Such a tool bounds its requests itself, with a timeout for the connection and the headers, and reads the body with an idle timeout, which ends the download only when no data arrived for a while, see `HttpContentReader.CopyToFileWithLimitAsync` and `WebDocumentOptions.WaitWhileDataArrives` in "Reading Documents". It sets no `ExecutionTimeout`. `ToolSystemInvarianceTests` writes the limit of every tool of the app into its snapshot, so that a limit set by mistake shows up in the review. Without a limit, a tool runs as long as it takes, which is right for the tools of the app: they bound their own requests and honor the token.
+
 ## Tools Which Offer Themselves
 
 Most tools are selected: by the user, by the defaults of a component, by a chat template, or by the rules of an assistant. A tool whose use follows from the chat instead sets `Activation = ToolActivation.CONTEXT`. Nobody can select such a tool, so it appears in no selection. `ToolRegistry.GetCatalogAsync` leaves it out of every list built for a component, and `ToolRegistry.NormalizeSelection` drops it from a selection which names it anyway, such as the one of a chat template. The tool list of the app settings still shows it, so that the user or an organization can switch it off or raise the confidence it requires. `semantic_search` is the only such tool so far.
@@ -108,7 +118,7 @@ A page with a budget of characters ends right before the first result which no l
 
 Some tools only make sense together. Searching mails without being able to read the ones found gets in the way, and reading them with less trust than the search asks for would protect nothing. Such tools form a collection: people select it as one entry, it needs one minimum provider confidence, and the user or an organization switches it off as one. The model still sees each of its tools on its own and calls each by its name.
 
-A collection is an `IToolCollection` class next to its tools, registered in `Program.cs`. It states its `ToolCollectionDefinition`: its ID, the IDs of its tools in the order they are listed, its minimum provider confidence, and a description for a model which picks the tools of an assistant. Its name, description, and icon come from its own members, so they can be translated. Whether it exists right now follows from its tools: it disappears with the last of them, e.g., while their preview is switched off. `ToolRegistry` registers collections after the tools and leaves out what it cannot accept: a collection taking the ID of a tool, a tool which is not registered or which offers itself from the context of a chat, and a tool another collection claimed first.
+A collection is an `IToolCollection` class next to its tools, registered in `Program.cs`. It states its `ToolCollectionDefinition`: its ID, the IDs of its tools in the order they are listed, its minimum provider confidence, and a description for a model which picks the tools of an assistant. Its name, description, and icon come from its own members, so they can be translated. Whether it exists right now follows from its tools: it disappears with the last of them, e.g., while their preview is switched off. `ToolRegistry` registers collections after the tools and leaves out what it cannot accept: a collection taking the ID of a tool, a tool which is not registered, comes from another tool source, or offers itself from the context of a chat, and a tool another collection claimed first.
 
 Every tool belongs to exactly one collection. A tool which belongs to no declared collection forms one of its own under its own ID. That is why the settings which used to name tools need no migration: `DisabledToolIds`, `MinimumProviderConfidenceByToolId`, the defaults of the components, chat templates, document analysis policies, and assistant plugins all name collections now, and the ID of such a tool is the ID of its collection. The ID of a tool in a declared collection stands for its whole collection wherever it appears. A selection stored before the tool joined the collection selects the collection, and an organization which names one tool of a collection switches the whole collection off or raises its confidence. Of several levels set for a collection and its tools, the highest applies, and the minimum a tool declares itself does not count once it belongs to a collection.
 
@@ -118,7 +128,31 @@ Three methods of the registry translate between both views:
 - `ToolRegistry.ExpandSelection` turns a selection into the tools which run. Preparing a request, counting its tokens, the security card of an assistant plugin, and its audit use it, because they are about what the model reads.
 - `ToolRegistry.GetCollectionId` names the collection of a tool.
 
-The settings of a tool stay with the tool, also inside a collection. An organization addresses them by `"<toolId>.<fieldName>"`, and the settings dialog of a collection shows one section per tool. The declared collections so far are `mailboxes`, with `search_mails`, `read_mail`, and `count_mails`, and `mathematics`, with `calculate` and `compute_symbolically`.
+A collection may bring instructions for the system prompt in `ToolCollectionDefinition.SystemPromptInstructions`, for what concerns all of its tools alike, such as the service they reach or the order in which to call them. The registry hands them to each of its tools as `ToolDefinition.CollectionPrompt`, because the system prompt is written from the definitions a request offers, and the token count from the registered ones. Whatever a tool source wrote there itself is dropped. `ToolSelectionRules.BuildToolPolicyPrompt` writes the instructions once, under ``## Tool collection `<id>` ``, where the first of its tools would stand, and the sections of its tools follow in the order of the collection. Even a tool without instructions of its own then counts as a source of that part of the prompt. The heading names the ID and not the translated name, so that the model reads the same text in every language, and the prompt cache of a provider keeps working. A collection without instructions leaves the prompt exactly as it was; the collections of the app have none so far.
+
+The settings of a tool stay with the tool, also inside a collection, unless the tool shares them through a settings owner, see "Settings Owners" below. The settings dialog of a collection shows one section per owner, which for the tools of the app is one per tool. The declared collections so far are `mailboxes`, with `search_mails`, `read_mail`, and `count_mails`, and `mathematics`, with `calculate` and `compute_symbolically`.
+
+## Settings Owners
+
+The settings of a tool belong to its settings owner: the tool itself, unless its definition names another ID in `ToolDefinition.SettingsOwnerId`. Tools which reach the same service, such as the tools of one connection of a plugin, name the same owner and share their settings, so the user enters the address and the password once, and an organization fixes them once. Each tool still reads only the fields it declares when it runs. The settings dialog shows the fields of all tools of an owner in one section, where the first tool which declares a field decides what it is, and reads and saves them together, through the overloads of `ToolSettingsService.GetSettingsAsync` and `SaveSettingsAsync` which take a list of tools; so does the export of tool settings. A secret which several tools declare is then read from the keyring once, and a password manager asks the user once rather than once per tool.
+
+Everything stored about the settings is kept under the owner: the values in `DataTools.Settings`, a secret in the keyring as `tool::<ownerId>::<fieldName>`, and the key `"<ownerId>.<fieldName>"` by which an organization locks a setting or pre-fills it in `DataTools.LockedToolSettings` or `DataTools.DefaultToolSettings`. The export of tool settings and the restore of a backup use the owner as well. A field name may hold dots of its own, such as `hr_db.password`, because the key is never split again. A tool without an owner of its own is its own owner, so its settings stay where they were, under `"<toolId>.<fieldName>"`, and need no migration.
+
+Every way to the settings asks `ToolSettingsService.GetSettingsOwnerId`, never the ID of the tool. A way which used the ID would show one tool of an owner as configured and another as not, or lose a password the user entered.
+
+An owner belongs to the tool source which named it first, and the registry asks the code first. A tool of another source which names the same owner is left out with a warning, because it would read the settings of the tools of that source, their API keys included.
+
+An owner consists of 1 to 64 ASCII letters, digits, underscores, or hyphens, and so does the ID of a tool without an owner of its own, see `ToolSettingsService.IsValidSettingsOwnerId`. The registry leaves out a tool which breaks the rule, with a warning. Since a field name may hold dots, an owner with a dot or a colon could build the key of a field of another owner: the owner `web_search.tavily` with the field `apiKey` would read `"web_search.tavily.apiKey"`, the API key an organization locked for the field `tavily.apiKey` of `web_search`. Without dots and colons, the first separator of a key always ends its owner.
+
+## Tool Sources
+
+The registry takes its tools from tool sources, `IToolSource`. Each one answers with a `ToolSourceContribution`: the implementations, the definitions, and the collections it knows right now. The tools of the app come from `CodeToolSource`, which collects every `IToolImplementation` and every `IToolCollection` registered in `Program.cs`, so a tool of the app needs no source of its own. Tools from elsewhere, such as plugins, arrive through sources of their own.
+
+Every tool passes the same checks, whatever its source. The registry asks the code first, so the tools of the app win every conflict: an implementation key, the ID of a tool or a collection, a function name, and a settings owner another source chose as well. A conflict costs the later tool, with a warning in the log, and a source which throws costs only its own tools. A definition runs only on an implementation of its own source, and a collection gathers only tools of its own source. Otherwise a plugin could give a tool of the app another description, or switch it off together with its own tools.
+
+`ToolRegistry.Rebuild` asks all sources again and replaces what the registry knows, e.g., after a plugin was loaded or removed. The registry keeps it as one `ToolRegistrySnapshot`, which never changes and which a rebuild replaces as a whole. Every public method of the registry reads the snapshot once and passes it to the private methods it calls, so nobody who asks during a rebuild gets an answer made of two states. A new method follows the same rule.
+
+A rebuild cleans nothing up. A selection, the defaults of a component, and the lists of switched-off tools keep the ID of a tool which is gone, so the tool works as before as soon as it comes back.
 
 ## Switched-Off Tools
 
@@ -164,7 +198,13 @@ Use `SensitiveTraceArgumentNames` for model-provided arguments that must not be 
 
 ### Content Fetched From Outside AI Studio
 
-A tool that returns content it fetched from outside AI Studio must filter it for prompt injections before the model sees it, and must declare `IToolImplementation.ReturnsUntrustedExternalContent`.
+Every tool declares in `IToolImplementation.ResultFiltering` who filters what it returns for prompt injections:
+
+- `NONE`, the default, for a tool which returns nothing written by others, such as the mathematics tools.
+- `BY_TOOL` for a tool which fetches content from outside AI Studio and filters it itself, field by field, as every tool of the app does. The executor leaves its result alone: a second pass would cost time and report every finding twice.
+- `BY_HOST` for a tool which cannot filter its result itself, such as one a plugin defines, which does not tell which of its fields came from where. The executor then treats every text as written by others: it cuts the text content and, together, all string values of the JSON content to `ToolResultHostFilter.MAX_CONTENT_CHARACTERS` first, and then filters them and the titles of the sources in one runtime request, reported as one source named after the tool. The message of an error the tool throws is cut to `MAX_ERROR_CHARACTERS` and filtered as well, since it may quote what a service answered; the messages of the executor itself are not. Property names and numbers stay as they are, and so do the passages of a result. Attachments do not stay: the text of an attachment reaches the model beside the result, see `ToolExecutionResult.Attachments`, where no filter would see it, so the executor drops them, deletes their staged files, and logs a warning. A tool which hands over files filters their text itself and declares `BY_TOOL`, as `read_web_page` does.
+
+A tool of the app which fetches content from outside AI Studio filters it itself and declares `BY_TOOL`; the rest of this section explains how.
 
 Filter every field that reaches the model, not only the main content. A page title, a description, an author name from a meta tag, and a publication date are all written by whoever controls the page, and a search engine's result title is written by whoever ranks for the query. Anything the tool puts into `TextContent`, `JsonContent`, or `Sources` counts.
 
@@ -343,7 +383,7 @@ AngouriMath does not stop every computation when asked to: `(10^9)!` and the exp
 
 ### Why There Is No Prompt Injection Filter
 
-The tools open no path for content from outside AI Studio. A result holds the expression of the model as AngouriMath read it, and values computed from it; even a parse error repeats only the input of the model. Neither tool calls `PromptInjectionGuardService` or declares `ReturnsUntrustedExternalContent`. A tool of this collection which reads anything else, such as a file, would need both.
+The tools open no path for content from outside AI Studio. A result holds the expression of the model as AngouriMath read it, and values computed from it; even a parse error repeats only the input of the model. Neither tool calls `PromptInjectionGuardService`, and both keep `ResultFiltering` at `NONE`. A tool of this collection which reads anything else, such as a file, would need to filter it and declare `BY_TOOL`.
 
 ### AngouriMath
 
@@ -361,7 +401,8 @@ AngouriMath is marked as trimmable, so a published build of AI Studio contains o
 - When the tool only makes sense together with others, put them into a tool collection, and set the minimum provider confidence there.
 - Mark a setting the tool cannot work without as `Required`, rather than saying so in its description.
 - Validate settings and model arguments, and refuse a wrong argument with a message the model can correct itself from.
-- Filter content fetched from outside AI Studio for prompt injections, and declare `ReturnsUntrustedExternalContent`.
+- Filter content fetched from outside AI Studio for prompt injections, and declare `ResultFiltering = BY_TOOL`.
+- When the tool talks to a service which may not answer and does not bound its requests itself, set `ExecutionTimeout`. A tool which streams data bounds the pauses between its data instead, see "Time Limits".
 - Protect secrets and sensitive trace arguments.
 - Add provider-confidence checks when tool output may contain sensitive data, and raise `RequiredProviderConfidence`, `RequiredDataSecurity`, and `RequiredOutboundDataRestriction` for what actually reached the model.
 - Declare where the tool sends data in `OutboundData`. Set `EnforcesOutboundDataRestriction` only when the tool refuses what goes too far itself, on every call.

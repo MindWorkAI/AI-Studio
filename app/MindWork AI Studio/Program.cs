@@ -228,7 +228,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, CalculateTool>();
         builder.Services.AddSingleton<IToolImplementation, ComputeSymbolicallyTool>();
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
-        builder.Services.AddSingleton<IToolDefinitionSource, CodeToolDefinitionSource>();
+        builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();
         builder.Services.AddSingleton<ContextWindowRoom>();

@@ -178,7 +178,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
 
     public string Icon => AppIcons.WEB;
 
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // The model writes the queries, and the search engine is somebody else's:
     public ToolOutboundData OutboundData => ToolOutboundData.THIRD_PARTY_QUERIES;

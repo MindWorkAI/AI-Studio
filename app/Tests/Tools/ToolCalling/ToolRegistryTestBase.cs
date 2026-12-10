@@ -4,10 +4,12 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
@@ -62,9 +64,18 @@ public abstract class ToolRegistryTestBase
 
     protected ToolRegistry CreateRegistry(params TestTool[] tools) => this.CreateRegistry([], tools);
 
-    protected ToolRegistry CreateRegistry(IReadOnlyList<IToolCollection> collections, params TestTool[] tools) => new(tools, [new CodeToolDefinitionSource(tools)], collections, this.SettingsManager, this.CreateToolSettingsService(), NullLogger<ToolRegistry>.Instance);
+    protected ToolRegistry CreateRegistry(IReadOnlyList<IToolCollection> collections, params TestTool[] tools) => this.CreateRegistry([new CodeToolSource(tools, collections)]);
+
+    protected ToolRegistry CreateRegistry(IEnumerable<IToolSource> sources) => new(sources, this.SettingsManager, this.CreateToolSettingsService(), NullLogger<ToolRegistry>.Instance);
 
     protected ToolSettingsService CreateToolSettingsService() => new(this.SettingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance);
+
+    /// <summary>
+    /// A tool executor around the settings of this test.
+    /// </summary>
+    /// <param name="runtime">What filters a result for prompt injections; when left out, a runtime which cannot be reached.</param>
+    /// <param name="logger">What the executor writes to; when left out, nowhere.</param>
+    protected ToolExecutor CreateToolExecutor(RustService? runtime = null, ILogger<ToolExecutor>? logger = null) => new(this.CreateToolSettingsService(), new PromptInjectionGuardService(runtime ?? this.rustService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), logger ?? NullLogger<ToolExecutor>.Instance);
 
     protected ToolResolutionContext ContextFor(AIStudio.Settings.Provider provider) => new()
     {
@@ -122,6 +133,21 @@ public abstract class ToolRegistryTestBase
         public bool EnforcesOutboundDataRestriction { get; init; }
 
         /// <summary>
+        /// Who filters what the tool returns; when left out, nobody, as for every tool which says nothing.
+        /// </summary>
+        public ToolResultFiltering ResultFiltering { get; init; } = ToolResultFiltering.NONE;
+
+        /// <summary>
+        /// How long a call may take; when left out, as long as it takes.
+        /// </summary>
+        public TimeSpan? ExecutionTimeout { get; init; }
+
+        /// <summary>
+        /// What a call does instead of what the constructor says, for a call which has to take its time; when left out, nothing.
+        /// </summary>
+        public Func<CancellationToken, Task<ToolExecutionResult>>? ExecuteSlowly { get; init; }
+
+        /// <summary>
         /// How firmly the tool insists on confirmation; when left out, as the mode says, as for most tools.
         /// </summary>
         public ToolApprovalRequirement ApprovalRequirement { get; init; } = ToolApprovalRequirement.BY_MODE;
@@ -168,7 +194,13 @@ public abstract class ToolRegistryTestBase
         /// </summary>
         public IReadOnlySet<string> SensitiveTraceArgumentNames { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
-        public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default) => Task.FromResult(execute is null ? new ToolExecutionResult() : execute(context));
+        public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
+        {
+            if (this.ExecuteSlowly is not null)
+                return this.ExecuteSlowly(token);
+
+            return Task.FromResult(execute is null ? new ToolExecutionResult() : execute(context));
+        }
     }
 
     /// <summary>
@@ -179,11 +211,17 @@ public abstract class ToolRegistryTestBase
     /// <param name="toolIds">The IDs of its tools.</param>
     protected sealed class TestCollection(string id, ConfidenceLevel minimumConfidence, params string[] toolIds) : IToolCollection
     {
+        /// <summary>
+        /// What the collection adds to the system prompt; when left out, nothing.
+        /// </summary>
+        public string SystemPromptInstructions { get; init; } = string.Empty;
+
         public ToolCollectionDefinition GetDefinition() => new()
         {
             Id = id,
             ToolIds = toolIds,
             MinimumProviderConfidence = minimumConfidence,
+            SystemPromptInstructions = this.SystemPromptInstructions,
         };
 
         public string Icon => string.Empty;

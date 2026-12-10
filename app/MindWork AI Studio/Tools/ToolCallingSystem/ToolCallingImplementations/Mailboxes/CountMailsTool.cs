@@ -116,7 +116,7 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
     public bool IsAvailable => retrievalService.AreMailboxesEnabled;
 
     // The names of senders and folders were written by others:
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // Counting needs no query, so nothing leaves AI Studio but the result for the model:
     public ToolOutboundData OutboundData => ToolOutboundData.NONE;

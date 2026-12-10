@@ -366,15 +366,15 @@ public sealed class ToolCallingLoopTests
     /// </summary>
     /// <remarks>
     /// Without an assistant message, every UI call of the context returns right away, which is
-    /// what keeps the service provider out of these tests. The tool executor gets no settings
-    /// service for the same reason: with no runnable tools, every call ends as blocked long
-    /// before any setting is read.
+    /// what keeps the service provider out of these tests. The tool executor gets neither a
+    /// settings service nor a prompt injection filter for the same reason: with no runnable
+    /// tools, every call ends as blocked long before any setting is read or any result filtered.
     /// </remarks>
     private static ToolCallingLoopContext CreateContext() => new()
     {
         ChatThread = new(),
         RunnableTools = [],
-        ToolExecutor = new(null!, NullLogger<ToolExecutor>.Instance),
+        ToolExecutor = new(null!, null!, NullLogger<ToolExecutor>.Instance),
         Provider = new NoProvider(),
         CurrentAssistantContent = null,
         ProviderInstanceName = "Test provider",
