@@ -52,17 +52,8 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         {
             var tools = toolsOfOwner.Select(tool => new SectionTool(tool.Definition, tool.Implementation)).ToList();
 
-            //
-            // Each tool reads only the fields it declares itself, all of them under the same owner,
-            // so the first tool which reads a field reads what the others would read as well:
-            //
-            var values = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var tool in tools)
-            {
-                foreach (var (fieldName, value) in await this.ToolSettingsService.GetSettingsAsync(tool.Definition))
-                    values.TryAdd(fieldName, value);
-            }
-
+            // Once for all tools of the owner, so a password manager asks once for a secret they share:
+            var values = await this.ToolSettingsService.GetSettingsAsync(tools.Select(tool => tool.Definition).ToList());
             loadedSections.Add(new(tools, values, new Dictionary<string, string>(values, StringComparer.Ordinal), BuildFieldGroups(tools)));
         }
 

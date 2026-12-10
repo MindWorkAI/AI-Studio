@@ -60,10 +60,33 @@ public sealed class ToolSettingsOwnerTests : ToolRegistryTestBase
     }
 
     [Test]
-    public async Task ToolsOfTwoOwnersCannotBeSavedTogether()
+    public async Task ToolsOfTwoOwnersCannotBeReadOrSavedTogether()
     {
         var service = this.CreateToolSettingsService();
-        await Assert.ThrowsAsync<ArgumentException>(() => service.SaveSettingsAsync([SearchDefinition(), Definition(requiresSetting: true)], new Dictionary<string, string>()));
+        using (Assert.EnterMultipleScope())
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => service.GetSettingsAsync([SearchDefinition(), Definition(requiresSetting: true)]));
+            await Assert.ThrowsAsync<ArgumentException>(() => service.SaveSettingsAsync([SearchDefinition(), Definition(requiresSetting: true)], new Dictionary<string, string>()));
+        }
+    }
+
+    [Test]
+    public async Task ReadingTheToolsOfOneOwnerTogetherAsksTheKeyringOnce()
+    {
+        using var runtime = new FakeRuntime("unused");
+        using var rustService = new RustService(runtime);
+        rustService.SetLogger(NullLogger<RustService>.Instance);
+        var service = new ToolSettingsService(this.SettingsManager, rustService, NullLogger<ToolSettingsService>.Instance);
+        this.SettingsManager.ConfigurationData.Tools.Settings[OWNER_ID] = new() { [ADDRESS] = "https://hr.example.org", [USER] = "svc-reader" };
+        var exportDefinition = Definition("acme_hr_export") with { SettingsOwnerId = OWNER_ID, SettingsSchema = ToolSettingsSchemaBuilder.Create().RequiredSecret(PASSWORD).Build() };
+
+        var values = await service.GetSettingsAsync([SearchDefinition(), ReadDefinition(), exportDefinition]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(runtime.RequestedSecrets, Is.EqualTo(new[] { $"tool::{OWNER_ID}::{PASSWORD}" }), "A password manager asks once for the password both tools declare, not once per tool.");
+            Assert.That(values, Is.EquivalentTo(new Dictionary<string, string> { [ADDRESS] = "https://hr.example.org", [USER] = "svc-reader" }), "A field only a later tool declares is read as well.");
+        }
     }
 
     [Test]

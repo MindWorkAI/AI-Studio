@@ -93,22 +93,26 @@ public partial class ToolSettingsExportDialog : SettingsDialogBase
 
             // Retain only field names, never the values themselves, so no plaintext secret lives
             // in this component. ExportAsync reads effective settings again when the
-            // administrator exports.
-            foreach (var tool in this.item.Tools)
+            // administrator exports. Once per owner, so a password manager asks once for a secret
+            // its tools share.
+            foreach (var toolsOfOwner in this.item.Tools.GroupBy(tool => ToolSettingsService.GetSettingsOwnerId(tool.Definition), StringComparer.Ordinal))
             {
-                var ownerId = ToolSettingsService.GetSettingsOwnerId(tool.Definition);
-                var values = await this.ToolSettingsService.GetSettingsAsync(tool.Definition);
-                var properties = tool.Definition.SettingsSchema.Properties;
-                this.configuredSecretFields.UnionWith(properties
-                    .Where(property => property.Value.Secret && values.TryGetValue(property.Key, out var value) && !string.IsNullOrWhiteSpace(value))
-                    .Select(property => new ToolField(ownerId, property.Key)));
+                var ownerId = toolsOfOwner.Key;
+                var values = await this.ToolSettingsService.GetSettingsAsync(toolsOfOwner.Select(tool => tool.Definition).ToList());
+                foreach (var tool in toolsOfOwner)
+                {
+                    var properties = tool.Definition.SettingsSchema.Properties;
+                    this.configuredSecretFields.UnionWith(properties
+                        .Where(property => property.Value.Secret && values.TryGetValue(property.Key, out var value) && !string.IsNullOrWhiteSpace(value))
+                        .Select(property => new ToolField(ownerId, property.Key)));
 
-                // A field the export writes as an empty value: it has to be present, because a
-                // missing one is skipped rather than exported, and it has to be a non-secret,
-                // because an empty secret is skipped as well.
-                this.emptyFields.UnionWith(properties
-                    .Where(property => !property.Value.Secret && values.TryGetValue(property.Key, out var value) && string.IsNullOrWhiteSpace(value))
-                    .Select(property => new ToolField(ownerId, property.Key)));
+                    // A field the export writes as an empty value: it has to be present, because a
+                    // missing one is skipped rather than exported, and it has to be a non-secret,
+                    // because an empty secret is skipped as well.
+                    this.emptyFields.UnionWith(properties
+                        .Where(property => !property.Value.Secret && values.TryGetValue(property.Key, out var value) && string.IsNullOrWhiteSpace(value))
+                        .Select(property => new ToolField(ownerId, property.Key)));
+                }
             }
         }
         catch (Exception e)

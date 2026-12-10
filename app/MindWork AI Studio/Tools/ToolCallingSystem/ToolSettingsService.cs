@@ -45,11 +45,41 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     private static string ManagedSettingKey(string ownerId, string fieldName) => $"{ownerId}.{fieldName}";
 
     /// <summary>
+    /// The settings owner of tools whose settings are read or saved together.
+    /// </summary>
+    /// <remarks>
+    /// Throws an ArgumentException when the tools name different settings owners.
+    /// </remarks>
+    /// <param name="definitions">The tools, at least one.</param>
+    /// <returns>The settings owner all of them share.</returns>
+    private static string GetSharedSettingsOwnerId(IReadOnlyList<ToolDefinition> definitions)
+    {
+        var ownerId = GetSettingsOwnerId(definitions[0]);
+        if (definitions.Any(definition => GetSettingsOwnerId(definition) != ownerId))
+            throw new ArgumentException("All tools whose settings are read or saved together must share one settings owner.", nameof(definitions));
+
+        return ownerId;
+    }
+
+    /// <summary>
     /// Reads the effective settings of one tool.
     /// </summary>
     /// <remarks>
     /// The settings are read under the settings owner of the tool, see GetSettingsOwnerId, but only
-    /// the fields the tool declares itself: another tool of the same owner may know more.<br/><br/>
+    /// the fields the tool declares itself: another tool of the same owner may know more. See the
+    /// overload for several tools.
+    /// </remarks>
+    /// <param name="definition">The tool.</param>
+    /// <returns>The values of its fields, by field name; a field without a value is left out.</returns>
+    public Task<Dictionary<string, string>> GetSettingsAsync(ToolDefinition definition) => this.GetSettingsAsync([definition]);
+
+    /// <summary>
+    /// Reads the effective settings of tools which share one settings owner, once for all of them.
+    /// </summary>
+    /// <remarks>
+    /// Every field any of the tools declares is read once, the field of the first tool declaring it
+    /// deciding whether it is a secret, as in SaveSettingsAsync. So a secret which several tools
+    /// declare is read from the keyring once, and a password manager asks the user once.<br/><br/>
     /// Three sources, in this order: a value an organization locked wins over everything, then
     /// the value the user saved, then a default an organization pre-filled.<br/><br/>
     /// A secret knows only two of them. It comes from the operating system's keyring, where what
@@ -59,18 +89,27 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     /// organization's key into their keyring, where removing the configuration plugin could no
     /// longer take it back.
     /// </remarks>
-    public async Task<Dictionary<string, string>> GetSettingsAsync(ToolDefinition definition)
+    /// <param name="definitions">The tools, all with the same settings owner, see GetSettingsOwnerId.</param>
+    /// <returns>The values of their fields, by field name; a field without a value is left out.</returns>
+    public async Task<Dictionary<string, string>> GetSettingsAsync(IReadOnlyList<ToolDefinition> definitions)
     {
-        var ownerId = GetSettingsOwnerId(definition);
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (definitions.Count is 0)
+            return values;
+
+        var ownerId = GetSharedSettingsOwnerId(definitions);
         var storedValues = settingsManager.ConfigurationData.Tools.Settings.GetValueOrDefault(ownerId);
         var lockedSettings = settingsManager.ConfigurationData.Tools.LockedToolSettings;
         var defaultSettings = settingsManager.ConfigurationData.Tools.DefaultToolSettings;
 
-        foreach (var property in definition.SettingsSchema.Properties)
+        var readFieldNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var property in definitions.SelectMany(definition => definition.SettingsSchema.Properties))
         {
             var fieldName = property.Key;
             var fieldDefinition = property.Value;
+            if (!readFieldNames.Add(fieldName))
+                continue;
+
             var managedKey = ManagedSettingKey(ownerId, fieldName);
             if (fieldDefinition.Secret)
             {
@@ -173,10 +212,7 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
         if (definitions.Count is 0)
             return ToolSettingsSaveResult.NONE;
 
-        var ownerId = GetSettingsOwnerId(definitions[0]);
-        if (definitions.Any(definition => GetSettingsOwnerId(definition) != ownerId))
-            throw new ArgumentException("All tools whose settings are saved together must share one settings owner.", nameof(definitions));
-
+        var ownerId = GetSharedSettingsOwnerId(definitions);
         if (!settingsManager.ConfigurationData.Tools.Settings.TryGetValue(ownerId, out var storedValues))
         {
             storedValues = new Dictionary<string, string>(StringComparer.Ordinal);
