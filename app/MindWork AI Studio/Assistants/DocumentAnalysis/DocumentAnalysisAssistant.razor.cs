@@ -1021,7 +1021,7 @@ public partial class DocumentAnalysisAssistant : AssistantBaseCore<NoSettingsPan
             sb.AppendLineLF($"""
                            
                            ## DOCUMENT {numDocuments}:
-                           File path: {document.FilePath}
+                           {document.DescribeForAI()}
                            Content:
                            ```
                            {fileContent}

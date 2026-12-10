@@ -618,7 +618,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             sb.AppendLineLF($"""
                            
                            ## DOCUMENT {numDocuments}:
-                           File path: {document.FilePath}
+                           {document.DescribeForAI()}
                            Content:
                            ```
                            {fileContent}
