@@ -5,6 +5,7 @@ using AIStudio.Provider.Anthropic;
 using AIStudio.Provider.DeepSeek;
 using AIStudio.Provider.Google;
 using AIStudio.Provider.Groq;
+using AIStudio.Provider.Helmholtz;
 using AIStudio.Provider.Hetzner;
 using AIStudio.Provider.HuggingFace;
 using AIStudio.Provider.LiteLLM;
@@ -100,6 +101,7 @@ namespace AIStudio.Provider;
 [JsonSerializable(typeof(AnthropicModelsResponse))]
 [JsonSerializable(typeof(XModelsResponse))]
 [JsonSerializable(typeof(DeepSeekModelsResponse))]
+[JsonSerializable(typeof(HelmholtzModelsResponse))]
 
 // The lines of streamed answers, with the annotations:
 [JsonSerializable(typeof(ChatCompletionDeltaStreamLine))]

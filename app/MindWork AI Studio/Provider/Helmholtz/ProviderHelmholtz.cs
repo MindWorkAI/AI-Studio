@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Models.Live;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Settings;
 
@@ -144,8 +145,14 @@ public sealed class ProviderHelmholtz() : BaseProvider(LLMProviders.HELMHOLTZ, n
 
             try
             {
-                var modelResponse = JsonSerializer.Deserialize<ModelsResponse>(body, JSON_SERIALIZER_OPTIONS);
-                return SuccessfulModelLoadResult(modelResponse.Data);
+                var modelResponse = JsonSerializer.Deserialize<HelmholtzModelsResponse>(body, JSON_SERIALIZER_OPTIONS);
+
+                //
+                // The windows of the whole list, before the callers sort out the kind they asked
+                // for: what is reported replaces everything this instance said before.
+                //
+                ListedModels.Shared.Report(this.ConfiguredProviderId, modelResponse.Data.Select(model => ModelListing.For(model.Id, model.ContextWindowTokens)));
+                return SuccessfulModelLoadResult(modelResponse.Data.Select(model => new Model(model.Id, null)));
             }
             catch (JsonException e)
             {

@@ -5,6 +5,7 @@ using AIStudio.Provider.Anthropic;
 using AIStudio.Provider.DeepSeek;
 using AIStudio.Provider.Google;
 using AIStudio.Provider.Groq;
+using AIStudio.Provider.Helmholtz;
 using AIStudio.Provider.Hetzner;
 using AIStudio.Provider.HuggingFace;
 using AIStudio.Provider.LiteLLM;
@@ -76,6 +77,7 @@ public static partial class JsonTestRoots
         yield return CaseWithNamespace(typeof(AnthropicModelsResponse), options);
         yield return CaseWithNamespace(typeof(XModelsResponse), options);
         yield return CaseWithNamespace(typeof(DeepSeekModelsResponse), options);
+        yield return CaseWithNamespace(typeof(HelmholtzModelsResponse), options);
 
         // The lines of streamed answers:
         yield return CaseWithNamespace(typeof(ChatCompletionDeltaStreamLine), options);

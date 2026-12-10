@@ -4,6 +4,7 @@ using AIStudio.Provider;
 using AIStudio.Provider.Anthropic;
 using AIStudio.Provider.DeepSeek;
 using AIStudio.Provider.Groq;
+using AIStudio.Provider.Helmholtz;
 using AIStudio.Provider.LiteLLM;
 using AIStudio.Provider.OpenRouter;
 using AIStudio.Provider.Requesty;
@@ -217,6 +218,26 @@ public sealed class ModelListMetadataTests
             Assert.That(response.Data[0].Name, Is.EqualTo("DeepSeek V4 Pro"));
             Assert.That(response.Data[1].ContextWindowTokens, Is.Null);
             Assert.That(response.Data[1].Name, Is.Null);
+        }
+    }
+
+    [Test]
+    public void BlabladorStatesTheWindowItWasStartedWith()
+    {
+        var response = JsonSerializer.Deserialize<HelmholtzModelsResponse>("""
+                                                                          {
+                                                                              "object": "list",
+                                                                              "data": [
+                                                                                  { "id": "alias-large", "object": "model", "created": 1765000000, "owned_by": "vllm", "max_model_len": 131072, "permission": [] },
+                                                                                  { "id": "alias-embeddings", "object": "model", "created": 1765000000, "owned_by": "vllm" }
+                                                                              ]
+                                                                          }
+                                                                          """, ProviderJsonOptions.OPTIONS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.Data[0].ContextWindowTokens, Is.EqualTo(131_072));
+            Assert.That(response.Data[1].ContextWindowTokens, Is.Null);
         }
     }
 
