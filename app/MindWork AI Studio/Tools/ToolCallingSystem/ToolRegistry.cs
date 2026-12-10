@@ -629,6 +629,20 @@ public sealed class ToolRegistry
     /// </remarks>
     public IReadOnlyDictionary<string, ToolApprovalNeed> GetDecidedApprovalNeeds() => this.GetDecidedApprovalNeeds(this.snapshot);
 
+    /// <summary>
+    /// What the settings say about confirming tool calls, for one request, from one state of the registry.
+    /// </summary>
+    /// <remarks>
+    /// The policy finds the collections of the tools in the snapshot it was read from, not in the registry: it travels
+    /// with a request through all of its rounds, and a rebuild meanwhile must neither move a tool into another
+    /// collection nor make an allowance for the chat hold for a collection the request never offered. See
+    /// ToolApprovalPolicy.From.
+    /// </remarks>
+    /// <returns>The policy for one request.</returns>
+    public ToolApprovalPolicy GetApprovalPolicy() => this.GetApprovalPolicy(this.snapshot);
+
+    private ToolApprovalPolicy GetApprovalPolicy(ToolRegistrySnapshot snapshot) => ToolApprovalPolicy.Create(this.settingsManager, snapshot.GetCollectionId, this.GetDecidedApprovalNeeds(snapshot));
+
     private IReadOnlyDictionary<string, ToolApprovalNeed> GetDecidedApprovalNeeds(ToolRegistrySnapshot snapshot)
     {
         var needs = new Dictionary<string, ToolApprovalNeed>(StringComparer.Ordinal);
@@ -908,7 +922,7 @@ public sealed class ToolRegistry
             tools.Add(new(definition, implementation, await this.toolSettingsService.GetConfigurationStateAsync(definition, implementation)));
         }
 
-        var approvalPolicy = ToolApprovalPolicy.From(this.settingsManager, this);
+        var approvalPolicy = this.GetApprovalPolicy(snapshot);
         return toolsByCollectionId
             .Select(entry => this.CreateCatalogItem(snapshot, entry.Key, entry.Value, approvalPolicy))
             .OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase)

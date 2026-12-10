@@ -1,4 +1,5 @@
 using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
@@ -268,6 +269,29 @@ public sealed class ToolRegistryRebuildTests : ToolRegistryTestBase
 
         await rebuilds;
         Assert.That(answers, Is.SubsetOf(new[] { PLUGIN_TOOL_ID, $"{OTHER_PLUGIN_TOOL_ID}, {PLUGIN_TOOL_ID}" }));
+    }
+
+    [Test]
+    public void AnApprovalPolicyKeepsTheStateItWasReadFrom()
+    {
+        //
+        // A request keeps its policy through all of its rounds. Removed in the meantime, the plugin
+        // must neither move its tools out of their collection nor take what the user decided for it:
+        //
+        var pluginSource = new ChangeableToolSource { Contribution = new([new TestTool(Definition(PLUGIN_TOOL_ID)), new TestTool(Definition(OTHER_PLUGIN_TOOL_ID))], [Definition(PLUGIN_TOOL_ID), Definition(OTHER_PLUGIN_TOOL_ID)], [new TestCollection(PLUGIN_COLLECTION_ID, ConfidenceLevel.NONE, PLUGIN_TOOL_ID, OTHER_PLUGIN_TOOL_ID)]) };
+        var registry = this.CreateRegistry([new CodeToolSource([new TestTool(Definition())], []), pluginSource]);
+        registry.SetApprovalNeed(PLUGIN_TOOL_ID, ToolApprovalNeed.NOT_REQUIRED);
+        var policy = ToolApprovalPolicy.From(this.SettingsManager, registry);
+
+        pluginSource.Contribution = ToolSourceContribution.NONE;
+        registry.Rebuild();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.GetCollectionId(OTHER_PLUGIN_TOOL_ID), Is.EqualTo(OTHER_PLUGIN_TOOL_ID), "The registry itself forgot the collection.");
+            Assert.That(policy.GetCollectionId(OTHER_PLUGIN_TOOL_ID), Is.EqualTo(PLUGIN_COLLECTION_ID));
+            Assert.That(policy.NeedByCollectionId.GetValueOrDefault(PLUGIN_COLLECTION_ID), Is.EqualTo(ToolApprovalNeed.NOT_REQUIRED));
+        }
     }
 
     private static ToolSourceContribution Contribution(TestTool tool) => new([tool], [tool.GetDefinition()], []);
