@@ -20,7 +20,7 @@ public abstract record ManagedAttachment(string FileName, string FilePath, long 
     : FileAttachment(FileAttachmentType.DOCUMENT, FileName, FilePath, FileSizeBytes)
 {
     /// <summary>The folder within a chat directory which holds the attachments AI Studio made for the chat.</summary>
-    private const string ATTACHMENTS_FOLDER = "attachments";
+    internal const string ATTACHMENTS_FOLDER = "attachments";
 
     /// <summary>
     /// Whether the file still waits in the temporary folder of AI Studio for its chat to be stored.

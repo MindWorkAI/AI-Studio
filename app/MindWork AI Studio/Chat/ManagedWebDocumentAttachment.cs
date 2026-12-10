@@ -18,7 +18,7 @@ public sealed record ManagedWebDocumentAttachment(string FileName, string FilePa
     : ManagedAttachment(FileName, FilePath, FileSizeBytes)
 {
     /// <summary>The folder within the attachments folder which holds the documents the AI loaded from the web.</summary>
-    private const string WEB_DOCUMENTS_FOLDER = "web-documents";
+    internal const string WEB_DOCUMENTS_FOLDER = "web-documents";
 
     /// <inheritdoc />
     protected override string KindFolder => WEB_DOCUMENTS_FOLDER;

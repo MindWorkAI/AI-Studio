@@ -14,7 +14,7 @@ public sealed record ManagedTranscriptAttachment(string FileName, string FilePat
     : ManagedAttachment(FileName, FilePath, FileSizeBytes)
 {
     /// <summary>The folder within the attachments folder which holds the transcripts.</summary>
-    private const string TRANSCRIPTS_FOLDER = "transcripts";
+    internal const string TRANSCRIPTS_FOLDER = "transcripts";
 
     /// <inheritdoc />
     protected override string KindFolder => TRANSCRIPTS_FOLDER;
