@@ -231,6 +231,12 @@ public sealed class WebContentImportService(
             logger.LogWarning("Could not load the web content from '{ProvidedUrl}', because the server answered with HTTP {HttpStatusCode}.", request.Url, (int)exception.StatusCode);
             return new(request.Url, markdown, WebContentImportIssue.LOAD_FAILED, exception.Message);
         }
+        catch (WebPageUnreachableException exception)
+        {
+            // So is a server which cannot be reached or closes the connection:
+            logger.LogWarning("Could not load the web content from '{ProvidedUrl}', because the server could not be reached. Reason={Reason}", request.Url, exception.Reason);
+            return new(request.Url, markdown, WebContentImportIssue.LOAD_FAILED, exception.Message);
+        }
         catch (Exception exception)
         {
             logger.LogWarning(exception, "Could not load the web content from '{ProvidedUrl}'.", request.Url);

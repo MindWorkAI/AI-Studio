@@ -309,6 +309,10 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
             // So are a server which takes too long and a document without readable text, such as a scanned PDF:
             else if (exception is WebPageTimeoutException or WebDocumentUnreadableException)
                 logger.LogWarning("Tool execution failed, because a web page or document could not be read in time or at all. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, exception.Message);
+
+            // And a server which cannot be reached or closes the connection, such as a wiki without the VPN:
+            else if (exception is WebPageUnreachableException unreachable)
+                logger.LogWarning("Tool execution failed, because a web page could not be reached. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, unreachable.Reason);
             else
                 logger.LogError(exception, "Tool execution failed. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR);
 

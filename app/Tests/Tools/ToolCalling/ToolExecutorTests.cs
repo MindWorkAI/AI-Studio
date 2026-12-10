@@ -136,6 +136,29 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task AServerOutOfReachIsLoggedAsAWarningWithItsReason()
+    {
+        //
+        // The message of the request says no more than that it failed, so the log names the cause
+        // below it instead of a stack trace:
+        //
+        var exception = new WebPageUnreachableException("Loading the web page failed: An error occurred while sending the request.", new IOException("The response ended prematurely. (ResponseEnded)"));
+        var tool = new TestTool(Definition(), execute: _ => throw exception);
+        var log = new LogRecorder();
+
+        var outcome = await this.Execute(tool, new ChatThread(), logger: log);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.ERROR), "The model still learns that the call failed.");
+            Assert.That(outcome.Content, Does.Contain(exception.Message), "It reads the message it has always read.");
+            Assert.That(log.Entries.Select(entry => entry.Level), Is.EqualTo(new[] { LogLevel.Warning }));
+            Assert.That(log.Entries.Single().Exception, Is.Null, "No stack trace.");
+            Assert.That(log.Entries.Single().Message, Does.Contain("The response ended prematurely. (ResponseEnded)"));
+        }
+    }
+
+    [Test]
     public async Task AFailureOfAIStudioIsStillLoggedAsAnErrorWithItsStackTrace()
     {
         var exception = new InvalidOperationException("The index could not be read.");

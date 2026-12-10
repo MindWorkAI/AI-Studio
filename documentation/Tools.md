@@ -83,7 +83,7 @@ A result in `JsonContent` reaches the model the way `ToolExecutionResult.ToModel
 
 ## Running A Tool
 
-`ToolExecutor` runs every call of a tool. If a tool throws `ToolExecutionBlockedException`, the executor returns the exception message as plain text to the model and records the trace as `BLOCKED`. Other exceptions are logged with details and returned to the model as plain text in the form `Tool execution failed: ...`, with the trace recorded as `ERROR`.
+`ToolExecutor` runs every call of a tool. If a tool throws `ToolExecutionBlockedException`, the executor returns the exception message as plain text to the model and records the trace as `BLOCKED`. Other exceptions are logged with details and returned to the model as plain text in the form `Tool execution failed: ...`, with the trace recorded as `ERROR`. A web page which answers with an HTTP error, cannot be reached, takes too long, or returns a document without readable text is the doing of its server, not of AI Studio: the executor logs it as a warning without a stack trace, as do the web search for the pages of its results and the import of web content. `WebPageRetrievalService` tells these cases apart by `WebPageHttpErrorException`, `WebPageUnreachableException`, `WebPageTimeoutException`, and `WebDocumentUnreadableException`.
 
 Right before a tool runs, `ToolExecutor` asks `IToolImplementation.IsAvailable` once more. The tools of a request are chosen before its first round, and a tool may go away in the middle of it, e.g., when its plugin is removed; the call is then `BLOCKED`, and the tool does not run.
 
