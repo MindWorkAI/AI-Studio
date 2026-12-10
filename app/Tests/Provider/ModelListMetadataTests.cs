@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using AIStudio.Provider;
 using AIStudio.Provider.Groq;
+using AIStudio.Provider.LiteLLM;
 using AIStudio.Provider.OpenRouter;
 using AIStudio.Provider.Requesty;
 
@@ -100,6 +101,26 @@ public sealed class ModelListMetadataTests
                                                                      """, ProviderJsonOptions.OPTIONS);
 
         Assert.That(response.Data[0].ContextWindowTokens, Is.EqualTo(131_072));
+    }
+
+    [Test]
+    public void LiteLLMStatesTheWindowAsTheMaximumInput()
+    {
+        var response = JsonSerializer.Deserialize<LiteLLMModelsResponse>("""
+                                                                        {
+                                                                            "object": "list",
+                                                                            "data": [
+                                                                                { "id": "Qwen/Qwen3.8-27B-FP8", "object": "model", "created": 1677610602, "owned_by": "openai", "mode": "chat", "max_input_tokens": 262144, "max_output_tokens": 262144 },
+                                                                                { "id": "openai/gpt-oss-120b", "object": "model", "created": 1677610602, "owned_by": "openai" }
+                                                                            ]
+                                                                        }
+                                                                        """, ProviderJsonOptions.OPTIONS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.Data[0].ContextWindowTokens, Is.EqualTo(262_144));
+            Assert.That(response.Data[1].ContextWindowTokens, Is.Null, "An older proxy states no window, which has to stay unknown.");
+        }
     }
 
     [Test]

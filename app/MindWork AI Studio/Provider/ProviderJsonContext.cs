@@ -6,6 +6,7 @@ using AIStudio.Provider.Google;
 using AIStudio.Provider.Groq;
 using AIStudio.Provider.Hetzner;
 using AIStudio.Provider.HuggingFace;
+using AIStudio.Provider.LiteLLM;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Provider.OpenRouter;
 using AIStudio.Provider.Requesty;
@@ -93,6 +94,7 @@ namespace AIStudio.Provider;
 [JsonSerializable(typeof(OpenRouterModelsResponse))]
 [JsonSerializable(typeof(GroqModelsResponse))]
 [JsonSerializable(typeof(HetznerModelsResponse))]
+[JsonSerializable(typeof(LiteLLMModelsResponse))]
 
 // The lines of streamed answers, with the annotations:
 [JsonSerializable(typeof(ChatCompletionDeltaStreamLine))]
