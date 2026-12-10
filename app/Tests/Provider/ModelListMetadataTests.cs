@@ -4,6 +4,7 @@ using AIStudio.Provider;
 using AIStudio.Provider.Anthropic;
 using AIStudio.Provider.DeepSeek;
 using AIStudio.Provider.Groq;
+using AIStudio.Provider.GWDG;
 using AIStudio.Provider.Helmholtz;
 using AIStudio.Provider.LiteLLM;
 using AIStudio.Provider.OpenRouter;
@@ -217,6 +218,27 @@ public sealed class ModelListMetadataTests
             Assert.That(response.Data[0].ContextWindowTokens, Is.EqualTo(1_048_576));
             Assert.That(response.Data[0].Name, Is.EqualTo("DeepSeek V4 Pro"));
             Assert.That(response.Data[1].ContextWindowTokens, Is.Null);
+            Assert.That(response.Data[1].Name, Is.Null);
+        }
+    }
+
+    [Test]
+    public void GWDGStatesANameToShowButNoWindow()
+    {
+        var response = JsonSerializer.Deserialize<GWDGModelsResponse>("""
+                                                                     {
+                                                                         "object": "list",
+                                                                         "data": [
+                                                                             { "id": "qwen3.8-27b", "object": "model", "owned_by": "chat-ai", "created": 1787844341, "name": "Qwen 3.8 27B", "status": "ready", "demand": 0, "input": ["text", "image", "video"], "output": ["text", "thought"] },
+                                                                             { "id": "meta-llama-3.1-8b-instruct", "object": "model", "owned_by": "chat-ai", "created": 1772676421, "status": "ready", "demand": 0, "input": ["text"], "output": ["text"] }
+                                                                         ]
+                                                                     }
+                                                                     """, ProviderJsonOptions.OPTIONS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.Data[0].Id, Is.EqualTo("qwen3.8-27b"));
+            Assert.That(response.Data[0].Name, Is.EqualTo("Qwen 3.8 27B"));
             Assert.That(response.Data[1].Name, Is.Null);
         }
     }

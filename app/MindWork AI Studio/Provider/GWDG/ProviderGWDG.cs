@@ -157,10 +157,10 @@ public sealed class ProviderGWDG() : BaseProvider(LLMProviders.GWDG, new Uri("ht
 
     private async Task<ModelLoadResult> LoadModels(SecretStoreType storeType, string? apiKeyProvisional, CancellationToken token)
     {
-        var result = await this.LoadModelsResponse<ModelsResponse>(
+        var result = await this.LoadModelsResponse<GWDGModelsResponse>(
             storeType,
             "models",
-            modelResponse => modelResponse.Data,
+            modelResponse => modelResponse.Data.Select(model => new Model(model.Id, model.Name)),
             apiKeyProvisional, token: token);
 
         if (!result.Success)
