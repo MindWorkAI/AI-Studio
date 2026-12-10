@@ -170,7 +170,7 @@ public sealed class ProviderHelmholtz() : BaseProvider(LLMProviders.HELMHOLTZ, n
         }
         catch (Exception e) when (this.IsTimeoutException(e, token))
         {
-            await this.SendTimeoutError("loading the available models");
+            await this.SendModelLoadTimeoutError();
             LOGGER.LogError(e, "Timed out while loading models from Helmholtz provider '{ProviderInstanceName}'.", this.InstanceName);
             return FailedModelLoadResult(ModelLoadFailureReason.PROVIDER_UNAVAILABLE, e.Message);
         }

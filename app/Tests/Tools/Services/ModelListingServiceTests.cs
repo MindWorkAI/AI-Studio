@@ -1,0 +1,76 @@
+using AIStudio.Models;
+using AIStudio.Models.Live;
+using AIStudio.Settings;
+using AIStudio.Tools;
+using AIStudio.Tools.Services;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AIStudio.Tests.Tools.Services;
+
+/// <summary>
+/// Checks when AI Studio asks a provider for its models in the background.
+/// </summary>
+/// <remarks>
+/// The answer to "is the window known?" comes from the shared ListedModels, so every test uses
+/// provider IDs of its own and forgets what it reported afterwards.
+/// </remarks>
+[TestFixture]
+public sealed class ModelListingServiceTests
+{
+    private const string A_MACHINE = "aaaaaaaa-0000-0000-0000-000000000001";
+    private const string ANOTHER_MACHINE = "aaaaaaaa-0000-0000-0000-000000000002";
+    private const string MODEL = "Qwen/Qwen3.8-27B-FP8";
+
+    private ModelListingService service = null!;
+
+    [SetUp]
+    public void CreateService() => this.service = new(NullLogger<ModelListingService>.Instance, new SettingsManager(NullLogger<SettingsManager>.Instance, null!));
+
+    [TearDown]
+    public void ForgetWhatTheMachinesSaid()
+    {
+        ListedModels.Shared.Report(A_MACHINE, []);
+        ListedModels.Shared.Report(ANOTHER_MACHINE, []);
+        MessageBus.INSTANCE.Unregister(this.service);
+        this.service.Dispose();
+    }
+
+    [Test]
+    public void AModelNothingIsKnownAboutIsAskedFor()
+    {
+        Assert.That(this.service.ShouldAsk(A_MACHINE, MODEL), Is.True);
+    }
+
+    [Test]
+    public void AModelWhoseWindowIsKnownIsNotAskedFor()
+    {
+        ListedModels.Shared.Report(A_MACHINE, [new(MODEL, ContextWindow.Of(262_144))]);
+
+        Assert.That(this.service.ShouldAsk(A_MACHINE, MODEL), Is.False);
+    }
+
+    [Test]
+    public void AMachineIsNotAskedAgainRightAway()
+    {
+        //
+        // A provider which states no windows at all, such as GWDG, would otherwise be asked again
+        // with every selection and every change of the configuration.
+        //
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.service.ShouldAsk(A_MACHINE, MODEL), Is.True);
+            Assert.That(this.service.ShouldAsk(A_MACHINE, MODEL), Is.False);
+            Assert.That(this.service.ShouldAsk(A_MACHINE, "another-model"), Is.False, "The machine was just asked for its whole list.");
+            Assert.That(this.service.ShouldAsk(ANOTHER_MACHINE, MODEL), Is.True, "Another machine was not asked yet.");
+        }
+    }
+
+    [TestCase("", MODEL, TestName = "A provider without an ID")]
+    [TestCase(A_MACHINE, "", TestName = "A provider without a model")]
+    [TestCase(A_MACHINE, "   ", TestName = "A provider with a blank model")]
+    public void NothingToAskAboutIsNotAskedFor(string configuredProviderId, string modelId)
+    {
+        Assert.That(this.service.ShouldAsk(configuredProviderId, modelId), Is.False);
+    }
+}

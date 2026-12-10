@@ -11,10 +11,23 @@ namespace AIStudio.Tools.Services;
 /// list in the current run, i.e., after the first chat round. The service takes the windows kept from
 /// earlier runs into ListedModels once the settings have loaded, and writes them again a little
 /// while after a provider stated something new. A fresh statement always replaces a kept one, see
-/// ListedModels.Restore; the model list loads before every chat round anyway.
+/// ListedModels.Restore; the model list loads before every chat round anyway. Where nothing is known
+/// yet, the service loads model lists in the background, see the other part of this class.
 /// </remarks>
-public sealed class ModelListingService(ILogger<ModelListingService> logger, SettingsManager settingsManager) : BackgroundService
+public sealed partial class ModelListingService : BackgroundService
 {
+    private readonly ILogger<ModelListingService> logger;
+    private readonly SettingsManager settingsManager;
+
+    public ModelListingService(ILogger<ModelListingService> logger, SettingsManager settingsManager)
+    {
+        this.logger = logger;
+        this.settingsManager = settingsManager;
+
+        MessageBus.INSTANCE.RegisterComponent(this);
+        this.ApplyFilters([], [Event.STARTUP_COMPLETED, Event.CONFIGURATION_CHANGED]);
+    }
+
     /// <summary>
     /// How long the service waits after a change before it writes, so that several providers
     /// reporting one after the other end up in one write.
@@ -33,10 +46,10 @@ public sealed class ModelListingService(ILogger<ModelListingService> logger, Set
     {
         try
         {
-            while ((!settingsManager.HasCompletedInitialSettingsLoad || string.IsNullOrWhiteSpace(SettingsManager.DataDirectory)) && !stoppingToken.IsCancellationRequested)
+            while ((!this.settingsManager.HasCompletedInitialSettingsLoad || string.IsNullOrWhiteSpace(SettingsManager.DataDirectory)) && !stoppingToken.IsCancellationRequested)
                 await Task.Delay(SETTINGS_LOAD_CHECK_INTERVAL, stoppingToken);
 
-            var stored = await ModelListingsStore.TryLoadAsync(SettingsManager.DataDirectory!, logger, stoppingToken);
+            var stored = await ModelListingsStore.TryLoadAsync(SettingsManager.DataDirectory!, this.logger, stoppingToken);
             if (stored is not null)
                 ListedModels.Shared.Restore(stored, this.IsConfigured);
 
@@ -54,13 +67,15 @@ public sealed class ModelListingService(ILogger<ModelListingService> logger, Set
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "The context windows of the providers are no longer kept between runs until the app starts again.");
+            this.logger.LogWarning(exception, "The context windows of the providers are no longer kept between runs until the app starts again.");
         }
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         ListedModels.Shared.Changed -= this.OnListingsChanged;
+        MessageBus.INSTANCE.Unregister(this);
+        await this.stopping.CancelAsync();
         await base.StopAsync(cancellationToken);
 
         if (this.hasUnsavedChanges)
@@ -92,7 +107,7 @@ public sealed class ModelListingService(ILogger<ModelListingService> logger, Set
             return;
 
         this.hasUnsavedChanges = false;
-        await ModelListingsStore.SaveAsync(SettingsManager.DataDirectory, ListedModels.Shared.Snapshot(this.IsConfigured), logger, token);
+        await ModelListingsStore.SaveAsync(SettingsManager.DataDirectory, ListedModels.Shared.Snapshot(this.IsConfigured), this.logger, token);
     }
 
     /// <summary>
@@ -100,7 +115,7 @@ public sealed class ModelListingService(ILogger<ModelListingService> logger, Set
     /// </summary>
     private bool IsConfigured(string configuredProviderId)
     {
-        var data = settingsManager.ConfigurationData;
+        var data = this.settingsManager.ConfigurationData;
         return data.Providers.Any(provider => string.Equals(provider.Id, configuredProviderId, StringComparison.OrdinalIgnoreCase))
                || data.EmbeddingProviders.Any(provider => string.Equals(provider.Id, configuredProviderId, StringComparison.OrdinalIgnoreCase))
                || data.TranscriptionProviders.Any(provider => string.Equals(provider.Id, configuredProviderId, StringComparison.OrdinalIgnoreCase));

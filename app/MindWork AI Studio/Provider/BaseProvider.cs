@@ -100,6 +100,17 @@ public abstract class BaseProvider : IProvider, ISecretId
 
     internal ProviderCapabilityOverrides? CapabilityOverrides { get; set; }
 
+    /// <summary>
+    /// Whether this instance loads its model lists on its own, without anybody waiting for them.
+    /// </summary>
+    /// <remarks>
+    /// The app loads model lists in the background to learn the context windows the providers state,
+    /// e.g., right after it started. A provider which does not answer then is something nobody asked
+    /// about, so a timeout goes to the log only instead of in front of the user. Everything else the
+    /// load does, such as reporting the windows, stays the same.
+    /// </remarks>
+    internal bool LoadsModelsQuietly { get; set; }
+
     /// <inheritdoc />
     public string TokenizerPath { get; init; } = string.Empty;
 
@@ -170,6 +181,14 @@ public abstract class BaseProvider : IProvider, ISecretId
             this.Provider,
             ExternalHttpClientTimeout.GetTimeoutDescription(),
             action)));
+
+    /// <summary>
+    /// Tells the user that loading the model list timed out, unless nobody is waiting for it.
+    /// </summary>
+    /// <remarks>
+    /// Every model list goes through here when it times out, see LoadsModelsQuietly.
+    /// </remarks>
+    protected Task SendModelLoadTimeoutError() => this.LoadsModelsQuietly ? Task.CompletedTask : this.SendTimeoutError("loading the available models");
 
     /// <summary>
     /// Gets the API key for loading the models: the one the user is entering, or else the stored one.
@@ -314,7 +333,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         }
         catch (Exception e) when (this.IsTimeoutException(e, token))
         {
-            await this.SendTimeoutError("loading the available models");
+            await this.SendModelLoadTimeoutError();
             this.logger.LogError(e, "Timed out while loading models from provider '{ProviderInstanceName}' (provider={ProviderType}).", this.InstanceName, this.Provider);
             return FailedModelLoadResult(ModelLoadFailureReason.PROVIDER_UNAVAILABLE, e.Message);
         }
