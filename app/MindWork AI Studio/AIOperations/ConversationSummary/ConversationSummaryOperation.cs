@@ -136,7 +136,7 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
             foreach (var block in plan.ToRead)
             {
                 var keptMessage = kept.GetValueOrDefault(block, KeptMessage.NONE);
-                var text = keptMessage is KeptMessage.NONE ? texts[block] : (block.Content as ContentText)?.Text ?? string.Empty;
+                var text = keptMessage is KeptMessage.NONE ? texts[block] : ConversationSummaryInput.TextOfKeptMessage(block);
                 messages.Add(await this.CountAsync(provider, ConversationSummaryInput.Render(block, ++number, text, keptMessage), token));
             }
 

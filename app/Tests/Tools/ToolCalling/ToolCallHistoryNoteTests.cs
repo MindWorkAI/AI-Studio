@@ -264,6 +264,30 @@ public sealed class ToolCallHistoryNoteTests
     }
 
     [Test]
+    public void TheThinkingOfAnEarlierAnswerDoesNotGoBack()
+    {
+        const string TEXT = "[THINK]Let me consider this.[/THINK]\n\nThe answer.";
+
+        Assert.That(ToolCallHistoryNote.TextForModel(Block(ChatRole.AI, TEXT), $"{TEXT}\n"), Is.EqualTo("The answer.\n"), "An answer stored by an older version of AI Studio may still hold the thinking of the model, which never goes back to it.");
+    }
+
+    [Test]
+    public void AnEarlierAnswerOfNothingButThinkingKeepsIt()
+    {
+        const string TEXT = "[THINK]Let me consider";
+
+        Assert.That(ToolCallHistoryNote.TextForModel(Block(ChatRole.AI, TEXT), TEXT), Is.EqualTo(TEXT), "Several providers refuse a message without text.");
+    }
+
+    [Test]
+    public void AMessageOfTheUserKeepsItsText()
+    {
+        const string TEXT = "[THINK]A text which only looks like thinking.[/THINK]\n\nThe question.";
+
+        Assert.That(ToolCallHistoryNote.TextForModel(Block(ChatRole.USER, TEXT), TEXT), Is.SameAs(TEXT));
+    }
+
+    [Test]
     public void TheSystemPromptExplainsTheNoteOnceAConversationHoldsOne()
     {
         var answer = new ContentText { Text = "The page describes the travel rules.", ToolInvocations = [Success("read_web_page", 1, """{"url":"https://example.org/travel"}""")] };
@@ -322,6 +346,14 @@ public sealed class ToolCallHistoryNoteTests
     }
 
     private static string Note(params ToolInvocationTrace[] traces) => ToolCallHistoryNote.Build(new ContentText { Text = "Answer.", ToolInvocations = [..traces] }, TIME)!;
+
+    private static ContentBlock Block(ChatRole role, string text) => new()
+    {
+        Time = TIME,
+        ContentType = ContentType.TEXT,
+        Content = new ContentText { Text = text },
+        Role = role,
+    };
 
     /// <summary>
     /// A call which ran, with its arguments kept as the tool executor keeps them.

@@ -1161,13 +1161,28 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <summary>
     /// Streams the chat completion from the provider using the Chat Completion API.
     /// </summary>
+    /// <remarks>
+    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator.
+    /// </remarks>
     /// <param name="providerName">The name of the provider.</param>
     /// <param name="requestBuilder">A function that builds the request.</param>
     /// <param name="token">The cancellation token to use.</param>
     /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
-    protected async IAsyncEnumerable<ContentStreamChunk> StreamChatCompletionInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+    protected IAsyncEnumerable<ContentStreamChunk> StreamChatCompletionInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+        => InlineThinkingSeparator.SeparateAsync(this.ReadChatCompletionStream<TDelta, TAnnotation>(providerName, requestBuilder, token), token);
+
+    /// <summary>
+    /// Reads the chat completion from the provider using the Chat Completion API, as the provider sends it.
+    /// </summary>
+    /// <param name="providerName">The name of the provider.</param>
+    /// <param name="requestBuilder">A function that builds the request.</param>
+    /// <param name="token">The cancellation token to use.</param>
+    /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
+    /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
+    /// <returns>The stream of content chunks.</returns>
+    private async IAsyncEnumerable<ContentStreamChunk> ReadChatCompletionStream<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
     {
         // Check if annotations are supported:
         var annotationSupported = typeof(TAnnotation) != typeof(NoResponsesAnnotationStreamLine) && typeof(TAnnotation) != typeof(NoChatCompletionAnnotationStreamLine);
@@ -1262,13 +1277,28 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <summary>
     /// Streams the chat completion from the provider using the Responses API.
     /// </summary>
+    /// <remarks>
+    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator.
+    /// </remarks>
     /// <param name="providerName">The name of the provider.</param>
     /// <param name="requestBuilder">A function that builds the request.</param>
     /// <param name="token">The cancellation token to use.</param>
     /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
-    protected async IAsyncEnumerable<ContentStreamChunk> StreamResponsesInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+    protected IAsyncEnumerable<ContentStreamChunk> StreamResponsesInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+        => InlineThinkingSeparator.SeparateAsync(this.ReadResponsesStream<TDelta, TAnnotation>(providerName, requestBuilder, token), token);
+
+    /// <summary>
+    /// Reads the chat completion from the provider using the Responses API, as the provider sends it.
+    /// </summary>
+    /// <param name="providerName">The name of the provider.</param>
+    /// <param name="requestBuilder">A function that builds the request.</param>
+    /// <param name="token">The cancellation token to use.</param>
+    /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
+    /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
+    /// <returns>The stream of content chunks.</returns>
+    private async IAsyncEnumerable<ContentStreamChunk> ReadResponsesStream<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
     {
         // Check if annotations are supported:
         var annotationSupported = typeof(TAnnotation) != typeof(NoResponsesAnnotationStreamLine) && typeof(TAnnotation) != typeof(NoChatCompletionAnnotationStreamLine);

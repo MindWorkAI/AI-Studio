@@ -33,4 +33,10 @@ public sealed record ChatCompletionDelta
     /// </summary>
     [JsonIgnore]
     public string? ReasoningText => ChatCompletionReasoning.GetText(this.ReasoningContent, this.RawReasoning);
+
+    /// <summary>
+    /// Whether the model is reasoning in this fragment, in a field of its own or in a part of the content.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsReasoning => !string.IsNullOrEmpty(this.ReasoningText) || ChatCompletionContent.HasThinking(this.RawContent);
 }
