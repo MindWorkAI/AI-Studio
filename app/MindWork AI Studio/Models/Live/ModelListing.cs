@@ -10,8 +10,8 @@ namespace AIStudio.Models.Live;
 ///
 /// This describes one installation, never the model as such. Two machines may serve the same
 /// weights behind different settings, and a statement about one of them says nothing about the
-/// other -- which is why a listing is kept per configured provider instance and is gone with the
-/// process. It is also the only source for a self-hosted model: a rule can say what the weights
+/// other -- which is why a listing is kept per configured provider instance, also between two runs,
+/// see ModelListingService. It is also the only source for a self-hosted model: a rule can say what the weights
 /// were trained for, but only the engine knows what its operator started it with.
 /// </remarks>
 /// <param name="ModelId">The model, named the way the provider names it in its list.</param>

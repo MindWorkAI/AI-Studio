@@ -1,0 +1,108 @@
+using AIStudio.Models.Live;
+using AIStudio.Settings;
+
+namespace AIStudio.Tools.Services;
+
+/// <summary>
+/// Keeps the context windows the providers state in their model lists between two runs of the app.
+/// </summary>
+/// <remarks>
+/// Without it, AI Studio would know the window of a model only once that model's provider loaded its
+/// list in the current run, i.e., after the first chat round. The service takes the windows kept from
+/// earlier runs into ListedModels once the settings have loaded, and writes them again a little
+/// while after a provider stated something new. A fresh statement always replaces a kept one, see
+/// ListedModels.Restore; the model list loads before every chat round anyway.
+/// </remarks>
+public sealed class ModelListingService(ILogger<ModelListingService> logger, SettingsManager settingsManager) : BackgroundService
+{
+    /// <summary>
+    /// How long the service waits after a change before it writes, so that several providers
+    /// reporting one after the other end up in one write.
+    /// </summary>
+    private static readonly TimeSpan SAVE_DELAY = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// How often the service looks whether the settings have loaded.
+    /// </summary>
+    private static readonly TimeSpan SETTINGS_LOAD_CHECK_INTERVAL = TimeSpan.FromMilliseconds(250);
+
+    private readonly SemaphoreSlim changed = new(0, 1);
+    private volatile bool hasUnsavedChanges;
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            while ((!settingsManager.HasCompletedInitialSettingsLoad || string.IsNullOrWhiteSpace(SettingsManager.DataDirectory)) && !stoppingToken.IsCancellationRequested)
+                await Task.Delay(SETTINGS_LOAD_CHECK_INTERVAL, stoppingToken);
+
+            var stored = await ModelListingsStore.TryLoadAsync(SettingsManager.DataDirectory!, logger, stoppingToken);
+            if (stored is not null)
+                ListedModels.Shared.Restore(stored, this.IsConfigured);
+
+            ListedModels.Shared.Changed += this.OnListingsChanged;
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                await this.changed.WaitAsync(stoppingToken);
+                await Task.Delay(SAVE_DELAY, stoppingToken);
+                await this.SaveAsync(stoppingToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The app is shutting down; StopAsync writes what is still unsaved.
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "The context windows of the providers are no longer kept between runs until the app starts again.");
+        }
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        ListedModels.Shared.Changed -= this.OnListingsChanged;
+        await base.StopAsync(cancellationToken);
+
+        if (this.hasUnsavedChanges)
+            await this.SaveAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Wakes the loop which writes the windows. Runs on whatever thread reported, so it only signals.
+    /// </summary>
+    private void OnListingsChanged()
+    {
+        this.hasUnsavedChanges = true;
+        if (this.changed.CurrentCount is 0)
+        {
+            try
+            {
+                this.changed.Release();
+            }
+            catch (SemaphoreFullException)
+            {
+                // Another report woke the loop already.
+            }
+        }
+    }
+
+    private async Task SaveAsync(CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(SettingsManager.DataDirectory))
+            return;
+
+        this.hasUnsavedChanges = false;
+        await ModelListingsStore.SaveAsync(SettingsManager.DataDirectory, ListedModels.Shared.Snapshot(this.IsConfigured), logger, token);
+    }
+
+    /// <summary>
+    /// Whether an ID names a provider instance which is still configured, for chats, embeddings, or transcriptions.
+    /// </summary>
+    private bool IsConfigured(string configuredProviderId)
+    {
+        var data = settingsManager.ConfigurationData;
+        return data.Providers.Any(provider => string.Equals(provider.Id, configuredProviderId, StringComparison.OrdinalIgnoreCase))
+               || data.EmbeddingProviders.Any(provider => string.Equals(provider.Id, configuredProviderId, StringComparison.OrdinalIgnoreCase))
+               || data.TranscriptionProviders.Any(provider => string.Equals(provider.Id, configuredProviderId, StringComparison.OrdinalIgnoreCase));
+    }
+}
