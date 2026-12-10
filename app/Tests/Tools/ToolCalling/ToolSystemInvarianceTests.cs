@@ -134,7 +134,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         var definitions = registry.GetAllDefinitions();
         text.AppendLineLF("## Definitions");
         foreach (var definition in definitions)
-            RenderDefinition(text, definition, registry.GetCollectionId(definition.Id));
+            RenderDefinition(text, definition, registry.GetCollectionId(definition.Id), registry.GetImplementation(definition.ImplementationKey)!);
 
         text.AppendLineLF("## Definitions per component");
         foreach (var component in Enum.GetValues<AIStudio.Tools.Components>())
@@ -155,7 +155,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         return text.ToString().ReplaceLineEndings("\n");
     }
 
-    private static void RenderDefinition(StringBuilder text, ToolDefinition definition, string collectionId)
+    private static void RenderDefinition(StringBuilder text, ToolDefinition definition, string collectionId, IToolImplementation implementation)
     {
         text.AppendLineLF($"### {definition.Id}");
         text.AppendLineLF($"schema version: {definition.SchemaVersion}");
@@ -170,6 +170,13 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         text.AppendLineLF($"settings schema: type={definition.SettingsSchema.Type}, required=[{string.Join(", ", definition.SettingsSchema.Required.Order(StringComparer.Ordinal))}]");
         foreach (var (fieldName, field) in definition.SettingsSchema.Properties.OrderBy(entry => entry.Key, StringComparer.Ordinal))
             text.AppendLineLF($"- {fieldName}: type={field.Type}, title={field.Title}, group={field.Group}, secret={field.Secret}, api key={field.IsAPIKey}, option source={field.OptionSource}, enum=[{string.Join(", ", field.EnumValues)}], description={field.Description}");
+
+        //
+        // How the executor runs the tool. A time limit on a tool which streams data would end a slow
+        // download that still makes progress, see "Time Limits" in documentation/Tools.md:
+        //
+        text.AppendLineLF($"result filtering: {implementation.ResultFiltering}, execution timeout: {implementation.ExecutionTimeout?.ToString() ?? "none"}");
+        text.AppendLineLF($"outbound data: {implementation.OutboundData}, enforces outbound data restriction: {implementation.EnforcesOutboundDataRestriction}, approval requirement: {implementation.ApprovalRequirement}");
 
         text.AppendLineLF("system prompt instructions:");
         text.AppendLineLF(definition.SystemPromptInstructions);
@@ -187,6 +194,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         text.AppendLineLF($"configured: {item.ConfigurationState.IsConfigured}, missing=[{string.Join(", ", item.ConfigurationState.MissingRequiredFields)}], message={item.ConfigurationState.Message}");
         text.AppendLineLF($"switch-off reason: {item.SwitchOffReason}");
         text.AppendLineLF($"minimum provider confidence: {item.MinimumProviderConfidence}");
+        text.AppendLineLF($"approval need: {item.ApprovalNeed.Need}, source={item.ApprovalNeed.Source}, may require approval: {item.MayRequireApproval}, asks in every mode: {item.AsksInEveryMode}");
         text.AppendLineLF();
     }
 

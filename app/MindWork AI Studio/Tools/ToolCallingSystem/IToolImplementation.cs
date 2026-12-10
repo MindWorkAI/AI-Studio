@@ -99,11 +99,15 @@ public interface IToolImplementation
     /// How long one call of this tool may take, or null for no limit of its own.
     /// </summary>
     /// <remarks>
-    /// Once the time is up, the tool executor cancels the token it handed to the call and stops
-    /// waiting, even for a tool which ignores the token, and the model learns that the call failed.
-    /// The filtering of a BY_HOST result runs after the call and does not count. Without a limit,
-    /// a call ends with its request, or when the tool ends it, as the tools of the app do with the
-    /// timeouts of their own clients.
+    /// A budget for the whole call, for a tool which cannot bound its own requests, such as one a
+    /// plugin defines. Once the time is up, the tool executor cancels the token it handed to the call
+    /// and stops waiting, even for a tool which ignores the token, and the model learns that the call
+    /// failed. Waiting for the user to confirm the call, reading the settings, and the filtering of a
+    /// BY_HOST result do not count.<br/><br/>
+    /// A tool which streams data, such as a download, sets none: a slow but steady download would end
+    /// at the limit. It bounds the pauses between its data instead, as HttpContentReader.CopyToFileWithLimitAsync
+    /// does. Without a limit, a call ends with its request, or when the tool ends it, as the tools of
+    /// the app do with the timeouts of their own clients. See "Time Limits" in documentation/Tools.md.
     /// </remarks>
     public TimeSpan? ExecutionTimeout => null;
 

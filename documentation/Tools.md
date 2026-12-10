@@ -48,12 +48,6 @@ The OpenAI Responses API may continue to return multiple function calls in one r
 
 AI Studio offers no provider-native tools, i.e., tools which the provider runs on its own servers, such as OpenAI's hosted web search. That search used to go along with every Responses API request, whatever the user had selected. Merely offering it cost about 4,300 input tokens per request — in a tool calling loop, per round — and it bypassed the rules our own tools follow: the selection below the message field, and the outbound data restriction of a chat which read a mailbox, see `ToolOutboundData`. Nor did it show up in the tool trace. A provider-native tool belongs into the tool selection instead, as a choice the user makes, so that the selection, the minimum provider confidence, and the outbound data restriction apply to it. Its results never reach AI Studio, though, so the prompt injection filter cannot check them; whoever adds such a tool has to decide how to deal with that.
 
-If a tool throws `ToolExecutionBlockedException`, `ToolExecutor` returns the exception message as plain text to the model and records the trace as `BLOCKED`. Other exceptions are logged with details and returned to the model as plain text in the form `Tool execution failed: ...`, with the trace recorded as `ERROR`.
-
-Right before a tool runs, `ToolExecutor` asks `IToolImplementation.IsAvailable` once more. The tools of a request are chosen before its first round, and a tool may go away in the middle of it, e.g., when its plugin is removed; the call is then `BLOCKED`, and the tool does not run.
-
-A tool which talks to a service that may not answer, such as one a plugin defines, sets `IToolImplementation.ExecutionTimeout`. Once the limit passes, the executor cancels the token of the tool and stops waiting for it, even when the tool ignores the token, and returns an `ERROR` which names the limit, so the chat goes on without the tool. The task of such a tool may still run on in the background; the executor cannot stop it. A stopped answer stays a cancellation, as for every tool. Without a limit, a tool runs as long as it takes, which is right for the tools of the app: they bound their own requests and honor the token.
-
 ## Writing A Tool
 
 User-visible names, descriptions, and icons come from the implementation's own members, never from the definition — only those can be translated.
@@ -86,6 +80,18 @@ The third requirement is where the chat may still send data. Mails come from str
 Below `UNRESTRICTED`, only the first two may run, see `ToolSelectionRules.IsOutboundDataAllowed`. The registry does not offer the others (`ToolOfferBlockReason.OUTBOUND_DATA_RESTRICTED`), and `ToolExecutor` checks again before each call, because a mail tool can tighten the chat in the middle of a request. A tool which can tell allowed destinations from others on its own sets `EnforcesOutboundDataRestriction`. It is then offered on every level and has to refuse what goes too far on every call, as `read_web_page` does, see below.
 
 A result in `JsonContent` reaches the model the way `ToolExecutionResult.ToModelContent` writes it, which escapes only what JSON requires. Umlauts and other characters outside ASCII stay as they are rather than costing six characters each.
+
+## Running A Tool
+
+`ToolExecutor` runs every call of a tool. If a tool throws `ToolExecutionBlockedException`, the executor returns the exception message as plain text to the model and records the trace as `BLOCKED`. Other exceptions are logged with details and returned to the model as plain text in the form `Tool execution failed: ...`, with the trace recorded as `ERROR`.
+
+Right before a tool runs, `ToolExecutor` asks `IToolImplementation.IsAvailable` once more. The tools of a request are chosen before its first round, and a tool may go away in the middle of it, e.g., when its plugin is removed; the call is then `BLOCKED`, and the tool does not run.
+
+### Time Limits
+
+`IToolImplementation.ExecutionTimeout` is a budget for the whole call, meant for a tool which cannot bound its own requests, such as one a plugin defines. Once it passes, the executor cancels the token of the tool and stops waiting for it, even when the tool ignores the token, and returns an `ERROR` which names the limit, so the chat goes on without the tool. The task of such a tool may still run on in the background; the executor cannot stop it. A stopped answer stays a cancellation, as for every tool. The budget covers `ExecuteAsync` only: waiting for the user to confirm the call, see "Confirming Tool Calls", and reading the settings of the tool come before it, and filtering a `BY_HOST` result comes after it.
+
+A budget for the whole call is wrong for a tool which streams data of a size nobody knows beforehand, such as a document from the web: a slow but steady download would end at the limit, although its data keeps arriving. Such a tool bounds its requests itself, with a timeout for the connection and the headers, and reads the body with an idle timeout, which ends the download only when no data arrived for a while, see `HttpContentReader.CopyToFileWithLimitAsync` and `WebDocumentOptions.WaitWhileDataArrives` in "Reading Documents". It sets no `ExecutionTimeout`. `ToolSystemInvarianceTests` writes the limit of every tool of the app into its snapshot, so that a limit set by mistake shows up in the review. Without a limit, a tool runs as long as it takes, which is right for the tools of the app: they bound their own requests and honor the token.
 
 ## Tools Which Offer Themselves
 
@@ -396,7 +402,7 @@ AngouriMath is marked as trimmable, so a published build of AI Studio contains o
 - Mark a setting the tool cannot work without as `Required`, rather than saying so in its description.
 - Validate settings and model arguments, and refuse a wrong argument with a message the model can correct itself from.
 - Filter content fetched from outside AI Studio for prompt injections, and declare `ResultFiltering = BY_TOOL`.
-- When the tool talks to a service which may not answer and does not bound its requests itself, set `ExecutionTimeout`.
+- When the tool talks to a service which may not answer and does not bound its requests itself, set `ExecutionTimeout`. A tool which streams data bounds the pauses between its data instead, see "Time Limits".
 - Protect secrets and sensitive trace arguments.
 - Add provider-confidence checks when tool output may contain sensitive data, and raise `RequiredProviderConfidence`, `RequiredDataSecurity`, and `RequiredOutboundDataRestriction` for what actually reached the model.
 - Declare where the tool sends data in `OutboundData`. Set `EnforcesOutboundDataRestriction` only when the tool refuses what goes too far itself, on every call.
