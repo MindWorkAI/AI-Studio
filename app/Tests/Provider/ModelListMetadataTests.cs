@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using AIStudio.Provider;
 using AIStudio.Provider.Anthropic;
+using AIStudio.Provider.DeepSeek;
 using AIStudio.Provider.Groq;
 using AIStudio.Provider.LiteLLM;
 using AIStudio.Provider.OpenRouter;
@@ -194,6 +195,28 @@ public sealed class ModelListMetadataTests
         {
             Assert.That(response.Data[0].ContextWindowTokens, Is.EqualTo(256_000));
             Assert.That(response.Data[1].ContextWindowTokens, Is.Null);
+        }
+    }
+
+    [Test]
+    public void DeepSeekStatesTheWindowAndANameToShow()
+    {
+        var response = JsonSerializer.Deserialize<DeepSeekModelsResponse>("""
+                                                                         {
+                                                                             "object": "list",
+                                                                             "data": [
+                                                                                 { "id": "deepseek-v4-pro", "object": "model", "owned_by": "deepseek", "name": "DeepSeek V4 Pro", "context_window": 1048576, "max_output_tokens": 393216 },
+                                                                                 { "id": "deepseek-chat", "object": "model", "owned_by": "deepseek" }
+                                                                             ]
+                                                                         }
+                                                                         """, ProviderJsonOptions.OPTIONS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.Data[0].ContextWindowTokens, Is.EqualTo(1_048_576));
+            Assert.That(response.Data[0].Name, Is.EqualTo("DeepSeek V4 Pro"));
+            Assert.That(response.Data[1].ContextWindowTokens, Is.Null);
+            Assert.That(response.Data[1].Name, Is.Null);
         }
     }
 

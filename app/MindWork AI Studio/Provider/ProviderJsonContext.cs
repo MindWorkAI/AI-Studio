@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using AIStudio.Provider.Anthropic;
+using AIStudio.Provider.DeepSeek;
 using AIStudio.Provider.Google;
 using AIStudio.Provider.Groq;
 using AIStudio.Provider.Hetzner;
@@ -98,6 +99,7 @@ namespace AIStudio.Provider;
 [JsonSerializable(typeof(LiteLLMModelsResponse))]
 [JsonSerializable(typeof(AnthropicModelsResponse))]
 [JsonSerializable(typeof(XModelsResponse))]
+[JsonSerializable(typeof(DeepSeekModelsResponse))]
 
 // The lines of streamed answers, with the annotations:
 [JsonSerializable(typeof(ChatCompletionDeltaStreamLine))]
