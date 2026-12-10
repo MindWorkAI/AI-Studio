@@ -4,29 +4,33 @@ namespace AIStudio.Chat;
 
 public static class StringExtensions
 {
-    private const string THINK_OPEN_TAG = "<think>";
-    private const string THINK_CLOSE_TAG = "</think>";
-
     /// <param name="text">The text.</param>
     extension(string text)
     {
         /// <summary>
-        /// The text without the think block which a model may open its answer with.
+        /// The text without the thinking which a model may open its answer with, cf. InlineThinking.
         /// </summary>
-        /// <returns>The text as it was without such a block, nothing while the block is still open, and otherwise what follows the block.</returns>
-        public string RemoveThinkTags() => AnswerStart(text) is { } start ? text[start..] : string.Empty;
+        /// <returns>The very same text when it holds no such thinking, nothing while the thinking is still open, and otherwise the answer behind it.</returns>
+        public string RemoveThinkTags()
+        {
+            if (InlineThinking.FindAnswer(text) is not { } answer)
+                return string.Empty;
+
+            var (offset, length) = answer.GetOffsetAndLength(text.Length);
+            return length == text.Length ? text : text.Substring(offset, length);
+        }
 
         /// <summary>
-        /// Whether the text holds anything to read besides the think block which a model may open its answer with.
+        /// Whether the text holds anything to read besides the thinking which a model may open its answer with.
         /// </summary>
         /// <remarks>
         /// Tells what RemoveThinkTags would leave without copying it: the chat asks with every chunk of an answer,
         /// and a model which thinks out loud writes long texts.
         /// </remarks>
-        public bool HasTextBeyondThinkTags => AnswerStart(text) is { } start && !text.AsSpan(start).IsWhiteSpace();
+        public bool HasTextBeyondThinkTags => InlineThinking.FindAnswer(text) is { } answer && !text.AsSpan()[answer].IsWhiteSpace();
 
         /// <summary>
-        /// The text of an answer as the user reads it: without the think block which a model may open it
+        /// The text of an answer as the user reads it: without the thinking which a model may open it
         /// with, and without any note of AI Studio which the model wrote into it itself.
         /// </summary>
         /// <remarks>
@@ -57,19 +61,5 @@ public static class StringExtensions
             var end = char.IsHighSurrogate(text[maxCharacters - 1]) ? maxCharacters - 1 : maxCharacters;
             return string.Concat(text.AsSpan(0, end).TrimEnd(), "...");
         }
-    }
-
-    /// <summary>
-    /// Where the answer starts in a text which a model may open with a think block.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <returns>0 without a think block, the position right behind the block otherwise, and null while the block is still open.</returns>
-    private static int? AnswerStart(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text) || !text.StartsWith(THINK_OPEN_TAG, StringComparison.Ordinal))
-            return 0;
-
-        var endIndex = text.IndexOf(THINK_CLOSE_TAG, StringComparison.Ordinal);
-        return endIndex == -1 ? null : endIndex + THINK_CLOSE_TAG.Length;
     }
 }
