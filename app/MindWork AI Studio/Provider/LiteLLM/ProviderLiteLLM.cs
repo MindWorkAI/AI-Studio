@@ -78,7 +78,7 @@ public sealed class ProviderLiteLLM(string hostname) : BaseProvider(LLMProviders
     /// <inheritdoc />
     public override Task<ModelLoadResult> GetTextModels(string? apiKeyProvisional = null, CancellationToken token = default)
     {
-        return this.LoadModels(SecretStoreType.LLM_PROVIDER, model => model.IsChatModel(this.Provider), apiKeyProvisional, token);
+        return this.LoadModels(SecretStoreType.LLM_PROVIDER, ModelKind.CHAT, apiKeyProvisional, token);
     }
 
     /// <inheritdoc />
@@ -90,13 +90,13 @@ public sealed class ProviderLiteLLM(string hostname) : BaseProvider(LLMProviders
     /// <inheritdoc />
     public override Task<ModelLoadResult> GetEmbeddingModels(string? apiKeyProvisional = null, CancellationToken token = default)
     {
-        return this.LoadModels(SecretStoreType.EMBEDDING_PROVIDER, model => model.IsEmbeddingModel(this.Provider), apiKeyProvisional, token);
+        return this.LoadModels(SecretStoreType.EMBEDDING_PROVIDER, ModelKind.EMBEDDING, apiKeyProvisional, token);
     }
 
     /// <inheritdoc />
     public override Task<ModelLoadResult> GetTranscriptionModels(string? apiKeyProvisional = null, CancellationToken token = default)
     {
-        return this.LoadModels(SecretStoreType.TRANSCRIPTION_PROVIDER, model => model.IsTranscriptionModel(this.Provider), apiKeyProvisional, token);
+        return this.LoadModels(SecretStoreType.TRANSCRIPTION_PROVIDER, ModelKind.TRANSCRIPTION, apiKeyProvisional, token);
     }
 
     #endregion
@@ -110,12 +110,13 @@ public sealed class ProviderLiteLLM(string hostname) : BaseProvider(LLMProviders
         return new Uri($"{normalizedHostname}/v1/");
     }
 
-    private Task<ModelLoadResult> LoadModels(SecretStoreType storeType, Func<Model, bool> isWantedKind, string? apiKeyProvisional, CancellationToken token)
+    private Task<ModelLoadResult> LoadModels(SecretStoreType storeType, ModelKind wantedKind, string? apiKeyProvisional, CancellationToken token)
     {
         //
         // The gateway serves every kind of model through one endpoint, so we have to sort
-        // them apart ourselves. We use the shared model kind detection for that, which every
-        // other provider uses as well.
+        // them apart ourselves. Where the proxy states the mode of a model, that decides;
+        // otherwise, the shared model kind detection does, which every other provider uses
+        // as well.
         //
         // The windows are reported for every model of the list, whatever kind is asked for:
         // what is reported replaces everything this instance said before, and the windows of
@@ -126,14 +127,22 @@ public sealed class ProviderLiteLLM(string hostname) : BaseProvider(LLMProviders
             "models",
             modelResponse => modelResponse.Data
                 .Where(model => IsRealModel(model.Id))
-                .Select(model => new Model(model.Id, null))
-                .Where(isWantedKind),
+                .Where(model => KindOf(model) == wantedKind)
+                .Select(model => new Model(model.Id, null)),
             apiKeyProvisional,
             listingFactory: modelResponse => modelResponse.Data
                 .Where(model => IsRealModel(model.Id))
                 .Select(model => ModelListing.For(model.Id, model.ContextWindowTokens)),
             token: token);
     }
+
+    /// <summary>
+    /// What kind of model an entry of the list is: as the proxy states it, or else as the rules
+    /// read its name.
+    /// </summary>
+    /// <param name="model">The entry as the proxy listed it.</param>
+    /// <returns>The kind of the model.</returns>
+    internal static ModelKind KindOf(LiteLLMModel model) => model.StatedKind ?? LLMProviders.LITE_LLM.GetModelProfile(new Model(model.Id, null)).Kind;
 
     /// <summary>
     /// Checks whether this entry is a model at all, or one of LiteLLM's wildcards.
