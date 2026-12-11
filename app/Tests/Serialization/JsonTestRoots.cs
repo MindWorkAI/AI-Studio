@@ -4,7 +4,6 @@ using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Assistants.ModelComparison;
 using AIStudio.Assistants.SWOTAnalysis;
 using AIStudio.Chat;
-using AIStudio.Models.Live;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Settings.DataModel.PreviousModels;
@@ -87,9 +86,6 @@ public static partial class JsonTestRoots
 
         // The analyses of Word templates, which an export fills:
         yield return Case(new(typeof(DocumentTemplateAnalysis), DocumentTemplateAnalysisStore.OPTIONS));
-
-        // The context windows the providers stated, kept between two runs:
-        yield return Case(new(typeof(StoredModelListings), ModelListingsStore.OPTIONS));
     }
 
     private static TestCaseData Case(JsonTestRoot root, string? purpose = null)

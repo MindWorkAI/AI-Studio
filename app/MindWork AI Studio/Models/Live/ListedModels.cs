@@ -12,12 +12,11 @@ namespace AIStudio.Models.Live;
 /// installation no longer serves has to stop answering, and a window somebody halved by restarting
 /// their engine must not go on being reported alongside its correction.
 ///
-/// These are statements about a machine as it was running when it was last asked. The app asks
-/// again before every chat round, and in the background where nothing is known yet, see
-/// ModelListingService. That service also keeps the windows in the data folder, so that they are
-/// known right after the app starts instead of only after the first chat round; a fresh report
-/// replaces a kept one. An instance somebody deleted keeps its snapshot until the app is closed, and
-/// the next start leaves it out.
+/// Nothing here is written to disk. These are statements about a machine as it is running right
+/// now, and the app asks that machine again before every chat round anyway, and once somebody
+/// selects its provider, see ModelListingService. An instance somebody deleted keeps its snapshot
+/// until the app is closed -- a few dozen kilobytes at the very worst, which is not worth a second
+/// mechanism to watch the settings for.
 /// </remarks>
 public sealed class ListedModels
 {
@@ -37,15 +36,6 @@ public sealed class ListedModels
     /// numbers.
     /// </remarks>
     private readonly ConcurrentDictionary<string, FrozenDictionary<string, ModelListing>> byProvider = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Raised whenever a report changed what an instance is known to have said.
-    /// </summary>
-    /// <remarks>
-    /// A report which says the same as the one before raises nothing. The model list loads before
-    /// every chat round, and keeping the windows would otherwise write a file with every message.
-    /// </remarks>
-    public event Action? Changed;
 
     /// <summary>
     /// Takes over what one provider instance said about its models, replacing what it said before.
@@ -75,78 +65,7 @@ public sealed class ListedModels
             stated[listing.ModelId] = listing;
         }
 
-        var replaced = this.byProvider.TryGetValue(configuredProviderId, out var before) ? before : null;
         this.byProvider[configuredProviderId] = stated.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
-
-        if (!IsSame(replaced, stated))
-            this.Changed?.Invoke();
-    }
-
-    /// <summary>
-    /// Takes over the windows kept from an earlier run, for the instances nothing was reported about yet.
-    /// </summary>
-    /// <remarks>
-    /// An instance which has reported in this run already keeps what it reported: that is the newer
-    /// statement. Restoring raises no Changed, since the windows came from where they would be kept.
-    /// </remarks>
-    /// <param name="stored">The windows kept from an earlier run.</param>
-    /// <param name="isConfigured">Whether an ID still names a configured instance; others are left out.</param>
-    public void Restore(StoredModelListings stored, Func<string, bool> isConfigured)
-    {
-        foreach (var (configuredProviderId, windows) in stored.Windows)
-        {
-            // A file somebody changed by hand may hold null where the types allow none:
-            // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-            if (string.IsNullOrWhiteSpace(configuredProviderId) || windows is null || !isConfigured(configuredProviderId))
-                continue;
-
-            var listings = new Dictionary<string, ModelListing>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (modelId, tokens) in windows)
-            {
-                var listing = ModelListing.For(modelId, tokens);
-                if (listing.IsKnown)
-                    listings[modelId] = listing;
-            }
-
-            this.byProvider.TryAdd(configuredProviderId, listings.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase));
-        }
-    }
-
-    /// <summary>
-    /// The windows known right now, in the form in which they are kept between two runs.
-    /// </summary>
-    /// <param name="isConfigured">Whether an ID still names a configured instance; others are left out.</param>
-    /// <returns>The windows, per instance and then per model.</returns>
-    public StoredModelListings Snapshot(Func<string, bool> isConfigured)
-    {
-        var stored = new StoredModelListings();
-        foreach (var (configuredProviderId, listings) in this.byProvider)
-        {
-            if (listings.Count is 0 || !isConfigured(configuredProviderId))
-                continue;
-
-            stored.Windows[configuredProviderId] = listings.Values.ToDictionary(listing => listing.ModelId, listing => listing.Context.DefaultTokens);
-        }
-
-        return stored;
-    }
-
-    /// <summary>
-    /// Whether a new report states exactly what the one before did.
-    /// </summary>
-    private static bool IsSame(FrozenDictionary<string, ModelListing>? before, Dictionary<string, ModelListing> now)
-    {
-        if (before is null)
-            return now.Count is 0;
-
-        if (before.Count != now.Count)
-            return false;
-
-        foreach (var (modelId, listing) in now)
-            if (!before.TryGetValue(modelId, out var earlier) || earlier.Context.DefaultTokens != listing.Context.DefaultTokens)
-                return false;
-
-        return true;
     }
 
     /// <summary>

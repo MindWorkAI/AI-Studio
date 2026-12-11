@@ -1,9 +1,9 @@
 using AIStudio.Models;
 using AIStudio.Models.Live;
 using AIStudio.Provider;
-using AIStudio.Settings;
 using AIStudio.Tools.Services;
 
+using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.Services;
@@ -30,14 +30,13 @@ public sealed class ModelListingServiceTests
     private ModelListingService service = null!;
 
     [SetUp]
-    public void CreateService() => this.service = new(NullLogger<ModelListingService>.Instance, new SettingsManager(NullLogger<SettingsManager>.Instance, null!));
+    public void CreateService() => this.service = new(NullLogger<ModelListingService>.Instance, new ApplicationLifetime(NullLogger<ApplicationLifetime>.Instance));
 
     [TearDown]
     public void ForgetWhatTheMachinesSaid()
     {
         ListedModels.Shared.Report(A_MACHINE, []);
         ListedModels.Shared.Report(ANOTHER_MACHINE, []);
-        this.service.Dispose();
     }
 
     [Test]

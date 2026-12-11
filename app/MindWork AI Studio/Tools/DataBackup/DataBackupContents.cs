@@ -1,4 +1,3 @@
-using AIStudio.Models.Live;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.PluginSystem;
 
@@ -70,7 +69,6 @@ public static class DataBackupContents
         new(DataBackupLocation.DATA_DIRECTORY, DataRestoreFormat.RESULT_FILE_NAME, DataBackupEntryKind.TEMPORARY_FILES),
         new(DataBackupLocation.DATA_DIRECTORY, "pandoc/", DataBackupEntryKind.DOWNLOADED_TOOLS),
         new(DataBackupLocation.DATA_DIRECTORY, $"{DocumentTemplateAnalysisStore.DIRECTORY}/", DataBackupEntryKind.CACHE),
-        new(DataBackupLocation.DATA_DIRECTORY, ModelListingsStore.FILE_NAME, DataBackupEntryKind.CACHE),
         new(DataBackupLocation.DATA_DIRECTORY, "data-protection-keys/", DataBackupEntryKind.INTERFACE_KEYS),
         new(DataBackupLocation.DATA_DIRECTORY, "events.log", DataBackupEntryKind.LOGS),
 

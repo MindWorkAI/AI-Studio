@@ -1,157 +1,122 @@
+using System.Collections.Concurrent;
+
 using AIStudio.Models.Live;
-using AIStudio.Settings;
+using AIStudio.Provider;
 
 namespace AIStudio.Tools.Services;
 
 /// <summary>
-/// Keeps the context windows the providers state in their model lists between two runs of the app.
+/// Loads model lists in the background, so that the context windows they state are known before anybody sends a message.
 /// </summary>
 /// <remarks>
-/// Without it, AI Studio would know the window of a model only once that model's provider loaded its
-/// list in the current run, i.e., after the first chat round. The service takes the windows kept from
-/// earlier runs into ListedModels once the settings have loaded, and writes them again a little
-/// while after a provider stated something new. A fresh statement always replaces a kept one, see
-/// ListedModels.Restore; the model list loads before every chat round anyway. Where nothing is known
-/// yet, the service loads model lists in the background, see the other part of this class.
+/// Before every chat round, AI Studio loads the model list anyway, and that load states the windows. Until then,
+/// nothing is known about a model whose provider was not asked in this run. The list of a provider therefore loads
+/// ahead of time once somebody selects it, see ProviderSelection: in the chat, in the writer, or in an assistant,
+/// whether picked or preselected. The chat and the assistants then know the window before the first message, e.g.,
+/// to show how full it is or to work out how much material fits.
+///
+/// Only a provider whose list may state a window at all (LLMProviders.StatesContextWindows) is asked, only when
+/// that list stated nothing yet about the configured model, and one provider instance at most once within
+/// RETRY_AFTER: a provider which states no window for this model would otherwise be asked with every selection. A
+/// provider which does not answer stays quiet towards the user, see BaseProvider.LoadsModelsQuietly; nobody asked
+/// for this load.
+///
+/// Nothing is kept between two runs, see ListedModels. Loading the list once the provider is selected costs one
+/// request and states what the machine serves now, while a kept window may be one its operator changed meanwhile.
+/// The providers of a configuration plugin are not loaded at startup either: selecting one loads its list as well,
+/// and loading all of them at every start would ask providers nobody uses, on every computer of an organization.
 /// </remarks>
-public sealed partial class ModelListingService : BackgroundService
+/// <param name="logger">The logger.</param>
+/// <param name="lifetime">The lifetime of the app, whose end stops the loads which are still running.</param>
+public sealed class ModelListingService(ILogger<ModelListingService> logger, IHostApplicationLifetime lifetime)
 {
-    private readonly ILogger<ModelListingService> logger;
-    private readonly SettingsManager settingsManager;
+    /// <summary>
+    /// How long the service waits before it asks the same provider instance again.
+    /// </summary>
+    private static readonly TimeSpan RETRY_AFTER = TimeSpan.FromMinutes(5);
 
-    public ModelListingService(ILogger<ModelListingService> logger, SettingsManager settingsManager)
+    /// <summary>
+    /// When the service last asked each provider instance, by its ID.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, DateTimeOffset> lastAsked = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Loads the model list of an LLM provider in the background, unless its window is known already.
+    /// </summary>
+    /// <param name="provider">The configured provider, e.g., the one somebody just selected.</param>
+    public void LoadIfUnknown(AIStudio.Settings.Provider provider)
     {
-        this.logger = logger;
-        this.settingsManager = settingsManager;
+        if (!this.ShouldAsk(provider.UsedLLMProvider, provider.Id, provider.Model.Id))
+            return;
+
+        _ = this.LoadQuietlyAsync(provider);
     }
 
     /// <summary>
-    /// How long the service waits after a change before it writes, so that several providers
-    /// reporting one after the other end up in one write.
+    /// Whether to ask a provider instance for its models now, and if so, notes that it was asked.
     /// </summary>
-    private static readonly TimeSpan SAVE_DELAY = TimeSpan.FromSeconds(3);
+    /// <remarks>
+    /// A provider whose list never states a window is never asked: the load would teach the app
+    /// nothing, and the window of its models comes from the rules or the expert settings anyway.
+    /// </remarks>
+    /// <param name="providerType">The type of the provider, e.g., LiteLLM.</param>
+    /// <param name="configuredProviderId">The ID of the configured provider instance.</param>
+    /// <param name="modelId">The model the instance is configured with.</param>
+    /// <returns>Whether the list may state a window, nothing is listed for the model yet, and the instance was not asked within RETRY_AFTER.</returns>
+    internal bool ShouldAsk(LLMProviders providerType, string configuredProviderId, string modelId)
+    {
+        if (!providerType.StatesContextWindows || string.IsNullOrWhiteSpace(configuredProviderId) || string.IsNullOrWhiteSpace(modelId))
+            return false;
+
+        if (ListedModels.Shared.Of(configuredProviderId, modelId).IsKnown)
+            return false;
+
+        var now = DateTimeOffset.UtcNow;
+        while (true)
+        {
+            if (this.lastAsked.TryGetValue(configuredProviderId, out var last))
+            {
+                if (now - last < RETRY_AFTER)
+                    return false;
+
+                if (this.lastAsked.TryUpdate(configuredProviderId, now, last))
+                    return true;
+            }
+            else if (this.lastAsked.TryAdd(configuredProviderId, now))
+                return true;
+        }
+    }
 
     /// <summary>
-    /// How often the service looks whether the settings have loaded.
+    /// Loads the chat models of a provider without anybody waiting for them.
     /// </summary>
-    private static readonly TimeSpan SETTINGS_LOAD_CHECK_INTERVAL = TimeSpan.FromMilliseconds(250);
-
-    private readonly SemaphoreSlim changed = new(0, 1);
-    private volatile bool hasUnsavedChanges;
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <remarks>
+    /// The load reports the windows of the whole list by itself, see BaseProvider.LoadModelsResponse;
+    /// the models it returns are of no interest here.
+    /// </remarks>
+    /// <param name="provider">The configured provider.</param>
+    private async Task LoadQuietlyAsync(AIStudio.Settings.Provider provider)
     {
         try
         {
-            while ((!this.settingsManager.HasCompletedInitialSettingsLoad || string.IsNullOrWhiteSpace(SettingsManager.DataDirectory)) && !stoppingToken.IsCancellationRequested)
-                await Task.Delay(SETTINGS_LOAD_CHECK_INTERVAL, stoppingToken);
+            var instance = provider.CreateProvider();
+            if (!instance.HasModelLoadingCapability)
+                return;
 
-            //
-            // Listen before restoring: a provider may report while the file is read, e.g., one
-            // somebody selected right after the start, and that report has to be written as well.
-            // Restoring raises nothing, so it wakes no write of its own.
-            //
-            ListedModels.Shared.Changed += this.OnListingsChanged;
+            if (instance is BaseProvider baseProvider)
+                baseProvider.LoadsModelsQuietly = true;
 
-            var stored = await ModelListingsStore.TryLoadAsync(SettingsManager.DataDirectory!, this.logger, stoppingToken);
-            if (stored is not null)
-                ListedModels.Shared.Restore(stored, this.IsConfigured);
-
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                await this.changed.WaitAsync(stoppingToken);
-                await Task.Delay(SAVE_DELAY, stoppingToken);
-
-                //
-                // One write which fails must not end the writing for the rest of the run, e.g.,
-                // when somebody changes the providers just while the snapshot is taken. The
-                // windows are still in memory, and the next change writes them again:
-                //
-                try
-                {
-                    await this.SaveAsync(stoppingToken);
-                }
-                catch (Exception exception) when (exception is not OperationCanceledException)
-                {
-                    this.hasUnsavedChanges = true;
-                    this.logger.LogWarning(exception, "The context windows of the providers cannot be stored this time. They are stored again with the next change.");
-                }
-            }
+            var result = await instance.GetTextModels(token: lifetime.ApplicationStopping);
+            if (!result.Success)
+                logger.LogInformation("Loading the models of '{ProviderInstanceName}' in the background failed ({FailureReason}). The context window is known once the models load before a chat round.", provider.InstanceName, result.FailureReason);
         }
         catch (OperationCanceledException)
         {
-            // The app is shutting down; StopAsync writes what is still unsaved.
+            // The app is shutting down.
         }
         catch (Exception exception)
         {
-            this.logger.LogWarning(exception, "The context windows of the providers are no longer kept between runs until the app starts again.");
+            logger.LogWarning(exception, "Loading the models of '{ProviderInstanceName}' in the background failed.", provider.InstanceName);
         }
-    }
-
-    public override async Task StopAsync(CancellationToken cancellationToken)
-    {
-        ListedModels.Shared.Changed -= this.OnListingsChanged;
-        await this.stopping.CancelAsync();
-        await base.StopAsync(cancellationToken);
-
-        if (!this.hasUnsavedChanges)
-            return;
-
-        try
-        {
-            await this.SaveAsync(CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            this.logger.LogWarning(exception, "The context windows of the providers cannot be stored before the app stops.");
-        }
-    }
-
-    public override void Dispose()
-    {
-        // A report after this point must not reach the disposed semaphore:
-        ListedModels.Shared.Changed -= this.OnListingsChanged;
-        base.Dispose();
-        this.changed.Dispose();
-        this.stopping.Dispose();
-    }
-
-    /// <summary>
-    /// Wakes the loop which writes the windows. Runs on whatever thread reported, so it only signals.
-    /// </summary>
-    private void OnListingsChanged()
-    {
-        this.hasUnsavedChanges = true;
-        if (this.changed.CurrentCount is 0)
-        {
-            try
-            {
-                this.changed.Release();
-            }
-            catch (SemaphoreFullException)
-            {
-                // Another report woke the loop already.
-            }
-        }
-    }
-
-    private async Task SaveAsync(CancellationToken token)
-    {
-        if (string.IsNullOrWhiteSpace(SettingsManager.DataDirectory))
-            return;
-
-        this.hasUnsavedChanges = false;
-        await ModelListingsStore.SaveAsync(SettingsManager.DataDirectory, ListedModels.Shared.Snapshot(this.IsConfigured), this.logger, token);
-    }
-
-    /// <summary>
-    /// Whether an ID names a provider instance which is still configured, for chats, embeddings, or transcriptions.
-    /// </summary>
-    private bool IsConfigured(string configuredProviderId)
-    {
-        var data = this.settingsManager.ConfigurationData;
-        return data.Providers.Any(provider => string.Equals(provider.Id, configuredProviderId, StringComparison.OrdinalIgnoreCase))
-               || data.EmbeddingProviders.Any(provider => string.Equals(provider.Id, configuredProviderId, StringComparison.OrdinalIgnoreCase))
-               || data.TranscriptionProviders.Any(provider => string.Equals(provider.Id, configuredProviderId, StringComparison.OrdinalIgnoreCase));
     }
 }
