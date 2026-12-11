@@ -75,4 +75,44 @@ public sealed class CsvWriterTests
     [TestCase("-5")]
     [TestCase("")]
     public void AFieldWithoutGuardComesBackUnchanged(string field) => Assert.That(CsvWriter.RemoveFormulaGuard(field), Is.EqualTo(field), "Files written before the guard existed must stay readable.");
+
+    [TestCase("Formula,Result\r\n=1+1,2\r\n", "Formula,Result\r\n'=1+1,2\r\n")]
+    [TestCase("a,=1+1", "a,'=1+1")]
+    [TestCase("a;=1+1", "a;'=1+1")]
+    [TestCase("a\t=1+1", "a\t'=1+1")]
+    [TestCase("a,\"=1+1\"", "a,\"'=1+1\"", Description = "In a quoted field, the guard goes inside the quotes.")]
+    [TestCase("a\r=1+1", "a\r'=1+1", Description = "A single CR ends a row as well.")]
+    [TestCase("a\r\n@SUM(A1:A2)", "a\r\n'@SUM(A1:A2)")]
+    [TestCase("x;\"y,=HYPERLINK(\"\"https://example.org\"\")\"", "x;\"y,'=HYPERLINK(\"\"https://example.org\"\")\"", Description = "What one reading quotes, another one splits at its comma.")]
+    [TestCase("-1+1,2", "'-1+1,2")]
+    [TestCase("-5,Loss", "'-5,Loss", Description = "Split at semicolons, the row is one field which starts like a formula.")]
+    public void AFieldOfAFinishedTextWhichStartsLikeAFormulaGetsTheGuard(string csv, string expected) => Assert.That(CsvWriter.GuardFormulas(csv), Is.EqualTo(expected), "Whichever separator the spreadsheet splits at, no field may start like a formula.");
+
+    [TestCase("Quarter,Revenue\r\nQ1,100\r\n")]
+    [TestCase("-5,3\r\n-12.5,45.3\r\n-5,5;3", Description = "Numbers stay numbers, also where a reading sees a row of them as one field.")]
+    [TestCase("Temperature;Change\n-5,5;-1,5")]
+    [TestCase("-5, 3")]
+    [TestCase("'=1+1,2", Description = "A field which starts with an apostrophe is text already.")]
+    [TestCase("\"a\n=1+1\",2", Description = "A line break inside quotes starts no row.")]
+    [TestCase("e-mail,a=b")]
+    [TestCase("")]
+    public void AFinishedTextWithoutFormulasStaysAsItIs(string csv) => Assert.That(CsvWriter.GuardFormulas(csv), Is.EqualTo(csv));
+
+    [TestCase("a,=1+1\r\n-1+1;2")]
+    [TestCase("x;\"y,=HYPERLINK(\"\"https://example.org\"\")\"")]
+    [TestCase("\"=a\nb\",-5,Loss")]
+    public void AFinishedTextGetsTheGuardOnlyOnce(string csv)
+    {
+        var guarded = CsvWriter.GuardFormulas(csv);
+
+        Assert.That(CsvWriter.GuardFormulas(guarded), Is.EqualTo(guarded));
+    }
+
+    [Test]
+    public void AFinishedTextOfManyScriptsGetsTheGuardOnlyInFrontOfTheFormula()
+    {
+        var text = "ä ß € é ø ş ł ж 日本 한 a" + (char)0x0308;
+
+        Assert.That(CsvWriter.GuardFormulas($"{text},={text}\r\n"), Is.EqualTo($"{text},'={text}\r\n"));
+    }
 }

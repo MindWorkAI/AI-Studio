@@ -304,6 +304,29 @@ public sealed class PlainFileExportTests
         }
     }
 
+    [TestCase("csv", "Formula,Result\n=1+1,2", "Formula,Result\n'=1+1,2")]
+    [TestCase("tsv", "Formula\tResult\n=1+1\t2", "Formula\tResult\n'=1+1\t2")]
+    public void ATableInACodeBlockGetsTheGuardAgainstFormulas(string language, string table, string expected)
+    {
+        var files = PlainFileExport.ExtractFiles(MarkdownRenderPlanner.Build(Lines($"```{language}", table, "```")), ',');
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(files, Has.Count.EqualTo(1));
+            Assert.That(files.FirstOrDefault()?.Content, Is.EqualTo(expected), "Asked for a CSV file, a model writes a code block, and a spreadsheet would compute its formulas just the same.");
+        }
+    }
+
+    [Test]
+    public void ATableInACodeBlockOtherwiseStaysAsTheModelWroteIt()
+    {
+        const string TABLE = "Quarter,Revenue\nQ1,\"1,000\"\nQ2,-5";
+
+        var files = PlainFileExport.ExtractFiles(MarkdownRenderPlanner.Build(Lines("```csv", TABLE, "```")), ',');
+
+        Assert.That(files.FirstOrDefault()?.Content, Is.EqualTo(TABLE));
+    }
+
     private static string Lines(params string[] lines) => string.Join('\n', lines);
 
     /// <summary>
