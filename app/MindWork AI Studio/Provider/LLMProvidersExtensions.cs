@@ -471,6 +471,34 @@ public static class LLMProvidersExtensions
             _ => false,
         };
 
+        /// <summary>
+        /// Whether the model list of this provider may state the context windows of its models.
+        /// </summary>
+        /// <remarks>
+        /// These are the providers which report what their list states, through the listingFactory
+        /// of BaseProvider.LoadModelsResponse or through ListedModels.Shared.Report. Loading the list
+        /// of any other provider only to learn a window would never learn one. A self-hosted engine
+        /// states one depending on what it is, e.g., vLLM or a LiteLLM proxy, which the host does not tell.
+        /// Whoever adds a listingFactory to a provider adds it here as well.
+        /// </remarks>
+        public bool StatesContextWindows => provider switch
+        {
+            LLMProviders.ANTHROPIC => true,
+            LLMProviders.DEEP_SEEK => true,
+            LLMProviders.GROQ => true,
+            LLMProviders.HELMHOLTZ => true,
+            LLMProviders.HETZNER => true,
+            LLMProviders.HUGGINGFACE => true,
+            LLMProviders.LITE_LLM => true,
+            LLMProviders.MISTRAL => true,
+            LLMProviders.OPEN_ROUTER => true,
+            LLMProviders.REQUESTY => true,
+            LLMProviders.SELF_HOSTED => true,
+            LLMProviders.X => true,
+
+            _ => false,
+        };
+
         public bool IsHostNeeded => provider switch
         {
             LLMProviders.SELF_HOSTED => true,

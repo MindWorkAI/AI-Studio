@@ -20,8 +20,9 @@ namespace AIStudio.Tools.Services;
 /// changed. Their dialog offers no reload, so nothing else would ever load their lists before a chat round.</item>
 /// <item>Any provider, once somebody selects it, see ProviderSelection.</item>
 /// </list>
-/// Either asks only when nothing is known about the configured model, and asks one provider instance at most once
-/// within RETRY_AFTER: a provider which states no windows at all would otherwise be asked with every selection. A
+/// Either asks only a provider whose list may state a window at all (LLMProviders.StatesContextWindows), only when
+/// that list stated nothing yet about the configured model, and one provider instance at most once within
+/// RETRY_AFTER: a provider which states no window for this model would otherwise be asked with every selection. A
 /// provider which does not answer stays quiet towards the user, see BaseProvider.LoadsModelsQuietly; nobody asked
 /// for this load.
 /// </remarks>
@@ -48,7 +49,7 @@ public sealed partial class ModelListingService : IMessageBusReceiver
     /// <param name="provider">The configured provider, e.g., the one somebody just selected.</param>
     public void LoadIfUnknown(AIStudio.Settings.Provider provider)
     {
-        if (provider.UsedLLMProvider is LLMProviders.NONE || !this.ShouldAsk(provider.Id, provider.Model.Id))
+        if (!this.ShouldAsk(provider.UsedLLMProvider, provider.Id, provider.Model.Id))
             return;
 
         _ = this.LoadQuietlyAsync(provider.InstanceName, provider.CreateProvider, (instance, token) => instance.GetTextModels(token: token));
@@ -60,7 +61,7 @@ public sealed partial class ModelListingService : IMessageBusReceiver
     /// <param name="provider">The configured embedding provider.</param>
     public void LoadIfUnknown(EmbeddingProvider provider)
     {
-        if (provider.UsedLLMProvider is LLMProviders.NONE || !this.ShouldAsk(provider.Id, provider.Model.Id))
+        if (!this.ShouldAsk(provider.UsedLLMProvider, provider.Id, provider.Model.Id))
             return;
 
         _ = this.LoadQuietlyAsync(provider.Name, provider.CreateProvider, (instance, token) => instance.GetEmbeddingModels(token: token));
@@ -82,12 +83,17 @@ public sealed partial class ModelListingService : IMessageBusReceiver
     /// <summary>
     /// Whether to ask a provider instance for its models now, and if so, notes that it was asked.
     /// </summary>
+    /// <remarks>
+    /// A provider whose list never states a window is never asked: the load would teach the app
+    /// nothing, and the window of its models comes from the rules or the expert settings anyway.
+    /// </remarks>
+    /// <param name="providerType">The type of the provider, e.g., LiteLLM.</param>
     /// <param name="configuredProviderId">The ID of the configured provider instance.</param>
     /// <param name="modelId">The model the instance is configured with.</param>
-    /// <returns>Whether nothing is known about the model, and the instance was not asked within RETRY_AFTER.</returns>
-    internal bool ShouldAsk(string configuredProviderId, string modelId)
+    /// <returns>Whether the list may state a window, nothing is listed for the model yet, and the instance was not asked within RETRY_AFTER.</returns>
+    internal bool ShouldAsk(LLMProviders providerType, string configuredProviderId, string modelId)
     {
-        if (string.IsNullOrWhiteSpace(configuredProviderId) || string.IsNullOrWhiteSpace(modelId))
+        if (!providerType.StatesContextWindows || string.IsNullOrWhiteSpace(configuredProviderId) || string.IsNullOrWhiteSpace(modelId))
             return false;
 
         if (ListedModels.Shared.Of(configuredProviderId, modelId).IsKnown)

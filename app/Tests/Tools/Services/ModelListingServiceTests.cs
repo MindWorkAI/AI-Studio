@@ -1,5 +1,6 @@
 using AIStudio.Models;
 using AIStudio.Models.Live;
+using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools;
 using AIStudio.Tools.Services;
@@ -22,6 +23,11 @@ public sealed class ModelListingServiceTests
     private const string ANOTHER_MACHINE = "aaaaaaaa-0000-0000-0000-000000000002";
     private const string MODEL = "Qwen/Qwen3.8-27B-FP8";
 
+    /// <summary>
+    /// A provider whose model list states windows.
+    /// </summary>
+    private const LLMProviders STATING_PROVIDER = LLMProviders.LITE_LLM;
+
     private ModelListingService service = null!;
 
     [SetUp]
@@ -39,7 +45,7 @@ public sealed class ModelListingServiceTests
     [Test]
     public void AModelNothingIsKnownAboutIsAskedFor()
     {
-        Assert.That(this.service.ShouldAsk(A_MACHINE, MODEL), Is.True);
+        Assert.That(this.service.ShouldAsk(STATING_PROVIDER, A_MACHINE, MODEL), Is.True);
     }
 
     [Test]
@@ -47,23 +53,31 @@ public sealed class ModelListingServiceTests
     {
         ListedModels.Shared.Report(A_MACHINE, [new(MODEL, ContextWindow.Of(262_144))]);
 
-        Assert.That(this.service.ShouldAsk(A_MACHINE, MODEL), Is.False);
+        Assert.That(this.service.ShouldAsk(STATING_PROVIDER, A_MACHINE, MODEL), Is.False);
     }
 
     [Test]
     public void AMachineIsNotAskedAgainRightAway()
     {
         //
-        // A provider which states no windows at all, such as GWDG, would otherwise be asked again
-        // with every selection and every change of the configuration.
+        // A provider which states no window for the configured model would otherwise be asked
+        // again with every selection and every change of the configuration.
         //
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(this.service.ShouldAsk(A_MACHINE, MODEL), Is.True);
-            Assert.That(this.service.ShouldAsk(A_MACHINE, MODEL), Is.False);
-            Assert.That(this.service.ShouldAsk(A_MACHINE, "another-model"), Is.False, "The machine was just asked for its whole list.");
-            Assert.That(this.service.ShouldAsk(ANOTHER_MACHINE, MODEL), Is.True, "Another machine was not asked yet.");
+            Assert.That(this.service.ShouldAsk(STATING_PROVIDER, A_MACHINE, MODEL), Is.True);
+            Assert.That(this.service.ShouldAsk(STATING_PROVIDER, A_MACHINE, MODEL), Is.False);
+            Assert.That(this.service.ShouldAsk(STATING_PROVIDER, A_MACHINE, "another-model"), Is.False, "The machine was just asked for its whole list.");
+            Assert.That(this.service.ShouldAsk(STATING_PROVIDER, ANOTHER_MACHINE, MODEL), Is.True, "Another machine was not asked yet.");
         }
+    }
+
+    [TestCase(LLMProviders.OPEN_AI, TestName = "OpenAI, whose list states no window")]
+    [TestCase(LLMProviders.GWDG, TestName = "GWDG, whose list states no window")]
+    [TestCase(LLMProviders.NONE, TestName = "No provider at all")]
+    public void AProviderWhoseListStatesNoWindowIsNotAskedFor(LLMProviders providerType)
+    {
+        Assert.That(this.service.ShouldAsk(providerType, A_MACHINE, MODEL), Is.False);
     }
 
     [TestCase("", MODEL, TestName = "A provider without an ID")]
@@ -71,6 +85,6 @@ public sealed class ModelListingServiceTests
     [TestCase(A_MACHINE, "   ", TestName = "A provider with a blank model")]
     public void NothingToAskAboutIsNotAskedFor(string configuredProviderId, string modelId)
     {
-        Assert.That(this.service.ShouldAsk(configuredProviderId, modelId), Is.False);
+        Assert.That(this.service.ShouldAsk(STATING_PROVIDER, configuredProviderId, modelId), Is.False);
     }
 }
