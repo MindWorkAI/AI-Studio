@@ -29,8 +29,9 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     /// </summary>
     /// <remarks>
     /// The reasoning itself never travels with the chunk; nothing shows it. The chunk only says
-    /// that it happens, so that the user reads why no text arrives yet. A provider which hides
-    /// its reasoning inside think tags sets nothing here: that text arrives as content.
+    /// that it happens, so that the user reads why no text arrives yet. A model whose server
+    /// leaves its thinking in the answer, between markers, gets the flag from
+    /// InlineThinkingSeparator, which takes that text out of the content.
     /// </remarks>
     public bool IsReasoning { get; init; }
 

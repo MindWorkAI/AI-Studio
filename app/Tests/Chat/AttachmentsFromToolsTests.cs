@@ -244,7 +244,7 @@ public sealed class AttachmentsFromToolsTests
     {
         ChatThread = chat,
         RunnableTools = [],
-        ToolExecutor = new(null!, NullLogger<ToolExecutor>.Instance),
+        ToolExecutor = new(null!, null!, NullLogger<ToolExecutor>.Instance),
         Provider = new NoProvider(),
         CurrentAssistantContent = answer,
         ProviderInstanceName = "Test provider",

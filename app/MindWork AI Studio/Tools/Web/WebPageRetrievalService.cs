@@ -126,7 +126,15 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
             if (exception.StatusCode is { } statusCode)
                 throw new WebPageHttpErrorException($"Loading the web page failed: {exception.Message}", statusCode, exception);
 
-            throw new InvalidOperationException($"Loading the web page failed: {exception.Message}", exception);
+            // The server could not be reached, or it closed the connection before it answered:
+            throw new WebPageUnreachableException($"Loading the web page failed: {exception.Message}", exception);
+        }
+
+        // The server broke the connection off while it sent the page or document. An IOException of the disk, while
+        // a document is written to its file, has no socket below it and stays what it is:
+        catch (IOException exception) when (exception is HttpIOException || exception.InnerException is SocketException)
+        {
+            throw new WebPageUnreachableException($"Loading the web page failed: {exception.Message}", exception);
         }
 
         if (page.DocumentPath is { } downloadedPath && documentReader is not null && options.Documents is not null)
@@ -236,7 +244,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
 
         var addresses = await ResolveHostAddressesAsync(url, token);
         if (addresses.Count == 0)
-            throw new InvalidOperationException($"The host '{url.Host}' did not resolve to an IP address.");
+            throw new WebPageUnreachableException($"The host '{url.Host}' did not resolve to an IP address.", null);
 
         // Before the exemption for targets the user chose, because it guards what the address may
         // carry. Every address has to be non-public, since the connection may go to any of them.
@@ -287,7 +295,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
         }
         catch (SocketException exception)
         {
-            throw new InvalidOperationException($"The host '{url.Host}' could not be resolved: {exception.Message}", exception);
+            throw new WebPageUnreachableException($"The host '{url.Host}' could not be resolved: {exception.Message}", exception);
         }
     }
 

@@ -69,17 +69,21 @@ public sealed partial class ToolSettingsService
     {
         var lockedValues = new Dictionary<string, string>(StringComparer.Ordinal);
         var defaultValues = new Dictionary<string, string>(StringComparer.Ordinal);
-        var selectedAreas = GetExportAreas(tools).Where(area => options.SelectedAreaIds.Contains(area.Id)).ToList();
-        foreach (var tool in tools)
-        {
-            var areasOfTool = selectedAreas.Where(area => area.Tool.Definition.Id == tool.Definition.Id).Select(area => area.Area).ToList();
-            if (areasOfTool.Count == 0)
-                continue;
+        var selectedAreasByToolId = GetExportAreas(tools)
+            .Where(area => options.SelectedAreaIds.Contains(area.Id))
+            .GroupBy(area => area.Tool.Definition.Id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Select(area => area.Area).ToList(), StringComparer.Ordinal);
 
-            var values = await this.GetSettingsAsync(tool.Definition);
-            var issue = CollectSettings(tool.Definition, areasOfTool, values, options, PluginFactory.EnterpriseEncryption, settingsManager.ConfigurationData.App.EnterpriseEncryptionExportFormat, lockedValues, defaultValues);
-            if (issue is not null)
-                return new(ErrorMessage: issue);
+        // Only the tools with a selected area, and once per owner, so a password manager asks once for a secret they share:
+        foreach (var toolsOfOwner in tools.Where(tool => selectedAreasByToolId.ContainsKey(tool.Definition.Id)).GroupBy(tool => GetSettingsOwnerId(tool.Definition), StringComparer.Ordinal))
+        {
+            var values = await this.GetSettingsAsync(toolsOfOwner.Select(tool => tool.Definition).ToList());
+            foreach (var tool in toolsOfOwner)
+            {
+                var issue = CollectSettings(tool.Definition, selectedAreasByToolId[tool.Definition.Id], values, options, PluginFactory.EnterpriseEncryption, settingsManager.ConfigurationData.App.EnterpriseEncryptionExportFormat, lockedValues, defaultValues);
+                if (issue is not null)
+                    return new(ErrorMessage: issue);
+            }
         }
 
         return BuildConfigurationSection(lockedValues, defaultValues, options, collectionId, minimumProviderConfidence, approvalNeed);
@@ -109,7 +113,7 @@ public sealed partial class ToolSettingsService
             if (!values.TryGetValue(fieldName, out var value))
                 continue;
 
-            var key = ManagedSettingKey(definition.Id, fieldName);
+            var key = ManagedSettingKey(GetSettingsOwnerId(definition), fieldName);
             if (definition.SettingsSchema.Properties[fieldName].Secret)
             {
                 if (!options.IncludeSecrets || string.IsNullOrWhiteSpace(value))

@@ -29,7 +29,8 @@ public static class PlainFileExport
     /// markdown, or csv, whenever it was asked for a web page, a document, or data; any other block
     /// is code, in whatever language the model named, or in none. Either way, the block already is
     /// the finished file: we hand it through untouched rather than taking it apart and reassembling
-    /// it. We do not judge what the block holds, either. A browser shows a fragment of HTML just as
+    /// it. Only a table in a block gets the guard against formulas, see CsvWriter.GuardFormulas. We
+    /// do not judge what the block holds, either. A browser shows a fragment of HTML just as
     /// well as an entire page, and a LaTeX fragment or a few lines of code are still what the user
     /// asked for. Last, every formula the chat shows on its own is a file of LaTeX, see
     /// MarkdownRenderPlanner, whether the model wrote it between $$ or into a code block of LaTeX.
@@ -142,9 +143,16 @@ public static class PlainFileExport
     /// its highlighting.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// A block the model never closed is left out. That happens when an answer broke off, at the
     /// output limit of the model for example, and the file would end wherever the answer did: half
     /// a web page, half a table, or half a program is nothing anybody wants to save.
+    /// </para>
+    /// <para>
+    /// A table gets the guard against formulas, just as a table written with pipes does. Its fields
+    /// come from the model, which a prompt injection may steer, and a spreadsheet would compute the
+    /// ones which start like a formula.
+    /// </para>
     /// </remarks>
     private static FoundFile? Read(FencedCodeBlock block)
     {
@@ -168,7 +176,7 @@ public static class PlainFileExport
         var separatorPosition = firstLine.IndexOf(blockSeparator);
         var fallback = (separatorPosition >= 0 ? firstLine[..separatorPosition] : firstLine).Trim().Trim('"').ToString();
 
-        return new(fallback, format, SourceCodeLanguage.NONE, content);
+        return new(fallback, format, SourceCodeLanguage.NONE, CsvWriter.GuardFormulas(content));
     }
 
     /// <summary>

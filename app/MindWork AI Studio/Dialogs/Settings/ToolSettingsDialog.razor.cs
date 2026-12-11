@@ -12,10 +12,12 @@ namespace AIStudio.Dialogs.Settings;
 /// Shows and saves the settings of one entry of the tool catalog.
 /// </summary>
 /// <remarks>
-/// An entry is a tool collection, see ToolCollectionDefinition. Its tools keep their settings to
-/// themselves, so the dialog shows one section per tool, and an organization still addresses each
-/// field as "toolId.fieldName". A tool which belongs to no declared collection forms an entry of its
-/// own, and the dialog looks as it always did for it: one section without a heading.
+/// An entry is a tool collection, see ToolCollectionDefinition. Its tools keep their settings with
+/// their settings owner, see ToolSettingsService.GetSettingsOwnerId, so the dialog shows one section
+/// per owner, and an organization still addresses each field as "ownerId.fieldName". A tool without
+/// an owner of its own keeps its settings under its own ID, so its section is the one it always had.
+/// A tool which belongs to no declared collection forms an entry of its own, and the dialog looks as
+/// it always did for it: one section without a heading.
 /// </remarks>
 public partial class ToolSettingsDialog : SettingsDialogBase
 {
@@ -32,7 +34,7 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     private ToolSettingsService ToolSettingsService { get; init; } = null!;
 
     private ToolCatalogItem? item;
-    private IReadOnlyList<ToolSection> sections = [];
+    private IReadOnlyList<OwnerSection> sections = [];
     private string validationMessage = string.Empty;
     private ToolApprovalNeed approvalNeed;
 
@@ -45,9 +47,15 @@ public partial class ToolSettingsDialog : SettingsDialogBase
 
         this.approvalNeed = this.item.ApprovalNeed.Need;
 
-        var loadedSections = new List<ToolSection>(this.item.Tools.Count);
-        foreach (var tool in this.item.Tools)
-            loadedSections.Add(new(tool.Definition, tool.Implementation, await this.ToolSettingsService.GetSettingsAsync(tool.Definition), BuildFieldGroups(tool.Definition)));
+        var loadedSections = new List<OwnerSection>(this.item.Tools.Count);
+        foreach (var toolsOfOwner in this.item.Tools.GroupBy(tool => ToolSettingsService.GetSettingsOwnerId(tool.Definition), StringComparer.Ordinal))
+        {
+            var tools = toolsOfOwner.Select(tool => new SectionTool(tool.Definition, tool.Implementation)).ToList();
+
+            // Once for all tools of the owner, so a password manager asks once for a secret they share:
+            var values = await this.ToolSettingsService.GetSettingsAsync(tools.Select(tool => tool.Definition).ToList());
+            loadedSections.Add(new(tools, values, new Dictionary<string, string>(values, StringComparer.Ordinal), BuildFieldGroups(tools)));
+        }
 
         this.sections = loadedSections;
     }
@@ -62,13 +70,13 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     private bool IsSwitchedOffByUser => this.item?.SwitchOffReason is ToolOfferBlockReason.TOOL_SWITCHED_OFF_BY_USER;
 
     /// <summary>
-    /// Whether each section is headed by the name of its tool.
+    /// Whether each section is headed by the names of its tools.
     /// </summary>
     /// <remarks>
-    /// Only when the entry holds more than one tool. Otherwise the title of the dialog names the
+    /// Only when the entry holds more than one section. Otherwise the title of the dialog names the
     /// tool already.
     /// </remarks>
-    private bool ShowsToolHeaders => this.sections.Count > 1;
+    private bool ShowsSectionHeaders => this.sections.Count > 1;
 
     /// <summary>
     /// Whether the switch shows that the calls of this tool require confirmation, as edited so far.
@@ -130,40 +138,54 @@ public partial class ToolSettingsDialog : SettingsDialogBase
             : string.Empty;
     }
 
-    private static string GetValue(ToolSection section, string fieldName) => section.Values.GetValueOrDefault(fieldName, string.Empty);
+    /// <summary>
+    /// The heading of a section: the name of its tool, or the names of all tools which share the owner.
+    /// </summary>
+    private static string GetSectionName(OwnerSection section) => string.Join(", ", section.Tools.Select(tool => tool.Implementation.GetDisplayName()));
+
+    private static string GetValue(OwnerSection section, string fieldName) => section.Values.GetValueOrDefault(fieldName, string.Empty);
 
     /// <summary>
-    /// Splits the tool's settings fields into the groups the tool declared for them.
+    /// Splits the settings fields of the tools of one owner into the groups the tools declared for them.
     /// </summary>
     /// <remarks>
-    /// Groups appear in the order in which their first field appears in the schema, and the
-    /// fields keep the order the tool wrote them in. That is the order the fields have always
+    /// Groups appear in the order in which their first field appears in the schemas, and the
+    /// fields keep the order the tools wrote them in. That is the order the fields have always
     /// been rendered in, so a tool without groups looks exactly as it did before: one group
     /// with an empty name, holding everything.<br/><br/>
+    /// A field which two tools of the owner declare is one setting, so it appears once, as the
+    /// first of these tools presents it.<br/><br/>
     /// A schema does not change while the dialog is open, so this runs once rather than on
     /// every render.
     /// </remarks>
-    private static IReadOnlyList<FieldGroup> BuildFieldGroups(ToolDefinition definition)
+    private static IReadOnlyList<FieldGroup> BuildFieldGroups(IReadOnlyList<SectionTool> tools)
     {
         var groups = new List<FieldGroup>();
         var groupIndexByKey = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var property in definition.SettingsSchema.Properties)
+        var fieldNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var tool in tools)
         {
-            if (!groupIndexByKey.TryGetValue(property.Value.Group, out var groupIndex))
+            foreach (var (fieldName, fieldDefinition) in tool.Definition.SettingsSchema.Properties)
             {
-                groupIndex = groups.Count;
-                groupIndexByKey[property.Value.Group] = groupIndex;
-                groups.Add(new FieldGroup(property.Value.Group, []));
-            }
+                if (!fieldNames.Add(fieldName))
+                    continue;
 
-            groups[groupIndex].Fields.Add(property);
+                if (!groupIndexByKey.TryGetValue(fieldDefinition.Group, out var groupIndex))
+                {
+                    groupIndex = groups.Count;
+                    groupIndexByKey[fieldDefinition.Group] = groupIndex;
+                    groups.Add(new FieldGroup(fieldDefinition.Group, []));
+                }
+
+                groups[groupIndex].Fields.Add(new(fieldName, fieldDefinition, tool));
+            }
         }
 
         return groups;
     }
 
     /// <summary>
-    /// The groups of one tool as they are rendered right now, without the fields the tool is hiding.
+    /// The groups of one section as they are rendered right now, without the fields the tools are hiding.
     /// </summary>
     /// <remarks>
     /// Which fields make sense can depend on what is filled in, so this is built on every
@@ -173,12 +195,12 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// Cheap enough to be called more than once per render: a tool has a handful of settings,
     /// and asking the tool about one of them costs a dictionary lookup or two.
     /// </remarks>
-    private static IReadOnlyList<FieldGroup> BuildVisibleFieldGroups(ToolSection section)
+    private static IReadOnlyList<FieldGroup> BuildVisibleFieldGroups(OwnerSection section)
     {
         var visibleGroups = new List<FieldGroup>();
         foreach (var group in section.FieldGroups)
         {
-            var visibleFields = group.Fields.Where(field => section.Implementation.IsSettingsFieldVisible(field.Key, section.Values)).ToList();
+            var visibleFields = group.Fields.Where(field => field.Tool.Implementation.IsSettingsFieldVisible(field.Name, section.Values)).ToList();
             if (visibleFields.Count > 0)
                 visibleGroups.Add(new FieldGroup(group.Key, visibleFields));
         }
@@ -194,23 +216,24 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// heading above the only box would say nothing the dialog's title does not say already.
     /// As soon as there is a second box, each of them has to state which one it is — the box
     /// holding the fields that belong to no group in particular included.<br/><br/>
-    /// It counts the boxes of the tool that are actually rendered, so a group the tool hides
+    /// It counts the boxes of the section that are actually rendered, so a group the tool hides
     /// entirely does not leave the remaining box with a heading it does not need.
     /// </remarks>
-    private static bool ShowsGroupHeader(ToolSection section, FieldGroup group) => BuildVisibleFieldGroups(section).Count > 1 || !string.IsNullOrEmpty(group.Key);
+    private static bool ShowsGroupHeader(OwnerSection section, FieldGroup group) => BuildVisibleFieldGroups(section).Count > 1 || !string.IsNullOrEmpty(group.Key);
 
     /// <remarks>
     /// The ungrouped fields have no name of their own, so the label hook hands back their
     /// empty group name. A tool may still name them through that same hook; when it does not,
-    /// they are simply what is left over next to the named groups.
+    /// they are simply what is left over next to the named groups.<br/><br/>
+    /// The tool which declared the first field of the group names it.
     /// </remarks>
-    private string GetGroupLabel(ToolSection section, string groupKey)
+    private string GetGroupLabel(FieldGroup group)
     {
-        var label = section.Implementation.GetSettingsGroupLabel(groupKey);
+        var label = group.Fields[0].Tool.Implementation.GetSettingsGroupLabel(group.Key);
         return string.IsNullOrEmpty(label) ? T("General") : label;
     }
 
-    private static IReadOnlyList<ToolSettingsGroupLink> GetGroupLinks(ToolSection section, string groupKey) => section.Implementation.GetSettingsGroupLinks(groupKey);
+    private static IReadOnlyList<ToolSettingsGroupLink> GetGroupLinks(FieldGroup group) => group.Fields[0].Tool.Implementation.GetSettingsGroupLinks(group.Key);
 
     /// <summary>
     /// What the tools want to say about their settings as they stand right now.
@@ -218,27 +241,33 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// <remarks>
     /// Asked on every render, so a warning follows the value it is about instead of waiting for
     /// the next save. These are not errors: they describe settings that are allowed and do
-    /// something other than what they look like, and the dialog saves them either way.
+    /// something other than what they look like, and the dialog saves them either way. Tools which
+    /// share an owner see the same values, so a warning two of them give appears once.
     /// </remarks>
-    private IEnumerable<string> GetSettingsWarnings() => this.sections.SelectMany(section => section.Implementation.GetSettingsWarnings(section.Values));
+    private IEnumerable<string> GetSettingsWarnings() => this.sections
+        .SelectMany(section => section.Tools.SelectMany(tool => tool.Implementation.GetSettingsWarnings(section.Values)))
+        .Distinct(StringComparer.Ordinal);
 
-    private static string GetFieldLabel(ToolSection section, string fieldName, ToolSettingsFieldDefinition fieldDefinition) =>
-        section.Implementation.GetSettingsFieldLabel(fieldName, fieldDefinition);
+    private static string GetFieldLabel(SectionField field) => field.Tool.Implementation.GetSettingsFieldLabel(field.Name, field.Definition);
 
-    private static string GetFieldDefaultValue(ToolSection section, string fieldName, ToolSettingsFieldDefinition fieldDefinition) =>
-        section.Implementation.GetSettingsFieldDefaultValue(fieldName, fieldDefinition) ?? string.Empty;
+    private static string GetFieldDefaultValue(SectionField field) => field.Tool.Implementation.GetSettingsFieldDefaultValue(field.Name, field.Definition) ?? string.Empty;
 
-    private string GetFieldDescription(ToolSection section, string fieldName, ToolSettingsFieldDefinition fieldDefinition)
+    private string GetFieldDescription(SectionField field)
     {
-        var description = section.Implementation.GetSettingsFieldDescription(fieldName, fieldDefinition);
-        var defaultValue = GetFieldDefaultValue(section, fieldName, fieldDefinition);
+        var description = field.Tool.Implementation.GetSettingsFieldDescription(field.Name, field.Definition);
+        var defaultValue = GetFieldDefaultValue(field);
         if (string.IsNullOrWhiteSpace(defaultValue))
             return description;
 
         return string.Format(T("{0} Default: {1}"), description, defaultValue);
     }
 
-    private bool IsFieldDisabled(ToolSection section, string fieldName) => this.ToolSettingsService.IsFieldLocked(section.Definition, fieldName);
+    private bool IsFieldDisabled(SectionField field) => this.ToolSettingsService.IsFieldLocked(field.Tool.Definition, field.Name);
+
+    /// <summary>
+    /// Whether a field must be filled in: when any tool of the section requires it.
+    /// </summary>
+    private static bool IsFieldRequired(OwnerSection section, SectionField field) => section.Tools.Any(tool => tool.Definition.SettingsSchema.Required.Contains(field.Name));
 
     /// <summary>
     /// Checks an API key while the user types it, and leaves every other field alone.
@@ -266,16 +295,16 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     {
         foreach (var section in this.sections)
         {
-            foreach (var (fieldName, fieldDefinition) in section.Definition.SettingsSchema.Properties)
+            foreach (var field in section.FieldGroups.SelectMany(group => group.Fields))
             {
-                if (!fieldDefinition.IsAPIKey || this.IsFieldDisabled(section, fieldName))
+                if (!field.Definition.IsAPIKey || this.IsFieldDisabled(field))
                     continue;
 
-                var issue = APIKeyValidation.Validate(GetValue(section, fieldName));
+                var issue = APIKeyValidation.Validate(GetValue(section, field.Name));
                 if (issue is null)
                     continue;
 
-                message = $"{GetFieldLabel(section, fieldName, fieldDefinition)}: {issue}";
+                message = $"{GetFieldLabel(field)}: {issue}";
                 return true;
             }
         }
@@ -284,21 +313,26 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         return false;
     }
 
-    private static string GetFieldPlaceholder(ToolSection section, string fieldName, ToolSettingsFieldDefinition fieldDefinition) =>
-        string.IsNullOrWhiteSpace(GetValue(section, fieldName)) ? GetFieldDefaultValue(section, fieldName, fieldDefinition) : string.Empty;
+    private static string GetFieldPlaceholder(OwnerSection section, SectionField field) =>
+        string.IsNullOrWhiteSpace(GetValue(section, field.Name)) ? GetFieldDefaultValue(field) : string.Empty;
 
-    private void UpdateValue(ToolSection section, string fieldName, string? value)
+    private void UpdateValue(OwnerSection section, string fieldName, string? value)
     {
         section.Values[fieldName] = value ?? string.Empty;
         this.validationMessage = string.Empty;
     }
 
     /// <summary>
-    /// Checks the settings of every tool, and saves those of the tools which have any.
+    /// Checks the settings of every tool, and saves those of each owner which has any, once per owner.
     /// </summary>
     /// <remarks>
     /// Nothing is saved while one tool is not satisfied, so a collection never ends up with some
-    /// of its tools configured and the others not, which would leave it unusable all the same.
+    /// of its tools configured and the others not, which would leave it unusable all the same.<br/><br/>
+    /// A secret the keyring refuses keeps the dialog open and says why, while everything else is
+    /// saved: the user may fix the keyring, e.g., unlock it, and save again, or cancel.<br/><br/>
+    /// Only the secrets the user changed are saved, see ToolSettingsService.LeaveOutUnchangedSecrets:
+    /// a secret the keyring could not read when the dialog opened looks empty, and saving it empty
+    /// would remove it.
     /// </remarks>
     private async Task Save()
     {
@@ -313,14 +347,17 @@ public partial class ToolSettingsDialog : SettingsDialogBase
 
         foreach (var section in this.sections)
         {
-            var validationState = await this.ToolSettingsService.ValidateSettingsAsync(section.Definition, section.Values, section.Implementation);
-            if (validationState.IsConfigured)
-                continue;
+            foreach (var tool in section.Tools)
+            {
+                var validationState = await this.ToolSettingsService.ValidateSettingsAsync(tool.Definition, section.Values, tool.Implementation);
+                if (validationState.IsConfigured)
+                    continue;
 
-            this.validationMessage = !string.IsNullOrWhiteSpace(validationState.Message)
-                ? validationState.Message
-                : string.Format(TA("Please configure the required settings: {0}"), string.Join(", ", validationState.MissingRequiredFields));
-            return;
+                this.validationMessage = !string.IsNullOrWhiteSpace(validationState.Message)
+                    ? validationState.Message
+                    : string.Format(TA("Please configure the required settings: {0}"), string.Join(", ", validationState.MissingRequiredFields));
+                return;
+            }
         }
 
         //
@@ -331,9 +368,22 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         if (approvalNeedChanged)
             this.ToolRegistry.SetApprovalNeed(this.item.Id, this.approvalNeed);
 
-        var sectionsWithSettings = this.sections.Where(section => section.Definition.SettingsSchema.Properties.Count > 0).ToList();
+        var keyringIssue = string.Empty;
+        var sectionsWithSettings = this.sections.Where(section => section.FieldGroups.Count > 0).ToList();
         foreach (var section in sectionsWithSettings)
-            await this.ToolSettingsService.SaveSettingsAsync(section.Definition, section.Values);
+        {
+            var definitions = section.Tools.Select(tool => tool.Definition).ToList();
+            var changedValues = ToolSettingsService.LeaveOutUnchangedSecrets(definitions, section.Values, section.LoadedValues);
+            var result = await this.ToolSettingsService.SaveSettingsAsync(definitions, changedValues);
+            if (!result.IsSaved && string.IsNullOrEmpty(keyringIssue))
+                keyringIssue = this.DescribeKeyringIssue(section, result);
+        }
+
+        if (!string.IsNullOrEmpty(keyringIssue))
+        {
+            this.validationMessage = keyringIssue;
+            return;
+        }
 
         if (approvalNeedChanged && sectionsWithSettings.Count is 0)
         {
@@ -344,13 +394,36 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         this.MudDialog.Close();
     }
 
+    /// <summary>
+    /// Tells the user which secret the keyring refused, and why.
+    /// </summary>
+    private string DescribeKeyringIssue(OwnerSection section, ToolSettingsSaveResult result)
+    {
+        var field = section.FieldGroups.SelectMany(group => group.Fields).FirstOrDefault(candidate => candidate.Name == result.FieldName);
+        var fieldLabel = field is null ? result.FieldName : GetFieldLabel(field);
+        var message = string.Format(TA("AI Studio could not save the field '{0}' in the secure storage of your operating system. Your other settings were saved."), fieldLabel);
+        return string.IsNullOrWhiteSpace(result.Issue) ? message : $"{message} {result.Issue}";
+    }
+
+    /// <summary>
+    /// The settings of the tools which share one settings owner, shown and saved together.
+    /// </summary>
+    /// <param name="Tools">The tools, in the order of the collection.</param>
+    /// <param name="Values">The values as they are being edited, shared by all of these tools.</param>
+    /// <param name="LoadedValues">The values as they were loaded when the dialog opened, to tell which secrets the user changed.</param>
+    /// <param name="FieldGroups">The groups of their fields, in the order the tools declared them.</param>
+    private sealed record OwnerSection(IReadOnlyList<SectionTool> Tools, Dictionary<string, string> Values, IReadOnlyDictionary<string, string> LoadedValues, IReadOnlyList<FieldGroup> FieldGroups);
+
     /// <param name="Definition">The tool.</param>
     /// <param name="Implementation">The implementation of the tool, which labels and checks its fields.</param>
-    /// <param name="Values">The values as they are being edited.</param>
-    /// <param name="FieldGroups">The groups of its fields, in the order the tool declared them.</param>
-    private sealed record ToolSection(ToolDefinition Definition, IToolImplementation Implementation, Dictionary<string, string> Values, IReadOnlyList<FieldGroup> FieldGroups);
+    private sealed record SectionTool(ToolDefinition Definition, IToolImplementation Implementation);
+
+    /// <param name="Name">The name of the field, as the schema names it.</param>
+    /// <param name="Definition">The field, as the tool which presents it declared it.</param>
+    /// <param name="Tool">The first tool of the section which declares the field, which labels and checks it.</param>
+    private sealed record SectionField(string Name, ToolSettingsFieldDefinition Definition, SectionTool Tool);
 
     /// <param name="Key">The group's name from the schema, or empty for the ungrouped fields.</param>
-    /// <param name="Fields">The fields of this group, in the order the tool declared them.</param>
-    private sealed record FieldGroup(string Key, List<KeyValuePair<string, ToolSettingsFieldDefinition>> Fields);
+    /// <param name="Fields">The fields of this group, in the order the tools declared them.</param>
+    private sealed record FieldGroup(string Key, List<SectionField> Fields);
 }

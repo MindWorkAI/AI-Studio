@@ -147,7 +147,7 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
 
     public string Icon => "<image href=\"images/tool-icons/confluence.svg\" width=\"24\" height=\"24\" />";
 
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // Only the configured wiki gets the query, and a redirect out of it is refused:
     public ToolOutboundData OutboundData => ToolOutboundData.CONFIGURED_SERVICE;

@@ -4,7 +4,8 @@ namespace AIStudio.Assistants.BatchProcessing;
 
 /// <summary>
 /// Reads the CSV files of the batch processing assistant. Writing them is the job of CsvWriter,
-/// which quotes fields according to RFC 4180 using the separator selected for the respective file.
+/// which quotes fields according to RFC 4180 using the separator selected for the respective file
+/// and guards fields which a spreadsheet would compute as formulas.
 /// </summary>
 public static class BatchProcessingCsv
 {
@@ -13,7 +14,9 @@ public static class BatchProcessingCsv
     /// </summary>
     /// <remarks>
     /// We parse the file ourselves instead of splitting lines, because quoted
-    /// fields may contain the separator and line breaks.
+    /// fields may contain the separator and line breaks. Each field loses the
+    /// guard against formulas, so that a continued run finds its documents and
+    /// keeps the answers as the model wrote them.
     /// </remarks>
     private static List<List<string>> Parse(string content, char separator)
     {
@@ -79,7 +82,7 @@ public static class BatchProcessingCsv
 
         void EndField()
         {
-            fields.Add(field.ToString());
+            fields.Add(CsvWriter.RemoveFormulaGuard(field.ToString()));
             field.Clear();
         }
 

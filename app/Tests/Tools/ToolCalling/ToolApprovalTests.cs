@@ -399,7 +399,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     {
         ChatThread = thread,
         RunnableTools = [(tool.GetDefinition(), tool)],
-        ToolExecutor = new ToolExecutor(this.CreateToolSettingsService(), NullLogger<ToolExecutor>.Instance),
+        ToolExecutor = this.CreateToolExecutor(),
         Provider = new NoProvider(),
         CurrentAssistantContent = answer,
         ProviderInstanceName = "Test provider",

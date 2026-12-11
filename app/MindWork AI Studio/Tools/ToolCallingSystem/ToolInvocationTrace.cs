@@ -92,7 +92,7 @@ public sealed class ToolInvocationTrace
         var texts = new List<string>();
         using var keptArguments = this.ReadKeptArguments();
         if (keptArguments is not null)
-            ToolExecutor.CollectStrings(keptArguments.RootElement, texts);
+            JsonStringValues.Collect(keptArguments.RootElement, texts);
 
         return texts;
     }

@@ -84,6 +84,24 @@ public static class ConversationSummaryInput
     }
 
     /// <summary>
+    /// The bare text of a message of the last exchange, which follows the summary word for word.
+    /// </summary>
+    /// <remarks>
+    /// An answer reads as the user reads it: without the thinking which an answer stored by an older
+    /// version of AI Studio may still hold, and without a note which the model wrote itself, see
+    /// StringExtensions.RemoveTextNotMeantForUser. A message of the user keeps its text.
+    /// </remarks>
+    /// <param name="block">The block of the message.</param>
+    /// <returns>The text, or an empty string when the message carries none.</returns>
+    public static string TextOfKeptMessage(ContentBlock block)
+    {
+        if (block.Content is not ContentText text)
+            return string.Empty;
+
+        return block.Role is ChatRole.AI ? text.Text.RemoveTextNotMeantForUser() : text.Text;
+    }
+
+    /// <summary>
     /// Splits the messages into parts of at most the given number of tokens each.
     /// </summary>
     /// <remarks>

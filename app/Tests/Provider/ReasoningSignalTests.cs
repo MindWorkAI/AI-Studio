@@ -84,6 +84,33 @@ public sealed class ReasoningSignalTests
     }
 
     [Test]
+    public void ThinkingOfMistralSaysThatTheModelReasons()
+    {
+        //
+        // Mistral's API sends the thinking of its reasoning models as a part of the content:
+        //
+        var chunk = ReadChatCompletion("""{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"magistral-medium-latest","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"Let me consider this."}]}]}}]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chunk.IsReasoning, Is.True);
+            Assert.That(chunk.Content, Is.Empty, "The thinking itself does not show.");
+        }
+    }
+
+    [Test]
+    public void TextOfMistralIsNoReasoning()
+    {
+        var chunk = ReadChatCompletion("""{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"magistral-medium-latest","choices":[{"index":0,"delta":{"content":[{"type":"text","text":"The answer."}]}}]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chunk.IsReasoning, Is.False);
+            Assert.That(chunk.Content, Is.EqualTo("The answer."));
+        }
+    }
+
+    [Test]
     public void ContentOfAChatCompletionIsNoReasoning()
     {
         var chunk = ReadChatCompletion("""{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"deepseek-reasoner","choices":[{"index":0,"delta":{"content":"The answer."}}]}""");

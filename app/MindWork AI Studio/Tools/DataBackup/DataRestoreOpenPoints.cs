@@ -64,7 +64,7 @@ public static class DataRestoreOpenPoints
                 openPoints.Add(new(DataRestoreOpenPointKind.MAILBOX_WITHOUT_PASSWORD, mailbox.Name));
 
         foreach (var toolSecret in toolSecrets)
-            if (!await secrets.HasSecretAsync(new ToolSettingsSecretId(toolSecret.ToolId, toolSecret.FieldName), SecretStoreType.TOOL_SETTINGS))
+            if (!await secrets.HasSecretAsync(new ToolSettingsSecretId(toolSecret.SettingsOwnerId, toolSecret.FieldName), SecretStoreType.TOOL_SETTINGS))
                 openPoints.Add(new(DataRestoreOpenPointKind.TOOL_WITHOUT_SECRET, toolSecret.ToolName, toolSecret.SettingLabel));
 
         var batchProcessing = settings.BatchProcessing;
