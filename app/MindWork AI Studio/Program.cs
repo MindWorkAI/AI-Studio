@@ -305,6 +305,7 @@ internal sealed class Program
         builder.Services.AddSingleton<DatabaseClientProvider>();
         builder.Services.AddHostedService<GlobalShortcutService>(serviceProvider => serviceProvider.GetRequiredService<GlobalShortcutService>());
         builder.Services.AddHostedService<InterfaceSizeService>();
+        builder.Services.AddSingleton<ModelListingService>();
         builder.Services.AddHostedService<RustAvailabilityMonitorService>();
         builder.Services.AddSingleton<NativeShareService>();
         builder.Services.AddScoped<PluginShareService>();

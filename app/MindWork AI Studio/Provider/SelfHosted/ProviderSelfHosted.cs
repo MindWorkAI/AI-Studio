@@ -240,7 +240,7 @@ public sealed class ProviderSelfHosted(Host host, string hostname) : BaseProvide
         }
         catch (Exception e) when (this.IsTimeoutException(e, token))
         {
-            await this.SendTimeoutError("loading the available models");
+            await this.SendModelLoadTimeoutError();
             LOGGER.LogError(e, "Timed out while loading models from self-hosted provider '{ProviderInstanceName}'.", this.InstanceName);
             return FailedModelLoadResult(ModelLoadFailureReason.PROVIDER_UNAVAILABLE, e.Message);
         }
@@ -335,7 +335,7 @@ public sealed class ProviderSelfHosted(Host host, string hostname) : BaseProvide
         }
         catch (Exception e) when (this.IsTimeoutException(e, token))
         {
-            await this.SendTimeoutError("loading the available models");
+            await this.SendModelLoadTimeoutError();
             LOGGER.LogError(e, "Timed out while loading models from llama.cpp provider '{ProviderInstanceName}'.", this.InstanceName);
             return FailedModelLoadResult(ModelLoadFailureReason.PROVIDER_UNAVAILABLE, e.Message);
         }
