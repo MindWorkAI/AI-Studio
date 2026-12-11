@@ -90,7 +90,8 @@ public static class ContentExtensions
         ///
         /// Apart from that, the file is what the model wrote, scripts of a web page included. Saving it
         /// is what the user chose to do; the chat still never renders it. Code only gets what its tools
-        /// expect of a file, see ToSourceCodeFile.
+        /// expect of a file, see ToSourceCodeFile, and a table the guard against formulas, see
+        /// PlainFileExport.ExtractFiles.
         /// </remarks>
         /// <param name="file">The file, as PlainFileExport.ExtractFiles read it out of this content.</param>
         /// <returns>The content of the file to write.</returns>

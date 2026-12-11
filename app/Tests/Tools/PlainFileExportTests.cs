@@ -292,6 +292,41 @@ public sealed class PlainFileExportTests
         }
     }
 
+    [Test]
+    public void ACellWhichStartsLikeAFormulaStaysText()
+    {
+        var files = PlainFileExport.ExtractFiles(MarkdownRenderPlanner.Build(Lines("| Formula | Result |", "|---|---|", "| =1+1 | 2 |", "| -5 | -5 |")), ',');
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(files, Has.Count.EqualTo(1));
+            Assert.That(files.FirstOrDefault()?.Content, Is.EqualTo("Formula,Result\r\n'=1+1,2\r\n-5,-5\r\n"), "A spreadsheet has to show what the model wrote instead of computing it, while a number stays a number.");
+        }
+    }
+
+    [TestCase("csv", "Formula,Result\n=1+1,2", "Formula,Result\n'=1+1,2")]
+    [TestCase("tsv", "Formula\tResult\n=1+1\t2", "Formula\tResult\n'=1+1\t2")]
+    public void ATableInACodeBlockGetsTheGuardAgainstFormulas(string language, string table, string expected)
+    {
+        var files = PlainFileExport.ExtractFiles(MarkdownRenderPlanner.Build(Lines($"```{language}", table, "```")), ',');
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(files, Has.Count.EqualTo(1));
+            Assert.That(files.FirstOrDefault()?.Content, Is.EqualTo(expected), "Asked for a CSV file, a model writes a code block, and a spreadsheet would compute its formulas just the same.");
+        }
+    }
+
+    [Test]
+    public void ATableInACodeBlockOtherwiseStaysAsTheModelWroteIt()
+    {
+        const string TABLE = "Quarter,Revenue\nQ1,\"1,000\"\nQ2,-5";
+
+        var files = PlainFileExport.ExtractFiles(MarkdownRenderPlanner.Build(Lines("```csv", TABLE, "```")), ',');
+
+        Assert.That(files.FirstOrDefault()?.Content, Is.EqualTo(TABLE));
+    }
+
     private static string Lines(params string[] lines) => string.Join('\n', lines);
 
     /// <summary>
