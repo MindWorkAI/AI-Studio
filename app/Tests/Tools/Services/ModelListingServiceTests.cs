@@ -69,6 +69,32 @@ public sealed class ModelListingServiceTests
         }
     }
 
+    [Test]
+    public void AProviderWhoseWindowTheExpertSettingsSetIsNotAskedFor()
+    {
+        //
+        // The expert settings win over what the list states, so loading it ahead of time would
+        // change nothing anybody sees. A configuration plugin writes into the same place.
+        //
+        var configured = new AIStudio.Settings.Provider(0, A_MACHINE, "Test", STATING_PROVIDER, new Model(MODEL, null))
+        {
+            CapabilityOverrides = new() { ContextWindowTokens = 32_768 }
+        };
+
+        Assert.That(this.service.ShouldAsk(configured), Is.False);
+    }
+
+    [Test]
+    public void AProviderWhoseExpertSettingsLeaveTheWindowOpenIsAskedFor()
+    {
+        var configured = new AIStudio.Settings.Provider(0, A_MACHINE, "Test", STATING_PROVIDER, new Model(MODEL, null))
+        {
+            CapabilityOverrides = new() { FunctionCalling = true }
+        };
+
+        Assert.That(this.service.ShouldAsk(configured), Is.True);
+    }
+
     [TestCase(LLMProviders.OPEN_AI, TestName = "OpenAI, whose list states no window")]
     [TestCase(LLMProviders.GWDG, TestName = "GWDG, whose list states no window")]
     [TestCase(LLMProviders.NONE, TestName = "No provider at all")]

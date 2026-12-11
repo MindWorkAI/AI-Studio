@@ -46,10 +46,29 @@ public sealed class ModelListingService(ILogger<ModelListingService> logger, IHo
     /// <param name="provider">The configured provider, e.g., the one somebody just selected.</param>
     public void LoadIfUnknown(AIStudio.Settings.Provider provider)
     {
-        if (!this.ShouldAsk(provider.UsedLLMProvider, provider.Id, provider.Model.Id))
+        if (!this.ShouldAsk(provider))
             return;
 
         _ = this.LoadQuietlyAsync(provider);
+    }
+
+    /// <summary>
+    /// Whether to ask a configured provider for its models now, and if so, notes that it was asked.
+    /// </summary>
+    /// <remarks>
+    /// A window set in the expert settings, by the person or by a configuration plugin, wins over
+    /// whatever the list states, see ProviderExtensions.GetModelProfile. Loading the list ahead of
+    /// time would then change nothing anybody sees, so the provider is not asked. The list still
+    /// loads before every chat round, as it always does.
+    /// </remarks>
+    /// <param name="provider">The configured provider.</param>
+    /// <returns>Whether nobody set the window, and the other conditions hold, see the overload with the IDs.</returns>
+    internal bool ShouldAsk(AIStudio.Settings.Provider provider)
+    {
+        if (provider.CapabilityOverrides?.ContextWindowTokens is not null)
+            return false;
+
+        return this.ShouldAsk(provider.UsedLLMProvider, provider.Id, provider.Model.Id);
     }
 
     /// <summary>
