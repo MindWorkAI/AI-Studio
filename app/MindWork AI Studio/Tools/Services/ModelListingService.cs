@@ -49,16 +49,36 @@ public sealed partial class ModelListingService : BackgroundService
             while ((!this.settingsManager.HasCompletedInitialSettingsLoad || string.IsNullOrWhiteSpace(SettingsManager.DataDirectory)) && !stoppingToken.IsCancellationRequested)
                 await Task.Delay(SETTINGS_LOAD_CHECK_INTERVAL, stoppingToken);
 
+            //
+            // Listen before restoring: a provider may report while the file is read, e.g., one
+            // somebody selected right after the start, and that report has to be written as well.
+            // Restoring raises nothing, so it wakes no write of its own.
+            //
+            ListedModels.Shared.Changed += this.OnListingsChanged;
+
             var stored = await ModelListingsStore.TryLoadAsync(SettingsManager.DataDirectory!, this.logger, stoppingToken);
             if (stored is not null)
                 ListedModels.Shared.Restore(stored, this.IsConfigured);
 
-            ListedModels.Shared.Changed += this.OnListingsChanged;
             while (!stoppingToken.IsCancellationRequested)
             {
                 await this.changed.WaitAsync(stoppingToken);
                 await Task.Delay(SAVE_DELAY, stoppingToken);
-                await this.SaveAsync(stoppingToken);
+
+                //
+                // One write which fails must not end the writing for the rest of the run, e.g.,
+                // when somebody changes the providers just while the snapshot is taken. The
+                // windows are still in memory, and the next change writes them again:
+                //
+                try
+                {
+                    await this.SaveAsync(stoppingToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    this.hasUnsavedChanges = true;
+                    this.logger.LogWarning(exception, "The context windows of the providers cannot be stored this time. They are stored again with the next change.");
+                }
             }
         }
         catch (OperationCanceledException)
@@ -78,8 +98,26 @@ public sealed partial class ModelListingService : BackgroundService
         await this.stopping.CancelAsync();
         await base.StopAsync(cancellationToken);
 
-        if (this.hasUnsavedChanges)
+        if (!this.hasUnsavedChanges)
+            return;
+
+        try
+        {
             await this.SaveAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            this.logger.LogWarning(exception, "The context windows of the providers cannot be stored before the app stops.");
+        }
+    }
+
+    public override void Dispose()
+    {
+        // A report after this point must not reach the disposed semaphore:
+        ListedModels.Shared.Changed -= this.OnListingsChanged;
+        base.Dispose();
+        this.changed.Dispose();
+        this.stopping.Dispose();
     }
 
     /// <summary>
