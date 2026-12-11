@@ -2,7 +2,6 @@ using AIStudio.Models;
 using AIStudio.Models.Live;
 using AIStudio.Provider;
 using AIStudio.Settings;
-using AIStudio.Tools;
 using AIStudio.Tools.Services;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -38,7 +37,6 @@ public sealed class ModelListingServiceTests
     {
         ListedModels.Shared.Report(A_MACHINE, []);
         ListedModels.Shared.Report(ANOTHER_MACHINE, []);
-        MessageBus.INSTANCE.Unregister(this.service);
         this.service.Dispose();
     }
 

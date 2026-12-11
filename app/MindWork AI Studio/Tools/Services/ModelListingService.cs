@@ -23,9 +23,6 @@ public sealed partial class ModelListingService : BackgroundService
     {
         this.logger = logger;
         this.settingsManager = settingsManager;
-
-        MessageBus.INSTANCE.RegisterComponent(this);
-        this.ApplyFilters([], [Event.STARTUP_COMPLETED, Event.CONFIGURATION_CHANGED]);
     }
 
     /// <summary>
@@ -94,7 +91,6 @@ public sealed partial class ModelListingService : BackgroundService
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         ListedModels.Shared.Changed -= this.OnListingsChanged;
-        MessageBus.INSTANCE.Unregister(this);
         await this.stopping.CancelAsync();
         await base.StopAsync(cancellationToken);
 

@@ -2,9 +2,6 @@ using System.Collections.Concurrent;
 
 using AIStudio.Models.Live;
 using AIStudio.Provider;
-using AIStudio.Settings;
-
-using Microsoft.AspNetCore.Components;
 
 namespace AIStudio.Tools.Services;
 
@@ -13,20 +10,21 @@ namespace AIStudio.Tools.Services;
 /// </summary>
 /// <remarks>
 /// Before every chat round, AI Studio loads the model list anyway, and that load states the windows. Until then,
-/// nothing is known about a model nobody used since the windows were kept, see the other part of this class. Two
-/// occasions therefore load a list ahead of time:
-/// <list type="bullet">
-/// <item>The providers of a configuration plugin, right after the app started and whenever the configuration
-/// changed. Their dialog offers no reload, so nothing else would ever load their lists before a chat round.</item>
-/// <item>Any provider, once somebody selects it, see ProviderSelection.</item>
-/// </list>
-/// Either asks only a provider whose list may state a window at all (LLMProviders.StatesContextWindows), only when
+/// nothing is known about a model nobody used since the windows were kept, see the other part of this class. The
+/// list of a provider therefore loads ahead of time once somebody selects it, see ProviderSelection: in the chat,
+/// in the writer, or in an assistant, whether picked or preselected.
+///
+/// Only a provider whose list may state a window at all (LLMProviders.StatesContextWindows) is asked, only when
 /// that list stated nothing yet about the configured model, and one provider instance at most once within
 /// RETRY_AFTER: a provider which states no window for this model would otherwise be asked with every selection. A
 /// provider which does not answer stays quiet towards the user, see BaseProvider.LoadsModelsQuietly; nobody asked
 /// for this load.
+///
+/// The providers of a configuration plugin are not loaded at startup on purpose. Selecting one loads its list as
+/// well, and loading all of them at every start would ask providers nobody uses, on every computer of an
+/// organization.
 /// </remarks>
-public sealed partial class ModelListingService : IMessageBusReceiver
+public sealed partial class ModelListingService
 {
     /// <summary>
     /// How long the service waits before it asks the same provider instance again.
@@ -53,31 +51,6 @@ public sealed partial class ModelListingService : IMessageBusReceiver
             return;
 
         _ = this.LoadQuietlyAsync(provider.InstanceName, provider.CreateProvider, (instance, token) => instance.GetTextModels(token: token));
-    }
-
-    /// <summary>
-    /// Loads the model list of an embedding provider in the background, unless its window is known already.
-    /// </summary>
-    /// <param name="provider">The configured embedding provider.</param>
-    public void LoadIfUnknown(EmbeddingProvider provider)
-    {
-        if (!this.ShouldAsk(provider.UsedLLMProvider, provider.Id, provider.Model.Id))
-            return;
-
-        _ = this.LoadQuietlyAsync(provider.Name, provider.CreateProvider, (instance, token) => instance.GetEmbeddingModels(token: token));
-    }
-
-    /// <summary>
-    /// Loads the model lists of the providers of configuration plugins whose windows are not known yet.
-    /// </summary>
-    private void LoadProvidersOfConfigurationPlugins()
-    {
-        var data = this.settingsManager.ConfigurationData;
-        foreach (var provider in data.Providers.Where(provider => provider.IsEnterpriseConfiguration).ToList())
-            this.LoadIfUnknown(provider);
-
-        foreach (var provider in data.EmbeddingProviders.Where(provider => provider.IsEnterpriseConfiguration).ToList())
-            this.LoadIfUnknown(provider);
     }
 
     /// <summary>
@@ -139,18 +112,4 @@ public sealed partial class ModelListingService : IMessageBusReceiver
             this.logger.LogWarning(exception, "Loading the models of '{ProviderInstanceName}' in the background failed.", instanceName);
         }
     }
-
-    #region IMessageBusReceiver
-
-    public Task ProcessMessage<T>(ComponentBase? sendingComponent, Event triggeredEvent, T? data)
-    {
-        if (triggeredEvent is Event.STARTUP_COMPLETED or Event.CONFIGURATION_CHANGED)
-            this.LoadProvidersOfConfigurationPlugins();
-
-        return Task.CompletedTask;
-    }
-
-    public Task<MessageBusAnswer<TResult>> ProcessMessageWithResult<TPayload, TResult>(ComponentBase? sendingComponent, Event triggeredEvent, TPayload? data) => Task.FromResult(MessageBusAnswer<TResult>.NONE);
-
-    #endregion
 }
