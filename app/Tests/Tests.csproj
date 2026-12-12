@@ -33,6 +33,17 @@
         <PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />
     </ItemGroup>
 
+    <!--
+        The app is a web project and takes ASP.NET Core from the shared framework. Without this reference, the
+        packages of ASP.NET Core which MudBlazor names would come along here as packages of their own, in the
+        old version MudBlazor was built against, Microsoft.Extensions.Validation among them, which NuGet reports
+        as vulnerable (NU1903). With it, NuGet prunes them, as it does for the app, and the tests run on the same
+        assemblies as the app. The trim smoke test needs the same reference.
+    -->
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\MindWork AI Studio\MindWork AI Studio.csproj" />
 
