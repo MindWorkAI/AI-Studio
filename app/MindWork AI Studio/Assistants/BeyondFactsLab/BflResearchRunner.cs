@@ -18,7 +18,7 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// know the whole preparation, which may be unpublished, and therefore never search the web themselves.
 /// </para>
 /// <para>
-/// A single answer may call tools only so often, see ToolSelectionRules.MAX_TOOL_CALLS, so each topic gets an agent and
+/// A single answer may call tools only so often, see ToolCallLimits.MaxToolCalls, so each topic gets an agent and
 /// a budget of its own, and the agents run side by side. Like the conversations, a singleton, so that the work goes on
 /// while the person looks at another page.
 /// </para>
@@ -194,7 +194,7 @@ public sealed partial class BflResearchRunner(BeyondFactsLabStore store, BflConv
 
             var language = (await settingsManager.GetActiveLanguagePlugin()).LangName;
             var parts = await BflPromptLibrary.LoadResearchPartsAsync(location.Topic, conversations.PromptOverridesDirectory);
-            BflThreadFactory.PrepareForRequest(hidden, provider, BflPromptComposer.ComposeResearch(parts, details, language), TOOL_IDS, webResearchConsent.ApprovedCollectionIdsOf(location.ProjectId));
+            BflThreadFactory.PrepareForRequest(hidden, provider, BflPromptComposer.ComposeResearch(parts, details, language, ToolCallLimits.MaxToolCallsOf(settingsManager)), TOOL_IDS, webResearchConsent.ApprovedCollectionIdsOf(location.ProjectId));
 
             var cancellation = new CancellationTokenSource();
             sessionId = (await sessionService.TryBeginAsync(sessionKey, Tools.Components.BEYOND_FACTS_LAB_ASSISTANT.Name, cancellation, null, new(StringComparer.Ordinal))).SessionId;

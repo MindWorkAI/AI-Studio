@@ -21,7 +21,7 @@ internal static class ToolResultHostFilter
     /// </summary>
     /// <remarks>
     /// As many as Search Confluence returns of a page. The budget of all results of one answer
-    /// stays ToolSelectionRules.MAX_TOOL_RESULT_CHARACTERS.
+    /// stays ToolCallLimits.MaxResultCharacters.
     /// </remarks>
     public const int MAX_CONTENT_CHARACTERS = 30_000;
 

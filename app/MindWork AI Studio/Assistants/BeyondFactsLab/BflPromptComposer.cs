@@ -178,13 +178,14 @@ public static class BflPromptComposer
     /// <param name="parts">The texts of the prompt.</param>
     /// <param name="details">The public details about the event, see PublicDetailsOf.</param>
     /// <param name="responseLanguage">The name of the language the agent writes in, e.g., the language of the app.</param>
+    /// <param name="maxToolCalls">How many tool calls the agent may make, see ToolCallLimits.MaxToolCallsOf.</param>
     /// <returns>The system prompt.</returns>
     /// <exception cref="FormatException">The prompt has a placeholder without a value.</exception>
-    public static string ComposeResearch(BflResearchPromptParts parts, IReadOnlyList<BflResearchDetail> details, string responseLanguage) => BflPromptTemplate.Fill(parts.Research, new Dictionary<string, string>(StringComparer.Ordinal)
+    public static string ComposeResearch(BflResearchPromptParts parts, IReadOnlyList<BflResearchDetail> details, string responseLanguage, int maxToolCalls) => BflPromptTemplate.Fill(parts.Research, new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [BflPromptTemplate.RESPONSE_LANGUAGE] = responseLanguage,
         [BflPromptTemplate.TOPIC] = parts.Topic.Trim(),
-        [BflPromptTemplate.TOOL_CALLS] = ToolSelectionRules.MAX_TOOL_CALLS.ToString(CultureInfo.InvariantCulture),
+        [BflPromptTemplate.TOOL_CALLS] = maxToolCalls.ToString(CultureInfo.InvariantCulture),
         [BflPromptTemplate.PUBLIC_DETAILS] = PublicDetails(details)
     }).ReplaceLineEndings(LINE_BREAK.ToString());
 
@@ -201,13 +202,14 @@ public static class BflPromptComposer
     /// <param name="participant">The person, as the list of participants gives them.</param>
     /// <param name="earlierStages">What the earlier stages of this research found, in their order.</param>
     /// <param name="responseLanguage">The name of the language the agent writes in, e.g., the language of the app.</param>
+    /// <param name="maxToolCalls">How many tool calls the agent may make, see ToolCallLimits.MaxToolCallsOf.</param>
     /// <returns>The system prompt.</returns>
     /// <exception cref="FormatException">The prompt has a placeholder without a value.</exception>
-    public static string ComposePersonResearch(BflResearchPromptParts parts, IReadOnlyList<BflResearchDetail> details, BflParticipant participant, IReadOnlyList<BflPersonStageResearch> earlierStages, string responseLanguage) => BflPromptTemplate.Fill(parts.Research, new Dictionary<string, string>(StringComparer.Ordinal)
+    public static string ComposePersonResearch(BflResearchPromptParts parts, IReadOnlyList<BflResearchDetail> details, BflParticipant participant, IReadOnlyList<BflPersonStageResearch> earlierStages, string responseLanguage, int maxToolCalls) => BflPromptTemplate.Fill(parts.Research, new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [BflPromptTemplate.RESPONSE_LANGUAGE] = responseLanguage,
         [BflPromptTemplate.TOPIC] = parts.Topic.Trim(),
-        [BflPromptTemplate.TOOL_CALLS] = ToolSelectionRules.MAX_TOOL_CALLS.ToString(CultureInfo.InvariantCulture),
+        [BflPromptTemplate.TOOL_CALLS] = maxToolCalls.ToString(CultureInfo.InvariantCulture),
         [BflPromptTemplate.PERSON] = Person(participant),
         [BflPromptTemplate.EARLIER_STAGES] = EarlierStages(earlierStages),
         [BflPromptTemplate.PUBLIC_DETAILS] = PublicDetails(details)
@@ -310,12 +312,13 @@ public static class BflPromptComposer
     /// <param name="perspective">The perspective the person chose.</param>
     /// <param name="eventTopic">The topic of the event, see StorySearchTopicOf; empty while the search may not know it.</param>
     /// <param name="responseLanguage">The name of the language the agent writes in, e.g., the language of the app.</param>
+    /// <param name="maxToolCalls">How many tool calls the agent may make, see ToolCallLimits.MaxToolCallsOf.</param>
     /// <returns>The system prompt.</returns>
     /// <exception cref="FormatException">The prompt has a placeholder without a value.</exception>
-    public static string ComposeLiterature(string template, string perspective, string eventTopic, string responseLanguage) => BflPromptTemplate.Fill(template, new Dictionary<string, string>(StringComparer.Ordinal)
+    public static string ComposeLiterature(string template, string perspective, string eventTopic, string responseLanguage, int maxToolCalls) => BflPromptTemplate.Fill(template, new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [BflPromptTemplate.RESPONSE_LANGUAGE] = responseLanguage,
-        [BflPromptTemplate.TOOL_CALLS] = ToolSelectionRules.MAX_TOOL_CALLS.ToString(CultureInfo.InvariantCulture),
+        [BflPromptTemplate.TOOL_CALLS] = maxToolCalls.ToString(CultureInfo.InvariantCulture),
         [BflPromptTemplate.PERSPECTIVE] = SingleLine(perspective),
         [BflPromptTemplate.EVENT_TOPIC] = SingleLine(eventTopic).Length is 0
             ? "Du kennst das Thema der Veranstaltung nicht. Suche nur mit der Perspektive."

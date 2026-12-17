@@ -12052,6 +12052,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3035030488
 -- You switched off this tool. It appears in no tool selection, and the AI cannot use it.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3035030488::INFORMAL"] = "You switched off this tool. It appears in no tool selection, and the AI cannot use it."
 
+-- tool calls
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3208657294"] = "tool calls"
+
 -- When enabled, you can allow a tool for the rest of a chat or for the assistant while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, you confirm every call individually: assistants which work in the background then use no tools which require your confirmation, and some of them cannot start at all.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3268916502"] = "When enabled, you can allow a tool for the rest of a chat or for the assistant while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, you confirm every call individually: assistants which work in the background then use no tools which require your confirmation, and some of them cannot start at all."
 
@@ -12075,6 +12078,15 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3794167684
 
 -- This tool has been disabled by your organization.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3794167684::INFORMAL"] = "This tool has been disabled by your organization."
+
+-- Maximum number of tool calls per answer
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4003673933"] = "Maximum number of tool calls per answer"
+
+-- How often the AI may use tools before it has to answer you. With a higher number, the AI can research more thoroughly, but answers may take longer and cost more. The AI may have to answer earlier when the results of the tools get too long for the AI model.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4079470460"] = "How often the AI may use tools before it has to answer you. With a higher number, the AI can research more thoroughly, but answers may take longer and cost more. The AI may have to answer earlier when the results of the tools get too long for the AI model."
+
+-- How often the AI may use tools before it has to answer you. With a higher number, the AI can research more thoroughly, but answers may take longer and cost more. The AI may have to answer earlier when the results of the tools get too long for the AI model.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4079470460::INFORMAL"] = "How often the AI may use tools before it has to answer you. With a higher number, the AI can research more thoroughly, but answers may take longer and cost more. The AI may have to answer earlier when the results of the tools get too long for the AI model."
 
 -- Do you want to confirm every tool call individually from now on?
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4188510143"] = "Do you want to confirm every tool call individually from now on?"

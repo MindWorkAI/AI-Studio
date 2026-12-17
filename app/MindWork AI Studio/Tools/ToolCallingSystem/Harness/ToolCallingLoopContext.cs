@@ -64,6 +64,11 @@ public sealed class ToolCallingLoopContext
     public ToolApprovalPolicy ToolApproval { get; init; } = ToolApprovalPolicy.DEFAULT;
 
     /// <summary>
+    /// How many tools the model may call for this answer, and how much their results may bring, see ToolCallLimits.
+    /// </summary>
+    public ToolCallLimits Limits { get; init; } = ToolCallLimits.DEFAULT;
+
+    /// <summary>
     /// Asks the user to confirm a tool call, when it needs confirmation.
     /// </summary>
     /// <remarks>

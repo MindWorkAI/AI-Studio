@@ -5,8 +5,31 @@ namespace AIStudio.Tools.ToolCallingSystem;
 
 public static class ToolSelectionRules
 {
-    public const int MAX_TOOL_CALLS = 15;
-    public const int MAX_TOOL_RESULT_CHARACTERS = 300_000;
+    /// <summary>
+    /// How many tool calls an answer may have unless the settings say otherwise, see DataTools.MaxToolCalls.
+    /// </summary>
+    public const int DEFAULT_MAX_TOOL_CALLS = 30;
+
+    /// <summary>
+    /// The lowest number of tool calls per answer which the settings may choose.
+    /// </summary>
+    public const int LOWEST_MAX_TOOL_CALLS = 5;
+
+    /// <summary>
+    /// The highest number of tool calls per answer which the settings may choose.
+    /// </summary>
+    public const int HIGHEST_MAX_TOOL_CALLS = 100;
+
+    /// <summary>
+    /// How many characters the tool results of an answer may have together at least, whatever the context window.
+    /// </summary>
+    public const int DEFAULT_MAX_TOOL_RESULT_CHARACTERS = 300_000;
+
+    /// <summary>
+    /// How many characters the tool results of an answer may have together at most, however large the context window is.
+    /// </summary>
+    public const int HIGHEST_MAX_TOOL_RESULT_CHARACTERS = 1_000_000;
+
     public const string WEB_SEARCH_TOOL_ID = "web_search";
     public const string READ_WEB_PAGE_TOOL_ID = "read_web_page";
     public const string SEARCH_CONFLUENCE_TOOL_ID = "search_confluence";
@@ -19,17 +42,24 @@ public static class ToolSelectionRules
     public const string COMPUTE_SYMBOLICALLY_TOOL_ID = "compute_symbolically";
     public const string MATHEMATICS_COLLECTION_ID = "mathematics";
 
-    public static string GetMaxToolCallsFinalResponseInstruction() => $"The maximum of {MAX_TOOL_CALLS} tool calls has been reached. No more tools are available. Provide the best possible final answer to the user based on the tool results already available.";
+    public static string GetMaxToolCallsFinalResponseInstruction(ToolCallLimits limits) => $"The maximum of {limits.MaxToolCalls} tool calls has been reached. No more tools are available. Provide the best possible final answer to the user based on the tool results already available.";
 
-    public static string GetMaxToolResultCharactersFinalResponseInstruction() => $"The maximum total of {MAX_TOOL_RESULT_CHARACTERS} characters across tool call results has been exceeded. Do not make any more tool calls. Provide the best possible final answer to the user based on the tool results already available.";
+    public static string GetMaxToolResultCharactersFinalResponseInstruction(ToolCallLimits limits) => $"The maximum total of {limits.MaxResultCharacters} characters across tool call results has been exceeded. Do not make any more tool calls. Provide the best possible final answer to the user based on the tool results already available.";
 
-    public static string? GetToolCallsUnavailableInstruction(int toolCallCount, long toolResultCharacterCount)
+    /// <summary>
+    /// Tells the model that it may call no more tools, once the answer reached one of its limits.
+    /// </summary>
+    /// <param name="toolCallCount">How many calls the answer made so far.</param>
+    /// <param name="toolResultCharacterCount">How many characters their results have together.</param>
+    /// <param name="limits">The limits of the request.</param>
+    /// <returns>The instruction for the model, or null while it may call more tools.</returns>
+    public static string? GetToolCallsUnavailableInstruction(int toolCallCount, long toolResultCharacterCount, ToolCallLimits limits)
     {
-        if (toolResultCharacterCount > MAX_TOOL_RESULT_CHARACTERS)
-            return GetMaxToolResultCharactersFinalResponseInstruction();
+        if (toolResultCharacterCount > limits.MaxResultCharacters)
+            return GetMaxToolResultCharactersFinalResponseInstruction(limits);
 
-        return toolCallCount >= MAX_TOOL_CALLS
-            ? GetMaxToolCallsFinalResponseInstruction()
+        return toolCallCount >= limits.MaxToolCalls
+            ? GetMaxToolCallsFinalResponseInstruction(limits)
             : null;
     }
 

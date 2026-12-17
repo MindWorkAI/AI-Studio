@@ -258,7 +258,7 @@ public sealed class BflStoryTeller(BeyondFactsLabStore store, BflConversationSer
         var template = await BflPromptLibrary.ReadAsync(BflPromptLibrary.LITERATURE_PATH, conversations.PromptOverridesDirectory, token);
 
         var hidden = BflThreadFactory.CreateHidden("stories-literature");
-        BflThreadFactory.PrepareForRequest(hidden, provider, BflPromptComposer.ComposeLiterature(template, perspective, eventTopic, language), BflResearchRunner.TOOL_IDS, webResearchConsent.ApprovedCollectionIdsOf(projectId));
+        BflThreadFactory.PrepareForRequest(hidden, provider, BflPromptComposer.ComposeLiterature(template, perspective, eventTopic, language, ToolCallLimits.MaxToolCallsOf(settingsManager)), BflResearchRunner.TOOL_IDS, webResearchConsent.ApprovedCollectionIdsOf(projectId));
 
         // Neither the material nor the guidelines of the organization: the search learns the perspective and the public topic only.
         var answer = await BflHiddenRequest.AskForAnswerAsync(hidden, provider, LITERATURE_REQUEST, [], string.Empty, token);

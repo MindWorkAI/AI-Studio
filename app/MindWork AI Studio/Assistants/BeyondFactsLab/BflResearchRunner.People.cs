@@ -1,4 +1,5 @@
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Assistants.BeyondFactsLab;
 
@@ -206,7 +207,7 @@ public sealed partial class BflResearchRunner
         var language = (await settingsManager.GetActiveLanguagePlugin()).LangName;
         var parts = await BflPromptLibrary.LoadPersonResearchPartsAsync(stage, conversations.PromptOverridesDirectory, token);
         var hidden = BflThreadFactory.CreateHidden($"research-person-{stage.FileStem}");
-        BflThreadFactory.PrepareForRequest(hidden, provider, BflPromptComposer.ComposePersonResearch(parts, details, participant, research.Stages, language), TOOL_IDS, webResearchConsent.ApprovedCollectionIdsOf(location.ProjectId));
+        BflThreadFactory.PrepareForRequest(hidden, provider, BflPromptComposer.ComposePersonResearch(parts, details, participant, research.Stages, language, ToolCallLimits.MaxToolCallsOf(settingsManager)), TOOL_IDS, webResearchConsent.ApprovedCollectionIdsOf(location.ProjectId));
 
         // Neither the material nor the guidelines of the organization: the research learns public content only.
         var answer = await BflHiddenRequest.AskForAnswerAsync(hidden, provider, REQUEST, [], string.Empty, token);

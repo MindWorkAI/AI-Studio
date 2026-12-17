@@ -60,7 +60,7 @@ public sealed record ToolCallOutcome(string Content, ToolInvocationTrace Trace)
     public IReadOnlyList<ManagedAttachment> Attachments { get; init; } = [];
 
     /// <summary>
-    /// How many characters of the result count against ToolSelectionRules.MAX_TOOL_RESULT_CHARACTERS.
+    /// How many characters of the result count against ToolCallLimits.MaxResultCharacters.
     /// </summary>
     /// <remarks>
     /// None for a result which brings a whole document the chat attaches: the tool measured it against the room left

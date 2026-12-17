@@ -20,7 +20,7 @@ public sealed class BflResearchPromptTests
 
         foreach (var topic in BflResearchTopic.All)
         {
-            var prompt = BflPromptComposer.ComposeResearch(await BflPromptLibrary.LoadResearchPartsAsync(topic), details, "Deutsch");
+            var prompt = BflPromptComposer.ComposeResearch(await BflPromptLibrary.LoadResearchPartsAsync(topic), details, "Deutsch", 7);
             using (Assert.EnterMultipleScope())
             {
                 foreach (var field in TextFields())
@@ -65,7 +65,7 @@ public sealed class BflResearchPromptTests
             new() { FieldId = "unknown_field", Value = "Unbekannt" },
         ];
 
-        var prompt = BflPromptComposer.ComposeResearch(new("{{PUBLIC_DETAILS}}", "Auftrag"), details, "Deutsch");
+        var prompt = BflPromptComposer.ComposeResearch(new("{{PUBLIC_DETAILS}}", "Auftrag"), details, "Deutsch", 7);
 
         using (Assert.EnterMultipleScope())
         {
@@ -107,9 +107,9 @@ public sealed class BflResearchPromptTests
     [Test]
     public async Task TheAgentKnowsItsBudgetOfToolCalls()
     {
-        var prompt = BflPromptComposer.ComposeResearch(await BflPromptLibrary.LoadResearchPartsAsync(BflResearchTopic.PARTICIPANTS), [], "Deutsch");
+        var prompt = BflPromptComposer.ComposeResearch(await BflPromptLibrary.LoadResearchPartsAsync(BflResearchTopic.PARTICIPANTS), [], "Deutsch", 7);
 
-        Assert.That(prompt, Does.Contain($"höchstens {ToolSelectionRules.MAX_TOOL_CALLS} Werkzeugaufrufe"));
+        Assert.That(prompt, Does.Contain("höchstens 7 Werkzeugaufrufe"));
     }
 
     [Test]
@@ -132,8 +132,8 @@ public sealed class BflResearchPromptTests
     public async Task TheSamePublicDetailsGiveTheSamePrompt()
     {
         var parts = await BflPromptLibrary.LoadResearchPartsAsync(BflResearchTopic.EVENT);
-        var first = BflPromptComposer.ComposeResearch(parts, BflPromptComposer.PublicDetailsOf(FormsWithAMarkerInEveryField()), "Deutsch");
-        var second = BflPromptComposer.ComposeResearch(parts, BflPromptComposer.PublicDetailsOf(FormsWithAMarkerInEveryField()), "Deutsch");
+        var first = BflPromptComposer.ComposeResearch(parts, BflPromptComposer.PublicDetailsOf(FormsWithAMarkerInEveryField()), "Deutsch", 7);
+        var second = BflPromptComposer.ComposeResearch(parts, BflPromptComposer.PublicDetailsOf(FormsWithAMarkerInEveryField()), "Deutsch", 7);
 
         Assert.That(second, Is.EqualTo(first));
     }
