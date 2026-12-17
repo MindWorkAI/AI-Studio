@@ -73,8 +73,8 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
     /// single passage may already fill tens of thousands of characters. A passage which does not
     /// fit starts the next page, see SearchAsync. Only a passage longer than a whole page is
     /// shortened, and filtered again, see RetrievalContextExtensions.ShortenToFitAsync. The limit
-    /// is the one a web search has by default, and it leaves room for about three searches within
-    /// the budget of all tool results of an answer, see ToolSelectionRules.DEFAULT_MAX_TOOL_RESULT_CHARACTERS:
+    /// is the one a web search has by default, and it leaves room for at least three searches within
+    /// the budget of all tool results of an answer, see ToolCallLimits.MaxResultCharacters:
     /// a question with several aspects gets one search per aspect.
     /// </remarks>
     internal const int MAX_RESULT_CHARACTERS = 100_000;

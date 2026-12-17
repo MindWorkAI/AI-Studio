@@ -6,7 +6,17 @@ namespace AIStudio.Tools.ToolCallingSystem;
 public static class ToolSelectionRules
 {
     public const int DEFAULT_MAX_TOOL_CALLS = 15;
+
+    /// <summary>
+    /// How many characters the tool results of an answer may have together at least, whatever the context window.
+    /// </summary>
     public const int DEFAULT_MAX_TOOL_RESULT_CHARACTERS = 300_000;
+
+    /// <summary>
+    /// How many characters the tool results of an answer may have together at most, however large the context window is.
+    /// </summary>
+    public const int HIGHEST_MAX_TOOL_RESULT_CHARACTERS = 1_000_000;
+
     public const string WEB_SEARCH_TOOL_ID = "web_search";
     public const string READ_WEB_PAGE_TOOL_ID = "read_web_page";
     public const string SEARCH_CONFLUENCE_TOOL_ID = "search_confluence";

@@ -222,6 +222,7 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
                 ProviderType = this.Provider,
                 ModelId = chatModel.Id,
                 ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
+                Limits = ToolCallLimits.From(providerSettings),
             };
 
             await foreach (var content in loop.RunAsync(adapter, loopContext, token))
