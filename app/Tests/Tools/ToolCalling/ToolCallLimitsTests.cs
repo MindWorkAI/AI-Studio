@@ -3,6 +3,8 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools.ToolCallingSystem;
 
+using Microsoft.Extensions.Logging.Abstractions;
+
 namespace AIStudio.Tests.Tools.ToolCalling;
 
 /// <summary>
@@ -49,12 +51,14 @@ public sealed class ToolCallLimitsTests
             CapabilityOverrides = new() { ContextWindowTokens = 400_000 },
         };
 
-        Assert.That(ToolCallLimits.From(provider).MaxResultCharacters, Is.EqualTo(600_000));
+        Assert.That(ToolCallLimits.From(CreateSettings(), provider).MaxResultCharacters, Is.EqualTo(600_000));
     }
 
     [Test]
     public void WithoutAProviderTheDefaultsApply()
     {
-        Assert.That(ToolCallLimits.From(AIStudio.Settings.Provider.NONE), Is.EqualTo(ToolCallLimits.DEFAULT));
+        Assert.That(ToolCallLimits.From(CreateSettings(), AIStudio.Settings.Provider.NONE), Is.EqualTo(ToolCallLimits.DEFAULT));
     }
+
+    private static SettingsManager CreateSettings() => new(NullLogger<SettingsManager>.Instance, null!);
 }

@@ -31,9 +31,17 @@ public sealed record ToolCallLimits(int MaxToolCalls, long MaxResultCharacters)
     /// <summary>
     /// Decides the limits of a request.
     /// </summary>
+    /// <param name="settingsManager">The settings.</param>
     /// <param name="provider">The settings of the provider and model of the request, see IProvider.CreateSettingsProvider.</param>
     /// <returns>The limits of the request.</returns>
-    public static ToolCallLimits From(Settings.Provider provider) => DEFAULT with { MaxResultCharacters = MaxResultCharactersFor(provider.GetModelProfile().Context) };
+    public static ToolCallLimits From(SettingsManager settingsManager, Settings.Provider provider) => new(MaxToolCallsOf(settingsManager), MaxResultCharactersFor(provider.GetModelProfile().Context));
+
+    /// <summary>
+    /// Reads how many tool calls the model may make for one answer, see DataTools.MaxToolCalls.
+    /// </summary>
+    /// <param name="settingsManager">The settings.</param>
+    /// <returns>The number from the settings, or the nearest one within the supported range.</returns>
+    public static int MaxToolCallsOf(SettingsManager settingsManager) => Math.Clamp(settingsManager.ConfigurationData.Tools.MaxToolCalls, ToolSelectionRules.LOWEST_MAX_TOOL_CALLS, ToolSelectionRules.HIGHEST_MAX_TOOL_CALLS);
 
     /// <summary>
     /// Decides how many characters the results of all tool calls may have together, for a model with this context window.

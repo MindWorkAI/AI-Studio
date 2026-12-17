@@ -5,7 +5,20 @@ namespace AIStudio.Tools.ToolCallingSystem;
 
 public static class ToolSelectionRules
 {
+    /// <summary>
+    /// How many tool calls an answer may have unless the settings say otherwise, see DataTools.MaxToolCalls.
+    /// </summary>
     public const int DEFAULT_MAX_TOOL_CALLS = 15;
+
+    /// <summary>
+    /// The lowest number of tool calls per answer which the settings may choose.
+    /// </summary>
+    public const int LOWEST_MAX_TOOL_CALLS = 5;
+
+    /// <summary>
+    /// The highest number of tool calls per answer which the settings may choose.
+    /// </summary>
+    public const int HIGHEST_MAX_TOOL_CALLS = 100;
 
     /// <summary>
     /// How many characters the tool results of an answer may have together at least, whatever the context window.

@@ -88,7 +88,7 @@ public sealed class BflPromptLibraryTests
             Assert.That(BflPromptComposer.ComposeWorkStateRequest(workState, BflStep.FRAMEWORK, new BflStepFormData()), Does.Not.Contain("{{"));
             Assert.That(BflPromptComposer.ComposeFieldSuggestionRequest(fieldSuggestions, BflStep.FRAMEWORK, new BflStepFormData()), Does.Not.Contain("{{"));
             Assert.That(BflPromptComposer.ComposeResultRequest(result, new Dictionary<BflStep, BflWorkState>()), Does.Not.Contain("{{"));
-            Assert.That(BflPromptComposer.ComposeResearch(new(research, "Auftrag"), [], "Deutsch"), Does.Not.Contain("{{"));
+            Assert.That(BflPromptComposer.ComposeResearch(new(research, "Auftrag"), [], "Deutsch", 7), Does.Not.Contain("{{"));
         }
     }
 

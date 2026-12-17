@@ -1,5 +1,4 @@
 using AIStudio.Assistants.BeyondFactsLab;
-using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tests.BeyondFactsLab;
 
@@ -74,7 +73,7 @@ public sealed class BflStoryPromptTests
     {
         var template = await BflPromptLibrary.ReadAsync(BflPromptLibrary.LITERATURE_PATH);
         var forms = FormsWithAMarkerInEveryField();
-        var prompt = BflPromptComposer.ComposeLiterature(template, PERSPECTIVE, BflPromptComposer.StorySearchTopicOf(forms), "Deutsch");
+        var prompt = BflPromptComposer.ComposeLiterature(template, PERSPECTIVE, BflPromptComposer.StorySearchTopicOf(forms), "Deutsch", 7);
 
         using (Assert.EnterMultipleScope())
         {
@@ -97,7 +96,7 @@ public sealed class BflStoryPromptTests
         var forms = FormsWithAMarkerInEveryField();
         forms[BflStep.FRAMEWORK].SetChoices(BflFieldCatalog.FIELDS.Single(field => field.Id == BflFieldCatalog.EVENT_VISIBILITY), [BflFieldCatalog.EVENT_NOT_PUBLIC]);
         var topic = BflPromptComposer.StorySearchTopicOf(forms);
-        var prompt = BflPromptComposer.ComposeLiterature(template, PERSPECTIVE, topic, "Deutsch");
+        var prompt = BflPromptComposer.ComposeLiterature(template, PERSPECTIVE, topic, "Deutsch", 7);
 
         using (Assert.EnterMultipleScope())
         {
@@ -120,7 +119,7 @@ public sealed class BflStoryPromptTests
         var form = new BflStepFormData();
         form.Set(BflFieldCatalog.EVENT_TOPIC, entered);
         var topic = BflPromptComposer.StorySearchTopicOf(new Dictionary<BflStep, BflStepFormData> { [BflStep.FRAMEWORK] = form });
-        var prompt = BflPromptComposer.ComposeLiterature("{{EVENT_TOPIC}}", PERSPECTIVE, topic, "Deutsch");
+        var prompt = BflPromptComposer.ComposeLiterature("{{EVENT_TOPIC}}", PERSPECTIVE, topic, "Deutsch", 7);
 
         using (Assert.EnterMultipleScope())
         {
@@ -139,7 +138,7 @@ public sealed class BflStoryPromptTests
         [
             BflPromptComposer.ComposePerspectiveSuggestion(AllPlaceholdersOf(BflPromptLibrary.PERSPECTIVE_PATH), forms, stories, "Deutsch"),
             BflPromptComposer.ComposeScene(AllPlaceholdersOf(BflPromptLibrary.SCENE_PATH), forms, PERSPECTIVE, "Deutsch"),
-            BflPromptComposer.ComposeLiterature(AllPlaceholdersOf(BflPromptLibrary.LITERATURE_PATH), PERSPECTIVE, BflPromptComposer.StorySearchTopicOf(forms), "Deutsch")
+            BflPromptComposer.ComposeLiterature(AllPlaceholdersOf(BflPromptLibrary.LITERATURE_PATH), PERSPECTIVE, BflPromptComposer.StorySearchTopicOf(forms), "Deutsch", 7)
         ];
 
         using (Assert.EnterMultipleScope())
@@ -191,9 +190,9 @@ public sealed class BflStoryPromptTests
     public async Task TheSearchForLiteratureKnowsItsBudgetOfToolCalls()
     {
         var template = await BflPromptLibrary.ReadAsync(BflPromptLibrary.LITERATURE_PATH);
-        var prompt = BflPromptComposer.ComposeLiterature(template, PERSPECTIVE, string.Empty, "Deutsch");
+        var prompt = BflPromptComposer.ComposeLiterature(template, PERSPECTIVE, string.Empty, "Deutsch", 7);
 
-        Assert.That(prompt, Does.Contain($"höchstens {ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS} Werkzeugaufrufe"));
+        Assert.That(prompt, Does.Contain("höchstens 7 Werkzeugaufrufe"));
     }
 
     [Test]

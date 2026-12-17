@@ -370,6 +370,9 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.EnableTools, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.DisabledToolIds, this.Id, settingsTable, dryRun);
 
+        // Config: how many tool calls may the model make for one answer?
+        ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.MaxToolCalls, this.Id, settingsTable, dryRun);
+
         // Config: which tool calls the user confirms before they run
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.ToolApprovalMode, this.Id, settingsTable, dryRun);
 

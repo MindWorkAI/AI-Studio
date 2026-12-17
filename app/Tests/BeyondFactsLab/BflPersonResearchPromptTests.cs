@@ -1,5 +1,4 @@
 using AIStudio.Assistants.BeyondFactsLab;
-using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tests.BeyondFactsLab;
 
@@ -22,7 +21,7 @@ public sealed class BflPersonResearchPromptTests
         var details = BflPromptComposer.PublicDetailsOf(forms);
         foreach (var stage in BflPersonResearchStage.All)
         {
-            var prompt = BflPromptComposer.ComposePersonResearch(await BflPromptLibrary.LoadPersonResearchPartsAsync(stage), details, PARTICIPANT, [], "Deutsch");
+            var prompt = BflPromptComposer.ComposePersonResearch(await BflPromptLibrary.LoadPersonResearchPartsAsync(stage), details, PARTICIPANT, [], "Deutsch", 7);
 
             using (Assert.EnterMultipleScope())
             {
@@ -73,8 +72,8 @@ public sealed class BflPersonResearchPromptTests
         var profile = new BflPersonResearch { Name = PARTICIPANT.Name };
         profile.Set(BflPersonResearchStage.PROFILE, BflResearch.Of("## Person\n\nProfessorin für Klimaökonomie", [], [], [], CREATED_AT_UTC));
 
-        var first = BflPromptComposer.ComposePersonResearch(await BflPromptLibrary.LoadPersonResearchPartsAsync(BflPersonResearchStage.PROFILE), [], PARTICIPANT, [], "Deutsch");
-        var second = BflPromptComposer.ComposePersonResearch(await BflPromptLibrary.LoadPersonResearchPartsAsync(BflPersonResearchStage.POSITIONS), [], PARTICIPANT, profile.Stages, "Deutsch");
+        var first = BflPromptComposer.ComposePersonResearch(await BflPromptLibrary.LoadPersonResearchPartsAsync(BflPersonResearchStage.PROFILE), [], PARTICIPANT, [], "Deutsch", 7);
+        var second = BflPromptComposer.ComposePersonResearch(await BflPromptLibrary.LoadPersonResearchPartsAsync(BflPersonResearchStage.POSITIONS), [], PARTICIPANT, profile.Stages, "Deutsch", 7);
 
         using (Assert.EnterMultipleScope())
         {
@@ -87,7 +86,7 @@ public sealed class BflPersonResearchPromptTests
     [Test]
     public void APersonWithoutAnEntryIsKnownByTheNameOnly()
     {
-        var prompt = BflPromptComposer.ComposePersonResearch(new("{{PERSON}}", "Auftrag"), [], new BflParticipant { Name = "Frank Ott" }, [], "Deutsch");
+        var prompt = BflPromptComposer.ComposePersonResearch(new("{{PERSON}}", "Auftrag"), [], new BflParticipant { Name = "Frank Ott" }, [], "Deutsch", 7);
 
         Assert.That(prompt, Is.EqualTo("Name: Frank Ott\n\nDie Liste nennt nur den Namen."));
     }
@@ -101,7 +100,7 @@ public sealed class BflPersonResearchPromptTests
             new() { FieldId = BflFieldCatalog.CONTRIBUTION_TOPIC, Value = "Unveröffentlichte Studie" },
         ];
 
-        var prompt = BflPromptComposer.ComposePersonResearch(new("{{PUBLIC_DETAILS}}", "Auftrag"), details, PARTICIPANT, [], "Deutsch");
+        var prompt = BflPromptComposer.ComposePersonResearch(new("{{PUBLIC_DETAILS}}", "Auftrag"), details, PARTICIPANT, [], "Deutsch", 7);
 
         using (Assert.EnterMultipleScope())
         {
@@ -113,9 +112,9 @@ public sealed class BflPersonResearchPromptTests
     [Test]
     public async Task TheAgentOfAStageKnowsItsBudgetOfToolCalls()
     {
-        var prompt = BflPromptComposer.ComposePersonResearch(await BflPromptLibrary.LoadPersonResearchPartsAsync(BflPersonResearchStage.APPEARANCES), [], PARTICIPANT, [], "Deutsch");
+        var prompt = BflPromptComposer.ComposePersonResearch(await BflPromptLibrary.LoadPersonResearchPartsAsync(BflPersonResearchStage.APPEARANCES), [], PARTICIPANT, [], "Deutsch", 7);
 
-        Assert.That(prompt, Does.Contain($"höchstens {ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS} Werkzeugaufrufe"));
+        Assert.That(prompt, Does.Contain("höchstens 7 Werkzeugaufrufe"));
     }
 
     [Test]

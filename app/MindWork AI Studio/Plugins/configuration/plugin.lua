@@ -1288,6 +1288,25 @@ CONFIG["SETTINGS"] = {}
 -- but the global tool settings remain available to administrators.
 -- CONFIG["SETTINGS"]["DataTools.EnableTools"] = false
 
+-- Configure how many tool calls the AI may make for one answer, as an integer from 5 to 100.
+-- A number outside this range counts as the nearest one within it. The default is 15.
+-- Once the AI reached this number, it answers with what it found so far. Calls which the user
+-- declined count as well. A higher number allows more thorough research, but takes longer and costs
+-- more, since every further call sends the whole conversation to the provider again.
+-- Independent of this number, the results of all tool calls of an answer are limited together: to
+-- 300000 characters, or about half of the context window of the model when that is more, at most
+-- 1000000 characters. For a model whose context window AI Studio does not know, state the window
+-- through CONTEXT_WINDOW in the CapabilityOverrides of its provider, see above.
+-- The research agents of the BeyondFacts Lab follow these limits as well.
+-- Requires AI Studio v26.12.2 or newer; older versions ignore it and allow 15 calls.
+-- CONFIG["SETTINGS"]["DataTools.MaxToolCalls"] = 50
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured number becomes the organization default,
+-- but users can still choose another number in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.MaxToolCalls.AllowUserOverride"] = true
+
 -- Configure which tool calls the user confirms before they run.
 -- Allowed values are: ASK_FOR_TOOLS_REQUIRING_APPROVAL, ASK_FOR_EVERY_TOOL, NEVER_ASK
 -- ASK_FOR_TOOLS_REQUIRING_APPROVAL, the default, asks for the tools which require confirmation,

@@ -1,5 +1,7 @@
 using System.Linq.Expressions;
 
+using AIStudio.Tools.ToolCallingSystem;
+
 namespace AIStudio.Settings.DataModel;
 
 public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection = null)
@@ -24,6 +26,18 @@ public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection
         configSelection,
         x => x.EnableTools,
         true);
+
+    /// <summary>
+    /// How many tool calls the model may make for one answer.
+    /// </summary>
+    /// <remarks>
+    /// Read it through ToolCallLimits.MaxToolCallsOf, which keeps it within the supported range: a configuration
+    /// plugin may set any number.
+    /// </remarks>
+    public int MaxToolCalls { get; set; } = ManagedConfiguration.Register(
+        configSelection,
+        x => x.MaxToolCalls,
+        ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS);
 
     /// <summary>
     /// Which tool calls the user confirms before they run.
