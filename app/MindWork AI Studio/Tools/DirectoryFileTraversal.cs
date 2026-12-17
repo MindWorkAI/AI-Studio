@@ -68,18 +68,24 @@ internal static class DirectoryFileTraversal
 
             foreach (var file in files)
             {
-                if (FileExclusions.IsAlwaysExcludedFile(file.Name))
+                if (CutAtNullCharacter(file.FullName) is not { } filePath)
                     continue;
 
-                if (!includeHiddenFilesAndFolders && IsHiddenFileLeftOut(file, includeHiddenFile))
+                if (FileExclusions.IsAlwaysExcludedFile(Path.GetFileName(filePath)))
                     continue;
 
-                yield return file.FullName;
+                if (!includeHiddenFilesAndFolders && IsHiddenFileLeftOut(file, filePath, includeHiddenFile))
+                    continue;
+
+                yield return filePath;
             }
 
             foreach (var subdirectory in subdirectories)
             {
-                if (FileExclusions.IsAlwaysExcludedFolder(subdirectory.Name))
+                if (CutAtNullCharacter(subdirectory.FullName) is not { } subdirectoryPath)
+                    continue;
+
+                if (FileExclusions.IsAlwaysExcludedFolder(Path.GetFileName(subdirectoryPath)))
                     continue;
 
                 try
@@ -92,7 +98,7 @@ internal static class DirectoryFileTraversal
                 }
                 catch (Exception exception)
                 {
-                    reportInaccessibleDirectory?.Invoke(subdirectory.FullName, exception);
+                    reportInaccessibleDirectory?.Invoke(subdirectoryPath, exception);
                     continue;
                 }
 
@@ -100,12 +106,32 @@ internal static class DirectoryFileTraversal
                 // Asked last, so that the caller hears only about folders which would have been
                 // entered otherwise, e.g., to tell the user which folders a list left out:
                 //
-                if (includeDirectory is not null && !includeDirectory(subdirectory.FullName))
+                if (includeDirectory is not null && !includeDirectory(subdirectoryPath))
                     continue;
 
-                pendingDirectories.Push(subdirectory.FullName);
+                pendingDirectories.Push(subdirectoryPath);
             }
         }
+    }
+
+    /// <summary>
+    /// Ends the path of an enumerated file or folder where its name ends.
+    /// </summary>
+    /// <remarks>
+    /// Some network file systems, e.g., a SharePoint site opened through WebDAV on Windows, hand the
+    /// null character which terminates a name over as part of it. No file system allows that
+    /// character in a name, and the Path APIs throw for a path which holds one.
+    /// </remarks>
+    /// <param name="path">The full path as the enumeration reported it.</param>
+    /// <returns>The path without the null character, or null when it names the folder itself, its parent, or nothing: entering one of these would never end.</returns>
+    internal static string? CutAtNullCharacter(string path)
+    {
+        var nullIndex = path.IndexOf('\0');
+        if (nullIndex < 0)
+            return path;
+
+        var usablePath = path[..nullIndex];
+        return Path.GetFileName(usablePath) is "" or "." or ".." ? null : usablePath;
     }
 
     /// <summary>
@@ -139,7 +165,7 @@ internal static class DirectoryFileTraversal
 
     private static bool HasHiddenName(string name) => name.StartsWith(HIDDEN_NAME_PREFIX);
 
-    private static bool IsHiddenFileLeftOut(FileInfo file, Func<string, bool>? includeHiddenFile)
+    private static bool IsHiddenFileLeftOut(FileInfo file, string filePath, Func<string, bool>? includeHiddenFile)
     {
         try
         {
@@ -152,6 +178,6 @@ internal static class DirectoryFileTraversal
             return false;
         }
 
-        return includeHiddenFile?.Invoke(file.FullName) is not true;
+        return includeHiddenFile?.Invoke(filePath) is not true;
     }
 }
