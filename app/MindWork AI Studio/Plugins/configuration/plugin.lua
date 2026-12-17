@@ -1289,7 +1289,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataTools.EnableTools"] = false
 
 -- Configure how many tool calls the AI may make for one answer, as an integer from 5 to 100.
--- A number outside this range counts as the nearest one within it. The default is 15.
+-- A number outside this range counts as the nearest one within it. The default is 30.
 -- Once the AI reached this number, it answers with what it found so far. Calls which the user
 -- declined count as well. A higher number allows more thorough research, but takes longer and costs
 -- more, since every further call sends the whole conversation to the provider again.

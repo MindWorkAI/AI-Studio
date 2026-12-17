@@ -8,7 +8,7 @@ public static class ToolSelectionRules
     /// <summary>
     /// How many tool calls an answer may have unless the settings say otherwise, see DataTools.MaxToolCalls.
     /// </summary>
-    public const int DEFAULT_MAX_TOOL_CALLS = 15;
+    public const int DEFAULT_MAX_TOOL_CALLS = 30;
 
     /// <summary>
     /// The lowest number of tool calls per answer which the settings may choose.
