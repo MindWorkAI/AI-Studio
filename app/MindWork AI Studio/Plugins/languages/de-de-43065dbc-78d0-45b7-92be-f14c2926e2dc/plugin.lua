@@ -12054,6 +12054,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3035030488
 -- You switched off this tool. It appears in no tool selection, and the AI cannot use it.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3035030488::INFORMAL"] = "Du hast dieses Werkzeug deaktiviert. Es erscheint in keiner Werkzeugauswahl, und die KI kann es nicht verwenden."
 
+-- tool calls
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3208657294"] = "Tool-Aufrufe"
+
 -- When enabled, you can allow a tool for the rest of a chat or for the assistant while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, you confirm every call individually: assistants which work in the background then use no tools which require your confirmation, and some of them cannot start at all.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3268916502"] = "Wenn diese Option aktiviert ist, können Sie beim Bestätigen eines Aufrufs das Werkzeug für den restlichen Chat bzw. den Assistenten erlauben, und Assistenten, die im Hintergrund arbeiten, fragen einmal nach, bevor sie starten. Wenn die Option deaktiviert ist, bestätigen Sie jeden Aufruf einzeln: Assistenten, die im Hintergrund arbeiten, nutzen dann keine bestätigungspflichtigen Werkzeuge, und manche von ihnen können gar nicht starten."
 
@@ -12077,6 +12080,15 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3794167684
 
 -- This tool has been disabled by your organization.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3794167684::INFORMAL"] = "Dieses Werkzeug wurde von deiner Organisation deaktiviert."
+
+-- Maximum number of tool calls per answer
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4003673933"] = "Maximale Anzahl an Tool-Aufrufen pro Antwort"
+
+-- How often the AI may use tools before it has to answer you. With a higher number, the AI can research more thoroughly, but answers may take longer and cost more. The AI may have to answer earlier when the results of the tools get too long for the AI model.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4079470460"] = "Wie oft die KI Werkzeuge verwenden darf, bevor sie Ihnen antworten muss. Mit einer höheren Zahl kann die KI gründlicher recherchieren, aber Antworten können länger dauern und mehr kosten. Die KI muss möglicherweise früher antworten, wenn die Ergebnisse der Werkzeuge für das KI-Modell zu lang werden."
+
+-- How often the AI may use tools before it has to answer you. With a higher number, the AI can research more thoroughly, but answers may take longer and cost more. The AI may have to answer earlier when the results of the tools get too long for the AI model.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4079470460::INFORMAL"] = "Wie oft die KI Werkzeuge verwenden darf, bevor sie dir antworten muss. Mit einer höheren Zahl kann die KI gründlicher recherchieren, aber Antworten können länger dauern und mehr kosten. Die KI muss möglicherweise früher antworten, wenn die Ergebnisse der Werkzeuge für das KI-Modell zu lang werden."
 
 -- Do you want to confirm every tool call individually from now on?
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4188510143"] = "Möchten Sie ab jetzt jeden Werkzeugaufruf einzeln bestätigen?"
