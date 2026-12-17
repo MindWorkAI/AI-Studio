@@ -31,13 +31,25 @@ public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection
     /// How many tool calls the model may make for one answer.
     /// </summary>
     /// <remarks>
-    /// Read it through ToolCallLimits.MaxToolCallsOf, which keeps it within the supported range: a configuration
-    /// plugin may set any number.
+    /// Read it through ToolCallLimits.MaxToolCallsOf, which keeps it within the supported range: a settings file
+    /// which somebody edited may hold any number. A configuration plugin sets only a number IsValidMaxToolCalls
+    /// accepts.
     /// </remarks>
     public int MaxToolCalls { get; set; } = ManagedConfiguration.Register(
         configSelection,
         x => x.MaxToolCalls,
         ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS);
+
+    /// <summary>
+    /// Whether a number of tool calls is one an answer may be limited to.
+    /// </summary>
+    /// <remarks>
+    /// A number of a configuration plugin outside the range is refused instead of moved into it: the slider of the
+    /// tool settings would otherwise correct the stored number, which then counts as a choice of the user.
+    /// </remarks>
+    /// <param name="calls">The number of tool calls.</param>
+    /// <returns>True between LOWEST_MAX_TOOL_CALLS and HIGHEST_MAX_TOOL_CALLS of ToolSelectionRules.</returns>
+    public static bool IsValidMaxToolCalls(int calls) => calls is >= ToolSelectionRules.LOWEST_MAX_TOOL_CALLS and <= ToolSelectionRules.HIGHEST_MAX_TOOL_CALLS;
 
     /// <summary>
     /// Which tool calls the user confirms before they run.

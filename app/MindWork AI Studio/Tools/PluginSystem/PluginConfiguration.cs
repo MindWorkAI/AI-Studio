@@ -371,7 +371,9 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.DisabledToolIds, this.Id, settingsTable, dryRun);
 
         // Config: how many tool calls may the model make for one answer?
-        ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.MaxToolCalls, this.Id, settingsTable, dryRun);
+        var maxToolCallsIsValid = ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.MaxToolCalls, this.Id, settingsTable, dryRun, validator: DataTools.IsValidMaxToolCalls);
+        if (!maxToolCallsIsValid && settingsTable.TryGetValue("DataTools.MaxToolCalls", out _))
+            LOG.LogWarning("The maximum number of tool calls per answer configured by plugin {ConfigPluginId} must be between {MinimumCalls} and {MaximumCalls}.", this.Id, ToolSelectionRules.LOWEST_MAX_TOOL_CALLS, ToolSelectionRules.HIGHEST_MAX_TOOL_CALLS);
 
         // Config: which tool calls the user confirms before they run
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.ToolApprovalMode, this.Id, settingsTable, dryRun);

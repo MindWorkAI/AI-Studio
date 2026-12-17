@@ -15,7 +15,7 @@ namespace AIStudio.Tests.Settings;
 /// </summary>
 /// <remarks>
 /// The settings are reached through Program.SERVICE_PROVIDER, as in the app, because a managed setting writes its
-/// value and its lock there.
+/// value and its lock there. A number of a plugin passes the range check of DataTools, as in PluginConfiguration.
 /// </remarks>
 [TestFixture]
 [NonParallelizable]
@@ -102,12 +102,32 @@ public sealed class MaxToolCallsSettingTests
         }
     }
 
+    [TestCase(4, false)]
+    [TestCase(101, false)]
+    [TestCase(500, true)]
+    public async Task ANumberOfAPluginOutsideTheRangeIsRejected(int calls, bool allowsUserOverride)
+    {
+        this.settingsManager.ConfigurationData.Tools.MaxToolCalls = 20;
+        var isLocked = await this.ApplyPluginAsync($"""
+                                                    SETTINGS["DataTools.MaxToolCalls"] = {calls}
+                                                    SETTINGS["DataTools.MaxToolCalls.AllowUserOverride"] = {(allowsUserOverride ? "true" : "false")}
+                                                    """, isAccepted: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.settingsManager.ConfigurationData.Tools.MaxToolCalls, Is.EqualTo(20), "A rejected number leaves the choice of the user untouched.");
+            Assert.That(isLocked, Is.False, "A rejected number locks nothing.");
+            Assert.That(this.settingsManager.ConfigurationData.ManagedEditableDefaults, Is.Empty, "A rejected number is no default of the organization either.");
+        }
+    }
+
     /// <summary>
     /// Applies the settings of a configuration plugin.
     /// </summary>
     /// <param name="settingsLines">The Lua lines which set values in the table SETTINGS.</param>
+    /// <param name="isAccepted">Whether the number of the plugin has to be accepted.</param>
     /// <returns>Whether the number is locked afterward.</returns>
-    private async Task<bool> ApplyPluginAsync(string settingsLines)
+    private async Task<bool> ApplyPluginAsync(string settingsLines, bool isAccepted = true)
     {
         var state = LuaState.Create();
         state.OpenBasicLibrary();
@@ -117,8 +137,8 @@ public sealed class MaxToolCallsSettingTests
                                    {settingsLines}
                                    """);
 
-        var processed = ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.MaxToolCalls, PLUGIN_ID, state.Environment["SETTINGS"].Read<LuaTable>(), false);
-        Assert.That(processed, Is.True);
+        var processed = ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.MaxToolCalls, PLUGIN_ID, state.Environment["SETTINGS"].Read<LuaTable>(), false, validator: DataTools.IsValidMaxToolCalls);
+        Assert.That(processed, Is.EqualTo(isAccepted));
 
         ManagedConfiguration.TryGet(x => x.Tools, x => x.MaxToolCalls, out var configMeta);
         return configMeta.IsLocked;
