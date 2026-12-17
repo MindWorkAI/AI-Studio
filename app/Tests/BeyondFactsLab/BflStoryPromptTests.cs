@@ -193,7 +193,7 @@ public sealed class BflStoryPromptTests
         var template = await BflPromptLibrary.ReadAsync(BflPromptLibrary.LITERATURE_PATH);
         var prompt = BflPromptComposer.ComposeLiterature(template, PERSPECTIVE, string.Empty, "Deutsch");
 
-        Assert.That(prompt, Does.Contain($"höchstens {ToolSelectionRules.MAX_TOOL_CALLS} Werkzeugaufrufe"));
+        Assert.That(prompt, Does.Contain($"höchstens {ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS} Werkzeugaufrufe"));
     }
 
     [Test]

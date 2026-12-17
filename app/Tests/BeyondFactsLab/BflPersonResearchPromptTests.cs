@@ -115,7 +115,7 @@ public sealed class BflPersonResearchPromptTests
     {
         var prompt = BflPromptComposer.ComposePersonResearch(await BflPromptLibrary.LoadPersonResearchPartsAsync(BflPersonResearchStage.APPEARANCES), [], PARTICIPANT, [], "Deutsch");
 
-        Assert.That(prompt, Does.Contain($"höchstens {ToolSelectionRules.MAX_TOOL_CALLS} Werkzeugaufrufe"));
+        Assert.That(prompt, Does.Contain($"höchstens {ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS} Werkzeugaufrufe"));
     }
 
     [Test]

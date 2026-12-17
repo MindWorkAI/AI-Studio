@@ -4,7 +4,7 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// What a research agent of the BeyondFacts Lab looks into on the web, one agent for each topic.
 /// </summary>
 /// <remarks>
-/// A single answer of a model may call tools only so often, see ToolSelectionRules.MAX_TOOL_CALLS. Each topic gets an
+/// A single answer of a model may call tools only so often, see ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS. Each topic gets an
 /// agent of its own, with a budget of its own, so that the participants, for example, get the searches they need for
 /// simulating them later. Each topic is stored in a file of its own, see BflResearchTopicExtensions.FileName.
 /// </remarks>

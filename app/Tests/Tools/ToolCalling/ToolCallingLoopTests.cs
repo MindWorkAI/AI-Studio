@@ -374,11 +374,58 @@ public sealed class ToolCallingLoopTests
         Assert.That(written, Does.Contain(NO_ANSWER), "Thinking is no answer, so the user has to be told that none came.");
     }
 
+    [Test]
+    public async Task TheCallLimitOfTheRequestDecidesHowManyToolsRun()
+    {
+        var limits = new ToolCallLimits(2, ToolCallLimits.DEFAULT.MaxResultCharacters);
+        var adapter = new ScriptedAdapter(
+            [Completed(string.Empty, [Call("call-1"), Call("call-2"), Call("call-3")])],
+            [Text(ANSWER), Completed(ANSWER)]);
+
+        var chunks = await Collect(adapter, limits: limits);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(adapter.RecordedResults.Select(result => result.StartsWith("The maximum of 2 tool calls", StringComparison.Ordinal)), Is.EqualTo(new[] { false, false, true }), "One round may ask for more than is left, so the limit holds within it as well.");
+            Assert.That(adapter.FinalResponseInstructions, Is.EqualTo(new[] { null, ToolSelectionRules.GetMaxToolCallsFinalResponseInstruction(limits) }), "The next round asks for the answer, and names the limit of this request.");
+            Assert.That(string.Concat(chunks.Select(chunk => chunk.Content)), Is.EqualTo(ANSWER));
+        }
+    }
+
+    [Test]
+    public async Task AHigherCallLimitLetsTheModelGoOn()
+    {
+        var limits = new ToolCallLimits(ToolCallLimits.DEFAULT.MaxToolCalls + 1, ToolCallLimits.DEFAULT.MaxResultCharacters);
+        var adapter = new ScriptedAdapter([..ExhaustTheToolBudget(), [Text(ANSWER), Completed(ANSWER)]]);
+
+        await Collect(adapter, limits: limits);
+
+        Assert.That(adapter.FinalResponseInstructions, Is.All.Null, "One call is left, so nobody asks the model to stop.");
+    }
+
+    [Test]
+    public async Task TheCharacterLimitOfTheRequestEndsTheToolCalls()
+    {
+        // Any result is longer than that, also the one which says that the tool is not available here:
+        var limits = new ToolCallLimits(ToolCallLimits.DEFAULT.MaxToolCalls, 1);
+        var adapter = new ScriptedAdapter(
+            [Completed(string.Empty, [Call("call-1"), Call("call-2")])],
+            [Text(ANSWER), Completed(ANSWER)]);
+
+        await Collect(adapter, limits: limits);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(adapter.RecordedResults.Select(result => result.StartsWith("The maximum total of 1 characters", StringComparison.Ordinal)), Is.EqualTo(new[] { false, true }));
+            Assert.That(adapter.FinalResponseInstructions, Is.EqualTo(new[] { null, ToolSelectionRules.GetMaxToolResultCharactersFinalResponseInstruction(limits) }));
+        }
+    }
+
     /// <summary>
     /// As many rounds calling one tool each as it takes to use up the tool budget.
     /// </summary>
     private static List<IReadOnlyList<ToolCallingStreamEvent>> ExhaustTheToolBudget() => Enumerable
-        .Range(0, ToolSelectionRules.MAX_TOOL_CALLS)
+        .Range(0, ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS)
         .Select(IReadOnlyList<ToolCallingStreamEvent> (round) => [Completed(string.Empty, [Call($"call-{round}")])])
         .ToList();
     
@@ -393,11 +440,11 @@ public sealed class ToolCallingLoopTests
     
     private static async Task<string> Run(ScriptedAdapter adapter) => string.Concat((await Collect(adapter)).Select(chunk => chunk.Content));
     
-    private static async Task<List<ContentStreamChunk>> Collect(ScriptedAdapter adapter, CancellationToken token = default)
+    private static async Task<List<ContentStreamChunk>> Collect(ScriptedAdapter adapter, CancellationToken token = default, ToolCallLimits? limits = null)
     {
         var loop = new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance);
         var chunks = new List<ContentStreamChunk>();
-        await foreach (var chunk in loop.RunAsync(adapter, CreateContext(), token))
+        await foreach (var chunk in loop.RunAsync(adapter, CreateContext(limits ?? ToolCallLimits.DEFAULT), token))
             chunks.Add(chunk);
 
         return chunks;
@@ -412,7 +459,7 @@ public sealed class ToolCallingLoopTests
     /// settings service nor a prompt injection filter for the same reason: with no runnable
     /// tools, every call ends as blocked long before any setting is read or any result filtered.
     /// </remarks>
-    private static ToolCallingLoopContext CreateContext() => new()
+    private static ToolCallingLoopContext CreateContext(ToolCallLimits limits) => new()
     {
         ChatThread = new(),
         RunnableTools = [],
@@ -422,6 +469,7 @@ public sealed class ToolCallingLoopTests
         ProviderInstanceName = "Test provider",
         ProviderType = LLMProviders.NONE,
         ModelId = "test-model",
+        Limits = limits,
     };
     
     private static int Occurrences(string text, string part)
@@ -452,6 +500,16 @@ public sealed class ToolCallingLoopTests
         public List<string> Recordings { get; } = [];
 
         /// <summary>
+        /// The results the loop recorded, in the order it did.
+        /// </summary>
+        public List<string> RecordedResults { get; } = [];
+
+        /// <summary>
+        /// What each round was told about its limits, null while the model may call tools.
+        /// </summary>
+        public List<string?> FinalResponseInstructions { get; } = [];
+
+        /// <summary>
         /// How many rounds the loop asked for.
         /// </summary>
         public int RequestedRounds { get; private set; }
@@ -463,6 +521,7 @@ public sealed class ToolCallingLoopTests
         public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
         {
             this.RequestedRounds++;
+            this.FinalResponseInstructions.Add(finalResponseInstruction);
             await Task.Yield();
             if (this.remainingRounds.Count is 0)
                 yield break;
@@ -486,6 +545,10 @@ public sealed class ToolCallingLoopTests
         public void RecordAssistantTurn() => this.Recordings.Add("turn");
         
         /// <inheritdoc />
-        public void RecordToolResult(string callId, string content, bool isError = false) => this.Recordings.Add($"result:{callId}");
+        public void RecordToolResult(string callId, string content, bool isError = false)
+        {
+            this.Recordings.Add($"result:{callId}");
+            this.RecordedResults.Add(content);
+        }
     }
 }

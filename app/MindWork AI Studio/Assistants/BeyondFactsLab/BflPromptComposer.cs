@@ -184,7 +184,7 @@ public static class BflPromptComposer
     {
         [BflPromptTemplate.RESPONSE_LANGUAGE] = responseLanguage,
         [BflPromptTemplate.TOPIC] = parts.Topic.Trim(),
-        [BflPromptTemplate.TOOL_CALLS] = ToolSelectionRules.MAX_TOOL_CALLS.ToString(CultureInfo.InvariantCulture),
+        [BflPromptTemplate.TOOL_CALLS] = ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS.ToString(CultureInfo.InvariantCulture),
         [BflPromptTemplate.PUBLIC_DETAILS] = PublicDetails(details)
     }).ReplaceLineEndings(LINE_BREAK.ToString());
 
@@ -207,7 +207,7 @@ public static class BflPromptComposer
     {
         [BflPromptTemplate.RESPONSE_LANGUAGE] = responseLanguage,
         [BflPromptTemplate.TOPIC] = parts.Topic.Trim(),
-        [BflPromptTemplate.TOOL_CALLS] = ToolSelectionRules.MAX_TOOL_CALLS.ToString(CultureInfo.InvariantCulture),
+        [BflPromptTemplate.TOOL_CALLS] = ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS.ToString(CultureInfo.InvariantCulture),
         [BflPromptTemplate.PERSON] = Person(participant),
         [BflPromptTemplate.EARLIER_STAGES] = EarlierStages(earlierStages),
         [BflPromptTemplate.PUBLIC_DETAILS] = PublicDetails(details)
@@ -315,7 +315,7 @@ public static class BflPromptComposer
     public static string ComposeLiterature(string template, string perspective, string eventTopic, string responseLanguage) => BflPromptTemplate.Fill(template, new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [BflPromptTemplate.RESPONSE_LANGUAGE] = responseLanguage,
-        [BflPromptTemplate.TOOL_CALLS] = ToolSelectionRules.MAX_TOOL_CALLS.ToString(CultureInfo.InvariantCulture),
+        [BflPromptTemplate.TOOL_CALLS] = ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS.ToString(CultureInfo.InvariantCulture),
         [BflPromptTemplate.PERSPECTIVE] = SingleLine(perspective),
         [BflPromptTemplate.EVENT_TOPIC] = SingleLine(eventTopic).Length is 0
             ? "Du kennst das Thema der Veranstaltung nicht. Suche nur mit der Perspektive."

@@ -11,7 +11,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 /// with the search instead of one call of Read Web Page per hit.
 /// </summary>
 /// <remarks>
-/// A chat may call ToolSelectionRules.MAX_TOOL_CALLS tools per answer. A search followed by four pages costs five of them, and a
+/// A chat may call ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS tools per answer. A search followed by four pages costs five of them, and a
 /// question which needs a few searches used them all up before the model could answer. Web search
 /// reads its hits itself for the same reason, see WebSearchResultRetrievalService.<br/><br/>
 /// Only hits within the searched site are read, under the rules of the search itself: the caller

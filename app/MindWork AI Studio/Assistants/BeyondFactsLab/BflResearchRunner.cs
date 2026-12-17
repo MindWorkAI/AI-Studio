@@ -18,7 +18,7 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// know the whole preparation, which may be unpublished, and therefore never search the web themselves.
 /// </para>
 /// <para>
-/// A single answer may call tools only so often, see ToolSelectionRules.MAX_TOOL_CALLS, so each topic gets an agent and
+/// A single answer may call tools only so often, see ToolSelectionRules.DEFAULT_MAX_TOOL_CALLS, so each topic gets an agent and
 /// a budget of its own, and the agents run side by side. Like the conversations, a singleton, so that the work goes on
 /// while the person looks at another page.
 /// </para>
