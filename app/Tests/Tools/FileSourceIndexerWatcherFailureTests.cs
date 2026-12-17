@@ -120,13 +120,11 @@ public sealed class FileSourceIndexerWatcherFailureTests
     }
 
     [Test]
-    public async Task AWatchedFolderIsRetriedUntilItCanBeWatchedAgainAndThenChecked()
+    public async Task AWatchedFolderIsRetriedUntilItCanBeWatchedAgain()
     {
         var starts = 0;
         var requestedDelays = new ConcurrentQueue<int>();
-        var requestedRuns = new ConcurrentQueue<string>();
         var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var runRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         FileSystemWatcher? firstWatcher = null;
 
         using var indexer = CreateIndexer(watcher =>
@@ -151,23 +149,130 @@ public sealed class FileSourceIndexerWatcherFailureTests
             return TimeSpan.FromMilliseconds(1);
         });
 
-        this.Track(indexer, "first", (dataSourceId, _) =>
-        {
-            requestedRuns.Enqueue(dataSourceId);
-            runRequested.TrySetResult();
-            return Task.CompletedTask;
-        });
-
+        this.Track(indexer, "first");
         RaiseError(firstWatcher!);
         await recovered.Task.WaitAsync(TIMEOUT);
-        await runRequested.Task.WaitAsync(TIMEOUT);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(requestedDelays, Is.EqualTo(new[] { 1, 2, 3 }), "Every failure in a row makes the next delay longer.");
             Assert.That(starts, Is.EqualTo(4));
-            Assert.That(requestedRuns, Has.All.EqualTo(DATA_SOURCE_ID), "Nobody watched the folder meanwhile, so a run has to catch up.");
         }
+    }
+
+    [Test]
+    public async Task ARunCatchesUpOnceTheFolderIsWatchedAgain()
+    {
+        var starts = 0;
+        var runs = 0;
+        var runAfterFailure = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runAfterRecovery = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        FileSystemWatcher? firstWatcher = null;
+
+        //
+        // The failure asks for a run as well. The folder stays out of reach until that run was
+        // requested, so that the second one can only come from the recovery:
+        //
+        using var indexer = CreateIndexer(watcher =>
+        {
+            if (Interlocked.Increment(ref starts) is 1)
+                firstWatcher = watcher;
+            else if (!runAfterFailure.Task.IsCompleted)
+                RaiseError(watcher);
+        }, _ => TimeSpan.FromMilliseconds(50));
+
+        this.Track(indexer, "first", (_, _) =>
+        {
+            if (Interlocked.Increment(ref runs) is 1)
+                runAfterFailure.TrySetResult();
+            else
+                runAfterRecovery.TrySetResult();
+
+            return Task.CompletedTask;
+        });
+
+        RaiseError(firstWatcher!);
+        await runAfterFailure.Task.WaitAsync(TIMEOUT);
+        Assert.That(async () => await runAfterRecovery.Task.WaitAsync(TIMEOUT), Throws.Nothing, "Nobody watched the folder meanwhile, so a run has to catch up.");
+    }
+
+    [Test]
+    public async Task AFolderWatchedBeforeIsRetriedWhoeverStartsItsNextWatcher()
+    {
+        var starts = 0;
+        var isQueuedMeanwhile = false;
+        var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        FileSystemWatcher? firstWatcher = null;
+        FileSourceIndexer? trackedIndexer = null;
+
+        using var indexer = CreateIndexer(watcher =>
+        {
+            switch (Interlocked.Increment(ref starts))
+            {
+                case 1:
+                    firstWatcher = watcher;
+                    break;
+
+                case 2:
+                    RaiseError(watcher);
+                    break;
+
+                default:
+                    recovered.TrySetResult();
+                    break;
+            }
+        }, _ =>
+        {
+            // The failed watcher is gone and its retry does not wait yet. A data source which is
+            // queued right now refreshes the watchers and starts the next one on its own:
+            if (!isQueuedMeanwhile)
+            {
+                isQueuedMeanwhile = true;
+                this.Track(trackedIndexer!, "first");
+            }
+
+            return TimeSpan.FromMilliseconds(1);
+        });
+
+        trackedIndexer = indexer;
+        this.Track(indexer, "first");
+        RaiseError(firstWatcher!);
+
+        Assert.That(async () => await recovered.Task.WaitAsync(TIMEOUT), Throws.Nothing, "The folder was watched before, so it can be watched again.");
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AWatcherWhichLostChangesStaysAndARunFindsThem(bool isStillStarting)
+    {
+        var startedWatchers = new List<FileSystemWatcher>();
+        var requestedDelays = new List<int>();
+        var runRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var indexer = CreateIndexer(watcher =>
+        {
+            startedWatchers.Add(watcher);
+            if (isStillStarting)
+                RaiseOverflow(watcher);
+        }, failures =>
+        {
+            requestedDelays.Add(failures);
+            return TimeSpan.FromHours(1);
+        });
+
+        this.Track(indexer, "first", (_, _) =>
+        {
+            runRequested.TrySetResult();
+            return Task.CompletedTask;
+        });
+
+        if (!isStillStarting)
+            RaiseOverflow(startedWatchers[0]);
+
+        await runRequested.Task.WaitAsync(TIMEOUT);
+        Assert.That(requestedDelays, Is.Empty, "The watcher goes on working, so nothing has to replace it.");
+
+        RaiseError(startedWatchers[0]);
+        Assert.That(requestedDelays, Is.EqualTo(new[] { 1 }), "Only the watcher which is still in use gets a retry.");
     }
 
     [TestCase(1, 5)]
@@ -189,6 +294,8 @@ public sealed class FileSourceIndexerWatcherFailureTests
         };
 
     private static void RaiseError(FileSystemWatcher watcher) => OnError(watcher, new ErrorEventArgs(new Win32Exception(ERROR_INVALID_FUNCTION)));
+
+    private static void RaiseOverflow(FileSystemWatcher watcher) => OnError(watcher, new ErrorEventArgs(new InternalBufferOverflowException()));
 
     [UnsafeAccessor(UnsafeAccessorKind.Method)]
     private static extern void OnError(FileSystemWatcher watcher, ErrorEventArgs args);

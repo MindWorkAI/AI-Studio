@@ -41,6 +41,16 @@ internal sealed partial class FileSourceIndexer
     /// </remarks>
     private readonly ConcurrentDictionary<string, DataSourceWatcherConfiguration> unwatchableSources = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// What was watched last of each data source since its tracking started, also while its watcher is gone.
+    /// </summary>
+    /// <remarks>
+    /// Between the end of a watcher or of a wait and the next start, a data source which is queued may
+    /// start the next watcher before its retry does. That start knows nothing about the failures
+    /// before it, and only this memory tells it that the folder can be watched.
+    /// </remarks>
+    private readonly ConcurrentDictionary<string, DataSourceWatcherConfiguration> lastWatchedConfigurations = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly Dictionary<string, CancellationTokenSource> watcherDebounceTokens = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock watcherDebounceLock = new();
 
@@ -88,6 +98,7 @@ internal sealed partial class FileSourceIndexer
         this.CancelPendingWatcherRefresh(dataSourceId);
         this.CancelPendingWatcherRetry(dataSourceId);
         this.unwatchableSources.TryRemove(dataSourceId, out _);
+        this.lastWatchedConfigurations.TryRemove(dataSourceId, out _);
 
         if (this.watchers.TryRemove(dataSourceId, out var registration))
             registration.Watcher.Dispose();
@@ -181,11 +192,15 @@ internal sealed partial class FileSourceIndexer
             if (registration is not null)
                 this.RemoveWatcher(dataSourceId, registration);
 
+            this.RetryWhenWatchedBefore(dataSourceId, configuration, earlierFailures);
             return false;
         }
 
         if (registration.CompleteStart() is not { } startFailure)
+        {
+            this.lastWatchedConfigurations[dataSourceId] = configuration;
             return true;
+        }
 
         this.RemoveWatcher(dataSourceId, registration);
 
@@ -193,7 +208,7 @@ internal sealed partial class FileSourceIndexer
         // A folder which was watched before is only out of reach for now, so its retries go on. One
         // which refuses its very first watcher cannot be watched, and asking again changes nothing:
         //
-        if (earlierFailures > 0)
+        if (earlierFailures > 0 || this.RetryWhenWatchedBefore(dataSourceId, configuration, earlierFailures))
         {
             logger.LogDebug(startFailure, "The folder '{RootPath}' of data source '{DataSourceId}' still cannot be watched.", configuration.RootPath, dataSourceId);
             return false;
@@ -202,6 +217,23 @@ internal sealed partial class FileSourceIndexer
         this.unwatchableSources[dataSourceId] = configuration;
         logger.LogWarning(startFailure, "The folder '{RootPath}' of data source '{DataSourceId}' cannot be watched for changes. They are noticed only by the check at the next start or by a manual refresh.", configuration.RootPath, dataSourceId);
         return false;
+    }
+
+    /// <summary>
+    /// Schedules a retry after a failed start which no retry made, provided the folder was watched before.
+    /// </summary>
+    /// <returns>Whether the folder was watched before and a retry is on its way.</returns>
+    private bool RetryWhenWatchedBefore(string dataSourceId, DataSourceWatcherConfiguration configuration, int earlierFailures)
+    {
+        // A start by a retry needs no other one, since that retry goes on by itself:
+        if (earlierFailures > 0)
+            return false;
+
+        if (!this.lastWatchedConfigurations.TryGetValue(dataSourceId, out var lastConfiguration) || !IsSameWatchConfiguration(lastConfiguration, configuration))
+            return false;
+
+        this.ScheduleWatcherRetry(dataSourceId, configuration, 1, this.WatcherRetryDelay(1));
+        return true;
     }
 
     private DataSourceWatcherRegistration CreateWatcher(string dataSourceId, DataSourceWatcherConfiguration configuration, int earlierFailures)
@@ -223,6 +255,16 @@ internal sealed partial class FileSourceIndexer
         watcher.Error += (_, args) =>
         {
             //
+            // Too many changes at once, e.g., from a sync tool. The watcher lost some of them but goes
+            // on working, whether it is still starting or not, so it is no failure of the folder:
+            //
+            if (args.GetException() is InternalBufferOverflowException overflow)
+            {
+                this.OnWatcherOverflowed(dataSourceId, registration, overflow);
+                return;
+            }
+
+            //
             // .NET reports a folder which refuses to be watched from within the start of the watcher,
             // on the same stack. Creating the next watcher right here would nest one start into the
             // other until the stack overflows, which ends the whole process:
@@ -232,6 +274,22 @@ internal sealed partial class FileSourceIndexer
         };
 
         return registration;
+    }
+
+    /// <summary>
+    /// Lets a run find the changes which a working watcher lost.
+    /// </summary>
+    private void OnWatcherOverflowed(string dataSourceId, DataSourceWatcherRegistration registration, InternalBufferOverflowException exception)
+    {
+        // Somebody stopped or replaced this watcher already:
+        if (!this.watchers.TryGetValue(dataSourceId, out var currentRegistration) || !ReferenceEquals(currentRegistration, registration))
+            return;
+
+        // Overflows arrive in bursts, like the changes which cause them:
+        if (registration.IsOverflowLogDue())
+            logger.LogWarning(exception, "The file watcher for data source '{DataSourceId}' lost some changes because too many arrived at once. A run will find them. Further losses within {Seconds} s are not logged.", dataSourceId, WATCHER_SUMMARY_SECONDS);
+
+        this.ScheduleWatchedDataSourceRefresh(dataSourceId);
     }
 
     private void OnWatcherFailed(string dataSourceId, DataSourceWatcherRegistration registration, Exception exception)
@@ -564,10 +622,11 @@ internal sealed partial class FileSourceIndexer
     /// </summary>
     private sealed class DataSourceWatcherRegistration(FileSystemWatcher watcher, DataSourceWatcherConfiguration configuration, int earlierFailures)
     {
-        private readonly Lock startLock = new();
+        private readonly Lock stateLock = new();
         private bool isStarted;
         private Exception? startFailure;
         private long startedTimestamp;
+        private long? overflowLoggedTimestamp;
 
         public FileSystemWatcher Watcher { get; } = watcher;
 
@@ -589,7 +648,7 @@ internal sealed partial class FileSourceIndexer
         /// <returns>Whether the failure was kept. Otherwise, the watcher was working already.</returns>
         public bool KeepStartFailure(Exception exception)
         {
-            lock (this.startLock)
+            lock (this.stateLock)
             {
                 if (this.isStarted)
                     return false;
@@ -605,11 +664,26 @@ internal sealed partial class FileSourceIndexer
         /// <returns>The failure which was reported meanwhile, or null when the watcher works.</returns>
         public Exception? CompleteStart()
         {
-            lock (this.startLock)
+            lock (this.stateLock)
             {
                 this.isStarted = true;
                 this.startedTimestamp = Stopwatch.GetTimestamp();
                 return this.startFailure;
+            }
+        }
+
+        /// <summary>
+        /// Whether an overflow gets a line in the log. The first one does, and then at most one per WATCHER_SUMMARY_SECONDS.
+        /// </summary>
+        public bool IsOverflowLogDue()
+        {
+            lock (this.stateLock)
+            {
+                if (this.overflowLoggedTimestamp is { } lastTimestamp && Stopwatch.GetElapsedTime(lastTimestamp) < TimeSpan.FromSeconds(WATCHER_SUMMARY_SECONDS))
+                    return false;
+
+                this.overflowLoggedTimestamp = Stopwatch.GetTimestamp();
+                return true;
             }
         }
     }
