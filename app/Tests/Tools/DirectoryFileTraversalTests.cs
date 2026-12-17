@@ -150,4 +150,30 @@ public sealed class DirectoryFileTraversalTests
                 Directory.Delete(rootPath, true);
         }
     }
+
+    // No file system of a test computer holds such names; a SharePoint site opened through WebDAV hands them over.
+    [TestCase("Term Sheet", "Term Sheet")]
+    [TestCase("Term Sheet\0", "Term Sheet")]
+    [TestCase("Verträge 開発\0\0", "Verträge 開発")]
+    [TestCase("notes.md\0rest", "notes.md")]
+    [TestCase("..data\0", "..data")]
+    public void ANameEndsAtItsNullCharacter(string reportedName, string expectedName)
+    {
+        var folderPath = Path.GetTempPath();
+        var path = DirectoryFileTraversal.CutAtNullCharacter(Path.Join(folderPath, reportedName));
+
+        Assert.That(path, Is.EqualTo(Path.Join(folderPath, expectedName)));
+        Assert.That(() => Path.GetFullPath(path!), Throws.Nothing);
+    }
+
+    [TestCase("\0")]
+    [TestCase(".\0")]
+    [TestCase("..\0")]
+    public void ANameWhichLeadsBackToItsFolderIsLeftOut(string reportedName)
+    {
+        Assert.That(
+            DirectoryFileTraversal.CutAtNullCharacter(Path.Join(Path.GetTempPath(), reportedName)),
+            Is.Null,
+            "Entering the folder itself or its parent again would never end.");
+    }
 }

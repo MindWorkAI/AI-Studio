@@ -94,6 +94,13 @@ Rules which are easy to break:
   not know cannot be hidden.
 - **The service decides when, the indexer decides how.** Whether changes are tracked at all depends on the
   automatic refresh setting and the startup hash check, and only the embedding service decides that.
+- **Never create a watcher from within the failure of another one.** A folder which cannot be watched, such as a
+  SharePoint site opened through WebDAV, raises `FileSystemWatcher.Error` while the watcher still starts, on the same
+  stack. A handler which creates the next watcher right away nests one start into the other until the stack overflows,
+  and that ends the process. `FileSourceIndexer` keeps such a failure until the start is over and asks that folder no
+  more until tracking starts anew or its configuration changes; a watcher which failed later is created anew after a
+  growing delay, whoever starts it. An `InternalBufferOverflowException` is no failure: the watcher lost some changes but
+  goes on working, so it stays, and a run finds what it lost.
 - **A pause stores the source hash only when a partial index may be searched.** A stored source hash tells the
   data source selection that a run got through the whole data source (`IsIndexAwaitingRebuild`). Files pass
   `null` to `PauseRunAsync`, so a folder stays out of the selection until its first indexing or its rebuild is
