@@ -6,6 +6,7 @@ using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
@@ -146,6 +147,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
             new CountMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
             new CalculateTool(this.SettingsManager, computationService),
             new ComputeSymbolicallyTool(this.SettingsManager, computationService),
+            new FindFilesTool(toolSettingsService, null!, NullLogger<FindFilesTool>.Instance),
         ];
 
         IToolCollection[] collections = [new MailboxToolCollection(), new MathematicsToolCollection()];

@@ -102,6 +102,18 @@ public sealed record ChatThread
     public DataSourceOptions DataSourceOptions { get; set; } = new();
 
     /// <summary>
+    /// The folders the user chose for Find Files in this chat, as full paths, in the order they were chosen.
+    /// </summary>
+    /// <remarks>
+    /// Paths to folders of the user, so they stay absolute. Depending on the settings of the tool, the
+    /// search covers them in addition to the home folder of the user, or instead of it. A folder which
+    /// no longer exists, or which the exclusion list of the tool leaves out, stays here and is skipped
+    /// by every search, so that it counts again once it is back or no longer excluded. The model never
+    /// sees these paths, only the label of each folder, see FileSearchRoots.
+    /// </remarks>
+    public List<string> SearchFolders { get; set; } = [];
+
+    /// <summary>
     /// The AI-selected data sources for this chat thread.
     /// </summary>
     public IReadOnlyList<DataSourceAISelected> AISelectedDataSources { get; set; } = [];

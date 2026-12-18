@@ -1343,11 +1343,11 @@ CONFIG["SETTINGS"] = {}
 
 -- Configure the minimum provider confidence level required for individual tools or tool
 -- collections.
--- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search, find_files
 -- Collection IDs include: mailboxes, mathematics
 -- Allowed values are: NONE, UNTRUSTED, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
--- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE
+-- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE, find_files = VERY_LOW
 -- mathematics computes locally and sees nothing but what the model writes into its arguments,
 -- so it needs no minimum of its own.
 -- search_confluence always searches with a HIGH-confidence provider only, whatever value is
@@ -1361,7 +1361,8 @@ CONFIG["SETTINGS"] = {}
 --     ["search_confluence"] = "HIGH",
 --     ["semantic_search"] = "NONE",
 --     ["mailboxes"] = "VERY_LOW",
---     ["mathematics"] = "NONE"
+--     ["mathematics"] = "NONE",
+--     ["find_files"] = "VERY_LOW"
 -- }
 
 -- Configure which tools or tool collections require confirmation. This counts while
@@ -1369,13 +1370,14 @@ CONFIG["SETTINGS"] = {}
 -- worth protecting depends on where its data goes: when your mails live with a provider in the
 -- cloud, a search of the mailboxes sends queries there, while it stays on your own servers when
 -- you run them yourself.
--- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search, find_files
 -- Collection IDs include: mailboxes, mathematics
 -- Allowed values are: REQUIRED, NOT_REQUIRED
 -- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, every other tool = NOT_REQUIRED
 -- read_web_page never asks for a web address which stands in the chat, such as one the user wrote
 -- or one a search returned, since such an address carries nothing the AI chose.
--- Tools which delete or change something may ask for every call, whatever is set here.
+-- Tools which delete or change something may ask for every call, whatever is set here, and
+-- find_files asks before every search of the computer of the user, whatever is set here.
 -- You decide only the tools you name: users decide the others themselves, in the settings of
 -- each tool. Without AllowUserOverride, users cannot change the tools you name.
 -- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId"] = {
@@ -1579,6 +1581,28 @@ CONFIG["SETTINGS"] = {}
 -- wiki has a private or VPN address, add its host to read_web_page.allowedPrivateHosts as well.
 -- Where a chat may send data after a search is set by read_web_page.internalPageOutboundDataRestriction.
 --
+-- Field names of the Find Files tool, find_files, which searches the computer of the user for files
+-- by their names, never by what they hold. It asks the user before every search, whatever
+-- DataTools.ToolApprovalMode says; only an allowance for the rest of a chat spares further
+-- questions, where you permit such allowances. Requires AI Studio v26.12.2 or newer; older versions
+-- ignore these fields.
+--   searchScope   Which folders the AI may search. Allowed values are:
+--                   HOME_FOLDER_AND_CHAT_FOLDERS -> the home folder of the user, together with the
+--                                                   folders the user chooses in a chat. This is the
+--                                                   default.
+--                   CHAT_FOLDERS_ONLY            -> only the folders the user chooses in a chat.
+--                                                   Without any, the tool is not offered.
+--                 A misspelled value keeps the tool from running.
+--   exclusions    Files and folders the AI never finds, in the syntax of the exclusion lists of
+--                 the local data sources: file name patterns such as *finances*, and folder
+--                 names ending with a slash such as *finances*/, which leave out the folder with
+--                 everything inside it, separated by semicolons or line breaks and ignoring case.
+--                 A folder the user chooses in a chat is left out as well when the list names it,
+--                 or a folder between the home folder and it. The default is the list the local
+--                 data sources start with. An empty string excludes nothing beyond what is always
+--                 left out: hidden files and folders, and what operating systems leave in folders.
+--                 A list which is no valid exclusion list keeps the tool from running.
+--
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
 --     ["web_search.defaultLanguage"] = "de-DE",
@@ -1589,7 +1613,9 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.internalPageOutboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
 --     ["read_web_page.documentAccess"] = "ONLY_CONFIGURED_SERVICES",
 --     ["read_web_page.attachDocuments"] = "ONLY_PUBLIC_DOCUMENTS",
---     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/"
+--     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/",
+--     ["find_files.searchScope"] = "CHAT_FOLDERS_ONLY",
+--     ["find_files.exclusions"] = "*finances*/; *salary*; *.kdbx"
 -- }
 --
 -- CONFIG["SETTINGS"]["DataTools.DefaultToolSettings"] = {

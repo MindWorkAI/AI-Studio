@@ -128,7 +128,7 @@ internal static class LocalFileSearch
             if (request.ModifiedUntilUtc is { } modifiedUntilUtc && lastModifiedUtc >= modifiedUntilUtc)
                 return null;
 
-            return new FileSearchHit(DisplayPathOf(root, entry.FullName), entry.FullName, entry.Length, lastModifiedUtc);
+            return new FileSearchHit(root, DisplayPathOf(root, entry.FullName), entry.FullName, entry.Length, lastModifiedUtc);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

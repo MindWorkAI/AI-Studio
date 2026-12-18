@@ -1,6 +1,7 @@
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -87,7 +88,12 @@ public static class ToolSettingsOptionSources
     /// </summary>
     public const string ATTACHED_DOCUMENTS = "attached_documents";
 
-    public static bool IsKnown(string optionSource) => optionSource is COMMON_LANGUAGES or SAFE_SEARCH or WEB_SEARCH_BACKENDS or WEB_SEARCH_BACKEND_STRATEGY or FREE_ADDRESS_CHOICE or OUTBOUND_DATA_RESTRICTION or DOCUMENT_ACCESS or ATTACHED_DOCUMENTS;
+    /// <summary>
+    /// Which folders Find Files searches.
+    /// </summary>
+    public const string FILE_SEARCH_SCOPE = "file_search_scope";
+
+    public static bool IsKnown(string optionSource) => optionSource is COMMON_LANGUAGES or SAFE_SEARCH or WEB_SEARCH_BACKENDS or WEB_SEARCH_BACKEND_STRATEGY or FREE_ADDRESS_CHOICE or OUTBOUND_DATA_RESTRICTION or DOCUMENT_ACCESS or ATTACHED_DOCUMENTS or FILE_SEARCH_SCOPE;
 
     /// <summary>
     /// Resolves one option source to its current values and names.
@@ -140,6 +146,12 @@ public static class ToolSettingsOptionSources
             new(nameof(AttachedDocuments.OFF), TB("Off: the AI reads documents for the current answer only")),
             new(nameof(AttachedDocuments.ONLY_PUBLIC_DOCUMENTS), TB("Only documents from public addresses")),
             new(nameof(AttachedDocuments.ALL_DOCUMENTS), TB("All documents, including internal ones")),
+        ],
+
+        FILE_SEARCH_SCOPE =>
+        [
+            new(nameof(FileSearchScope.HOME_FOLDER_AND_CHAT_FOLDERS), TB("Home folder and the folders chosen in the chat")),
+            new(nameof(FileSearchScope.CHAT_FOLDERS_ONLY), TB("Only the folders chosen in the chat")),
         ],
 
         _ => [],
