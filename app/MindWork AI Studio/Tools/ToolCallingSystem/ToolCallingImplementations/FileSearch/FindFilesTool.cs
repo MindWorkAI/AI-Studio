@@ -302,10 +302,36 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     /// <param name="chatThread">The chat, for the folders the user chose for it.</param>
     /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
     /// <returns>The folders to search, and the folders of the chat which cannot be searched.</returns>
-    internal static FileSearchRootSet ResolveRoots(IReadOnlyDictionary<string, string> settingsValues, ChatThread chatThread, string? homeFolder)
+    internal static FileSearchRootSet ResolveRoots(IReadOnlyDictionary<string, string> settingsValues, ChatThread chatThread, string? homeFolder) => ResolveRoots(ReadSettings(settingsValues), chatThread.SearchFolders, homeFolder);
+
+    /// <summary>
+    /// Finds the folders a search may look in.
+    /// </summary>
+    /// <param name="settings">The settings of the tool.</param>
+    /// <param name="chatFolders">The folders the user chose for the chat, as full paths.</param>
+    /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
+    /// <returns>The folders to search, and the folders of the chat which cannot be searched.</returns>
+    internal static FileSearchRootSet ResolveRoots(FindFilesSettings settings, IReadOnlyList<string> chatFolders, string? homeFolder) => FileSearchRoots.Resolve(homeFolder, settings.IncludesHomeFolder, chatFolders, settings.Exclusions);
+
+    /// <summary>
+    /// Reads the settings which decide where the tool searches.
+    /// </summary>
+    /// <param name="settingsValues">The values of the settings of the tool.</param>
+    internal static FindFilesSettings ReadSettings(IReadOnlyDictionary<string, string> settingsValues) => new(ReadSearchScope(settingsValues.GetValueOrDefault(SEARCH_SCOPE_SETTING)), ReadExclusions(settingsValues));
+
+    /// <summary>
+    /// Loads the settings which decide where the tool searches, as the user and the organization set them right now.
+    /// </summary>
+    /// <remarks>
+    /// For the places outside of a tool call which show or take folders, such as the tool selection
+    /// of a chat. Without the tool, e.g., while the registry is rebuilt, the defaults count.
+    /// </remarks>
+    /// <param name="toolRegistry">The registry, for the definition of the tool.</param>
+    /// <param name="toolSettingsService">The service which keeps the settings of the tools.</param>
+    internal static async Task<FindFilesSettings> LoadSettingsAsync(ToolRegistry toolRegistry, ToolSettingsService toolSettingsService)
     {
-        var includeHomeFolder = ReadSearchScope(settingsValues.GetValueOrDefault(SEARCH_SCOPE_SETTING)) is FileSearchScope.HOME_FOLDER_AND_CHAT_FOLDERS;
-        return FileSearchRoots.Resolve(homeFolder, includeHomeFolder, chatThread.SearchFolders, ReadExclusions(settingsValues));
+        var definition = toolRegistry.GetDefinition(ToolSelectionRules.FIND_FILES_TOOL_ID);
+        return ReadSettings(definition is null ? new Dictionary<string, string>() : await toolSettingsService.GetSettingsAsync(definition));
     }
 
     /// <summary>
@@ -503,7 +529,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     /// <summary>
     /// The home folder of the user, or null when the system names none.
     /// </summary>
-    private static string? HomeFolder
+    internal static string? HomeFolder
     {
         get
         {

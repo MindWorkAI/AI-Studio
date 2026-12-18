@@ -81,6 +81,25 @@ public sealed class FindFilesToolTests
     }
 
     [Test]
+    public void TheSettingsSayWhereTheToolSearches()
+    {
+        var defaults = FindFilesTool.ReadSettings(new Dictionary<string, string>());
+        var chatFoldersOnly = FindFilesTool.ReadSettings(new Dictionary<string, string>
+        {
+            ["searchScope"] = nameof(FileSearchScope.CHAT_FOLDERS_ONLY),
+            ["exclusions"] = "*finanzen*/; *.kdbx",
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(defaults.IncludesHomeFolder, Is.True);
+            Assert.That(defaults.Exclusions, Is.EqualTo(FileExclusions.Parse(FileExclusions.DEFAULT_PATTERNS)), "Without a list of its own, the tool leaves out what the local data sources leave out.");
+            Assert.That(chatFoldersOnly.IncludesHomeFolder, Is.False);
+            Assert.That(chatFoldersOnly.Exclusions, Is.EqualTo(new[] { "*finanzen*/", "*.kdbx" }));
+        }
+    }
+
+    [Test]
     public void TheHomeFolderIsOfferedByDefaultWithoutItsPath()
     {
         var roots = FindFilesTool.ResolveRoots(new Dictionary<string, string>(), new ChatThread(), this.home);

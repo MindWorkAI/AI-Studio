@@ -163,7 +163,12 @@ internal static class FileSearchRoots
         return true;
     }
 
-    private static string? NormalizeFolderPath(string folderPath)
+    /// <summary>
+    /// The full path of a folder, without a separator at its end, as AI Studio keeps it.
+    /// </summary>
+    /// <param name="folderPath">The path of the folder.</param>
+    /// <returns>The full path, or null when the path is not fully qualified or invalid.</returns>
+    public static string? NormalizeFolderPath(string folderPath)
     {
         if (string.IsNullOrWhiteSpace(folderPath) || !Path.IsPathFullyQualified(folderPath))
             return null;
@@ -178,7 +183,11 @@ internal static class FileSearchRoots
         }
     }
 
-    private static string NameOf(string fullPath)
+    /// <summary>
+    /// The name of a folder, as the user knows it: its own name, or the path of a drive, which has none.
+    /// </summary>
+    /// <param name="fullPath">The full path of the folder.</param>
+    public static string NameOf(string fullPath)
     {
         var name = Path.GetFileName(fullPath);
         if (!string.IsNullOrEmpty(name))
