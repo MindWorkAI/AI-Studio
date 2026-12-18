@@ -117,4 +117,18 @@ internal static class ToolSettingsValueParser
         error = string.Format(invalidValueErrorFormat, key, value);
         return false;
     }
+
+    /// <summary>
+    /// Reads a list of excluded files and folders, see ToolSettingsFieldDefinition.IsFileExclusionList.
+    /// </summary>
+    /// <remarks>
+    /// A list which was never set is the default of the tool. A list saved empty, by the user or
+    /// by an organization, excludes nothing; it never falls back to the default.
+    /// </remarks>
+    /// <param name="settingsValues">The values of the settings, as the tool settings service reads them.</param>
+    /// <param name="key">The name of the field.</param>
+    /// <param name="defaultValue">The default list of the tool.</param>
+    /// <returns>The parsed list, see FileExclusions.Parse.</returns>
+    public static string[] ReadFileExclusions(IReadOnlyDictionary<string, string> settingsValues, string key, string defaultValue) =>
+        FileExclusions.Parse(settingsValues.TryGetValue(key, out var value) ? value : defaultValue);
 }

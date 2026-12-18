@@ -90,7 +90,16 @@
                     @foreach (var field in group.Fields)
                     {
                         var fieldOptions = field.Definition.GetOptions();
-                        if (fieldOptions.Count > 0)
+                        if (field.Definition.IsFileExclusionList)
+                        {
+                            var defaultExclusions = GetFieldDefaultValue(field);
+                            <FileExclusionEditor @ref="@this.exclusionEditors[field]" Text="@GetValue(ownerSection, field.Name)" TextChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Label="@GetFieldLabel(field)" Disabled="@this.IsFieldDisabled(field)" ShowReset="@(!string.IsNullOrEmpty(defaultExclusions))" ResetValue="@defaultExclusions"/>
+                            @if (GetExclusionFieldDescription(field) is { Length: > 0 } exclusionDescription)
+                            {
+                                <MudJustifiedText Typo="Typo.body2" Class="mb-3">@exclusionDescription</MudJustifiedText>
+                            }
+                        }
+                        else if (fieldOptions.Count > 0)
                         {
                             <MudSelect T="string" Label="@GetFieldLabel(field)" Value="@GetValue(ownerSection, field.Name)" ValueChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="@this.GetFieldDescription(field)" Placeholder="@GetFieldPlaceholder(ownerSection, field)" Class="mb-3" Disabled="@this.IsFieldDisabled(field)">
                                 @if (!IsFieldRequired(ownerSection, field))

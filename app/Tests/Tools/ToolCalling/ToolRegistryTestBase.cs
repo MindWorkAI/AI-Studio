@@ -172,6 +172,13 @@ public abstract class ToolRegistryTestBase
         // Named after its ID, so a test can tell the tools apart wherever their names appear:
         public string GetDisplayName() => definition.Id;
 
+        /// <summary>
+        /// The defaults of the settings fields, by field name; when left out, none, as for a tool which names no default.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> SettingsFieldDefaults { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => this.SettingsFieldDefaults.GetValueOrDefault(fieldName);
+
         public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition registeredDefinition, ToolResolutionContext context, CancellationToken token = default)
         {
             this.ResolveCount++;

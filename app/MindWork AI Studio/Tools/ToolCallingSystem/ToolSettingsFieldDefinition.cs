@@ -39,6 +39,19 @@ public sealed class ToolSettingsFieldDefinition
     public bool IsAPIKey { get; init; }
 
     /// <summary>
+    /// Whether the field holds a list of excluded files and folders, in the syntax of FileExclusions.
+    /// </summary>
+    /// <remarks>
+    /// The settings dialog shows the exclusion editor of the folder-based features for it, filled with
+    /// the default of the tool while the field was never set. Unlike other fields, an empty value is
+    /// not the default: a list saved empty excludes nothing beyond what is always left out. Read the
+    /// value with ToolSettingsValueParser.ReadFileExclusions, which keeps both apart.<br/><br/>
+    /// Settings validation checks the list, so that a broken list, e.g., from a configuration plugin,
+    /// keeps the tool from running instead of letting it run without some of its exclusions.
+    /// </remarks>
+    public bool IsFileExclusionList { get; init; }
+
+    /// <summary>
     /// Name of the group this field belongs to, or empty when it stands on its own.
     /// </summary>
     /// <remarks>

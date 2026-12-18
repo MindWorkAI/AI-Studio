@@ -33,6 +33,11 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     [Inject]
     private ToolSettingsService ToolSettingsService { get; init; } = null!;
 
+    /// <summary>
+    /// The exclusion editors rendered right now, by their field, to tell whether one holds a draft it cannot pass on.
+    /// </summary>
+    private readonly Dictionary<SectionField, FileExclusionEditor> exclusionEditors = [];
+
     private ToolCatalogItem? item;
     private IReadOnlyList<OwnerSection> sections = [];
     private string validationMessage = string.Empty;
@@ -54,6 +59,7 @@ public partial class ToolSettingsDialog : SettingsDialogBase
 
             // Once for all tools of the owner, so a password manager asks once for a secret they share:
             var values = await this.ToolSettingsService.GetSettingsAsync(tools.Select(tool => tool.Definition).ToList());
+            ToolSettingsService.AddDefaultFileExclusions(toolsOfOwner, values);
             loadedSections.Add(new(tools, values, new Dictionary<string, string>(values, StringComparer.Ordinal), BuildFieldGroups(tools)));
         }
 
@@ -262,7 +268,27 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         return string.Format(T("{0} Default: {1}"), description, defaultValue);
     }
 
+    /// <summary>
+    /// The description of a list of excluded files and folders, without its default.
+    /// </summary>
+    /// <remarks>
+    /// The default of such a list spans many entries, and the editor restores it with a button of its own.
+    /// </remarks>
+    private static string GetExclusionFieldDescription(SectionField field) => field.Tool.Implementation.GetSettingsFieldDescription(field.Name, field.Definition);
+
     private bool IsFieldDisabled(SectionField field) => this.ToolSettingsService.IsFieldLocked(field.Tool.Definition, field.Name);
+
+    /// <summary>
+    /// Whether an exclusion editor which the user sees holds a draft it cannot pass on.
+    /// </summary>
+    /// <remarks>
+    /// The editor keeps an invalid draft to itself, so the values still hold the last valid list.
+    /// Saving them would drop what the user typed without a word. A field which the tool hides or
+    /// the organization locked holds no draft of the user.
+    /// </remarks>
+    private bool HasInvalidExclusionDraft() => this.sections
+        .SelectMany(section => BuildVisibleFieldGroups(section).SelectMany(group => group.Fields))
+        .Any(field => !this.IsFieldDisabled(field) && this.exclusionEditors.TryGetValue(field, out var editor) && !editor.IsValid);
 
     /// <summary>
     /// Whether a field must be filled in: when any tool of the section requires it.
@@ -342,6 +368,12 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         if (this.TryFindAPIKeyIssue(out var apiKeyIssue))
         {
             this.validationMessage = apiKeyIssue;
+            return;
+        }
+
+        if (this.HasInvalidExclusionDraft())
+        {
+            this.validationMessage = TA("Please correct the excluded files and folders before saving.");
             return;
         }
 
