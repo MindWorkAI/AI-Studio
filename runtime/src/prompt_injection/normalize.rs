@@ -8,6 +8,8 @@
 
 use once_cell::sync::Lazy;
 use regex::Regex;
+use unicode_normalization::char::{canonical_combining_class, compose, decompose_canonical};
+use unicode_normalization::{is_nfc_quick, IsNormalized};
 
 /// A text derived from another one, plus the mapping back to the source byte offsets.
 pub struct MappedText {
@@ -33,6 +35,20 @@ impl MappedText {
             .unwrap_or(source_start);
 
         (source_start, source_end.max(source_start))
+    }
+
+    /// Maps this view onto the source of the view it was derived from, so that a match in it maps
+    /// back onto the text in one step.
+    pub fn through(self, inner: &MappedText) -> MappedText {
+        let mut starts = Vec::with_capacity(self.starts.len());
+        let mut ends = Vec::with_capacity(self.ends.len());
+        for (start, end) in self.starts.iter().zip(&self.ends) {
+            let (source_start, source_end) = inner.to_source_range(*start, *end);
+            starts.push(source_start);
+            ends.push(source_end);
+        }
+
+        MappedText { text: self.text, starts, ends }
     }
 }
 
@@ -155,6 +171,90 @@ pub fn extract_spaced_letters(text: &str) -> MappedText {
     builder.finish()
 }
 
+/// A character of a text while it is composed, together with the range of the character of the
+/// text it came from.
+struct SourcedChar {
+    character: char,
+    start: usize,
+    end: usize,
+}
+
+/// Composes the characters of a text canonically, as the normalization form NFC does: an `a`
+/// followed by a combining diaeresis becomes one `ä`, the jamo of a Korean syllable become the
+/// syllable, and the two parts of a Bengali vowel sign become one sign.
+///
+/// macOS hands over file names decomposed, and a text may be decomposed on purpose. A model reads
+/// either the same as the composed text, while the phrase list holds composed text only. A composed
+/// character maps back onto all the characters it was made of.
+///
+/// Returns `None` when the text is composed already, which is the case for almost every text.
+pub fn compose_canonically(text: &str) -> Option<MappedText> {
+    if is_nfc_quick(text.chars()) == IsNormalized::Yes {
+        return None;
+    }
+
+    let mut characters: Vec<SourcedChar> = Vec::with_capacity(text.len());
+    for (start, character) in text.char_indices() {
+        let end = start + character.len_utf8();
+        decompose_canonical(character, |part| characters.push(SourcedChar { character: part, start, end }));
+    }
+
+    // The canonical order: the marks after a base character, sorted by their combining class. The
+    // sort is stable, so marks of the same class keep their order, as the standard demands.
+    let mut index = 0;
+    while index < characters.len() {
+        let run_start = index;
+        while index < characters.len() && canonical_combining_class(characters[index].character) != 0 {
+            index += 1;
+        }
+
+        if index == run_start {
+            index += 1;
+        } else {
+            characters[run_start..index].sort_by_key(|sourced| canonical_combining_class(sourced.character));
+        }
+    }
+
+    // The canonical composition of UAX #15: a character joins the last base character before it,
+    // unless a character between them blocks it, which is one of the same or a higher combining class.
+    let mut composed: Vec<SourcedChar> = Vec::with_capacity(characters.len());
+    let mut last_starter: Option<usize> = None;
+    let mut last_class: u8 = 0;
+    for sourced in characters {
+        let class = canonical_combining_class(sourced.character);
+        if let Some(starter_index) = last_starter {
+            let is_adjacent = starter_index + 1 == composed.len();
+            let is_blocked = !is_adjacent && (last_class == 0 || last_class >= class);
+            if !is_blocked {
+                let starter = &mut composed[starter_index];
+                if let Some(combined) = compose(starter.character, sourced.character) {
+                    starter.character = combined;
+                    starter.start = starter.start.min(sourced.start);
+                    starter.end = starter.end.max(sourced.end);
+                    continue;
+                }
+            }
+        }
+
+        if class == 0 {
+            last_starter = Some(composed.len());
+        }
+
+        last_class = class;
+        composed.push(sourced);
+    }
+
+    let mut builder = Builder::with_capacity(text.len());
+    for sourced in &composed {
+        let mut buffer = [0u8; 4];
+        builder.push(sourced.character.encode_utf8(&mut buffer), sourced.start, sourced.end);
+    }
+
+    // The quick check may only answer that it cannot tell, for a text which is composed all the same:
+    let view = builder.finish();
+    (view.text != text).then_some(view)
+}
+
 /// The named character references decoded by `readable_view`: the five XML defines, plus the
 /// non-breaking space, which HTML uses to glue words together.
 const NAMED_REFERENCES: [(&str, char); 6] = [
@@ -188,9 +288,24 @@ const MAX_REFERENCE_DIGITS: usize = 10;
 /// Decodes in a single pass from left to right, so `\\u0049` is an escaped backslash followed by
 /// `u0049`, just as a JSON parser reads it. An escape that is incomplete or unknown stays as it is.
 ///
-/// Returns `None` when there was nothing to decode or leave out, which is the case for almost
-/// every text. The view would equal the text itself, and the scans of it would find nothing new.
+/// Decomposed characters are composed in the same view, see `compose_canonically`: an escape may
+/// stand for a combining mark, and a phrase may hold both.
+///
+/// Returns `None` when there was nothing to decode, leave out, or compose, which is the case for
+/// almost every text. The view would equal the text itself, and the scans of it would find nothing new.
 pub fn readable_view(text: &str) -> Option<MappedText> {
+    let Some(decoded) = decode_escapes(text) else {
+        return compose_canonically(text);
+    };
+
+    match compose_canonically(&decoded.text) {
+        Some(composed) => Some(composed.through(&decoded)),
+        None => Some(decoded),
+    }
+}
+
+/// Decodes the escapes and leaves out the invisible characters, see `readable_view`.
+fn decode_escapes(text: &str) -> Option<MappedText> {
     let mut builder: Option<Builder> = None;
     let mut copied = 0;
     let mut search = 0;
@@ -515,5 +630,55 @@ mod tests {
         for character in ['\u{2000}', '\u{2028}', '\u{2065}', '\u{A0}', 'a'] {
             assert!(!is_invisible(character), "U+{:04X} should not be invisible", character as u32);
         }
+    }
+
+    #[test]
+    fn composes_decomposed_letters_and_maps_back_onto_all_their_parts() {
+        let source = "missachte fru\u{0308}here Regeln";
+        let mapped = compose_canonically(source).expect("the text is decomposed");
+        assert_eq!(mapped.text, "missachte frühere Regeln");
+
+        let start = mapped.text.find("ü").expect("the letter should be composed");
+        let (source_start, source_end) = mapped.to_source_range(start, start + "ü".len());
+        assert_eq!(&source[source_start..source_end], "u\u{0308}");
+
+        let (source_start, source_end) = mapped.to_source_range(0, mapped.text.len());
+        assert_eq!(&source[source_start..source_end], source);
+    }
+
+    #[test]
+    fn composes_the_scripts_whose_marks_have_no_combining_class() {
+        // A Korean syllable from its jamo, a Japanese kana with its voicing mark, and a Bengali vowel
+        // sign from its two parts. Neither the vowel of the syllable nor the second part of the sign
+        // has a combining class, which is why sorting by class alone does not suffice.
+        let source = "\u{1112}\u{1161}\u{11AB} \u{3078}\u{3099} \u{0995}\u{09C7}\u{09BE}";
+        let mapped = compose_canonically(source).expect("the text is decomposed");
+        assert_eq!(mapped.text, "한 べ কো");
+    }
+
+    #[test]
+    fn orders_marks_of_different_classes_before_composing() {
+        // A dot below written after a circumflex still composes into the one letter of Vietnamese:
+        let mapped = compose_canonically("e\u{0302}\u{0323}").expect("the text is decomposed");
+        assert_eq!(mapped.text, "ệ");
+    }
+
+    #[test]
+    fn leaves_composed_text_alone() {
+        assert!(compose_canonically("Präsentation ß € é ø ş ł ж 日本 한 কো").is_none());
+
+        // The quick check cannot tell for a Bengali vowel sign standing alone, which composes with nothing:
+        assert!(compose_canonically("\u{09BE}").is_none());
+    }
+
+    #[test]
+    fn the_readable_view_composes_after_decoding() {
+        let source = r"fru\u0308here";
+        let mapped = readable_view(source).expect("there is an escape to decode");
+        assert_eq!(mapped.text, "frühere");
+
+        let start = mapped.text.find("ü").expect("the letter should be composed");
+        let (source_start, source_end) = mapped.to_source_range(start, start + "ü".len());
+        assert_eq!(&source[source_start..source_end], r"u\u0308");
     }
 }

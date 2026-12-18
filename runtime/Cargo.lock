@@ -4391,6 +4391,7 @@ dependencies = [
  "toml 1.2.2+spec-1.1.0",
  "tower",
  "typed-path 0.12.4",
+ "unicode-normalization",
  "webkit2gtk",
  "webm-iterable",
  "whoami",

@@ -369,6 +369,9 @@ impl Sanitizer {
     /// A hit is quoted the way it stands in the text, not decoded. That is what the user finds
     /// in their document, and it is the same quote the plain scans produce for a hit without
     /// any escape in it, so a passage both of them find is counted once.
+    ///
+    /// The view composes decomposed text as well, such as the file names macOS hands over: a model
+    /// reads an `u` followed by a combining diaeresis as the `ü` the phrase list holds.
     fn collect_readable_matches(&mut self, text: &str, is_final: bool, redactions: &mut Vec<Redactable>) {
         let Some(readable) = normalize::readable_view(text) else {
             return;
