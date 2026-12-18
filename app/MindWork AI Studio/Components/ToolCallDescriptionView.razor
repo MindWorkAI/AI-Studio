@@ -1,0 +1,30 @@
+@inherits MSGComponentBase
+<div class="@this.Class">
+    <MudJustifiedText Typo="Typo.body2">
+        @foreach (var part in this.Parts)
+        {
+            if (part.IsValue)
+            {
+                <strong style="@VALUE_STYLE">@part.Text</strong>
+            }
+            else
+            {
+                @part.Text
+            }
+        }
+    </MudJustifiedText>
+    @if (this.Description.Details.Count > 0)
+    {
+        <MudList T="string" Dense="@true">
+            @foreach (var detail in this.Description.Details)
+            {
+                <MudListItem T="string">
+                    <MudJustifiedText Typo="Typo.body2"><strong>@detail.Key:</strong> <span style="@VALUE_STYLE">@detail.Value</span></MudJustifiedText>
+                </MudListItem>
+            }
+        </MudList>
+        <MudJustifiedText Typo="Typo.body2">
+            @this.Question
+        </MudJustifiedText>
+    }
+</div>

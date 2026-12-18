@@ -17,9 +17,9 @@ public sealed class ToolApprovalRequest
     public required string ToolIcon { get; init; }
 
     /// <summary>
-    /// The arguments of the call as the trace shows them, with sensitive ones masked.
+    /// What the call is about to do, in sentences, see ToolExecutor.DescribeCallAsync.
     /// </summary>
-    public required IReadOnlyDictionary<string, string> Arguments { get; init; }
+    public required ToolCallDescription Description { get; init; }
 
     /// <summary>
     /// Whether the user may allow the tool for the rest of the chat, see ToolApprovalRules.MayApproveForWholeChat.

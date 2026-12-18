@@ -110,6 +110,86 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
         }
     }
 
+    /// <summary>
+    /// Describes what a call is about to do, for the user who confirms it, see IToolImplementation.DescribeCallAsync.
+    /// </summary>
+    /// <remarks>
+    /// Reads the arguments and the settings the same way as a call does, so the tool describes what would run. A
+    /// tool which describes nothing gets its arguments listed, and so does a call whose arguments the tool cannot
+    /// read, which then also says that the tool will refuse it: the call would fail the same way. Throws only when
+    /// the request is stopped.
+    /// </remarks>
+    /// <param name="definition">The definition of the tool.</param>
+    /// <param name="implementation">The implementation of the tool.</param>
+    /// <param name="argumentsJson">The arguments the model passed.</param>
+    /// <param name="chatThread">The chat the call was made in.</param>
+    /// <param name="provider">The provider the call came from.</param>
+    /// <param name="token">The cancellation token of the request.</param>
+    /// <returns>The description.</returns>
+    public async Task<ToolCallDescription> DescribeCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ChatThread chatThread, IProvider provider, CancellationToken token)
+    {
+        // What the user sees of the arguments when the tool says nothing itself, read without the rules of a run:
+        var details = FormatTraceArguments(argumentsJson, implementation);
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson, EXECUTION_ARGUMENT_OPTIONS);
+        }
+        catch (JsonException)
+        {
+            return DescribeUnreadableCall(details);
+        }
+
+        using (document)
+        {
+            try
+            {
+                var settingsManager = Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>();
+                var context = new ToolCallDescriptionContext
+                {
+                    ChatThread = chatThread,
+                    Provider = provider,
+                    ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
+                    SettingsValues = await toolSettingsService.GetSettingsAsync(definition),
+                };
+
+                return await implementation.DescribeCallAsync(document.RootElement, context, token) ?? DescribeArguments(details);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (ArgumentException)
+            {
+                // The readers of the tool refuse the arguments, and the run would refuse them the same way:
+                return DescribeUnreadableCall(details);
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(exception, "Could not describe a tool call for its confirmation, so its arguments are listed instead. ToolName={ToolName}", definition.Function.Name);
+                return DescribeArguments(details);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Describes a call by its arguments, for a tool which does not describe its calls itself.
+    /// </summary>
+    private static ToolCallDescription DescribeArguments(Dictionary<string, string> details) => details.Count is 0
+        ? new([new ToolCallSentence(TB("The AI wants to call the tool without any details."))])
+        : new([new ToolCallSentence(TB("The AI wants to call the tool with the following details:"))]) { Details = details };
+
+    /// <summary>
+    /// Describes a call whose arguments the tool cannot read, and which therefore will not run.
+    /// </summary>
+    private static ToolCallDescription DescribeUnreadableCall(Dictionary<string, string> details)
+    {
+        var refusal = new ToolCallSentence(TB("The tool cannot read the details which the AI sent, so it will refuse the call."));
+        return details.Count is 0
+            ? new([refusal])
+            : new([refusal, new ToolCallSentence(TB("The AI sent the following:"))]) { Details = details };
+    }
+
     public static bool IsValidArgumentsJson(string? argumentsJson)
     {
         if (string.IsNullOrWhiteSpace(argumentsJson))

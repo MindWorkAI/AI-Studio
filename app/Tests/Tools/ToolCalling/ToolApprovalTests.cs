@@ -335,6 +335,35 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task TheQuestionSaysWhatTheCallIsAboutToDo()
+    {
+        var described = new ToolCallDescription([new ToolCallSentence("The AI wants to look up '{0}'.", [ToolCallValue.Of("tax rates")])]);
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, describe: (_, _) => described);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1));
+            Assert.That(run.Descriptions, Is.EqualTo(new[] { described }));
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichDescribesNothingIsAskedAboutAllTheSame()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1));
+            Assert.That(run.Descriptions.Select(description => description.Sentences.Single().Template), Is.EqualTo(new[] { "The AI wants to call the tool without any details." }), "The model sent no arguments, and the question says so.");
+        }
+    }
+
+    [Test]
     public void ReadWebPageExemptsOnlyAnAddressTheModelWasGiven()
     {
         var tool = new ReadWebPageTool(null!, null!, null!, NullLogger<ReadWebPageTool>.Instance);
@@ -353,7 +382,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         }
     }
 
-    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData, ToolApprovalRequirement requirement = ToolApprovalRequirement.BY_MODE, bool exemptsEveryCall = false)
+    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData, ToolApprovalRequirement requirement = ToolApprovalRequirement.BY_MODE, bool exemptsEveryCall = false, Func<JsonElement, ToolCallDescriptionContext, ToolCallDescription?>? describe = null)
     {
         var count = 0;
         var tool = new TestTool(Definition(), execute: _ =>
@@ -365,6 +394,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
             OutboundData = outboundData,
             ApprovalRequirement = requirement,
             ExemptsEveryCallFromApproval = exemptsEveryCall,
+            Describe = describe,
         };
 
         return (tool, () => count);
@@ -378,6 +408,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var questions = 0;
         var offeredTheAllowance = false;
         var saidTheToolAlwaysAsks = false;
+        var descriptions = new List<ToolCallDescription>();
         answer.StreamingEvent = () =>
         {
             if (answer.PendingToolApproval is { IsAnswered: false } request)
@@ -385,6 +416,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
                 questions++;
                 offeredTheAllowance |= request.MayApproveForWholeChat;
                 saidTheToolAlwaysAsks |= request.AsksInEveryMode;
+                descriptions.Add(request.Description);
                 request.Answer(decision);
             }
 
@@ -392,7 +424,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         };
 
         await Drain(new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(adapter, this.Context(tool, thread, answer, mayApproveForWholeChat, mode, needs)));
-        return new Run(adapter, answer, thread, questions, offeredTheAllowance, saidTheToolAlwaysAsks);
+        return new Run(adapter, answer, thread, questions, offeredTheAllowance, saidTheToolAlwaysAsks, descriptions);
     }
 
     private ToolCallingLoopContext Context(TestTool tool, ChatThread thread, ContentText answer, bool mayApproveForWholeChat, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null) => new()
@@ -415,7 +447,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         }
     }
 
-    private sealed record Run(CallingAdapter Adapter, ContentText Answer, ChatThread Thread, int Questions, bool QuestionsOfferedTheAllowance, bool QuestionsSaidTheToolAlwaysAsks);
+    private sealed record Run(CallingAdapter Adapter, ContentText Answer, ChatThread Thread, int Questions, bool QuestionsOfferedTheAllowance, bool QuestionsSaidTheToolAlwaysAsks, IReadOnlyList<ToolCallDescription> Descriptions);
 
     /// <summary>
     /// A model which calls the test tool once per round, as many rounds as it is told, and then answers.

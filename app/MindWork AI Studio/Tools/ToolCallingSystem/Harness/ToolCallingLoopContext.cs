@@ -109,7 +109,7 @@ public sealed class ToolCallingLoopContext
         {
             ToolName = implementation.GetDisplayName(),
             ToolIcon = implementation.Icon,
-            Arguments = ToolExecutor.FormatTraceArguments(argumentsJson, implementation),
+            Description = await this.ToolExecutor.DescribeCallAsync(definition, implementation, argumentsJson, this.ChatThread, this.Provider, token),
             MayApproveForWholeChat = mayApproveForWholeChat,
             AsksInEveryMode = implementation.ApprovalRequirement is not ToolApprovalRequirement.BY_MODE,
         };
