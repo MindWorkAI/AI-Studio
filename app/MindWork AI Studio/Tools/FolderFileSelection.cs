@@ -87,13 +87,36 @@ internal sealed class FolderFileSelection(IReadOnlyList<string> filePatterns, IR
         string rootPath,
         Action<string>? reportExcludedFolder = null,
         Func<string, bool>? includeDirectory = null,
-        Action<string, Exception>? reportInaccessibleDirectory = null) => DirectoryFileTraversal.EnumerateFiles(
+        Action<string, Exception>? reportInaccessibleDirectory = null) => this.EnumerateCandidateEntries(
+        rootPath,
+        reportExcludedFolder,
+        includeDirectory,
+        reportInaccessibleDirectory).Select(file => file.FullName);
+
+    /// <summary>
+    /// Enumerates the same files as EnumerateCandidates, in the order DirectoryFileTraversal
+    /// describes, with what the enumeration read about each of them, such as its size and the time
+    /// of its last change.
+    /// </summary>
+    /// <param name="rootPath">The folder.</param>
+    /// <param name="reportExcludedFolder">Told about every folder the exclusion list leaves out.</param>
+    /// <param name="includeDirectory">Whether the caller wants a folder entered, e.g., not the output folder of a batch run.</param>
+    /// <param name="reportInaccessibleDirectory">Told about every folder which could not be read.</param>
+    /// <param name="token">Checked before each folder is read; once it is cancelled, the enumeration throws an OperationCanceledException.</param>
+    /// <returns>The files.</returns>
+    public IEnumerable<FileInfo> EnumerateCandidateEntries(
+        string rootPath,
+        Action<string>? reportExcludedFolder = null,
+        Func<string, bool>? includeDirectory = null,
+        Action<string, Exception>? reportInaccessibleDirectory = null,
+        CancellationToken token = default) => DirectoryFileTraversal.EnumerateFileEntries(
         rootPath,
         includeSubdirectories,
         includeHiddenFilesAndFolders,
         includeHiddenFile: filePath => FileNamePatterns.NamesHiddenFile(filePath, filePatterns),
         includeDirectory: directoryPath => this.IsNotExcluded(directoryPath, reportExcludedFolder) && includeDirectory?.Invoke(directoryPath) is not false,
-        reportInaccessibleDirectory: reportInaccessibleDirectory);
+        reportInaccessibleDirectory: reportInaccessibleDirectory,
+        token: token);
 
     /// <summary>
     /// Whether a file which EnumerateCandidates found is selected: the exclusion list does not name

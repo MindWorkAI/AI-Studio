@@ -12,6 +12,12 @@ namespace AIStudio.Tools;
 ///
 /// The metadata of operating systems, such as Thumbs.db or __MACOSX, is never returned, cf.
 /// FileExclusions.
+///
+/// The order is fixed: the files of a folder come first, then its subfolders one after the other,
+/// each with everything in it. Files and subfolders are sorted ordinally by their names, i.e., by
+/// the code points of the names as the file system returns them, without normalizing them. So two
+/// enumerations of a folder which did not change return the same files in the same order, which
+/// lets a caller page through them without keeping any state.
 /// </remarks>
 internal static class DirectoryFileTraversal
 {
@@ -24,8 +30,8 @@ internal static class DirectoryFileTraversal
         FileAttributes.ReparsePoint | FileAttributes.Offline | FileAttributes.System;
 
     /// <summary>
-    /// Enumerates files below an explicitly selected root. The root itself is always read, even
-    /// when it is hidden; the options apply to everything in it.
+    /// Enumerates the paths of the files below an explicitly selected root, as EnumerateFileEntries
+    /// does.
     /// </summary>
     /// <param name="rootPath">The selected folder.</param>
     /// <param name="includeSubdirectories">Whether files in subfolders are returned as well.</param>
@@ -40,13 +46,46 @@ internal static class DirectoryFileTraversal
         bool includeHiddenFilesAndFolders,
         Func<string, bool>? includeHiddenFile = null,
         Func<string, bool>? includeDirectory = null,
-        Action<string, Exception>? reportInaccessibleDirectory = null)
+        Action<string, Exception>? reportInaccessibleDirectory = null) => EnumerateFileEntries(
+        rootPath,
+        includeSubdirectories,
+        includeHiddenFilesAndFolders,
+        includeHiddenFile,
+        includeDirectory,
+        reportInaccessibleDirectory).Select(file => file.FullName);
+
+    /// <summary>
+    /// Enumerates the files below an explicitly selected root. The root itself is always read, even
+    /// when it is hidden; the options apply to everything in it.
+    /// </summary>
+    /// <remarks>
+    /// The entries carry what the enumeration of their folder read anyway, such as the attributes,
+    /// the size, and the time of the last change, so a caller who needs them makes no call of its
+    /// own per file.
+    /// </remarks>
+    /// <param name="rootPath">The selected folder.</param>
+    /// <param name="includeSubdirectories">Whether files in subfolders are returned as well.</param>
+    /// <param name="includeHiddenFilesAndFolders">Whether hidden files are returned and hidden folders are entered.</param>
+    /// <param name="includeHiddenFile">Asked for each hidden file while hidden files and folders are left out: whether this one is wanted anyway.</param>
+    /// <param name="includeDirectory">Whether a subfolder is entered at all.</param>
+    /// <param name="reportInaccessibleDirectory">Told about every folder which could not be read.</param>
+    /// <param name="token">Checked before each folder is read; once it is cancelled, the enumeration throws an OperationCanceledException.</param>
+    /// <returns>The files, in the order the remarks of this class describe.</returns>
+    public static IEnumerable<FileInfo> EnumerateFileEntries(
+        string rootPath,
+        bool includeSubdirectories,
+        bool includeHiddenFilesAndFolders,
+        Func<string, bool>? includeHiddenFile = null,
+        Func<string, bool>? includeDirectory = null,
+        Action<string, Exception>? reportInaccessibleDirectory = null,
+        CancellationToken token = default)
     {
         var pendingDirectories = new Stack<string>();
         pendingDirectories.Push(rootPath);
 
         while (pendingDirectories.Count > 0)
         {
+            token.ThrowIfCancellationRequested();
             var currentPath = pendingDirectories.Pop();
             FileInfo[] files;
             DirectoryInfo[] subdirectories;
@@ -66,6 +105,8 @@ internal static class DirectoryFileTraversal
                 continue;
             }
 
+            Array.Sort(files, CompareNames);
+            Array.Sort(subdirectories, CompareNames);
             foreach (var file in files)
             {
                 if (FileExclusions.IsAlwaysExcludedFile(file.Name))
@@ -74,9 +115,10 @@ internal static class DirectoryFileTraversal
                 if (!includeHiddenFilesAndFolders && IsHiddenFileLeftOut(file, includeHiddenFile))
                     continue;
 
-                yield return file.FullName;
+                yield return file;
             }
 
+            var enteredSubdirectories = new List<string>(subdirectories.Length);
             foreach (var subdirectory in subdirectories)
             {
                 if (FileExclusions.IsAlwaysExcludedFolder(subdirectory.Name))
@@ -103,8 +145,15 @@ internal static class DirectoryFileTraversal
                 if (includeDirectory is not null && !includeDirectory(subdirectory.FullName))
                     continue;
 
-                pendingDirectories.Push(subdirectory.FullName);
+                enteredSubdirectories.Add(subdirectory.FullName);
             }
+
+            //
+            // The stack hands out the last folder first, so the folders go onto it backwards. The
+            // callbacks above still heard about them in their order:
+            //
+            for (var index = enteredSubdirectories.Count - 1; index >= 0; index--)
+                pendingDirectories.Push(enteredSubdirectories[index]);
         }
     }
 
@@ -138,6 +187,8 @@ internal static class DirectoryFileTraversal
     private static bool IsHidden(FileSystemInfo entry) => HasHiddenName(entry.Name) || entry.Attributes.HasFlag(FileAttributes.Hidden);
 
     private static bool HasHiddenName(string name) => name.StartsWith(HIDDEN_NAME_PREFIX);
+
+    private static int CompareNames(FileSystemInfo first, FileSystemInfo second) => string.CompareOrdinal(first.Name, second.Name);
 
     private static bool IsHiddenFileLeftOut(FileInfo file, Func<string, bool>? includeHiddenFile)
     {
