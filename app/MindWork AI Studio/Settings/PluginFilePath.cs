@@ -135,7 +135,7 @@ internal static class PluginFilePath
 
         try
         {
-            if (!LinksStayInsideDirectory(pluginRoot, candidatePath))
+            if (!PathTools.LinksStayInsideDirectory(pluginRoot, candidatePath))
             {
                 issue = "The relative path contains a link that points outside of the plugin directory.";
                 return false;
@@ -148,25 +148,6 @@ internal static class PluginFilePath
         }
 
         fullPath = candidatePath;
-        return true;
-    }
-
-    /// <summary>
-    /// Whether no link along the path leads out of the root directory.
-    /// </summary>
-    private static bool LinksStayInsideDirectory(string rootDirectory, string path)
-    {
-        var relativePath = Path.GetRelativePath(rootDirectory, path);
-        var currentPath = Path.GetFullPath(rootDirectory);
-        foreach (var segment in relativePath.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
-        {
-            currentPath = Path.Combine(currentPath, segment);
-            FileSystemInfo pathInfo = Directory.Exists(currentPath) ? new DirectoryInfo(currentPath) : new FileInfo(currentPath);
-            var finalTarget = pathInfo.ResolveLinkTarget(true);
-            if (finalTarget is not null && !PathTools.IsInsideDirectory(rootDirectory, finalTarget.FullName))
-                return false;
-        }
-
         return true;
     }
 }
