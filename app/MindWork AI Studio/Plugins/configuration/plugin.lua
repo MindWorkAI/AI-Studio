@@ -1602,6 +1602,21 @@ CONFIG["SETTINGS"] = {}
 --                 data sources start with. An empty string excludes nothing beyond what is always
 --                 left out: hidden files and folders, and what operating systems leave in folders.
 --                 A list which is no valid exclusion list keeps the tool from running.
+--   outboundDataRestriction
+--                 Where a chat may send data once the AI found files: their names can tell a lot,
+--                 e.g., about customers or projects, and a web search or an address the AI writes
+--                 could carry them to third parties. A search which finds nothing restricts
+--                 nothing, and a chat keeps the level it had when the AI found files. Allowed
+--                 values are:
+--                   ONLY_CONFIGURED_SERVICES -> the chat uses only the services configured in
+--                                               AI Studio, and no web search runs.
+--                   ONLY_LINKS_FROM_CHAT     -> the chat also reads pages whose addresses stand
+--                                               in the chat, written by the user or returned by
+--                                               a tool, exactly as they stand there. No web
+--                                               search runs.
+--                   UNRESTRICTED             -> no restriction beyond the ones of each tool.
+--                                               This is the default.
+--                 A misspelled value keeps the tool from running.
 --
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
@@ -1615,7 +1630,8 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.attachDocuments"] = "ONLY_PUBLIC_DOCUMENTS",
 --     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/",
 --     ["find_files.searchScope"] = "CHAT_FOLDERS_ONLY",
---     ["find_files.exclusions"] = "*finances*/; *salary*; *.kdbx"
+--     ["find_files.exclusions"] = "*finances*/; *salary*; *.kdbx",
+--     ["find_files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT"
 -- }
 --
 -- CONFIG["SETTINGS"]["DataTools.DefaultToolSettings"] = {

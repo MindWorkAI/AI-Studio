@@ -340,6 +340,80 @@ public sealed class FindFilesToolTests
     }
 
     [Test]
+    public async Task FilesFoundRestrictTheChatAsTheSettingSays()
+    {
+        await WriteFileAsync(Path.Combine(this.projects, "Angebot Kunde ø ş ł ж 한.pdf"), DateTime.UtcNow, 10);
+        var settingsValues = new Dictionary<string, string>(CHAT_FOLDERS_ONLY, StringComparer.Ordinal)
+        {
+            ["outboundDataRestriction"] = nameof(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT),
+        };
+
+        var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", settingsValues);
+
+        Assert.That(result.RequiredOutboundDataRestriction, Is.EqualTo(new OutboundDataRequirement(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT, OutboundDataOrigin.LOCAL_FILES, string.Empty)), "The names of the files reached the model, and the chat names the tool as their source.");
+    }
+
+    [Test]
+    public async Task ASearchWhichFindsNothingRestrictsNothing()
+    {
+        await WriteFileAsync(Path.Combine(this.projects, "notes.txt"), DateTime.UtcNow, 10);
+        var settingsValues = new Dictionary<string, string>(CHAT_FOLDERS_ONLY, StringComparer.Ordinal)
+        {
+            ["outboundDataRestriction"] = nameof(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES),
+        };
+
+        var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", settingsValues);
+
+        Assert.That(result.RequiredOutboundDataRestriction, Is.EqualTo(OutboundDataRequirement.NONE), "No name of a file reached the model.");
+    }
+
+    [Test]
+    public async Task ByDefaultFilesFoundRestrictNothing()
+    {
+        await WriteFileAsync(Path.Combine(this.projects, "Rechnung.pdf"), DateTime.UtcNow, 10);
+
+        var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", CHAT_FOLDERS_ONLY);
+
+        Assert.That(result.RequiredOutboundDataRestriction, Is.EqualTo(OutboundDataRequirement.NONE));
+    }
+
+    [Test]
+    public async Task AMisspelledRestrictionCountsAsTheStrictestAndKeepsTheToolFromRunning()
+    {
+        var settingsValues = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["outboundDataRestriction"] = "ONLY_LINKS",
+        };
+
+        var state = await Tool().ValidateConfigurationAsync(Tool().GetDefinition(), settingsValues);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FindFilesTool.ReadOutboundDataRestriction("ONLY_LINKS"), Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES), "A level guessed too loosely would let the names of files out.");
+            Assert.That(FindFilesTool.ReadOutboundDataRestriction(null), Is.EqualTo(OutboundDataRestriction.UNRESTRICTED));
+            Assert.That(FindFilesTool.ReadOutboundDataRestriction(nameof(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT)), Is.EqualTo(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT));
+            Assert.That(state, Is.Not.Null);
+            Assert.That(state!.IsConfigured, Is.False);
+            Assert.That(state.Message, Does.Contain("ONLY_LINKS"));
+        }
+    }
+
+    [Test]
+    public void TheModelLearnsBeforehandWhenFindingFilesEndsWebSearch()
+    {
+        var endingWebSearch = FindFilesTool.BuildSystemPromptInstructions(endsWebSearch: true);
+        var registered = Tool().GetDefinition().SystemPromptInstructions;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(endingWebSearch, Does.Contain("Finding files makes `web_search` unavailable for the rest of this chat."));
+            Assert.That(endingWebSearch, Does.Contain("search the web before you search for files."));
+            Assert.That(registered, Is.EqualTo(FindFilesTool.BuildSystemPromptInstructions(endsWebSearch: false)), "By default, finding files ends no web search.");
+            Assert.That(registered, Does.Not.Contain("web_search"));
+        }
+    }
+
+    [Test]
     public async Task WithoutAFolderToSearchNothingRuns()
     {
         var tool = Tool();
@@ -472,6 +546,25 @@ public sealed class FindFilesToolTests
 
     private static IEnumerable<string> FolderLabelsOffered(ToolFunctionDefinition function) =>
         function.Parameters.GetProperty("properties").GetProperty("folder").GetProperty("enum").EnumerateArray().Select(label => label.GetString()!);
+
+    private async Task<ToolExecutionResult> SearchProjectsAsync(string json, IReadOnlyDictionary<string, string> settingsValues)
+    {
+        using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
+        using var rustService = new RustService(runtime);
+        var guardService = new PromptInjectionGuardService(rustService, new SettingsManager(NullLogger<SettingsManager>.Instance, rustService), NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
+        var tool = new FindFilesTool(null!, guardService, NullLogger<FindFilesTool>.Instance);
+        using var arguments = JsonDocument.Parse(json);
+        var context = new ToolExecutionContext
+        {
+            Definition = tool.GetDefinition(),
+            ChatThread = new ChatThread { SearchFolders = [this.projects] },
+            Provider = new NoProvider(),
+            SettingsManager = null!,
+            SettingsValues = settingsValues,
+        };
+
+        return await tool.ExecuteAsync(arguments.RootElement, context);
+    }
 
     private static async Task GetCallAdjustmentAsync(string json, ToolCallDescriptionContext context)
     {

@@ -213,6 +213,20 @@ public sealed class ToolOutboundDataTests : ToolRegistryTestBase
     }
 
     [Test]
+    public void FilesFoundOnTheComputerNameTheSettingOfTheFileSearch()
+    {
+        var requirement = new OutboundDataRequirement(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT, OutboundDataOrigin.LOCAL_FILES, string.Empty);
+        var message = requirement.GetToolBlockedMessage(new Data());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(message, Does.Contain("'Where a chat may send data after finding files' of the tool 'Find Files'"), "The user learns which setting to change.");
+            Assert.That(message, Does.Not.Contain("mailbox"), "No mailbox restricted the chat.");
+            Assert.That(message, Does.Contain(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT.Name));
+        }
+    }
+
+    [Test]
     public void EveryMessageSpeaksOfTheContentTheChatHolds([Values] OutboundDataOrigin origin)
     {
         var requirement = new OutboundDataRequirement(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES, origin, "intranet.example.org");

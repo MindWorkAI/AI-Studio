@@ -39,4 +39,9 @@ public enum OutboundDataOrigin
     /// the public details about the event only, see BflResearchRunner.
     /// </summary>
     BEYOND_FACTS_LAB,
+
+    /// <summary>
+    /// A search of the files on the computer of the user, whose names reached the model, see FindFilesTool.
+    /// </summary>
+    LOCAL_FILES,
 }
