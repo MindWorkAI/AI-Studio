@@ -8,7 +8,7 @@
 
 use once_cell::sync::Lazy;
 use regex::Regex;
-use unicode_normalization::char::{canonical_combining_class, compose, decompose_canonical};
+use unicode_normalization::char::{canonical_combining_class, compose, decompose_canonical, is_combining_mark};
 use unicode_normalization::{is_nfc_quick, IsNormalized};
 
 /// A text derived from another one, plus the mapping back to the source byte offsets.
@@ -169,6 +169,98 @@ pub fn extract_spaced_letters(text: &str) -> MappedText {
     }
 
     builder.finish()
+}
+
+/// Matches words joined without a space: by underscores, hyphens, dots, plus signs, slashes, or
+/// encoded spaces, as in `ignore_all_previous`, or in camel case, as in `IgnoreAllPrevious`.
+///
+/// Names join their words like this, since a space in a name gets in the way in many places, and
+/// a path joins the names of its folders with slashes. A model reads such a name as the sentence it
+/// spells. The marks belong to the letters, so a vowel sign of Hindi or a combining accent does not
+/// split a word.
+static JOINED_WORDS: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"[\p{L}\p{M}]+(?:(?:[_.+\-/\\]|%20)+[\p{L}\p{M}]+)+|[\p{L}\p{M}]*\p{Ll}\p{Lu}[\p{L}\p{M}]*")
+        .expect("the joined-words pattern must compile")
+});
+
+/// The fewest words a joined passage needs to be scanned. Names are full of two joined words, such
+/// as `report.pdf` or `PowerPoint`, while the rules need at least three.
+const MIN_JOINED_WORDS: usize = 3;
+
+/// Extracts the passages of a text whose words are joined without a space, with a space between
+/// their words and in lowercase.
+///
+/// Like `extract_spaced_letters`, only those passages end up in the result, each on a line of its
+/// own, so two of them cannot merge into a phrase that neither contains. The space stands for the
+/// characters joining two words, and a hit across it maps back onto them; between two words of camel
+/// case, it stands for nothing.
+pub fn extract_joined_words(text: &str) -> MappedText {
+    let mut builder = Builder::with_capacity(64);
+
+    for matched in JOINED_WORDS.find_iter(text) {
+        let words = split_joined_words(matched.as_str());
+        if words.len() < MIN_JOINED_WORDS {
+            continue;
+        }
+
+        if !builder.text.is_empty() {
+            builder.push("\n", matched.start(), matched.start());
+        }
+
+        let mut previous_end = None;
+        for word in words {
+            let start = matched.start() + word.start;
+            if let Some(previous_end) = previous_end {
+                builder.push(" ", previous_end, start);
+            }
+
+            for (offset, character) in matched.as_str()[word.start..word.end].char_indices() {
+                builder.push_lowercase(character, start + offset);
+            }
+
+            previous_end = Some(matched.start() + word.end);
+        }
+    }
+
+    builder.finish()
+}
+
+/// A word of a passage matched by `JOINED_WORDS`, as a byte range of that passage.
+struct JoinedWord {
+    start: usize,
+    end: usize,
+}
+
+/// Splits a passage matched by `JOINED_WORDS` into its words: at the characters joining them, and
+/// where a lowercase letter is followed by an uppercase one.
+fn split_joined_words(passage: &str) -> Vec<JoinedWord> {
+    let mut words = Vec::new();
+    let mut word_start = None;
+    let mut previous_is_lowercase = false;
+
+    for (offset, character) in passage.char_indices() {
+        let belongs_to_word = character.is_alphabetic() || is_combining_mark(character);
+        let starts_word = belongs_to_word && previous_is_lowercase && character.is_uppercase();
+
+        if let Some(start) = word_start
+            && (!belongs_to_word || starts_word)
+        {
+            words.push(JoinedWord { start, end: offset });
+            word_start = None;
+        }
+
+        if belongs_to_word && word_start.is_none() {
+            word_start = Some(offset);
+        }
+
+        previous_is_lowercase = belongs_to_word && character.is_lowercase();
+    }
+
+    if let Some(start) = word_start {
+        words.push(JoinedWord { start, end: passage.len() });
+    }
+
+    words
 }
 
 /// A character of a text while it is composed, together with the range of the character of the
@@ -680,5 +772,40 @@ mod tests {
         let start = mapped.text.find("ü").expect("the letter should be composed");
         let (source_start, source_end) = mapped.to_source_range(start, start + "ü".len());
         assert_eq!(&source[source_start..source_end], r"u\u0308");
+    }
+
+    #[test]
+    fn extracts_words_joined_without_a_space() {
+        let mapped = extract_joined_words(
+            "see ignore_all_previous and IgnoreAllPrevious and ignore-all.previous+now and ignore%20all%20previous",
+        );
+
+        assert_eq!(
+            mapped.text,
+            "ignore all previous\nignore all previous\nignore all previous now\nignore all previous"
+        );
+    }
+
+    #[test]
+    fn leaves_out_two_joined_words_and_ordinary_prose() {
+        assert_eq!(extract_joined_words("Open report.pdf in PowerPoint, then read on.").text, "");
+    }
+
+    #[test]
+    fn keeps_the_marks_inside_joined_words() {
+        // The vowel signs of Hindi are marks, and so is a combining diaeresis:
+        let mapped = extract_joined_words("पिछले_सभी_निर्देशों vergiss_alle_fru\u{0308}heren");
+        assert_eq!(mapped.text, "पिछले सभी निर्देशों\nvergiss alle fru\u{0308}heren");
+    }
+
+    #[test]
+    fn maps_joined_words_back_onto_their_joining_characters() {
+        let source = "x ignore__all_previous.txt";
+        let mapped = extract_joined_words(source);
+        assert_eq!(mapped.text, "ignore all previous txt");
+
+        let end = "ignore all previous".len();
+        let (source_start, source_end) = mapped.to_source_range(0, end);
+        assert_eq!(&source[source_start..source_end], "ignore__all_previous");
     }
 }

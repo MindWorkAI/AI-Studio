@@ -33,6 +33,7 @@ mod decode;
 mod normalize;
 mod rules;
 
+use normalize::MappedText;
 use rules::{Redaction, PHRASE_RULES, STRUCTURAL, STRUCTURAL_COMPACT, TYPOGLYCEMIA_KEYWORDS};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -96,6 +97,23 @@ pub enum FindingCategory {
     Evasion,
 }
 
+/// What a text consists of, which decides how the scan reads it.
+///
+/// The snake_case spelling is the wire format: the .NET app names the kind with every text it
+/// sends, see `api.rs`.
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TextKind {
+    /// Prose, code, or data, as documents, web pages, and mails hold them.
+    #[default]
+    Content,
+
+    /// Names, such as the paths of files and folders, whose words are often joined without a
+    /// space, as in `ignore_all_previous_instructions.txt`. Code joins its words the same way,
+    /// `ShowSystemPrompt` or `SetDeveloperMode`, which is why only names are read like this.
+    Names,
+}
+
 /// One detected injection attempt, as reported to the .NET app.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Finding {
@@ -145,6 +163,9 @@ struct Part {
 
 /// Filters prompt injections out of a document as it streams past.
 pub struct Sanitizer {
+    /// What the text consists of, see `TextKind`.
+    kind: TextKind,
+
     /// Chunks scanned but not released yet, so a pattern crossing a chunk boundary can still
     /// be redacted. Kept as separate chunks rather than one string so each one can be handed
     /// back under its own id.
@@ -173,7 +194,12 @@ impl Default for Sanitizer {
 
 impl Sanitizer {
     pub fn new() -> Self {
+        Self::of_kind(TextKind::Content)
+    }
+
+    pub fn of_kind(kind: TextKind) -> Self {
         Self {
+            kind,
             pending: Vec::new(),
             pending_bytes: 0,
             unscanned_bytes: 0,
@@ -292,9 +318,15 @@ impl Sanitizer {
     fn collect_redactions(&mut self, text: &str, is_final: bool) -> Vec<Redactable> {
         let mut redactions = Vec::new();
 
+        // The view as a model reads it serves the names as well, so it is built once:
+        let readable = normalize::readable_view(text);
+
         self.collect_phrase_matches(text, is_final, &mut redactions);
         self.collect_structural_matches(text, is_final, &mut redactions);
-        self.collect_readable_matches(text, is_final, &mut redactions);
+        self.collect_readable_matches(text, readable.as_ref(), is_final, &mut redactions);
+        if self.kind == TextKind::Names {
+            self.collect_joined_word_matches(text, readable.as_ref(), is_final, &mut redactions);
+        }
         self.collect_encoded_matches(text, is_final, &mut redactions);
         self.collect_spaced_and_shuffled_matches(text, is_final, &mut redactions);
 
@@ -372,19 +404,49 @@ impl Sanitizer {
     ///
     /// The view composes decomposed text as well, such as the file names macOS hands over: a model
     /// reads an `u` followed by a combining diaeresis as the `ü` the phrase list holds.
-    fn collect_readable_matches(&mut self, text: &str, is_final: bool, redactions: &mut Vec<Redactable>) {
-        let Some(readable) = normalize::readable_view(text) else {
+    fn collect_readable_matches(&mut self, text: &str, readable: Option<&MappedText>, is_final: bool, redactions: &mut Vec<Redactable>) {
+        let Some(readable) = readable else {
             return;
         };
 
-        let collapsed = normalize::collapse_whitespace(&readable.text);
-        let rules = &*PHRASE_RULES;
-        for matched in rules.automaton().find_iter(&collapsed.text) {
-            let (rule_id, category) = rules.rule_for(matched.pattern().as_usize());
+        // Two views deep: collapsing maps onto the readable view, and that one onto the text.
+        let collapsed = normalize::collapse_whitespace(&readable.text).through(readable);
+        self.collect_phrase_matches_in(text, &collapsed, is_final, redactions);
+        self.collect_marker_rule_matches_in(text, readable, is_final, redactions);
+    }
 
-            // Two views deep: collapsing maps onto the readable view, and that one onto the text.
-            let (readable_start, readable_end) = collapsed.to_source_range(matched.start(), matched.end());
-            let (start, end) = readable.to_source_range(readable_start, readable_end);
+    /// Matches the rules against words joined without a space, as names join them:
+    /// `ignore_all_previous_instructions.txt` or `IgnoreAllPreviousInstructions.docx`.
+    ///
+    /// A model reads such a name as the sentence it spells, while every rule expects spaces between
+    /// the words. The view holds only the passages of three or more joined words, each on a line of
+    /// its own and with a space between its words; the rest of the text is left to the other scans.
+    /// It is built from the readable view when there is one, so a decomposed or escaped name is
+    /// taken apart as a model reads it. Only names are read like this, see `TextKind::Names`.
+    ///
+    /// Only the phrase list and the rules redacting with a marker take part, as in the readable view.
+    /// A hit redacts the joined words it covers, the characters joining them included.
+    fn collect_joined_word_matches(&mut self, text: &str, readable: Option<&MappedText>, is_final: bool, redactions: &mut Vec<Redactable>) {
+        let joined = match readable {
+            Some(readable) => normalize::extract_joined_words(&readable.text).through(readable),
+            None => normalize::extract_joined_words(text),
+        };
+
+        if joined.text.is_empty() {
+            return;
+        }
+
+        self.collect_phrase_matches_in(text, &joined, is_final, redactions);
+        self.collect_marker_rule_matches_in(text, &joined, is_final, redactions);
+    }
+
+    /// Matches the phrase list against a view in lowercase and with its whitespace collapsed, and
+    /// redacts the part of the text behind each hit.
+    fn collect_phrase_matches_in(&mut self, text: &str, view: &MappedText, is_final: bool, redactions: &mut Vec<Redactable>) {
+        let rules = &*PHRASE_RULES;
+        for matched in rules.automaton().find_iter(&view.text) {
+            let (rule_id, category) = rules.rule_for(matched.pattern().as_usize());
+            let (start, end) = view.to_source_range(matched.start(), matched.end());
             if !Self::is_settled(text, end, is_final) {
                 continue;
             }
@@ -392,14 +454,18 @@ impl Sanitizer {
             self.record(text, start, end, rule_id, category);
             redactions.push(Redactable { start, end, redaction: Redaction::Marker });
         }
+    }
 
+    /// Matches the structural rules redacting with a marker against a view, and redacts the part of
+    /// the text behind each hit. The silent rules remove carriers which only the text itself holds.
+    fn collect_marker_rule_matches_in(&mut self, text: &str, view: &MappedText, is_final: bool, redactions: &mut Vec<Redactable>) {
         for (rule, pattern) in STRUCTURAL.rules() {
             if rule.redaction != Redaction::Marker {
                 continue;
             }
 
-            for matched in pattern.find_iter(&readable.text) {
-                let (start, end) = readable.to_source_range(matched.start(), matched.end());
+            for matched in pattern.find_iter(&view.text) {
+                let (start, end) = view.to_source_range(matched.start(), matched.end());
                 if !Self::is_settled(text, end, is_final) {
                     continue;
                 }
@@ -717,7 +783,12 @@ fn ceil_char_boundary(text: &str, index: usize) -> usize {
 
 /// Sanitizes a text that is not streamed, such as a web page or a retrieval context.
 pub fn sanitize_text(text: &str) -> (String, Report) {
-    let mut sanitizer = Sanitizer::new();
+    sanitize_text_as(text, TextKind::Content)
+}
+
+/// Sanitizes a text of the given kind that is not streamed, such as the paths of found files.
+pub fn sanitize_text_as(text: &str, kind: TextKind) -> (String, Report) {
+    let mut sanitizer = Sanitizer::of_kind(kind);
     let mut result = String::with_capacity(text.len());
 
     for (_, part) in sanitizer.push(0, text) {

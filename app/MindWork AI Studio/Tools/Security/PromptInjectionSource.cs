@@ -56,4 +56,15 @@ public readonly record struct PromptInjectionSource(PromptInjectionSourceKind Ki
     /// </remarks>
     /// <param name="toolName">The display name of the tool.</param>
     public static PromptInjectionSource ToolDefinition(string toolName) => new(PromptInjectionSourceKind.TOOL_DEFINITION, toolName);
+
+    /// <summary>
+    /// The paths of files and folders found below a folder, such as by the file search.
+    /// </summary>
+    /// <remarks>
+    /// Anybody who can put a file into a folder of the user names it, e.g., through a download or an
+    /// attachment. Named after the folder as the user knows it, never after a file, so a search which
+    /// filtered ten names reports one folder.
+    /// </remarks>
+    /// <param name="folderName">The name of the folder, as the user knows it.</param>
+    public static PromptInjectionSource FileNames(string folderName) => new(PromptInjectionSourceKind.FILE_NAMES, folderName);
 }
