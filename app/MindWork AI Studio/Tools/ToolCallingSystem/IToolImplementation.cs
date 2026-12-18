@@ -79,6 +79,15 @@ public interface IToolImplementation
     /// </remarks>
     public bool IsAvailable => true;
 
+    /// <summary>
+    /// The arguments whose values the trace of a call masks, such as a password.
+    /// </summary>
+    /// <remarks>
+    /// The trace stays with the chat, and so do these values otherwise. The confirmation of a call masks them as
+    /// well when it lists the arguments, for a tool which does not describe its calls itself. The description of a
+    /// tool, see DescribeCallAsync, may show such a value when the user needs it to decide: the request of a
+    /// confirmation is never stored.
+    /// </remarks>
     public IReadOnlySet<string> SensitiveTraceArgumentNames { get; }
 
     /// <summary>
