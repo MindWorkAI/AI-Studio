@@ -184,7 +184,11 @@ internal static class DirectoryFileTraversal
     /// <summary>
     /// Whether a file or folder is hidden. The same rule applies to both.
     /// </summary>
-    private static bool IsHidden(FileSystemInfo entry) => HasHiddenName(entry.Name) || entry.Attributes.HasFlag(FileAttributes.Hidden);
+    /// <remarks>
+    /// An entry which an enumeration returned answers from what the enumeration read, without
+    /// another call.
+    /// </remarks>
+    public static bool IsHidden(FileSystemInfo entry) => HasHiddenName(entry.Name) || entry.Attributes.HasFlag(FileAttributes.Hidden);
 
     private static bool HasHiddenName(string name) => name.StartsWith(HIDDEN_NAME_PREFIX);
 
