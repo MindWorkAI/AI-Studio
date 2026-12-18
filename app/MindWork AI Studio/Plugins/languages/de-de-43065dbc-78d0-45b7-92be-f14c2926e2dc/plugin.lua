@@ -12309,6 +12309,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOKENIZERHINT::T924854143::INFORMAL"] = "
 -- Decline
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T1491791673"] = "Ablehnen"
 
+-- The AI wants to use the tool '{0}'
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2301377558"] = "Die KI möchte das Werkzeug „{0}“ verwenden"
+
 -- Run
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2371348074"] = "Ausführen"
 
@@ -12318,11 +12321,11 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2877127686"] = "In die
 -- This tool always asks before it runs, regardless of the settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3360556519"] = "Dieses Werkzeug fragt immer nach, bevor es ausgeführt wird, unabhängig von den Einstellungen."
 
--- The AI wants to use the tool '{0}'. Do you want to allow it?
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3746709998"] = "Die KI möchte das Werkzeug „{0}“ verwenden. Möchten Sie das erlauben?"
+-- Do you want to allow this request?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLDESCRIPTIONVIEW::T1736328519"] = "Möchten Sie diese Anfrage erlauben?"
 
--- The AI wants to use the tool '{0}'. Do you want to allow it?
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3746709998::INFORMAL"] = "Die KI möchte das Werkzeug „{0}“ verwenden. Möchtest du das erlauben?"
+-- Do you want to allow this request?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLDESCRIPTIONVIEW::T1736328519::INFORMAL"] = "Möchtest du diese Anfrage erlauben?"
 
 -- Tool selection is hidden
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLDEFAULTSCONFIGURATION::T2096103917"] = "Werkzeugauswahl ist ausgeblendet"
@@ -26706,6 +26709,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTE
 -- (Optional) Overall timeout in seconds for reading the results right away, at most {0}. A result which is not read by then counts as failed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1004195615"] = "(Optional) Gesamtzeitlimit in Sekunden für das sofortige Lesen der Ergebnisse, höchstens {0}. Ein Ergebnis, das bis dahin nicht gelesen wurde, gilt als fehlgeschlagen."
 
+-- The AI wants to search the Confluence wiki '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1319070747"] = "Die KI möchte im Confluence-Wiki „{0}“ nach „{1}“ suchen."
+
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1391527409"] = "Die Einstellung „{0}“ muss kleiner oder gleich {1} sein."
 
@@ -26724,6 +26730,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Confluence asked for a sign-in instead of showing search results. AI Studio signs in with your operating system account only when your wiki has a private or VPN address, and either the wiki did not accept that sign-in or its address is public. Open the wiki in your browser to check your access.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2220129199::INFORMAL"] = "Confluence hat eine Anmeldung verlangt, statt Suchergebnisse anzuzeigen. AI Studio meldet sich nur dann über dein Betriebssystem an, wenn dein Wiki eine private oder VPN-Adresse hat. Entweder hat das Wiki diese Anmeldung nicht akzeptiert, oder seine Adresse ist öffentlich. Öffne das Wiki in deinem Browser, um deinen Zugang zu prüfen."
 
+-- The search covers only the space '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2272043005"] = "Die Suche umfasst nur den Bereich „{0}“."
+
 -- Find pages in your company's Confluence wiki.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2450314571"] = "Finden Sie Seiten im Confluence-Wiki Ihres Unternehmens."
 
@@ -26741,6 +26750,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Confluence Base URL
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3278636117"] = "Confluence-Basis-URL"
+
+-- The AI wants to search the Confluence wiki for '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3310015300"] = "Die KI möchte im Confluence-Wiki nach „{0}“ suchen."
 
 -- Enter a valid HTTPS Confluence base URL without a query or fragment.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3364049139"] = "Geben Sie eine gültige HTTPS-Basis-URL von Confluence ohne Abfrageparameter oder Fragment ein."
@@ -26787,6 +26799,21 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "In diesem Chat können derzeit in keinem Postfach E-Mails gezählt werden."
 
+-- The AI wants to count mails, but no mailbox of this chat can be counted right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T1422691573"] = "Die KI möchte E-Mails zählen, aber derzeit kann in keinem Postfach dieses Chats gezählt werden."
+
+-- The AI wants the number of each mailbox broken down by folders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T1461169000"] = "Die KI möchte die Anzahl für jedes Postfach nach Ordnern aufgeschlüsselt erhalten."
+
+-- The AI wants the number of each mailbox broken down by senders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T1919317781"] = "Die KI möchte die Anzahl für jedes Postfach nach Absendern aufgeschlüsselt erhalten."
+
+-- The AI wants to count the mails in the mailboxes {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T2921966278"] = "Die KI möchte die E-Mails in den Postfächern {0} zählen."
+
+-- The AI wants to count the mails in the mailbox '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T3467991342"] = "Die KI möchte die E-Mails im Postfach „{0}“ zählen."
+
 -- Count Mails
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T4202164560"] = "E-Mails zählen"
 
@@ -26804,6 +26831,60 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Mailboxes
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2067506811"] = "Postfächer"
+
+-- The mails have to be received before {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1397712114"] = "Die E-Mails müssen vor dem {0} eingegangen sein."
+
+-- The mails have to have attachments.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1506953113"] = "Die E-Mails müssen Anhänge haben."
+
+-- The mails have to lie in the folder of the sent mails.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1530831069"] = "Die E-Mails müssen im Ordner für gesendete E-Mails liegen."
+
+-- The mails have to be unread.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1556234291"] = "Die E-Mails müssen ungelesen sein."
+
+-- The mails must not be flagged.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1594235111"] = "Die E-Mails dürfen nicht gekennzeichnet sein."
+
+-- The mails have to be received on {0} or later.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1614849757"] = "Die E-Mails müssen ab dem {0} eingegangen sein."
+
+-- The mails must not have any attachments.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1646295596"] = "Die E-Mails dürfen keine Anhänge haben."
+
+-- The mails have to be of normal importance.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1708015356"] = "Die E-Mails müssen von normaler Wichtigkeit sein."
+
+-- The sender has to have marked the mails as of high importance.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1869826782"] = "Der Absender muss die E-Mails mit hoher Wichtigkeit versehen haben."
+
+-- The mails have to be encrypted.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T2055758146"] = "Die E-Mails müssen verschlüsselt sein."
+
+-- The address or the name of a recipient has to contain '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T2980266225"] = "Die Adresse oder der Name eines Empfängers muss „{0}“ enthalten."
+
+-- The mails have to lie in the folder '{0}', not in one of its subfolders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3024147117"] = "Die E-Mails müssen im Ordner „{0}“ liegen, nicht in einem seiner Unterordner."
+
+-- The mails have to lie in the folder of the drafts.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3120304011"] = "Die E-Mails müssen im Ordner für Entwürfe liegen."
+
+-- The mails have to be flagged.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3411162424"] = "Die E-Mails müssen gekennzeichnet sein."
+
+-- The sender has to have marked the mails as of low importance.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3607966248"] = "Der Absender muss die E-Mails mit niedriger Wichtigkeit versehen haben."
+
+-- The address or the name of the sender has to contain '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3823267073"] = "Die Adresse oder der Name des Absenders muss „{0}“ enthalten."
+
+-- The mails have to be read already.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T691807962"] = "Die E-Mails müssen bereits gelesen sein."
+
+-- The mails must not be encrypted.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T921909489"] = "Die E-Mails dürfen nicht verschlüsselt sein."
 
 -- To use this tool, add a mailbox to your data sources first.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILTOOLCONFIGURATION::T1547505353"] = "Um dieses Werkzeug zu verwenden, fügen Sie zuerst ein Postfach zu Ihren Datenquellen hinzu."
@@ -26829,6 +26910,18 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Attachments
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILTOOLRESULTS::T498946337"] = "Anhänge"
 
+-- Instead of the text of the mail, the AI wants to read its attachment '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T1107607467"] = "Statt des Textes der E-Mail möchte die KI ihren Anhang „{0}“ lesen."
+
+-- The AI wants to read a mail without a subject in the mailbox '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T1435008655"] = "Die KI möchte eine E-Mail ohne Betreff im Postfach „{0}“ lesen."
+
+-- The AI wants to read a mail which AI Studio cannot find in the mailboxes of this chat, so the tool will refuse the call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2041330940"] = "Die KI möchte eine E-Mail lesen, die AI Studio in den Postfächern dieses Chats nicht finden kann, daher wird das Werkzeug den Aufruf ablehnen."
+
+-- The mail was received on {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2189561014"] = "Die E-Mail ist am {0} eingegangen."
+
 -- Read Mail
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2299936968"] = "E-Mails lesen"
 
@@ -26838,14 +26931,47 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI read the mails it found in your mailboxes, including their attachments.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2518816505::INFORMAL"] = "Ermöglicht der KI, die in deinen Postfächern gefundenen E-Mails einschließlich ihrer Anhänge zu lesen."
 
+-- The AI wants to read the mail '{0}' in the mailbox '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2824990315"] = "Die KI möchte die E-Mail „{0}“ im Postfach „{1}“ lesen."
+
+-- The AI asks for page {0} of the text.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T301086369"] = "Die KI fordert Seite {0} des Textes an."
+
+-- Instead of the text of the mail, the AI wants to read its attachment number {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3718757006"] = "Statt des Textes der E-Mail möchte die KI ihren Anhang Nr. {0} lesen."
+
 -- No mailbox can be read in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3744431780"] = "In diesem Chat kann derzeit kein Postfach gelesen werden."
+
+-- The mail is from {0} and was received on {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3802315520"] = "Die E-Mail stammt von {0} und ist am {1} eingegangen."
+
+-- The AI also wants to read the complete header block of the mail.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3975053556"] = "Die KI möchte außerdem alle Kopfzeilen der E-Mail lesen."
 
 -- Search Mails
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T1496011861"] = "E-Mails durchsuchen"
 
+-- The AI wants to list the mails of the mailbox '{0}', the most recently received first.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2125217718"] = "Die KI möchte die E-Mails des Postfachs „{0}“ auflisten, die zuletzt eingegangenen zuerst."
+
+-- The AI wants to search mails, but no mailbox of this chat can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2232725145"] = "Die KI möchte E-Mails durchsuchen, aber derzeit kann kein Postfach dieses Chats durchsucht werden."
+
+-- The AI wants to list the mails of the mailboxes {0}, the most recently received first.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2483716926"] = "Die KI möchte die E-Mails der Postfächer {0} auflisten, die zuletzt eingegangenen zuerst."
+
+-- The AI asks for page {0} of the results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2490094446"] = "Die KI fordert Seite {0} der Ergebnisse an."
+
 -- No mailbox can be searched in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T3567307073"] = "In diesem Chat kann derzeit kein Postfach durchsucht werden."
+
+-- The AI wants to search the mailbox '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T4003476677"] = "Die KI möchte im Postfach „{0}“ nach „{1}“ suchen."
+
+-- The AI wants to search the mailboxes {0} for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T476970957"] = "Die KI möchte in den Postfächern {0} nach „{1}“ suchen."
 
 -- Lets the AI search your mailboxes, list mails by sender, date, or flags, and quote what they say.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T553285901"] = "Ermöglicht der KI, Ihre Postfächer zu durchsuchen, E-Mails nach Absender, Datum oder Status wie ungelesen oder gekennzeichnet aufzulisten und daraus zu zitieren."
@@ -26859,8 +26985,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI calculate exactly instead of guessing digits, e.g., fractions, roots, or integrals, and check an equation. Everything is computed on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::CALCULATETOOL::T1801415227::INFORMAL"] = "Ermöglicht der KI, etwa Brüche, Wurzeln oder Integrale exakt zu berechnen, statt Ziffern zu raten, und Gleichungen zu prüfen. Alle Berechnungen laufen auf deinem Rechner."
 
+-- The AI wants to calculate '{0}' to {1} significant digits.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::CALCULATETOOL::T2100252101"] = "Die KI möchte „{0}“ auf {1} signifikante Stellen genau berechnen."
+
 -- Calculate
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::CALCULATETOOL::T3960340175"] = "Berechnen"
+
+-- The AI wants the limit of '{0}' as its only variable approaches '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1004346421"] = "Die KI möchte den Grenzwert von „{0}“ bestimmen, wenn die einzige darin vorkommende Variable gegen „{1}“ strebt."
+
+-- The AI wants the limit of '{0}' as '{1}' approaches '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1107562459"] = "Die KI möchte den Grenzwert von „{0}“ bestimmen, wenn „{1}“ gegen „{2}“ strebt."
 
 -- Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, and solve equations. Every result is checked numerically where possible, right on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1552482768"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu berechnen und Gleichungen zu lösen. Jedes Ergebnis wird, wo möglich, numerisch geprüft, direkt auf Ihrem Rechner."
@@ -26868,8 +27003,50 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, and solve equations. Every result is checked numerically where possible, right on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1552482768::INFORMAL"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu berechnen und Gleichungen zu lösen. Jedes Ergebnis wird, wo möglich, numerisch geprüft, direkt auf deinem Rechner."
 
+-- The AI wants to solve '{0}' for its only variable.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1576459286"] = "Die KI möchte „{0}“ nach der einzigen darin vorkommenden Variablen auflösen."
+
+-- The AI wants to solve '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1646172297"] = "Die KI möchte „{0}“ nach „{1}“ auflösen."
+
+-- The variable is to approach the point from the left, from smaller values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1904595286"] = "Die Variable soll sich dem Punkt von links nähern, also von kleineren Werten her."
+
+-- The variable is to approach the point from the right, from larger values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T2561012266"] = "Die Variable soll sich dem Punkt von rechts nähern, also von größeren Werten her."
+
+-- The AI wants to expand '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T2673810330"] = "Die KI möchte „{0}“ ausmultiplizieren."
+
+-- The integral is to run from '{0}' to '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T2964048296"] = "Das Integral soll von „{0}“ bis „{1}“ reichen."
+
+-- The AI wants to integrate '{0}' with respect to '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3252952865"] = "Die KI möchte „{0}“ nach „{1}“ integrieren."
+
+-- The AI wants to integrate '{0}' with respect to its only variable.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3503042270"] = "Die KI möchte „{0}“ nach der einzigen darin vorkommenden Variablen integrieren."
+
+-- The AI wants to differentiate '{0}' with respect to its only variable.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3523443723"] = "Die KI möchte „{0}“ nach der einzigen darin vorkommenden Variablen ableiten."
+
+-- The AI wants an antiderivative, without bounds.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T361570338"] = "Die KI möchte eine Stammfunktion, also ein Integral ohne Grenzen."
+
+-- The AI wants to factor '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3617116191"] = "Die KI möchte „{0}“ faktorisieren."
+
 -- Compute Symbolically
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3797998120"] = "Symbolisch berechnen"
+
+-- The AI wants to simplify '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T45532951"] = "Die KI möchte „{0}“ vereinfachen."
+
+-- The AI wants to differentiate '{0}' with respect to '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T505986036"] = "Die KI möchte „{0}“ nach „{1}“ ableiten."
+
+-- The AI wants the derivative of order {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T810949088"] = "Die KI möchte die {0}. Ableitung."
 
 -- Mathematics
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T3403411261"] = "Mathematik"
@@ -26900,6 +27077,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- This page lies on an allowed private host, but it or one of its redirects leads to a public address. This chat read internal content, so it may not follow such an address.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1492035627"] = "Diese Seite liegt auf einem zulässigen privaten Host, aber sie oder eine ihrer Weiterleitungen führt zu einer öffentlichen Adresse. Dieser Chat hat interne Inhalte gelesen und darf einer solchen Adresse deshalb nicht folgen."
+
+-- The AI wants to read the web page '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T161711026"] = "Die KI möchte die Webseite „{0}“ lesen."
 
 -- The wiki redirected this page to an address outside of it. This chat holds internal content, so it may not follow such a redirect.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1662103425"] = "Das Wiki hat diese Seite auf eine Adresse außerhalb des Wikis weitergeleitet. Dieser Chat enthält interne Inhalte und darf einer solchen Weiterleitung deshalb nicht folgen."
@@ -26939,6 +27119,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Read Documents
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2233190715"] = "Dokumente lesen"
+
+-- To do so, AI Studio contacts the server '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2340823106"] = "Dazu ruft AI Studio den Server „{0}“ auf."
 
 -- (Optional) HTTP timeout for loading a web page in seconds. For a document, it is the longest pause while downloading, so a large document may take longer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2470270848"] = "(Optional) HTTP-Zeitlimit zum Laden einer Webseite in Sekunden. Bei einem Dokument ist es die längste Pause beim Herunterladen, sodass ein großes Dokument länger dauern kann."
@@ -27006,8 +27189,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI search the data sources of your chat itself, whenever a question calls for it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T1093293142::INFORMAL"] = "Ermöglicht der KI, die Datenquellen deines Chats selbst zu durchsuchen, wann immer eine Frage es erfordert."
 
+-- The AI asks for page {0} of the results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2490094446"] = "Die KI fordert Seite {0} der Ergebnisse an."
+
+-- The AI wants to search the data source '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2671925958"] = "Die KI möchte in der Datenquelle „{0}“ nach „{1}“ suchen."
+
 -- None of the data sources of this chat can be searched right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2761160878"] = "Keine der Datenquellen dieses Chats kann derzeit durchsucht werden."
+
+-- The AI wants to search the data sources {0} for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2980387057"] = "Die KI möchte in den Datenquellen {0} nach „{1}“ suchen."
+
+-- The AI wants to search the data sources of this chat for '{0}', but none of them can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T632903289"] = "Die KI möchte in den Datenquellen dieses Chats nach „{0}“ suchen, aber derzeit kann keine davon durchsucht werden."
 
 -- Semantic Search
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T853993291"] = "Semantische Suche"
@@ -27135,11 +27330,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1391527409"] = "Die Einstellung „{0}“ muss kleiner oder gleich {1} sein."
 
+-- The AI wants to read the content of at most {0} of the pages found.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1625782203"] = "Die KI möchte die Inhalte von höchstens {0} der gefundenen Seiten lesen."
+
 -- All Pages Retrieval Timeout Seconds
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1633427398"] = "Zeitlimit für den Abruf aller Seiten in Sekunden"
 
 -- Optional minimum character budget reserved for each successfully retrieved website.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1671995661"] = "Optionales Mindestzeichenbudget für jede erfolgreich abgerufene Website."
+
+-- The AI wants to read the content of only the first page found.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1723989391"] = "Die KI möchte nur den Inhalt der ersten gefundenen Seite lesen."
 
 -- Please choose the preferred search service, or let the services be used one after another.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1970207093"] = "Wählen Sie Ihren bevorzugten Suchdienst aus oder nutzen Sie die Suchdienste nacheinander."
@@ -27165,6 +27366,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The preferred search service {0} is not configured. Please configure it, or choose one of the services you did configure.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T2823904666::INFORMAL"] = "Der bevorzugte Suchdienst „{0}“ ist nicht konfiguriert. Bitte konfiguriere ihn oder wähle einen der Dienste aus, die du bereits konfiguriert hast."
 
+-- The AI wants to run a web search with the query '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T2879229519"] = "Die KI möchte eine Websuche mit der Anfrage „{0}“ durchführen."
+
 -- None of the configured search services can filter explicit results, but a safe search policy is configured. Please configure a search service that can filter, or set the safe search policy to off.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T2949616452"] = "Keiner der konfigurierten Suchdienste kann explizite Inhalte filtern, obwohl eine SafeSearch-Richtlinie konfiguriert ist. Konfigurieren Sie einen Suchdienst, der diese Inhalte filtern kann, oder deaktivieren Sie die SafeSearch-Richtlinie."
 
@@ -27173,6 +27377,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The configured web search content budget is not valid.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T299004879"] = "Das konfigurierte Budget für Web-Suchinhalte ist ungültig."
+
+-- The results should come from the last 12 months.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T300082026"] = "Die Treffer sollen aus den letzten zwölf Monaten stammen."
 
 -- Optional HTTP timeout for the search request in seconds.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3078115445"] = "Optionales Zeitlimit für die HTTP-Suchanfrage in Sekunden."
@@ -27188,6 +27395,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Optional default maximum number of results returned to the model when the model does not provide a limit.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3603838271"] = "Optionale Standardhöchstzahl der an das Modell zurückgegebenen Ergebnisse, wenn das Modell kein Limit angibt."
+
+-- The results should come from the last 7 days.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T361080336"] = "Die Treffer sollen aus den letzten sieben Tagen stammen."
 
 -- Maximum Total Content Characters
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T366488298"] = "Maximale Gesamtanzahl Zeichen"
@@ -27219,6 +27429,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Optional safe search policy sent to the search service when configured.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3945713075"] = "Optionale SafeSearch-Richtlinie, die bei entsprechender Konfiguration an den Suchdienst gesendet wird."
 
+-- The search looks for results in all languages.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4018727378"] = "Gesucht wird nach Treffern in allen Sprachen."
+
+-- The results should come from the last 24 hours.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4114045795"] = "Die Treffer sollen aus den letzten 24 Stunden stammen."
+
+-- The search looks for results in the language '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4118671597"] = "Gesucht wird nach Treffern in der Sprache „{0}“."
+
 -- Which search service to ask first, and the only one asked when you chose to use just the preferred one. When this is not set, the services are asked in a fixed order.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4182311694"] = "Der Suchdienst, der zuerst abgefragt wird – und der einzige, der abgefragt wird, wenn Sie sich dafür entscheiden, nur den bevorzugten Dienst zu verwenden. Wenn dies nicht festgelegt ist, werden die Dienste in einer festen Reihenfolge abgefragt."
 
@@ -27230,6 +27449,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Minimum Content Characters Budget Per Website
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4200431837"] = "Mindestanzahl an Zeichen pro Website"
+
+-- The AI asks for page {0} of the search results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T492701298"] = "Die KI fordert Seite {0} der Suchergebnisse an."
+
+-- The results should come from the last 30 days.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T497174226"] = "Die Treffer sollen aus den letzten 30 Tagen stammen."
 
 -- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T68683294"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wählen Sie einen der angebotenen Werte aus."
@@ -27245,6 +27470,18 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T935060005::INFORMAL"] = "Wie die von dir konfigurierten Suchdienste verwendet werden sollen. Wenn sie nacheinander abgefragt werden, wird zum nächsten Dienst gewechselt, sobald der vorherige keine Ergebnisse gefunden hat. Das ist für die meisten Menschen die sinnvollste Wahl. Wenn alle gleichzeitig abgefragt werden, werden ihre Ergebnisse kombiniert und für jede Suche eine Anfrage an jeden Dienst gesendet. Dadurch werden zwar mehr Ergebnisse gefunden, aber deine kostenlosen Anfragen werden um ein Vielfaches schneller aufgebraucht. Wenn nichts festgelegt ist, werden die Dienste nacheinander abgefragt."
+
+-- The AI sent the following:
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1604243462"] = "Die KI hat Folgendes gesendet:"
+
+-- The AI wants to call the tool with the following details:
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1754762609"] = "Die KI möchte das Werkzeug mit den folgenden Angaben aufrufen:"
+
+-- The tool cannot read the details which the AI sent, so it will refuse the call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1881266042"] = "Das Werkzeug kann die Angaben, die die KI gesendet hat, nicht lesen und wird den Aufruf daher ablehnen."
+
+-- The AI wants to call the tool without any details.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T2717826817"] = "Die KI möchte das Werkzeug ohne weitere Angaben aufrufen."
 
 -- This tool is no longer available, so AI Studio did not run it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T494528326"] = "Dieses Werkzeug ist nicht mehr verfügbar, daher hat AI Studio es nicht ausgeführt."

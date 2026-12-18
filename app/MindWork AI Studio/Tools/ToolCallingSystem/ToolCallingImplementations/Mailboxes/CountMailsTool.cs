@@ -131,6 +131,41 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
     public Task<ToolConfigurationState?> ValidateConfigurationAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> settingsValues, CancellationToken token = default) =>
         Task.FromResult(MailToolConfiguration.GetState(settingsManager));
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names the mailboxes by the mailboxes offered right now, checked the same way as when the call runs.
+    /// </remarks>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var request = ReadRequest(arguments, retrievalService.GetReadableMailboxes(context.ProviderConfidence), context.TimeZone);
+        return ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(request, context.TimeZone));
+    }
+
+    /// <summary>
+    /// Says what a count is about to do, for the user who confirms it.
+    /// </summary>
+    /// <param name="request">The count, as ReadRequest read it.</param>
+    /// <param name="timeZone">The time zone of the user, in which the points in time are shown.</param>
+    internal static ToolCallDescription DescribeRequest(CountMailsRequest request, TimeZoneInfo timeZone)
+    {
+        if (request.Mailboxes.Count == 0)
+            return new([new ToolCallSentence(TB("The AI wants to count mails, but no mailbox of this chat can be counted right now."))]);
+
+        List<ToolCallSentence> sentences =
+        [
+            new(request.Mailboxes.Count == 1 ? TB("The AI wants to count the mails in the mailbox '{0}'.") : TB("The AI wants to count the mails in the mailboxes {0}."), [MailCallSentences.Mailboxes(request.Mailboxes)]),
+            ..MailCallSentences.DescribeConditions(request.Conditions, timeZone)
+        ];
+
+        if (request.Grouping is MailCountGrouping.FOLDER)
+            sentences.Add(new(TB("The AI wants the number of each mailbox broken down by folders.")));
+
+        if (request.Grouping is MailCountGrouping.SENDER)
+            sentences.Add(new(TB("The AI wants the number of each mailbox broken down by senders.")));
+
+        return new(sentences);
+    }
+
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         //

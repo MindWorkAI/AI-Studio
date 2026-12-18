@@ -80,6 +80,18 @@ public sealed class CalculateTool(SettingsManager settingsManager, MathComputati
 
     public string GetDescription() => TA("Lets the AI calculate exactly instead of guessing digits, e.g., fractions, roots, or integrals, and check an equation. Everything is computed on your computer.");
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Shows the expression as the model wrote it: reading it as mathematics takes the computation service, which
+    /// no confirmation should wait for.
+    /// </remarks>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var text = ToolArgumentReader.ReadRequiredString(arguments, EXPRESSION_ARGUMENT);
+        var digits = ReadDigits(arguments);
+        return ValueTask.FromResult<ToolCallDescription?>(new([new ToolCallSentence(TB("The AI wants to calculate '{0}' to {1} significant digits."), [ToolCallValue.Of(text), ToolCallValue.Of(digits)])]));
+    }
+
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var text = ToolArgumentReader.ReadRequiredString(arguments, EXPRESSION_ARGUMENT);

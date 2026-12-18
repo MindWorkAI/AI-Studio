@@ -115,6 +115,61 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     public Task<ToolConfigurationState?> ValidateConfigurationAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> settingsValues, CancellationToken token = default) =>
         Task.FromResult(MailToolConfiguration.GetState(settingsManager));
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names the mail by its subject, its sender, and when it arrived, which the user knows, instead of its id. They
+    /// come from the index of AI Studio, the same way as the call reads the mail, so nothing reaches the server of a
+    /// mailbox before the user decided.
+    /// </remarks>
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var request = ReadRequest(arguments);
+        var reading = await retrievalService.ReadAsync(context.ProviderConfidence, request.MailId, token);
+        return DescribeReading(reading, request, context.TimeZone);
+    }
+
+    /// <summary>
+    /// Says what reading a mail is about to do, for the user who confirms it.
+    /// </summary>
+    /// <param name="reading">The mail, or null when the mailboxes the chat may read hold none with its id.</param>
+    /// <param name="request">The reading, as ReadRequest read it.</param>
+    /// <param name="timeZone">The time zone of the user, in which the point in time is shown.</param>
+    /// <exception cref="ArgumentException">The mail has no attachment with the number the model asked for.</exception>
+    internal static ToolCallDescription DescribeReading(MailReading? reading, ReadMailRequest request, TimeZoneInfo timeZone)
+    {
+        if (reading is null)
+            return new([new ToolCallSentence(TB("The AI wants to read a mail which AI Studio cannot find in the mailboxes of this chat, so the tool will refuse the call."))]);
+
+        var mailbox = ToolCallValue.Of(reading.Mailbox.Name);
+        var received = MailCallSentences.DateAndTime(reading.Summary.ReceivedAtUtc, timeZone);
+        var sender = reading.Summary.Addresses.FirstOrDefault(address => address.Role is MailAddressRole.FROM);
+        List<ToolCallSentence> sentences =
+        [
+            string.IsNullOrWhiteSpace(reading.Summary.Subject)
+                ? new(TB("The AI wants to read a mail without a subject in the mailbox '{0}'."), [mailbox])
+                : new(TB("The AI wants to read the mail '{0}' in the mailbox '{1}'."), [ToolCallValue.Of(reading.Summary.Subject), mailbox]),
+            sender is null
+                ? new(TB("The mail was received on {0}."), [received])
+                : new(TB("The mail is from {0} and was received on {1}."), [ToolCallValue.Of(MailToolResults.FormatAddress(sender)), received])
+        ];
+
+        if (request.AttachmentNumber is { } attachmentNumber)
+        {
+            var attachment = SelectPart(reading.Mail, attachmentNumber);
+            sentences.Add(string.IsNullOrWhiteSpace(attachment?.Name)
+                ? new(TB("Instead of the text of the mail, the AI wants to read its attachment number {0}."), [ToolCallValue.Of(attachmentNumber)])
+                : new(TB("Instead of the text of the mail, the AI wants to read its attachment '{0}'."), [ToolCallValue.Of(attachment.Name)]));
+        }
+
+        if (request.IncludeHeaders)
+            sentences.Add(new(TB("The AI also wants to read the complete header block of the mail.")));
+
+        if (request.Page > 1)
+            sentences.Add(new(TB("The AI asks for page {0} of the text."), [ToolCallValue.Of(request.Page)]));
+
+        return new(sentences);
+    }
+
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         //

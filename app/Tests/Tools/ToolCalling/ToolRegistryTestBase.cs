@@ -194,6 +194,14 @@ public abstract class ToolRegistryTestBase
         /// </summary>
         public IReadOnlySet<string> SensitiveTraceArgumentNames { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// How the tool describes a call for its confirmation; when left out, not at all, as a tool which says nothing.
+        /// </summary>
+        public Func<JsonElement, ToolCallDescriptionContext, ToolCallDescription?>? Describe { get; init; }
+
+        public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+            ValueTask.FromResult(this.Describe?.Invoke(arguments, context));
+
         public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
         {
             if (this.ExecuteSlowly is not null)

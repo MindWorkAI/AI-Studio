@@ -79,6 +79,15 @@ public interface IToolImplementation
     /// </remarks>
     public bool IsAvailable => true;
 
+    /// <summary>
+    /// The arguments whose values the trace of a call masks, such as a password.
+    /// </summary>
+    /// <remarks>
+    /// The trace stays with the chat, and so do these values otherwise. The confirmation of a call masks them as
+    /// well when it lists the arguments, for a tool which does not describe its calls itself. The description of a
+    /// tool, see DescribeCallAsync, may show such a value when the user needs it to decide: the request of a
+    /// confirmation is never stored.
+    /// </remarks>
     public IReadOnlySet<string> SensitiveTraceArgumentNames { get; }
 
     /// <summary>
@@ -161,6 +170,29 @@ public interface IToolImplementation
     /// switch that off. See ToolApprovalRequirement and ToolApprovalRules.
     /// </remarks>
     public ToolApprovalRequirement ApprovalRequirement => ToolApprovalRequirement.BY_MODE;
+
+    /// <summary>
+    /// Describes what one call of this tool is about to do, for the user who confirms it.
+    /// </summary>
+    /// <remarks>
+    /// The confirmation shows these sentences instead of the arguments, so that a user who knows nothing of the
+    /// tool understands what the AI asks for, see ToolCallSentence for how they are written. Read the arguments
+    /// with the same methods as ExecuteAsync, and say what the call will do with them: the values the tool
+    /// actually uses, such as the number of results after the limit of the tool, or the language of the settings
+    /// when the model named none. Only then can the description not tell something else than what runs.<br/><br/>
+    /// An argument the tool refuses throws an ArgumentException, as in ExecuteAsync: the confirmation then says
+    /// that the tool cannot read what the AI sent and lists the arguments. A tool which describes nothing returns
+    /// null, and the confirmation lists the arguments as the model sent them, with those masked which
+    /// SensitiveTraceArgumentNames names. The description of a tool shows what the user needs to decide, also an
+    /// argument the trace masks: the request of a confirmation is never stored.<br/><br/>
+    /// Asked only when the user is about to confirm a call, never for a call which runs without asking.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed, read as for running the call.</param>
+    /// <param name="context">What the call would run with.</param>
+    /// <param name="token">The cancellation token of the request.</param>
+    /// <returns>The description, or null to list the arguments instead.</returns>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+        ValueTask.FromResult<ToolCallDescription?>(null);
 
     public string GetDisplayName() => TB("Tool");
 
