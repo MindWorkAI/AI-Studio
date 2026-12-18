@@ -504,19 +504,45 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
         return Task.FromResult<ToolConfigurationState?>(null);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names the language and the number of results the search actually uses, see ReadEffectiveLanguage and
+    /// ReadEffectiveLimit: the model often leaves both out, and the settings decide.
+    /// </remarks>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var query = ReadQuery(arguments);
+        var language = ReadEffectiveLanguage(arguments, context.SettingsValues);
+        var timeRange = ReadTimeRange(arguments);
+        var page = ReadPage(arguments);
+        var limit = ReadEffectiveLimit(arguments, context.SettingsValues);
+
+        List<ToolCallSentence> sentences = [new(TB("The AI wants to run a web search with the query '{0}'."), [ToolCallValue.Of(query)])];
+        if (DescribeLanguage(language) is { } languageSentence)
+            sentences.Add(languageSentence);
+
+        if (DescribeTimeRange(timeRange) is { } timeRangeSentence)
+            sentences.Add(timeRangeSentence);
+
+        sentences.Add(limit is 1
+            ? new(TB("The AI wants to read the content of only the first page found."))
+            : new(TB("The AI wants to read the content of at most {0} of the pages found."), [ToolCallValue.Of(limit)]));
+
+        if (page is > 1)
+            sentences.Add(new(TB("The AI asks for page {0} of the search results."), [ToolCallValue.Of(page.Value)]));
+
+        return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription(sentences));
+    }
+
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var query = ReadQuery(arguments);
-        var language = ReadLanguage(arguments);
+        var language = ReadEffectiveLanguage(arguments, context.SettingsValues);
         var timeRange = ReadTimeRange(arguments);
         var page = ReadPage(arguments);
-        var requestedLimit = ReadLimit(arguments);
+        var effectiveLimit = ReadEffectiveLimit(arguments, context.SettingsValues);
 
-        language = string.IsNullOrWhiteSpace(language) ? context.SettingsValues.GetValueOrDefault(DEFAULT_LANGUAGE_SETTING) : language;
         var safeSearch = ReadSafeSearchPolicy(context.SettingsValues);
-
-        var defaultLimit = ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, MAX_RESULTS_SETTING) ?? DEFAULT_MAX_RESULTS;
-        var effectiveLimit = Math.Min(requestedLimit ?? defaultLimit, MAX_RESULTS);
         var searchTimeoutSeconds = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, SEARCH_TIMEOUT_SECONDS_SETTING) ?? DEFAULT_SEARCH_TIMEOUT_SECONDS, MAX_SEARCH_TIMEOUT_SECONDS);
         var maxTotalContentCharacters = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, MAX_TOTAL_CONTENT_CHARACTERS_SETTING) ?? DEFAULT_MAX_TOTAL_CONTENT_CHARACTERS, MAX_TOTAL_CONTENT_CHARACTERS);
         var minContentCharactersPerResult = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, MIN_CONTENT_CHARACTERS_PER_RESULT_SETTING) ?? DEFAULT_MIN_CONTENT_CHARACTERS_PER_RESULT, MAX_MIN_CONTENT_CHARACTERS_PER_RESULT);
@@ -904,6 +930,55 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
     /// Reads how many results the model asked for, or null for the configured number.
     /// </summary>
     internal static int? ReadLimit(JsonElement arguments) => ToolArgumentReader.ReadOptionalPositiveInt(arguments, LIMIT_ARGUMENT, "to get as many results as configured");
+
+    /// <summary>
+    /// Reads the language a search runs in: the one the model asked for, or else the configured one.
+    /// </summary>
+    /// <returns>A language tag, ToolSettingsOptionSources.ANY_LANGUAGE, or null when neither the model nor the settings name one.</returns>
+    private static string? ReadEffectiveLanguage(JsonElement arguments, IReadOnlyDictionary<string, string> settingsValues)
+    {
+        var language = ReadLanguage(arguments);
+        return string.IsNullOrWhiteSpace(language) ? settingsValues.GetValueOrDefault(DEFAULT_LANGUAGE_SETTING) : language;
+    }
+
+    /// <summary>
+    /// Reads how many results a search returns: as many as the model asked for, or else as configured, and never more
+    /// than the tool allows.
+    /// </summary>
+    private static int ReadEffectiveLimit(JsonElement arguments, IReadOnlyDictionary<string, string> settingsValues)
+    {
+        var requestedLimit = ReadLimit(arguments);
+        var defaultLimit = ToolSettingsValueParser.ReadOptionalPositiveInt(settingsValues, MAX_RESULTS_SETTING) ?? DEFAULT_MAX_RESULTS;
+        return Math.Min(requestedLimit ?? defaultLimit, MAX_RESULTS);
+    }
+
+    /// <summary>
+    /// Says in which language the search looks for results, by the name the settings show for it.
+    /// </summary>
+    private static ToolCallSentence? DescribeLanguage(string? language)
+    {
+        if (string.IsNullOrWhiteSpace(language))
+            return null;
+
+        if (string.Equals(language, ToolSettingsOptionSources.ANY_LANGUAGE, StringComparison.OrdinalIgnoreCase))
+            return new(TB("The search looks for results in all languages."));
+
+        // A tag which the settings do not offer is shown as the model wrote it:
+        var option = ToolSettingsOptionSources.Resolve(ToolSettingsOptionSources.COMMON_LANGUAGES).FirstOrDefault(candidate => string.Equals(candidate.Value, language, StringComparison.OrdinalIgnoreCase));
+        return new(TB("The search looks for results in the language '{0}'."), [ToolCallValue.Of(option?.Label ?? language)]);
+    }
+
+    /// <summary>
+    /// Says from when the results should be, counted back from now, as the search services take the time ranges.
+    /// </summary>
+    private static ToolCallSentence? DescribeTimeRange(string? timeRange) => timeRange switch
+    {
+        TIME_RANGE_DAY => new(TB("The results should come from the last 24 hours.")),
+        TIME_RANGE_WEEK => new(TB("The results should come from the last 7 days.")),
+        TIME_RANGE_MONTH => new(TB("The results should come from the last 30 days.")),
+        TIME_RANGE_YEAR => new(TB("The results should come from the last 12 months.")),
+        _ => null,
+    };
 
     private static string FormatQueryForLog(string query)
     {
