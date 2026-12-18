@@ -178,7 +178,7 @@ internal static class FileExclusions
     {
         var folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folderPath));
         return IsAlwaysExcludedFolder(folderName)
-               || exclusions.Any(entry => IsFolderEntry(entry) && FileSystemName.MatchesSimpleExpression(entry.AsSpan()[..^1], folderName, ignoreCase: true));
+               || exclusions.Any(entry => IsFolderEntry(entry) && FileNamePatterns.MatchesName(entry[..^1], folderName));
     }
 
     /// <summary>
@@ -188,7 +188,7 @@ internal static class FileExclusions
     {
         var fileName = Path.GetFileName(filePath);
         return IsAlwaysExcludedFile(fileName)
-               || exclusions.Any(entry => !IsFolderEntry(entry) && FileSystemName.MatchesSimpleExpression(entry, fileName, ignoreCase: true));
+               || exclusions.Any(entry => !IsFolderEntry(entry) && FileNamePatterns.MatchesName(entry, fileName));
     }
 
     /// <summary>
