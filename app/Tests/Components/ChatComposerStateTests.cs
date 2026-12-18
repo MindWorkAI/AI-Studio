@@ -134,6 +134,43 @@ public sealed class ChatComposerStateTests
         }
     }
 
+    [Test]
+    public void TheUnchangedTextOfATemplateIsNoTextOfTheUser()
+    {
+        var composer = new ChatComposerState();
+        var template = new ChatTemplate { PredefinedUserPrompt = "Summarize the following:", FileAttachments = [Attachment("agenda.pdf")] };
+        composer.ApplyTemplate(template);
+        composer.ReplaceFileAttachments([..composer.FileAttachments, Attachment("notes.pdf")]);
+
+        Assert.That(composer.HasTextOfUser(template), Is.False, "Neither the text of a template nor an attachment brings restrictions along.");
+    }
+
+    [Test]
+    public void TextBelowTheTemplateTextIsTextOfTheUser()
+    {
+        var composer = new ChatComposerState();
+        var template = new ChatTemplate { PredefinedUserPrompt = "Summarize the following:" };
+        composer.ApplyTemplate(template);
+        composer.SetUserInput("Summarize the following:\n\nA text sent into the chat.");
+
+        Assert.That(composer.HasTextOfUser(template), Is.True);
+    }
+
+    [Test]
+    public void ATemplateTextTheUserEditedIsTextOfTheUser()
+    {
+        var composer = new ChatComposerState();
+        var template = new ChatTemplate { PredefinedUserPrompt = "Summarize the following" };
+        composer.ApplyTemplate(template);
+        composer.SetUserInput("Summarize the following in three sentences:");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(composer.HasTextOfUser(template), Is.True);
+            Assert.That(composer.HasTextOfUser(ChatTemplate.NO_CHAT_TEMPLATE), Is.True, "Without a template, every text is the user's.");
+        }
+    }
+
     private static FileAttachment Attachment(string fileName) => new(FileAttachmentType.DOCUMENT, fileName, $"/documents/{fileName}", 1024);
 
     private static IEnumerable<string> PathsOf(ChatComposerState composer) => composer.FileAttachments.Select(attachment => attachment.FilePath);

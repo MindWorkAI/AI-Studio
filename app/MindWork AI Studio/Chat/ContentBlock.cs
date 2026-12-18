@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AIStudio.Chat;
 
 /// <summary>
@@ -30,6 +32,19 @@ public class ContentBlock
     /// </summary>
     public bool HideFromUser { get; set; }
 
+    /// <summary>
+    /// What the chat this message was taken from demanded, or null for a message which comes from no such chat.
+    /// </summary>
+    /// <remarks>
+    /// Only a message which left its chat carries this, such as one in the example conversation of a
+    /// chat template made from a chat: the message may hold whatever that chat read, e.g., a mail, and
+    /// nobody can tell which part of it does. Every chat started with the template demands this, as
+    /// long as the template keeps the message, see ChatTemplate.CollectRestrictions. Inside a chat, the
+    /// chat itself keeps what it demands, see ChatThread.CaptureRestrictions, and this adds nothing.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ChatRestrictions? OriginRestrictions { get; set; }
+
     public ContentBlock DeepClone(bool changeHideState = false, bool hideFromUser = true) => new()
     {
         Time = this.Time,
@@ -37,6 +52,7 @@ public class ContentBlock
         Content = this.Content?.DeepClone(),
         Role = this.Role,
         HideFromUser = changeHideState ? hideFromUser : this.HideFromUser,
+        OriginRestrictions = this.OriginRestrictions,
     };
 
     /// <summary>
@@ -45,11 +61,19 @@ public class ContentBlock
     /// <remarks>
     /// Without anything which refers to the provenance store: its entries belong to the chat and are
     /// deleted with it. The passages of an answer stay behind, and every chat which receives an
-    /// attached document reads it anew from its file, cf. FileAttachment.ProvenanceId.
+    /// attached document reads it anew from its file, cf. FileAttachment.ProvenanceId.<br/><br/>
+    ///
+    /// The clone carries what its chat demands, see OriginRestrictions, since its content may hold
+    /// whatever the chat read. The chat demands everything a message it got from elsewhere carried, so
+    /// that replaces what the message carried before.
     /// </remarks>
-    public ContentBlock CloneApartFromChat(bool changeHideState = false, bool hideFromUser = true)
+    /// <param name="restrictionsOfChat">What the chat of this block demands, see ChatThread.CaptureRestrictions.</param>
+    /// <param name="changeHideState">Whether the clone gets the given hide state instead of the one of this block.</param>
+    /// <param name="hideFromUser">The hide state of the clone, when it changes.</param>
+    public ContentBlock CloneApartFromChat(ChatRestrictions restrictionsOfChat, bool changeHideState = false, bool hideFromUser = true)
     {
         var clone = this.DeepClone(changeHideState, hideFromUser);
+        clone.OriginRestrictions = restrictionsOfChat.DemandsAnything ? restrictionsOfChat : null;
         if (clone.Content is ContentText text)
             text.SourcePassages = [];
 

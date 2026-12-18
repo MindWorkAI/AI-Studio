@@ -130,6 +130,16 @@
     color: var(--mud-palette-error);
 }
 
+/*
+ * The arrow which sends the message of the chat, while the message cannot be sent: no provider is
+ * selected, the provider may not see the chat, or an answer is being written. Only the arrow looks
+ * and acts disabled, as a disabled button of MudBlazor does; the message itself stays editable.
+ */
+.send-forbidden .mud-input-adornment-icon-button {
+    color: var(--mud-palette-action-disabled) !important;
+    pointer-events: none;
+}
+
 :root {
     --custom-icon-color: #000000;
 }

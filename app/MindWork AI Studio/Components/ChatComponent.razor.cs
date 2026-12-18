@@ -206,7 +206,7 @@ public partial class ChatComponent : MSGComponentBase
     private LoadChat loadChat;
     private bool autoSaveEnabled;
     private HashSet<string> selectedToolIds = [];
-    private bool previousInputForbidden = true;
+    private bool previousComposerLocked = true;
     private Guid lastSeenChatId = Guid.Empty;
     private AIStudio.Settings.Provider lastSeenProvider = AIStudio.Settings.Provider.NONE;
     private string currentWorkspaceName = string.Empty;
@@ -483,6 +483,11 @@ public partial class ChatComponent : MSGComponentBase
         set
         {
             this.ComposerState.SetUserInput(value);
+
+            // A message emptied of every text of the user holds nothing of the texts sent into it either:
+            if (this.ChatThread is { IsNewChat: true } newChat && !this.ComposerState.HasTextOfUser(this.currentChatTemplate))
+                newChat.ForgetTextsSentIn();
+
             this.KeepComposerInDraft();
 
             // The field measures itself while it is typed in, see FitComposerIfNeededAsync:
@@ -787,11 +792,11 @@ public partial class ChatComponent : MSGComponentBase
             }
         }
 
-        var inputForbidden = this.IsInputForbidden();
-        if (!inputForbidden && this.previousInputForbidden)
+        var composerLocked = this.IsComposerLocked;
+        if (!composerLocked && this.previousComposerLocked)
             await this.inputField.FocusAsync();
 
-        this.previousInputForbidden = inputForbidden;
+        this.previousComposerLocked = composerLocked;
 
         //
         // Everything which can move the token count also renders this component: the selections in
@@ -835,7 +840,7 @@ public partial class ChatComponent : MSGComponentBase
         {
             this.lastSeenChatId = incomingChatId;
             this.lastSeenProvider = this.Provider;
-            this.previousInputForbidden = true;
+            this.previousComposerLocked = true;
         }
 
         await this.ApplyLoadedChatParameterAsync();
@@ -1276,8 +1281,8 @@ public partial class ChatComponent : MSGComponentBase
     /// <remarks>
     /// A stored chat moves with its directory. A sent chat which lies on no disk moves as well, e.g.,
     /// the one chat of a place which never stores its chats, see MoveChatFromMemoryAsync. The new chat
-    /// of a place moves as soon as it holds something of the user's, also from memory, and joins the
-    /// new chat the workspace has already, see MoveOpenNewChatAsync. While an answer is generated or a
+    /// of a place moves as soon as it holds something of the user's, also from memory, and takes the
+    /// place of the new chat the workspace has already, see MoveOpenNewChatAsync. While an answer is generated or a
     /// transcript is made, the chat stays where it is, just like in the tree. The directory check
     /// comes last, because this runs with every render.
     /// </remarks>
@@ -1306,7 +1311,7 @@ public partial class ChatComponent : MSGComponentBase
 
     private string UserInputStyle => this.SettingsManager.ConfigurationData.Confidence.ShowProviderConfidence ? this.Provider.UsedLLMProvider.GetConfidence(this.SettingsManager).SetColorStyle(this.SettingsManager) : string.Empty;
 
-    private string UserInputClass => $"{(this.SettingsManager.ConfigurationData.Confidence.ShowProviderConfidence ? "confidence-border" : string.Empty)} {this.TokenBudgetClass}".Trim();
+    private string UserInputClass => $"{(this.SettingsManager.ConfigurationData.Confidence.ShowProviderConfidence ? "confidence-border" : string.Empty)} {this.TokenBudgetClass} {(this.IsSendingForbidden() ? "send-forbidden" : string.Empty)}".Trim();
 
     /// <summary>
     /// How much of the model's context window the conversation already takes.
@@ -1611,6 +1616,9 @@ public partial class ChatComponent : MSGComponentBase
 
         var previousChatTemplate = this.currentChatTemplate;
         this.currentChatTemplate = nextChatTemplate;
+
+        // Asked before the text of the picked template joins the message, for the restrictions below:
+        var hasTextOfUser = this.ComposerState.HasTextOfUser(previousChatTemplate);
         var attachmentsOfPreviousTemplate = this.ComposerState.SwapTemplate(previousChatTemplate, nextChatTemplate);
 
         if (this.ApplyChatTemplateProfileAndProvider(previousChatTemplate))
@@ -1625,9 +1633,9 @@ public partial class ChatComponent : MSGComponentBase
             newChat.SelectedProfile = this.currentProfile.Id;
             newChat.SelectedProvider = this.Provider.Id;
             newChat.SelectedToolIds = [..this.selectedToolIds];
-            newChat.Blocks.Clear();
-            if (this.currentChatTemplate != ChatTemplate.NO_CHAT_TEMPLATE)
-                newChat.Blocks.AddRange(this.currentChatTemplate.ExampleConversation.Select(block => block.DeepClone()));
+
+            // Nothing of the template before stays, what it demanded included:
+            newChat.SwapExampleConversation(this.currentChatTemplate, hasTextOfUser);
 
             // The draft keeps a transcript until it is taken out, see ChatDraft.MirrorAttachments, and
             // the text a preview read of a file goes along with the file:
@@ -1733,7 +1741,26 @@ public partial class ChatComponent : MSGComponentBase
             this.earlyDataSourceOptions = updatedOptions;
     }
 
-    private bool IsInputForbidden()
+    /// <summary>
+    /// Whether the message field and its formatting wait, which they do only while an answer is being written.
+    /// </summary>
+    /// <remarks>
+    /// The answer stores the chat with its draft once it is done, see ChatDraftAutosave, so the message must
+    /// not change meanwhile. Nothing else locks the field: without a provider, or with one which may not see
+    /// this chat, the user still writes, changes, or deletes the message, and only sending waits, see
+    /// IsSendingForbidden.
+    /// </remarks>
+    private bool IsComposerLocked => this.IsCurrentChatStreaming;
+
+    /// <summary>
+    /// Whether the message cannot be sent right now: no provider is selected, an answer is being written, or
+    /// the provider may not see what this chat demands, see RestrictionsOfChat.
+    /// </summary>
+    /// <remarks>
+    /// The arrow which sends the message then looks and acts disabled, see the class send-forbidden in app.css,
+    /// while the message itself stays editable, see IsComposerLocked. The warning beside the provider tells why.
+    /// </remarks>
+    private bool IsSendingForbidden()
     {
         if (!this.IsProviderSelected)
             return true;
@@ -1741,7 +1768,7 @@ public partial class ChatComponent : MSGComponentBase
         if(this.IsCurrentChatStreaming)
             return true;
         
-        if(!this.ChatThread.IsLLMProviderAllowed(this.Provider))
+        if(!this.RestrictionsOfChat.IsLLMProviderAllowed(this.Provider))
             return true;
         
         return false;
@@ -1762,7 +1789,7 @@ public partial class ChatComponent : MSGComponentBase
 
     private async Task ApplyMarkdownFormat(string formatType)
     {
-        if (this.IsInputForbidden())
+        if (this.IsComposerLocked)
             return;
 
         if(this.toolsAndDataPanel?.IsVisible ?? false)
@@ -2089,6 +2116,11 @@ public partial class ChatComponent : MSGComponentBase
     /// chat which holds nothing of the user's has nothing to take along: the template goes to the new
     /// chat of its place, as it does from a chat which was sent.<br/><br/>
     ///
+    /// Either way, a message of the user which waits in that place goes, once the user agreed. The
+    /// question comes before anything changes: whoever keeps that message finds the open chat as it
+    /// was, with its template, its tools, and its provider. Should the chat still stay, because another
+    /// operation held a chat, it gets its template back.<br/><br/>
+    ///
     /// A transcript being made arrives in the chat it was made for, so the chat stays where it is until
     /// the transcript is there.
     /// </remarks>
@@ -2102,16 +2134,26 @@ public partial class ChatComponent : MSGComponentBase
         }
 
         var chosenWorkspaceId = this.ChosenWorkspaceId;
+        var agreedReplacement = await this.FindMessageToReplaceAsync(await this.FindPlaceOfNewChatAsync(chosenWorkspaceId, nextChatTemplate));
+        if (agreedReplacement is not null && !await this.MayReplaceMessageOfPlaceAsync(agreedReplacement.WorkspaceId))
+            return;
+
+        var previousChatTemplate = this.currentChatTemplate;
         await this.ApplyPickedChatTemplateAsync(ChatTemplate.NO_CHAT_TEMPLATE);
         if (this.ChatThread is not { IsNewChat: true } || !this.HasNewChatContent())
         {
-            await this.StartNewChat(chatTemplate: nextChatTemplate);
+            if (!await this.StartNewChat(chatTemplate: nextChatTemplate, agreedReplacement: agreedReplacement))
+                await this.ApplyPickedChatTemplateAsync(previousChatTemplate);
+
             return;
         }
 
         var targetPlace = await this.ResolvePlaceOfChatAsync(chosenWorkspaceId, nextChatTemplate);
-        if (!await this.MoveOpenNewChatAsync(targetPlace))
+        if (!await this.MoveOpenNewChatAsync(targetPlace, agreedReplacement))
+        {
+            await this.ApplyPickedChatTemplateAsync(previousChatTemplate);
             return;
+        }
 
         // Somewhere else than where the user chose, the template took the chat:
         this.isWorkspaceChosenByChatTemplate = targetPlace != chosenWorkspaceId;
@@ -2122,16 +2164,17 @@ public partial class ChatComponent : MSGComponentBase
     /// Takes the open new chat into another place, with everything the user put into it.
     /// </summary>
     /// <remarks>
-    /// A place has at most one new chat. When the place has one already, the open one joins it: its
-    /// message goes below the message of the other, and the open one goes, see JoinNewChatAsync. So
-    /// nothing gets lost, and nothing needs a question. Otherwise, the open one moves there, see
-    /// MoveNewChatIntoPlaceAsync. A place which never stores has one chat; when that one was sent
-    /// already, it is no new chat to join, and the user decides whether it goes, as for a new chat
-    /// there, see MayStartOverInPlaceAsync. Then the chat of the place opens.
+    /// A place has at most one new chat. When the place has one already, the open one takes its place,
+    /// see DiscardNewChatAsync, and the user decides first whether its message goes, see
+    /// MayReplaceMessageOfPlaceAsync. Joining both messages would give each what the other demands, and
+    /// a message nobody sees coming. A place which never stores has one chat; when that one was sent
+    /// already, the user decides whether it goes, as for a new chat there, see MayStartOverInPlaceAsync.
+    /// The open chat then moves there, see MoveNewChatIntoPlaceAsync, and the chat of the place opens.
     /// </remarks>
     /// <param name="targetPlace">The workspace, or Guid.Empty for the chats outside of workspaces.</param>
+    /// <param name="agreedReplacement">The new chat of that place whose message the user already agreed to let go, which is not asked about again.</param>
     /// <returns>True when the chat is in that place now. False when the user kept the chat of that place, or when another operation held a chat.</returns>
-    private async Task<bool> MoveOpenNewChatAsync(Guid targetPlace)
+    private async Task<bool> MoveOpenNewChatAsync(Guid targetPlace, ChatThread? agreedReplacement = null)
     {
         if (this.ChatThread is not { IsNewChat: true } chat)
             return false;
@@ -2146,18 +2189,19 @@ public partial class ChatComponent : MSGComponentBase
                 return false;
 
             await this.StartOverInPlaceAsync(targetPlace);
-            keptChat = null;
         }
+        else if (keptChat is not null && keptChat.ChatId != agreedReplacement?.ChatId && this.HoldsMessageOfUser(keptChat) && !await this.MayReplaceMessageOfPlaceAsync(targetPlace))
+            return false;
 
         // The draft holds all of the composer, and nothing stores the chat in its old place afterward:
         await Task.WhenAny(this.followingComposer);
         this.KeepComposerInDraft();
         await this.FlushDraftAsync();
 
-        var chatInPlace = keptChat is null
-            ? await this.MoveNewChatIntoPlaceAsync(chat, targetPlace)
-            : await this.JoinNewChatAsync(chat, keptChat);
+        if (keptChat is { IsNewChat: true } && !await this.DiscardNewChatAsync(keptChat))
+            return false;
 
+        var chatInPlace = await this.MoveNewChatIntoPlaceAsync(chat, targetPlace);
         if (chatInPlace is null)
             return false;
 
@@ -2217,32 +2261,95 @@ public partial class ChatComponent : MSGComponentBase
     }
 
     /// <summary>
-    /// Joins a new chat into the new chat another place has already, so that the place keeps one.
+    /// The new chat of a place, when it holds a message of the user which a chat coming there would replace, see HoldsMessageOfUser.
     /// </summary>
-    /// <remarks>
-    /// The message of the joining chat goes below the message of the other, see ChatDraft.Join. Its
-    /// transcripts go along: those in its directory go back into the staging area first, since the
-    /// directory goes with the chat, see WorkspaceBehaviour.TakeChatOffDiskAsync. The other chat is
-    /// kept the way its place keeps chats.
-    /// </remarks>
-    /// <param name="chat">The new chat which joins the other.</param>
-    /// <param name="keptChat">The new chat of the place.</param>
-    /// <returns>The new chat of the place, or null when another operation held the joining chat.</returns>
-    private async Task<ChatThread?> JoinNewChatAsync(ChatThread chat, ChatThread keptChat)
+    /// <param name="place">The workspace, Guid.Empty for the chats outside of workspaces, or null for a workspace which does not exist yet.</param>
+    /// <returns>That new chat, or null when the place has none, when it holds no message of the user, or when it is the open chat.</returns>
+    private async Task<ChatThread?> FindMessageToReplaceAsync(Guid? place)
     {
-        if (!await WorkspaceBehaviour.TakeChatOffDiskAsync(chat))
+        if (place is not { } existingPlace)
             return null;
 
-        keptChat.Draft.Join(chat.Draft);
-        this.ChatsInMemory.Forget(chat.ChatId);
-        await ChatProvenance.ForgetChatsAsync([chat.ChatId]);
+        return await this.FindKeptChatOfPlaceAsync(existingPlace) is { IsNewChat: true } newChat && newChat.ChatId != this.ChatThread?.ChatId && this.HoldsMessageOfUser(newChat)
+            ? newChat
+            : null;
+    }
 
-        if (this.SettingsManager.ConfigurationData.Workspace.IsStoredAutomatically(keptChat.WorkspaceId))
-            await this.StoreAndListChatAsync(keptChat);
+    /// <summary>
+    /// Whether the new chat of a place holds a message of the user, which a chat coming there would replace.
+    /// </summary>
+    /// <remarks>
+    /// What its chat template brought, as far as the user left it as it was, is nobody's message, see
+    /// ChatComposerState.HoldsTextOfUser. A transcript is the user's, also while it is still being made.
+    /// </remarks>
+    /// <param name="newChat">The new chat of the place, which is not the open one.</param>
+    private bool HoldsMessageOfUser(ChatThread newChat)
+    {
+        var templateOfMessage = this.SettingsManager.GetChatTemplateById(newChat.SelectedChatTemplate);
+        var pathsOfTemplate = templateOfMessage.FileAttachments.Select(attachment => attachment.FilePath).ToHashSet(StringComparer.Ordinal);
+        return ChatComposerState.HoldsTextOfUser(newChat.Draft.Text, templateOfMessage)
+               || newChat.Draft.FileAttachments.Any(attachment => !pathsOfTemplate.Contains(attachment.FilePath))
+               || this.MediaTranscriptionService.IsBusy(MediaImportOwner.ForChat(newChat.ChatId));
+    }
+
+    /// <summary>
+    /// Asks the user before a chat coming into a place replaces the message which the new chat of that place holds.
+    /// </summary>
+    /// <remarks>
+    /// A place has at most one new chat. A new chat moved there, or a chat template picked for a new
+    /// chat there, comes with a message of its own: the one already there goes, see DiscardNewChatAsync.
+    /// Only a message of the user is worth the question, see HoldsMessageOfUser.
+    /// </remarks>
+    /// <param name="place">The workspace, or Guid.Empty for the chats outside of workspaces.</param>
+    /// <returns>True when the message may go.</returns>
+    private async Task<bool> MayReplaceMessageOfPlaceAsync(Guid place)
+    {
+        var nameOfPlace = place == Guid.Empty ? T("Chats") : await WorkspaceBehaviour.LoadWorkspaceNameAsync(place);
+        var dialogParameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.Message, string.Format(T("'{0}' already holds a message which was not sent. Replace it?"), nameOfPlace) },
+        };
+
+        var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Replace Unsent Message"), dialogParameters, DialogOptions.FULLSCREEN);
+        var dialogResult = await dialogReference.Result;
+        return dialogResult is { Canceled: false };
+    }
+
+    /// <summary>
+    /// Lets the new chat of a place go, so that a chat coming there takes its place.
+    /// </summary>
+    /// <remarks>
+    /// Without a question: whoever calls this asked already, see MayReplaceMessageOfPlaceAsync. A
+    /// stored chat is deleted with its directory, which takes its transcripts and what its previews
+    /// read along. One in memory goes with the transcripts only it knows, see ChatsInMemory.Discard,
+    /// and with what its previews read. Either way, the list shows the place without it afterward.
+    /// </remarks>
+    /// <param name="newChat">The new chat of the place, which is not the open one.</param>
+    /// <returns>True when the chat is gone. False when another operation held it.</returns>
+    private async Task<bool> DiscardNewChatAsync(ChatThread newChat)
+    {
+        this.draftAutosave?.Forget(newChat.ChatId);
+        var isOnDisk = WorkspaceBehaviour.IsChatExisting(new(newChat.WorkspaceId, newChat.ChatId));
+        if (isOnDisk)
+        {
+            var isGone = this.Workspaces is not null
+                ? await this.Workspaces.DeleteChatAsync(WorkspaceBehaviour.GetChatDirectory(newChat.WorkspaceId, newChat.ChatId), askForConfirmation: false, unloadChat: false)
+                : await WorkspaceBehaviour.DeleteChatAsync(this.DialogService, newChat.WorkspaceId, newChat.ChatId, askForConfirmation: false);
+
+            if (!isGone)
+                return false;
+        }
         else
-            this.ChatsInMemory.SetUnsavedChanges(keptChat.ChatId, this.SettingsManager.ConfigurationData.Workspace.GetStorageBehavior(keptChat.WorkspaceId) is WorkspaceStorageBehavior.STORE_CHATS_MANUALLY);
+            await ChatProvenance.ForgetChatsAsync([newChat.ChatId]);
 
-        return keptChat;
+        this.ChatsInMemory.Discard(newChat);
+        this.MediaTranscriptionService.ClearOwnerState(MediaImportOwner.ForChat(newChat.ChatId));
+
+        // Deleting a stored chat reads the list anew already:
+        if (!isOnDisk && this.Workspaces is not null)
+            await this.Workspaces.ShowStoredChatsAsync();
+
+        return true;
     }
 
     /// <summary>
@@ -2356,7 +2463,9 @@ public partial class ChatComponent : MSGComponentBase
         if (chat is null)
             return;
 
+        // The draft notes them apart, since they stay with the text when another template is picked:
         chat.RequireRestrictions(payload.Restrictions);
+        chat.Draft.RequireRestrictions(payload.Restrictions);
         this.ComposerState.SetUserInput(this.BelowUserInput(payload.Text));
         this.KeepComposerInDraft();
         this.HasUnsavedChanges = true;
@@ -2625,7 +2734,7 @@ public partial class ChatComponent : MSGComponentBase
         if (!this.IsProviderSelected)
             return;
         
-        if(!this.ChatThread.IsLLMProviderAllowed(this.Provider))
+        if(!this.RestrictionsOfChat.IsLLMProviderAllowed(this.Provider))
             return;
 
         this.RefreshCurrentProfileAndChatTemplate();
@@ -2921,16 +3030,20 @@ public partial class ChatComponent : MSGComponentBase
     /// the template it runs with stays the one whose preselections the next chat must not carry over.<br/><br/>
     ///
     /// Every place has one new chat, see ChatThread.IsNewChat. When the place has one already, it
-    /// opens again, with everything the user put into it and its own selections, and a chat template
-    /// the user picked applies to it, see ApplyPickedChatTemplateAsync. Leaving it loses nothing, so
-    /// leaving it asks nothing either.
+    /// opens again, with everything the user put into it and its own selections. Leaving it loses
+    /// nothing, so leaving it asks nothing either. A chat template the user picked starts a chat of
+    /// its own instead: a message of the user in that new chat goes, once the user agreed, see
+    /// MayReplaceMessageOfPlaceAsync, so that the template never gets a message which demands what
+    /// the user did not see coming. A new chat without such a message gets the template, see
+    /// ApplyPickedChatTemplateAsync.
     /// </remarks>
     /// <param name="useSameWorkspace">True starts the new chat with a thread right away, in the workspace of the open chat. False starts it outside any workspace, and its thread comes with the first message. A chat which would belong to no workspace either way, while its chat template names one, also gets its thread only with the first message, in the workspace of the template.</param>
     /// <param name="deletePreviousChat">Whether to delete the open chat first.</param>
     /// <param name="targetWorkspaceId">The workspace for the new chat, when the workspace tree asks for one. When given, the new chat gets a thread in that workspace, whatever useSameWorkspace says.</param>
     /// <param name="chatTemplate">The chat template of the new chat, when the user picked one. Without one, the new chat starts with the template preselected in the chat settings.</param>
-    /// <returns>True when the new chat started. False when the user kept the open chat, or when it could not be deleted.</returns>
-    private async Task<bool> StartNewChat(bool useSameWorkspace = false, bool deletePreviousChat = false, Guid? targetWorkspaceId = null, ChatTemplate? chatTemplate = null)
+    /// <param name="agreedReplacement">The new chat of the place whose message the user already agreed to let go for the chat template, which is not asked about again.</param>
+    /// <returns>True when the new chat started. False when the user kept the open chat or the message of the place, or when the open chat could not be deleted.</returns>
+    private async Task<bool> StartNewChat(bool useSameWorkspace = false, bool deletePreviousChat = false, Guid? targetWorkspaceId = null, ChatTemplate? chatTemplate = null, ChatThread? agreedReplacement = null)
     {
         //
         // Where the new chat goes is decided right away, when it is asked for. Deleting the open chat
@@ -2982,6 +3095,15 @@ public partial class ChatComponent : MSGComponentBase
         var placeOfNewChat = await this.FindPlaceOfNewChatAsync(startsOutsideWorkspaces ? Guid.Empty : workspaceOfNewChat, templateOfNewChat);
         var startsOver = placeOfNewChat.HasValue && this.IsNeverStored(placeOfNewChat.Value);
         if (startsOver && !await this.MayStartOverInPlaceAsync(placeOfNewChat.GetValueOrDefault()))
+            return false;
+
+        //
+        // A chat template the user picked starts a chat of its own. A message of the user which the new
+        // chat of that place holds goes, once the user agreed, instead of getting the template, see
+        // MayReplaceMessageOfPlaceAsync. Without a template, that new chat opens again below:
+        //
+        var replacedChat = !startsOver && chatTemplate is not null ? await this.FindMessageToReplaceAsync(placeOfNewChat) : null;
+        if (replacedChat is not null && replacedChat.ChatId != agreedReplacement?.ChatId && !await this.MayReplaceMessageOfPlaceAsync(replacedChat.WorkspaceId))
             return false;
 
         //
@@ -3037,13 +3159,15 @@ public partial class ChatComponent : MSGComponentBase
         this.isWorkspaceChosenByChatTemplate = false;
 
         //
-        // A place which never stores its chats starts over, as the user agreed above. Any other
-        // place has its new chat already, perhaps: it opens again as the user left it, and only a
-        // chat template the user picked changes it:
+        // A place which never stores its chats starts over, as the user agreed above, and so does a
+        // place whose message the user let go for a chat template. Any other place has its new chat
+        // already, perhaps: it opens again as the user left it, and only a chat template the user
+        // picked changes it. When another operation holds the chat to replace, it opens again as well:
         //
+        var isReplaced = replacedChat is not null && await this.DiscardNewChatAsync(replacedChat);
         if (startsOver)
             await this.StartOverInPlaceAsync(placeOfNewChat.GetValueOrDefault());
-        else if (await this.ReopenChatOfPlaceAsync(startsOutsideWorkspaces ? Guid.Empty : workspaceOfNewChat))
+        else if (!isReplaced && await this.ReopenChatOfPlaceAsync(startsOutsideWorkspaces ? Guid.Empty : workspaceOfNewChat))
         {
             if (chatTemplate is not null)
                 await this.ApplyPickedChatTemplateAsync(chatTemplate);
@@ -3203,7 +3327,7 @@ public partial class ChatComponent : MSGComponentBase
         if (workspaceId == Guid.Empty)
             return;
 
-        // The new chat of a place goes with everything the user put into it, and joins the new chat the workspace has already:
+        // The new chat of a place goes with everything the user put into it, and takes the place of the new chat the workspace has already:
         if (this.IsNewChat)
         {
             if (await this.MoveOpenNewChatAsync(workspaceId))
@@ -3815,24 +3939,42 @@ public partial class ChatComponent : MSGComponentBase
     ///
     /// The data source options are those chosen before the chat had a thread. Starting a new chat in
     /// a workspace replaces them right afterward with those its chat template asks for.
+    ///
+    /// The example conversation of the chat template comes with what the template demands, see
+    /// ChatTemplate.AddExampleConversationTo, which RestrictionsOfChat already reported before.
     /// </remarks>
     /// <param name="name">The name of the thread.</param>
     /// <param name="workspaceId">The workspace of the thread, or Guid.Empty for none.</param>
     /// <returns>The new thread.</returns>
-    private ChatThread NewChatThread(string name, Guid workspaceId) => new()
+    private ChatThread NewChatThread(string name, Guid workspaceId)
     {
-        DataSourceOptions = this.earlyDataSourceOptions,
-        IncludeDateTime = true,
-        SelectedProvider = this.Provider.Id,
-        SelectedProfile = this.currentProfile.Id,
-        SelectedChatTemplate = this.currentChatTemplate.Id,
-        SelectedToolIds = [..this.selectedToolIds],
-        SystemPrompt = SystemPrompts.DEFAULT,
-        WorkspaceId = workspaceId,
-        ChatId = Guid.NewGuid(),
-        Name = name,
-        Blocks = this.currentChatTemplate == ChatTemplate.NO_CHAT_TEMPLATE ? [] : this.currentChatTemplate.ExampleConversation.Select(block => block.DeepClone()).ToList(),
-    };
+        var thread = new ChatThread
+        {
+            DataSourceOptions = this.earlyDataSourceOptions,
+            IncludeDateTime = true,
+            SelectedProvider = this.Provider.Id,
+            SelectedProfile = this.currentProfile.Id,
+            SelectedChatTemplate = this.currentChatTemplate.Id,
+            SelectedToolIds = [..this.selectedToolIds],
+            SystemPrompt = SystemPrompts.DEFAULT,
+            WorkspaceId = workspaceId,
+            ChatId = Guid.NewGuid(),
+            Name = name,
+        };
+
+        this.currentChatTemplate.AddExampleConversationTo(thread);
+        return thread;
+    }
+
+    /// <summary>
+    /// What the open chat demands, or what a new chat demands from the start, before it has a thread.
+    /// </summary>
+    /// <remarks>
+    /// A new chat gets its thread only with its first content, see NewChatThread, and then demands what
+    /// its chat template demands, see ChatTemplate.CollectRestrictions. The send, the warning about the
+    /// provider, and the panel of tools ask this, so they agree with the thread the chat gets.
+    /// </remarks>
+    private ChatRestrictions RestrictionsOfChat => this.ChatThread?.CaptureRestrictions() ?? this.currentChatTemplate.CollectRestrictions();
     
     #region Overrides of MSGComponentBase
     
@@ -3876,7 +4018,7 @@ public partial class ChatComponent : MSGComponentBase
                     {
                         // The job stored the answer only while chats are stored automatically, see AIJobService.CheckpointChatAsync:
                         this.HasUnsavedChanges = this.ChatStorage is not WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY;
-                        this.previousInputForbidden = true;
+                        this.previousComposerLocked = true;
                     }
 
                     this.StateHasChanged();

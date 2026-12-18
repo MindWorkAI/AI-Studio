@@ -320,6 +320,7 @@ else
                                 <CompactMenuItem Disabled="@isBusy" Icon="@AppIcons.MOVE_TO_WORKSPACE" Label="@T("Move to workspace")" OnClick="@(() => this.MoveChatFromTreeAsync(chat.ChatPath))"/>
                             }
                             <CompactMenuItem Disabled="@isBusy" Class="icon-turned-right" Icon="@AppIcons.FORK" Label="@T("Copy chat")" OnClick="@(() => this.CopyChatFromTreeAsync(chat.ChatPath))"/>
+                            <CompactMenuItem Disabled="@isBusy" Icon="@AppIcons.CREATE_CHAT_TEMPLATE" Label="@T("Save as template")" OnClick="@(() => this.SaveChatAsTemplateFromTreeAsync(chat.ChatPath))"/>
                             <MudDivider/>
                             <CompactMenuItem Disabled="@isBusy" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@(() => this.DeleteChatAsync(chat.ChatPath))"/>
                         </CompactMenu>

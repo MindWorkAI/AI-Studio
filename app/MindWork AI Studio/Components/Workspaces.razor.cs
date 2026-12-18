@@ -1730,6 +1730,35 @@ public partial class Workspaces : MSGComponentBase
         await this.CurrentChatThreadChanged.InvokeAsync(this.CurrentChatThread);
     }
 
+    /// <summary>
+    /// Starts a new chat template from the chat of a tree item, as the menu beside the name of the open chat does.
+    /// </summary>
+    /// <remarks>
+    /// The chat open right now goes as it is on the screen, as from the menu beside its name: only that
+    /// state holds everything the chat read, so its template demands what the chat demands, see
+    /// ChatTemplateDialog.AddFromChatAsync. Any other chat goes as it was stored. The chat stays open as
+    /// it is, so nothing unsaved is at stake.
+    /// </remarks>
+    /// <param name="chatPath">The directory of the chat.</param>
+    private async Task SaveChatAsTemplateFromTreeAsync(string? chatPath)
+    {
+        var chat = await this.LoadChatAsync(chatPath, false);
+        if (chat is null)
+            return;
+
+        if (this.AIJobService.IsChatGenerationActive(chat.ChatId))
+            return;
+
+        if (this.CurrentChatThread is { } openChat && openChat.ChatId == chat.ChatId)
+            chat = openChat;
+
+        // A chat without a message of its own leaves nothing to start from, as in the menu beside its name:
+        if (!chat.Blocks.Any(block => !block.HideFromUser))
+            return;
+
+        await ChatTemplateDialog.AddFromChatAsync(this.DialogService, this.SettingsManager, chat);
+    }
+
     private async Task RenameWorkspaceAsync(string? workspacePath)
     {
         if (workspacePath is null)

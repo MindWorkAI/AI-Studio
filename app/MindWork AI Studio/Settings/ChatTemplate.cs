@@ -179,6 +179,36 @@ public record ChatTemplate(
     }
 
     /// <summary>
+    /// What every chat started with this template demands, because of the chats its messages were taken from.
+    /// </summary>
+    /// <remarks>
+    /// A template made from a chat takes the messages of that chat along, and each of them carries what
+    /// the chat demanded, see ContentBlock.OriginRestrictions. The template demands what its messages
+    /// demand: once the last message of such a chat is removed, nothing of the chat is left. A message
+    /// which is edited keeps what it carries, since nobody can tell what of its content is left, and a
+    /// message written by hand carries nothing. A method rather than a property, so that it does not
+    /// end up in the stored settings.
+    /// </remarks>
+    /// <returns>The stricter one of each part of what the messages carry, or NONE.</returns>
+    public ChatRestrictions CollectRestrictions() => ChatRestrictions.CollectFrom(this.ExampleConversation);
+
+    /// <summary>
+    /// Puts the example conversation of this template into the given chat, together with what it demands.
+    /// </summary>
+    /// <remarks>
+    /// Every place which starts a chat with a template goes through here, so no chat gets messages taken
+    /// from another chat without the restrictions of that chat, see CollectRestrictions. The chat gets
+    /// copies of the messages, since the template must not change along with the chat. A chat which
+    /// demands more already keeps that: restrictions only tighten.
+    /// </remarks>
+    /// <param name="chat">The chat which starts with this template.</param>
+    public void AddExampleConversationTo(ChatThread chat)
+    {
+        chat.Blocks.AddRange(this.ExampleConversation.Select(block => block.DeepClone()));
+        chat.RequireRestrictions(this.CollectRestrictions());
+    }
+
+    /// <summary>
     /// Decides whose tools a chat started by a launcher begins with.
     /// </summary>
     /// <remarks>
@@ -546,6 +576,18 @@ public record ChatTemplate(
         resolvedFilePath = combinedPath;
         return true;
     }
+
+    /// <summary>
+    /// Whether this template can be exported at all, as a configuration plugin or a snippet.
+    /// </summary>
+    /// <remarks>
+    /// Asked before the export asks the user anything, such as about internal content, local data
+    /// sources, or a folder, so that nobody answers questions for an export which is refused afterward,
+    /// e.g., for a message which is no text.
+    /// </remarks>
+    /// <param name="issue">Why the template cannot be exported, or empty.</param>
+    /// <returns>True when the template can be exported.</returns>
+    public bool CanBeExported(out string issue) => this.TryBuildExampleConversationLua(out _, out issue);
 
     public bool TryExportAsConfigurationSection(out string luaCode, out string issue) => this.TryExportAsConfigurationSection(null, Guid.NewGuid().ToString(), out luaCode, out issue);
     

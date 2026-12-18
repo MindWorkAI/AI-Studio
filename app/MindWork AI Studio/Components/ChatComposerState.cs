@@ -74,6 +74,29 @@ public sealed class ChatComposerState
     }
 
     /// <summary>
+    /// Whether the message holds any text of the user, apart from the text of its template as long as that stands there unchanged.
+    /// </summary>
+    /// <remarks>
+    /// A text of the user may hold content which brought restrictions along, such as a text sent into
+    /// the chat, and nobody can tell afterward. The text of a template is written by hand and brings
+    /// none, and neither do attachments: each chat reads them anew from the files of the user.
+    /// </remarks>
+    /// <param name="templateOfMessage">The template of the message so far, or ChatTemplate.NO_CHAT_TEMPLATE.</param>
+    /// <returns>True when the message holds text which is not the unchanged text of its template.</returns>
+    public bool HasTextOfUser(ChatTemplate templateOfMessage) => HoldsTextOfUser(this.UserInput, templateOfMessage);
+
+    /// <summary>
+    /// Whether a message holds any text of the user, apart from the text of its template as long as that stands there unchanged.
+    /// </summary>
+    /// <remarks>
+    /// For a message outside of the composer, such as the draft of a chat which is not open, see HasTextOfUser.
+    /// </remarks>
+    /// <param name="message">The text of the message.</param>
+    /// <param name="templateOfMessage">The template of the message, or ChatTemplate.NO_CHAT_TEMPLATE.</param>
+    /// <returns>True when the message holds text which is not the unchanged text of its template.</returns>
+    public static bool HoldsTextOfUser(string message, ChatTemplate templateOfMessage) => !string.IsNullOrWhiteSpace(WithoutTemplateText(message, templateOfMessage.PredefinedUserPrompt));
+
+    /// <summary>
     /// The text of a message without the text of its template at the top, as long as that stands there unchanged.
     /// </summary>
     /// <remarks>

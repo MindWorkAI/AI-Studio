@@ -61,6 +61,19 @@ public sealed class ChatDraft
     public IReadOnlyList<PreviewedText> PreviewedTexts { get; internal set; } = [];
 
     /// <summary>
+    /// What the texts sent into the draft demand, such as the result of an assistant.
+    /// </summary>
+    /// <remarks>
+    /// Kept apart from what the chat demands, which holds what the example conversation of its chat
+    /// template demands as well. Picking another template for a new chat takes that conversation out,
+    /// while a text sent in stays in the draft, see ChatThread.SwapExampleConversation. Like the
+    /// restrictions of a chat, these only tighten, until sending hands the text to the chat, or until
+    /// the user removed every text of their own, see ChatThread.ForgetTextsSentIn.
+    /// </remarks>
+    [JsonInclude]
+    public ChatRestrictions Restrictions { get; internal set; } = ChatRestrictions.NONE;
+
+    /// <summary>
     /// Whether the draft holds neither text nor attachments.
     /// </summary>
     [JsonIgnore]
@@ -80,6 +93,30 @@ public sealed class ChatDraft
     {
         lock (this.stateLock)
             this.Text = text ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Tightens the draft to what a text sent into it demands, see Restrictions.
+    /// </summary>
+    /// <param name="restrictions">What the text demands.</param>
+    public void RequireRestrictions(ChatRestrictions restrictions)
+    {
+        lock (this.stateLock)
+            this.Restrictions = this.Restrictions.StricterOf(restrictions);
+    }
+
+    /// <summary>
+    /// Lets go of what the texts sent into the draft demanded, once none of them can be left.
+    /// </summary>
+    /// <remarks>
+    /// For a draft without any text of the user, see ChatThread.SwapExampleConversation and
+    /// ChatThread.ForgetTextsSentIn. A draft which still holds such text keeps them, since nobody can
+    /// tell what of the texts sent in is left.
+    /// </remarks>
+    public void ForgetRestrictions()
+    {
+        lock (this.stateLock)
+            this.Restrictions = ChatRestrictions.NONE;
     }
 
     /// <summary>
@@ -203,36 +240,12 @@ public sealed class ChatDraft
     }
 
     /// <summary>
-    /// Takes over the message of another draft, below the message this draft holds.
-    /// </summary>
-    /// <remarks>
-    /// That is what joining two new chats does, when one of them goes into a place which has a new chat
-    /// already. A file attached to both is attached once. What the provenance store keeps for the other
-    /// chat stays there, the texts its previews read included: it belongs to that chat, and this one
-    /// reads the files anew when it sends them.
-    /// </remarks>
-    /// <param name="other">The draft whose message joins this one.</param>
-    public void Join(ChatDraft other)
-    {
-        var otherText = other.Text;
-        var otherAttachments = other.FileAttachments.Select(attachment => attachment.WithoutStoredText()).ToList();
-        lock (this.stateLock)
-        {
-            if (string.IsNullOrWhiteSpace(this.Text))
-                this.Text = otherText;
-            else if (!string.IsNullOrWhiteSpace(otherText))
-                this.Text = $"{this.Text}\n\n{otherText}";
-
-            this.FileAttachments = Combine(this.FileAttachments, otherAttachments);
-        }
-    }
-
-    /// <summary>
     /// Empties the draft, which is what sending it does: its attachments belong to the new message from then on.
     /// </summary>
     /// <remarks>
     /// The texts a preview read go as well. Whoever sends the draft removes those the message went
-    /// without from the provenance store.
+    /// without from the provenance store. What the texts sent in demanded stays with the chat, which
+    /// demanded it all along.
     /// </remarks>
     public void Clear()
     {
@@ -241,6 +254,7 @@ public sealed class ChatDraft
             this.Text = string.Empty;
             this.FileAttachments = [];
             this.PreviewedTexts = [];
+            this.Restrictions = ChatRestrictions.NONE;
         }
     }
 

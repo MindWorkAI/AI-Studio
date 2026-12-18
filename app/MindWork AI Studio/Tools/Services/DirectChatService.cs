@@ -118,8 +118,10 @@ public sealed class DirectChatService(SettingsManager settingsManager, DataSourc
             ChatId = Guid.NewGuid(),
             Name = assistantPlugin.AssistantTitle,
             DataSourceOptions = dataSourceOptions,
-            Blocks = chatTemplate == ChatTemplate.NO_CHAT_TEMPLATE ? [] : chatTemplate.ExampleConversation.Select(block => block.DeepClone()).ToList(),
         };
+
+        // Messages the template took from a chat demand what that chat demanded, see ChatTemplate.CollectRestrictions:
+        chatTemplate.AddExampleConversationTo(chatThread);
 
         //
         // Whoever decided these options — the chat template or the launcher — decided them for this

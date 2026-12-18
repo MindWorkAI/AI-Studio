@@ -10,6 +10,26 @@ public static class ChatRestrictionsExtensions
     extension(ChatRestrictions restrictions)
     {
         /// <summary>
+        /// Whether the content holds data read from a source of the user or of the organization, such
+        /// as a mail, a data source, the wiki, or an internal web page.
+        /// </summary>
+        /// <remarks>
+        /// Such data demands a provider confidence, a data security, or a limit on where data may still
+        /// go. The web addresses a model wrote do not count: they say nothing about where the content
+        /// came from. Asked part by part rather than by comparing with NONE, since a record compares its
+        /// set of addresses by reference.
+        /// </remarks>
+        public bool HoldsInternalContent =>
+            restrictions.ProviderConfidence is not ConfidenceLevel.NONE ||
+            restrictions.DataSecurity is not DataSourceSecurity.NOT_SPECIFIED ||
+            restrictions.OutboundData.Restriction is not OutboundDataRestriction.UNRESTRICTED;
+
+        /// <summary>
+        /// Whether the content demands anything at all, the web addresses a model wrote included.
+        /// </summary>
+        public bool DemandsAnything => restrictions.HoldsInternalContent || restrictions.WebAddressesWrittenByModels.Count > 0;
+
+        /// <summary>
         /// Checks if the specified provider may see content with these restrictions.
         /// </summary>
         /// <remarks>
@@ -75,6 +95,16 @@ public static class ChatRestrictionsExtensions
                 false => restrictions.DataSecurity is not DataSourceSecurity.SELF_HOSTED,
             };
         }
+
+        /// <summary>
+        /// What the given messages demand together, because of the chats they were taken from, see ContentBlock.OriginRestrictions.
+        /// </summary>
+        /// <param name="blocks">The messages, e.g., the example conversation of a chat template.</param>
+        /// <returns>The stricter one of each part of what the messages carry, or NONE.</returns>
+        public static ChatRestrictions CollectFrom(IEnumerable<ContentBlock> blocks) => blocks
+            .Select(block => block.OriginRestrictions)
+            .OfType<ChatRestrictions>()
+            .Aggregate(ChatRestrictions.NONE, (collected, carried) => collected.StricterOf(carried));
     }
 
     private static LLMProviders GetLLMProvider<T>(T provider) => provider switch

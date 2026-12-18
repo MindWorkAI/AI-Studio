@@ -298,7 +298,8 @@ public partial class ChatTemplateDialog : MSGComponentBase
         if(this.IsEditing)
             this.dataEditingPreviousName = this.DataName.ToLowerInvariant();
 
-        // An edited template brings its conversation and attachments along, and so does an imported one:
+        // An edited template brings its conversation and attachments along, and so does an imported one.
+        // The messages keep what they carry, see ChatTemplate.CollectRestrictions:
         this.dataExampleConversation = this.ExampleConversation.Select(n => n.DeepClone()).ToList();
         this.fileAttachments = [..this.FileAttachments];
         this.attachmentsToRelink = this.AttachmentsToRelink.Select(path => (path, string.Empty)).ToList();
@@ -306,7 +307,10 @@ public partial class ChatTemplateDialog : MSGComponentBase
         if (this.CreateFromExistingChatThread && this.ExistingChatThread is not null)
         {
             this.DataSystemPrompt = this.ExistingChatThread.SystemPrompt;
-            this.dataExampleConversation = this.ExistingChatThread.Blocks.Select(n => n.CloneApartFromChat(true)).ToList();
+
+            // Each message brings along what the chat read, and so what the chat demands:
+            var restrictionsOfChat = this.ExistingChatThread.CaptureRestrictions();
+            this.dataExampleConversation = this.ExistingChatThread.Blocks.Select(n => n.CloneApartFromChat(restrictionsOfChat, true)).ToList();
             this.DataName = this.ExistingChatThread.Name;
         }
 

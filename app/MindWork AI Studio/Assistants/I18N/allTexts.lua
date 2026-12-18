@@ -7051,6 +7051,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T2377171085"] = "Italic"
 -- The media transcription was canceled.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T241403726"] = "The media transcription was canceled."
 
+-- '{0}' already holds a message which was not sent. Replace it?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T2441793472"] = "'{0}' already holds a message which was not sent. Replace it?"
+
 -- This chat template opens its chats in another workspace. It can be picked again once the file is transcribed.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T2496176593"] = "This chat template opens its chats in another workspace. It can be picked again once the file is transcribed."
 
@@ -7086,6 +7089,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3045856778"] = "Move Chat
 
 -- {0} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3244065777"] = "{0} tokens"
+
+-- Replace Unsent Message
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3296704059"] = "Replace Unsent Message"
 
 -- Rename
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3355849203"] = "Rename"
@@ -8977,6 +8983,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANECHATTEMPLATES::T190
 -- Note: This advanced feature is designed for users familiar with prompt engineering concepts. Furthermore, you have to make sure yourself that your chosen provider supports the use of assistant prompts.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANECHATTEMPLATES::T1909110760::INFORMAL"] = "Note: This advanced feature is designed for users familiar with prompt engineering concepts. Furthermore, you have to make sure yourself that your chosen provider supports the use of assistant prompts."
 
+-- This chat template holds messages of a chat with internal content, such as mails or data sources, which the export may pass on. Chats started with the exported template do not restrict providers or tools. Do you want to export the template anyway?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANECHATTEMPLATES::T1944923468"] = "This chat template holds messages of a chat with internal content, such as mails or data sources, which the export may pass on. Chats started with the exported template do not restrict providers or tools. Do you want to export the template anyway?"
+
+-- This chat template holds messages of a chat with internal content, such as mails or data sources, which the export may pass on. Chats started with the exported template do not restrict providers or tools. Do you want to export the template anyway?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANECHATTEMPLATES::T1944923468::INFORMAL"] = "This chat template holds messages of a chat with internal content, such as mails or data sources, which the export may pass on. Chats started with the exported template do not restrict providers or tools. Do you want to export the template anyway?"
+
 -- Use shared attachment paths
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANECHATTEMPLATES::T2054531878"] = "Use shared attachment paths"
 
@@ -10614,6 +10626,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T485456566"] = "This chat has
 
 -- Delete Workspace
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T701874671"] = "Delete Workspace"
+
+-- Save as template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T938548946"] = "Save as template"
 
 -- Search this chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACESEARCHFIELD::T1129852775"] = "Search this chat"

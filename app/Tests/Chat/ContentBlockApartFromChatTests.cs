@@ -19,7 +19,7 @@ public sealed class ContentBlockApartFromChatTests
     {
         var chat = new ChatThread { ChatId = Guid.NewGuid(), Blocks = [Question(Guid.NewGuid()), Answer(Guid.NewGuid())] };
 
-        var template = new ChatThread { ChatId = Guid.NewGuid(), Blocks = chat.Blocks.Select(block => block.CloneApartFromChat()).ToList() };
+        var template = new ChatThread { ChatId = Guid.NewGuid(), Blocks = chat.Blocks.Select(block => block.CloneApartFromChat(chat.CaptureRestrictions())).ToList() };
 
         using (Assert.EnterMultipleScope())
         {
@@ -35,7 +35,7 @@ public sealed class ContentBlockApartFromChatTests
     {
         var visible = new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "Hello" } };
 
-        Assert.That(visible.CloneApartFromChat(true).HideFromUser, Is.True, "A template made from a chat hides its blocks, as before.");
+        Assert.That(visible.CloneApartFromChat(ChatRestrictions.NONE, true).HideFromUser, Is.True, "A template made from a chat hides its blocks, as before.");
     }
 
     private static ContentBlock Question(Guid attachmentId) => new()

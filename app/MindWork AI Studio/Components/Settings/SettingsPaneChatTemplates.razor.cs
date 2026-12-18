@@ -1,3 +1,4 @@
+using AIStudio.Chat;
 using AIStudio.Dialogs;
 using AIStudio.Settings;
 using AIStudio.Tools.PluginSystem;
@@ -70,6 +71,12 @@ public partial class SettingsPaneChatTemplates : SettingsPanelBase
         if (chatTemplate == ChatTemplate.NO_CHAT_TEMPLATE || chatTemplate.IsEnterpriseConfiguration)
             return;
 
+        if (!await this.CheckExportIsPossible(chatTemplate))
+            return;
+
+        if (!await this.ConfirmExportOfInternalContent(chatTemplate))
+            return;
+
         if (!await this.ConfirmExportOfLocalDataSources(chatTemplate))
             return;
 
@@ -86,10 +93,16 @@ public partial class SettingsPaneChatTemplates : SettingsPanelBase
 
         if (chatTemplate.FileAttachments.Count == 0)
         {
-            // That way asks about the local data sources itself, so we must not ask twice:
+            // That way checks the template and asks its questions itself, so we must not ask twice:
             await this.ExportChatTemplateWithSharedAttachmentPaths(chatTemplate);
             return;
         }
+
+        if (!await this.CheckExportIsPossible(chatTemplate))
+            return;
+
+        if (!await this.ConfirmExportOfInternalContent(chatTemplate))
+            return;
 
         if (!await this.ConfirmExportOfLocalDataSources(chatTemplate))
             return;
@@ -107,6 +120,54 @@ public partial class SettingsPaneChatTemplates : SettingsPanelBase
         {
             this.isPluginDirectoryDialogOpen = false;
         }
+    }
+
+    /// <summary>
+    /// Says why a template cannot be exported, before the export asks anything else.
+    /// </summary>
+    /// <remarks>
+    /// The questions which follow would be in vain for a template which cannot be exported anyway,
+    /// such as one with a message which is no text, see ChatTemplate.CanBeExported.
+    /// </remarks>
+    /// <param name="chatTemplate">The chat template about to be exported.</param>
+    /// <returns>True when the export may go on.</returns>
+    private async Task<bool> CheckExportIsPossible(ChatTemplate chatTemplate)
+    {
+        if (chatTemplate.CanBeExported(out var issue))
+            return true;
+
+        await this.DialogService.ShowMessageBoxAsync(
+            T("Export Chat Template"),
+            issue,
+            T("Close"));
+        return false;
+    }
+
+    /// <summary>
+    /// Asks whether to export a template although it holds messages of a chat with internal content.
+    /// </summary>
+    /// <remarks>
+    /// The export passes the messages on as they are, while what their chat demanded stays behind: a
+    /// chat started with the exported template restricts nothing, see ChatTemplate.CollectRestrictions.
+    /// Only the user knows whether the messages hold anything sensitive and who gets the export, so
+    /// the choice is theirs.
+    /// </remarks>
+    /// <param name="chatTemplate">The chat template about to be exported.</param>
+    /// <returns>True when the export may go on.</returns>
+    private async Task<bool> ConfirmExportOfInternalContent(ChatTemplate chatTemplate)
+    {
+        if (!chatTemplate.CollectRestrictions().HoldsInternalContent)
+            return true;
+
+        var dialogParameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.Message, TA("This chat template holds messages of a chat with internal content, such as mails or data sources, which the export may pass on. Chats started with the exported template do not restrict providers or tools. Do you want to export the template anyway?") },
+            { x => x.IsDestructive, false },
+        };
+
+        var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Export Chat Template"), dialogParameters, DialogOptions.FULLSCREEN);
+        var dialogResult = await dialogReference.Result;
+        return dialogResult is { Canceled: false };
     }
 
     /// <summary>

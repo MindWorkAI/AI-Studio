@@ -215,6 +215,67 @@ public sealed record ChatThread
     }
 
     /// <summary>
+    /// Puts the example conversation of another chat template into this new chat, in place of the one it holds.
+    /// </summary>
+    /// <remarks>
+    /// One of the two ways restrictions loosen, next to ForgetTextsSentIn. Before its first message,
+    /// only two things restrict a new chat: the example conversation of its template, which stays out
+    /// of the composer, and the texts sent into its draft, see ChatDraft.Restrictions. Tools and data
+    /// sources run only once a message is sent. So the chat demands exactly what the next template and
+    /// the draft demand from now on, and nothing of the template before. A draft without any text of
+    /// the user holds nothing of the texts sent in either; otherwise, nobody can tell what of them is
+    /// left, and they keep what they demand. A chat which was sent keeps its messages and what it
+    /// demands: another template starts a new chat instead, see ChatComponent.ChatTemplateWasChanged.
+    /// </remarks>
+    /// <param name="nextTemplate">The template the user picked, or ChatTemplate.NO_CHAT_TEMPLATE.</param>
+    /// <param name="hasTextOfUser">Whether the draft holds text of the user, see ChatComposerState.HasTextOfUser.</param>
+    internal void SwapExampleConversation(ChatTemplate nextTemplate, bool hasTextOfUser)
+    {
+        if (!this.IsNewChat)
+            return;
+
+        if (!hasTextOfUser)
+            this.Draft.ForgetRestrictions();
+
+        this.Blocks.Clear();
+        this.LiftRestrictions();
+        this.RequireRestrictions(this.Draft.Restrictions);
+        nextTemplate.AddExampleConversationTo(this);
+    }
+
+    /// <summary>
+    /// Lets go of what the texts sent into the draft of this new chat demanded, once the draft holds no text of the user anymore.
+    /// </summary>
+    /// <remarks>
+    /// One of the two ways restrictions loosen, next to SwapExampleConversation, by the same reasoning:
+    /// before its first message, a new chat demands only what its example conversation and its draft
+    /// demand. A draft emptied of every text of the user holds nothing of the texts sent in, so the chat
+    /// demands what its example conversation demands from then on, see ContentBlock.OriginRestrictions.
+    /// A text which comes back afterward, e.g., by undoing in the field, comes back without them, just
+    /// like a text copied from the chat it was written in. A chat which was sent keeps what it demands.
+    /// </remarks>
+    internal void ForgetTextsSentIn()
+    {
+        if (!this.IsNewChat || !this.Draft.Restrictions.DemandsAnything)
+            return;
+
+        this.Draft.ForgetRestrictions();
+        this.LiftRestrictions();
+        this.RequireRestrictions(ChatRestrictions.CollectFrom(this.Blocks));
+    }
+
+    /// <summary>
+    /// Sets all that this chat demands back to nothing, for the two ways which loosen it.
+    /// </summary>
+    private void LiftRestrictions()
+    {
+        this.RequiredProviderConfidence = ConfidenceLevel.NONE;
+        this.DataSecurity = DataSourceSecurity.NOT_SPECIFIED;
+        this.RequiredOutboundDataRestriction = OutboundDataRequirement.NONE;
+        this.WebAddressesWrittenByModels = [];
+    }
+
+    /// <summary>
     /// The web addresses a model wrote which reached this chat inside a message of the user, as request
     /// keys, see WebAddresses.CreateRequestKey.
     /// </summary>

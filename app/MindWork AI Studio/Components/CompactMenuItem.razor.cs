@@ -13,12 +13,25 @@ namespace AIStudio.Components;
 /// the app. This entry therefore closes its menu first, see CompactMenu.CloseAsync, and only then calls
 /// OnClick. A confirmation which an entry asks for then no longer opens behind the menu, either. The
 /// entries of a menu nested in a compact menu, such as the formats of an export, are of this kind as
-/// well: closing the compact menu closes the nested one with it.
+/// well, but the compact menu does not reach them: MudBlazor shows the content of every menu apart from
+/// where the menu sits, see MudPopoverProvider, and only the menu itself hands itself down to its
+/// entries. Such an entry closes all menus through its own one instead, up to the compact menu.
 /// </remarks>
 public partial class CompactMenuItem : ComponentBase
 {
     [CascadingParameter]
     private CompactMenu? Menu { get; set; }
+
+    /// <summary>
+    /// The MudBlazor menu this entry sits in, also when it is nested in a compact menu.
+    /// </summary>
+    [CascadingParameter]
+    private MudMenu? ParentMenu { get; set; }
+
+    /// <summary>
+    /// Whether this entry closes its menu itself, before it acts, so that MudBlazor must not close it afterward.
+    /// </summary>
+    private bool ClosesMenu => this.Menu is not null || this.ParentMenu is not null;
 
     [Parameter]
     public string? Icon { get; set; }
@@ -51,6 +64,8 @@ public partial class CompactMenuItem : ComponentBase
     {
         if (this.Menu is not null)
             await this.Menu.CloseAsync();
+        else if (this.ParentMenu is not null)
+            await this.ParentMenu.CloseAllMenusAsync();
 
         await this.OnClick.InvokeAsync();
     }

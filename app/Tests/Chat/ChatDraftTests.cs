@@ -1,6 +1,8 @@
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 
 namespace AIStudio.Tests.Chat;
@@ -22,6 +24,7 @@ public sealed class ChatDraftTests
     private static readonly FileAttachmentImage CHART = new("chart.png", "/documents/chart.png", 4096);
     private static readonly ManagedTranscriptAttachment TRANSCRIPT = new("meeting-transcript-0001.md", "/data/tempChats/meeting-transcript-0001.md", 512, "meeting.mp4", false);
     private static readonly ManagedTranscriptAttachment STAGED_TRANSCRIPT = new("4f1c.md", "/data/media-staging/4f1c.md", 256, "kickoff.mp4", true);
+    private static readonly ChatRestrictions FROM_MAILBOX = new(ConfidenceLevel.HIGH, DataSourceSecurity.SELF_HOSTED, new(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES, OutboundDataOrigin.MAILBOX, "5c9e2a7b-3f1d-4e8a-b6c4-2d7f9a1e3b5c"), []);
 
     [Test]
     public void MirroringTheComposerKeepsATranscriptItDoesNotShowYet()
@@ -170,6 +173,33 @@ public sealed class ChatDraftTests
     }
 
     [Test]
+    public void WhatATextSentInDemandsIsStoredWithTheChat()
+    {
+        var thread = new ChatThread { ChatId = Guid.NewGuid(), Name = "Meeting notes" };
+        thread.Draft.RequireRestrictions(FROM_MAILBOX);
+
+        var loaded = JsonSerializer.Deserialize<ChatThread>(JsonSerializer.Serialize(thread, WorkspaceBehaviour.JSON_OPTIONS), WorkspaceBehaviour.JSON_OPTIONS)!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(loaded.Draft.Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
+            Assert.That(loaded.Draft.Restrictions.OutboundData, Is.EqualTo(FROM_MAILBOX.OutboundData), "Coming back to the chat and picking another template must not lose it.");
+        }
+    }
+
+    [Test]
+    public void SendingHandsWhatTheTextsSentInDemandToTheChat()
+    {
+        var draft = new ChatDraft();
+        draft.SetText("The result of an assistant.");
+        draft.RequireRestrictions(FROM_MAILBOX);
+
+        draft.Clear();
+
+        Assert.That(draft.Restrictions.DemandsAnything, Is.False, "The next message of the chat starts without them; the chat keeps them.");
+    }
+
+    [Test]
     public void TheDraftKeepsTheKindOfEveryAttachmentWhenStored()
     {
         var thread = new ChatThread { ChatId = Guid.NewGuid(), Name = "Meeting notes" };
@@ -250,54 +280,5 @@ public sealed class ChatDraftTests
         withOtherProfile.Draft.SetText("Summarize the meeting");
 
         Assert.That(thread.Draft.Text, Is.EqualTo("Summarize the meeting"), "Both are the same chat, and the transcription service may still hold the former one.");
-    }
-
-    [Test]
-    public void JoiningPutsTheOtherMessageBelow()
-    {
-        var draft = new ChatDraft();
-        draft.SetText("Take minutes of the meeting below.");
-        draft.AddAttachments([AGENDA]);
-        var other = new ChatDraft();
-        other.SetText("Summarize the call");
-        other.AddAttachments([AGENDA, STAGED_TRANSCRIPT]);
-
-        draft.Join(other);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(draft.Text, Is.EqualTo("Take minutes of the meeting below.\n\nSummarize the call"), "Nothing of either message gets lost.");
-            Assert.That(draft.FileAttachments.Select(attachment => attachment.FilePath), Is.EqualTo(new[] { AGENDA.FilePath, STAGED_TRANSCRIPT.FilePath }), "A file attached to both is attached once, and the transcript goes along.");
-            Assert.That(draft.MediaTranscripts, Has.Count.EqualTo(1), "The transcript is still a transcript, whose file the chat manages.");
-        }
-    }
-
-    [Test]
-    public void JoiningIntoAnEmptyMessageTakesTheOtherAsItIs()
-    {
-        var draft = new ChatDraft();
-        var other = new ChatDraft();
-        other.SetText("Summarize the call");
-
-        draft.Join(other);
-
-        Assert.That(draft.Text, Is.EqualTo("Summarize the call"));
-    }
-
-    [Test]
-    public void JoiningLeavesTheStoredTextsOfTheOtherChatBehind()
-    {
-        var other = new ChatDraft();
-        other.AddAttachments([MINUTES with { ProvenanceId = Guid.NewGuid() }]);
-        var draft = new ChatDraft();
-
-        draft.Join(other);
-        var joined = draft.FileAttachments.Single();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(joined.FilePath, Is.EqualTo(MINUTES.FilePath));
-            Assert.That(joined.ProvenanceId, Is.Null, "The stored text belongs to the other chat, which goes. This chat reads the file anew when it sends it.");
-        }
     }
 }
