@@ -84,6 +84,33 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     }
 
     /// <summary>
+    /// Checks that every tool of the app says in sentences what a call is about to do.
+    /// </summary>
+    /// <remarks>
+    /// The default of IToolImplementation.DescribeCallAsync describes nothing, and the confirmation then lists the
+    /// arguments as the model wrote them, which suits a tool from a plugin but nobody who has to decide about a call
+    /// of the app. The test looks at the assembly instead of the list above, so a new tool cannot slip past it.
+    /// </remarks>
+    [Test]
+    public void EveryToolOfTheAppDescribesItsCalls()
+    {
+        var interfaceMethod = typeof(IToolImplementation).GetMethod(nameof(IToolImplementation.DescribeCallAsync))!;
+        var tools = typeof(IToolImplementation).Assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IToolImplementation).IsAssignableFrom(type)).ToList();
+        var toolsWithoutDescription = tools.Where(type =>
+        {
+            var map = type.GetInterfaceMap(typeof(IToolImplementation));
+            var index = Array.IndexOf(map.InterfaceMethods, interfaceMethod);
+            return map.TargetMethods[index].DeclaringType != type;
+        }).Select(type => type.Name).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tools, Has.Count.GreaterThanOrEqualTo(9), "The app has at least the nine tools of the snapshot.");
+            Assert.That(toolsWithoutDescription, Is.Empty, "Every tool of the app implements DescribeCallAsync itself.");
+        }
+    }
+
+    /// <summary>
     /// Builds a registry from all tools and collections of the app, as Program.cs registers them, and renders what it knows.
     /// </summary>
     private async Task<string> RenderAsync()
