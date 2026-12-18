@@ -234,6 +234,78 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
         return ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(request, context.TimeZone));
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The user may choose another folder for the search, see ChangeFolder. The folder selection opens where the
+    /// search would begin.
+    /// </remarks>
+    public ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var settings = ReadSettings(context.SettingsValues);
+        var homeFolder = HomeFolder;
+        var chatThread = context.ChatThread;
+        var roots = ResolveRoots(settings, chatThread.SearchFolders, homeFolder);
+        var request = ReadRequest(arguments, roots.Roots, settings.Exclusions, context.TimeZone);
+        var argumentsJson = arguments.GetRawText();
+        return ValueTask.FromResult<ToolCallAdjustment?>(new ToolCallAdjustment
+        {
+            Kind = ToolCallAdjustmentKind.FOLDER,
+            Folders = [..request.Starts.Select(start => start.FolderPath)],
+            ApplyAsync = folder => Task.FromResult(ChangeFolder(argumentsJson, folder, settings, chatThread, homeFolder)),
+        });
+    }
+
+    /// <summary>
+    /// Lets a search look in the folder the user chose on its confirmation, instead of where the model wanted it to.
+    /// </summary>
+    /// <remarks>
+    /// The folder is checked as in the tool selection, see ChatSearchFolders, and joins the folders of the chat
+    /// unless the search covers it already as a folder of its own, such as the home folder. So it shows in the tool
+    /// selection, where the user can remove it again, and the search finds it when it runs. The new arguments name
+    /// the folder by its label, as the model knows the folders; they drop the subfolder, which belonged to the
+    /// folder the model chose, and the page, since the results of another folder start on page one.
+    /// </remarks>
+    /// <param name="argumentsJson">The arguments of the search as they stand, which the tool could read.</param>
+    /// <param name="folder">The full path of the folder the user chose.</param>
+    /// <param name="settings">The settings of the tool.</param>
+    /// <param name="chatThread">The chat the search belongs to. Its folders change when the folder joins them.</param>
+    /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
+    /// <returns>The arguments of the search in the chosen folder, or why the folder cannot be searched.</returns>
+    internal static ToolCallAdjustmentResult ChangeFolder(string argumentsJson, string folder, FindFilesSettings settings, ChatThread chatThread, string? homeFolder)
+    {
+        if (FileSearchRoots.NormalizeFolderPath(folder) is not { } fullPath)
+            return ToolCallAdjustmentResult.Refused(ChatSearchFolderNotices.MissingFolder(folder));
+
+        var roots = ResolveRoots(settings, chatThread.SearchFolders, homeFolder);
+        var root = FindRoot(roots, fullPath);
+        if (root is null)
+        {
+            var additions = ChatSearchFolders.Add(chatThread.SearchFolders, [fullPath], homeFolder, settings.Exclusions);
+            roots = ResolveRoots(settings, additions.Folders, homeFolder);
+            root = FindRoot(roots, fullPath);
+
+            // Refused right away, or chosen before and out of reach right now:
+            if (root is null)
+                return ToolCallAdjustmentResult.Refused(additions.Excluded.Count > 0 || roots.ExcludedFolders.Contains(fullPath, PathTools.COMPARER)
+                    ? ChatSearchFolderNotices.ExcludedFolder(fullPath)
+                    : ChatSearchFolderNotices.MissingFolder(folder));
+
+            //
+            // Added to the list itself rather than replacing it: a copy of the thread, such as the one the chat
+            // shows while its answer is written elsewhere, shares the list, and the search reads it when it runs:
+            //
+            chatThread.SearchFolders.AddRange(additions.Added);
+        }
+
+        var arguments = JsonNode.Parse(argumentsJson)?.AsObject() ?? [];
+        arguments[FOLDER_ARGUMENT] = root.Label;
+        arguments.Remove(SUBFOLDER_ARGUMENT);
+        arguments.Remove(PAGE_ARGUMENT);
+        return ToolCallAdjustmentResult.Adjusted(arguments.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS));
+
+        static FileSearchRoot? FindRoot(FileSearchRootSet rootSet, string path) => rootSet.Roots.FirstOrDefault(candidate => string.Equals(candidate.FolderPath, path, PathTools.COMPARISON));
+    }
+
     /// <summary>
     /// Says what a search is about to do, for the user who confirms it.
     /// </summary>

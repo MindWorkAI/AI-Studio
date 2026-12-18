@@ -262,10 +262,16 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                         continue;
                     }
 
+                    //
+                    // The user may have changed the call before allowing it, e.g., chosen another folder
+                    // to search. It runs as changed, and the model reads so before the result, since it
+                    // would take the result for the answer to the arguments it sent:
+                    //
+                    var changedArgumentsJson = approval.ChangedArgumentsJson;
                     var outcome = await context.ToolExecutor.ExecuteAsync(
                         call.CallId,
                         call.ToolName,
-                        call.ArgumentsJson,
+                        changedArgumentsJson ?? call.ArgumentsJson,
                         context.RunnableTools,
                         context.Provider,
                         context.ChatThread,
@@ -276,7 +282,8 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // The answer keeps saying that the user allowed what the tool sent:
                     outcome.Trace.Approval = approval.Decision;
 
-                    toolResultCharacterCount += outcome.ResultBudgetCharacters;
+                    var resultForModel = changedArgumentsJson is null ? outcome.Content : ToolApprovalRules.WithArgumentsChangedByUser(changedArgumentsJson, outcome.Content);
+                    toolResultCharacterCount += outcome.ResultBudgetCharacters + resultForModel.Length - outcome.Content.Length;
                     context.KeepAttachmentsFromTools(outcome.Attachments);
                     context.ChatThread.RequireProviderConfidence(outcome.RequiredProviderConfidence);
                     context.ChatThread.RequireDataSecurity(outcome.RequiredDataSecurity);
@@ -290,7 +297,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
                     // A blocked call counts as a failure towards the model as much as an errored
                     // one does: in both cases it did not get the data it asked for.
-                    adapter.RecordToolResult(call.CallId, outcome.Content, outcome.Trace.Status is not ToolInvocationTraceStatus.SUCCESS);
+                    adapter.RecordToolResult(call.CallId, resultForModel, outcome.Trace.Status is not ToolInvocationTraceStatus.SUCCESS);
                     await context.PublishPendingToolConversationAsync(adapter);
                 }
             }

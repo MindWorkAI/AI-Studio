@@ -30,14 +30,26 @@ internal static class ChatSearchFolderNotices
 
         if (additions.Excluded.Count > 0)
             await messageBus.SendWarning(new(AppIcons.WARNING, additions.Excluded.Count == 1
-                ? string.Format(TB("The exclusion list in the settings of Find Files leaves out the folder '{0}', so the AI cannot search it."), FileSearchRoots.NameOf(additions.Excluded[0]))
+                ? ExcludedFolder(additions.Excluded[0])
                 : string.Format(TB("The exclusion list in the settings of Find Files leaves out these folders, so the AI cannot search them: {0}"), NamesOf(additions.Excluded))));
 
         if (additions.Missing.Count > 0)
             await messageBus.SendWarning(new(AppIcons.WARNING, additions.Missing.Count == 1
-                ? string.Format(TB("The folder '{0}' could not be found."), additions.Missing[0])
+                ? MissingFolder(additions.Missing[0])
                 : string.Format(TB("These folders could not be found: {0}"), string.Join(", ", additions.Missing))));
     }
+
+    /// <summary>
+    /// Says that the exclusion list leaves out a folder.
+    /// </summary>
+    /// <param name="fullPath">The full path of the folder.</param>
+    public static string ExcludedFolder(string fullPath) => string.Format(TB("The exclusion list in the settings of Find Files leaves out the folder '{0}', so the AI cannot search it."), FileSearchRoots.NameOf(fullPath));
+
+    /// <summary>
+    /// Says that a folder could not be found.
+    /// </summary>
+    /// <param name="folder">The folder, as the user chose it.</param>
+    public static string MissingFolder(string folder) => string.Format(TB("The folder '{0}' could not be found."), folder);
 
     private static string NamesOf(IReadOnlyList<string> folders) => string.Join(", ", folders.Select(folder => $"'{FileSearchRoots.NameOf(folder)}'"));
 }

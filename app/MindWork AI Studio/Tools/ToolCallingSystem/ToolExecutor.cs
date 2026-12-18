@@ -144,15 +144,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
         {
             try
             {
-                var settingsManager = Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>();
-                var context = new ToolCallDescriptionContext
-                {
-                    ChatThread = chatThread,
-                    Provider = provider,
-                    ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
-                    SettingsValues = await toolSettingsService.GetSettingsAsync(definition),
-                };
-
+                var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider);
                 return await implementation.DescribeCallAsync(document.RootElement, context, token) ?? DescribeArguments(details);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -170,6 +162,58 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
                 return DescribeArguments(details);
             }
         }
+    }
+
+    /// <summary>
+    /// Finds out what the user may change about a call before confirming it, see IToolImplementation.GetCallAdjustmentAsync.
+    /// </summary>
+    /// <remarks>
+    /// Reads the arguments and the settings as DescribeCallAsync does. A call whose arguments the tool cannot read
+    /// offers no change, since it would be refused whatever the user chose. Throws only when the request is stopped.
+    /// </remarks>
+    /// <param name="definition">The definition of the tool.</param>
+    /// <param name="implementation">The implementation of the tool.</param>
+    /// <param name="argumentsJson">The arguments of the call.</param>
+    /// <param name="chatThread">The chat the call was made in.</param>
+    /// <param name="provider">The provider the call came from.</param>
+    /// <param name="token">The cancellation token of the request.</param>
+    /// <returns>What the user may change, or null when nothing.</returns>
+    public async Task<ToolCallAdjustment?> GetCallAdjustmentAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ChatThread chatThread, IProvider provider, CancellationToken token)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson, EXECUTION_ARGUMENT_OPTIONS);
+            var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider);
+            return await implementation.GetCallAdjustmentAsync(document.RootElement, context, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is JsonException or ArgumentException)
+        {
+            return null;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Could not find out what the user may change about a tool call, so its confirmation offers no change. ToolName={ToolName}", definition.Function.Name);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// What a tool needs to describe a call, or to say what the user may change about it.
+    /// </summary>
+    private async Task<ToolCallDescriptionContext> CreateDescriptionContextAsync(ToolDefinition definition, ChatThread chatThread, IProvider provider)
+    {
+        var settingsManager = Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>();
+        return new ToolCallDescriptionContext
+        {
+            ChatThread = chatThread,
+            Provider = provider,
+            ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
+            SettingsValues = await toolSettingsService.GetSettingsAsync(definition),
+        };
     }
 
     /// <summary>

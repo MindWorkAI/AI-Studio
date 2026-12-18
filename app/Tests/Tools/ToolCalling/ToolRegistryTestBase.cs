@@ -209,6 +209,14 @@ public abstract class ToolRegistryTestBase
         public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
             ValueTask.FromResult(this.Describe?.Invoke(arguments, context));
 
+        /// <summary>
+        /// What the user may change about a call before confirming it; when left out, nothing, as for most tools.
+        /// </summary>
+        public Func<JsonElement, ToolCallDescriptionContext, ToolCallAdjustment?>? Adjust { get; init; }
+
+        public ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+            ValueTask.FromResult(this.Adjust?.Invoke(arguments, context));
+
         public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
         {
             if (this.ExecuteSlowly is not null)
