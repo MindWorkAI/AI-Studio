@@ -25,6 +25,18 @@ public abstract partial class IndexStoreClient(string name, string path) : Datab
 
     public abstract Task UpdateVectorSizeAsync(string dataSourceId, int vectorSize, CancellationToken token);
 
+    /// <summary>
+    /// Stores how the chunks of a data source are cut, next to its embedding signature.
+    /// </summary>
+    /// <remarks>
+    /// Write it only together with the embedding signature it belongs to, so that both describe the
+    /// same stored chunks. A data source the index holds nothing about is left alone.
+    /// </remarks>
+    /// <param name="dataSourceId">The data source.</param>
+    /// <param name="chunkingSignature">The chunking signature, cf. DataSourceEmbeddingService.BuildChunkingSignature.</param>
+    /// <param name="token">The cancellation token.</param>
+    public abstract Task UpdateChunkingSignatureAsync(string dataSourceId, string chunkingSignature, CancellationToken token);
+
     public abstract Task UpdateDataSourceHashAsync(string dataSourceId, string sourceHash, CancellationToken token);
 
     public abstract Task UpsertFileAsync(string dataSourceId, EmbeddingStateFile file, CancellationToken token);

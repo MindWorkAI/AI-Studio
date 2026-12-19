@@ -104,7 +104,7 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
         return await context.DataSources
             .AsNoTracking()
             .Where(source => source.DataSourceId == dataSourceId)
-            .Select(source => new DataSourceIndexState(source.EmbeddingProviderId, source.EmbeddingSignature, source.SourceHash, source.VectorSize))
+            .Select(source => new DataSourceIndexState(source.EmbeddingProviderId, source.EmbeddingSignature, source.SourceHash, source.VectorSize, source.ChunkingSignature))
             .FirstOrDefaultAsync(token);
     }
 
@@ -122,6 +122,7 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
 
         manifest.EmbeddingProviderId = dataSource.EmbeddingProviderId;
         manifest.EmbeddingSignature = dataSource.EmbeddingSignature;
+        manifest.ChunkingSignature = dataSource.ChunkingSignature;
         manifest.SourceHash = dataSource.SourceHash;
         manifest.VectorSize = dataSource.VectorSize;
 
@@ -203,6 +204,18 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
             return;
 
         dataSource.VectorSize = vectorSize;
+        dataSource.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await context.SaveChangesAsync(token);
+    }
+
+    public override async Task UpdateChunkingSignatureAsync(string dataSourceId, string chunkingSignature, CancellationToken token)
+    {
+        await using var context = this.CreateContext();
+        var dataSource = await context.DataSources.FirstOrDefaultAsync(source => source.DataSourceId == dataSourceId, token);
+        if (dataSource is null)
+            return;
+
+        dataSource.ChunkingSignature = chunkingSignature;
         dataSource.UpdatedAtUtc = DateTimeOffset.UtcNow;
         await context.SaveChangesAsync(token);
     }

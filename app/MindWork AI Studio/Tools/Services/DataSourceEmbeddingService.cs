@@ -1347,6 +1347,17 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             manifest.VectorSize,
             token);
 
+        //
+        // Written right after the embedding signature it belongs to, so that both describe the same
+        // stored chunks. A data source indexed before v26.12.2 gains it with its first run here.
+        //
+        var chunkingSignature = BuildChunkingSignature(dataSource, embeddingProvider);
+        if (!string.Equals(manifest.ChunkingSignature, chunkingSignature, StringComparison.Ordinal))
+        {
+            await indexStore.UpdateChunkingSignatureAsync(dataSource.Id, chunkingSignature, token);
+            manifest.ChunkingSignature = chunkingSignature;
+        }
+
         return manifest;
     }
 

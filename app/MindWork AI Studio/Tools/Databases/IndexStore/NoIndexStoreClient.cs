@@ -48,6 +48,8 @@ public sealed partial class NoIndexStoreClient(string name, string? unavailableR
 
     public override Task UpdateVectorSizeAsync(string dataSourceId, int vectorSize, CancellationToken token) => Task.CompletedTask;
 
+    public override Task UpdateChunkingSignatureAsync(string dataSourceId, string chunkingSignature, CancellationToken token) => Task.CompletedTask;
+
     public override Task UpdateDataSourceHashAsync(string dataSourceId, string sourceHash, CancellationToken token) => Task.CompletedTask;
 
     public override Task UpsertFileAsync(string dataSourceId, EmbeddingStateFile file, CancellationToken token) => Task.CompletedTask;
