@@ -74,6 +74,33 @@ internal static class EmbeddingEquivalenceCheck
         storedState is not null && IsCandidate(storedState.EmbeddingSignature, storedState.ChunkingSignature, storedState.VectorSize, currentEmbeddingSignature, currentChunkingSignature);
 
     /// <summary>
+    /// Decides what a run does with the stored index of a data source.
+    /// </summary>
+    /// <remarks>
+    /// Only a check which found the same vectors keeps an index whose embedding signature changed. One
+    /// which could not ask the embedding provider settles nothing, so the index stays until a later run
+    /// knows: building it anew because a server was down for a moment would cost the same as never
+    /// checking at all.
+    /// </remarks>
+    /// <param name="storedEmbeddingSignature">The embedding signature of the stored index.</param>
+    /// <param name="currentEmbeddingSignature">The embedding signature the current settings make.</param>
+    /// <param name="verdict">The verdict of the check, or null when the index was no candidate for it, cf. IsCandidate.</param>
+    /// <returns>What the run does with the stored index.</returns>
+    public static StoredIndexDecision Decide(string storedEmbeddingSignature, string currentEmbeddingSignature, EmbeddingEquivalenceVerdict? verdict)
+    {
+        if (string.Equals(storedEmbeddingSignature, currentEmbeddingSignature, StringComparison.Ordinal))
+            return StoredIndexDecision.KEEP;
+
+        return verdict switch
+        {
+            null => StoredIndexDecision.RESET,
+            EmbeddingEquivalenceVerdict.EQUIVALENT => StoredIndexDecision.ADOPT,
+            EmbeddingEquivalenceVerdict.DIFFERENT => StoredIndexDecision.RESET,
+            _ => StoredIndexDecision.HOLD
+        };
+    }
+
+    /// <summary>
     /// Compares some stored vectors of a data source with the ones an embedding provider makes of the same texts now.
     /// </summary>
     /// <remarks>

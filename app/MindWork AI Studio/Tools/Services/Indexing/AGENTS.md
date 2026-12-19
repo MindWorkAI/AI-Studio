@@ -95,6 +95,16 @@ Rules which are easy to break:
   index it is part of, so raise it only when every stored vector is wrong. A change to how documents are read, or
   to what is stored next to a chunk, raises neither. A new value which old chunks may lack without being wrong,
   such as the end page of a chunk, reads as unknown, and a chunk gains it once its document is indexed again.
+- **A new embedding signature drops the index only after the check.** The index store keeps the chunking
+  signature (`BuildChunkingSignature`) next to the embedding signature. When only that one stayed, only where
+  the model runs changed, and `EnsureCompatibleManifestAsync` first asks the new embedding provider for the
+  vectors of some stored chunks (`EmbeddingEquivalenceCheck`, each at a cosine similarity of at least
+  `EmbeddingEquivalence.MIN_COSINE_SIMILARITY`). The same vectors keep the index and store the new signature with
+  it, other ones reset it, and a provider which cannot be asked keeps the index and ends the run
+  (`StoredIndexDecision.HOLD`), so a server which is down for a moment never costs a whole index. A new setting
+  which changes how a text is cut goes into both signatures, one which only names where the model runs into the
+  embedding signature alone. Decide about a stored index nowhere else, and send the probes only to a provider
+  which passed `AllowsEmbedding`.
 - **A search finds the generation the row of a document names, and nothing else.** A row whose chunk count is
   zero names none yet. The keyword search joins on it (`SqliteIndexStoreClientImplementation.MatchChunks`), and
   the vector search leaves out `IndexStoreClient.GetHiddenChunksAsync`, which the runtime matches against the

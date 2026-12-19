@@ -147,6 +147,30 @@ public sealed class EmbeddingEquivalenceCheckTests
         }
     }
 
+    [Test]
+    public void OnlyTheSameVectorsKeepAnIndexWithAnotherSignature()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(EmbeddingEquivalenceCheck.Decide(STORED_SIGNATURE, CURRENT_SIGNATURE, EmbeddingEquivalenceVerdict.EQUIVALENT), Is.EqualTo(StoredIndexDecision.ADOPT), "The new provider computes the stored vectors, so every document stays.");
+            Assert.That(EmbeddingEquivalenceCheck.Decide(STORED_SIGNATURE, CURRENT_SIGNATURE, EmbeddingEquivalenceVerdict.DIFFERENT), Is.EqualTo(StoredIndexDecision.RESET), "Other vectors cannot be searched with the new provider.");
+            Assert.That(EmbeddingEquivalenceCheck.Decide(STORED_SIGNATURE, CURRENT_SIGNATURE, null), Is.EqualTo(StoredIndexDecision.RESET), "An index which was no candidate for the check is built anew, as always.");
+            Assert.That(EmbeddingEquivalenceCheck.Decide(STORED_SIGNATURE, STORED_SIGNATURE, null), Is.EqualTo(StoredIndexDecision.KEEP), "Nothing changed.");
+            Assert.That(EmbeddingEquivalenceCheck.Decide(STORED_SIGNATURE, STORED_SIGNATURE, EmbeddingEquivalenceVerdict.DIFFERENT), Is.EqualTo(StoredIndexDecision.KEEP), "With the same signature, no verdict counts.");
+        }
+    }
+
+    [Test]
+    public void AProviderWhichCannotBeAskedKeepsTheIndexForALaterCheck()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(EmbeddingEquivalenceCheck.Decide(STORED_SIGNATURE, CURRENT_SIGNATURE, EmbeddingEquivalenceVerdict.UNAVAILABLE), Is.EqualTo(StoredIndexDecision.HOLD), "A server which is down for a moment must not cost the whole index.");
+            Assert.That(EmbeddingEquivalenceCheck.Decide(STORED_SIGNATURE, CURRENT_SIGNATURE, default(EmbeddingEquivalenceVerdict)), Is.EqualTo(StoredIndexDecision.HOLD), "A verdict nobody set throws nothing away.");
+            Assert.That(default(StoredIndexDecision), Is.EqualTo(StoredIndexDecision.HOLD), "A decision nobody made throws nothing away.");
+        }
+    }
+
     /// <summary>
     /// A vector made from a text, with positive values only, so that negating it gives one pointing the opposite way.
     /// </summary>

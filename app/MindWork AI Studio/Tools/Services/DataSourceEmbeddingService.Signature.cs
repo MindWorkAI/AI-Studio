@@ -95,6 +95,12 @@ public sealed partial class DataSourceEmbeddingService
     /// where it runs, how the text was cut for it, and the chunk metadata version — the things a
     /// vector actually depends on.
     ///
+    /// One exception keeps an index: when only where the model runs changed, cf. BuildChunkingSignature,
+    /// the next run first asks the new place for the vectors of some stored chunks. Should they match
+    /// the stored ones, the index stays, and the new signature is stored with it, cf.
+    /// EmbeddingEquivalenceCheck. The same model behind another server or a gateway then costs no
+    /// second embedding of every document.
+    ///
     /// Two of them are less obvious than they look. The Hugging Face inference provider belongs to
     /// where the model runs: the same model name served by another backend is another vector source.
     /// And a custom tokenizer enters through its content, not through its path, because a tokenizer
