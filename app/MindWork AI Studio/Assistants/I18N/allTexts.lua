@@ -9181,6 +9181,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1555496200::I
 -- The AI searches only the folders below.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1883949815"] = "The AI searches only the folders below."
 
+-- The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T192739141"] = "The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well."
+
+-- The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T192739141::INFORMAL"] = "The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well."
+
 -- Not available right now
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3146699123"] = "Not available right now"
 
@@ -9201,6 +9207,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3768595544"] 
 
 -- The AI searches your home folder. Add a folder to search outside of it as well, such as another drive.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3768595544::INFORMAL"] = "The AI searches your home folder. Add a folder to search outside of it as well, such as another drive."
+
+-- The AI searches the folders below and the fixed folders from the settings of Find Files: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4171837293"] = "The AI searches the folders below and the fixed folders from the settings of Find Files: {0}."
 
 -- Remove folder
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4233159539"] = "Remove folder"
@@ -10554,6 +10563,36 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNHELP::T967949655"] = "Include 
 
 -- Pattern help and examples
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNSELECTION::T1369669520"] = "Pattern help and examples"
+
+-- Select a folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T1258911254"] = "Select a folder"
+
+-- Folders
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T1412427146"] = "Folders"
+
+-- The folder '{0}' is in the list already.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T2021360096"] = "The folder '{0}' is in the list already."
+
+-- AI Studio cannot add the folder '{0}', because its path contains a semicolon or a line break, which separate the folders of this list.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3303901210"] = "AI Studio cannot add the folder '{0}', because its path contains a semicolon or a line break, which separate the folders of this list."
+
+-- The list holds no folder.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3658514211"] = "The list holds no folder."
+
+-- Add folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3732126600"] = "Add folder"
+
+-- Your home folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T409529319"] = "Your home folder"
+
+-- Your home folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T409529319::INFORMAL"] = "Your home folder"
+
+-- Remove folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T4233159539"] = "Remove folder"
+
+-- Restore default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T913168756"] = "Restore default"
 
 -- LLMs can make mistakes. Check important information.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::HALLUZINATIONREMINDER::T3528806904"] = "LLMs can make mistakes. Check important information."
@@ -18871,6 +18910,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4219288380"] 
 -- Your organization decides whether this tool requires confirmation.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4219288380::INFORMAL"] = "Your organization decides whether this tool requires confirmation."
 
+-- Default ({0})
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4271800371"] = "Default ({0})"
+
 -- Your organization suggests this choice. You can change it.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T451748803"] = "Your organization suggests this choice. You can change it."
 
@@ -21751,6 +21793,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSION
 -- This chat holds content from a mailbox which has been removed since, read while its setting 'Where a chat may send data after reading mails' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2474328188"] = "This chat holds content from a mailbox which has been removed since, read while its setting 'Where a chat may send data after reading mails' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
 
+-- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2573077055"] = "This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
+
+-- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2573077055::INFORMAL"] = "This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
+
 -- This chat holds content from an internal web page on '{0}', read while the setting 'Where a chat may send data after reading internal pages' of the tool 'Read Web Page' was '{1}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T3062480014"] = "This chat holds content from an internal web page on '{0}', read while the setting 'Where a chat may send data after reading internal pages' of the tool 'Read Web Page' was '{1}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
 
@@ -21762,12 +21810,6 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSION
 
 -- This chat holds internal content, read while a chat was restricted to '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T348053469"] = "This chat holds internal content, read while a chat was restricted to '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
-
--- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after finding files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T3721595858"] = "This chat holds the names of files found on your computer while the setting 'Where a chat may send data after finding files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
-
--- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after finding files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T3721595858::INFORMAL"] = "This chat holds the names of files found on your computer while the setting 'Where a chat may send data after finding files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
 
 -- Unknown restriction
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATARESTRICTIONEXTENSIONS::T1376332431"] = "Unknown restriction"
@@ -23043,6 +23085,24 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T58086059
 
 -- These folders could not be found: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T676640470"] = "These folders could not be found: {0}"
+
+-- AI Studio cannot use this entry, because the system names no home folder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T2609049027"] = "AI Studio cannot use this entry, because the system names no home folder."
+
+-- '{0}' names no folder by its full path, such as C:\Data or /Users/Shared, and starts with no placeholder, such as ~ or %USERPROFILE%.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T2934792117"] = "'{0}' names no folder by its full path, such as C:\\Data or /Users/Shared, and starts with no placeholder, such as ~ or %USERPROFILE%."
+
+-- This folder does not exist on this computer right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3091503686"] = "This folder does not exist on this computer right now."
+
+-- AI Studio cannot use this entry, because it is a path of another operating system.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3154237156"] = "AI Studio cannot use this entry, because it is a path of another operating system."
+
+-- AI Studio cannot use this entry, because the variable {0} is not set on this computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3856349591"] = "AI Studio cannot use this entry, because the variable {0} is not set on this computer."
+
+-- This entry names no folder by its full path.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T702174891"] = "This entry names no folder by its full path."
 
 -- The chosen encoding cannot carry your username or your password to this server: it lacks one of their characters, or the server accepts no other encoding than UTF-8. AI Studio did not try to sign in, so that your account is not locked. Choose another encoding in the server details of the mailbox, or ask your IT department which one the server expects.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILBOXCONNECTIONFAILUREEXTENSIONS::T1203063005"] = "The chosen encoding cannot carry your username or your password to this server: it lacks one of their characters, or the server accepts no other encoding than UTF-8. AI Studio did not try to sign in, so that your account is not locked. Choose another encoding in the server details of the mailbox, or ask your IT department which one the server expects."
@@ -26890,14 +26950,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Searching your company's wiki requires a High-confidence provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T882060522::INFORMAL"] = "Searching your company's wiki requires a High-confidence provider."
 
--- Where a chat may send data after finding files
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1246136640"] = "Where a chat may send data after finding files"
+-- (Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1101917792"] = "(Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs."
 
--- (Optional) Which folders the AI may search. By default, it searches your home folder together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1621159125"] = "(Optional) Which folders the AI may search. By default, it searches your home folder together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs."
+-- (Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1101917792::INFORMAL"] = "(Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs."
 
--- (Optional) Which folders the AI may search. By default, it searches your home folder together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1621159125::INFORMAL"] = "(Optional) Which folders the AI may search. By default, it searches your home folder together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs."
+-- The fixed folder '{0}' is not searched. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1393876891"] = "The fixed folder '{0}' is not searched. {1}"
+
+-- (Optional) The folders the AI may search in every chat, next to the folders you choose there. ~ stands for your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. An entry such as %USERPROFILE%\Documents names a variable of your system, which your organization often sets: AI Studio puts its value in its place. Remove ~ when your home folder holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T171235087"] = "(Optional) The folders the AI may search in every chat, next to the folders you choose there. ~ stands for your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\\Users\\<name> on Windows, or /home/<name> on Linux. An entry such as %USERPROFILE%\\Documents names a variable of your system, which your organization often sets: AI Studio puts its value in its place. Remove ~ when your home folder holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead."
+
+-- (Optional) The folders the AI may search in every chat, next to the folders you choose there. ~ stands for your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. An entry such as %USERPROFILE%\Documents names a variable of your system, which your organization often sets: AI Studio puts its value in its place. Remove ~ when your home folder holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T171235087::INFORMAL"] = "(Optional) The folders the AI may search in every chat, next to the folders you choose there. ~ stands for your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\\Users\\<name> on Windows, or /home/<name> on Linux. An entry such as %USERPROFILE%\\Documents names a variable of your system, which your organization often sets: AI Studio puts its value in its place. Remove ~ when your home folder holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead."
 
 -- The AI wants to search the folder '{0}' for files named {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1788977239"] = "The AI wants to search the folder '{0}' for files named {1}."
@@ -26929,23 +26995,29 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- (Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T259240910::INFORMAL"] = "(Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either."
 
--- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. This setting decides where a chat may still send data once the AI found files, so that their names do not end up in a web search, for example. '{0}', the default, keeps every tool available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T261850358"] = "(Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. This setting decides where a chat may still send data once the AI found files, so that their names do not end up in a web search, for example. '{0}', the default, keeps every tool available. A change applies to searches run later; a chat keeps the level it had when the AI found files."
-
--- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. This setting decides where a chat may still send data once the AI found files, so that their names do not end up in a web search, for example. '{0}', the default, keeps every tool available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T261850358::INFORMAL"] = "(Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. This setting decides where a chat may still send data once the AI found files, so that their names do not end up in a web search, for example. '{0}', the default, keeps every tool available. A change applies to searches run later; a chat keeps the level it had when the AI found files."
-
 -- The files changed last come first.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2786542429"] = "The files changed last come first."
 
 -- Excluded Files and Folders
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3101538148"] = "Excluded Files and Folders"
 
+-- The fixed folder '{0}' is not searched, because the excluded files and folders of this tool leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3242947859"] = "The fixed folder '{0}' is not searched, because the excluded files and folders of this tool leave it out."
+
 -- Only files changed before {0} count.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3265718796"] = "Only files changed before {0} count."
 
 -- Only files changed on {0} or later count.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3495392817"] = "Only files changed on {0} or later count."
+
+-- When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3623261912"] = "When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog."
+
+-- When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3623261912::INFORMAL"] = "When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog."
+
+-- Fixed Folders
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3743497892"] = "Fixed Folders"
 
 -- macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T65260401"] = "macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time."
@@ -26961,6 +27033,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T68683294::INFORMAL"] = "The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values."
+
+-- Where a chat may send data after this tool found files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T96840263"] = "Where a chat may send data after this tool found files"
+
+-- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T994935347"] = "(Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files."
+
+-- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T994935347::INFORMAL"] = "(Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files."
 
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "No mailbox can be counted in this chat right now."
@@ -27592,9 +27673,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Please configure at least one search service for the web search.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3938842968::INFORMAL"] = "Please configure at least one search service for the web search."
 
--- Optional safe search policy sent to the search service when configured.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3945713075"] = "Optional safe search policy sent to the search service when configured."
-
 -- The search looks for results in all languages.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4018727378"] = "The search looks for results in all languages."
 
@@ -27603,6 +27681,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The search looks for results in the language '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4118671597"] = "The search looks for results in the language '{0}'."
+
+-- Optional safe search policy sent to the search services. When this is not set, AI Studio sends none, and each search service applies its own.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T416060311"] = "Optional safe search policy sent to the search services. When this is not set, AI Studio sends none, and each search service applies its own."
 
 -- Which search service to ask first, and the only one asked when you chose to use just the preferred one. When this is not set, the services are asked in a fixed order.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4182311694"] = "Which search service to ask first, and the only one asked when you chose to use just the preferred one. When this is not set, the services are asked in a fixed order."
@@ -27712,6 +27793,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T6123710
 -- Only the preferred one
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T1404354313"] = "Only the preferred one"
 
+-- Fixed folders and the folders chosen in the chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T146370297"] = "Fixed folders and the folders chosen in the chat"
+
 -- Moderate
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T177463328"] = "Moderate"
 
@@ -27736,9 +27820,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 -- Only documents from public addresses
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3169922088"] = "Only documents from public addresses"
 
--- Home folder and the folders chosen in the chat
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3756324287"] = "Home folder and the folders chosen in the chat"
-
 -- Only the folders chosen in the chat
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3835385927"] = "Only the folders chosen in the chat"
 
@@ -27762,6 +27843,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T20932
 
 -- Cannot export encrypted tool secrets: No enterprise encryption secret is configured.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3174877792"] = "Cannot export encrypted tool secrets: No enterprise encryption secret is configured."
+
+-- The setting '{0}' is no valid list of folders. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3831770064"] = "The setting '{0}' is no valid list of folders. {1}"
 
 -- The setting '{0}' is no valid list of excluded files and folders. {1}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3976701040"] = "The setting '{0}' is no valid list of excluded files and folders. {1}"

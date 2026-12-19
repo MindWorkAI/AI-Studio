@@ -9183,6 +9183,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1555496200::I
 -- The AI searches only the folders below.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1883949815"] = "Die KI durchsucht nur die folgenden Ordner."
 
+-- The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T192739141"] = "Die KI durchsucht die festen Ordner aus den Einstellungen von „Dateien finden“: {0}. Fügen Sie einen Ordner hinzu, damit sie auch einen weiteren durchsucht."
+
+-- The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T192739141::INFORMAL"] = "Die KI durchsucht die festen Ordner aus den Einstellungen von „Dateien finden“: {0}. Füge einen Ordner hinzu, damit sie auch einen weiteren durchsucht."
+
 -- Not available right now
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3146699123"] = "Derzeit nicht verfügbar"
 
@@ -9203,6 +9209,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3768595544"] 
 
 -- The AI searches your home folder. Add a folder to search outside of it as well, such as another drive.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3768595544::INFORMAL"] = "Die KI durchsucht deinen Benutzerordner. Füge einen Ordner hinzu, damit sie auch außerhalb davon sucht, z. B. auf einem anderen Laufwerk."
+
+-- The AI searches the folders below and the fixed folders from the settings of Find Files: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4171837293"] = "Die KI durchsucht die folgenden Ordner und die festen Ordner aus den Einstellungen von „Dateien finden“: {0}."
 
 -- Remove folder
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4233159539"] = "Ordner entfernen"
@@ -10556,6 +10565,36 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNHELP::T967949655"] = "Alle Dok
 
 -- Pattern help and examples
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNSELECTION::T1369669520"] = "Hilfe und Beispiele zu Dateimustern"
+
+-- Select a folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T1258911254"] = "Ordner auswählen"
+
+-- Folders
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T1412427146"] = "Ordner"
+
+-- The folder '{0}' is in the list already.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T2021360096"] = "Der Ordner „{0}“ steht bereits in der Liste."
+
+-- AI Studio cannot add the folder '{0}', because its path contains a semicolon or a line break, which separate the folders of this list.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3303901210"] = "AI Studio kann den Ordner „{0}“ nicht hinzufügen, weil sein Pfad ein Semikolon oder einen Zeilenumbruch enthält, die in dieser Liste die Ordner trennen."
+
+-- The list holds no folder.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3658514211"] = "Die Liste enthält keinen Ordner."
+
+-- Add folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3732126600"] = "Ordner hinzufügen"
+
+-- Your home folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T409529319"] = "Ihr Benutzerordner"
+
+-- Your home folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T409529319::INFORMAL"] = "Dein Benutzerordner"
+
+-- Remove folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T4233159539"] = "Ordner entfernen"
+
+-- Restore default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T913168756"] = "Standard wiederherstellen"
 
 -- LLMs can make mistakes. Check important information.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::HALLUZINATIONREMINDER::T3528806904"] = "LLMs können Fehler machen. Überprüfen Sie wichtige Informationen."
@@ -18873,6 +18912,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4219288380"] 
 -- Your organization decides whether this tool requires confirmation.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4219288380::INFORMAL"] = "Deine Organisation legt fest, ob dieses Werkzeug bestätigungspflichtig ist."
 
+-- Default ({0})
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4271800371"] = "Standard ({0})"
+
 -- Your organization suggests this choice. You can change it.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T451748803"] = "Ihre Organisation schlägt diese Auswahl vor. Sie können sie ändern."
 
@@ -21753,6 +21795,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSION
 -- This chat holds content from a mailbox which has been removed since, read while its setting 'Where a chat may send data after reading mails' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2474328188"] = "Dieser Chat enthält Inhalte aus einem inzwischen entfernten Postfach, die gelesen wurden, als dessen Einstellung „Wohin ein Chat Daten senden darf, nachdem er E-Mails gelesen hat“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
 
+-- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2573077055"] = "Dieser Chat enthält die Namen von Dateien auf Ihrem Computer, die gefunden wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem das Werkzeug Dateien gefunden hat“ des Werkzeugs „Dateien finden“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
+
+-- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2573077055::INFORMAL"] = "Dieser Chat enthält die Namen von Dateien auf deinem Computer, die gefunden wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem das Werkzeug Dateien gefunden hat“ des Werkzeugs „Dateien finden“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
+
 -- This chat holds content from an internal web page on '{0}', read while the setting 'Where a chat may send data after reading internal pages' of the tool 'Read Web Page' was '{1}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T3062480014"] = "Dieser Chat enthält Inhalte einer internen Webseite auf „{0}“, die gelesen wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem er interne Seiten gelesen hat“ des Werkzeugs „Webseite lesen“ auf „{1}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
 
@@ -21764,12 +21812,6 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSION
 
 -- This chat holds internal content, read while a chat was restricted to '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T348053469"] = "Dieser Chat enthält interne Inhalte, die gelesen wurden, als ein Chat auf „{0}“ beschränkt war. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
-
--- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after finding files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T3721595858"] = "Dieser Chat enthält die Namen von Dateien auf Ihrem Computer, die gefunden wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem er Dateien gefunden hat“ des Werkzeugs „Dateien finden“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
-
--- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after finding files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T3721595858::INFORMAL"] = "Dieser Chat enthält die Namen von Dateien auf deinem Computer, die gefunden wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem er Dateien gefunden hat“ des Werkzeugs „Dateien finden“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
 
 -- Unknown restriction
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATARESTRICTIONEXTENSIONS::T1376332431"] = "Unbekannte Einschränkung"
@@ -23045,6 +23087,24 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T58086059
 
 -- These folders could not be found: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T676640470"] = "Diese Ordner wurden nicht gefunden: {0}"
+
+-- AI Studio cannot use this entry, because the system names no home folder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T2609049027"] = "AI Studio kann diesen Eintrag nicht verwenden, weil das System keinen Benutzerordner nennt."
+
+-- '{0}' names no folder by its full path, such as C:\Data or /Users/Shared, and starts with no placeholder, such as ~ or %USERPROFILE%.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T2934792117"] = "„{0}“ nennt keinen Ordner mit seinem vollständigen Pfad, z. B. C:\\Data oder /Users/Shared, und beginnt auch nicht mit einem Platzhalter wie ~ oder %USERPROFILE%."
+
+-- This folder does not exist on this computer right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3091503686"] = "Dieser Ordner existiert auf diesem Computer derzeit nicht."
+
+-- AI Studio cannot use this entry, because it is a path of another operating system.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3154237156"] = "AI Studio kann diesen Eintrag nicht verwenden, weil er ein Pfad eines anderen Betriebssystems ist."
+
+-- AI Studio cannot use this entry, because the variable {0} is not set on this computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3856349591"] = "AI Studio kann diesen Eintrag nicht verwenden, weil die Variable {0} auf diesem Computer nicht gesetzt ist."
+
+-- This entry names no folder by its full path.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T702174891"] = "Dieser Eintrag nennt keinen Ordner mit seinem vollständigen Pfad."
 
 -- The chosen encoding cannot carry your username or your password to this server: it lacks one of their characters, or the server accepts no other encoding than UTF-8. AI Studio did not try to sign in, so that your account is not locked. Choose another encoding in the server details of the mailbox, or ask your IT department which one the server expects.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILBOXCONNECTIONFAILUREEXTENSIONS::T1203063005"] = "Die ausgewählte Zeichenkodierung kann Ihren Benutzernamen oder Ihr Passwort nicht an diesen Server übertragen: Sie unterstützt mindestens eines der darin enthaltenen Zeichen nicht, oder der Server akzeptiert ausschließlich UTF-8. AI Studio hat deshalb keinen Anmeldeversuch unternommen, damit Ihr Konto nicht gesperrt wird. Wählen Sie in den Servereinstellungen des Postfachs eine andere Zeichenkodierung aus, oder fragen Sie Ihre IT-Abteilung, welche Zeichenkodierung der Server erwartet."
@@ -26892,14 +26952,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Searching your company's wiki requires a High-confidence provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T882060522::INFORMAL"] = "Für die Suche im Wiki deines Unternehmens ist ein Anbieter mit dem Vertrauensniveau „Hoch“ erforderlich."
 
--- Where a chat may send data after finding files
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1246136640"] = "Wohin ein Chat Daten senden darf, nachdem er Dateien gefunden hat"
+-- (Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1101917792"] = "(Optional) Welche Ordner die KI durchsuchen darf. Standardmäßig durchsucht sie die festen Ordner unten – sofern Sie sie nicht ändern, ist das Ihr Benutzerordner – zusammen mit den Ordnern, die Sie im Chat auswählen, z. B. einem Laufwerk außerhalb Ihres Benutzerordners. Sie können die Suche auch auf die Ordner beschränken, die Sie im Chat auswählen. In beiden Fällen bestätigen Sie jede Suche, bevor sie läuft."
 
--- (Optional) Which folders the AI may search. By default, it searches your home folder together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1621159125"] = "(Optional) Welche Ordner die KI durchsuchen darf. Standardmäßig durchsucht sie Ihren Benutzerordner zusammen mit den Ordnern, die Sie im Chat auswählen, z. B. einem Laufwerk außerhalb Ihres Benutzerordners. Sie können die Suche auch auf die Ordner beschränken, die Sie im Chat auswählen. In beiden Fällen bestätigen Sie jede Suche, bevor sie läuft."
+-- (Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1101917792::INFORMAL"] = "(Optional) Welche Ordner die KI durchsuchen darf. Standardmäßig durchsucht sie die festen Ordner unten – sofern du sie nicht änderst, ist das dein Benutzerordner – zusammen mit den Ordnern, die du im Chat auswählst, z. B. einem Laufwerk außerhalb deines Benutzerordners. Du kannst die Suche auch auf die Ordner beschränken, die du im Chat auswählst. In beiden Fällen bestätigst du jede Suche, bevor sie läuft."
 
--- (Optional) Which folders the AI may search. By default, it searches your home folder together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1621159125::INFORMAL"] = "(Optional) Welche Ordner die KI durchsuchen darf. Standardmäßig durchsucht sie deinen Benutzerordner zusammen mit den Ordnern, die du im Chat auswählst, z. B. einem Laufwerk außerhalb deines Benutzerordners. Du kannst die Suche auch auf die Ordner beschränken, die du im Chat auswählst. In beiden Fällen bestätigst du jede Suche, bevor sie läuft."
+-- The fixed folder '{0}' is not searched. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1393876891"] = "Der feste Ordner „{0}“ wird nicht durchsucht. {1}"
+
+-- (Optional) The folders the AI may search in every chat, next to the folders you choose there. ~ stands for your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. An entry such as %USERPROFILE%\Documents names a variable of your system, which your organization often sets: AI Studio puts its value in its place. Remove ~ when your home folder holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T171235087"] = "(Optional) Die Ordner, die die KI in jedem Chat durchsuchen darf, zusätzlich zu den Ordnern, die Sie dort auswählen. ~ steht für Ihren Benutzerordner, den Ordner Ihres Benutzerkontos, z. B. /Users/<Name> auf einem Mac, C:\\Users\\<Name> unter Windows oder /home/<Name> unter Linux. Ein Eintrag wie %USERPROFILE%\\Documents nennt eine Variable Ihres Systems, die oft Ihre Organisation festlegt: AI Studio ersetzt sie durch ihren Wert. Entfernen Sie ~, wenn Ihr Benutzerordner nichts enthält, was die KI durchsuchen soll, z. B. weil er mit einem Server synchronisiert wird, und fügen Sie stattdessen die Ordner hinzu, in denen Ihre Dateien liegen."
+
+-- (Optional) The folders the AI may search in every chat, next to the folders you choose there. ~ stands for your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. An entry such as %USERPROFILE%\Documents names a variable of your system, which your organization often sets: AI Studio puts its value in its place. Remove ~ when your home folder holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T171235087::INFORMAL"] = "(Optional) Die Ordner, die die KI in jedem Chat durchsuchen darf, zusätzlich zu den Ordnern, die du dort auswählst. ~ steht für deinen Benutzerordner, den Ordner deines Benutzerkontos, z. B. /Users/<Name> auf einem Mac, C:\\Users\\<Name> unter Windows oder /home/<Name> unter Linux. Ein Eintrag wie %USERPROFILE%\\Documents nennt eine Variable deines Systems, die oft deine Organisation festlegt: AI Studio ersetzt sie durch ihren Wert. Entferne ~, wenn dein Benutzerordner nichts enthält, was die KI durchsuchen soll, z. B. weil er mit einem Server synchronisiert wird, und füge stattdessen die Ordner hinzu, in denen deine Dateien liegen."
 
 -- The AI wants to search the folder '{0}' for files named {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1788977239"] = "Die KI möchte den Ordner „{0}“ nach Dateien namens {1} durchsuchen."
@@ -26931,23 +26997,29 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- (Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T259240910::INFORMAL"] = "(Optional) Dateien und Ordner, welche die KI nie findet, auch nicht in einem Ordner, den du im Chat auswählst. Zum Beispiel lässt *finanzen* jede Datei weg, deren Name „finanzen“ enthält, und *finanzen*/ jeden solchen Ordner samt allem, was darin liegt. Versteckte Dateien und Ordner werden ebenfalls nie durchsucht."
 
--- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. This setting decides where a chat may still send data once the AI found files, so that their names do not end up in a web search, for example. '{0}', the default, keeps every tool available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T261850358"] = "(Optional) Die Namen Ihrer Dateien können viel verraten, z. B. über Ihre Kunden, Ihre Projekte oder Ihre Gesundheit. Diese Einstellung legt fest, wohin ein Chat noch Daten senden darf, nachdem die KI Dateien gefunden hat, damit deren Namen z. B. nicht in einer Websuche landen. Mit „{0}“, der Voreinstellung, bleibt jedes Werkzeug verfügbar. Eine Änderung gilt für Suchen, die später laufen; ein Chat behält die Stufe, die galt, als die KI Dateien gefunden hat."
-
--- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. This setting decides where a chat may still send data once the AI found files, so that their names do not end up in a web search, for example. '{0}', the default, keeps every tool available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T261850358::INFORMAL"] = "(Optional) Die Namen deiner Dateien können viel verraten, z. B. über deine Kunden, deine Projekte oder deine Gesundheit. Diese Einstellung legt fest, wohin ein Chat noch Daten senden darf, nachdem die KI Dateien gefunden hat, damit deren Namen z. B. nicht in einer Websuche landen. Mit „{0}“, der Voreinstellung, bleibt jedes Werkzeug verfügbar. Eine Änderung gilt für Suchen, die später laufen; ein Chat behält die Stufe, die galt, als die KI Dateien gefunden hat."
-
 -- The files changed last come first.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2786542429"] = "Die zuletzt geänderten Dateien kommen zuerst."
 
 -- Excluded Files and Folders
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3101538148"] = "Ausgeschlossene Dateien und Ordner"
 
+-- The fixed folder '{0}' is not searched, because the excluded files and folders of this tool leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3242947859"] = "Der feste Ordner „{0}“ wird nicht durchsucht, weil die ausgeschlossenen Dateien und Ordner dieses Werkzeugs ihn auslassen."
+
 -- Only files changed before {0} count.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3265718796"] = "Nur Dateien, die vor dem {0} geändert wurden, zählen."
 
 -- Only files changed on {0} or later count.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3495392817"] = "Nur Dateien, die ab dem {0} geändert wurden, zählen."
+
+-- When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3623261912"] = "Wenn Sie AI Studio als Flatpak verwenden, kann es einen Ordner außerhalb Ihres Benutzerordners nur lesen, wenn Sie ihn über den Dialog zur Ordnerauswahl hinzufügen."
+
+-- When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3623261912::INFORMAL"] = "Wenn du AI Studio als Flatpak verwendest, kann es einen Ordner außerhalb deines Benutzerordners nur lesen, wenn du ihn über den Dialog zur Ordnerauswahl hinzufügst."
+
+-- Fixed Folders
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3743497892"] = "Feste Ordner"
 
 -- macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T65260401"] = "macOS fragt einmal nach dem Zugriff auf Ihre Ordner „Schreibtisch“, „Dokumente“ und „Downloads“, wenn die KI sie zum ersten Mal durchsucht."
@@ -26963,6 +27035,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T68683294::INFORMAL"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wähle einen der angebotenen Werte aus."
+
+-- Where a chat may send data after this tool found files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T96840263"] = "Wohin ein Chat Daten senden darf, nachdem das Werkzeug Dateien gefunden hat"
+
+-- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T994935347"] = "(Optional) Die Namen Ihrer Dateien können viel verraten, z. B. über Ihre Kunden, Ihre Projekte oder Ihre Gesundheit. Sobald die KI Dateien gefunden hat, könnten eine Websuche oder eine Webadresse, die die KI selbst wählt, deren Namen an Dritte weitertragen. Diese Einstellung legt fest, was der Chat danach noch verwenden darf. Mit „{0}“, dem Standard, sucht der Chat nicht im Web, liest aber weiterhin Webseiten, deren Adressen im Chat stehen. Mit „{1}“ nutzt er nur die in AI Studio konfigurierten Dienste, z. B. Ihr Confluence-Wiki. Mit „{2}“ bleibt jedes Werkzeug verfügbar. Eine Änderung gilt für Suchen, die später laufen; ein Chat behält die Stufe, die galt, als die KI Dateien gefunden hat."
+
+-- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T994935347::INFORMAL"] = "(Optional) Die Namen deiner Dateien können viel verraten, z. B. über deine Kunden, deine Projekte oder deine Gesundheit. Sobald die KI Dateien gefunden hat, könnten eine Websuche oder eine Webadresse, die die KI selbst wählt, deren Namen an Dritte weitertragen. Diese Einstellung legt fest, was der Chat danach noch verwenden darf. Mit „{0}“, dem Standard, sucht der Chat nicht im Web, liest aber weiterhin Webseiten, deren Adressen im Chat stehen. Mit „{1}“ nutzt er nur die in AI Studio konfigurierten Dienste, z. B. dein Confluence-Wiki. Mit „{2}“ bleibt jedes Werkzeug verfügbar. Eine Änderung gilt für Suchen, die später laufen; ein Chat behält die Stufe, die galt, als die KI Dateien gefunden hat."
 
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "In diesem Chat können derzeit in keinem Postfach E-Mails gezählt werden."
@@ -27594,9 +27675,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Please configure at least one search service for the web search.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3938842968::INFORMAL"] = "Bitte konfiguriere mindestens einen Suchdienst für die Websuche."
 
--- Optional safe search policy sent to the search service when configured.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3945713075"] = "Optionale SafeSearch-Richtlinie, die bei entsprechender Konfiguration an den Suchdienst gesendet wird."
-
 -- The search looks for results in all languages.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4018727378"] = "Gesucht wird nach Treffern in allen Sprachen."
 
@@ -27605,6 +27683,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The search looks for results in the language '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4118671597"] = "Gesucht wird nach Treffern in der Sprache „{0}“."
+
+-- Optional safe search policy sent to the search services. When this is not set, AI Studio sends none, and each search service applies its own.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T416060311"] = "Optionale SafeSearch-Richtlinie, die an die Suchdienste gesendet wird. Ist sie nicht festgelegt, sendet AI Studio keine, und jeder Suchdienst wendet seine eigene an."
 
 -- Which search service to ask first, and the only one asked when you chose to use just the preferred one. When this is not set, the services are asked in a fixed order.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4182311694"] = "Der Suchdienst, der zuerst abgefragt wird – und der einzige, der abgefragt wird, wenn Sie sich dafür entscheiden, nur den bevorzugten Dienst zu verwenden. Wenn dies nicht festgelegt ist, werden die Dienste in einer festen Reihenfolge abgefragt."
@@ -27714,6 +27795,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T6123710
 -- Only the preferred one
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T1404354313"] = "Nur der bevorzugte"
 
+-- Fixed folders and the folders chosen in the chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T146370297"] = "Feste Ordner und die im Chat ausgewählten Ordner"
+
 -- Moderate
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T177463328"] = "Mäßig"
 
@@ -27738,9 +27822,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 -- Only documents from public addresses
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3169922088"] = "Nur Dokumente von öffentlichen Adressen"
 
--- Home folder and the folders chosen in the chat
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3756324287"] = "Benutzerordner und die im Chat ausgewählten Ordner"
-
 -- Only the folders chosen in the chat
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3835385927"] = "Nur die im Chat ausgewählten Ordner"
 
@@ -27764,6 +27845,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T20932
 
 -- Cannot export encrypted tool secrets: No enterprise encryption secret is configured.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3174877792"] = "Verschlüsselte Geheimnisse des Werkzeugs können nicht exportiert werden: Es ist kein Geheimnis für die Verschlüsselung konfiguriert."
+
+-- The setting '{0}' is no valid list of folders. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3831770064"] = "Die Einstellung „{0}“ ist keine gültige Liste von Ordnern. {1}"
 
 -- The setting '{0}' is no valid list of excluded files and folders. {1}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3976701040"] = "Die Einstellung „{0}“ ist keine gültige Liste ausgeschlossener Dateien und Ordner. {1}"
