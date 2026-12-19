@@ -20,6 +20,10 @@ namespace AIStudio.Tools.Services;
 ///
 /// LastSyncUtc is when the data source was last worked through as a whole, for those which are
 /// synced rather than watched, such as mailboxes. It stays null for the others.
+///
+/// While the State is PAUSED, PauseReason says why, and PausedSinceUtc since when, as far as it is
+/// known. The counts of a paused data source are those of its stored index, since no run counts
+/// anything meanwhile.
 /// </remarks>
 public sealed record DataSourceEmbeddingStatus(
     string DataSourceId,
@@ -38,7 +42,9 @@ public sealed record DataSourceEmbeddingStatus(
     bool VectorStoreUnreadable = false,
     DataSourceAttention Attention = DataSourceAttention.NONE,
     int? PendingRemovalCount = null,
-    DateTimeOffset? LastSyncUtc = null)
+    DateTimeOffset? LastSyncUtc = null,
+    DataSourceUpdatesPause PauseReason = DataSourceUpdatesPause.NONE,
+    DateTimeOffset? PausedSinceUtc = null)
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(DataSourceEmbeddingStatus).Namespace, nameof(DataSourceEmbeddingStatus));
 
@@ -111,15 +117,21 @@ public sealed record DataSourceEmbeddingStatus(
         DataSourceEmbeddingState.RUNNING => TB("Running"),
         DataSourceEmbeddingState.COMPLETED => TB("Completed"),
         DataSourceEmbeddingState.FAILED => TB("Needs attention"),
+        DataSourceEmbeddingState.PAUSED => TB("Updates paused"),
         _ => TB("Idle")
     };
 
+    /// <remarks>
+    /// A paused data source comes right after those which need attention: its index may be outdated,
+    /// which the user should not forget.
+    /// </remarks>
     public int SortOrder => this.State switch
     {
         DataSourceEmbeddingState.RUNNING => 0,
         DataSourceEmbeddingState.QUEUED => 1,
         DataSourceEmbeddingState.FAILED => 2,
-        DataSourceEmbeddingState.COMPLETED => 3,
-        _ => 4,
+        DataSourceEmbeddingState.PAUSED => 3,
+        DataSourceEmbeddingState.COMPLETED => 4,
+        _ => 5,
     };
 }

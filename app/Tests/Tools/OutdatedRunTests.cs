@@ -91,6 +91,7 @@ public sealed class OutdatedRunTests
     [TestCase("case of the file patterns")]
     [TestCase("spaces in the file patterns")]
     [TestCase("order and case of the exclusions")]
+    [TestCase("updates paused")]
     public void AFolderWhichSelectsTheSameFilesKeepsTheRun(string change)
     {
         var dataSource = DataSource(ConfidenceLevel.LOW) with { FilePatterns = "*.md;*.pdf", ExcludePatterns = "bin/;obj/" };
@@ -101,6 +102,7 @@ public sealed class OutdatedRunTests
             "case of the file patterns" => dataSource with { FilePatterns = "*.MD;*.PDF" },
             "spaces in the file patterns" => dataSource with { FilePatterns = " *.md ;  *.pdf " },
             "order and case of the exclusions" => dataSource with { ExcludePatterns = "OBJ/\nbin/" },
+            "updates paused" => dataSource with { UpdatesPausedSinceUtc = new DateTimeOffset(2026, 12, 19, 9, 30, 0, TimeSpan.Zero) },
             _ => throw new ArgumentOutOfRangeException(nameof(change)),
         };
 
