@@ -47,11 +47,19 @@ internal sealed class GitBranchBinding(DataSourceLocalDirectory dataSource, IRea
 
     private readonly List<string> switchedWorkTrees = [];
 
+    private readonly List<GitWorkTreeState> seenWorkTrees = [];
+
     /// <summary>
     /// The repositories this run leaves out, since another branch is checked out than the index
     /// holds, or since Git is at work in them.
     /// </summary>
     public List<DataSourceHeldGitRepository> HeldRepositories { get; } = [];
+
+    /// <summary>
+    /// The work trees this run saw, held or not, so that the watcher of the data source can listen
+    /// for a switch of their branch, cf. GitBranchWatch.
+    /// </summary>
+    public IReadOnlyList<GitWorkTreeState> SeenWorkTrees => this.seenWorkTrees;
 
     /// <summary>
     /// Reads which branch the index holds of every repository of a data source.
@@ -78,6 +86,7 @@ internal sealed class GitBranchBinding(DataSourceLocalDirectory dataSource, IRea
         if (GitWorkTree.FindContaining(this.rootPath) is not { } state)
             return null;
 
+        this.seenWorkTrees.Add(state);
         this.seenRepositories.Add(WHOLE_SOURCE);
         return this.Decide(WHOLE_SOURCE, state);
     }
@@ -99,6 +108,7 @@ internal sealed class GitBranchBinding(DataSourceLocalDirectory dataSource, IRea
         if (GitWorkTree.TryRead(workTreePath) is not { } state)
             return true;
 
+        this.seenWorkTrees.Add(state);
         this.seenRepositories.Add(repositoryPath);
         return this.Decide(repositoryPath, state) is null;
     }

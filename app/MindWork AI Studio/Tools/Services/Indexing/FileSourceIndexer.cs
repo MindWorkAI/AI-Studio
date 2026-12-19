@@ -107,11 +107,15 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
 
         var gitBranches = await this.LoadGitBranchesAsync(context, dataSource, token);
         if (gitBranches?.CheckWholeSource() is { } heldWholeSource)
+        {
+            this.WatchGitBranches(dataSource.Id, gitBranches.SeenWorkTrees);
             return this.HoldWholeSource(context, dataSource, heldWholeSource);
+        }
 
         var enumerationStartedUtc = DateTimeOffset.UtcNow;
         var inputFiles = this.GetInputFiles(dataSource, manifest, gitBranches: gitBranches);
         var enumerationDuration = DateTimeOffset.UtcNow - enumerationStartedUtc;
+        this.WatchGitBranches(dataSource.Id, gitBranches?.SeenWorkTrees);
         if (inputFiles.UnreachableRootReason is { } unreachableRootReason)
             return this.StopWithoutRoot(context, dataSource, unreachableRootReason);
 

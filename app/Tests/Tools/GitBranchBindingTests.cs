@@ -246,6 +246,59 @@ public sealed class GitBranchBindingTests
         Assert.That(await this.GetRepositoriesAsync(), Is.Empty, "Switched on again, every repository is bound to the branch checked out by then.");
     }
 
+    [Test]
+    public async Task ARunTellsTheWatcherToListenForTheHeadOfEveryRepository()
+    {
+        await this.CreateRepositoryAsync(REPOSITORY, "ref: refs/heads/main");
+        var gitDirectory = Path.Combine(this.testRoot, REPOSITORY, ".git");
+        using var indexer = CreateWatchingIndexer(this.CreateDataSource());
+
+        await this.RunAsync(new DataSourceEmbeddingManifest(), new MemoryVectorStore(), watchingIndexer: indexer);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(indexer.IsGitBranchEvent(DATA_SOURCE_ID, new FileSystemEventArgs(WatcherChangeTypes.Changed, gitDirectory, "HEAD")), Is.True);
+            Assert.That(indexer.IsGitBranchEvent(DATA_SOURCE_ID, new FileSystemEventArgs(WatcherChangeTypes.Changed, Path.Combine(gitDirectory, "logs"), "HEAD")), Is.False);
+            Assert.That(indexer.GetWatchedGitDirectories(DATA_SOURCE_ID), Is.Empty, "The watcher of the folder sees the Git folder of a repository inside it.");
+        }
+
+        await this.RunAsync(new DataSourceEmbeddingManifest(), new MemoryVectorStore(), pinGitBranches: false, watchingIndexer: indexer);
+        Assert.That(indexer.IsGitBranchEvent(DATA_SOURCE_ID, new FileSystemEventArgs(WatcherChangeTypes.Changed, gitDirectory, "HEAD")), Is.False, "Without the binding, a switch of the branch is a change of files like any other.");
+    }
+
+    [Test]
+    public async Task AFolderInsideARepositoryWatchesTheGitFolderAboveIt()
+    {
+        await this.CreateRepositoryAsync(REPOSITORY, "ref: refs/heads/main");
+        var gitDirectory = Path.Combine(this.testRoot, REPOSITORY, ".git");
+        var documentsPath = Path.Combine(this.testRoot, REPOSITORY, "docs");
+        Directory.CreateDirectory(documentsPath);
+        await File.WriteAllTextAsync(Path.Combine(gitDirectory, "index.lock"), string.Empty);
+        using var indexer = CreateWatchingIndexer(this.CreateDataSource(documentsPath));
+
+        await this.RunAsync(new DataSourceEmbeddingManifest { SourceHash = STORED_SOURCE_HASH }, new MemoryVectorStore(), documentsPath, watchingIndexer: indexer);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(indexer.GetWatchedGitDirectories(DATA_SOURCE_ID), Is.EqualTo(new[] { gitDirectory }));
+            Assert.That(indexer.IsGitBranchEvent(DATA_SOURCE_ID, new RenamedEventArgs(WatcherChangeTypes.Renamed, gitDirectory, "index", "index.lock")), Is.True, "Once Git is done, the next run takes the folder in again.");
+        }
+
+        indexer.StopTracking(DATA_SOURCE_ID);
+        Assert.That(indexer.GetWatchedGitDirectories(DATA_SOURCE_ID), Is.Empty);
+    }
+
+    [Test]
+    public async Task ADataSourceWithoutAWatcherListensForNoBranches()
+    {
+        await this.CreateRepositoryAsync(REPOSITORY, "ref: refs/heads/main");
+        using var indexer = new FileSourceIndexer(new SettingsManager(NullLogger<SettingsManager>.Instance, null!), null!, null!, null!, NullLogger.Instance);
+
+        await this.RunAsync(new DataSourceEmbeddingManifest(), new MemoryVectorStore(), watchingIndexer: indexer);
+
+        Assert.That(indexer.IsGitBranchEvent(DATA_SOURCE_ID, new FileSystemEventArgs(WatcherChangeTypes.Changed, Path.Combine(this.testRoot, REPOSITORY, ".git"), "HEAD")), Is.False, "With the automatic refresh switched off, nothing listens for changes.");
+    }
+
     /// <summary>
     /// Creates a Git work tree with nothing but its HEAD and an image, which a run skips without reading it.
     /// </summary>
@@ -272,20 +325,31 @@ public sealed class GitBranchBindingTests
         return manifest;
     }
 
-    private async Task<RunResult> RunAsync(DataSourceEmbeddingManifest manifest, VectorStoreClient vectorStore, string? folder = null, bool pinGitBranches = true)
+    private DataSourceLocalDirectory CreateDataSource(string? folder = null, bool pinGitBranches = true) => new()
     {
-        var dataSource = new DataSourceLocalDirectory
-        {
-            Num = 1,
-            Id = DATA_SOURCE_ID,
-            Name = "Test folder",
-            Type = DataSourceType.LOCAL_DIRECTORY,
-            EmbeddingId = EMBEDDING_ID,
-            ConfidenceLevel = ConfidenceLevel.LOW,
-            Path = folder ?? this.testRoot,
-            PinGitBranches = pinGitBranches,
-        };
+        Num = 1,
+        Id = DATA_SOURCE_ID,
+        Name = "Test folder",
+        Type = DataSourceType.LOCAL_DIRECTORY,
+        EmbeddingId = EMBEDDING_ID,
+        ConfidenceLevel = ConfidenceLevel.LOW,
+        Path = folder ?? this.testRoot,
+        PinGitBranches = pinGitBranches,
+    };
 
+    /// <summary>
+    /// Creates an indexer which watches the data source, as with the automatic refresh switched on.
+    /// </summary>
+    private static FileSourceIndexer CreateWatchingIndexer(DataSourceLocalDirectory dataSource)
+    {
+        var indexer = new FileSourceIndexer(new SettingsManager(NullLogger<SettingsManager>.Instance, null!), null!, null!, null!, NullLogger.Instance);
+        indexer.TrackChanges([dataSource], (_, _) => Task.CompletedTask);
+        return indexer;
+    }
+
+    private async Task<RunResult> RunAsync(DataSourceEmbeddingManifest manifest, VectorStoreClient vectorStore, string? folder = null, bool pinGitBranches = true, FileSourceIndexer? watchingIndexer = null)
+    {
+        var dataSource = this.CreateDataSource(folder, pinGitBranches);
         var statuses = new List<DataSourceEmbeddingStatus>();
         var embeddingProvider = new EmbeddingProvider(1, EMBEDDING_ID, "Test embeddings", LLMProviders.OPEN_AI, new("text-embedding-3-small", "text-embedding-3-small"));
         var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
@@ -304,7 +368,7 @@ public sealed class GitBranchBindingTests
             NullLogger.Instance);
 
         // A run which reads no file needs neither the runtime nor the chunker:
-        var indexer = new FileSourceIndexer(settingsManager, null!, null!, null!, NullLogger.Instance);
+        var indexer = watchingIndexer ?? new FileSourceIndexer(settingsManager, null!, null!, null!, NullLogger.Instance);
         var outcome = await indexer.ProcessAsync(context, DataSourceEmbeddingRefreshMode.HASH_CHECK, TOKEN);
         return new(outcome, statuses);
     }
