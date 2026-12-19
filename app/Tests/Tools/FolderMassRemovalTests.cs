@@ -108,6 +108,25 @@ public sealed class FolderMassRemovalTests
         }
     }
 
+    /// <summary>
+    /// A few large files, such as books, take as long to embed again as hundreds of small ones.
+    /// </summary>
+    [Test]
+    public async Task FewVanishedFilesWithManyChunksWaitForTheUser()
+    {
+        var manifest = this.CreateManifest(16, 40);
+
+        var (outcome, statuses) = await this.RunAsync(CreateIndexer(), manifest, new NoVectorStoreClient("Test vector store", "Not available in tests."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(IndexedRunOutcome.DONE));
+            Assert.That(manifest.Files, Has.Count.EqualTo(16));
+            Assert.That(statuses[^1].Attention, Is.EqualTo(DataSourceAttention.MASS_REMOVAL_PENDING));
+            Assert.That(statuses[^1].PendingRemovalCount, Is.EqualTo(16), "The user agrees to the number of files.");
+        }
+    }
+
     [Test]
     public void OnlyFilesGoneFromTheDiskCount()
     {
@@ -120,13 +139,15 @@ public sealed class FolderMassRemovalTests
     // A run which reads no file needs neither the runtime nor the chunker:
     private static FileSourceIndexer CreateIndexer() => new(new SettingsManager(NullLogger<SettingsManager>.Instance, null!), null!, null!, null!, NullLogger.Instance);
 
-    private DataSourceEmbeddingManifest CreateManifest(int vanishedFiles)
+    /// <param name="vanishedFiles">How many files the index holds, all of them gone from the disk.</param>
+    /// <param name="chunksPerFile">How many chunks the index holds of each file.</param>
+    private DataSourceEmbeddingManifest CreateManifest(int vanishedFiles, int chunksPerFile = 4)
     {
         var manifest = new DataSourceEmbeddingManifest { SourceHash = STORED_SOURCE_HASH };
         for (var number = 1; number <= vanishedFiles; number++)
         {
             var file = Path.Combine(this.testRoot, $"report-{number}.md");
-            manifest.Files[file] = new EmbeddedFileRecord("FINGERPRINT", 1024, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 4,
+            manifest.Files[file] = new EmbeddedFileRecord("FINGERPRINT", 1024, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, chunksPerFile,
                 RelativePath: Path.GetFileName(file), ParentFileId: IndexedDocumentIds.CreateParentId(DATA_SOURCE_ID, file));
         }
 

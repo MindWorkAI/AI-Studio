@@ -51,6 +51,19 @@ public sealed class HeldBackRemovalsTests
     }
 
     [Test]
+    public void AFewFilesWithManyChunksAreHeldBackAsWell()
+    {
+        var removals = new HeldBackRemovals();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(removals.Decide(DATA_SOURCE_ID, 16, 16, new(600, 600)), Is.EqualTo(IndexRemovalDecision.HOLD_BACK));
+            Assert.That(removals.Approve(DATA_SOURCE_ID, 16), Is.True, "The user agrees to the number of files.");
+            Assert.That(removals.Decide(DATA_SOURCE_ID, 16, 16, new(600, 600)), Is.EqualTo(IndexRemovalDecision.PROCEED));
+        }
+    }
+
+    [Test]
     public void ASmallRemovalForgetsWhatWasHeldBack()
     {
         var removals = new HeldBackRemovals();

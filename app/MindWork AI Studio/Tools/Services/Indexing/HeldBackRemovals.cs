@@ -25,13 +25,14 @@ internal sealed class HeldBackRemovals
     /// <param name="dataSourceId">The id of the data source.</param>
     /// <param name="indexedCount">How many documents the index holds.</param>
     /// <param name="removalCount">How many would go.</param>
+    /// <param name="chunks">The chunks of the documents, or null when the data source does not count them.</param>
     /// <returns>The decision.</returns>
-    public IndexRemovalDecision Decide(string dataSourceId, int indexedCount, int removalCount)
+    public IndexRemovalDecision Decide(string dataSourceId, int indexedCount, int removalCount, IndexRemovalChunks? chunks = null)
     {
         lock (this.gate)
         {
             var approvedCount = this.removals.GetValueOrDefault(dataSourceId) is { IsApproved: true } approved ? approved.Count : (int?)null;
-            var decision = IndexRemovalGuard.Decide(indexedCount, removalCount, approvedCount);
+            var decision = IndexRemovalGuard.Decide(indexedCount, removalCount, approvedCount, chunks);
             if (decision is IndexRemovalDecision.HOLD_BACK)
                 this.removals[dataSourceId] = new(removalCount, false);
             else

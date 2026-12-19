@@ -180,14 +180,16 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
         //
         // Many files gone at once are seldom meant to leave the index for good, e.g., after checking
         // out an old branch of a Git repository. Embedding them again once they are back costs as long
-        // as it took the first time, so the user decides first. Only files gone from the disk count:
-        // what the user deselected, e.g. by a pattern or the size limit, leaves as the user chose, and
-        // so do the files of a Git repository whose branch the user chose to index instead.
+        // as it took the first time, so the user decides first. A few large files count by their chunks.
+        // Only files gone from the disk count: what the user deselected, e.g. by a pattern or the size
+        // limit, leaves as the user chose, and so do the files of a Git repository whose branch the user
+        // chose to index instead.
         //
         var vanishedFiles = GetVanishedFiles(GetGoneFiles(manifest.Files.Keys, indexedFiles, inputFiles.OutOfReachDirectories));
-        var unapprovedRemovals = gitBranches is null ? vanishedFiles.Count : vanishedFiles.Count(filePath => !gitBranches.IsSwitchApproved(filePath));
-        if (this.heldBackRemovals.Decide(dataSource.Id, manifest.Files.Count, unapprovedRemovals) is IndexRemovalDecision.HOLD_BACK)
-            return this.HoldBackRemoval(context, dataSource, unapprovedRemovals);
+        var unapprovedRemovals = gitBranches is null ? vanishedFiles : vanishedFiles.Where(filePath => !gitBranches.IsSwitchApproved(filePath)).ToList();
+        var removedChunks = new IndexRemovalChunks(manifest.Files.Values.Sum(record => (long)record.ChunkCount), unapprovedRemovals.Sum(filePath => (long)manifest.Files[filePath].ChunkCount));
+        if (this.heldBackRemovals.Decide(dataSource.Id, manifest.Files.Count, unapprovedRemovals.Count, removedChunks) is IndexRemovalDecision.HOLD_BACK)
+            return this.HoldBackRemoval(context, dataSource, unapprovedRemovals.Count, removedChunks);
 
         // From here on, the run changes the index, and the branches it holds with it:
         if (gitBranches is not null)
@@ -503,22 +505,25 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     /// <param name="context">The run.</param>
     /// <param name="dataSource">The data source.</param>
     /// <param name="removalCount">How many files are gone from the disk.</param>
+    /// <param name="chunks">The chunks of the files, for the log.</param>
     /// <returns>DONE, since nothing can be done until the user decided.</returns>
-    private IndexedRunOutcome HoldBackRemoval(IndexedRunContext context, IDataSource dataSource, int removalCount)
+    private IndexedRunOutcome HoldBackRemoval(IndexedRunContext context, IDataSource dataSource, int removalCount, IndexRemovalChunks chunks)
     {
         logger.LogWarning(
-            "Embedding data source '{DataSourceName}' ({DataSourceId}) would remove {RemovalCount} of {IndexedFiles} file(s) from the index at once, since they are gone from the disk. The run changes nothing and waits for the user to agree.",
+            "Embedding data source '{DataSourceName}' ({DataSourceId}) would remove {RemovalCount} of {IndexedFiles} file(s) with {RemovedChunks} of {IndexedChunks} chunk(s) from the index at once, since they are gone from the disk. The run changes nothing and waits for the user to agree.",
             dataSource.Name,
             dataSource.Id,
             removalCount,
-            context.Manifest.Files.Count);
+            context.Manifest.Files.Count,
+            chunks.RemovalCount,
+            chunks.IndexedCount);
 
         DocumentRunProgress.FromStoredState(context, context.Manifest.Files.Count, logger).PublishRunFailure(GetRemovalMessage(removalCount), DataSourceAttention.MASS_REMOVAL_PENDING, removalCount);
         return IndexedRunOutcome.DONE;
     }
 
     private static string GetRemovalMessage(int removalCount) => string.Format(
-        TA("{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."),
+        TA("{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."),
         removalCount.CompactCount());
 
     /// <summary>
