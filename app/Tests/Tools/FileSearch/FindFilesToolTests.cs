@@ -133,6 +133,7 @@ public sealed class FindFilesToolTests
             Assert.That(roots.Roots.Select(root => root.Kind), Is.EqualTo(new[] { FileSearchRootKind.FIXED, FileSearchRootKind.FIXED, FileSearchRootKind.CHAT }));
             Assert.That(function.DescriptionForLLM, Does.Not.Contain(this.testRoot));
             Assert.That(FolderLabelsOffered(function), Is.EqualTo(new[] { "_Data", "Dokumente", "Projekte ä ß 日本" }));
+            Assert.That(FolderLines(function), Is.EqualTo(new[] { "- _Data", "- Dokumente", "- Projekte ä ß 日本 (chosen by the user for this chat)" }), "A fixed folder holds the files of the user, as the home folder does, and needs no mark.");
         }
     }
 
@@ -199,10 +200,23 @@ public sealed class FindFilesToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(roots.Roots.Select(root => root.Label), Is.EqualTo(new[] { FileSearchRoots.HOME_FOLDER_LABEL, "Projekte ä ß 日本" }));
-            Assert.That(function.DescriptionForLLM, Does.Contain("- Projekte ä ß 日本").And.Not.Contain(this.testRoot));
+            Assert.That(function.DescriptionForLLM, Does.Contain("- Projekte ä ß 日本 (chosen by the user for this chat)").And.Not.Contain(this.testRoot));
             Assert.That(FolderLabelsOffered(function), Is.EqualTo(new[] { FileSearchRoots.HOME_FOLDER_LABEL, "Projekte ä ß 日本" }));
         }
     }
+
+    [Test]
+    public void TheHomeFolderChosenForTheChatIsMarkedAsBoth()
+    {
+        var roots = FindFilesTool.ResolveRoots(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.home, this.projects] }, this.home);
+        var function = FindFilesTool.DescribeFolders(Tool().GetDefinition().Function, roots.Roots);
+
+        Assert.That(FolderLines(function), Is.EqualTo(new[] { "- ~ (the home folder of the user, chosen by the user for this chat)", "- Projekte ä ß 日本 (chosen by the user for this chat)" }));
+    }
+
+    [Test]
+    public void TheModelSearchesAFolderChosenForTheChatFirstWhenTheRequestFitsIt() =>
+        Assert.That(FindFilesTool.BuildSystemPromptInstructions(endsWebSearch: false), Does.Contain("The user chose the folders marked \"chosen by the user for this chat\" on purpose. When a request fits one of them").And.Contain("search that folder first instead of all folders"));
 
     [Test]
     public void OnlyTheFoldersOfTheChatCountWhenTheSettingSaysSo()
@@ -659,6 +673,8 @@ public sealed class FindFilesToolTests
     }
 
     private static FindFilesTool Tool() => new(null!, null!, NullLogger<FindFilesTool>.Instance);
+
+    private static IEnumerable<string> FolderLines(ToolFunctionDefinition function) => function.DescriptionForLLM.Split('\n').Where(line => line.StartsWith("- ", StringComparison.Ordinal));
 
     private static IEnumerable<string> FolderLabelsOffered(ToolFunctionDefinition function) =>
         function.Parameters.GetProperty("properties").GetProperty("folder").GetProperty("enum").EnumerateArray().Select(label => label.GetString()!);

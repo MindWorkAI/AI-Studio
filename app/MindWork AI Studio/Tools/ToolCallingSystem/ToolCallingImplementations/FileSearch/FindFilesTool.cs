@@ -97,6 +97,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
                 - The user confirms every search before it runs. Search only when a request of the user calls for files, and ask what the user looks for when it is unclear.
                 - Write name patterns with the wildcards * and ?, e.g., `*invoice*.pdf;*Rechnung*.pdf`. They ignore case and match the name of a file, not its path. Think of the names the user likely chose, also in the language of the user, and combine several patterns in one search instead of searching several times.
                 - Every path in the result starts with the label of its folder, e.g., `~` for the home folder of the user. To search only a part of a folder, pass its label in `folder` and the path inside it in `subfolder`.
+                - The user chose the folders marked "chosen by the user for this chat" on purpose. When a request fits one of them, e.g., by its name or its topic, search that folder first instead of all folders, even when another folder contains it.
                 - For the latest files, set `order` to `newest_first`, and narrow the search down with `modified_after` and `modified_before`.
                 - Hidden files and folders, such as those whose names begin with a dot, and the files and folders the user excluded are never found.
                 - When `has_more` is true, a further page holds more files. Refine the patterns or the folder before you turn pages.
@@ -174,8 +175,13 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
         description.AppendLineLF();
         description.AppendLineLF();
         description.AppendLineLF($"The folders you may search, by the label to pass in {FOLDER_ARGUMENT}. Each includes its subfolders:");
+
+        //
+        // The model learns which folders the user chose for this chat on purpose, so that it searches them first
+        // when a request fits them, see BuildSystemPromptInstructions:
+        //
         foreach (var root in roots)
-            description.AppendLineLF(root.IsHomeFolder ? $"- {root.Label} (the home folder of the user)" : $"- {root.Label}");
+            description.AppendLineLF(DescribeFolder(root));
 
         return function with
         {
@@ -183,6 +189,22 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
             Parameters = BuildParameters(roots.Select(root => root.Label).ToArray()),
         };
     }
+
+    /// <summary>
+    /// One line of the list of folders: the label, and where the folder comes from when the model should know it.
+    /// </summary>
+    /// <remarks>
+    /// A fixed folder of the settings other than the home folder gets no mark: it holds the files of the user as the
+    /// home folder does, and the model does not need to know who chose it.
+    /// </remarks>
+    /// <param name="root">The folder.</param>
+    private static string DescribeFolder(FileSearchRoot root) => (root.IsHomeFolder, root.Kind) switch
+    {
+        (true, FileSearchRootKind.CHAT) => $"- {root.Label} (the home folder of the user, chosen by the user for this chat)",
+        (true, _) => $"- {root.Label} (the home folder of the user)",
+        (false, FileSearchRootKind.CHAT) => $"- {root.Label} (chosen by the user for this chat)",
+        _ => $"- {root.Label}",
+    };
 
     /// <param name="folderLabels">The labels the model may pass, or none while no folders are known.</param>
     private static JsonElement BuildParameters(params string[] folderLabels) => ToolParameterSchemaBuilder.Create()
