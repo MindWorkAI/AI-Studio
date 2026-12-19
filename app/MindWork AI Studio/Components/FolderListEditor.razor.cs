@@ -6,7 +6,7 @@ namespace AIStudio.Components;
 
 /// <summary>
 /// Edits a list of folders as settings keep it, see FolderList: one row per folder, the folder dialog of the
-/// system to add one, and a way back to the default.
+/// system or a drop onto the editor to add folders, and a way back to the default.
 /// </summary>
 /// <remarks>
 /// Most users know neither ~ nor %USERPROFILE%, so ~ alone reads as the home folder of the user, and every entry
@@ -82,13 +82,7 @@ public partial class FolderListEditor : MSGComponentBase
                 return;
 
             var result = FolderList.TryAdd(this.Text, response.SelectedDirectory, FolderList.HomeFolder, out var newText);
-            this.notice = result switch
-            {
-                FolderListAddResult.ALREADY_LISTED => string.Format(T("The folder '{0}' is in the list already."), response.SelectedDirectory),
-                FolderListAddResult.SEPARATOR_IN_PATH => string.Format(T("AI Studio cannot add the folder '{0}', because its path contains a semicolon or a line break, which separate the folders of this list."), response.SelectedDirectory),
-                _ => string.Empty,
-            };
-
+            this.notice = this.DescribeAddResult(result, response.SelectedDirectory);
             if (result is FolderListAddResult.ADDED)
                 await this.TextChanged.InvokeAsync(newText);
         }
@@ -97,6 +91,47 @@ public partial class FolderListEditor : MSGComponentBase
             this.isDirectoryDialogOpen = false;
         }
     }
+
+    /// <summary>
+    /// Adds the folders dropped onto the editor, in the order the runtime delivered them.
+    /// </summary>
+    /// <remarks>
+    /// A list holds several folders, so every dropped folder joins it, unlike a picker for exactly one folder. A
+    /// dropped file is left out rather than taken as its parent folder, see DroppedFolder: the search would cover
+    /// far more than the user meant.
+    /// </remarks>
+    /// <param name="paths">The dropped paths.</param>
+    private async Task PathsDroppedAsync(List<string> paths)
+    {
+        if (this.Disabled)
+            return;
+
+        var originalText = this.Text ?? string.Empty;
+        var text = originalText;
+        var notices = new List<string>();
+        foreach (var folder in paths.Where(Directory.Exists))
+        {
+            var result = FolderList.TryAdd(text, folder, FolderList.HomeFolder, out var newText);
+            if (result is FolderListAddResult.ADDED)
+                text = newText;
+            else
+                notices.Add(this.DescribeAddResult(result, folder));
+        }
+
+        if (!paths.All(Directory.Exists))
+            notices.Add(DroppedFolder.WarningFor(paths));
+
+        this.notice = string.Join(' ', notices);
+        if (!string.Equals(text, originalText, StringComparison.Ordinal))
+            await this.TextChanged.InvokeAsync(text);
+    }
+
+    private string DescribeAddResult(FolderListAddResult result, string folderPath) => result switch
+    {
+        FolderListAddResult.ALREADY_LISTED => string.Format(T("The folder '{0}' is in the list already."), folderPath),
+        FolderListAddResult.SEPARATOR_IN_PATH => string.Format(T("AI Studio cannot add the folder '{0}', because its path contains a semicolon or a line break, which separate the folders of this list."), folderPath),
+        _ => string.Empty,
+    };
 
     private async Task RemoveAsync(string entryText)
     {
