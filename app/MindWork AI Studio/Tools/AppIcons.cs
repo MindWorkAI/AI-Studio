@@ -569,14 +569,14 @@ public static class AppIcons
     /// <summary>Lets the AI generate content, such as a draft, a result, or a briefing.</summary>
     public const string GENERATE = LucideIcons.SPARKLES;
 
+    /// <summary>Marks the Git repositories of a folder data source, and which branch the index holds of each.</summary>
+    public const string GIT_REPOSITORIES = LucideIcons.GIT_BRANCH;
+
     /// <summary>The GitHub logo for the links to the repositories of AI Studio. A brand logo, so it stays the one of MudBlazor.</summary>
     public const string GITHUB = Icons.Custom.Brands.GitHub;
 
     /// <summary>Marks or inserts a heading, such as the Markdown heading in the chat input or the heading component of an assistant plugin.</summary>
     public const string HEADING = LucideIcons.LETTER_H;
-
-    /// <summary>Marks the Git repositories of a folder data source which the index keeps as they are, since another branch is checked out or Git is at work in them.</summary>
-    public const string HELD_GIT_REPOSITORIES = LucideIcons.GIT_BRANCH;
 
     /// <summary>Shows help, such as examples for file patterns or whether the lab fits a task.</summary>
     public const string HELP = LucideIcons.CIRCLE_QUESTION_MARK;
