@@ -72,6 +72,13 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     public RunShare Share => new(RunShare.DEFAULT_DURATION);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Every file the index holds has a row, so the manifest is the whole answer, as for a run which
+    /// stops before it lists the files, cf. StopWithoutRoot.
+    /// </remarks>
+    public Task<int> CountStoredDocumentsAsync(IndexStoreClient indexStore, string dataSourceId, DataSourceEmbeddingManifest manifest, CancellationToken token) => Task.FromResult(manifest.Files.Count);
+
+    /// <inheritdoc />
     public async Task<IndexedRunOutcome> ProcessAsync(IndexedRunContext context, DataSourceEmbeddingRefreshMode refreshMode, CancellationToken token)
     {
         if (context.DataSource is not IDataSource dataSource || !this.Supports(dataSource))

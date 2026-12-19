@@ -580,19 +580,26 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
         progress.PublishStoredState(syncState.LastSyncCompletedUtc is not null);
     }
 
-    /// <summary>
-    /// Counts what the index holds of a mailbox, for a status which comes without a run.
-    /// </summary>
+    /// <inheritdoc />
     /// <remarks>
     /// Counted by location, as during a run, cf. SyncAsync.
     /// </remarks>
+    public async Task<int> CountStoredDocumentsAsync(IndexStoreClient indexStore, string dataSourceId, DataSourceEmbeddingManifest manifest, CancellationToken token)
+    {
+        var locationCount = 0;
+        foreach (var folder in await indexStore.GetMailFoldersAsync(dataSourceId, token))
+            locationCount += (await indexStore.GetMailLocationsAsync(dataSourceId, folder.Path, token)).Count;
+
+        return locationCount;
+    }
+
+    /// <summary>
+    /// Counts what the index holds of a mailbox, for a status which comes without a run.
+    /// </summary>
     private async Task<DocumentRunProgress> CreateStoredStateProgressAsync(IndexedRunContext context, CancellationToken token)
     {
         var dataSourceId = context.DataSource.Id;
-        var locationCount = 0;
-        foreach (var folder in await context.IndexStore.GetMailFoldersAsync(dataSourceId, token))
-            locationCount += (await context.IndexStore.GetMailLocationsAsync(dataSourceId, folder.Path, token)).Count;
-
+        var locationCount = await this.CountStoredDocumentsAsync(context.IndexStore, dataSourceId, context.Manifest, token);
         var progress = DocumentRunProgress.FromStoredState(context, locationCount, logger);
         progress.LastSyncUtc = (await context.IndexStore.GetMailboxSyncStateAsync(dataSourceId, token)).LastSyncCompletedUtc;
         return progress;

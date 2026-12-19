@@ -1,0 +1,207 @@
+using System.Reflection;
+
+using AIStudio.Provider;
+using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Tools.Databases;
+using AIStudio.Tools;
+using AIStudio.Tools.Databases;
+using AIStudio.Tools.Databases.IndexStore;
+using AIStudio.Tools.Security;
+using AIStudio.Tools.Services;
+using AIStudio.Tools.Services.Indexing;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AIStudio.Tests.Tools;
+
+/// <summary>
+/// Checks that the embedding service starts no run for a data source whose updates the user paused,
+/// against a migrated SQLite store. Only the vector store is replaced, by one which refuses new
+/// embeddings.
+/// </summary>
+/// <remarks>
+/// The pause exists for the moment the files of a folder are about to change in bulk, e.g., while the
+/// user checks out an old branch of a Git repository. A single run during that moment removes
+/// thousands of files from the index, and embedding them again costs hours, and money at a cloud
+/// provider.
+/// </remarks>
+[NonParallelizable]
+public sealed class UpdatesPausedWorkflowTests
+{
+    private const string EMBEDDING_ID = "b0a4c4d2-1f3e-4f0a-8c9d-5a6b7c8d9e01";
+
+    // Belongs to no embedding settings at all: a run would throw the stored index away for it.
+    private const string STALE_SIGNATURE = "stale-signature";
+
+    private static readonly DateTimeOffset PAUSED_SINCE = new(2026, 12, 19, 9, 30, 0, TimeSpan.Zero);
+
+    private static readonly TimeSpan TEST_TIMEOUT = TimeSpan.FromSeconds(10);
+
+    private string testRoot = string.Empty;
+    private TemporaryIndexStore store = null!;
+    private SettingsManager settings = null!;
+    private DatabaseClientProvider databases = null!;
+    private DataSourceEmbeddingService service = null!;
+    private RelocationVectorStore vectors = null!;
+    private CancellationTokenSource lifetime = null!;
+
+    private DataSourceRunQueue Queue => Field<DataSourceRunQueue>(this.service, "runQueue");
+
+    private DataSourceLocalDirectory Source => (DataSourceLocalDirectory)this.settings.ConfigurationData.DataSources.Single();
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        this.testRoot = Path.Combine(Path.GetTempPath(), $"ai-studio-updates-paused-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(this.testRoot);
+        this.store = await TemporaryIndexStore.CreateAsync();
+        this.settings = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
+        this.settings.ConfigurationData.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_RAG_2024);
+        this.settings.ConfigurationData.App.DataSourceIndexing.AutomaticRefresh = false;
+        this.settings.ConfigurationData.EmbeddingProviders.Add(new EmbeddingProvider(1, EMBEDDING_ID, "Test embeddings", LLMProviders.OPEN_AI, new("text-embedding-3-small", "text-embedding-3-small")));
+        this.vectors = new RelocationVectorStore();
+        this.databases = new DatabaseClientProvider(null!, NullLoggerFactory.Instance);
+        var clients = Field<Dictionary<DatabaseRole, DatabaseClient>>(this.databases, "clients");
+        clients.Add(DatabaseRole.INDEX_STORE, this.store.Client);
+        clients.Add(DatabaseRole.VECTOR_STORE, this.vectors);
+        var guard = new PromptInjectionGuardService(null!, this.settings, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
+        this.service = new DataSourceEmbeddingService(this.settings, null!, this.databases, guard, null!, new ThreadSafeRandom(), NullLogger<DataSourceEmbeddingService>.Instance);
+        this.lifetime = new CancellationTokenSource();
+        await this.SeedIndexAsync();
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await this.lifetime.CancelAsync();
+        this.service.Dispose();
+        this.databases.Dispose();
+        await this.store.DisposeAsync();
+        this.lifetime.Dispose();
+        Directory.Delete(this.testRoot, true);
+    }
+
+    [Test]
+    public async Task APausedDataSourceGetsNoRunAndShowsWhatItsIndexHolds()
+    {
+        this.SetPaused(PAUSED_SINCE);
+
+        await this.service.QueueDataSourceAsync(this.Source);
+
+        var status = this.service.GetStatuses().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.Queue.TryDequeue(out _), Is.False, "No run may wait for a paused data source.");
+            Assert.That(status.State, Is.EqualTo(DataSourceEmbeddingState.PAUSED));
+            Assert.That(status.PauseReason, Is.EqualTo(DataSourceUpdatesPause.BY_USER));
+            Assert.That(status.PausedSinceUtc, Is.EqualTo(PAUSED_SINCE));
+            Assert.That(status.IndexedDocuments, Is.EqualTo(2), "The row shows what the index holds, without a run.");
+            Assert.That(status.TotalDocuments, Is.EqualTo(2));
+        }
+
+        await this.AssertIndexUntouchedAsync();
+    }
+
+    [Test]
+    public async Task ARunQueuedBeforeThePauseDoesNotRun()
+    {
+        await this.service.QueueDataSourceAsync(this.Source);
+        Assert.That(this.Queue.TryDequeue(out var request), Is.True);
+
+        this.SetPaused(PAUSED_SINCE);
+        await InvokeTask(this.service, "RunDataSourceAsync", request!.DataSourceId, request.RefreshMode, this.lifetime.Token).WaitAsync(TEST_TIMEOUT);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.service.GetStatuses().Single().State, Is.EqualTo(DataSourceEmbeddingState.PAUSED), "The row must not stay on queued, since no run comes.");
+            Assert.That(this.Queue.TryDequeue(out _), Is.False, "The run must not leave a follow-up behind.");
+        }
+
+        await this.AssertIndexUntouchedAsync();
+    }
+
+    [Test]
+    public async Task ResumingQueuesAHashCheck()
+    {
+        this.SetPaused(PAUSED_SINCE);
+        await this.service.QueueDataSourceAsync(this.Source);
+
+        this.SetPaused(null);
+        await this.service.QueueDataSourceAsync(this.Source);
+
+        var status = this.service.GetStatuses().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.Queue.TryDequeue(out var request), Is.True, "Resuming must catch up with what changed meanwhile.");
+            Assert.That(request!.RefreshMode, Is.EqualTo(DataSourceEmbeddingRefreshMode.HASH_CHECK));
+            Assert.That(status.State, Is.EqualTo(DataSourceEmbeddingState.QUEUED));
+            Assert.That(status.PauseReason, Is.EqualTo(DataSourceUpdatesPause.NONE));
+            Assert.That(status.PausedSinceUtc, Is.Null);
+            Assert.That(status.IndexedDocuments, Is.EqualTo(2), "The row keeps the counts while it waits for the run.");
+        }
+    }
+
+    [Test]
+    public async Task ACopyFromBeforeThePauseGetsNoRunEither()
+    {
+        var copyFromBefore = this.Source;
+        this.SetPaused(PAUSED_SINCE);
+
+        await this.service.QueueDataSourceAsync(copyFromBefore);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.Queue.TryDequeue(out _), Is.False, "The settings decide, not a copy which somebody passed along.");
+            Assert.That(this.service.GetStatuses().Single().State, Is.EqualTo(DataSourceEmbeddingState.PAUSED));
+        }
+    }
+
+    private void SetPaused(DateTimeOffset? pausedSinceUtc) => this.settings.ConfigurationData.DataSources[0] = this.Source with { UpdatesPausedSinceUtc = pausedSinceUtc };
+
+    /// <summary>
+    /// Writes two files and an index which holds both of them, under a signature which no embedding settings produce.
+    /// </summary>
+    private async Task SeedIndexAsync()
+    {
+        var root = Path.Combine(this.testRoot, "repository");
+        Directory.CreateDirectory(root);
+        var source = new DataSourceLocalDirectory
+        {
+            Id = Guid.NewGuid().ToString(), Name = "Repository", Type = DataSourceType.LOCAL_DIRECTORY, Path = root,
+            EmbeddingId = EMBEDDING_ID, ConfidenceLevel = ConfidenceLevel.NONE, MaxChunkTokenLength = 512, ChunkOverlapTokenLength = 100,
+            FilePatterns = "*.md", ExcludePatterns = string.Empty, OutboundDataRestriction = OutboundDataRestriction.UNRESTRICTED,
+        };
+        this.settings.ConfigurationData.DataSources.Add(source);
+
+        await this.store.Client.UpsertDataSourceAsync(source.Id, source.Type.ToString(), EMBEDDING_ID, STALE_SIGNATURE, "stored-source-hash", 3, CancellationToken.None);
+        foreach (var name in new[] { "notes.md", "report.md" })
+        {
+            var path = Path.Combine(root, name);
+            await File.WriteAllTextAsync(path, "Already indexed report");
+            var file = new FileInfo(path);
+            var embeddedAt = DateTimeOffset.UtcNow.AddDays(-10);
+            await this.store.Client.UpsertFileAsync(source.Id, new EmbeddingStateFile(IndexedDocumentIds.CreateParentId(source.Id, path), path, file.Name, name, "md", $"fingerprint-{name}", file.Length,
+                new DateTimeOffset(file.CreationTimeUtc), new DateTimeOffset(file.LastWriteTimeUtc), embeddedAt, 1), CancellationToken.None);
+        }
+    }
+
+    private async Task AssertIndexUntouchedAsync()
+    {
+        var state = await this.store.Client.GetDataSourceStateAsync(this.Source.Id, CancellationToken.None);
+        var manifest = await this.store.Client.GetManifestAsync(this.Source.Id, CancellationToken.None);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(state?.EmbeddingSignature, Is.EqualTo(STALE_SIGNATURE), "Preparing a run would have thrown the stored index away.");
+            Assert.That(manifest.Files.Keys, Has.Count.EqualTo(2));
+            Assert.That(this.vectors.DeletedStores, Is.Zero);
+            Assert.That(this.vectors.DeletedDocuments, Is.Zero);
+            Assert.That(this.vectors.InsertedBatches, Is.Zero);
+        }
+    }
+
+    private static T Field<T>(object instance, string name) => (T)instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(instance)!;
+
+    private static Task InvokeTask(object instance, string name, params object[] arguments) =>
+        (Task)instance.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(instance, arguments)!;
+}

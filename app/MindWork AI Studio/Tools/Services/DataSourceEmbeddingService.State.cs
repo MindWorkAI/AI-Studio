@@ -31,7 +31,7 @@ public sealed partial class DataSourceEmbeddingService
             dataSource.Name,
             dataSource.Id);
 
-        var activeRun = this.CancelActiveDataSourceRun(dataSource);
+        var activeRun = this.CancelActiveDataSourceRun(dataSource, "its index is built anew");
         this.runQueue.Clear(dataSourceId);
         if (activeRun is not null)
             await activeRun.Completion.Task;

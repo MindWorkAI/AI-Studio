@@ -134,8 +134,17 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
         this.PermanentlySkippedDocuments++;
 
         // The stored reason keeps its place in the list, so the user still sees why:
-        this.failures.Add(new DataSourceEmbeddingFailure(documentKey, failure.Message, failure.OccurredAtUtc, ExtractionCode: failure.Code, IsPermanent: true));
+        this.failures.Add(AsStoredFailure(documentKey, failure));
     }
+
+    /// <summary>
+    /// What the list of failures shows about a document which failed for a reason of its own before, and has not changed since.
+    /// </summary>
+    /// <param name="documentKey">The key of the document.</param>
+    /// <param name="failure">Why it failed back then.</param>
+    /// <returns>The failure, as the list shows it.</returns>
+    internal static DataSourceEmbeddingFailure AsStoredFailure(string documentKey, PermanentIndexingFailureRecord failure) =>
+        new(documentKey, failure.Message, failure.OccurredAtUtc, ExtractionCode: failure.Code, IsPermanent: true);
 
     /// <summary>
     /// Skips a document which failed during an earlier step of the same pass, unless it changed since.

@@ -1,3 +1,5 @@
+using AIStudio.Settings;
+
 namespace AIStudio.Tools.Services;
 
 /// <remarks>
@@ -12,7 +14,9 @@ public sealed partial class DataSourceEmbeddingService
     /// </summary>
     /// <remarks>
     /// Tracking runs only while local data sources refresh on their own, and not before the startup
-    /// hash check is done.
+    /// hash check is done. A data source whose updates the user paused is never tracked, so its
+    /// indexer stops tracking it. Such a data source still counts as configured everywhere else: its
+    /// index can be searched.
     /// </remarks>
     private void RefreshWatchers()
     {
@@ -29,9 +33,9 @@ public sealed partial class DataSourceEmbeddingService
             return;
         }
 
-        var supportedSources = this.GetConfiguredIndexedSources();
+        var trackedSources = this.GetConfiguredIndexedSources().Where(dataSource => !dataSource.AreUpdatesPaused).ToList();
         foreach (var indexer in this.indexers)
-            indexer.TrackChanges(supportedSources.Where(indexer.Supports).ToList(), this.RequestRunAsync);
+            indexer.TrackChanges(trackedSources.Where(indexer.Supports).ToList(), this.RequestRunAsync);
     }
 
     private void RemoveWatcher(string dataSourceId)
@@ -61,6 +65,16 @@ public sealed partial class DataSourceEmbeddingService
     {
         if (!this.TryGetConfiguredIndexedSource(dataSourceId, out var dataSource))
             return;
+
+        //
+        // A change the watcher noticed before the user paused the updates, e.g., the first files of
+        // a checkout, which waited for the debounce:
+        //
+        if (dataSource.AreUpdatesPaused)
+        {
+            logger.LogDebug("Skipped the requested run of data source '{DataSourceId}' because its updates are paused. RefreshMode={RefreshMode}.", dataSourceId, refreshMode);
+            return;
+        }
 
         if (this.statuses.TryGetValue(dataSourceId, out var status) && IsWaitingForSignIn(status))
         {

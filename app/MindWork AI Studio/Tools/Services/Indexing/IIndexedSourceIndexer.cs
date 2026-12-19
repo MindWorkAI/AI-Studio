@@ -1,4 +1,5 @@
 using AIStudio.Settings;
+using AIStudio.Tools.Databases.IndexStore;
 
 namespace AIStudio.Tools.Services.Indexing;
 
@@ -51,6 +52,22 @@ internal interface IIndexedSourceIndexer : IDisposable
     /// <param name="token">The cancellation token.</param>
     /// <returns>Whether another run has to carry on.</returns>
     public Task<IndexedRunOutcome> ProcessAsync(IndexedRunContext context, DataSourceEmbeddingRefreshMode refreshMode, CancellationToken token);
+
+    /// <summary>
+    /// Counts the documents the index holds of a data source, for a status which comes without a run.
+    /// </summary>
+    /// <remarks>
+    /// E.g., while the user paused the updates of the data source: no run counts anything then, and
+    /// preparing one would throw the stored index away, should the embedding settings have changed.
+    /// Counts the documents the way a run of this kind does. The documents skipped for good are not
+    /// counted, since the manifest holds them anyway.
+    /// </remarks>
+    /// <param name="indexStore">The index store.</param>
+    /// <param name="dataSourceId">The id of the data source.</param>
+    /// <param name="manifest">What the index store holds of the data source.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>How many documents the index holds.</returns>
+    public Task<int> CountStoredDocumentsAsync(IndexStoreClient indexStore, string dataSourceId, DataSourceEmbeddingManifest manifest, CancellationToken token);
 
     /// <summary>
     /// Keeps track of changes to the given data sources, and of nothing else.
