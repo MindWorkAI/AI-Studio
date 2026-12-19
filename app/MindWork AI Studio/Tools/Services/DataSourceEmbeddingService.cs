@@ -436,13 +436,16 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
     /// already stays the only one.
     /// </remarks>
     /// <param name="mailboxId">The id of the mailbox.</param>
-    /// <returns>True when a sync is on its way; false when the user switched the automatic refresh off, the mailbox is not configured, or it waits for the user to sign in again.</returns>
+    /// <returns>True when a sync is on its way; false when the user switched the automatic refresh off, the mailbox is not configured, its updates are paused, or it waits for the user to sign in again.</returns>
     public async Task<bool> RequestMailboxSyncAsync(string mailboxId)
     {
         if (!settingsManager.ConfigurationData.App.DataSourceIndexing.AutomaticRefresh)
             return false;
 
         if (!this.TryGetConfiguredIndexedSource(mailboxId, out var dataSource) || dataSource is not DataSourceMailbox || !this.IsSupportedIndexedSource(dataSource))
+            return false;
+
+        if (dataSource.AreUpdatesPaused)
             return false;
 
         if (this.statuses.TryGetValue(mailboxId, out var status) && IsWaitingForSignIn(status))
@@ -456,6 +459,17 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
     {
         if (!this.IsSupportedIndexedSource(dataSource))
             return;
+
+        //
+        // Whoever asks, a data source whose updates the user paused gets no run. The settings tell,
+        // not the data source passed along, which may be a copy from before the user paused or
+        // resumed the updates:
+        //
+        if (this.TryGetConfiguredIndexedSource(dataSource.Id, out var configuredDataSource) && configuredDataSource.AreUpdatesPaused)
+        {
+            await this.HoldPausedDataSourceAsync(configuredDataSource, refreshMode);
+            return;
+        }
 
         this.RefreshWatchers();
         logger.LogDebug("Refreshed watcher state for data source '{DataSourceName}' ({DataSourceId}).", dataSource.Name, dataSource.Id);
@@ -506,7 +520,7 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             return;
 
         this.RemoveWatcher(dataSource.Id);
-        var activeRun = this.CancelActiveDataSourceRun(dataSource);
+        var activeRun = this.CancelActiveDataSourceRun(dataSource, "it was deleted");
         this.runQueue.Clear(dataSource.Id);
         this.statuses.TryRemove(dataSource.Id, out _);
         if (activeRun is not null)
@@ -674,6 +688,20 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             return;
         }
 
+        //
+        // Paused after its run was queued, or by the time the startup check came to it. Afterward,
+        // the data source shows as paused, cf. QueuePendingDataSourceRunAsync:
+        //
+        if (dataSource.AreUpdatesPaused)
+        {
+            logger.LogDebug(
+                "Skipping embedding run for data source '{DataSourceName}' ({DataSourceId}) because its updates are paused. RefreshMode={RefreshMode}.",
+                dataSource.Name,
+                dataSource.Id,
+                refreshMode);
+            return;
+        }
+
         var runTokenSource = CancellationTokenSource.CreateLinkedTokenSource(parentToken);
         var runControl = new DataSourceRunControl(
             runTokenSource,
@@ -722,6 +750,16 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
                     return;
                 }
 
+                if (currentDataSource.AreUpdatesPaused)
+                {
+                    logger.LogDebug(
+                        "Skipping embedding run for data source '{DataSourceName}' ({DataSourceId}) because its updates were paused while it waited. RefreshMode={RefreshMode}.",
+                        dataSource.Name,
+                        dataSource.Id,
+                        refreshMode);
+                    return;
+                }
+
                 await this.ProcessDataSourceAsync(currentDataSource, refreshMode, runControl, runTokenSource.Token);
             }
             finally
@@ -732,7 +770,7 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
         catch (OperationCanceledException) when (!parentToken.IsCancellationRequested && runTokenSource.IsCancellationRequested)
         {
             logger.LogInformation(
-                "Stopped background embeddings for data source '{DataSourceName}' ({DataSourceId}) because the data source was removed or canceled, or its embedding settings changed. RefreshMode={RefreshMode}.",
+                "Stopped background embeddings for data source '{DataSourceName}' ({DataSourceId}) because the data source was removed or canceled, its updates were paused, or its embedding settings changed. RefreshMode={RefreshMode}.",
                 dataSource.Name,
                 dataSource.Id,
                 refreshMode);
@@ -740,10 +778,11 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             //
             // A data source which is still there has its next run asked for already, which starts
             // over with the current settings, in a pass of its own. Its row says so instead of
-            // showing this run as running.
+            // showing this run as running. A paused one shows as paused instead, once the run is
+            // over, cf. QueuePendingDataSourceRunAsync.
             //
             this.passes.TryRemove(dataSource.Id, out _);
-            if (this.TryGetConfiguredIndexedSource(dataSource.Id, out var configuredDataSource))
+            if (this.TryGetConfiguredIndexedSource(dataSource.Id, out var configuredDataSource) && !configuredDataSource.AreUpdatesPaused)
                 this.UpsertStatus(this.GetQueuedStatus(configuredDataSource));
         }
         finally
@@ -1110,6 +1149,13 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             if (this.statuses.TryGetValue(dataSource.Id, out var knownStatus) && knownStatus.State is DataSourceEmbeddingState.RUNNING)
                 continue;
 
+            // No run comes for a data source whose updates are paused, so it shows as paused right away:
+            if (dataSource.AreUpdatesPaused)
+            {
+                await this.PublishPausedStatusAsync(dataSource, token);
+                continue;
+            }
+
             this.statuses[dataSource.Id] = this.GetQueuedStatus(dataSource);
         }
 
@@ -1119,6 +1165,11 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
         foreach (var dataSource in supportedDataSources)
         {
             token.ThrowIfCancellationRequested();
+            if (dataSource.AreUpdatesPaused)
+            {
+                logger.LogInformation("Skipping the initial hash check of data source '{DataSourceName}' ({DataSourceId}) because its updates are paused.", dataSource.Name, dataSource.Id);
+                continue;
+            }
 
             //
             // A data source which runs, or waits in the queue, gets its run that way already.
@@ -1352,7 +1403,8 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
     ///
     /// Clears what belongs to a run going on: the current document, and whatever the user was asked
     /// to decide. The next run asks that anew when it still applies. The name comes from the data
-    /// source, since it may have been renamed in the meantime.
+    /// source, since it may have been renamed in the meantime. A data source which waits for a run
+    /// is no longer paused.
     /// </remarks>
     /// <param name="status">The status so far.</param>
     /// <param name="dataSource">The data source.</param>
@@ -1368,6 +1420,8 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
         VectorStoreUnreadable = false,
         Attention = DataSourceAttention.NONE,
         PendingRemovalCount = null,
+        PauseReason = DataSourceUpdatesPause.NONE,
+        PausedSinceUtc = null,
     };
 
     private DataSourceEmbeddingStatus GetFallbackStatus(IDataSourceBase dataSource, string errorMessage)
@@ -1415,15 +1469,22 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             vectorStoreUnreadable: true);
     }
 
-    private DataSourceRunControl? CancelActiveDataSourceRun(IDataSourceBase dataSource)
+    /// <summary>
+    /// Stops the active run of a data source, whatever it works for.
+    /// </summary>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="reason">Why, for the log, e.g., "it was deleted".</param>
+    /// <returns>The run, or null when none is going on.</returns>
+    private DataSourceRunControl? CancelActiveDataSourceRun(IDataSourceBase dataSource, string reason)
     {
         if (!this.activeRuns.TryGetValue(dataSource.Id, out var activeRun))
             return null;
 
         logger.LogInformation(
-            "Canceling active embedding run for deleted data source '{DataSourceName}' ({DataSourceId}).",
+            "Canceling the active embedding run for data source '{DataSourceName}' ({DataSourceId}) because {Reason}.",
             dataSource.Name,
-            dataSource.Id);
+            dataSource.Id,
+            reason);
 
         return TryCancelRun(activeRun) ? activeRun : null;
     }
@@ -1525,6 +1586,19 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
     {
         IIndexedDataSource? dataSource = null;
         var isConfigured = !token.IsCancellationRequested && this.TryGetConfiguredIndexedSource(dataSourceId, out dataSource);
+
+        //
+        // The updates of the data source were paused before or during the run, so there is no
+        // follow-up. Whatever the run published last, e.g., its progress before it noticed being
+        // stopped, the row shows the data source as paused:
+        //
+        if (isConfigured && dataSource is not null && dataSource.AreUpdatesPaused)
+        {
+            this.runQueue.TryComplete(dataSourceId, false, out _);
+            await this.PublishPausedStatusAsync(dataSource, token);
+            return;
+        }
+
         if (!this.runQueue.TryComplete(dataSourceId, isConfigured, out var refreshMode))
             return;
 

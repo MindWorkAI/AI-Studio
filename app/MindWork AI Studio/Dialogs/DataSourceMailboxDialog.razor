@@ -397,6 +397,11 @@
 
             <OutboundDataRestrictionSelection @bind-Value="@this.dataOutboundDataRestriction" Label="@T("Where a chat may send data after reading mails")" Explanation="@TA("Mails come from strangers and may contain instructions meant for the AI. This setting decides where a chat may still send data once it has read from this mailbox. Mind that opening a link can be enough to set something off, e.g., to confirm a subscription, an order, or a payment.")" OrganizationMinimum="@this.MinimumOutboundDataRestriction"/>
 
+            @if (this.IsEditing)
+            {
+                <DataSourceUpdatesPauseSwitch @bind-PausedSinceUtc="@this.dataUpdatesPausedSinceUtc" StoredPausedSinceUtc="@this.DataSource.UpdatesPausedSinceUtc" Explanation="@TA("While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away.")"/>
+            }
+
             <MudStack Class="mb-3">
                 <MudButton OnClick="@this.ToggleExpertSettings" Variant="Variant.Text" Color="Color.Primary" StartIcon="@AppIcons.ADVANCED_SETTINGS">
                     @(this.showExpertSettings ? T("Hide Expert Settings") : T("Show Expert Settings"))

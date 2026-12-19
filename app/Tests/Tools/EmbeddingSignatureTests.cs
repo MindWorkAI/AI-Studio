@@ -255,5 +255,7 @@ public sealed class EmbeddingSignatureTests
         public int MaxChunkTokenLength { get; set; }
 
         public int ChunkOverlapTokenLength { get; set; }
+
+        public DateTimeOffset? UpdatesPausedSinceUtc { get; set; }
     }
 }

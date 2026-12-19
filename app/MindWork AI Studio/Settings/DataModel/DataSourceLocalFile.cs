@@ -45,6 +45,9 @@ public record struct DataSourceLocalFile: IInternalDataSource
     public ConfidenceLevel ConfidenceLevel { get; set; } = ConfidenceLevel.UNKNOWN;
 
     /// <inheritdoc />
+    public DateTimeOffset? UpdatesPausedSinceUtc { get; set; }
+
+    /// <inheritdoc />
     public bool IsEnterpriseConfiguration { get; set; }
 
     /// <inheritdoc />

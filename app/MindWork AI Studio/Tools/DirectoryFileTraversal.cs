@@ -1,3 +1,5 @@
+using AIStudio.Tools.Git;
+
 namespace AIStudio.Tools;
 
 /// <summary>
@@ -70,6 +72,7 @@ internal static class DirectoryFileTraversal
     /// <param name="includeDirectory">Whether a subfolder is entered at all.</param>
     /// <param name="reportInaccessibleDirectory">Told about every folder which could not be read.</param>
     /// <param name="token">Checked before each folder is read; once it is cancelled, the enumeration throws an OperationCanceledException.</param>
+    /// <param name="includeWorkTree">Asked for every folder it reads which is a Git work tree, i.e. holds a .git file or folder, the root included: whether its files are returned and its subfolders entered.</param>
     /// <returns>The files, in the order the remarks of this class describe.</returns>
     public static IEnumerable<FileInfo> EnumerateFileEntries(
         string rootPath,
@@ -78,7 +81,8 @@ internal static class DirectoryFileTraversal
         Func<string, bool>? includeHiddenFile = null,
         Func<string, bool>? includeDirectory = null,
         Action<string, Exception>? reportInaccessibleDirectory = null,
-        CancellationToken token = default)
+        CancellationToken token = default,
+        Func<string, bool>? includeWorkTree = null)
     {
         var pendingDirectories = new Stack<string>();
         pendingDirectories.Push(rootPath);
@@ -104,6 +108,13 @@ internal static class DirectoryFileTraversal
                 reportInaccessibleDirectory?.Invoke(currentPath, exception);
                 continue;
             }
+
+            //
+            // The entries of the folder were read anyway, so telling a work tree apart costs no extra
+            // call, unless its subfolders were not listed:
+            //
+            if (includeWorkTree is not null && IsWorkTree(currentPath, files, subdirectories, includeSubdirectories) && !includeWorkTree(currentPath))
+                continue;
 
             Array.Sort(files, CompareNames);
             Array.Sort(subdirectories, CompareNames);
@@ -193,6 +204,24 @@ internal static class DirectoryFileTraversal
     private static bool HasHiddenName(string name) => name.StartsWith(HIDDEN_NAME_PREFIX);
 
     private static int CompareNames(FileSystemInfo first, FileSystemInfo second) => string.CompareOrdinal(first.Name, second.Name);
+
+    /// <summary>
+    /// Whether a folder is a Git work tree, judged by the entries the enumeration read.
+    /// </summary>
+    /// <param name="directoryPath">The folder.</param>
+    /// <param name="files">Its files.</param>
+    /// <param name="subdirectories">Its subfolders, when they were listed.</param>
+    /// <param name="subdirectoriesListed">Whether the subfolders were listed; otherwise, the disk is asked for a .git folder.</param>
+    /// <returns>True when the folder holds a .git file or folder.</returns>
+    private static bool IsWorkTree(string directoryPath, FileInfo[] files, DirectoryInfo[] subdirectories, bool subdirectoriesListed)
+    {
+        if (files.Any(file => string.Equals(file.Name, GitWorkTree.MARKER_NAME, StringComparison.Ordinal)))
+            return true;
+
+        return subdirectoriesListed
+            ? subdirectories.Any(subdirectory => string.Equals(subdirectory.Name, GitWorkTree.MARKER_NAME, StringComparison.Ordinal))
+            : Directory.Exists(Path.Combine(directoryPath, GitWorkTree.MARKER_NAME));
+    }
 
     private static bool IsHiddenFileLeftOut(FileInfo file, Func<string, bool>? includeHiddenFile)
     {

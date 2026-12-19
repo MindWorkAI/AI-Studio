@@ -1,0 +1,15 @@
+@inherits MSGComponentBase
+
+<MudText Typo="Typo.h6" Class="mb-3 mt-6">
+    @T("Updates")
+</MudText>
+<MudTextSwitch
+    Label="@T("Pause the updates?")"
+    Value="@(this.PausedSinceUtc is not null)"
+    ValueChanged="@this.PausedChanged"
+    LabelOn="@TA("Yes, keep the index as it is until you resume the updates")"
+    LabelOff="@T("No, keep the index up to date")"
+/>
+<MudJustifiedText Typo="Typo.body2" Class="mb-3">
+    @this.Explanation
+</MudJustifiedText>

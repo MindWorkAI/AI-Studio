@@ -575,6 +575,9 @@ public static class AppIcons
     /// <summary>Marks or inserts a heading, such as the Markdown heading in the chat input or the heading component of an assistant plugin.</summary>
     public const string HEADING = LucideIcons.LETTER_H;
 
+    /// <summary>Marks the Git repositories of a folder data source which the index keeps as they are, since another branch is checked out or Git is at work in them.</summary>
+    public const string HELD_GIT_REPOSITORIES = LucideIcons.GIT_BRANCH;
+
     /// <summary>Shows help, such as examples for file patterns or whether the lab fits a task.</summary>
     public const string HELP = LucideIcons.CIRCLE_QUESTION_MARK;
 
@@ -622,6 +625,9 @@ public static class AppIcons
 
     /// <summary>Marks whether a local directory data source includes its subfolders.</summary>
     public const string INCLUDE_SUBFOLDERS = LucideIcons.FOLDER_TREE;
+
+    /// <summary>Lets the index of a folder data source hold the branch checked out in a Git repository instead of the one it holds.</summary>
+    public const string INDEX_CHECKED_OUT_BRANCH = LucideIcons.GIT_BRANCH_PLUS;
 
     /// <summary>Shows information, such as details about an item or the Information page.</summary>
     public const string INFO = LucideIcons.INFO;
@@ -868,6 +874,9 @@ public static class AppIcons
 
     /// <summary>Marks the encoding in which a username and a password travel, such as when signing in to a mailbox.</summary>
     public const string PASSWORD_ENCODING = LucideIcons.BINARY;
+
+    /// <summary>Pauses a process, such as the updates of a data source. RESUME continues it.</summary>
+    public const string PAUSE = LucideIcons.PAUSE;
 
     /// <summary>Marks the component that reads PDF files, such as the PDFium version on the information page.</summary>
     public const string PDF_READER = LucideIcons.FILE_SCAN;

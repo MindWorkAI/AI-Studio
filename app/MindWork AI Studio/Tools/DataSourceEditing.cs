@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 using AIStudio.Dialogs;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
@@ -16,7 +18,8 @@ namespace AIStudio.Tools;
 /// embeddings page, which leads to it when the file or the folder of a data source cannot be
 /// reached -- so that saving a data source works the same way everywhere: the settings are stored,
 /// and the data source is indexed right after. Mailboxes are kept in a list of their own and have
-/// MailboxEditing instead.
+/// MailboxEditing instead. Pausing and resuming the updates is the exception: it works for every data
+/// source which AI Studio indexes itself, mailboxes included, and changes nothing else.
 /// </remarks>
 public static class DataSourceEditing
 {
@@ -30,6 +33,23 @@ public static class DataSourceEditing
     /// <returns>False when the data source is gone or managed by the organization.</returns>
     public static bool CanEdit(SettingsManager settingsManager, string dataSourceId) =>
         settingsManager.ConfigurationData.DataSources.Any(dataSource => dataSource.Id == dataSourceId && !dataSource.IsEnterpriseConfiguration);
+
+    /// <summary>
+    /// Finds a data source whose updates the user may pause or resume.
+    /// </summary>
+    /// <param name="settingsManager">The settings, which hold the data source.</param>
+    /// <param name="dataSourceId">The id of the data source.</param>
+    /// <param name="dataSource">The data source as the settings hold it, when the user may pause or resume its updates.</param>
+    /// <returns>False when the data source is gone, managed by the organization, or not indexed by AI Studio.</returns>
+    public static bool TryGetPausable(SettingsManager settingsManager, string dataSourceId, [NotNullWhen(true)] out IIndexedDataSource? dataSource)
+    {
+        dataSource = settingsManager.ConfigurationData.DataSources
+            .OfType<IIndexedDataSource>()
+            .Concat(settingsManager.ConfigurationData.Mailboxes.Cast<IIndexedDataSource>())
+            .FirstOrDefault(candidate => candidate.Id == dataSourceId && !candidate.IsEnterpriseConfiguration);
+
+        return dataSource is not null;
+    }
 
     /// <summary>
     /// Lets the user edit a data source, and stores and indexes it when they save.
@@ -112,4 +132,72 @@ public static class DataSourceEditing
         await embeddingService.QueueDataSourceAsync(editedDataSource);
         return true;
     }
+
+    /// <summary>
+    /// Pauses or resumes the updates of a data source which AI Studio indexes itself, a mailbox included.
+    /// </summary>
+    /// <remarks>
+    /// Pausing stops whatever runs for the data source right away, and resuming looks for what changed
+    /// in the meantime, cf. DataSourceEmbeddingService.QueueDataSourceAsync. A data source which is
+    /// paused already keeps the time since when. The caller tells the rest of the app that the
+    /// configuration changed, as the sender of that message.
+    /// </remarks>
+    /// <param name="settingsManager">The settings, which hold the data source.</param>
+    /// <param name="embeddingService">The service which indexes the data source.</param>
+    /// <param name="dataSourceId">The id of the data source.</param>
+    /// <param name="paused">True to pause the updates, false to resume them.</param>
+    /// <returns>True when the settings changed. False when the data source is gone, managed by the organization, or not indexed by AI Studio.</returns>
+    public static async Task<bool> SetUpdatesPausedAsync(SettingsManager settingsManager, DataSourceEmbeddingService embeddingService, string dataSourceId, bool paused)
+    {
+        IIndexedDataSource changedDataSource;
+        var dataSources = settingsManager.ConfigurationData.DataSources;
+        var mailboxes = settingsManager.ConfigurationData.Mailboxes;
+        var dataSourcePosition = dataSources.FindIndex(dataSource => dataSource.Id == dataSourceId);
+        var mailboxPosition = mailboxes.FindIndex(mailbox => mailbox.Id == dataSourceId);
+        if (dataSourcePosition >= 0)
+        {
+            var storedDataSource = dataSources[dataSourcePosition];
+            if (storedDataSource.IsEnterpriseConfiguration)
+                return false;
+
+            IInternalDataSource? changedInternalDataSource = storedDataSource switch
+            {
+                DataSourceLocalDirectory localDirectory => localDirectory with { UpdatesPausedSinceUtc = GetUpdatesPausedSince(localDirectory.UpdatesPausedSinceUtc, paused) },
+                DataSourceLocalFile localFile => localFile with { UpdatesPausedSinceUtc = GetUpdatesPausedSince(localFile.UpdatesPausedSinceUtc, paused) },
+                _ => null,
+            };
+
+            if (changedInternalDataSource is null)
+                return false;
+
+            dataSources[dataSourcePosition] = changedInternalDataSource;
+            changedDataSource = changedInternalDataSource;
+        }
+        else if (mailboxPosition >= 0)
+        {
+            var storedMailbox = mailboxes[mailboxPosition];
+            if (storedMailbox.IsEnterpriseConfiguration)
+                return false;
+
+            var changedMailbox = storedMailbox with { UpdatesPausedSinceUtc = GetUpdatesPausedSince(storedMailbox.UpdatesPausedSinceUtc, paused) };
+            mailboxes[mailboxPosition] = changedMailbox;
+            changedDataSource = changedMailbox;
+        }
+        else
+            return false;
+
+        await settingsManager.StoreSettings();
+        await embeddingService.QueueDataSourceAsync(changedDataSource);
+        return true;
+    }
+
+    /// <summary>
+    /// Since when the updates of a data source are paused once the user chose.
+    /// </summary>
+    /// <param name="storedPausedSinceUtc">Since when the settings say the updates are paused, or null while they run.</param>
+    /// <param name="paused">Whether the user chose to pause the updates.</param>
+    /// <returns>The time to store, which stays as it was for a data source paused already, or null when the updates run.</returns>
+    public static DateTimeOffset? GetUpdatesPausedSince(DateTimeOffset? storedPausedSinceUtc, bool paused) => paused
+        ? storedPausedSinceUtc ?? DateTimeOffset.UtcNow
+        : null;
 }

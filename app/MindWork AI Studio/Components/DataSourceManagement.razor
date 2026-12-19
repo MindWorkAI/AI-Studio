@@ -107,6 +107,12 @@
                     <MudTooltip Text="@T("Edit")">
                         <MudIconButton Color="Color.Info" Icon="@AppIcons.EDIT" OnClick="@(() => this.EditEntry(context))"/>
                     </MudTooltip>
+                    @if (context is IIndexedDataSource indexedDataSource)
+                    {
+                        <MudTooltip Text="@(indexedDataSource.AreUpdatesPaused ? T("Resume updates") : T("Pause updates"))">
+                            <MudIconButton Color="Color.Primary" Icon="@(indexedDataSource.AreUpdatesPaused ? AppIcons.RESUME : AppIcons.PAUSE)" OnClick="@(() => this.SetUpdatesPaused(indexedDataSource, !indexedDataSource.AreUpdatesPaused))"/>
+                        </MudTooltip>
+                    }
                     <MudTooltip Text="@T("Refresh")">
                         <MudIconButton Color="Color.Primary" Icon="@AppIcons.REFRESH" Disabled="@(!this.CanRefreshDataSource(context))" OnClick="@(() => this.RefreshDataSource(context))"/>
                     </MudTooltip>
