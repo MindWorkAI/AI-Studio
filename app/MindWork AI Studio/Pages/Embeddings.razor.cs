@@ -277,6 +277,14 @@ public partial class Embeddings : MSGComponentBase
         T("Updates paused since {0}. The data source stays searchable, but its index lacks what changed since then."),
         pausedSinceUtc.ToLocalTime().ToString("g", this.currentCulture));
 
+    /// <remarks>
+    /// For a data source which a single Git repository holds as a whole. Nobody paused it, so there
+    /// is no date: its updates go on by themselves once the indexed branch is back, or once Git is done.
+    /// </remarks>
+    private string GetGitPausedText(DataSourceUpdatesPause reason) => reason is DataSourceUpdatesPause.GIT_AT_WORK
+        ? T("Updates paused while Git is at work in the repository of this data source, e.g., to check out another branch. AI Studio looks at the repository again once Git is done.")
+        : T("Updates paused while another branch is checked out in the Git repository of this data source than the index holds. The data source stays searchable with the files of the indexed branch, and its updates go on once that branch is back.");
+
     private string FormatNumber(int value) => value.ToString("N0", this.currentCulture);
 
     /// <remarks>
@@ -603,6 +611,15 @@ public partial class Embeddings : MSGComponentBase
         if (!await this.DataSourceEmbeddingService.ApprovePendingRemovalAsync(status.DataSourceId, removalCount))
             await this.MessageBus.SendWarning(new(AppIcons.REMOVE_FROM_INDEX, TA("Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source.")));
 
+        this.ReloadStatuses();
+        await this.InvokeAsync(this.StateHasChanged);
+    }
+
+    /// <remarks>
+    /// The choice of a Git branch queues a run of the data source, which shows once the statuses are read again.
+    /// </remarks>
+    private async Task ReloadAfterBranchChosen()
+    {
         this.ReloadStatuses();
         await this.InvokeAsync(this.StateHasChanged);
     }

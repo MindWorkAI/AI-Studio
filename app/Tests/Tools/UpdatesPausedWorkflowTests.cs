@@ -17,8 +17,8 @@ namespace AIStudio.Tests.Tools;
 
 /// <summary>
 /// Checks that the embedding service starts no run for a data source whose updates the user paused,
-/// against a migrated SQLite store. Only the vector store is replaced, by one which refuses new
-/// embeddings.
+/// and how the updates go on, against a migrated SQLite store. Only the vector store is replaced, by
+/// one which refuses new embeddings.
 /// </summary>
 /// <remarks>
 /// The pause exists for the moment the files of a folder are about to change in bulk, e.g., while the
@@ -33,6 +33,8 @@ public sealed class UpdatesPausedWorkflowTests
 
     // Belongs to no embedding settings at all: a run would throw the stored index away for it.
     private const string STALE_SIGNATURE = "stale-signature";
+
+    private const string HELD_REPOSITORY = "tools/ä-repo";
 
     private static readonly DateTimeOffset PAUSED_SINCE = new(2026, 12, 19, 9, 30, 0, TimeSpan.Zero);
 
@@ -204,7 +206,45 @@ public sealed class UpdatesPausedWorkflowTests
         }
     }
 
+    [Test]
+    public async Task ChoosingTheBranchCheckedOutInARepositoryQueuesAHashCheck()
+    {
+        this.SetPinGitBranches(true);
+        await this.store.Client.UpsertGitRepositoryAsync(this.Source.Id, new(HELD_REPOSITORY, "main", null), CancellationToken.None);
+
+        var chosen = await this.service.IndexCheckedOutGitBranchAsync(this.Source.Id, HELD_REPOSITORY);
+
+        var repository = (await this.store.Client.GetGitRepositoriesAsync(this.Source.Id, CancellationToken.None)).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chosen, Is.True);
+            Assert.That(repository.IndexedBranch, Is.EqualTo("main"), "The run binds whichever branch is checked out by then.");
+            Assert.That(repository.SwitchApprovedUtc, Is.Not.Null, "The run removes the files gone with the switch without asking again.");
+            Assert.That(this.Queue.TryDequeue(out var request), Is.True, "A run carries out the choice.");
+            Assert.That(request!.RefreshMode, Is.EqualTo(DataSourceEmbeddingRefreshMode.HASH_CHECK));
+        }
+    }
+
+    [TestCase(true, "tools/unknown")]
+    [TestCase(false, HELD_REPOSITORY)]
+    public async Task ChoosingTheBranchCheckedOutNeedsARepositoryKeptOnItsBranch(bool pinGitBranches, string repositoryPath)
+    {
+        this.SetPinGitBranches(pinGitBranches);
+        await this.store.Client.UpsertGitRepositoryAsync(this.Source.Id, new(HELD_REPOSITORY, "main", null), CancellationToken.None);
+
+        var chosen = await this.service.IndexCheckedOutGitBranchAsync(this.Source.Id, repositoryPath);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chosen, Is.False);
+            Assert.That(this.Queue.TryDequeue(out _), Is.False, "Nothing to carry out.");
+            Assert.That(await this.store.Client.GetGitRepositoriesAsync(this.Source.Id, CancellationToken.None), Is.EqualTo(new GitRepositoryRecord[] { new(HELD_REPOSITORY, "main", null) }));
+        }
+    }
+
     private void SetPaused(DateTimeOffset? pausedSinceUtc) => this.settings.ConfigurationData.DataSources[0] = this.Source with { UpdatesPausedSinceUtc = pausedSinceUtc };
+
+    private void SetPinGitBranches(bool pinGitBranches) => this.settings.ConfigurationData.DataSources[0] = this.Source with { PinGitBranches = pinGitBranches };
 
     /// <summary>
     /// Writes two files and an index which holds both of them, under a signature which no embedding settings produce.

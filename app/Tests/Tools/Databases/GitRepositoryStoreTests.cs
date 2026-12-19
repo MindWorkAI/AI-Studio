@@ -70,6 +70,22 @@ public sealed class GitRepositoryStoreTests
     }
 
     [Test]
+    public async Task ChoosingTheCheckedOutBranchKeepsTheIndexedOneUntilTheNextRun()
+    {
+        var approvedUtc = new DateTimeOffset(2026, 12, 19, 21, 15, 0, TimeSpan.Zero);
+        await this.Client.UpsertGitRepositoryAsync(DATA_SOURCE_ID, new("tools/ä-repo", "main", null), TOKEN);
+        await this.Client.UpsertGitRepositoryAsync(OTHER_DATA_SOURCE_ID, new("tools/ä-repo", "main", null), TOKEN);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await this.Client.ApproveGitBranchSwitchAsync(DATA_SOURCE_ID, "tools/ä-repo", approvedUtc, TOKEN), Is.True);
+            Assert.That(await this.Client.ApproveGitBranchSwitchAsync(DATA_SOURCE_ID, "tools/unknown", approvedUtc, TOKEN), Is.False, "Only a repository the index holds can switch its branch.");
+            Assert.That(await this.Client.GetGitRepositoriesAsync(DATA_SOURCE_ID, TOKEN), Is.EqualTo(new GitRepositoryRecord[] { new("tools/ä-repo", "main", approvedUtc) }), "The index still holds the files of main until the run binds the branch checked out.");
+            Assert.That(await this.Client.GetGitRepositoriesAsync(OTHER_DATA_SOURCE_ID, TOKEN), Is.EqualTo(new GitRepositoryRecord[] { new("tools/ä-repo", "main", null) }));
+        }
+    }
+
+    [Test]
     public async Task RepositoriesCanBeForgottenOneByOneOrAllAtOnce()
     {
         await this.Client.UpsertGitRepositoryAsync(DATA_SOURCE_ID, new("app", "main", null), TOKEN);

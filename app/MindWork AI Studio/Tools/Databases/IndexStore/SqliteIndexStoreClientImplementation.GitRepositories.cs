@@ -39,6 +39,16 @@ public sealed partial class SqliteIndexStoreClientImplementation
         await context.SaveChangesAsync(token);
     }
 
+    public override async Task<bool> ApproveGitBranchSwitchAsync(string dataSourceId, string repositoryPath, DateTimeOffset approvedUtc, CancellationToken token)
+    {
+        await using var context = this.CreateContext();
+        var approved = await context.GitRepositories
+            .Where(repository => repository.DataSourceId == dataSourceId && repository.RepositoryPath == repositoryPath)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(repository => repository.SwitchApprovedUtc, approvedUtc), token);
+
+        return approved > 0;
+    }
+
     public override async Task DeleteGitRepositoryAsync(string dataSourceId, string repositoryPath, CancellationToken token)
     {
         await using var context = this.CreateContext();

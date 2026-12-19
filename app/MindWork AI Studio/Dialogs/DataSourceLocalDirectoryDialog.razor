@@ -63,6 +63,17 @@
                 LabelOff="@T("No, only index files in the selected folder")"
             />
 
+            <MudTextSwitch
+                Label="@T("Keep Git repositories on their indexed branch?")"
+                Value="@this.dataPinGitBranches"
+                ValueChanged="@(value => this.dataPinGitBranches = value)"
+                LabelOn="@T("Yes, keep each repository on the branch the index holds")"
+                LabelOff="@T("No, index whichever branch is checked out")"
+            />
+            <MudJustifiedText Typo="Typo.body2" Class="mb-3">
+                @TA("When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead.")
+            </MudJustifiedText>
+
             <MudText Typo="Typo.h6" Class="mb-3 mt-6">
                 @T("Files to include")
             </MudText>

@@ -1,0 +1,48 @@
+@inherits MSGComponentBase
+
+<MudPaper Class="pa-3 border-dashed border rounded-lg mt-2" Elevation="0">
+    <MudStack Spacing="2">
+        <MudStack Row="@true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@AppIcons.HELD_GIT_REPOSITORIES" Color="Color.Default" Size="Size.Small"/>
+            <MudText Typo="Typo.subtitle1">@T("Git repositories kept as indexed")</MudText>
+        </MudStack>
+        <MudJustifiedText Typo="Typo.body2">
+            @TA("In these Git repositories, another branch is checked out than the index holds, or Git is at work right now. AI Studio keeps their files in the index as they are, so you can still search them, and updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.")
+        </MudJustifiedText>
+        <MudTable Items="@this.Repositories" Dense="@true" Hover="@true" Elevation="0" Breakpoint="Breakpoint.None" Class="border-dashed border rounded-lg">
+            <ColGroup>
+                <col/>
+                <col style="width: 12em;"/>
+                <col style="width: 12em;"/>
+                <col style="width: 7em;"/>
+            </ColGroup>
+            <HeaderContent>
+                <MudTh>@T("Repository")</MudTh>
+                <MudTh>@T("Checked out")</MudTh>
+                <MudTh>@T("Indexed")</MudTh>
+                <MudTh>@T("Actions")</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd Style="white-space: normal; overflow-wrap: anywhere;">
+                    @* Captions render as spans, so the path needs to be told to take its own line. *@
+                    <MudText Typo="Typo.body2">@GetName(context)</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@context.WorkTreePath</MudText>
+                </MudTd>
+                <MudTd Style="white-space: normal; overflow-wrap: anywhere;">
+                    <MudText Typo="Typo.body2">@this.GetCheckedOutText(context)</MudText>
+                </MudTd>
+                <MudTd Style="white-space: normal; overflow-wrap: anywhere;">
+                    <MudText Typo="Typo.body2">@this.GetIndexedText(context)</MudText>
+                </MudTd>
+                <MudTd>
+                    @if (CanIndexCheckedOutBranch(context))
+                    {
+                        <MudTooltip Text="@T("Index the checked-out branch instead")">
+                            <MudIconButton Icon="@AppIcons.INDEX_CHECKED_OUT_BRANCH" Color="Color.Warning" Size="Size.Small" OnClick="@(async () => await this.IndexCheckedOutBranch(context))"/>
+                        </MudTooltip>
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudStack>
+</MudPaper>

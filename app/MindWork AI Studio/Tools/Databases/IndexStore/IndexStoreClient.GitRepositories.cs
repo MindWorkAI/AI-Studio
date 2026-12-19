@@ -24,6 +24,20 @@ public abstract partial class IndexStoreClient
     public abstract Task UpsertGitRepositoryAsync(string dataSourceId, GitRepositoryRecord repository, CancellationToken token);
 
     /// <summary>
+    /// Records that the user chose to index the branch checked out in a Git repository instead of the one the index holds.
+    /// </summary>
+    /// <remarks>
+    /// The branch stays as it is: the next run binds the repository to whichever branch is checked
+    /// out by then, so the store never names a branch whose files the index does not hold.
+    /// </remarks>
+    /// <param name="dataSourceId">The data source.</param>
+    /// <param name="repositoryPath">The folder of the repository, relative to the folder of the data source.</param>
+    /// <param name="approvedUtc">When the user chose so.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>True when the choice was recorded, false when the index holds no such repository.</returns>
+    public abstract Task<bool> ApproveGitBranchSwitchAsync(string dataSourceId, string repositoryPath, DateTimeOffset approvedUtc, CancellationToken token);
+
+    /// <summary>
     /// Forgets a Git repository which is gone from the data source.
     /// </summary>
     /// <param name="dataSourceId">The data source.</param>

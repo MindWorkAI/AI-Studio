@@ -1,3 +1,4 @@
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Databases.IndexStore;
 using AIStudio.Tools.Databases.VectorStore;
 
@@ -70,6 +71,35 @@ public sealed partial class DataSourceEmbeddingService
         }
 
         logger.LogInformation("The user approved removing {RemovalCount} documents from the index of data source '{DataSourceId}'.", removalCount, dataSourceId);
+        await this.QueueDataSourceAsync(dataSource, true, DataSourceEmbeddingRefreshMode.HASH_CHECK);
+        return true;
+    }
+
+    /// <summary>
+    /// Records that the user chose to index the branch checked out in a Git repository of a folder
+    /// data source, instead of the one the index holds, and runs the data source to carry it out.
+    /// </summary>
+    /// <remarks>
+    /// The run binds the repository to whichever branch is checked out by then, and the files gone
+    /// with the switch leave the index without the question about a mass removal: the user just
+    /// agreed to them, cf. GitBranchBinding.
+    /// </remarks>
+    /// <param name="dataSourceId">The data source.</param>
+    /// <param name="repositoryPath">The folder of the repository, relative to the folder of the data source, as the status names it.</param>
+    /// <returns>True when the choice was recorded. False when the index holds no such repository, or cannot be reached.</returns>
+    public async Task<bool> IndexCheckedOutGitBranchAsync(string dataSourceId, string repositoryPath)
+    {
+        if (!this.TryGetConfiguredIndexedSource(dataSourceId, out var dataSource) || dataSource is not DataSourceLocalDirectory { PinGitBranches: true })
+            return false;
+
+        var indexStore = await databaseClientProvider.GetIndexStoreAsync(CancellationToken.None);
+        if (!await indexStore.ApproveGitBranchSwitchAsync(dataSourceId, repositoryPath, DateTimeOffset.UtcNow, CancellationToken.None))
+        {
+            logger.LogInformation("The checked out branch of the Git repository '{RepositoryPath}' of data source '{DataSourceId}' was not chosen, since the index holds no such repository or cannot be reached.", repositoryPath, dataSourceId);
+            return false;
+        }
+
+        logger.LogInformation("The user chose to index the checked out branch of the Git repository '{RepositoryPath}' of data source '{DataSourceId}'.", repositoryPath, dataSourceId);
         await this.QueueDataSourceAsync(dataSource, true, DataSourceEmbeddingRefreshMode.HASH_CHECK);
         return true;
     }

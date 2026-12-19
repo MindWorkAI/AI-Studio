@@ -57,6 +57,9 @@ public partial class DataSourceLocalDirectoryDialog : MSGComponentBase
     private int dataMaxFileSizeMegabytes = FolderFileSelection.DEFAULT_MAX_FILE_SIZE_MEGABYTES;
     private bool dataIncludeSubdirectories = DataSourceLocalDirectory.DEFAULT_INCLUDE_SUBDIRECTORIES;
     private bool dataIncludeHiddenFilesAndFolders = DataSourceLocalDirectory.DEFAULT_INCLUDE_HIDDEN_FILES_AND_FOLDERS;
+
+    // New data sources keep their Git repositories on their branch. Those from before the option keep their behavior, cf. DataSourceLocalDirectory.PinGitBranches:
+    private bool dataPinGitBranches = true;
     private int dataMaxChunkTokenLength;
     private int dataChunkOverlapTokenLength = DataSourceEmbeddingService.DEFAULT_CHUNK_OVERLAP_TOKEN_LENGTH;
     private ushort dataMaxMatches = 10;
@@ -116,6 +119,7 @@ public partial class DataSourceLocalDirectoryDialog : MSGComponentBase
             this.dataMaxFileSizeMegabytes = this.DataSource.EffectiveMaxFileSizeMegabytes;
             this.dataIncludeSubdirectories = this.DataSource.IncludeSubdirectories;
             this.dataIncludeHiddenFilesAndFolders = this.DataSource.IncludeHiddenFilesAndFolders;
+            this.dataPinGitBranches = this.DataSource.PinGitBranches;
             this.dataMaxChunkTokenLength = this.DataSource.MaxChunkTokenLength;
             this.dataChunkOverlapTokenLength = this.DataSource.ChunkOverlapTokenLength;
             this.dataConfidenceLevel = this.DataSource.ConfidenceLevel;
@@ -260,6 +264,7 @@ public partial class DataSourceLocalDirectoryDialog : MSGComponentBase
         MaxFileSizeMegabytes = this.dataMaxFileSizeMegabytes,
         IncludeSubdirectories = this.dataIncludeSubdirectories,
         IncludeHiddenFilesAndFolders = this.dataIncludeHiddenFilesAndFolders,
+        PinGitBranches = this.dataPinGitBranches,
         MaxChunkTokenLength = this.dataMaxChunkTokenLength,
         ChunkOverlapTokenLength = this.dataChunkOverlapTokenLength,
         ConfidenceLevel = this.dataConfidenceLevel,

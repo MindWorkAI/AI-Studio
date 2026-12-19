@@ -101,6 +101,12 @@
                                     @this.GetPausedText(pausedSinceUtc)
                                 </MudText>
                             }
+                            else if (status is { State: DataSourceEmbeddingState.PAUSED, PauseReason: DataSourceUpdatesPause.OTHER_GIT_BRANCH or DataSourceUpdatesPause.GIT_AT_WORK })
+                            {
+                                <MudText Typo="Typo.body2">
+                                    @this.GetGitPausedText(status.PauseReason)
+                                </MudText>
+                            }
 
                             @if (IsMailbox(status))
                             {
@@ -128,6 +134,11 @@
                                 <MudText Typo="Typo.body2">
                                     @this.GetCurrentDocumentText(status)
                                 </MudText>
+                            }
+
+                            @if (status.HeldGitRepositories.Count > 0)
+                            {
+                                <DataSourceHeldGitRepositories DataSourceId="@status.DataSourceId" Repositories="@status.HeldGitRepositories" BranchChosen="@this.ReloadAfterBranchChosen"/>
                             }
 
                             @*
