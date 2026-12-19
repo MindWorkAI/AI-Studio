@@ -260,9 +260,9 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
     /// Both of these decide between search services, so they appear once there is something to
     /// decide: a second configured service. The preferred service additionally has no meaning
     /// while every service is asked anyway.<br/><br/>
-    /// Neither is given a default value on purpose. The dialog would append the stored value to
-    /// the description, and a strategy reads as a sentence rather than as a value — so what
-    /// happens without a choice is part of the description instead.
+    /// The strategy names its default, which the dialog shows as the empty entry of the choice. The
+    /// preferred service names none, since without one the services are asked in a fixed order,
+    /// which its description says.
     /// </remarks>
     public bool IsSettingsFieldVisible(string fieldName, IReadOnlyDictionary<string, string> settingsValues)
     {
