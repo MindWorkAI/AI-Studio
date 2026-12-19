@@ -444,7 +444,7 @@ public partial class Embeddings : MSGComponentBase
         return string.IsNullOrWhiteSpace(fileName) ? filePath : fileName;
     }
 
-    private static string GetOccurrenceText(DataSourceEmbeddingFailure failure) => failure.OccurredAtUtc > DateTimeOffset.MinValue ? failure.OccurredAtUtc.ToLocalTime().ToString("g") : string.Empty;
+    private string GetOccurrenceText(DataSourceEmbeddingFailure failure) => failure.OccurredAtUtc > DateTimeOffset.MinValue ? failure.OccurredAtUtc.ToLocalTime().ToString("g", this.currentCulture) : string.Empty;
 
     /// <remarks>
     /// A failure which was not about one file, such as a folder which is gone, carries the name of
