@@ -104,7 +104,9 @@ Rules which are easy to break:
   (`StoredIndexDecision.HOLD`), so a server which is down for a moment never costs a whole index. A new setting
   which changes how a text is cut goes into both signatures, one which only names where the model runs into the
   embedding signature alone. Decide about a stored index nowhere else, and send the probes only to a provider
-  which passed `AllowsEmbedding`.
+  which passed `AllowsEmbedding`. The dialogs compare as well before they ask
+  (`DataSourceEmbeddingService.CompareWithStoredIndexAsync`), but only to leave out of the question what the new
+  embedding provider keeps: the run checks again and decides.
 - **A search finds the generation the row of a document names, and nothing else.** A row whose chunk count is
   zero names none yet. The keyword search joins on it (`SqliteIndexStoreClientImplementation.MatchChunks`), and
   the vector search leaves out `IndexStoreClient.GetHiddenChunksAsync`, which the runtime matches against the
