@@ -12,36 +12,150 @@ internal sealed partial class FileSourceIndexer
     private async Task<bool> RelocateStoredFilesAsync(IndexedRunContext context, IDataSource dataSource, CancellationToken token)
     {
         DocumentRunProgress? progress = null;
-        foreach (var (oldPath, record) in context.Manifest.Files.ToArray())
+        var relocatedFiles = new List<RenamedFile>();
+        try
         {
-            token.ThrowIfCancellationRequested();
-            var file = FindRelocatedFile(dataSource, oldPath, record);
-            if (file is null || record.ParentFileId is not { } parentFileId || (!DataSourceEmbeddingManifest.PATH_COMPARER.Equals(oldPath, file.FullName) && context.Manifest.Files.ContainsKey(file.FullName)))
-                continue;
+            foreach (var (oldPath, record) in context.Manifest.Files.ToArray())
+            {
+                token.ThrowIfCancellationRequested();
+                var file = FindRelocatedFile(dataSource, oldPath, record);
+                if (file is null || record.ParentFileId is null || (!DataSourceEmbeddingManifest.PATH_COMPARER.Equals(oldPath, file.FullName) && context.Manifest.Files.ContainsKey(file.FullName)))
+                    continue;
 
-            progress ??= DocumentRunProgress.FromStoredState(context, context.Manifest.Files.Count, logger);
-            if (progress.HasDoneItsShare(DateTimeOffset.UtcNow))
-                return false;
-            progress.Publish();
+                progress ??= DocumentRunProgress.FromStoredState(context, context.Manifest.Files.Count, logger);
+                if (progress.HasDoneItsShare(DateTimeOffset.UtcNow))
+                    return false;
+                progress.Publish();
 
-            var relativePath = this.TryGetRelativePath(dataSource, file);
-            // Use the metadata which passed the reuse check. If the file changes during these
-            // writes, enumeration must see a different fingerprint and index its new content.
-            var fingerprint = BuildFileMetadataHash(file.FullName, file.Name, record.LastWriteUtc.UtcDateTime, record.FileSize);
+                var relocatedFile = new RenamedFile(oldPath, record, file);
+                await this.MoveStoredFileAsync(context, dataSource, relocatedFile, token);
+                relocatedFiles.Add(relocatedFile);
+            }
 
-            // Vectors first, then SQLite. Selecting by the unchanged parent id makes this safe to
-            // retry if cancellation or a crash falls between the two writes. A failure aborts the
-            // run before missing-file cleanup can remove the documents we are reconnecting.
-            await context.VectorStore.RelocateEmbeddingFileAsync(context.CollectionName, parentFileId, file.FullName, relativePath, fingerprint, token);
-            token.ThrowIfCancellationRequested();
-            await context.IndexStore.RelocateFileAsync(dataSource.Id, parentFileId, file.FullName, relativePath, fingerprint, token);
-            context.Manifest.Files.Remove(oldPath);
-            context.Manifest.Files[file.FullName] = record with { Fingerprint = fingerprint, RelativePath = relativePath };
-
-            logger.LogInformation("Reused stored embeddings for relocated file '{OldPath}' at '{NewPath}' in data source '{DataSourceId}'.", oldPath, file.FullName, dataSource.Id);
+            return true;
         }
+        finally
+        {
+            this.LogMovedFiles(dataSource, relocatedFiles, "relocated");
+        }
+    }
 
-        return true;
+    /// <summary>
+    /// Moves the stored files which a run finds under another name within the data source, before it
+    /// counts what vanished and removes it.
+    /// </summary>
+    /// <remarks>
+    /// Renaming files, or moving a subfolder within the data source, leaves the index with paths
+    /// which no longer exist, and the files under paths it does not know. Without this, every one of
+    /// them would leave the index and be embedded anew, cf. RenamedFiles. Only once a step got
+    /// through every candidate, the run removes what is left, so a step which ends early removes nothing.
+    /// </remarks>
+    /// <param name="context">The run.</param>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="inputFiles">The files this run found.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>False when the step did its share before it got through every candidate.</returns>
+    private async Task<bool> MoveRenamedFilesAsync(IndexedRunContext context, IDataSource dataSource, FileEnumerationResult inputFiles, CancellationToken token)
+    {
+        var manifest = context.Manifest;
+        var candidateGroups = RenamedFiles.FindCandidates(manifest, GetVanishedFiles(GetGoneFiles(manifest.Files.Keys, inputFiles.Files, inputFiles.OutOfReachDirectories)), inputFiles.Files);
+        if (candidateGroups.Count == 0)
+            return true;
+
+        var progress = DocumentRunProgress.FromStoredState(context, manifest.Files.Count, logger);
+        progress.Publish();
+
+        var renamedFiles = new List<RenamedFile>();
+        try
+        {
+            foreach (var candidates in candidateGroups)
+            {
+                // Asked per group only, so every step gets through at least one, however long its hashes take:
+                if (progress.HasDoneItsShare(DateTimeOffset.UtcNow))
+                    return false;
+
+                var contentHashes = new Dictionary<string, string>(StringComparer.Ordinal);
+                if (candidates.ComparesContent)
+                {
+                    foreach (var file in candidates.NewFiles)
+                    {
+                        // A file which is gone or cannot be read now is no rename, and the run treats it as it would without this:
+                        if (await TryComputeContentHashAsync(file, token) is { } contentHash)
+                            contentHashes[file.FullName] = contentHash;
+                    }
+                }
+
+                foreach (var renamedFile in RenamedFiles.Pair(manifest, candidates, contentHashes))
+                {
+                    await this.MoveStoredFileAsync(context, dataSource, renamedFile, token);
+                    renamedFiles.Add(renamedFile);
+                }
+            }
+
+            return true;
+        }
+        finally
+        {
+            this.LogMovedFiles(dataSource, renamedFiles, "renamed or moved within the data source");
+        }
+    }
+
+    /// <summary>
+    /// Moves what both stores hold of a file to its new path, and keeps its chunks and vectors.
+    /// </summary>
+    /// <param name="context">The run.</param>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="movedFile">The stored file and where it is now.</param>
+    /// <param name="token">The cancellation token.</param>
+    private async Task MoveStoredFileAsync(IndexedRunContext context, IDataSource dataSource, RenamedFile movedFile, CancellationToken token)
+    {
+        var (oldPath, record, file) = movedFile;
+        var relativePath = this.TryGetRelativePath(dataSource, file);
+
+        // Use the metadata which passed the reuse check. If the file changes during these
+        // writes, enumeration must see a different fingerprint and index its new content.
+        var fingerprint = BuildFileMetadataHash(file.FullName, file.Name, record.LastWriteUtc.UtcDateTime, record.FileSize);
+
+        // Vectors first, then SQLite. Selecting by the unchanged parent id makes this safe to
+        // retry if cancellation or a crash falls between the two writes. A failure aborts the
+        // run before missing-file cleanup can remove the documents we are reconnecting.
+        await context.VectorStore.RelocateEmbeddingFileAsync(context.CollectionName, record.ParentFileId!, file.FullName, relativePath, fingerprint, token);
+        token.ThrowIfCancellationRequested();
+        await context.IndexStore.RelocateFileAsync(dataSource.Id, record.ParentFileId!, file.FullName, relativePath, fingerprint, token);
+        context.Manifest.Files.Remove(oldPath);
+        context.Manifest.Files[file.FullName] = record with { Fingerprint = fingerprint, RelativePath = relativePath };
+    }
+
+    private static async Task<string?> TryComputeContentHashAsync(FileInfo file, CancellationToken token)
+    {
+        try
+        {
+            return await FileContentHash.ComputeAsync(file.FullName, token);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Logs the files a step moved, once per step, since a moved folder moves thousands of them at once.
+    /// </summary>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="movedFiles">The files the step moved.</param>
+    /// <param name="how">How the files came to their new paths, for the log.</param>
+    private void LogMovedFiles(IDataSource dataSource, IReadOnlyList<RenamedFile> movedFiles, string how)
+    {
+        if (movedFiles.Count == 0)
+            return;
+
+        logger.LogInformation(
+            "Reused the stored embeddings of {MovedFiles} file(s) of data source '{DataSourceName}' ({DataSourceId}), which were {How}. Examples={MovedExamples}.",
+            movedFiles.Count,
+            dataSource.Name,
+            dataSource.Id,
+            how,
+            string.Join(", ", movedFiles.Take(MAX_LOGGED_EXCLUDED_FILE_EXAMPLES).Select(movedFile => $"'{movedFile.OldPath}' -> '{movedFile.File.FullName}'")));
     }
 
     /// <summary>

@@ -31,8 +31,9 @@ namespace AIStudio.Tools.Services.Indexing;
 /// hash, so a folder which is indexed for the first time stays out of every search until its index
 /// is complete, cf. DocumentRunProgress.PauseRunAsync.
 ///
-/// A run which finds many files gone from the disk at once asks the user before it removes them,
-/// cf. IndexRemovalGuard, and changes nothing meanwhile.
+/// A file renamed or moved within the data source keeps its chunks and vectors under its new path,
+/// cf. RenamedFiles. A run which finds many files gone from the disk at once asks the user before it
+/// removes them, cf. IndexRemovalGuard, and changes nothing meanwhile.
 ///
 /// A folder data source may keep its Git repositories on the branch the index holds of each, cf.
 /// GitBranchBinding: while another branch is checked out, the files of the repository stay in the
@@ -171,6 +172,10 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                 dataSource.Id,
                 keptFiles,
                 string.Join(", ", inputFiles.HeldGitRepositories.Take(MAX_LOGGED_EXCLUDED_FILE_EXAMPLES).Select(DescribeForLog)));
+
+        // A renamed file is not gone, cf. RenamedFiles:
+        if (!await this.MoveRenamedFilesAsync(context, dataSource, inputFiles, token))
+            return await DocumentRunProgress.FromStoredState(context, manifest.Files.Count, logger).PauseRunAsync(null, "matching renamed files paused", token);
 
         //
         // Many files gone at once are seldom meant to leave the index for good, e.g., after checking
