@@ -68,6 +68,13 @@ public sealed record DataSourceEmbeddingStatus(
     public IReadOnlyList<DataSourceEmbeddingExcludedFolderGroup> ExcludedFolders { get; init; } = [];
 
     /// <summary>
+    /// The Git repositories of a folder data source whose files the index keeps as they are, since
+    /// another branch is checked out than the index holds, or since Git is at work in them. Their
+    /// files count as indexed, since the index still holds them.
+    /// </summary>
+    public IReadOnlyList<DataSourceHeldGitRepository> HeldGitRepositories { get; init; } = [];
+
+    /// <summary>
     /// Every selected document the run skipped, whether it may become readable after changing or
     /// was excluded before extraction. Files outside the configured patterns are not selected and
     /// therefore do not count here.

@@ -295,4 +295,70 @@ public sealed class DirectoryFileTraversalTests
                 Directory.Delete(rootPath, true);
         }
     }
+
+    [Test]
+    public async Task AWorkTreeLeftOutGivesNoFilesAndIsNotEntered()
+    {
+        var rootPath = Path.Combine(Path.GetTempPath(), $"ai-studio-traversal-work-trees-{Guid.NewGuid():N}");
+        var rootFilePath = Path.Combine(rootPath, "a.txt");
+        var linkedFilePath = Path.Combine(rootPath, "linked", "e.txt");
+        var otherFilePath = Path.Combine(rootPath, "other", "d.txt");
+        Directory.CreateDirectory(Path.Combine(rootPath, ".git"));
+        Directory.CreateDirectory(Path.Combine(rootPath, "repo", ".git"));
+        Directory.CreateDirectory(Path.Combine(rootPath, "repo", "sub"));
+        Directory.CreateDirectory(Path.Combine(rootPath, "linked"));
+        Directory.CreateDirectory(Path.Combine(rootPath, "other"));
+
+        try
+        {
+            await File.WriteAllTextAsync(rootFilePath, "root");
+            await File.WriteAllTextAsync(Path.Combine(rootPath, "repo", "b.txt"), "held");
+            await File.WriteAllTextAsync(Path.Combine(rootPath, "repo", "sub", "c.txt"), "held below");
+            await File.WriteAllTextAsync(Path.Combine(rootPath, "linked", ".git"), "gitdir: ../.git/worktrees/linked");
+            await File.WriteAllTextAsync(linkedFilePath, "linked");
+            await File.WriteAllTextAsync(otherFilePath, "other");
+
+            var askedWorkTrees = new List<string>();
+            var files = DirectoryFileTraversal.EnumerateFiles(rootPath, true, false).ToList();
+            var filesLeavingOutRepo = DirectoryFileTraversal.EnumerateFileEntries(rootPath, true, false, includeWorkTree: workTreePath =>
+            {
+                askedWorkTrees.Add(Path.GetRelativePath(rootPath, workTreePath));
+                return Path.GetFileName(workTreePath) is not "repo";
+            }).Select(file => file.FullName).ToList();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(files, Has.Count.EqualTo(5), "Without the callback, nothing changes.");
+                Assert.That(filesLeavingOutRepo, Is.EqualTo(new[] { rootFilePath, linkedFilePath, otherFilePath }));
+                Assert.That(askedWorkTrees, Is.EqualTo(new[] { ".", "linked", "repo" }), "The root is asked as well; a .git file makes a work tree like a .git folder.");
+            }
+        }
+        finally
+        {
+            Directory.Delete(rootPath, true);
+        }
+    }
+
+    [Test]
+    public async Task ARootWorkTreeIsFoundWithoutListingSubfolders()
+    {
+        var rootPath = Path.Combine(Path.GetTempPath(), $"ai-studio-traversal-root-work-tree-{Guid.NewGuid():N}");
+        var filePath = Path.Combine(rootPath, "a.txt");
+        Directory.CreateDirectory(Path.Combine(rootPath, ".git"));
+
+        try
+        {
+            await File.WriteAllTextAsync(filePath, "root");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(DirectoryFileTraversal.EnumerateFiles(rootPath, false, false), Is.EqualTo(new[] { filePath }));
+                Assert.That(DirectoryFileTraversal.EnumerateFileEntries(rootPath, false, false, includeWorkTree: _ => false), Is.Empty);
+            }
+        }
+        finally
+        {
+            Directory.Delete(rootPath, true);
+        }
+    }
 }

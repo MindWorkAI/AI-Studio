@@ -26,7 +26,8 @@ namespace AIStudio.Tools.Services.Indexing;
 /// <param name="inputIgnoredFiles">Files found during enumeration but intentionally not selected for indexing.</param>
 /// <param name="filePatternExclusions">Files intentionally excluded by the configured patterns or the exclusion list, summarized by file type.</param>
 /// <param name="excludedFolders">Folders intentionally left out by the exclusion list, summarized by name.</param>
-internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDocuments, int failedInputs, string lastInputError, IEnumerable<DataSourceEmbeddingFailure> inputFailures, ILogger logger, IEnumerable<DataSourceEmbeddingIgnoredFile>? inputIgnoredFiles = null, IEnumerable<DataSourceEmbeddingFilePatternGroup>? filePatternExclusions = null, IEnumerable<DataSourceEmbeddingExcludedFolderGroup>? excludedFolders = null)
+/// <param name="heldGitRepositories">Git repositories whose files the index keeps as they are, cf. DataSourceHeldGitRepository.</param>
+internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDocuments, int failedInputs, string lastInputError, IEnumerable<DataSourceEmbeddingFailure> inputFailures, ILogger logger, IEnumerable<DataSourceEmbeddingIgnoredFile>? inputIgnoredFiles = null, IEnumerable<DataSourceEmbeddingFilePatternGroup>? filePatternExclusions = null, IEnumerable<DataSourceEmbeddingExcludedFolderGroup>? excludedFolders = null, IEnumerable<DataSourceHeldGitRepository>? heldGitRepositories = null)
 {
     /// <summary>
     /// How often the block progress within one document is reported to the user interface at most.
@@ -40,6 +41,8 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     private readonly IReadOnlyList<DataSourceEmbeddingFilePatternGroup> filePatternExclusions = filePatternExclusions?.ToList() ?? [];
 
     private readonly IReadOnlyList<DataSourceEmbeddingExcludedFolderGroup> excludedFolders = excludedFolders?.ToList() ?? [];
+
+    private readonly IReadOnlyList<DataSourceHeldGitRepository> heldGitRepositories = heldGitRepositories?.ToList() ?? [];
 
     /// <summary>
     /// The documents this run read, whether indexing them worked or not, cf. HasDoneItsShare.
@@ -529,6 +532,25 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     }
 
     /// <summary>
+    /// Ends a run which leaves the index of its data source as it is, since the files it would read
+    /// are out of reach for now, through nobody's fault.
+    /// </summary>
+    /// <remarks>
+    /// E.g. since the Git repository which holds the whole data source has another branch checked
+    /// out than the index holds. Nothing is written, so the next run picks up from the state the
+    /// index holds. Unlike a failure, nothing asks the user for attention: the data source shows
+    /// as paused, with the reason, until a run finds the files again.
+    /// </remarks>
+    /// <param name="reason">Why the run left the index as it is.</param>
+    /// <param name="outOfReachRepositories">The Git repositories whose files are out of reach.</param>
+    public void PublishPaused(DataSourceUpdatesPause reason, IReadOnlyList<DataSourceHeldGitRepository> outOfReachRepositories) =>
+        context.PublishStatus(this.CreateStatus(DataSourceEmbeddingState.PAUSED, string.Empty, string.Empty, null, null) with
+        {
+            PauseReason = reason,
+            HeldGitRepositories = outOfReachRepositories,
+        });
+
+    /// <summary>
     /// Stores what a run found about the data source as a whole, and tidies up the collection.
     /// </summary>
     /// <remarks>
@@ -636,5 +658,6 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
         IgnoredFiles = this.ignoredFiles,
         FilePatternExclusions = this.filePatternExclusions,
         ExcludedFolders = this.excludedFolders,
+        HeldGitRepositories = this.heldGitRepositories,
     };
 }
