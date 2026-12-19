@@ -124,7 +124,7 @@ public sealed class FilePatternExclusionTests
     }
 
     [Test]
-    public void EnvironmentDefaultsExcludeVisibleEnvironmentFoldersRatherThanDotEnvFiles()
+    public void EnvironmentDefaultsExcludeVisibleEnvironmentFoldersAndDotEnvFiles()
     {
         var defaults = FileExclusions.Parse(FileExclusions.DEFAULT_PATTERNS);
 
@@ -132,9 +132,10 @@ public sealed class FilePatternExclusionTests
         {
             Assert.That(FileExclusions.ExcludesFolder("env", defaults), Is.True);
             Assert.That(FileExclusions.ExcludesFolder("venv", defaults), Is.True);
-            Assert.That(FileExclusions.ExcludesFile(".env", defaults), Is.False);
+            Assert.That(FileExclusions.ExcludesFile(".env", defaults), Is.True,
+                "A .env file holds passwords and keys, and a data source may include hidden files.");
             Assert.That(FileExclusions.ExcludesFolder(".env", defaults), Is.False,
-                "Hidden folders are handled by the hidden-file switch, not by the default exclusion list.");
+                "A hidden folder of this name holds no keys: the hidden-file switch handles it, not the default exclusion list.");
         }
     }
 

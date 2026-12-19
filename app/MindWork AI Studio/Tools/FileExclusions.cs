@@ -69,6 +69,17 @@ internal static class FileExclusions
     private const string DATABASE_FILES = "*.db; *.db3; *.db-*; *.sqlite; *.sqlite3; *.sqlite-*";
     private const string DISK_IMAGE_FILES = "*.vmdk; *.vdi; *.vhd; *.vhdx; *.qcow2; *.hdd; *.hds; *.iso; *.dmg; *.img";
 
+    //
+    // Keys, passwords, and access data: no data source and no search for files needs them, and
+    // their names alone tell where the keys of the user lie. Names with a leading dot are hidden
+    // and left out anyway, but a data source or the batch processing assistant may include hidden
+    // files and folders, so the list names them all the same. Three kinds stay out on purpose:
+    // *.key, which also names the presentations of Keynote; *.crt and *.cer, which hold public
+    // certificates; and the public keys of SSH, such as id_ed25519.pub:
+    //
+    private const string SECRET_FOLDERS = ".ssh/; .gnupg/; .aws/";
+    private const string SECRET_FILES = ".env; .env.*; .netrc; .pgpass; .git-credentials; .npmrc; .pypirc; *.pem; *.p12; *.pfx; *.jks; *.keystore; *.ppk; id_rsa; id_dsa; id_ecdsa; id_ed25519; id_ecdsa_sk; id_ed25519_sk; *.kdbx; *.kdb; *.keychain; *.keychain-db; credentials.json; client_secret*.json; secrets.json; secrets.yaml; secrets.yml; *.tfstate; *.tfstate.backup; *.ovpn";
+
     /// <summary>
     /// The list a data source or the batch processing assistant starts with. Its line breaks only
     /// group the entries for the reader of this code: the exclusion editor shows folders and files in
@@ -77,12 +88,14 @@ internal static class FileExclusions
     public const string DEFAULT_PATTERNS =
         DEPENDENCY_AND_BUILD_FOLDERS + "\n" +
         VIRTUAL_MACHINE_FOLDERS + "\n" +
+        SECRET_FOLDERS + "\n" +
         LOCK_FILES + "\n" +
         GENERATED_FILES + "\n" +
         TOKENIZER_FILES + "\n" +
         PROGRAM_FILES + "\n" +
         DATABASE_FILES + "\n" +
-        DISK_IMAGE_FILES;
+        DISK_IMAGE_FILES + "\n" +
+        SECRET_FILES;
 
     private const string OFFICE_LOCK_FILE_PATTERN = "~$*";
 
