@@ -46,6 +46,12 @@ The parts:
   less the time which passed since the step ended. The pause lives in `Tools/Pauses/` and is shared with other
   features, so keep everything about the indexing out of it. Not to be confused with the pause of the indexing
   as a whole (`IndexingPauses`), which a backup takes.
+- **Updates paused** - the user stops the updates of one data source (`IIndexedDataSource.UpdatesPausedSinceUtc`,
+  `AreUpdatesPaused`), e.g., before checking out an old branch of a Git repository: no watcher, no sync interval
+  of a mailbox, and no run, while the index stays searchable. Its status is `PAUSED` with the `PauseReason`
+  `BY_USER`; a Git repository which holds a whole folder data source shows as `PAUSED` as well, with
+  `OTHER_GIT_BRANCH` or `GIT_AT_WORK`. The code says "updates paused" throughout, since the indexing knows three
+  other pauses: `IndexingPauses`, `PauseBetweenSteps`, and `PauseRunAsync`, which ends a step.
 - **`IndexingPass`** - the steps of one data source, from its first step until one of them is done. It remembers
   which documents failed during an earlier step, so the next steps do not read them again, and which failures
   were reported to the user already.
@@ -75,6 +81,10 @@ To add a kind of data source:
    `PromptInjectionGuardService.SanitizeAsync`, both with `IndexedRunContext.PromptInjectionScope`. The service
    opens that scope per run, so the user hears about a run once, when it is over. Begin no action of your own
    in the indexer, or the user hears about one run several times.
+8. Count what the index holds without a run in `CountStoredDocumentsAsync`, for the row of a paused data source,
+   and ask `IndexRemovalGuard` before removing documents in bulk; `ApprovePendingRemovalAsync` records the
+   agreement of the user, see "A mass removal waits for the user" below. `DescribeStoredGitRepositoriesAsync`
+   returns none for a kind without Git repositories.
 
 Rules which are easy to break:
 - **A document key is not a path.** Only files use their full path as the key. Never pass a key through the
@@ -94,6 +104,47 @@ Rules which are easy to break:
   not know cannot be hidden.
 - **The service decides when, the indexer decides how.** Whether changes are tracked at all depends on the
   automatic refresh setting and the startup hash check, and only the embedding service decides that.
+- **Paused updates live in the service alone.** `QueueDataSourceAsync` holds a paused data source
+  (`HoldPausedDataSourceAsync`), whoever asks for a run, and reads the pause from the settings, never from the
+  data source passed along, which may be a copy from before. `RefreshWatchers` tracks no paused data source, and
+  `ProcessDataSourceRunAsync` looks the data source up again after the run gate. Never filter paused data sources
+  out of `GetConfiguredIndexedSources` or `IsSupportedIndexedSource`, or they vanish from the search. Never prepare
+  a run only to count, either: `PrepareIndexedRunAsync` throws away an index whose embedding settings changed,
+  which a paused data source has to keep until the user resumes it.
+- **A mass removal waits for the user.** Before a run removes documents which are gone, it asks
+  `IndexRemovalGuard.Decide`: at least 100 documents and at least a fifth of the index are held back, and for a
+  folder also at least 500 chunks and at least a fifth of all chunks (`IndexRemovalChunks`), since a few large
+  files cost as much to embed again as many small ones. They wait until the user agrees to exactly that number of
+  documents or pauses the updates instead (`MASS_REMOVAL_PENDING`). A run which holds
+  back removes nothing; the file indexer changes nothing at all then and stores no source hash, so the next run
+  finds the same files gone and asks again. For files, only what vanished from the disk counts
+  (`GetVanishedFiles`), never what the user left out by patterns, exclusions or the size limit. The agreement for
+  a folder lives in memory (`HeldBackRemovals`), that for a mailbox in the index store.
+- **A renamed file keeps its embeddings.** Before the guard, a run of the file indexer pairs the stored files
+  which vanished with the new files of the same size, write time, and extension (`RenamedFiles`), and moves each
+  pair: first the vectors, then the index store, then the manifest (`MoveStoredFileAsync`). When every stored
+  file of such a group knows the hash of its content, the new files are hashed and paired by it; otherwise only a
+  group of one old and one new file is paired. A file renamed and changed is read anew; neither an attempt which
+  broke off nor audio or video left out for want of a transcription provider is paired. A file which vanishes
+  while it is read ends the step without a failure (`VanishedFileCheck`, `FileVanishedException`): the attempt
+  goes, and the next step lists the files anew, so a renamed file is read under its new name instead of being
+  embedded to its end under the old one.
+- **A Git repository on another branch is out of reach, not gone.** With `DataSourceLocalDirectory.PinGitBranches`,
+  `GitBranchBinding` keeps every Git repository of a folder data source on the branch the index holds, stored in
+  the table `git_repositories`. A repository with another branch, a detached HEAD, or Git at work (`index.lock`)
+  is held like a folder which cannot be read: the traversal skips it (`FileEnumerationResult.OutOfReachDirectories`),
+  its stored files count as kept, and none of them counts for a mass removal. A run stores the bindings only once
+  it got past `IndexRemovalGuard`. Read Git from its files (`Tools/Git/GitWorkTree`), never by running git. When the
+  user chooses the branch checked out instead, only `switch_approved_utc` is set: the next run binds whichever
+  branch is checked out by then, and removes the files gone with the switch without asking. Every run records
+  every repository with its `DataSourceGitRepositoryState` in the status (`GitRepositories`), so the page lists
+  them all. Without `PinGitBranches`, the binding only looks: it records each repository as `FOLLOWS_CHECKOUT`,
+  keeps none, stores nothing, and the watcher listens for no `HEAD`.
+- **Only `HEAD` and `index.lock` of a repository start a run.** Git writes `index.lock` with nearly every command,
+  and an IDE asks for the status every few seconds. So `GitBranchWatch` counts `HEAD` only directly in the Git
+  folder of a repository which the last run saw, never `logs/HEAD`, and `index.lock` only for a repository which
+  the last run held because Git was at work. Every run reports the Git folders it saw (`WatchGitBranches`), and
+  those outside the watched folder get a flat watcher of their own.
 - **A pause stores the source hash only when a partial index may be searched.** A stored source hash tells the
   data source selection that a run got through the whole data source (`IsIndexAwaitingRebuild`). Files pass
   `null` to `PauseRunAsync`, so a folder stays out of the selection until its first indexing or its rebuild is

@@ -105,6 +105,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
     private int dataChunkOverlapTokenLength = DataSourceEmbeddingService.DEFAULT_CHUNK_OVERLAP_TOKEN_LENGTH;
     private ushort dataMaxMatches = 10;
     private ConfidenceLevel dataConfidenceLevel = ConfidenceLevel.NONE;
+    private DateTimeOffset? dataUpdatesPausedSinceUtc;
     private bool showExpertSettings;
     private bool showServerDetails;
     private bool revalidateAfterRender;
@@ -186,6 +187,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
             this.dataChunkOverlapTokenLength = this.DataSource.ChunkOverlapTokenLength;
             this.dataMaxMatches = this.DataSource.MaxMatches;
             this.dataConfidenceLevel = this.DataSource.ConfidenceLevel;
+            this.dataUpdatesPausedSinceUtc = this.DataSource.UpdatesPausedSinceUtc;
 
             // A mail server of the organization goes first, see FitProviderSelection:
             this.selectedTemplate = MailboxProviderTemplates.FindByHost(this.DataSource.Host);
@@ -448,6 +450,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
         MaxAttachmentSizeMegabytes = this.dataMaxAttachmentSizeMegabytes,
         OutboundDataRestriction = this.dataOutboundDataRestriction,
         MaxMatches = this.dataMaxMatches,
+        UpdatesPausedSinceUtc = this.dataUpdatesPausedSinceUtc,
     };
 
     //

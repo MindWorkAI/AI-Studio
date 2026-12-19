@@ -9831,6 +9831,78 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCECLOUDEMBEDDINGWARNING::T3793916
 -- The selected file
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCECLOUDEMBEDDINGWARNING::T3999057817"] = "The selected file"
 
+-- Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1034185357"] = "Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise."
+
+-- Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1034185357::INFORMAL"] = "Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise."
+
+-- Index the checked-out branch instead
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1037996426"] = "Index the checked-out branch instead"
+
+-- None yet
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1093783801"] = "None yet"
+
+-- When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on "Keep Git repositories on their indexed branch?" in the settings of this data source.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1178476806"] = "When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on \"Keep Git repositories on their indexed branch?\" in the settings of this data source."
+
+-- When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on "Keep Git repositories on their indexed branch?" in the settings of this data source.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1178476806::INFORMAL"] = "When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on \"Keep Git repositories on their indexed branch?\" in the settings of this data source."
+
+-- Git repositories
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1201359693"] = "Git repositories"
+
+-- Not bound to a branch yet
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1600694310"] = "Not bound to a branch yet"
+
+-- AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1837426578"] = "AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository."
+
+-- AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1837426578::INFORMAL"] = "AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository."
+
+-- Index the Checked-Out Branch
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T202573056"] = "Index the Checked-Out Branch"
+
+-- Up to date
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2070757503"] = "Up to date"
+
+-- Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2180630774"] = "Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated."
+
+-- Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2180630774::INFORMAL"] = "Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated."
+
+-- Kept as indexed
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2686888394"] = "Kept as indexed"
+
+-- Git is at work
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2810575063"] = "Git is at work"
+
+-- Indexed
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2906901514"] = "Indexed"
+
+-- No branch (detached HEAD)
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3490164281"] = "No branch (detached HEAD)"
+
+-- Actions
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3865031940"] = "Actions"
+
+-- Repository
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3882076341"] = "Repository"
+
+-- State
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T502047894"] = "State"
+
+-- Checked out
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T532230022"] = "Checked out"
+
+-- Edit this data source
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T878700886"] = "Edit this data source"
+
+-- Kept while Git is at work
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T97156734"] = "Kept while Git is at work"
+
 -- AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T1006756723"] = "AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done."
 
@@ -9869,6 +9941,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T1652430727"] = "Ex
 
 -- Delete Data Source
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T1849107431"] = "Delete Data Source"
+
+-- Resume updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T190030524"] = "Resume updates"
 
 -- Are you sure you want to delete the mailbox '{0}'? Your mails stay on the server as they are. AI Studio only deletes its index of them and the stored password.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T2067030738"] = "Are you sure you want to delete the mailbox '{0}'? Your mails stay on the server as they are. AI Studio only deletes its index of them and the stored password."
@@ -9974,6 +10049,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4027572258"] = "Th
 
 -- This ERI data source has an access token configured. Do you want to include the encrypted access token in the export? Note: The recipient will need the same encryption secret to use the access token.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4027572258::INFORMAL"] = "This ERI data source has an access token configured. Do you want to include the encrypted access token in the export? Note: The recipient will need the same encryption secret to use the access token."
+
+-- Pause updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4099633551"] = "Pause updates"
 
 -- Waiting for indexing status
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4108252513"] = "Waiting for indexing status"
@@ -10190,6 +10268,27 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T4047623216"] = "
 
 -- The index of this data source cannot be read anymore. Open your data source settings with the gear icon above, then use the repair action there.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T4047623216::INFORMAL"] = "The index of this data source cannot be read anymore. Open your data source settings with the gear icon above, then use the repair action there."
+
+-- This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T624894309"] = "This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched."
+
+-- This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T624894309::INFORMAL"] = "This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched."
+
+-- Updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T1211135397"] = "Updates"
+
+-- No, keep the index up to date
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T3102714214"] = "No, keep the index up to date"
+
+-- Pause the updates?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T349805121"] = "Pause the updates?"
+
+-- Yes, keep the index as it is until you resume the updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T4174771884"] = "Yes, keep the index as it is until you resume the updates"
+
+-- Yes, keep the index as it is until you resume the updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T4174771884::INFORMAL"] = "Yes, keep the index as it is until you resume the updates"
 
 -- Settings of chat compression
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DIALOGTITLEWITHCHATCOMPRESSIONSETTINGS::T1424138911"] = "Settings of chat compression"
@@ -14283,6 +14382,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEERI_V1INFODIALOG::T951463987"] = "
 -- Folder
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T104168189"] = "Folder"
 
+-- When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1046847036"] = "When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead."
+
+-- When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1046847036::INFORMAL"] = "When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead."
+
 -- Hide Expert Settings
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1108876344"] = "Hide Expert Settings"
 
@@ -14346,6 +14451,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1827669611:
 -- Update
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1847791252"] = "Update"
 
+-- Yes, keep each repository on the branch the index holds
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1888666781"] = "Yes, keep each repository on the branch the index holds"
+
 -- Hidden files and folders
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1902969218"] = "Hidden files and folders"
 
@@ -14372,6 +14480,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2406580478:
 
 -- Search results
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2499087427"] = "Search results"
+
+-- While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2501631121"] = "While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime."
+
+-- While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2501631121::INFORMAL"] = "While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime."
 
 -- Data sharing
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2623330465"] = "Data sharing"
@@ -14415,6 +14529,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3119708878"
 -- Audio and video files which this data source selects are skipped until you choose a transcription provider in the settings.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3119708878::INFORMAL"] = "Audio and video files which this data source selects are skipped until you choose a transcription provider in the settings."
 
+-- Keep Git repositories on their indexed branch?
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3189067937"] = "Keep Git repositories on their indexed branch?"
+
 -- File size limit
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3225743883"] = "File size limit"
 
@@ -14423,6 +14540,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3242265813"
 
 -- Please enter 0 or a positive overlap length.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3242265813::INFORMAL"] = "Please enter 0 or a positive overlap length."
+
+-- No, index whichever branch is checked out
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3303624398"] = "No, index whichever branch is checked out"
 
 -- Ignore files larger than
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3353866230"] = "Ignore files larger than"
@@ -14741,6 +14861,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T787118522"] = "T
 
 -- Data Source Name
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T813773421"] = "Data Source Name"
+
+-- While the updates are paused, AI Studio neither watches this file nor indexes any change to it, and the data source stays searchable with what its index holds. When you resume the updates, AI Studio indexes the file again only if it changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T82273155"] = "While the updates are paused, AI Studio neither watches this file nor indexes any change to it, and the data source stays searchable with what its index holds. When you resume the updates, AI Studio indexes the file again only if it changed in the meantime."
+
+-- While the updates are paused, AI Studio neither watches this file nor indexes any change to it, and the data source stays searchable with what its index holds. When you resume the updates, AI Studio indexes the file again only if it changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T82273155::INFORMAL"] = "While the updates are paused, AI Studio neither watches this file nor indexes any change to it, and the data source stays searchable with what its index holds. When you resume the updates, AI Studio indexes the file again only if it changed in the meantime."
 
 -- Cancel
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T900713019"] = "Cancel"
@@ -15092,6 +15218,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T529871858::INFORMA
 
 -- Where a chat may send data after reading mails
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T591689002"] = "Where a chat may send data after reading mails"
+
+-- While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T676827166"] = "While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away."
+
+-- While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T676827166::INFORMAL"] = "While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away."
 
 -- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. Without a folder, AI Studio indexes the whole mailbox, apart from the trash and the junk folder.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T692644454"] = "Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. Without a folder, AI Studio indexes the whole mailbox, apart from the trash and the junk folder."
@@ -19764,6 +19896,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::CHAT::T733672375::INFORMAL"] = "Show your work
 -- Mail {0} of {1} is being indexed.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1030874026"] = "Mail {0} of {1} is being indexed."
 
+-- Updates paused while another branch is checked out in the Git repository of this data source than the index holds. The data source stays searchable with the files of the indexed branch, and its updates go on once that branch is back.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1068056776"] = "Updates paused while another branch is checked out in the Git repository of this data source than the index holds. The data source stays searchable with the files of the indexed branch, and its updates go on once that branch is back."
+
 -- Last complete sync: {0}
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1080362549"] = "Last complete sync: {0}"
 
@@ -19836,11 +19971,11 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1811387825::INFORMAL"] = "These a
 -- Tried again during the next run
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1946414905"] = "Tried again during the next run"
 
--- Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2052110352"] = "Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync."
+-- Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2049436001"] = "Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source."
 
--- Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2052110352::INFORMAL"] = "Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync."
+-- Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2049436001::INFORMAL"] = "Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source."
 
 -- Manage your data sources
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2149927097"] = "Manage your data sources"
@@ -19905,8 +20040,14 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3483179115"] = "Mail {0} of {1} i
 -- Skipped mails: {0}.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3488200549"] = "Skipped mails: {0}."
 
+-- Remove {0} files from the index
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3529128451"] = "Remove {0} files from the index"
+
 -- Manage the data sources
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T357393405"] = "Manage the data sources"
+
+-- Updates paused since {0}. The data source stays searchable, but its index lacks what changed since then.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T357415301"] = "Updates paused since {0}. The data source stays searchable, but its index lacks what changed since then."
 
 -- {0} files ({1})
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3628102488"] = "{0} files ({1})"
@@ -19932,14 +20073,23 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3865031940"] = "Actions"
 -- These file types and folders were found in the folder of the data source, but its file patterns or its list of excluded files and folders leave them out. They are intentionally excluded and do not affect the indexing status. Excluded folders are not searched at all.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4007318423"] = "These file types and folders were found in the folder of the data source, but its file patterns or its list of excluded files and folders leave them out. They are intentionally excluded and do not affect the indexing status. Excluded folders are not searched at all."
 
+-- Remove {0} mails from the index
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4036352790"] = "Remove {0} mails from the index"
+
+-- Pause the updates of this data source
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4053251882"] = "Pause the updates of this data source"
+
+-- Pause updates instead
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4108484633"] = "Pause updates instead"
+
 -- Between two steps, AI Studio pauses for {0} to {1} seconds, to spare an embedding server which many people share.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4167794090"] = "Between two steps, AI Studio pauses for {0} to {1} seconds, to spare an embedding server which many people share."
 
--- Remove them from the index
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T419343388"] = "Remove them from the index"
-
 -- Not synced completely yet. AI Studio works through the mailbox piece by piece, the newest mails first, and older mails are still missing.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4205079539"] = "Not synced completely yet. AI Studio works through the mailbox piece by piece, the newest mails first, and older mails are still missing."
+
+-- Resume the updates of this data source
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4209312001"] = "Resume the updates of this data source"
 
 -- These image files match the data source patterns, but images cannot currently be added to the index.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T422032787"] = "These image files match the data source patterns, but images cannot currently be added to the index."
@@ -19961,6 +20111,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T542386347"] = "Skipped until the 
 
 -- File {0} of {1} is being indexed: block {2}.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T615458954"] = "File {0} of {1} is being indexed: block {2}."
+
+-- Updates paused while Git is at work in the repository of this data source, e.g., to check out another branch. AI Studio looks at the repository again once Git is done.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T67170557"] = "Updates paused while Git is at work in the repository of this data source, e.g., to check out another branch. AI Studio looks at the repository again once Git is done."
 
 -- File
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T723007075"] = "File"
@@ -22413,6 +22566,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1555760974"] = "Eve
 -- Every other file goes to your embedding provider once more, which takes a while with many files. Files missing at the new location are removed from the index, while your files on disk stay as they are.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1555760974::INFORMAL"] = "Every other file goes to your embedding provider once more, which takes a while with many files. Files missing at the new location are removed from the index, while your files on disk stay as they are."
 
+-- Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1945384784"] = "Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched."
+
+-- Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1945384784::INFORMAL"] = "Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched."
+
 -- AI Studio keeps what it has already prepared for every file it finds unchanged at the new location, that is, of the same type and with the same size and modification time. In a folder, such a file also has to keep its name and the subfolder it is in.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2205693550"] = "AI Studio keeps what it has already prepared for every file it finds unchanged at the new location, that is, of the same type and with the same size and modification time. In a folder, such a file also has to keep its name and the subfolder it is in."
 
@@ -22460,6 +22619,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T874850580"] = "Ever
 
 -- Everything prepared for them is thrown away, and every one of their documents goes to your embedding provider once more. With a large data source, this takes a while.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T874850580::INFORMAL"] = "Everything prepared for them is thrown away, and every one of their documents goes to your embedding provider once more. With a large data source, this takes a while."
+
+-- The updates of this data source are paused, so all of this happens only once you resume them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T935678546"] = "The updates of this data source are paused, so all of this happens only once you resume them."
+
+-- The updates of this data source are paused, so all of this happens only once you resume them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T935678546::INFORMAL"] = "The updates of this data source are paused, so all of this happens only once you resume them."
 
 -- AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREPAIR::T1006756723"] = "AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done."
@@ -25569,6 +25734,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T11687750
 -- Needs attention
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T1566837660"] = "Needs attention"
 
+-- Updates paused
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T2385161153"] = "Updates paused"
+
 -- Queued
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T2655222900"] = "Queued"
 
@@ -25683,6 +25851,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T299927
 -- The folder '{0}' currently appears empty. AI Studio kept the index of this data source, because the folder of a drive that is not connected can look empty. Connect the drive and refresh this data source. If you emptied the folder on purpose, remove this data source.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T2999277901::INFORMAL"] = "The folder '{0}' currently appears empty. AI Studio kept the index of this data source, because the folder of a drive that is not connected can look empty. Connect the drive and refresh this data source. If you emptied the folder on purpose, remove this data source."
 
+-- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3127659975"] = "{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."
+
+-- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3127659975::INFORMAL"] = "{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."
+
 -- The folder '{0}' could not be opened. Please check whether you are allowed to read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3230000698"] = "The folder '{0}' could not be opened. Please check whether you are allowed to read it."
 
@@ -25790,6 +25964,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T1842169943
 
 -- The data source '{0}' was left out of the answer: its embedding provider '{1}' did not return a vector to search with.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2103139465"] = "The data source '{0}' was left out of the answer: its embedding provider '{1}' did not return a vector to search with."
+
+-- The data source '{0}' was left out of the answer: it has to be indexed again, which starts only once you resume its updates.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2119404262"] = "The data source '{0}' was left out of the answer: it has to be indexed again, which starts only once you resume its updates."
+
+-- The data source '{0}' was left out of the answer: it has to be indexed again, which starts only once you resume its updates.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2119404262::INFORMAL"] = "The data source '{0}' was left out of the answer: it has to be indexed again, which starts only once you resume its updates."
 
 -- The data source '{0}' was left out of the answer: its local index is not available.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2962514474"] = "The data source '{0}' was left out of the answer: its local index is not available."

@@ -102,7 +102,7 @@ public static class DataSourceReindexWarning
             return true;
 
         var indexed = await embeddingService.GetDataSourcesWithStoredIndexAsync([after], token);
-        return indexed.Count == 0 || await ConfirmNewLocationAsync(dialogService, !afterProvider.IsSelfHosted);
+        return indexed.Count == 0 || await ConfirmNewLocationAsync(dialogService, !afterProvider.IsSelfHosted, after.AreUpdatesPaused);
     }
 
     private static bool HasLocationChanged(IIndexedDataSource before, IIndexedDataSource after) => (before, after) switch
@@ -120,8 +120,9 @@ public static class DataSourceReindexWarning
     /// </remarks>
     /// <param name="dialogService">The dialog service to ask with.</param>
     /// <param name="usesCloudEmbedding">Whether preparing a file again costs money.</param>
+    /// <param name="areUpdatesPaused">Whether the updates of the data source are paused, which puts all of it off until they are resumed.</param>
     /// <returns>True when the edit may be saved.</returns>
-    private static async Task<bool> ConfirmNewLocationAsync(IDialogService dialogService, bool usesCloudEmbedding)
+    private static async Task<bool> ConfirmNewLocationAsync(IDialogService dialogService, bool usesCloudEmbedding, bool areUpdatesPaused)
     {
         var body = new StringBuilder();
         body.AppendLineLF(TB("AI Studio keeps what it has already prepared for every file it finds unchanged at the new location, that is, of the same type and with the same size and modification time. In a folder, such a file also has to keep its name and the subfolder it is in."));
@@ -132,6 +133,12 @@ public static class DataSourceReindexWarning
         {
             body.AppendLineLF();
             body.AppendLineLF(TA("Your embedding provider runs in the cloud, so preparing files again costs money."));
+        }
+
+        if (areUpdatesPaused)
+        {
+            body.AppendLineLF();
+            body.AppendLineLF(TA("The updates of this data source are paused, so all of this happens only once you resume them."));
         }
 
         body.AppendLineLF();
@@ -234,6 +241,17 @@ public static class DataSourceReindexWarning
         {
             body.AppendLineLF();
             body.AppendLineLF(TA("Your embedding provider runs in the cloud, so preparing everything again costs money."));
+        }
+
+        //
+        // Searching such a data source stops right away, though, cf. DataSourceLocalRetrievalService:
+        // what its index holds no longer matches its embedding, and nothing rebuilds it before the
+        // user resumes the updates.
+        //
+        if (affected.OfType<IIndexedDataSource>().Any(dataSource => dataSource.AreUpdatesPaused))
+        {
+            body.AppendLineLF();
+            body.AppendLineLF(TA("Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched."));
         }
 
         body.AppendLineLF();
