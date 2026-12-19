@@ -16,7 +16,7 @@ namespace AIStudio.Tools.Services;
 /// missing although the index database knows what it held. It is carried as its own flag so nothing
 /// has to read it back out of the message in LastError. Attention does the same for what the user
 /// has to decide, and PendingRemovalCount is the number a held back removal asks about: agreeing to
-/// it hands that very number back, cf. ApprovePendingMailRemovalAsync.
+/// it hands that very number back, cf. ApprovePendingRemovalAsync.
 ///
 /// LastSyncUtc is when the data source was last worked through as a whole, for those which are
 /// synced rather than watched, such as mailboxes. It stays null for the others.

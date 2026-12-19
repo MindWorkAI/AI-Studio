@@ -586,14 +586,14 @@ public partial class Embeddings : MSGComponentBase
     }
 
     /// <summary>
-    /// Agrees to the removal a mailbox held back, for the very number the user read.
+    /// Agrees to the removal a data source held back, for the very number the user read.
     /// </summary>
-    private async Task ApproveMailRemoval(DataSourceEmbeddingStatus status)
+    private async Task ApproveRemoval(DataSourceEmbeddingStatus status)
     {
         if (status.PendingRemovalCount is not { } removalCount)
             return;
 
-        if (!await this.DataSourceEmbeddingService.ApprovePendingMailRemovalAsync(status.DataSourceId, removalCount))
+        if (!await this.DataSourceEmbeddingService.ApprovePendingRemovalAsync(status.DataSourceId, removalCount))
             await this.MessageBus.SendWarning(new(AppIcons.REMOVE_FROM_INDEX, TA("Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync.")));
 
         this.ReloadStatuses();

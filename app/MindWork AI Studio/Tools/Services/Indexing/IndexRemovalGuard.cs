@@ -40,7 +40,7 @@ public static class IndexRemovalGuard
     /// </summary>
     /// <remarks>
     /// The user agrees to a number, not to whatever a run comes up with: an approval counts only for
-    /// the very count which was held back and shown, cf. DataSourceEmbeddingService.ApprovePendingMailRemovalAsync.
+    /// the very count which was held back and shown, cf. DataSourceEmbeddingService.ApprovePendingRemovalAsync.
     /// </remarks>
     /// <param name="indexedCount">How many the index holds.</param>
     /// <param name="removalCount">How many would go.</param>

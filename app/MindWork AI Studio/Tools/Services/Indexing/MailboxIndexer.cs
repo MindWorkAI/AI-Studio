@@ -594,6 +594,15 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
         return locationCount;
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Stored next to the sync state, so that the agreement outlasts a restart, as the held back
+    /// removal does. The sync which carries the removal out signs in like any other, so a recorded
+    /// sign-in failure still keeps it from the server.
+    /// </remarks>
+    public Task<bool> ApprovePendingRemovalAsync(IndexStoreClient indexStore, string dataSourceId, int removalCount, CancellationToken token) =>
+        indexStore.ApprovePendingMailRemovalAsync(dataSourceId, removalCount, token);
+
     /// <summary>
     /// Counts what the index holds of a mailbox, for a status which comes without a run.
     /// </summary>

@@ -79,6 +79,13 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     public Task<int> CountStoredDocumentsAsync(IndexStoreClient indexStore, string dataSourceId, DataSourceEmbeddingManifest manifest, CancellationToken token) => Task.FromResult(manifest.Files.Count);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// A run of a local file or folder removes whatever it found gone right away, so there is never
+    /// a removal to agree to.
+    /// </remarks>
+    public Task<bool> ApprovePendingRemovalAsync(IndexStoreClient indexStore, string dataSourceId, int removalCount, CancellationToken token) => Task.FromResult(false);
+
+    /// <inheritdoc />
     public async Task<IndexedRunOutcome> ProcessAsync(IndexedRunContext context, DataSourceEmbeddingRefreshMode refreshMode, CancellationToken token)
     {
         if (context.DataSource is not IDataSource dataSource || !this.Supports(dataSource))
