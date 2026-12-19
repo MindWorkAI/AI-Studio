@@ -57,8 +57,12 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     // Most users keep their files in the home folder, so a question such as "Where is my last invoice?" works right away:
     private const string DEFAULT_FIXED_FOLDERS = FolderList.HOME_FOLDER;
 
-    // Like the minimum for mailboxes, DataMailboxes.MinimumOutboundDataRestriction; an organization which wants more locks the setting:
-    private const OutboundDataRestriction DEFAULT_OUTBOUND_DATA_RESTRICTION = OutboundDataRestriction.UNRESTRICTED;
+    //
+    // Like for internal pages, see ReadWebPageTool: the names of files can tell a lot, e.g., about customers or projects,
+    // so a chat which found files searches the web no more, but still reads the pages whose addresses stand in it. The
+    // user may choose another level, and an organization locks the setting where it wants one level for everybody:
+    //
+    private const OutboundDataRestriction DEFAULT_OUTBOUND_DATA_RESTRICTION = OutboundDataRestriction.ONLY_LINKS_FROM_CHAT;
 
     /// <summary>
     /// How long the list of name patterns may be.
@@ -86,7 +90,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     /// <remarks>
     /// When finding files ends web search for the chat, the model learns so beforehand, so it searches
     /// the web first when a task needs both, instead of finding the web search gone, see WebSearchFirstRule.
-    /// The registered instructions describe the default, which restricts nothing.
+    /// The registered instructions describe the default, which ends web search.
     /// </remarks>
     /// <param name="endsWebSearch">Whether finding files takes away a web search which the request offers.</param>
     internal static string BuildSystemPromptInstructions(bool endsWebSearch)
@@ -131,7 +135,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
             .Build(),
 
         // The default restriction ends no web search, see ResolveSystemPromptInstructionsAsync:
-        SystemPromptInstructions = BuildSystemPromptInstructions(endsWebSearch: false),
+        SystemPromptInstructions = BuildSystemPromptInstructions(endsWebSearch: true),
         Function = new()
         {
             Name = ToolSelectionRules.FIND_FILES_TOOL_ID,
@@ -240,7 +244,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
         SEARCH_SCOPE_SETTING => TB("Folders to Search"),
         FIXED_FOLDERS_SETTING => TB("Fixed Folders"),
         EXCLUSIONS_SETTING => TB("Excluded Files and Folders"),
-        OUTBOUND_DATA_RESTRICTION_SETTING => TB("Where a chat may send data after finding files"),
+        OUTBOUND_DATA_RESTRICTION_SETTING => TB("Where a chat may send data after this tool found files"),
         _ => TB(fieldDefinition.Title),
     };
 
@@ -256,7 +260,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
 
 
         EXCLUSIONS_SETTING => TA("(Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either."),
-        OUTBOUND_DATA_RESTRICTION_SETTING => string.Format(TA("(Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. This setting decides where a chat may still send data once the AI found files, so that their names do not end up in a web search, for example. '{0}', the default, keeps every tool available. A change applies to searches run later; a chat keeps the level it had when the AI found files."), DEFAULT_OUTBOUND_DATA_RESTRICTION.Name),
+        OUTBOUND_DATA_RESTRICTION_SETTING => string.Format(TA("(Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files."), OutboundDataRestriction.ONLY_LINKS_FROM_CHAT.Name, OutboundDataRestriction.ONLY_CONFIGURED_SERVICES.Name, OutboundDataRestriction.UNRESTRICTED.Name),
         _ => TB(fieldDefinition.Description),
     };
 

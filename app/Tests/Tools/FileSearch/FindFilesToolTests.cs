@@ -482,11 +482,25 @@ public sealed class FindFilesToolTests
     }
 
     [Test]
-    public async Task ByDefaultFilesFoundRestrictNothing()
+    public async Task ByDefaultFilesFoundEndWebSearchButKeepTheLinksOfTheChat()
     {
         await WriteFileAsync(Path.Combine(this.projects, "Rechnung.pdf"), DateTime.UtcNow, 10);
 
         var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", CHAT_FOLDERS_ONLY);
+
+        Assert.That(result.RequiredOutboundDataRestriction, Is.EqualTo(new OutboundDataRequirement(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT, OutboundDataOrigin.LOCAL_FILES, string.Empty)), "As after an internal page, a web search could carry the names of the files to third parties.");
+    }
+
+    [Test]
+    public async Task FilesFoundRestrictNothingWhenTheSettingSaysSo()
+    {
+        await WriteFileAsync(Path.Combine(this.projects, "Rechnung.pdf"), DateTime.UtcNow, 10);
+        var settingsValues = new Dictionary<string, string>(CHAT_FOLDERS_ONLY, StringComparer.Ordinal)
+        {
+            ["outboundDataRestriction"] = nameof(OutboundDataRestriction.UNRESTRICTED),
+        };
+
+        var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", settingsValues);
 
         Assert.That(result.RequiredOutboundDataRestriction, Is.EqualTo(OutboundDataRequirement.NONE));
     }
@@ -504,7 +518,8 @@ public sealed class FindFilesToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(FindFilesTool.ReadOutboundDataRestriction("ONLY_LINKS"), Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES), "A level guessed too loosely would let the names of files out.");
-            Assert.That(FindFilesTool.ReadOutboundDataRestriction(null), Is.EqualTo(OutboundDataRestriction.UNRESTRICTED));
+            Assert.That(FindFilesTool.ReadOutboundDataRestriction(null), Is.EqualTo(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT));
+            Assert.That(FindFilesTool.ReadOutboundDataRestriction(string.Empty), Is.EqualTo(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT));
             Assert.That(FindFilesTool.ReadOutboundDataRestriction(nameof(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT)), Is.EqualTo(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT));
             Assert.That(state, Is.Not.Null);
             Assert.That(state!.IsConfigured, Is.False);
@@ -522,8 +537,8 @@ public sealed class FindFilesToolTests
         {
             Assert.That(endingWebSearch, Does.Contain("Finding files makes `web_search` unavailable for the rest of this chat."));
             Assert.That(endingWebSearch, Does.Contain("search the web before you search for files."));
-            Assert.That(registered, Is.EqualTo(FindFilesTool.BuildSystemPromptInstructions(endsWebSearch: false)), "By default, finding files ends no web search.");
-            Assert.That(registered, Does.Not.Contain("web_search"));
+            Assert.That(registered, Is.EqualTo(endingWebSearch), "By default, finding files ends web search.");
+            Assert.That(FindFilesTool.BuildSystemPromptInstructions(endsWebSearch: false), Does.Not.Contain("web_search"));
         }
     }
 

@@ -1627,9 +1627,9 @@ CONFIG["SETTINGS"] = {}
 --                   ONLY_LINKS_FROM_CHAT     -> the chat also reads pages whose addresses stand
 --                                               in the chat, written by the user or returned by
 --                                               a tool, exactly as they stand there. No web
---                                               search runs.
+--                                               search runs. This is the default, as for
+--                                               read_web_page.internalPageOutboundDataRestriction.
 --                   UNRESTRICTED             -> no restriction beyond the ones of each tool.
---                                               This is the default.
 --                 A misspelled value keeps the tool from running.
 --
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
