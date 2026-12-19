@@ -69,7 +69,7 @@ public sealed class FindFilesToolTests
     [TestCase("")]
     [TestCase("1")]
     public void AnUnsetSearchScopeReadsAsTheDefault(string? configuredValue) =>
-        Assert.That(FindFilesTool.ReadSearchScope(configuredValue), Is.EqualTo(FileSearchScope.HOME_FOLDER_AND_CHAT_FOLDERS));
+        Assert.That(FindFilesTool.ReadSearchScope(configuredValue), Is.EqualTo(FileSearchScope.FIXED_FOLDERS_AND_CHAT_FOLDERS));
 
     [Test]
     public async Task AMisspelledSearchScopeKeepsTheToolFromRunning()
@@ -92,12 +92,89 @@ public sealed class FindFilesToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(defaults.IncludesHomeFolder, Is.True);
+            Assert.That(defaults.FixedFolders, Is.EqualTo(new[] { FolderList.HOME_FOLDER }));
+            Assert.That(defaults.SearchesOnlyTheHomeFolder, Is.True);
             Assert.That(defaults.Exclusions, Is.EqualTo(FileExclusions.Parse(FileExclusions.DEFAULT_PATTERNS)), "Without a list of its own, the tool leaves out what the local data sources leave out.");
-            Assert.That(chatFoldersOnly.IncludesHomeFolder, Is.False);
+            Assert.That(chatFoldersOnly.FixedFolders, Is.Empty);
+            Assert.That(chatFoldersOnly.SearchesOnlyTheHomeFolder, Is.False);
             Assert.That(chatFoldersOnly.Exclusions, Is.EqualTo(new[] { "*finanzen*/", "*.kdbx" }));
         }
     }
+
+    [Test]
+    public void TheFixedFoldersOfTheSettingsAreReadWithTheirPlaceholders()
+    {
+        var replaced = FindFilesTool.ReadSettings(new Dictionary<string, string> { ["fixedFolders"] = @"C:\_Data; %USERPROFILE%\Documents; C:\_Data" });
+        var empty = FindFilesTool.ReadSettings(new Dictionary<string, string> { ["fixedFolders"] = string.Empty });
+        var ignored = FindFilesTool.ReadSettings(new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["fixedFolders"] = @"C:\_Data" });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(replaced.FixedFolders, Is.EqualTo(new[] { @"C:\_Data", @"%USERPROFILE%\Documents" }), "The placeholders are resolved for the user who runs the search.");
+            Assert.That(replaced.SearchesOnlyTheHomeFolder, Is.False);
+            Assert.That(empty.FixedFolders, Is.Empty, "An empty list searches no fixed folder, only the folders of the chat.");
+            Assert.That(ignored.FixedFolders, Is.Empty, "Only the folders of the chat count in this scope.");
+        }
+    }
+
+    [Test]
+    public void FixedFoldersReplaceTheHomeFolderAndComeBeforeTheFoldersOfTheChat()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(this.testRoot, "_Data")).FullName;
+        var settingsValues = new Dictionary<string, string> { ["fixedFolders"] = $"{data}; ~/Dokumente" };
+        Directory.CreateDirectory(Path.Combine(this.home, "Dokumente"));
+
+        var roots = FindFilesTool.ResolveRoots(settingsValues, new ChatThread { SearchFolders = [this.projects, data] }, this.home);
+        var function = FindFilesTool.DescribeFolders(Tool().GetDefinition().Function, roots.Roots);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(roots.Roots.Select(root => root.Label), Is.EqualTo(new[] { "_Data", "Dokumente", "Projekte ä ß 日本" }), "The home folder is not searched once the settings name other folders.");
+            Assert.That(roots.Roots.Select(root => root.Kind), Is.EqualTo(new[] { FileSearchRootKind.FIXED, FileSearchRootKind.FIXED, FileSearchRootKind.CHAT }));
+            Assert.That(function.DescriptionForLLM, Does.Not.Contain(this.testRoot));
+            Assert.That(FolderLabelsOffered(function), Is.EqualTo(new[] { "_Data", "Dokumente", "Projekte ä ß 日本" }));
+        }
+    }
+
+    [Test]
+    public void WithoutAnyFixedFolderOnlyTheFoldersOfTheChatCount()
+    {
+        var settingsValues = new Dictionary<string, string> { ["fixedFolders"] = string.Empty };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FindFilesTool.ResolveRoots(settingsValues, new ChatThread(), this.home).Roots, Is.Empty, "Without a folder, the tool is not offered at all.");
+            Assert.That(FindFilesTool.ResolveRoots(settingsValues, new ChatThread { SearchFolders = [this.projects] }, this.home).Roots.Select(root => root.Label), Is.EqualTo(new[] { "Projekte ä ß 日本" }));
+        }
+    }
+
+    [Test]
+    public void TheSettingsWarnAboutFixedFoldersWhichNoSearchReachesHere()
+    {
+        var finances = Directory.CreateDirectory(Path.Combine(this.home, "Finanzen")).FullName;
+        var otherSystem = OperatingSystem.IsWindows() ? "/Users/Shared" : @"C:\_Data";
+        var tool = Tool();
+
+        var warnings = tool.GetSettingsWarnings(new Dictionary<string, string>
+        {
+            ["fixedFolders"] = $"~; {otherSystem}; {finances}",
+            ["exclusions"] = "*finanzen*/",
+        });
+        var noWarnings = tool.GetSettingsWarnings(new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["fixedFolders"] = otherSystem });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(warnings, Has.Count.EqualTo(2));
+            Assert.That(warnings[0], Does.Contain(otherSystem));
+            Assert.That(warnings[1], Does.Contain(finances));
+            Assert.That(noWarnings, Is.Empty, "The fixed folders do not count while only the folders of the chat are searched.");
+        }
+    }
+
+    [TestCase(nameof(FileSearchScope.FIXED_FOLDERS_AND_CHAT_FOLDERS), true)]
+    [TestCase(nameof(FileSearchScope.CHAT_FOLDERS_ONLY), false)]
+    public void TheFixedFoldersShowOnlyWhileTheyCount(string searchScope, bool expectedVisible) =>
+        Assert.That(Tool().IsSettingsFieldVisible("fixedFolders", new Dictionary<string, string> { ["searchScope"] = searchScope }), Is.EqualTo(expectedVisible));
 
     [Test]
     public void TheHomeFolderIsOfferedByDefaultWithoutItsPath()
@@ -530,6 +607,22 @@ public sealed class FindFilesToolTests
         {
             Assert.That(JsonNode.Parse(result.ArgumentsJson!)!["folder"]!.GetValue<string>(), Is.EqualTo(FileSearchRoots.HOME_FOLDER_LABEL));
             Assert.That(chat.SearchFolders, Is.EqualTo(new[] { this.projects }), "The settings search the home folder anyway.");
+        }
+    }
+
+    [Test]
+    public void AFixedFolderChosenOnTheConfirmationKeepsItsLabelAndDoesNotJoinTheChat()
+    {
+        var data = Directory.CreateDirectory(Path.Combine(this.testRoot, "_Data")).FullName;
+        var chat = new ChatThread { SearchFolders = [this.projects] };
+        var settings = FindFilesTool.ReadSettings(new Dictionary<string, string> { ["fixedFolders"] = data });
+
+        var result = FindFilesTool.ChangeFolder("""{"name_patterns":"*.pdf","folder":"Projekte ä ß 日本"}""", data, settings, chat, this.home);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(JsonNode.Parse(result.ArgumentsJson!)!["folder"]!.GetValue<string>(), Is.EqualTo("_Data"));
+            Assert.That(chat.SearchFolders, Is.EqualTo(new[] { this.projects }), "The settings search the fixed folder anyway.");
         }
     }
 

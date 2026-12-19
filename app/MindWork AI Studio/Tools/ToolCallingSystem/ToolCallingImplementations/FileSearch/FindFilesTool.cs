@@ -35,6 +35,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(FindFilesTool).Namespace, nameof(FindFilesTool));
 
     private const string SEARCH_SCOPE_SETTING = "searchScope";
+    private const string FIXED_FOLDERS_SETTING = "fixedFolders";
     private const string EXCLUSIONS_SETTING = "exclusions";
     private const string OUTBOUND_DATA_RESTRICTION_SETTING = "outboundDataRestriction";
 
@@ -51,7 +52,10 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
 
     private static readonly string[] ORDER_VALUES = [ORDER_PATH, ORDER_NEWEST_FIRST];
 
-    private const FileSearchScope DEFAULT_SEARCH_SCOPE = FileSearchScope.HOME_FOLDER_AND_CHAT_FOLDERS;
+    private const FileSearchScope DEFAULT_SEARCH_SCOPE = FileSearchScope.FIXED_FOLDERS_AND_CHAT_FOLDERS;
+
+    // Most users keep their files in the home folder, so a question such as "Where is my last invoice?" works right away:
+    private const string DEFAULT_FIXED_FOLDERS = FolderList.HOME_FOLDER;
 
     // Like the minimum for mailboxes, DataMailboxes.MinimumOutboundDataRestriction; an organization which wants more locks the setting:
     private const OutboundDataRestriction DEFAULT_OUTBOUND_DATA_RESTRICTION = OutboundDataRestriction.UNRESTRICTED;
@@ -120,6 +124,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
         MinimumProviderConfidence = ConfidenceLevel.VERY_LOW,
         SettingsSchema = ToolSettingsSchemaBuilder.Create()
             .OptionalChoice(SEARCH_SCOPE_SETTING, ToolSettingsOptionSources.FILE_SEARCH_SCOPE)
+            .OptionalFolderList(FIXED_FOLDERS_SETTING)
             .OptionalFileExclusions(EXCLUSIONS_SETTING)
             .OptionalChoice(OUTBOUND_DATA_RESTRICTION_SETTING, ToolSettingsOptionSources.OUTBOUND_DATA_RESTRICTION)
             .Build(),
@@ -145,7 +150,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     public async ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default)
     {
         var settingsValues = await toolSettingsService.GetSettingsAsync(definition);
-        var roots = ResolveRoots(settingsValues, context.ChatThread, HomeFolder);
+        var roots = ResolveRoots(settingsValues, context.ChatThread, FolderList.HomeFolder);
         return roots.Roots.Count == 0 ? null : DescribeFolders(definition.Function, roots.Roots);
     }
 
@@ -211,6 +216,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     public string GetSettingsFieldLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => fieldName switch
     {
         SEARCH_SCOPE_SETTING => TB("Folders to Search"),
+        FIXED_FOLDERS_SETTING => TB("Fixed Folders"),
         EXCLUSIONS_SETTING => TB("Excluded Files and Folders"),
         OUTBOUND_DATA_RESTRICTION_SETTING => TB("Where a chat may send data after finding files"),
         _ => TB(fieldDefinition.Title),
@@ -219,8 +225,13 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     public string GetSettingsFieldDescription(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => fieldName switch
     {
         SEARCH_SCOPE_SETTING => OperatingSystem.IsMacOS()
-            ? $"{TA("(Optional) Which folders the AI may search. By default, it searches your home folder together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.")} {TA("macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time.")}"
-            : TA("(Optional) Which folders the AI may search. By default, it searches your home folder together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs."),
+            ? $"{TA("(Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.")} {TA("macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time.")}"
+            : TA("(Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs."),
+
+        FIXED_FOLDERS_SETTING => OperatingSystem.IsLinux()
+            ? $"{TA("(Optional) The folders the AI may search in every chat, next to the folders you choose there. ~ stands for your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\\Users\\<name> on Windows, or /home/<name> on Linux. An entry such as %USERPROFILE%\\Documents names a variable of your system, which your organization often sets: AI Studio puts its value in its place. Remove ~ when your home folder holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead.")} {TA("When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.")}"
+            : TA("(Optional) The folders the AI may search in every chat, next to the folders you choose there. ~ stands for your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\\Users\\<name> on Windows, or /home/<name> on Linux. An entry such as %USERPROFILE%\\Documents names a variable of your system, which your organization often sets: AI Studio puts its value in its place. Remove ~ when your home folder holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead."),
+
 
         EXCLUSIONS_SETTING => TA("(Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either."),
         OUTBOUND_DATA_RESTRICTION_SETTING => string.Format(TA("(Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. This setting decides where a chat may still send data once the AI found files, so that their names do not end up in a web search, for example. '{0}', the default, keeps every tool available. A change applies to searches run later; a chat keeps the level it had when the AI found files."), DEFAULT_OUTBOUND_DATA_RESTRICTION.Name),
@@ -229,9 +240,40 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
 
     public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => fieldName switch
     {
+        FIXED_FOLDERS_SETTING => DEFAULT_FIXED_FOLDERS,
         EXCLUSIONS_SETTING => FileExclusions.DEFAULT_PATTERNS,
         _ => null,
     };
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The fixed folders count only while the search scope takes them in.
+    /// </remarks>
+    public bool IsSettingsFieldVisible(string fieldName, IReadOnlyDictionary<string, string> settingsValues) => fieldName switch
+    {
+        FIXED_FOLDERS_SETTING => ReadSearchScope(settingsValues.GetValueOrDefault(SEARCH_SCOPE_SETTING)) is FileSearchScope.FIXED_FOLDERS_AND_CHAT_FOLDERS,
+        _ => true,
+    };
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names each fixed folder which no search reaches on this computer, e.g., C:\_Data on a Mac, or a folder the
+    /// exclusion list leaves out: an organization may write one list for all of its computers, so such a folder is
+    /// allowed, but the user should know that it is not searched here.
+    /// </remarks>
+    public IReadOnlyList<string> GetSettingsWarnings(IReadOnlyDictionary<string, string> settingsValues)
+    {
+        var settings = ReadSettings(settingsValues);
+        if (settings.FixedFolders.Count == 0)
+            return [];
+
+        var roots = ResolveRoots(settings, [], FolderList.HomeFolder);
+        return
+        [
+            ..roots.MissingFixedFolders.Select(folder => string.Format(TB("The fixed folder '{0}' is not searched. {1}"), folder.Text, FolderList.DescribeIssue(folder, folderExists: false))),
+            ..roots.ExcludedFixedFolders.Select(folder => string.Format(TB("The fixed folder '{0}' is not searched, because the excluded files and folders of this tool leave it out."), folder.Text)),
+        ];
+    }
 
     public Task<ToolConfigurationState?> ValidateConfigurationAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> settingsValues, CancellationToken token = default)
     {
@@ -269,7 +311,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var exclusions = ReadExclusions(context.SettingsValues);
-        var roots = ResolveRoots(context.SettingsValues, context.ChatThread, HomeFolder);
+        var roots = ResolveRoots(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
         var request = ReadRequest(arguments, roots.Roots, exclusions, context.TimeZone);
         return ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(request, context.TimeZone));
     }
@@ -282,7 +324,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     public ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var settings = ReadSettings(context.SettingsValues);
-        var homeFolder = HomeFolder;
+        var homeFolder = FolderList.HomeFolder;
         var chatThread = context.ChatThread;
         var roots = ResolveRoots(settings, chatThread.SearchFolders, homeFolder);
         var request = ReadRequest(arguments, roots.Roots, settings.Exclusions, context.TimeZone);
@@ -300,7 +342,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     /// </summary>
     /// <remarks>
     /// The folder is checked as in the tool selection, see ChatSearchFolders, and joins the folders of the chat
-    /// unless the search covers it already as a folder of its own, such as the home folder. So it shows in the tool
+    /// unless the search covers it already as a fixed folder, such as the home folder. So it shows in the tool
     /// selection, where the user can remove it again, and the search finds it when it runs. The new arguments name
     /// the folder by its label, as the model knows the folders; they drop the subfolder, which belonged to the
     /// folder the model chose, and the page, since the results of another folder start on page one.
@@ -387,7 +429,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
         //
         var timeZone = TimeZoneInfo.Local;
         var exclusions = ReadExclusions(context.SettingsValues);
-        var roots = ResolveRoots(context.SettingsValues, context.ChatThread, HomeFolder);
+        var roots = ResolveRoots(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
         if (roots.Roots.Count == 0)
             throw new ToolExecutionBlockedException(TB("None of the folders chosen in this chat can be searched right now."));
 
@@ -469,13 +511,26 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     /// <param name="chatFolders">The folders the user chose for the chat, as full paths.</param>
     /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
     /// <returns>The folders to search, and the folders of the chat which cannot be searched.</returns>
-    internal static FileSearchRootSet ResolveRoots(FindFilesSettings settings, IReadOnlyList<string> chatFolders, string? homeFolder) => FileSearchRoots.Resolve(homeFolder, settings.IncludesHomeFolder, chatFolders, settings.Exclusions);
+    internal static FileSearchRootSet ResolveRoots(FindFilesSettings settings, IReadOnlyList<string> chatFolders, string? homeFolder) =>
+        FileSearchRoots.Resolve(homeFolder, FolderList.Resolve(settings.FixedFolders, homeFolder), chatFolders, settings.Exclusions);
 
     /// <summary>
     /// Reads the settings which decide where the tool searches.
     /// </summary>
     /// <param name="settingsValues">The values of the settings of the tool.</param>
-    internal static FindFilesSettings ReadSettings(IReadOnlyDictionary<string, string> settingsValues) => new(ReadSearchScope(settingsValues.GetValueOrDefault(SEARCH_SCOPE_SETTING)), ReadExclusions(settingsValues));
+    internal static FindFilesSettings ReadSettings(IReadOnlyDictionary<string, string> settingsValues)
+    {
+        var searchScope = ReadSearchScope(settingsValues.GetValueOrDefault(SEARCH_SCOPE_SETTING));
+        var fixedFolders = searchScope is FileSearchScope.FIXED_FOLDERS_AND_CHAT_FOLDERS ? ReadFixedFolders(settingsValues) : [];
+        return new(searchScope, fixedFolders, ReadExclusions(settingsValues));
+    }
+
+    /// <summary>
+    /// Reads the entries of the fixed folders, or the default while they were never set.
+    /// </summary>
+    /// <param name="settingsValues">The values of the settings of the tool.</param>
+    /// <returns>The entries with their placeholders, see FolderList.Parse; FolderList.Resolve finds their folders.</returns>
+    internal static string[] ReadFixedFolders(IReadOnlyDictionary<string, string> settingsValues) => ToolSettingsValueParser.ReadFolderList(settingsValues, FIXED_FOLDERS_SETTING, DEFAULT_FIXED_FOLDERS);
 
     /// <summary>
     /// Loads the settings which decide where the tool searches, as the user and the organization set them right now.
@@ -682,17 +737,5 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     {
         var local = TimeZoneInfo.ConvertTime(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)), timeZone);
         return ToolCallValue.Of(local.TimeOfDay == TimeSpan.Zero ? local.ToString("d", I18N.I.Culture) : local.ToString("g", I18N.I.Culture));
-    }
-
-    /// <summary>
-    /// The home folder of the user, or null when the system names none.
-    /// </summary>
-    internal static string? HomeFolder
-    {
-        get
-        {
-            var homeFolder = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            return string.IsNullOrWhiteSpace(homeFolder) ? null : homeFolder;
-        }
     }
 }

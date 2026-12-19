@@ -2151,7 +2151,7 @@ public partial class ChatComponent : MSGComponentBase
     private async Task AddDroppedSearchFoldersAsync(IReadOnlyList<string> droppedFolders)
     {
         var settings = await FindFilesTool.LoadSettingsAsync(this.ToolRegistry, this.ToolSettingsService);
-        var additions = ChatSearchFolders.Add(this.CurrentSearchFolders, droppedFolders, FindFilesTool.HomeFolder, settings.Exclusions);
+        var additions = ChatSearchFolders.Add(this.CurrentSearchFolders, droppedFolders, FolderList.HomeFolder, settings.Exclusions);
         await ChatSearchFolderNotices.ReportAsync(this.MessageBus, additions);
         if (additions.Added.Count > 0)
             this.SearchFoldersChanged([..additions.Folders]);

@@ -150,7 +150,7 @@ public static class ToolSettingsOptionSources
 
         FILE_SEARCH_SCOPE =>
         [
-            new(nameof(FileSearchScope.HOME_FOLDER_AND_CHAT_FOLDERS), TB("Home folder and the folders chosen in the chat")),
+            new(nameof(FileSearchScope.FIXED_FOLDERS_AND_CHAT_FOLDERS), TB("Fixed folders and the folders chosen in the chat")),
             new(nameof(FileSearchScope.CHAT_FOLDERS_ONLY), TB("Only the folders chosen in the chat")),
         ],
 

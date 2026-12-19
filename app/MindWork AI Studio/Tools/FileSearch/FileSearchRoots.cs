@@ -22,30 +22,60 @@ internal static class FileSearchRoots
     /// Finds the folders to search.
     /// </summary>
     /// <remarks>
-    /// The home folder comes first. The folders of the chat follow in their order, each under its
-    /// name; when two share a name, the later ones get a number, e.g., "Projects (2)". A folder the
-    /// chat names twice is searched once. A folder of the chat which is the home folder itself is
-    /// labeled as such, so its path does not show the name of the user.
+    /// The fixed folders come first, in their order, then the folders of the chat in theirs. Each
+    /// folder gets its name as its label; when two share a name, the later ones get a number, e.g.,
+    /// "Projects (2)". A folder named twice is searched once, as the first one which names it. The
+    /// home folder is labeled ~ wherever it comes from, so its path does not show the name of the
+    /// user. A fixed folder which names no folder of this computer, does not exist right now, or which
+    /// the exclusion list leaves out is not searched, as for a folder of the chat; the home folder
+    /// itself is never left out.
     /// </remarks>
     /// <param name="homeFolder">The home folder of the user, or null when there is none. The exclusion check needs it even when it is not searched.</param>
-    /// <param name="includeHomeFolder">Whether the home folder is searched.</param>
+    /// <param name="fixedFolders">The fixed folders of the settings, as FolderList.Resolve found them on this computer; none when only the folders of the chat are searched.</param>
     /// <param name="chatFolderPaths">The full paths of the folders the user chose for the chat.</param>
     /// <param name="exclusions">The parsed list of excluded files and folders.</param>
-    /// <returns>The folders to search, and the folders of the chat which cannot be searched.</returns>
-    public static FileSearchRootSet Resolve(string? homeFolder, bool includeHomeFolder, IReadOnlyList<string> chatFolderPaths, IReadOnlyList<string> exclusions)
+    /// <returns>The folders to search, and those which cannot be searched.</returns>
+    public static FileSearchRootSet Resolve(string? homeFolder, IReadOnlyList<FolderListEntry> fixedFolders, IReadOnlyList<string> chatFolderPaths, IReadOnlyList<string> exclusions)
     {
         var roots = new List<FileSearchRoot>();
         var missingFolders = new List<string>();
         var excludedFolders = new List<string>();
+        var missingFixedFolders = new List<FolderListEntry>();
+        var excludedFixedFolders = new List<FolderListEntry>();
         var knownPaths = new HashSet<string>(PathTools.COMPARER);
         var usedLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var fullHomeFolder = homeFolder is null ? null : NormalizeFolderPath(homeFolder);
 
-        if (includeHomeFolder && fullHomeFolder is not null && Directory.Exists(fullHomeFolder))
+        //
+        // A fixed folder which cannot be searched leaves its path to the folders of the chat, which then report it
+        // as missing or excluded in the tool selection, too:
+        //
+        var checkedFixedPaths = new HashSet<string>(PathTools.COMPARER);
+        foreach (var fixedFolder in fixedFolders)
         {
-            roots.Add(new FileSearchRoot(HOME_FOLDER_LABEL, fullHomeFolder, true));
-            knownPaths.Add(fullHomeFolder);
-            usedLabels.Add(HOME_FOLDER_LABEL);
+            if (fixedFolder.FullPath is null || NormalizeFolderPath(fixedFolder.FullPath) is not { } fullPath)
+            {
+                missingFixedFolders.Add(fixedFolder);
+                continue;
+            }
+
+            if (!checkedFixedPaths.Add(fullPath))
+                continue;
+
+            if (!Directory.Exists(fullPath))
+            {
+                missingFixedFolders.Add(fixedFolder);
+                continue;
+            }
+
+            if (IsExcludedFolder(fullPath, fullHomeFolder, exclusions))
+            {
+                excludedFixedFolders.Add(fixedFolder);
+                continue;
+            }
+
+            knownPaths.Add(fullPath);
+            roots.Add(CreateRoot(fullPath, fullHomeFolder, FileSearchRootKind.FIXED, usedLabels));
         }
 
         foreach (var chatFolderPath in chatFolderPaths)
@@ -72,12 +102,16 @@ internal static class FileSearchRoots
                 continue;
             }
 
-            var isHomeFolder = fullHomeFolder is not null && string.Equals(fullPath, fullHomeFolder, PathTools.COMPARISON);
-            var label = UniqueLabel(isHomeFolder ? HOME_FOLDER_LABEL : NameOf(fullPath), usedLabels);
-            roots.Add(new FileSearchRoot(label, fullPath, isHomeFolder));
+            roots.Add(CreateRoot(fullPath, fullHomeFolder, FileSearchRootKind.CHAT, usedLabels));
         }
 
-        return new FileSearchRootSet(roots, missingFolders, excludedFolders);
+        return new FileSearchRootSet(roots, missingFolders, excludedFolders, missingFixedFolders, excludedFixedFolders);
+    }
+
+    private static FileSearchRoot CreateRoot(string fullPath, string? fullHomeFolder, FileSearchRootKind kind, HashSet<string> usedLabels)
+    {
+        var isHomeFolder = fullHomeFolder is not null && string.Equals(fullPath, fullHomeFolder, PathTools.COMPARISON);
+        return new FileSearchRoot(UniqueLabel(isHomeFolder ? HOME_FOLDER_LABEL : NameOf(fullPath), usedLabels), fullPath, isHomeFolder, kind);
     }
 
     /// <summary>

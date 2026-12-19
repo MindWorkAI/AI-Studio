@@ -1587,12 +1587,26 @@ CONFIG["SETTINGS"] = {}
 -- questions, where you permit such allowances. Requires AI Studio v26.12.2 or newer; older versions
 -- ignore these fields.
 --   searchScope   Which folders the AI may search. Allowed values are:
---                   HOME_FOLDER_AND_CHAT_FOLDERS -> the home folder of the user, together with the
---                                                   folders the user chooses in a chat. This is the
---                                                   default.
---                   CHAT_FOLDERS_ONLY            -> only the folders the user chooses in a chat.
---                                                   Without any, the tool is not offered.
+--                   FIXED_FOLDERS_AND_CHAT_FOLDERS -> the folders of fixedFolders, together with
+--                                                     the folders the user chooses in a chat. This
+--                                                     is the default.
+--                   CHAT_FOLDERS_ONLY              -> only the folders the user chooses in a chat.
+--                                                     Without any, the tool is not offered.
 --                 A misspelled value keeps the tool from running.
+--   fixedFolders  The folders the AI may search in every chat while searchScope is
+--                 FIXED_FOLDERS_AND_CHAT_FOLDERS, separated by semicolons. Write each one as a
+--                 full path, e.g., C:\_Data, or start it with a placeholder, which AI Studio
+--                 resolves on each computer for the user who runs it: ~ is the home folder of
+--                 the user, and ~/Documents a folder inside it; %NAME% is the value of the
+--                 environment variable NAME, e.g., %USERPROFILE%\Documents, written so on macOS
+--                 and Linux as well. The default is ~. Replace it when the profile folders of
+--                 your organization hold nothing to search, e.g., because a server synchronizes
+--                 them or they lie on a network drive. A full path of another system, such as
+--                 C:\_Data on a Mac, or a variable which is not set names no folder there, so one
+--                 list serves all your computers; the settings of the tool warn about it. A fixed
+--                 folder is left out when the exclusions name it, as a folder of a chat is. An
+--                 empty string searches no fixed folder. An entry which is neither a full path
+--                 nor starts with a placeholder, such as Documents, keeps the tool from running.
 --   exclusions    Files and folders the AI never finds, in the syntax of the exclusion lists of
 --                 the local data sources: file name patterns such as *finances*, and folder
 --                 names ending with a slash such as *finances*/, which leave out the folder with
@@ -1640,7 +1654,8 @@ CONFIG["SETTINGS"] = {}
 --     ["web_search.tavily.searchDepth"] = "basic",
 --     ["read_web_page.timeoutSeconds"] = "30",
 --     ["read_web_page.maxDocumentMegabytes"] = "50",
---     ["search_confluence.timeoutSeconds"] = "30"
+--     ["search_confluence.timeoutSeconds"] = "30",
+--     ["find_files.fixedFolders"] = "C:\\_Data; %USERPROFILE%\\Documents"
 -- }
 
 -- Configure the HTTP timeout for external requests, in seconds.

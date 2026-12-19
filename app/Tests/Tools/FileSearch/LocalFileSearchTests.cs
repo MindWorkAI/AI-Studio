@@ -18,7 +18,7 @@ public sealed class LocalFileSearchTests
     public void CreateTestRoot()
     {
         this.testRoot = Path.Combine(Path.GetTempPath(), $"ai-studio-file-search-{Guid.NewGuid():N}");
-        this.home = new FileSearchRoot(FileSearchRoots.HOME_FOLDER_LABEL, Directory.CreateDirectory(Path.Combine(this.testRoot, "home")).FullName, true);
+        this.home = new FileSearchRoot(FileSearchRoots.HOME_FOLDER_LABEL, Directory.CreateDirectory(Path.Combine(this.testRoot, "home")).FullName, true, FileSearchRootKind.FIXED);
     }
 
     [TearDown]
@@ -213,7 +213,7 @@ public sealed class LocalFileSearchTests
     {
         await this.WriteFileAsync(["other.pdf"]);
         await this.WriteFileAsync(["Projekte", "plan.pdf"]);
-        var projects = new FileSearchRoot("Projekte", Path.Combine(this.home.FolderPath, "Projekte"), false);
+        var projects = new FileSearchRoot("Projekte", Path.Combine(this.home.FolderPath, "Projekte"), false, FileSearchRootKind.CHAT);
 
         var result = Search(Request([this.HomeStart(), new FileSearchStart(projects, projects.FolderPath)], "*.pdf"));
 

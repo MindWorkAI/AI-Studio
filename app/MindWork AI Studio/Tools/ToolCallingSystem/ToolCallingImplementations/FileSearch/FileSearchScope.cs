@@ -11,11 +11,12 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch
 public enum FileSearchScope
 {
     /// <summary>
-    /// The home folder of the user, together with the folders the user chose for the chat, e.g.,
-    /// a drive outside of the home folder. This is the default, so that a question such as "Where is
-    /// my last invoice?" works right away.
+    /// The fixed folders of the settings, together with the folders the user chose for the chat, e.g.,
+    /// a drive outside of the home folder. This is the default, and so is the home folder of the user
+    /// as the only fixed folder, so that a question such as "Where is my last invoice?" works right
+    /// away. An organization whose profile folders hold nothing to search names other folders instead.
     /// </summary>
-    HOME_FOLDER_AND_CHAT_FOLDERS,
+    FIXED_FOLDERS_AND_CHAT_FOLDERS,
 
     /// <summary>
     /// Only the folders the user chose for the chat. Without any, the tool is not offered.

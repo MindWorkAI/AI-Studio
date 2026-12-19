@@ -39,7 +39,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
     private RustService RustService { get; init; } = null!;
 
     private FindFilesSettings settings = FindFilesTool.ReadSettings(new Dictionary<string, string>());
-    private FileSearchRootSet roots = new([], [], []);
+    private FileSearchRootSet roots = FileSearchRootSet.EMPTY;
     private bool isDirectoryDialogOpen;
 
     protected override async Task OnInitializedAsync()
@@ -58,18 +58,39 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
     /// <summary>
     /// What the AI searches in this chat, in one sentence or two.
     /// </summary>
-    private string Explanation => (this.settings.IncludesHomeFolder, this.Folders.Count) switch
+    /// <remarks>
+    /// The fixed folders of the settings are named by the folders they stand for on this computer, as the settings
+    /// show them, unless the home folder is the only one, as by default.
+    /// </remarks>
+    private string Explanation
     {
-        (true, 0) => TA("The AI searches your home folder. Add a folder to search outside of it as well, such as another drive."),
-        (true, _) => TA("The AI searches your home folder and the folders below."),
-        (false, 0) => TA("The settings of Find Files allow only the folders you choose here. Add a folder so that the AI can search for files."),
-        _ => T("The AI searches only the folders below."),
-    };
+        get
+        {
+            if (this.settings.FixedFolders.Count == 0)
+            {
+                return this.Folders.Count == 0
+                    ? TA("The settings of Find Files allow only the folders you choose here. Add a folder so that the AI can search for files.")
+                    : T("The AI searches only the folders below.");
+            }
+
+            if (this.settings.SearchesOnlyTheHomeFolder)
+            {
+                return this.Folders.Count == 0
+                    ? TA("The AI searches your home folder. Add a folder to search outside of it as well, such as another drive.")
+                    : TA("The AI searches your home folder and the folders below.");
+            }
+
+            var fixedFolders = string.Join(", ", FolderList.Resolve(this.settings.FixedFolders, FolderList.HomeFolder).Select(folder => folder.FullPath ?? folder.Text));
+            return this.Folders.Count == 0
+                ? string.Format(TA("The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well."), fixedFolders)
+                : string.Format(T("The AI searches the folders below and the fixed folders from the settings of Find Files: {0}."), fixedFolders);
+        }
+    }
 
     /// <summary>
     /// Finds out which folders a search can reach right now, as the tool will when it runs.
     /// </summary>
-    private void CheckFolders() => this.roots = FindFilesTool.ResolveRoots(this.settings, this.Folders, FindFilesTool.HomeFolder);
+    private void CheckFolders() => this.roots = FindFilesTool.ResolveRoots(this.settings, this.Folders, FolderList.HomeFolder);
 
     /// <summary>
     /// Why a search cannot reach a folder right now, or null when it can.
@@ -100,7 +121,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
 
             // The exclusion list may have changed since the selection opened:
             this.settings = await FindFilesTool.LoadSettingsAsync(this.ToolRegistry, this.ToolSettingsService);
-            var additions = ChatSearchFolders.Add(this.Folders, [response.SelectedDirectory], FindFilesTool.HomeFolder, this.settings.Exclusions);
+            var additions = ChatSearchFolders.Add(this.Folders, [response.SelectedDirectory], FolderList.HomeFolder, this.settings.Exclusions);
             await ChatSearchFolderNotices.ReportAsync(this.MessageBus, additions);
             if (additions.Added.Count > 0)
                 await this.FoldersChanged.InvokeAsync([..additions.Folders]);

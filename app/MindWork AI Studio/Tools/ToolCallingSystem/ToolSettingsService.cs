@@ -180,11 +180,15 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
         // A broken list of excluded files and folders stops the tool rather than letting it run
         // without some of the exclusions, and so does a list of folders with an entry which names
         // no folder by its full path. The dialog never saves one, but a configuration plugin may
-        // provide one:
+        // provide one. A list the tool hides right now takes no effect, and the user could not
+        // correct it, see IToolImplementation.IsSettingsFieldVisible:
         //
         foreach (var (fieldName, fieldDefinition) in definition.SettingsSchema.Properties)
         {
             if ((!fieldDefinition.IsFileExclusionList && !fieldDefinition.IsFolderList) || !values.TryGetValue(fieldName, out var list))
+                continue;
+
+            if (implementation is not null && !implementation.IsSettingsFieldVisible(fieldName, values))
                 continue;
 
             var label = implementation?.GetSettingsFieldLabel(fieldName, fieldDefinition);

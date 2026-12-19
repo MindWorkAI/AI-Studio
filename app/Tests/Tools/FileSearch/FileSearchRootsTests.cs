@@ -35,7 +35,7 @@ public sealed class FileSearchRootsTests
         var thirdOne = this.CreateFolder("other", "projekte");
         var japanese = this.CreateFolder("other", "日本 한 ж");
 
-        var rootSet = FileSearchRoots.Resolve(this.homeFolder, true, [elsewhere, insideHome, thirdOne, japanese], []);
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, this.OnlyTheHomeFolder, [elsewhere, insideHome, thirdOne, japanese], []);
 
         using (Assert.EnterMultipleScope())
         {
@@ -48,11 +48,104 @@ public sealed class FileSearchRootsTests
     }
 
     [Test]
+    public void FixedFoldersReplaceTheHomeFolderAndComeFirstInTheirOrder()
+    {
+        var data = this.CreateFolder("C", "_Data");
+        var documents = this.CreateFolder("home", "Documents");
+        var chatFolder = this.CreateFolder("elsewhere", "Projekte");
+        var fixedFolders = FolderList.Resolve([data, "~/Documents"], this.homeFolder);
+
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, fixedFolders, [chatFolder], []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rootSet.Roots.Select(root => root.Label), Is.EqualTo(new[] { "_Data", "Documents", "Projekte" }), "Without ~ among the fixed folders, the home folder is not searched.");
+            Assert.That(rootSet.Roots.Select(root => root.FolderPath), Is.EqualTo(new[] { data, documents, chatFolder }));
+            Assert.That(rootSet.Roots.Select(root => root.Kind), Is.EqualTo(new[] { FileSearchRootKind.FIXED, FileSearchRootKind.FIXED, FileSearchRootKind.CHAT }));
+            Assert.That(rootSet.Roots.Select(root => root.IsHomeFolder), Is.All.False);
+        }
+    }
+
+    [Test]
+    public void AFolderOfTheChatWhichIsAFixedFolderIsSearchedOnceAsTheFixedOne()
+    {
+        var data = this.CreateFolder("C", "_Data");
+        var otherData = this.CreateFolder("D", "_data");
+        var fixedFolders = FolderList.Resolve([data, "~"], this.homeFolder);
+
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, fixedFolders, [data + Path.DirectorySeparatorChar, this.homeFolder, otherData], []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rootSet.Roots.Select(root => root.Label), Is.EqualTo(new[] { "_Data", "~", "_data (2)" }));
+            Assert.That(rootSet.Roots.Select(root => root.Kind), Is.EqualTo(new[] { FileSearchRootKind.FIXED, FileSearchRootKind.FIXED, FileSearchRootKind.CHAT }));
+            Assert.That(rootSet.Roots.Select(root => root.IsHomeFolder), Is.EqualTo(new[] { false, true, false }));
+        }
+    }
+
+    [Test]
+    public void AFixedFolderWhichNamesTheHomeFolderByItsPathKeepsTheLabelOfTheHomeFolder()
+    {
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, FolderList.Resolve([this.homeFolder], this.homeFolder), [], []);
+
+        Assert.That(rootSet.Roots.Select(root => root.Label), Is.EqualTo(new[] { FileSearchRoots.HOME_FOLDER_LABEL }), "The name of the home folder is the name of the user.");
+    }
+
+    [Test]
+    public void AFixedFolderWhichCannotBeSearchedHereIsReportedAndNotSearched()
+    {
+        var missing = Path.Combine(this.testRoot, "gone");
+        var otherSystem = OperatingSystem.IsWindows() ? "/Users/Shared" : @"C:\_Data";
+        const string MISSING_VARIABLE = "%AI_STUDIO_TEST_VARIABLE_WHICH_IS_NEVER_SET%";
+        var fixedFolders = FolderList.Resolve([missing, otherSystem, MISSING_VARIABLE, "~"], this.homeFolder);
+
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, fixedFolders, [], []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rootSet.Roots.Select(root => root.Label), Is.EqualTo(new[] { "~" }));
+            Assert.That(rootSet.MissingFixedFolders.Select(folder => folder.Text), Is.EqualTo(new[] { missing, otherSystem, MISSING_VARIABLE }));
+            Assert.That(rootSet.MissingFixedFolders.Select(folder => folder.Issue), Is.EqualTo(new[] { FolderListEntryIssue.NONE, FolderListEntryIssue.NO_PATH_OF_THIS_SYSTEM, FolderListEntryIssue.VARIABLE_NOT_SET }));
+            Assert.That(rootSet.MissingFolders, Is.Empty, "This list holds the folders of the chat.");
+        }
+    }
+
+    [Test]
+    public void TheExclusionsLeaveOutAFixedFolderButNeverTheHomeFolder()
+    {
+        var finances = this.CreateFolder("home", "Finanzen");
+        var decomposed = this.CreateFolder("C", "Pra\u0308sentationen");
+        var fixedFolders = FolderList.Resolve(["~", "~/Finanzen", decomposed], this.homeFolder);
+
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, fixedFolders, [], FileExclusions.Parse("home/; *finanzen*/; *präsentation*/"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rootSet.Roots.Select(root => root.Label), Is.EqualTo(new[] { "~" }));
+            Assert.That(rootSet.ExcludedFixedFolders.Select(folder => folder.FullPath), Is.EqualTo(new[] { finances, decomposed }));
+            Assert.That(rootSet.ExcludedFolders, Is.Empty, "This list holds the folders of the chat.");
+        }
+    }
+
+    [Test]
+    public void WithoutAnyFolderNothingIsSearched()
+    {
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, [], [], []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rootSet.Roots, Is.Empty);
+            Assert.That(rootSet.MissingFixedFolders, Is.Empty);
+            Assert.That(rootSet.ExcludedFixedFolders, Is.Empty);
+        }
+    }
+
+    [Test]
     public void AFolderTheChatNamesTwiceIsSearchedOnce()
     {
         var folder = this.CreateFolder("elsewhere", "Projekte");
 
-        var rootSet = FileSearchRoots.Resolve(this.homeFolder, true, [folder, folder + Path.DirectorySeparatorChar, this.homeFolder], []);
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, this.OnlyTheHomeFolder, [folder, folder + Path.DirectorySeparatorChar, this.homeFolder], []);
 
         Assert.That(rootSet.Roots.Select(root => root.Label), Is.EqualTo(new[] { "~", "Projekte" }));
     }
@@ -62,7 +155,7 @@ public sealed class FileSearchRootsTests
     {
         var folder = this.CreateFolder("elsewhere", "Projekte");
 
-        var rootSet = FileSearchRoots.Resolve(this.homeFolder, false, [folder], []);
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, [], [folder], []);
 
         Assert.That(rootSet.Roots.Select(root => root.Label), Is.EqualTo(new[] { "Projekte" }));
     }
@@ -70,7 +163,7 @@ public sealed class FileSearchRootsTests
     [Test]
     public void AFolderOfTheChatWhichIsTheHomeFolderKeepsTheLabelOfTheHomeFolder()
     {
-        var rootSet = FileSearchRoots.Resolve(this.homeFolder, false, [this.homeFolder], []);
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, [], [this.homeFolder], []);
 
         using (Assert.EnterMultipleScope())
         {
@@ -85,7 +178,7 @@ public sealed class FileSearchRootsTests
         var missing = Path.Combine(this.testRoot, "gone");
         const string RELATIVE = "relative/folder";
 
-        var rootSet = FileSearchRoots.Resolve(this.homeFolder, true, [missing, RELATIVE], []);
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, this.OnlyTheHomeFolder, [missing, RELATIVE], []);
 
         using (Assert.EnterMultipleScope())
         {
@@ -104,7 +197,7 @@ public sealed class FileSearchRootsTests
         var outsideBelowAnExcludedName = this.CreateFolder("outside", "Finanzen", "2025");
         var exclusions = FileExclusions.Parse("*finanzen*/;*präsentation*/");
 
-        var rootSet = FileSearchRoots.Resolve(this.homeFolder, true, [excludedInsideHome, decomposedInsideHome, projects, outsideByItsOwnName, outsideBelowAnExcludedName], exclusions);
+        var rootSet = FileSearchRoots.Resolve(this.homeFolder, this.OnlyTheHomeFolder, [excludedInsideHome, decomposedInsideHome, projects, outsideByItsOwnName, outsideBelowAnExcludedName], exclusions);
 
         using (Assert.EnterMultipleScope())
         {
@@ -121,7 +214,7 @@ public sealed class FileSearchRootsTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(FileSearchRoots.IsExcludedFolder(this.homeFolder, this.homeFolder, exclusions), Is.False);
-            Assert.That(FileSearchRoots.Resolve(this.homeFolder, true, [], exclusions).Roots.Select(root => root.Label), Is.EqualTo(new[] { "~" }));
+            Assert.That(FileSearchRoots.Resolve(this.homeFolder, this.OnlyTheHomeFolder, [], exclusions).Roots.Select(root => root.Label), Is.EqualTo(new[] { "~" }));
         }
     }
 
@@ -129,7 +222,7 @@ public sealed class FileSearchRootsTests
     [TestCase("")]
     public void WithoutASubfolderTheSearchBeginsInTheFolderItself(string? subfolder)
     {
-        var root = new FileSearchRoot("~", this.homeFolder, true);
+        var root = new FileSearchRoot("~", this.homeFolder, true, FileSearchRootKind.FIXED);
 
         var canStart = FileSearchRoots.TryResolveStart(root, subfolder, [], out var start, out var issue);
 
@@ -146,7 +239,7 @@ public sealed class FileSearchRootsTests
     public void ASubfolderWhichExistsIsWhereTheSearchBegins(string subfolder)
     {
         var invoices = this.CreateFolder("home", "Dokumente", "Rechnungen");
-        var root = new FileSearchRoot("~", this.homeFolder, true);
+        var root = new FileSearchRoot("~", this.homeFolder, true, FileSearchRootKind.FIXED);
 
         var canStart = FileSearchRoots.TryResolveStart(root, subfolder, [], out var start, out var issue);
 
@@ -173,7 +266,7 @@ public sealed class FileSearchRootsTests
         this.CreateFolder("home", "Finanzen", "2025");
         this.CreateFolder("home", "__MACOSX");
         this.CreateFolder("elsewhere");
-        var root = new FileSearchRoot("~", this.homeFolder, true);
+        var root = new FileSearchRoot("~", this.homeFolder, true, FileSearchRootKind.FIXED);
 
         var canStart = FileSearchRoots.TryResolveStart(root, subfolder, FileExclusions.Parse("*finanzen*/"), out var start, out var issue);
 
@@ -184,6 +277,11 @@ public sealed class FileSearchRootsTests
             Assert.That(start, Is.Null);
         }
     }
+
+    /// <summary>
+    /// The fixed folders by default: the home folder alone.
+    /// </summary>
+    private IReadOnlyList<FolderListEntry> OnlyTheHomeFolder => FolderList.Resolve([FolderList.HOME_FOLDER], this.homeFolder);
 
     private string CreateFolder(params string[] names) => Directory.CreateDirectory(Path.Combine([this.testRoot, ..names])).FullName;
 }

@@ -1,5 +1,8 @@
 using AIStudio.Tools;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
 
@@ -123,6 +126,22 @@ public sealed class ToolSettingsFolderListTests : ToolRegistryTestBase
         var state = await this.CreateToolSettingsService().ValidateSettingsAsync(tool.GetDefinition(), values, tool);
 
         Assert.That(state.IsConfigured, Is.True, "A path of another system names no folder there, but an organization may write one list for all of its computers.");
+    }
+
+    [Test]
+    public async Task AListTheToolHidesKeepsNoToolFromRunning()
+    {
+        var tool = new FindFilesTool(null!, null!, NullLogger<FindFilesTool>.Instance);
+        var service = this.CreateToolSettingsService();
+
+        var hidden = await service.ValidateSettingsAsync(tool.GetDefinition(), new Dictionary<string, string> { ["searchScope"] = nameof(FileSearchScope.CHAT_FOLDERS_ONLY), ["fixedFolders"] = "Documents" }, tool);
+        var shown = await service.ValidateSettingsAsync(tool.GetDefinition(), new Dictionary<string, string> { ["fixedFolders"] = "Documents" }, tool);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(hidden.IsConfigured, Is.True, "A hidden list takes no effect, and the user could not correct it.");
+            Assert.That(shown.IsConfigured, Is.False);
+        }
     }
 
     /// <summary>
