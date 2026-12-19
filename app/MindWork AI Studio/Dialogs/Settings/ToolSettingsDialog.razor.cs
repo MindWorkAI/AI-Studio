@@ -269,12 +269,34 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     }
 
     /// <summary>
-    /// The description of a list of excluded files and folders, or of a list of folders, without its default.
+    /// The description of a field whose editor shows its default itself, without the default.
     /// </summary>
     /// <remarks>
-    /// The default of such a list may span many entries, and the editor restores it with a button of its own.
+    /// The default of a list may span many entries, and the editor restores it with a button of its own. A choice
+    /// names its default in its empty entry, by the label of the option rather than by the stored value, see
+    /// GetEmptyChoiceLabel.
     /// </remarks>
-    private static string GetListFieldDescription(SectionField field) => field.Tool.Implementation.GetSettingsFieldDescription(field.Name, field.Definition);
+    private static string GetFieldDescriptionWithoutDefault(SectionField field) => field.Tool.Implementation.GetSettingsFieldDescription(field.Name, field.Definition);
+
+    /// <summary>
+    /// The text of the empty entry of a choice: the option which applies then, or that nothing is set.
+    /// </summary>
+    /// <remarks>
+    /// Whoever leaves a choice empty follows its default, so a stricter default of a later version reaches them as
+    /// well. The entry says which option that is, since "Not set" reads as if nothing applied at all. A choice whose
+    /// empty value means something of its own names no default; its description explains it.
+    /// </remarks>
+    private string GetEmptyChoiceLabel(SectionField field, IReadOnlyList<ToolSettingsOption> options) =>
+        FindDefaultOption(field, options) is { } defaultOption ? string.Format(T("Default ({0})"), defaultOption.Label) : T("Not set");
+
+    /// <summary>
+    /// The placeholder of a choice: the text of its empty entry while nothing is chosen and a default applies.
+    /// </summary>
+    private string GetChoicePlaceholder(OwnerSection section, SectionField field, IReadOnlyList<ToolSettingsOption> options) =>
+        string.IsNullOrWhiteSpace(GetValue(section, field.Name)) && FindDefaultOption(field, options) is not null ? this.GetEmptyChoiceLabel(field, options) : string.Empty;
+
+    private static ToolSettingsOption? FindDefaultOption(SectionField field, IReadOnlyList<ToolSettingsOption> options) =>
+        GetFieldDefaultValue(field) is { Length: > 0 } defaultValue ? options.FirstOrDefault(option => string.Equals(option.Value, defaultValue, StringComparison.Ordinal)) : null;
 
     private bool IsFieldDisabled(SectionField field) => this.ToolSettingsService.IsFieldLocked(field.Tool.Definition, field.Name);
 

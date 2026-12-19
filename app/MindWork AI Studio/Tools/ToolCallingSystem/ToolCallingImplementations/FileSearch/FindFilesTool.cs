@@ -266,7 +266,9 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
 
     public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => fieldName switch
     {
+        SEARCH_SCOPE_SETTING => DEFAULT_SEARCH_SCOPE.ToString(),
         FIXED_FOLDERS_SETTING => DEFAULT_FIXED_FOLDERS,
+        OUTBOUND_DATA_RESTRICTION_SETTING => DEFAULT_OUTBOUND_DATA_RESTRICTION.ToString(),
         EXCLUSIONS_SETTING => FileExclusions.DEFAULT_PATTERNS,
         _ => null,
     };

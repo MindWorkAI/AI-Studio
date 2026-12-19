@@ -94,7 +94,7 @@
                         {
                             var defaultExclusions = GetFieldDefaultValue(field);
                             <FileExclusionEditor @ref="@this.exclusionEditors[field]" Text="@GetValue(ownerSection, field.Name)" TextChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Label="@GetFieldLabel(field)" Disabled="@this.IsFieldDisabled(field)" ShowReset="@(!string.IsNullOrEmpty(defaultExclusions))" ResetValue="@defaultExclusions"/>
-                            @if (GetListFieldDescription(field) is { Length: > 0 } exclusionDescription)
+                            @if (GetFieldDescriptionWithoutDefault(field) is { Length: > 0 } exclusionDescription)
                             {
                                 <MudJustifiedText Typo="Typo.body2" Class="mb-3">@exclusionDescription</MudJustifiedText>
                             }
@@ -103,17 +103,17 @@
                         {
                             var defaultFolders = GetFieldDefaultValue(field);
                             <FolderListEditor Text="@GetValue(ownerSection, field.Name)" TextChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Label="@GetFieldLabel(field)" Disabled="@this.IsFieldDisabled(field)" ShowReset="@(!string.IsNullOrEmpty(defaultFolders))" ResetValue="@defaultFolders"/>
-                            @if (GetListFieldDescription(field) is { Length: > 0 } folderDescription)
+                            @if (GetFieldDescriptionWithoutDefault(field) is { Length: > 0 } folderDescription)
                             {
                                 <MudJustifiedText Typo="Typo.body2" Class="mb-3">@folderDescription</MudJustifiedText>
                             }
                         }
                         else if (fieldOptions.Count > 0)
                         {
-                            <MudSelect T="string" Label="@GetFieldLabel(field)" Value="@GetValue(ownerSection, field.Name)" ValueChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="@this.GetFieldDescription(field)" Placeholder="@GetFieldPlaceholder(ownerSection, field)" Class="mb-3" Disabled="@this.IsFieldDisabled(field)">
+                            <MudSelect T="string" Label="@GetFieldLabel(field)" Value="@GetValue(ownerSection, field.Name)" ValueChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="@GetFieldDescriptionWithoutDefault(field)" Placeholder="@this.GetChoicePlaceholder(ownerSection, field, fieldOptions)" Class="mb-3" Disabled="@this.IsFieldDisabled(field)">
                                 @if (!IsFieldRequired(ownerSection, field))
                                 {
-                                    <MudSelectItem T="string" Value="@string.Empty">@T("Not set")</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@string.Empty">@this.GetEmptyChoiceLabel(field, fieldOptions)</MudSelectItem>
                                 }
                                 @foreach (var option in fieldOptions)
                                 {

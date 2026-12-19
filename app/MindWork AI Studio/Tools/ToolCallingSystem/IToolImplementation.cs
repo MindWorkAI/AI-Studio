@@ -223,6 +223,16 @@ public interface IToolImplementation
     public string GetSettingsFieldDescription(string fieldName, ToolSettingsFieldDefinition fieldDefinition) =>
         TB(fieldDefinition.Description);
 
+    /// <summary>
+    /// The value which applies while a setting is not set, as the settings dialog shows it.
+    /// </summary>
+    /// <remarks>
+    /// The dialog shows the default of a text field as its placeholder and behind its description, restores the
+    /// default of a list with a button, and names the empty entry of a choice after the option of this value, e.g.,
+    /// "Default (Off)". Return the value the tool reads from an empty one, taken from the same constant, so the dialog
+    /// cannot drift from what runs. Every optional choice of the app names its default, see ToolSystemInvarianceTests;
+    /// null is for a choice whose empty value means something of its own, which its description then explains.
+    /// </remarks>
     public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => null;
 
     /// <summary>
