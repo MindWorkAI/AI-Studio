@@ -30,6 +30,9 @@ namespace AIStudio.Tools.Services.Indexing;
 /// folder anew, and counts what needs no reading before it reads the first file. A step stores no
 /// hash, so a folder which is indexed for the first time stays out of every search until its index
 /// is complete, cf. DocumentRunProgress.PauseRunAsync.
+///
+/// A run which finds many files gone from the disk at once asks the user before it removes them,
+/// cf. IndexRemovalGuard, and changes nothing meanwhile.
 /// </remarks>
 /// <param name="settingsManager">The settings, read for whether local data sources refresh on their own.</param>
 /// <param name="rustService">The runtime, which extracts the text of the files.</param>
@@ -44,6 +47,8 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(FileSourceIndexer).Namespace, nameof(FileSourceIndexer));
 
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(FileSourceIndexer).Namespace, nameof(FileSourceIndexer));
+
+    private readonly HeldBackRemovals heldBackRemovals = new();
 
     private enum RagFileIndexingDecision
     {
@@ -80,10 +85,10 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
 
     /// <inheritdoc />
     /// <remarks>
-    /// A run of a local file or folder removes whatever it found gone right away, so there is never
-    /// a removal to agree to.
+    /// Kept in memory only: every run lists the whole folder, so after a restart, the next run finds
+    /// the same files gone and asks again, cf. HeldBackRemovals.
     /// </remarks>
-    public Task<bool> ApprovePendingRemovalAsync(IndexStoreClient indexStore, string dataSourceId, int removalCount, CancellationToken token) => Task.FromResult(false);
+    public Task<bool> ApprovePendingRemovalAsync(IndexStoreClient indexStore, string dataSourceId, int removalCount, CancellationToken token) => Task.FromResult(this.heldBackRemovals.Approve(dataSourceId, removalCount));
 
     /// <inheritdoc />
     public async Task<IndexedRunOutcome> ProcessAsync(IndexedRunContext context, DataSourceEmbeddingRefreshMode refreshMode, CancellationToken token)
@@ -140,6 +145,16 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
             inputFiles.FailedFiles,
             enumerationDuration.TotalMilliseconds,
             context.CollectionName);
+
+        //
+        // Many files gone at once are seldom meant to leave the index for good, e.g., after checking
+        // out an old branch of a Git repository. Embedding them again once they are back costs as long
+        // as it took the first time, so the user decides first. Only files gone from the disk count:
+        // what the user deselected, e.g. by a pattern or the size limit, leaves as the user chose.
+        //
+        var vanishedFiles = GetVanishedFiles(GetGoneFiles(manifest.Files.Keys, indexedFiles, inputFiles.UnreadableDirectories));
+        if (this.heldBackRemovals.Decide(dataSource.Id, manifest.Files.Count, vanishedFiles.Count) is IndexRemovalDecision.HOLD_BACK)
+            return this.HoldBackRemoval(context, dataSource, vanishedFiles.Count);
 
         var metadataSnapshot = this.BuildDataSourceMetadataSnapshot(dataSource, indexedFiles);
         var removedMissingFiles = await this.RemoveMissingFileEmbeddingsAsync(context, inputFiles, token);
@@ -439,6 +454,36 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     }
 
     /// <summary>
+    /// Ends a run which would remove many files at once, and keeps the index as it is until the user agreed.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is written, not even what changed in the files which are still there: the stored hash
+    /// keeps telling which state of the folder the index holds, so the next run picks up from there.
+    /// Should the files come back meanwhile, e.g. since the user checked out the branch of before
+    /// again, the next run finds nothing to ask about.
+    /// </remarks>
+    /// <param name="context">The run.</param>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="removalCount">How many files are gone from the disk.</param>
+    /// <returns>DONE, since nothing can be done until the user decided.</returns>
+    private IndexedRunOutcome HoldBackRemoval(IndexedRunContext context, IDataSource dataSource, int removalCount)
+    {
+        logger.LogWarning(
+            "Embedding data source '{DataSourceName}' ({DataSourceId}) would remove {RemovalCount} of {IndexedFiles} file(s) from the index at once, since they are gone from the disk. The run changes nothing and waits for the user to agree.",
+            dataSource.Name,
+            dataSource.Id,
+            removalCount,
+            context.Manifest.Files.Count);
+
+        DocumentRunProgress.FromStoredState(context, context.Manifest.Files.Count, logger).PublishRunFailure(GetRemovalMessage(removalCount), DataSourceAttention.MASS_REMOVAL_PENDING, removalCount);
+        return IndexedRunOutcome.DONE;
+    }
+
+    private static string GetRemovalMessage(int removalCount) => string.Format(
+        TA("{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."),
+        removalCount.CompactCount());
+
+    /// <summary>
     /// Deletes the transcripts which no file of the data source uses anymore, once a run got through all of it.
     /// </summary>
     /// <remarks>
@@ -590,6 +635,19 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
             .Where(path => !unreadablePrefixes.Any(prefix => path.StartsWith(prefix, DataSourceEmbeddingManifest.PATH_COMPARISON)))
             .ToList();
     }
+
+    /// <summary>
+    /// Picks the files which are no longer on the disk, out of those which are gone from the data source.
+    /// </summary>
+    /// <remarks>
+    /// A file can leave a data source while it stays on the disk, e.g. once the user excludes it by a
+    /// pattern, excludes its folder, or lowers the size limit. The user chose that, so it is nothing
+    /// to ask about, however many files it concerns. Asks the disk once per file which is gone, never
+    /// for the files which are still there.
+    /// </remarks>
+    /// <param name="goneFiles">The paths of the files which are gone from the data source, cf. GetGoneFiles.</param>
+    /// <returns>The paths of the files which are no longer on the disk.</returns>
+    internal static List<string> GetVanishedFiles(IEnumerable<string> goneFiles) => goneFiles.Where(path => !File.Exists(path)).ToList();
 
     /// <remarks>
     /// A file counts as settled when it was indexed or when it was skipped for good, both with a
