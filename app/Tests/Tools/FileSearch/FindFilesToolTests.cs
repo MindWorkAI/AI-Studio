@@ -340,6 +340,25 @@ public sealed class FindFilesToolTests
     }
 
     [Test]
+    public async Task TheFilesFoundBecomeSourcesWhichTheUserCanOpen()
+    {
+        var offer = Path.Combine(this.projects, "Angebot Müller #2.pdf");
+        await WriteFileAsync(offer, DateTime.UtcNow, 10);
+        await WriteFileAsync(Path.Combine(this.projects, $"{SUSPICIOUS_PASSAGE}.pdf"), DateTime.UtcNow, 10);
+
+        var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", CHAT_FOLDERS_ONLY);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Sources.Select(source => source.Title.Normalize()), Is.EqualTo(new[] { "Projekte ä ß 日本/Angebot Müller #2.pdf", $"Projekte ä ß 日本/{FakeRuntime.REDACTION_MARKER}.pdf" }), "Each source is titled with the path the model read, filtered alike.");
+            Assert.That(result.Sources.Select(source => source.Origin), Is.All.EqualTo(SourceOrigin.TOOL));
+            Assert.That(result.Sources[0].TryGetDocumentLocation(out var location), Is.True);
+            Assert.That(location.Path, Is.EqualTo(offer), "The list of sources opens the very file which was found.");
+            Assert.That(location.PageNumber, Is.Null, "The # in the name is no page.");
+        }
+    }
+
+    [Test]
     public async Task FilesFoundRestrictTheChatAsTheSettingSays()
     {
         await WriteFileAsync(Path.Combine(this.projects, "Angebot Kunde ø ş ł ж 한.pdf"), DateTime.UtcNow, 10);
@@ -364,7 +383,11 @@ public sealed class FindFilesToolTests
 
         var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", settingsValues);
 
-        Assert.That(result.RequiredOutboundDataRestriction, Is.EqualTo(OutboundDataRequirement.NONE), "No name of a file reached the model.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.RequiredOutboundDataRestriction, Is.EqualTo(OutboundDataRequirement.NONE), "No name of a file reached the model.");
+            Assert.That(result.Sources, Is.Empty);
+        }
     }
 
     [Test]

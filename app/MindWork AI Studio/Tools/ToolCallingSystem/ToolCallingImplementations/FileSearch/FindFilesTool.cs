@@ -89,7 +89,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     {
         var webSearchRule = endsWebSearch ? WebSearchFirstRule.Build("Finding files makes", "search for files") : string.Empty;
         return $"""
-                Use `find_files` to find files on the computer of the user by their names, e.g., when the user asks where a document lies, or which files of a kind changed lately. The tool never reads what a file holds, and you cannot open the files it finds.
+                Use `find_files` to find files on the computer of the user by their names, e.g., when the user asks where a document lies, or which files of a kind changed lately. The tool never reads what a file holds, and you cannot open the files it finds. The user sees each of them among the sources below your answer and can open it there.
                 - The user confirms every search before it runs. Search only when a request of the user calls for files, and ask what the user looks for when it is unclear.
                 - Write name patterns with the wildcards * and ?, e.g., `*invoice*.pdf;*Rechnung*.pdf`. They ignore case and match the name of a file, not its path. Think of the names the user likely chose, also in the language of the user, and combine several patterns in one search instead of searching several times.
                 - Every path in the result starts with the label of its folder, e.g., `~` for the home folder of the user. To search only a part of a folder, pass its label in `folder` and the path inside it in `subfolder`.
@@ -404,9 +404,24 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
         return new ToolExecutionResult
         {
             JsonContent = DescribeResult(request, result, paths, roots, timeZone),
+            Sources = BuildSources(result.Hits, paths),
             RequiredOutboundDataRestriction = GetOutboundDataRequirement(paths.Count, ReadOutboundDataRestriction(context.SettingsValues.GetValueOrDefault(OUTBOUND_DATA_RESTRICTION_SETTING))),
         };
     }
+
+    /// <summary>
+    /// The files found, as sources of the answer, so that the user can open them, copy their paths, or find them in
+    /// the file manager.
+    /// </summary>
+    /// <remarks>
+    /// Each source is titled with the path the model read, filtered as the model got it, so a name the filter
+    /// redacted keeps its marker. Its address holds the full path, which never reaches the model: the note in front
+    /// of an earlier answer names web addresses only, see ToolCallHistoryNote.
+    /// </remarks>
+    /// <param name="hits">The files found.</param>
+    /// <param name="filteredPaths">Their paths as the model reads them, in the same order.</param>
+    internal static IReadOnlyList<Source> BuildSources(IReadOnlyList<FileSearchHit> hits, IReadOnlyList<string> filteredPaths) =>
+        hits.Select((hit, index) => new Source(filteredPaths[index], SourceExtensions.CreateFileSourceUrl(hit.FullPath), SourceOrigin.TOOL)).ToList();
 
     /// <summary>
     /// What a search demands of its chat.
