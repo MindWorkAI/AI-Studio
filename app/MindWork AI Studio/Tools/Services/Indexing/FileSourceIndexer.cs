@@ -294,6 +294,7 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                 // embedding them again. The transcript of an audio or video file is filed under the
                 // same hash, so a recording indexed before this hash was kept is recognized as well.
                 //
+                VanishedFileCheck.ThrowIfGone(file.FullName);
                 var contentHash = await FileContentHash.ComputeAsync(file.FullName, token);
                 document = this.CreateFileDocument(context, dataSource, file, fingerprint, null, contentHash);
                 if (existingRecord is { ParentFileId: not null } && string.Equals(existingRecord.ContentHash ?? existingRecord.TranscriptKey, contentHash, StringComparison.Ordinal))
@@ -329,6 +330,7 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
 
                 var indexed = await context.IndexDocumentAsync(document, reportBlockProgress, token);
                 token.ThrowIfCancellationRequested();
+                VanishedFileCheck.ThrowIfGone(file.FullName);
                 var fingerprintAfterEmbedding = BuildFileMetadataHash(file);
                 if (!string.Equals(fingerprint, fingerprintAfterEmbedding, StringComparison.Ordinal))
                     throw new IOException(string.Format(TB("The file '{0}' changed while it was being indexed. What was indexed of it is discarded, and the file is tried again during the next run."), file.FullName));
@@ -359,6 +361,24 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                 // with one entry per file and hide the single cause behind them.
                 //
                 throw;
+            }
+            catch (FileVanishedException)
+            {
+                //
+                // Renamed, moved, or deleted meanwhile, so no failure of the file. When the user
+                // renamed several files, the rest of the list holds their old names as well, and
+                // every one of them would fail on its own. The next step lists the files anew and
+                // finds them under their new names, cf. MoveRenamedFilesAsync:
+                //
+                await progress.AbandonDocumentAsync(document, token);
+                logger.LogInformation(
+                    "Stopped reading file '{FilePath}' of data source '{DataSourceName}' ({DataSourceId}) after {DurationSeconds:F0} seconds, since it was renamed, moved, or deleted meanwhile. The next step lists the files anew.",
+                    file.FullName,
+                    dataSource.Name,
+                    dataSource.Id,
+                    (DateTimeOffset.UtcNow - startedAtUtc).TotalSeconds);
+
+                return await this.PauseAsync(dataSource, progress, refreshMode, partition.ToRead.Count - fileIndex - 1, token);
             }
             catch (Exception exception)
             {
@@ -842,8 +862,13 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
         var strategy = TextChunker.GetStrategyForFile(contentPath);
         var content = await ExtractedFileText.ReadAsync(rustService, contentPath, embeddingProvider, reportAs, reportingScope, token);
 
+        // The file the user sees, since the transcript stays where it is when the user renames the recording:
+        var vanishedFileCheck = new VanishedFileCheck(filePath, TimeProvider.System);
         await foreach (var chunk in textChunker.SplitAsync(content, strategy, options, embeddingProvider, token))
+        {
+            vanishedFileCheck.ThrowIfVanished();
             yield return chunk;
+        }
     }
 
     /// <summary>

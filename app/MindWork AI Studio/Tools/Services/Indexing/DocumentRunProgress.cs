@@ -411,6 +411,23 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     }
 
     /// <summary>
+    /// Gives up a document which vanished while it was being read, without counting it as failed.
+    /// </summary>
+    /// <remarks>
+    /// A file renamed, moved, or deleted meanwhile is no failure of the file, so the user hears
+    /// nothing about it, and the pass does not leave it out. What the attempt left behind is sorted
+    /// out as after a failure, cf. IndexedRunContext.CleanupFailedDocumentAsync, so a document
+    /// indexed before keeps the version it had.
+    /// </remarks>
+    /// <param name="document">The document.</param>
+    /// <param name="token">The cancellation token.</param>
+    public async Task AbandonDocumentAsync(EmbeddingDocument document, CancellationToken token)
+    {
+        await context.CleanupFailedDocumentAsync(document.Key, token);
+        this.Publish();
+    }
+
+    /// <summary>
     /// Whether the run did its share of the work, so other data sources get their turn.
     /// </summary>
     /// <remarks>
