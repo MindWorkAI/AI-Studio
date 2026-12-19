@@ -6,7 +6,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 public enum MailDraftSyncDecision
 {
     /// <summary>
-    /// Nothing: the tool does not ask for drafts, the last sync is recent, or the mailbox waits for the user to sign in again.
+    /// Nothing: the tool does not ask for drafts, the last sync is recent, or the mailbox waits for the user to sign in again or to resume its updates.
     /// </summary>
     NOT_NEEDED,
 
