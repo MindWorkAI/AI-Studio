@@ -68,6 +68,23 @@ public abstract partial class IndexStoreClient(string name, string path) : Datab
     public abstract Task<IReadOnlyList<StoredChunk>> GetStoredChunksAsync(string dataSourceId, string filePath, CancellationToken token);
 
     /// <summary>
+    /// Picks chunks of a data source, to compare their stored vectors with the ones an embedding provider makes of them now.
+    /// </summary>
+    /// <remarks>
+    /// Only chunks a search finds, i.e., of the generation the row of their document names: only
+    /// their vectors are known to be complete. The longest come first, since an embedding provider
+    /// which cuts a long text short shows on them. The others follow in the order of their ids, which
+    /// spreads them over the documents and picks the same ones every time, so a second check compares
+    /// the same texts.
+    /// </remarks>
+    /// <param name="dataSourceId">The data source.</param>
+    /// <param name="longestCount">How many of the longest chunks to pick.</param>
+    /// <param name="spreadCount">How many further chunks to pick.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The chunks, the longest first, which are fewer when the data source holds fewer.</returns>
+    public abstract Task<IReadOnlyList<ProbeChunk>> GetProbeChunksAsync(string dataSourceId, int longestCount, int spreadCount, CancellationToken token);
+
+    /// <summary>
     /// The ids of the chunks of some generations of a document.
     /// </summary>
     /// <param name="dataSourceId">The data source the document belongs to.</param>

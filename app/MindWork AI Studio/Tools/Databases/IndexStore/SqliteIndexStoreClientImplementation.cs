@@ -350,6 +350,42 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
         await transaction.CommitAsync(token);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// On a thread of its own: ordering by length reads the text of every chunk of the data source,
+    /// and the dialogs ask for these chunks while the user waits.
+    /// </remarks>
+    public override Task<IReadOnlyList<ProbeChunk>> GetProbeChunksAsync(string dataSourceId, int longestCount, int spreadCount, CancellationToken token) => Task.Run<IReadOnlyList<ProbeChunk>>(async () =>
+    {
+        await using var context = this.CreateContext();
+        var searchableChunks = context.EmbeddingChunks
+            .AsNoTracking()
+            .Join(
+                context.EmbeddedFiles.AsNoTracking(),
+                chunk => chunk.ParentFileId,
+                file => file.ParentFileId,
+                (chunk, file) => new { Chunk = chunk, File = file })
+            .Where(pair => pair.File.DataSourceId == dataSourceId && pair.File.ChunkCount > 0 && pair.Chunk.Generation == pair.File.Generation)
+            .Select(pair => pair.Chunk);
+
+        var longest = await searchableChunks
+            .OrderByDescending(chunk => chunk.ChunkText.Length)
+            .ThenBy(chunk => chunk.ChunkId)
+            .Take(longestCount)
+            .Select(chunk => new ProbeChunk(chunk.ChunkId, chunk.ChunkText))
+            .ToListAsync(token);
+
+        var longestIds = longest.Select(chunk => chunk.ChunkId).ToList();
+        var spread = await searchableChunks
+            .Where(chunk => !longestIds.Contains(chunk.ChunkId))
+            .OrderBy(chunk => chunk.ChunkId)
+            .Take(spreadCount)
+            .Select(chunk => new ProbeChunk(chunk.ChunkId, chunk.ChunkText))
+            .ToListAsync(token);
+
+        return [..longest, ..spread];
+    }, token);
+
     public override async Task<IReadOnlyList<StoredChunk>> GetStoredChunksAsync(string dataSourceId, string filePath, CancellationToken token)
     {
         await using var context = this.CreateContext();
