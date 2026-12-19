@@ -1355,7 +1355,7 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
                 dataSource.Id,
                 embeddingProvider.Id);
 
-            equivalence = await EmbeddingEquivalenceCheck.RunAsync(dataSource, embeddingProvider, provider, indexStore, vectorStore, settingsManager, logger, token);
+            equivalence = await EmbeddingEquivalenceCheck.RunAsync(dataSource, embeddingProvider, provider, indexStore, vectorStore, settingsManager, null, logger, token);
         }
 
         switch (EmbeddingEquivalenceCheck.Decide(manifest.EmbeddingSignature, embeddingSignature, equivalence?.Verdict))

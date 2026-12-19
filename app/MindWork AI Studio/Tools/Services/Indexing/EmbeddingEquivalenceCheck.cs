@@ -114,12 +114,13 @@ internal static class EmbeddingEquivalenceCheck
     /// <param name="indexStore">The index store, which holds the chunk texts.</param>
     /// <param name="vectorStore">The vector store, which holds the stored vectors.</param>
     /// <param name="settingsManager">The settings, which the provider needs for its requests.</param>
+    /// <param name="apiKeyProvisional">The API key the user is entering, or null for the stored one.</param>
     /// <param name="logger">The log, which gets one line about the outcome.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The verdict, with how alike the vectors are.</returns>
-    public static async Task<EmbeddingEquivalenceResult> RunAsync(IDataSourceBase dataSource, EmbeddingProvider embeddingProvider, IProvider provider, IndexStoreClient indexStore, VectorStoreClient vectorStore, SettingsManager settingsManager, ILogger logger, CancellationToken token)
+    public static async Task<EmbeddingEquivalenceResult> RunAsync(IDataSourceBase dataSource, EmbeddingProvider embeddingProvider, IProvider provider, IndexStoreClient indexStore, VectorStoreClient vectorStore, SettingsManager settingsManager, string? apiKeyProvisional, ILogger logger, CancellationToken token)
     {
-        var result = await CompareAsync(dataSource, embeddingProvider, provider, indexStore, vectorStore, settingsManager, token);
+        var result = await CompareAsync(dataSource, embeddingProvider, provider, indexStore, vectorStore, settingsManager, apiKeyProvisional, token);
         logger.LogInformation(
             "Compared {ComparedChunks} stored chunks of data source '{DataSourceName}' ({DataSourceId}) with the vectors of embedding provider '{EmbeddingProviderId}' (model '{EmbeddingModelId}'): {Verdict}. MinimumSimilarity={MinimumSimilarity}, MedianSimilarity={MedianSimilarity}, RequiredSimilarity={RequiredSimilarity}, Failure='{Failure}'.",
             result.ComparedChunks,
@@ -136,7 +137,7 @@ internal static class EmbeddingEquivalenceCheck
         return result;
     }
 
-    private static async Task<EmbeddingEquivalenceResult> CompareAsync(IDataSourceBase dataSource, EmbeddingProvider embeddingProvider, IProvider provider, IndexStoreClient indexStore, VectorStoreClient vectorStore, SettingsManager settingsManager, CancellationToken token)
+    private static async Task<EmbeddingEquivalenceResult> CompareAsync(IDataSourceBase dataSource, EmbeddingProvider embeddingProvider, IProvider provider, IndexStoreClient indexStore, VectorStoreClient vectorStore, SettingsManager settingsManager, string? apiKeyProvisional, CancellationToken token)
     {
         var probeChunks = await indexStore.GetProbeChunksAsync(dataSource.Id, LONGEST_CHUNKS, SPREAD_CHUNKS, token);
         if (probeChunks.Count == 0)
@@ -160,7 +161,7 @@ internal static class EmbeddingEquivalenceCheck
             IReadOnlyList<IReadOnlyList<float>> currentVectors;
             try
             {
-                currentVectors = await provider.EmbedTextAsync(embeddingProvider.Model, settingsManager, token, texts);
+                currentVectors = await provider.EmbedTextAsync(embeddingProvider.Model, settingsManager, apiKeyProvisional, token, texts);
                 token.ThrowIfCancellationRequested();
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)

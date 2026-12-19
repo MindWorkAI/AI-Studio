@@ -127,8 +127,11 @@ public abstract class BaseProvider : IProvider, ISecretId
     public abstract Task<TranscriptionResult> TranscribeAudioAsync(Model transcriptionModel, string audioFilePath, SettingsManager settingsManager, CancellationToken token = default);
     
     /// <inheritdoc />
-    public abstract Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts);
-    
+    public Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts) => this.EmbedTextAsync(embeddingModel, settingsManager, null, token, texts);
+
+    /// <inheritdoc />
+    public abstract Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, string? apiKeyProvisional, CancellationToken token = default, params List<string> texts);
+
     /// <inheritdoc />
     public abstract Task<ModelLoadResult> GetTextModels(string? apiKeyProvisional = null, CancellationToken token = default);
     
@@ -219,6 +222,29 @@ public abstract class BaseProvider : IProvider, ISecretId
 
         this.logger.LogWarning("The API key for loading the models of '{ProviderInstanceName}' (provider={ProviderType}) contains a character which an API key cannot contain ({IssueKind}). The models were not requested.", this.InstanceName, this.Provider, issue.Kind);
         return ModelLoadingSecretKey.UNUSABLE;
+    }
+
+    /// <summary>
+    /// Gets the API key for an embedding request: the one the user is entering, or else the stored one.
+    /// </summary>
+    /// <remarks>
+    /// A key the user is entering takes the way of a stored one, so that DecryptAPIKey checks it alike
+    /// before it goes into a header. An empty one means no key, as for loading the models, cf.
+    /// GetModelLoadingSecretKey: a self-hosted server then gets no header, and every other provider
+    /// fails as without a key.
+    /// </remarks>
+    /// <param name="apiKeyProvisional">The key the user is entering and did not store yet, or null for the stored one.</param>
+    /// <param name="isTryingSecret">Whether a missing stored key is fine, so that the keyring logs no error for it.</param>
+    /// <returns>The key as the keyring would return it.</returns>
+    protected async Task<RequestedSecret> GetEmbeddingSecret(string? apiKeyProvisional, bool isTryingSecret = false)
+    {
+        if (apiKeyProvisional is null)
+            return await Program.RUST_SERVICE.GetAPIKey(this, SecretStoreType.EMBEDDING_PROVIDER, isTrying: isTryingSecret);
+
+        if (string.IsNullOrWhiteSpace(apiKeyProvisional))
+            return new RequestedSecret(false, new EncryptedText(string.Empty), string.Empty);
+
+        return new RequestedSecret(true, await apiKeyProvisional.Encrypt(Program.ENCRYPTION), string.Empty);
     }
 
     /// <summary>

@@ -54,7 +54,19 @@ public sealed class EmbeddingEquivalenceCheckTests
             Assert.That(result.Verdict, Is.EqualTo(EmbeddingEquivalenceVerdict.EQUIVALENT));
             Assert.That(result.ComparedChunks, Is.EqualTo(3));
             Assert.That(provider.EmbeddedTexts, Is.EquivalentTo(new[] { "Pricing", "Delivery times", "Warranty" }), "Exactly the stored texts go to the provider, nothing else.");
+            Assert.That(provider.APIKeys, Is.All.Null, "A run uses the stored key.");
         }
+    }
+
+    [Test]
+    public async Task TheKeyBeingEnteredGoesWithEveryRequest()
+    {
+        await using var index = await StoredIndex.CreateAsync("Pricing", "Delivery times", "Warranty");
+        var provider = new ProbeProvider(text => VectorOf(text).ToList());
+
+        await index.CheckAsync(provider, embeddingBatchSize: 1, apiKeyProvisional: "sk-test-entered");
+
+        Assert.That(provider.APIKeys, Is.EqualTo(new[] { "sk-test-entered", "sk-test-entered", "sk-test-entered" }), "A dialog checks the provider with the key the user typed and did not save yet.");
     }
 
     [Test]
@@ -208,11 +220,11 @@ public sealed class EmbeddingEquivalenceCheckTests
             return index;
         }
 
-        public Task<EmbeddingEquivalenceResult> CheckAsync(ProbeProvider provider, int embeddingBatchSize = 0)
+        public Task<EmbeddingEquivalenceResult> CheckAsync(ProbeProvider provider, int embeddingBatchSize = 0, string? apiKeyProvisional = null)
         {
             var embeddingProvider = new EmbeddingProvider(2, "e3b8d6a2-4c1f-4b7e-9a0d-8f2c6e1b5a39", "Gateway", LLMProviders.SELF_HOSTED, new("embedding-small", "embedding-small")) with { EmbeddingBatchSize = embeddingBatchSize };
             var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
-            return EmbeddingEquivalenceCheck.RunAsync(DATA_SOURCE, embeddingProvider, provider, store.Client, this.Vectors, settingsManager, NullLogger.Instance, TOKEN);
+            return EmbeddingEquivalenceCheck.RunAsync(DATA_SOURCE, embeddingProvider, provider, store.Client, this.Vectors, settingsManager, apiKeyProvisional, NullLogger.Instance, TOKEN);
         }
 
         public ValueTask DisposeAsync() => store.DisposeAsync();
@@ -227,9 +239,12 @@ public sealed class EmbeddingEquivalenceCheckTests
 
         public int Requests { get; private set; }
 
-        Task<IReadOnlyList<IReadOnlyList<float>>> IProvider.EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token, params List<string> texts)
+        public List<string?> APIKeys { get; } = [];
+
+        Task<IReadOnlyList<IReadOnlyList<float>>> IProvider.EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, string? apiKeyProvisional, CancellationToken token, params List<string> texts)
         {
             this.Requests++;
+            this.APIKeys.Add(apiKeyProvisional);
             this.EmbeddedTexts.AddRange(texts);
             return Task.FromResult<IReadOnlyList<IReadOnlyList<float>>>(texts.Select(vectorOf).ToList());
         }
