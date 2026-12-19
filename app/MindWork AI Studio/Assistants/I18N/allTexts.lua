@@ -9830,52 +9830,76 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCECLOUDEMBEDDINGWARNING::T3793916
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCECLOUDEMBEDDINGWARNING::T3999057817"] = "The selected file"
 
 -- Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T1034185357"] = "Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1034185357"] = "Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise."
 
 -- Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T1034185357::INFORMAL"] = "Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1034185357::INFORMAL"] = "Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise."
 
 -- Index the checked-out branch instead
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T1037996426"] = "Index the checked-out branch instead"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1037996426"] = "Index the checked-out branch instead"
 
--- In these Git repositories, another branch is checked out than the index holds, or Git is at work right now. AI Studio keeps their files in the index as they are, so you can still search them, and updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T1267325151"] = "In these Git repositories, another branch is checked out than the index holds, or Git is at work right now. AI Studio keeps their files in the index as they are, so you can still search them, and updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository."
+-- None yet
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1093783801"] = "None yet"
 
--- In these Git repositories, another branch is checked out than the index holds, or Git is at work right now. AI Studio keeps their files in the index as they are, so you can still search them, and updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T1267325151::INFORMAL"] = "In these Git repositories, another branch is checked out than the index holds, or Git is at work right now. AI Studio keeps their files in the index as they are, so you can still search them, and updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository."
+-- When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on "Keep Git repositories on their indexed branch?" in the settings of this data source.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1178476806"] = "When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on \"Keep Git repositories on their indexed branch?\" in the settings of this data source."
+
+-- When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on "Keep Git repositories on their indexed branch?" in the settings of this data source.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1178476806::INFORMAL"] = "When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on \"Keep Git repositories on their indexed branch?\" in the settings of this data source."
+
+-- Git repositories
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1201359693"] = "Git repositories"
 
 -- Not bound to a branch yet
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T1600694310"] = "Not bound to a branch yet"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1600694310"] = "Not bound to a branch yet"
 
--- Git repositories kept as indexed
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T1811557316"] = "Git repositories kept as indexed"
+-- AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1837426578"] = "AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository."
+
+-- AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1837426578::INFORMAL"] = "AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository."
 
 -- Index the Checked-Out Branch
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T202573056"] = "Index the Checked-Out Branch"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T202573056"] = "Index the Checked-Out Branch"
+
+-- Up to date
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2070757503"] = "Up to date"
 
 -- Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T2180630774"] = "Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2180630774"] = "Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated."
 
 -- Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T2180630774::INFORMAL"] = "Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2180630774::INFORMAL"] = "Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated."
+
+-- Kept as indexed
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2686888394"] = "Kept as indexed"
 
 -- Git is at work
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T2810575063"] = "Git is at work"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2810575063"] = "Git is at work"
 
 -- Indexed
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T2906901514"] = "Indexed"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2906901514"] = "Indexed"
 
 -- No branch (detached HEAD)
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T3490164281"] = "No branch (detached HEAD)"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3490164281"] = "No branch (detached HEAD)"
 
 -- Actions
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T3865031940"] = "Actions"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3865031940"] = "Actions"
 
 -- Repository
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T3882076341"] = "Repository"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3882076341"] = "Repository"
+
+-- State
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T502047894"] = "State"
 
 -- Checked out
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEHELDGITREPOSITORIES::T532230022"] = "Checked out"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T532230022"] = "Checked out"
+
+-- Edit this data source
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T878700886"] = "Edit this data source"
+
+-- Kept while Git is at work
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T97156734"] = "Kept while Git is at work"
 
 -- AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T1006756723"] = "AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done."
@@ -25807,12 +25831,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T121498
 -- The file '{0}' changed while it was being indexed. What was indexed of it is discarded, and the file is tried again during the next run.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T1935191670"] = "The file '{0}' changed while it was being indexed. What was indexed of it is discarded, and the file is tried again during the next run."
 
--- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T1936114811"] = "{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."
-
--- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T1936114811::INFORMAL"] = "{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."
-
 -- The file '{0}' cannot be reached. Perhaps the drive it is on is not connected, or the file was moved or renamed. Nothing was removed from the index. If the file was moved or renamed, edit this data source to select its new location. Once the file is back, refresh this data source. When it is gone for good, remove this data source.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T2268993048"] = "The file '{0}' cannot be reached. Perhaps the drive it is on is not connected, or the file was moved or renamed. Nothing was removed from the index. If the file was moved or renamed, edit this data source to select its new location. Once the file is back, refresh this data source. When it is gone for good, remove this data source."
 
@@ -25830,6 +25848,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T299927
 
 -- The folder '{0}' currently appears empty. AI Studio kept the index of this data source, because the folder of a drive that is not connected can look empty. Connect the drive and refresh this data source. If you emptied the folder on purpose, remove this data source.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T2999277901::INFORMAL"] = "The folder '{0}' currently appears empty. AI Studio kept the index of this data source, because the folder of a drive that is not connected can look empty. Connect the drive and refresh this data source. If you emptied the folder on purpose, remove this data source."
+
+-- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3127659975"] = "{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."
+
+-- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3127659975::INFORMAL"] = "{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."
 
 -- The folder '{0}' could not be opened. Please check whether you are allowed to read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3230000698"] = "The folder '{0}' could not be opened. Please check whether you are allowed to read it."
