@@ -62,7 +62,7 @@ internal sealed partial class FileSourceIndexer
         if (candidateGroups.Count == 0)
             return true;
 
-        var progress = DocumentRunProgress.FromStoredState(context, manifest.Files.Count, logger);
+        var progress = DocumentRunProgress.FromStoredState(context, manifest.Files.Count, logger, inputFiles.GitRepositories);
         progress.Publish();
 
         var renamedFiles = new List<RenamedFile>();

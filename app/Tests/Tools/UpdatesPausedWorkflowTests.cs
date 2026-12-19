@@ -106,6 +106,26 @@ public sealed class UpdatesPausedWorkflowTests
     }
 
     [Test]
+    public async Task APausedDataSourceListsTheGitRepositoriesItKeepsOnTheirBranch()
+    {
+        this.SetPinGitBranches(true);
+        this.SetPaused(PAUSED_SINCE);
+        var workTreePath = Path.Combine(this.Source.Path, "tools", "ä-repo");
+        Directory.CreateDirectory(Path.Combine(workTreePath, ".git"));
+        await File.WriteAllTextAsync(Path.Combine(workTreePath, ".git", "HEAD"), "ref: refs/heads/feature\n");
+        await this.store.Client.UpsertGitRepositoryAsync(this.Source.Id, new(HELD_REPOSITORY, "main", null), CancellationToken.None);
+        await this.store.Client.UpsertGitRepositoryAsync(this.Source.Id, new("gone", "main", null), CancellationToken.None);
+
+        await this.service.QueueDataSourceAsync(this.Source);
+
+        Assert.That(this.service.GetStatuses().Single().GitRepositories, Is.EqualTo(new[]
+        {
+            new DataSourceGitRepository(workTreePath, HELD_REPOSITORY, "main", "feature", DataSourceGitRepositoryState.KEPT_OTHER_BRANCH),
+        }), "The user still sees which branch the index holds, while the repository whose folder is gone is left out.");
+        await this.AssertIndexUntouchedAsync();
+    }
+
+    [Test]
     public async Task ARunQueuedBeforeThePauseDoesNotRun()
     {
         await this.service.QueueDataSourceAsync(this.Source);

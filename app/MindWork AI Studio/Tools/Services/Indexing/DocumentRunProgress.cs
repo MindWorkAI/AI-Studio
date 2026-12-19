@@ -26,8 +26,8 @@ namespace AIStudio.Tools.Services.Indexing;
 /// <param name="inputIgnoredFiles">Files found during enumeration but intentionally not selected for indexing.</param>
 /// <param name="filePatternExclusions">Files intentionally excluded by the configured patterns or the exclusion list, summarized by file type.</param>
 /// <param name="excludedFolders">Folders intentionally left out by the exclusion list, summarized by name.</param>
-/// <param name="heldGitRepositories">Git repositories whose files the index keeps as they are, cf. DataSourceHeldGitRepository.</param>
-internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDocuments, int failedInputs, string lastInputError, IEnumerable<DataSourceEmbeddingFailure> inputFailures, ILogger logger, IEnumerable<DataSourceEmbeddingIgnoredFile>? inputIgnoredFiles = null, IEnumerable<DataSourceEmbeddingFilePatternGroup>? filePatternExclusions = null, IEnumerable<DataSourceEmbeddingExcludedFolderGroup>? excludedFolders = null, IEnumerable<DataSourceHeldGitRepository>? heldGitRepositories = null)
+/// <param name="gitRepositories">The Git repositories of a folder data source, and what the index does with each, cf. DataSourceGitRepository.</param>
+internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDocuments, int failedInputs, string lastInputError, IEnumerable<DataSourceEmbeddingFailure> inputFailures, ILogger logger, IEnumerable<DataSourceEmbeddingIgnoredFile>? inputIgnoredFiles = null, IEnumerable<DataSourceEmbeddingFilePatternGroup>? filePatternExclusions = null, IEnumerable<DataSourceEmbeddingExcludedFolderGroup>? excludedFolders = null, IEnumerable<DataSourceGitRepository>? gitRepositories = null)
 {
     /// <summary>
     /// How often the block progress within one document is reported to the user interface at most.
@@ -42,7 +42,7 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
 
     private readonly IReadOnlyList<DataSourceEmbeddingExcludedFolderGroup> excludedFolders = excludedFolders?.ToList() ?? [];
 
-    private readonly IReadOnlyList<DataSourceHeldGitRepository> heldGitRepositories = heldGitRepositories?.ToList() ?? [];
+    private readonly IReadOnlyList<DataSourceGitRepository> gitRepositories = gitRepositories?.ToList() ?? [];
 
     /// <summary>
     /// The documents this run read, whether indexing them worked or not, cf. HasDoneItsShare.
@@ -72,11 +72,12 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     /// <param name="context">The run.</param>
     /// <param name="indexedDocuments">How many documents the index holds.</param>
     /// <param name="logger">The logger of the embedding service.</param>
+    /// <param name="gitRepositories">The Git repositories of a folder data source, once the run listed them.</param>
     /// <returns>The progress, ready to publish the stored state or why the run stopped.</returns>
-    public static DocumentRunProgress FromStoredState(IndexedRunContext context, int indexedDocuments, ILogger logger)
+    public static DocumentRunProgress FromStoredState(IndexedRunContext context, int indexedDocuments, ILogger logger, IEnumerable<DataSourceGitRepository>? gitRepositories = null)
     {
         var permanentFailures = context.Manifest.PermanentFailures;
-        var progress = new DocumentRunProgress(context, indexedDocuments + permanentFailures.Count, 0, string.Empty, [], logger);
+        var progress = new DocumentRunProgress(context, indexedDocuments + permanentFailures.Count, 0, string.Empty, [], logger, gitRepositories: gitRepositories);
         progress.RecordUnchanged(indexedDocuments);
         foreach (var (key, failure) in permanentFailures)
             progress.RecordStillUnreadable(key, failure);
@@ -559,12 +560,12 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     /// as paused, with the reason, until a run finds the files again.
     /// </remarks>
     /// <param name="reason">Why the run left the index as it is.</param>
-    /// <param name="outOfReachRepositories">The Git repositories whose files are out of reach.</param>
-    public void PublishPaused(DataSourceUpdatesPause reason, IReadOnlyList<DataSourceHeldGitRepository> outOfReachRepositories) =>
+    /// <param name="repositories">The Git repositories of the data source, with those whose files are out of reach.</param>
+    public void PublishPaused(DataSourceUpdatesPause reason, IReadOnlyList<DataSourceGitRepository> repositories) =>
         context.PublishStatus(this.CreateStatus(DataSourceEmbeddingState.PAUSED, string.Empty, string.Empty, null, null) with
         {
             PauseReason = reason,
-            HeldGitRepositories = outOfReachRepositories,
+            GitRepositories = repositories,
         });
 
     /// <summary>
@@ -675,6 +676,6 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
         IgnoredFiles = this.ignoredFiles,
         FilePatternExclusions = this.filePatternExclusions,
         ExcludedFolders = this.excludedFolders,
-        HeldGitRepositories = this.heldGitRepositories,
+        GitRepositories = this.gitRepositories,
     };
 }

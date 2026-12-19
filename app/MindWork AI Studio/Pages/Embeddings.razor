@@ -136,9 +136,9 @@
                                 </MudText>
                             }
 
-                            @if (status.HeldGitRepositories.Count > 0)
+                            @if (status.GitRepositories.Any(repository => repository.State.IsKept))
                             {
-                                <DataSourceHeldGitRepositories DataSourceId="@status.DataSourceId" Repositories="@status.HeldGitRepositories" BranchChosen="@this.ReloadAfterBranchChosen"/>
+                                <DataSourceHeldGitRepositories DataSourceId="@status.DataSourceId" Repositories="@status.GitRepositories" BranchChosen="@this.ReloadAfterBranchChosen"/>
                             }
 
                             @*

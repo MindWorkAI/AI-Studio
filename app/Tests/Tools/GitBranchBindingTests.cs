@@ -80,7 +80,11 @@ public sealed class GitBranchBindingTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(outcome, Is.EqualTo(IndexedRunOutcome.DONE));
-            Assert.That(statuses[^1].HeldGitRepositories, Is.Empty);
+            Assert.That(statuses[^1].GitRepositories, Is.EquivalentTo(new[]
+            {
+                new DataSourceGitRepository(Path.Combine(this.testRoot, REPOSITORY), REPOSITORY, "main", "main", DataSourceGitRepositoryState.ON_INDEXED_BRANCH),
+                new DataSourceGitRepository(Path.Combine(this.testRoot, "tools", "日本"), "tools/日本", "feature/ä-ß", "feature/ä-ß", DataSourceGitRepositoryState.ON_INDEXED_BRANCH),
+            }), "The page lists every repository, not only those kept as indexed.");
             Assert.That(await this.GetRepositoriesAsync(), Is.EqualTo(new GitRepositoryRecord[]
             {
                 new(REPOSITORY, "main", null),
@@ -98,7 +102,10 @@ public sealed class GitBranchBindingTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(statuses[^1].HeldGitRepositories, Is.Empty, "Without a binding, there is nothing to keep the repository on.");
+            Assert.That(statuses[^1].GitRepositories, Is.EqualTo(new[]
+            {
+                new DataSourceGitRepository(Path.Combine(this.testRoot, REPOSITORY), REPOSITORY, null, null, DataSourceGitRepositoryState.NOT_BOUND_YET),
+            }), "Without a binding, there is nothing to keep the repository on.");
             Assert.That(await this.GetRepositoriesAsync(), Is.Empty);
         }
     }
@@ -120,9 +127,9 @@ public sealed class GitBranchBindingTests
             Assert.That(statuses[^1].State, Is.EqualTo(DataSourceEmbeddingState.COMPLETED), "The rest of the folder is up to date.");
             Assert.That(statuses[^1].Attention, Is.EqualTo(DataSourceAttention.NONE), "Nothing is gone, so there is nothing to ask about.");
             Assert.That(statuses[^1].IndexedDocuments, Is.EqualTo(150), "A search still finds these files, and the page has to say so.");
-            Assert.That(statuses[^1].HeldGitRepositories, Is.EqualTo(new[]
+            Assert.That(statuses[^1].GitRepositories, Is.EqualTo(new[]
             {
-                new DataSourceHeldGitRepository(Path.Combine(this.testRoot, REPOSITORY), REPOSITORY, "main", "feature", false),
+                new DataSourceGitRepository(Path.Combine(this.testRoot, REPOSITORY), REPOSITORY, "main", "feature", DataSourceGitRepositoryState.KEPT_OTHER_BRANCH),
             }));
             Assert.That(await this.GetRepositoriesAsync(), Is.EqualTo(new GitRepositoryRecord[] { new(REPOSITORY, "main", null) }), "The index still holds the files of main.");
         }
@@ -140,8 +147,8 @@ public sealed class GitBranchBindingTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(manifest.Files, Has.Count.EqualTo(150), "The work tree may be half the one branch and half the other.");
-            Assert.That(statuses[^1].HeldGitRepositories.Single().IsGitAtWork, Is.True);
-            Assert.That(statuses[^1].HeldGitRepositories.Single().IndexedBranch, Is.Null, "The repository was never bound.");
+            Assert.That(statuses[^1].GitRepositories.Single().State, Is.EqualTo(DataSourceGitRepositoryState.KEPT_GIT_AT_WORK));
+            Assert.That(statuses[^1].GitRepositories.Single().IndexedBranch, Is.Null, "The repository was never bound.");
             Assert.That(await this.GetRepositoriesAsync(), Is.Empty, "A repository is bound once Git is done.");
         }
     }
@@ -163,7 +170,7 @@ public sealed class GitBranchBindingTests
             Assert.That(statuses[^1].State, Is.EqualTo(DataSourceEmbeddingState.PAUSED), "Nothing went wrong, so the data source does not ask for attention.");
             Assert.That(statuses[^1].PauseReason, Is.EqualTo(DataSourceUpdatesPause.OTHER_GIT_BRANCH));
             Assert.That(statuses[^1].IndexedDocuments, Is.EqualTo(150));
-            Assert.That(statuses[^1].HeldGitRepositories.Single().RepositoryPath, Is.Empty);
+            Assert.That(statuses[^1].GitRepositories.Single().RepositoryPath, Is.Empty);
         }
     }
 
@@ -180,7 +187,7 @@ public sealed class GitBranchBindingTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(statuses[^1].PauseReason, Is.EqualTo(DataSourceUpdatesPause.OTHER_GIT_BRANCH), "The folder shows the files of the branch checked out.");
-            Assert.That(statuses[^1].HeldGitRepositories.Single().WorkTreePath, Is.EqualTo(this.testRoot), "The repository lies around the folder of the data source.");
+            Assert.That(statuses[^1].GitRepositories.Single().WorkTreePath, Is.EqualTo(this.testRoot), "The repository lies around the folder of the data source.");
         }
     }
 
@@ -213,7 +220,46 @@ public sealed class GitBranchBindingTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(statuses[^1].Attention, Is.EqualTo(DataSourceAttention.MASS_REMOVAL_PENDING), "Files gone outside a repository are asked about as before.");
+            Assert.That(statuses[^1].GitRepositories.Single().RepositoryPath, Is.EqualTo(REPOSITORY), "The page keeps showing the repositories while it asks.");
             Assert.That(await this.GetRepositoriesAsync(), Is.Empty, "The run changed nothing, so the index holds no branch of the repository yet.");
+        }
+    }
+
+    [Test]
+    public async Task WithoutTheBindingTheFilesOfAnotherBranchAreGone()
+    {
+        await this.CreateRepositoryAsync(REPOSITORY, "ref: refs/heads/feature");
+        var manifest = this.CreateManifest(REPOSITORY, 150);
+
+        var (_, statuses) = await this.RunAsync(manifest, new NoVectorStoreClient("Test vector store", "Not available in tests."), pinGitBranches: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(statuses[^1].Attention, Is.EqualTo(DataSourceAttention.MASS_REMOVAL_PENDING), "Nothing keeps the files of the branch the index holds.");
+            Assert.That(statuses[^1].GitRepositories, Is.EqualTo(new[]
+            {
+                new DataSourceGitRepository(Path.Combine(this.testRoot, REPOSITORY), REPOSITORY, null, "feature", DataSourceGitRepositoryState.FOLLOWS_CHECKOUT),
+            }), "The page lists the repository all the same, so the user learns about the binding.");
+        }
+    }
+
+    [Test]
+    public async Task WithoutTheBindingARunKeepsNoRepositoryAndStoresNoBranch()
+    {
+        await this.CreateRepositoryAsync(REPOSITORY, "ref: refs/heads/main");
+        await File.WriteAllTextAsync(Path.Combine(this.testRoot, REPOSITORY, ".git", "index.lock"), string.Empty);
+
+        var (outcome, statuses) = await this.RunAsync(new DataSourceEmbeddingManifest(), new MemoryVectorStore(), pinGitBranches: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(IndexedRunOutcome.DONE));
+            Assert.That(statuses[^1].State, Is.EqualTo(DataSourceEmbeddingState.COMPLETED));
+            Assert.That(statuses[^1].GitRepositories, Is.EqualTo(new[]
+            {
+                new DataSourceGitRepository(Path.Combine(this.testRoot, REPOSITORY), REPOSITORY, null, "main", DataSourceGitRepositoryState.FOLLOWS_CHECKOUT),
+            }), "Without the binding, Git at work keeps nothing either.");
+            Assert.That(await this.GetRepositoriesAsync(), Is.Empty, "The run changed the index, but a binding which only looks stores nothing.");
         }
     }
 
@@ -241,9 +287,13 @@ public sealed class GitBranchBindingTests
         await this.CreateRepositoryAsync(REPOSITORY, "ref: refs/heads/feature");
         await this.store.Client.UpsertGitRepositoryAsync(DATA_SOURCE_ID, new(REPOSITORY, "main", null), TOKEN);
 
-        await this.RunAsync(new DataSourceEmbeddingManifest { SourceHash = STORED_SOURCE_HASH }, new MemoryVectorStore(), pinGitBranches: false);
+        var (_, statuses) = await this.RunAsync(new DataSourceEmbeddingManifest { SourceHash = STORED_SOURCE_HASH }, new MemoryVectorStore(), pinGitBranches: false);
 
-        Assert.That(await this.GetRepositoriesAsync(), Is.Empty, "Switched on again, every repository is bound to the branch checked out by then.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await this.GetRepositoriesAsync(), Is.Empty, "Switched on again, every repository is bound to the branch checked out by then.");
+            Assert.That(statuses[^1].GitRepositories.Single().IndexedBranch, Is.Null, "The index holds whatever is checked out.");
+        }
     }
 
     [Test]

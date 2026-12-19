@@ -70,6 +70,20 @@ internal interface IIndexedSourceIndexer : IDisposable
     public Task<int> CountStoredDocumentsAsync(IndexStoreClient indexStore, string dataSourceId, DataSourceEmbeddingManifest manifest, CancellationToken token);
 
     /// <summary>
+    /// Describes the Git repositories which the index keeps on their branch, for a status which comes without a run.
+    /// </summary>
+    /// <remarks>
+    /// E.g., while the user paused the updates of the data source, so the user still sees which
+    /// branch the index holds of each repository. Lists nothing, cf. GitBranchBinding.DescribeStoredAsync.
+    /// A kind of data source without Git repositories has none.
+    /// </remarks>
+    /// <param name="indexStore">The index store.</param>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The repositories, or none.</returns>
+    public Task<IReadOnlyList<DataSourceGitRepository>> DescribeStoredGitRepositoriesAsync(IndexStoreClient indexStore, IIndexedDataSource dataSource, CancellationToken token);
+
+    /// <summary>
     /// Records that the user agreed to the removal a run of a data source held back, cf. IndexRemovalGuard.
     /// </summary>
     /// <remarks>

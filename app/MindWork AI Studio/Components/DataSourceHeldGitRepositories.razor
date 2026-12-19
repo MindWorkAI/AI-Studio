@@ -9,7 +9,7 @@
         <MudJustifiedText Typo="Typo.body2">
             @TA("In these Git repositories, another branch is checked out than the index holds, or Git is at work right now. AI Studio keeps their files in the index as they are, so you can still search them, and updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.")
         </MudJustifiedText>
-        <MudTable Items="@this.Repositories" Dense="@true" Hover="@true" Elevation="0" Breakpoint="Breakpoint.None" Class="border-dashed border rounded-lg">
+        <MudTable Items="@this.KeptRepositories" Dense="@true" Hover="@true" Elevation="0" Breakpoint="Breakpoint.None" Class="border-dashed border rounded-lg">
             <ColGroup>
                 <col/>
                 <col style="width: 12em;"/>

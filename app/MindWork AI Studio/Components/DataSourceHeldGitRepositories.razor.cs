@@ -32,10 +32,12 @@ public partial class DataSourceHeldGitRepositories : MSGComponentBase
     public string DataSourceId { get; set; } = string.Empty;
 
     /// <summary>
-    /// The repositories the index keeps as they are, as the status of the data source names them.
+    /// The Git repositories of the data source, as its status names them.
     /// </summary>
     [Parameter]
-    public IReadOnlyList<DataSourceHeldGitRepository> Repositories { get; set; } = [];
+    public IReadOnlyList<DataSourceGitRepository> Repositories { get; set; } = [];
+
+    private IEnumerable<DataSourceGitRepository> KeptRepositories => this.Repositories.Where(repository => repository.State.IsKept);
 
     /// <summary>
     /// Called once the user chose to index the branch checked out in a repository, so that the page shows the run.
@@ -43,24 +45,24 @@ public partial class DataSourceHeldGitRepositories : MSGComponentBase
     [Parameter]
     public EventCallback BranchChosen { get; set; }
 
-    private static string GetName(DataSourceHeldGitRepository repository) => Path.GetFileName(Path.TrimEndingDirectorySeparator(repository.WorkTreePath));
+    private static string GetName(DataSourceGitRepository repository) => Path.GetFileName(Path.TrimEndingDirectorySeparator(repository.WorkTreePath));
 
-    private string GetCheckedOutText(DataSourceHeldGitRepository repository) => repository switch
+    private string GetCheckedOutText(DataSourceGitRepository repository) => repository switch
     {
-        { IsGitAtWork: true } => T("Git is at work"),
+        { State: DataSourceGitRepositoryState.KEPT_GIT_AT_WORK } => T("Git is at work"),
         { CheckedOutBranch: { } branch } => branch,
         _ => T("No branch (detached HEAD)"),
     };
 
-    private string GetIndexedText(DataSourceHeldGitRepository repository) => repository.IndexedBranch ?? T("Not bound to a branch yet");
+    private string GetIndexedText(DataSourceGitRepository repository) => repository.IndexedBranch ?? T("Not bound to a branch yet");
 
     /// <remarks>
     /// Not while Git is at work: the repository comes back by itself once Git is done. Nor without a
     /// branch checked out, since there would be no branch to keep the repository on afterward.
     /// </remarks>
-    private static bool CanIndexCheckedOutBranch(DataSourceHeldGitRepository repository) => repository is { IsGitAtWork: false, CheckedOutBranch: not null, IndexedBranch: not null };
+    private static bool CanIndexCheckedOutBranch(DataSourceGitRepository repository) => repository is { State: DataSourceGitRepositoryState.KEPT_OTHER_BRANCH, CheckedOutBranch: not null, IndexedBranch: not null };
 
-    private async Task IndexCheckedOutBranch(DataSourceHeldGitRepository repository)
+    private async Task IndexCheckedOutBranch(DataSourceGitRepository repository)
     {
         var dialogParameters = new DialogParameters<ConfirmDialog>
         {

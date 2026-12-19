@@ -24,6 +24,10 @@ namespace AIStudio.Tools.Services.Indexing;
 /// <br /><br />
 /// What a run learned is written only once the run goes on to change the index, cf. SaveAsync: a
 /// run which changes nothing, e.g. since it holds back a removal, binds nothing either.
+/// <br /><br />
+/// A data source which does not keep its repositories on their branch gets a binding as well, which
+/// only looks: it records every repository with the branch checked out, so the user sees them, but
+/// it keeps none, binds none, and stores nothing, cf. IsPinned.
 /// </remarks>
 /// <param name="dataSource">The data source.</param>
 /// <param name="repositories">The repositories of the data source, as the index stores them.</param>
@@ -49,11 +53,18 @@ internal sealed class GitBranchBinding(DataSourceLocalDirectory dataSource, IRea
 
     private readonly List<GitWorkTreeState> seenWorkTrees = [];
 
+    private readonly List<DataSourceGitRepository> seenRepositoryStates = [];
+
     /// <summary>
-    /// The repositories this run leaves out, since another branch is checked out than the index
-    /// holds, or since Git is at work in them.
+    /// Whether the data source keeps its repositories on their branch, cf. DataSourceLocalDirectory.PinGitBranches.
+    /// Otherwise, the binding only looks.
     /// </summary>
-    public List<DataSourceHeldGitRepository> HeldRepositories { get; } = [];
+    public bool IsPinned => dataSource.PinGitBranches;
+
+    /// <summary>
+    /// Every repository this run saw, and what the index does with it.
+    /// </summary>
+    public IReadOnlyList<DataSourceGitRepository> Repositories => this.seenRepositoryStates;
 
     /// <summary>
     /// The work trees this run saw, held or not, so that the watcher of the data source can listen
@@ -62,15 +73,42 @@ internal sealed class GitBranchBinding(DataSourceLocalDirectory dataSource, IRea
     public IReadOnlyList<GitWorkTreeState> SeenWorkTrees => this.seenWorkTrees;
 
     /// <summary>
-    /// Reads which branch the index holds of every repository of a data source.
+    /// Reads which branch the index holds of every repository of a data source, when the data
+    /// source keeps its repositories on their branch.
     /// </summary>
     /// <param name="indexStore">The index store.</param>
     /// <param name="dataSource">The data source, whose folder is a local absolute path.</param>
     /// <param name="logger">The logger of the embedding service.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>The binding for one run.</returns>
+    /// <returns>The binding for one run, which only looks when the data source keeps no branches.</returns>
     public static async Task<GitBranchBinding> LoadAsync(IndexStoreClient indexStore, DataSourceLocalDirectory dataSource, ILogger logger, CancellationToken token) =>
-        new(dataSource, await indexStore.GetGitRepositoriesAsync(dataSource.Id, token), logger);
+        new(dataSource, dataSource.PinGitBranches ? await indexStore.GetGitRepositoriesAsync(dataSource.Id, token) : [], logger);
+
+    /// <summary>
+    /// Describes the repositories the index keeps on their branch, with the branch checked out now, without a run.
+    /// </summary>
+    /// <remarks>
+    /// For a status which comes without a run, e.g. while the user paused the updates of the data
+    /// source. Nothing is listed: the stored repositories are read from their files, so a
+    /// repository which was never bound, e.g. since its HEAD was detached, is missing.
+    /// </remarks>
+    /// <param name="indexStore">The index store.</param>
+    /// <param name="dataSource">The data source, whose folder is a local absolute path.</param>
+    /// <param name="logger">The logger of the embedding service.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The stored repositories whose work trees are there.</returns>
+    public static async Task<IReadOnlyList<DataSourceGitRepository>> DescribeStoredAsync(IndexStoreClient indexStore, DataSourceLocalDirectory dataSource, ILogger logger, CancellationToken token)
+    {
+        var binding = await LoadAsync(indexStore, dataSource, logger, token);
+        foreach (var repositoryPath in binding.storedRepositories.Keys.Order(StringComparer.Ordinal))
+        {
+            var state = repositoryPath == WHOLE_SOURCE ? GitWorkTree.FindContaining(binding.rootPath) : GitWorkTree.TryRead(binding.ToWorkTreePath(repositoryPath));
+            if (state is not null)
+                binding.Decide(repositoryPath, state);
+        }
+
+        return binding.Repositories;
+    }
 
     /// <summary>
     /// Decides about the repository which holds the whole data source, if there is one, before the files are listed.
@@ -81,7 +119,7 @@ internal sealed class GitBranchBinding(DataSourceLocalDirectory dataSource, IRea
     /// other branch replaced those of the index, or even empty, should the folder be missing there.
     /// </remarks>
     /// <returns>The repository when it is held, or null when the files may be listed.</returns>
-    public DataSourceHeldGitRepository? CheckWholeSource()
+    public DataSourceGitRepository? CheckWholeSource()
     {
         if (GitWorkTree.FindContaining(this.rootPath) is not { } state)
             return null;
@@ -133,6 +171,10 @@ internal sealed class GitBranchBinding(DataSourceLocalDirectory dataSource, IRea
     /// <param name="token">The cancellation token.</param>
     public async Task SaveAsync(IndexStoreClient indexStore, CancellationToken token)
     {
+        // Forgetting the branches of a data source which keeps none is up to FileSourceIndexer.LoadGitBranchesAsync:
+        if (!this.IsPinned)
+            return;
+
         foreach (var repository in this.changedRepositories.Values)
             await indexStore.UpsertGitRepositoryAsync(dataSource.Id, repository, token);
 
@@ -155,11 +197,27 @@ internal sealed class GitBranchBinding(DataSourceLocalDirectory dataSource, IRea
             string.Join(", ", this.changedRepositories.Values.Take(MAX_LOGGED_EXAMPLES).Select(repository => $"'{repository.RepositoryPath}' on '{repository.IndexedBranch}'")));
     }
 
-    private DataSourceHeldGitRepository? Decide(string repositoryPath, GitWorkTreeState state)
+    /// <summary>
+    /// Decides about one repository, and records it.
+    /// </summary>
+    /// <param name="repositoryPath">The path the index stores the repository under.</param>
+    /// <param name="state">The work tree as Git left it.</param>
+    /// <returns>The repository when the index keeps its files as they are, or null when they are listed.</returns>
+    private DataSourceGitRepository? Decide(string repositoryPath, GitWorkTreeState state)
     {
+        var repository = this.Describe(repositoryPath, state);
+        this.seenRepositoryStates.Add(repository);
+        return repository.State.IsKept ? repository : null;
+    }
+
+    private DataSourceGitRepository Describe(string repositoryPath, GitWorkTreeState state)
+    {
+        if (!this.IsPinned)
+            return new(state.WorkTreePath, repositoryPath, null, state.Branch, DataSourceGitRepositoryState.FOLLOWS_CHECKOUT);
+
         var stored = this.storedRepositories.GetValueOrDefault(repositoryPath);
         if (state.IsGitAtWork)
-            return this.Hold(repositoryPath, state, stored);
+            return new(state.WorkTreePath, repositoryPath, stored?.IndexedBranch, state.Branch, DataSourceGitRepositoryState.KEPT_GIT_AT_WORK);
 
         //
         // Seen for the first time, the repository is bound to its branch. With a detached HEAD, it is
@@ -167,10 +225,11 @@ internal sealed class GitBranchBinding(DataSourceLocalDirectory dataSource, IRea
         //
         if (stored is null)
         {
-            if (state.Branch is { } firstBranch)
-                this.changedRepositories[repositoryPath] = new(repositoryPath, firstBranch, null);
+            if (state.Branch is not { } firstBranch)
+                return new(state.WorkTreePath, repositoryPath, null, null, DataSourceGitRepositoryState.NOT_BOUND_YET);
 
-            return null;
+            this.changedRepositories[repositoryPath] = new(repositoryPath, firstBranch, null);
+            return new(state.WorkTreePath, repositoryPath, firstBranch, firstBranch, DataSourceGitRepositoryState.ON_INDEXED_BRANCH);
         }
 
         // The user chose to index the branch checked out, whichever it is by now:
@@ -178,17 +237,11 @@ internal sealed class GitBranchBinding(DataSourceLocalDirectory dataSource, IRea
         {
             this.changedRepositories[repositoryPath] = new(repositoryPath, chosenBranch, null);
             this.switchedWorkTrees.Add(FileSourceIndexer.AsDirectoryPrefix(state.WorkTreePath));
-            return null;
+            return new(state.WorkTreePath, repositoryPath, chosenBranch, chosenBranch, DataSourceGitRepositoryState.ON_INDEXED_BRANCH);
         }
 
-        return string.Equals(stored.IndexedBranch, state.Branch, StringComparison.Ordinal) ? null : this.Hold(repositoryPath, state, stored);
-    }
-
-    private DataSourceHeldGitRepository Hold(string repositoryPath, GitWorkTreeState state, GitRepositoryRecord? stored)
-    {
-        var held = new DataSourceHeldGitRepository(state.WorkTreePath, repositoryPath, stored?.IndexedBranch, state.Branch, state.IsGitAtWork);
-        this.HeldRepositories.Add(held);
-        return held;
+        var isOnIndexedBranch = string.Equals(stored.IndexedBranch, state.Branch, StringComparison.Ordinal);
+        return new(state.WorkTreePath, repositoryPath, stored.IndexedBranch, state.Branch, isOnIndexedBranch ? DataSourceGitRepositoryState.ON_INDEXED_BRANCH : DataSourceGitRepositoryState.KEPT_OTHER_BRANCH);
     }
 
     /// <summary>
@@ -202,5 +255,7 @@ internal sealed class GitBranchBinding(DataSourceLocalDirectory dataSource, IRea
         return relativePath is "." ? WHOLE_SOURCE : relativePath.Replace(Path.DirectorySeparatorChar, '/');
     }
 
-    private bool WorkTreeExists(string repositoryPath) => repositoryPath.Length > 0 && GitWorkTree.TryRead(Path.Combine(this.rootPath, repositoryPath.Replace('/', Path.DirectorySeparatorChar))) is not null;
+    private string ToWorkTreePath(string repositoryPath) => Path.Combine(this.rootPath, repositoryPath.Replace('/', Path.DirectorySeparatorChar));
+
+    private bool WorkTreeExists(string repositoryPath) => repositoryPath.Length > 0 && GitWorkTree.TryRead(this.ToWorkTreePath(repositoryPath)) is not null;
 }

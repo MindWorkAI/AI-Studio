@@ -595,6 +595,9 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyList<DataSourceGitRepository>> DescribeStoredGitRepositoriesAsync(IndexStoreClient indexStore, IIndexedDataSource dataSource, CancellationToken token) => Task.FromResult<IReadOnlyList<DataSourceGitRepository>>([]);
+
+    /// <inheritdoc />
     /// <remarks>
     /// Stored next to the sync state, so that the agreement outlasts a restart, as the held back
     /// removal does. The sync which carries the removal out signs in like any other, so a recorded

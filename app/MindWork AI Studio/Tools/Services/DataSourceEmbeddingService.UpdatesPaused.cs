@@ -59,6 +59,7 @@ public sealed partial class DataSourceEmbeddingService
     {
         var indexedDocuments = 0;
         IReadOnlyList<DataSourceEmbeddingFailure> storedFailures = [];
+        IReadOnlyList<DataSourceGitRepository> gitRepositories = [];
         try
         {
             var indexStore = await databaseClientProvider.GetIndexStoreAsync(token);
@@ -67,6 +68,7 @@ public sealed partial class DataSourceEmbeddingService
                 var manifest = await indexStore.GetManifestAsync(dataSource.Id, token);
                 indexedDocuments = await indexer.CountStoredDocumentsAsync(indexStore, dataSource.Id, manifest, token);
                 storedFailures = manifest.PermanentFailures.Select(failure => DocumentRunProgress.AsStoredFailure(failure.Key, failure.Value)).ToList();
+                gitRepositories = await indexer.DescribeStoredGitRepositoriesAsync(indexStore, dataSource, token);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -78,7 +80,7 @@ public sealed partial class DataSourceEmbeddingService
             logger.LogWarning(exception, "Could not count what the index holds of data source '{DataSourceName}' ({DataSourceId}), whose updates are paused.", dataSource.Name, dataSource.Id);
         }
 
-        this.UpsertStatus(CreatePausedStatus(dataSource, indexedDocuments, storedFailures, this.statuses.GetValueOrDefault(dataSource.Id)));
+        this.UpsertStatus(CreatePausedStatus(dataSource, indexedDocuments, storedFailures, this.statuses.GetValueOrDefault(dataSource.Id)) with { GitRepositories = gitRepositories });
     }
 
     /// <summary>
