@@ -76,7 +76,7 @@ public sealed class ToolCallingLoopContext
     /// <param name="implementation">The implementation of the tool.</param>
     /// <param name="argumentsJson">The arguments the model passed.</param>
     /// <param name="token">The cancellation token of the request.</param>
-    /// <returns>Whether and how the call may run.</returns>
+    /// <returns>Whether and how the call may run, with the arguments the user changed it to, if so.</returns>
     public async Task<ToolCallApproval> ApproveToolCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, CancellationToken token)
     {
         bool requiresApproval;
@@ -109,7 +109,8 @@ public sealed class ToolCallingLoopContext
         {
             ToolName = implementation.GetDisplayName(),
             ToolIcon = implementation.Icon,
-            Description = await this.ToolExecutor.DescribeCallAsync(definition, implementation, argumentsJson, this.ChatThread, this.Provider, token),
+            Call = await this.ProposeToolCallAsync(definition, implementation, argumentsJson, token),
+            ProposeChangedCallAsync = changedArgumentsJson => this.ProposeToolCallAsync(definition, implementation, changedArgumentsJson, token),
             MayApproveForWholeChat = mayApproveForWholeChat,
             AsksInEveryMode = implementation.ApprovalRequirement is not ToolApprovalRequirement.BY_MODE,
         };
@@ -129,6 +130,8 @@ public sealed class ToolCallingLoopContext
             await this.AnnounceAsync(this.CurrentAssistantContent);
         }
 
+        // The answer counts for the call as the user saw it last, changed or not:
+        var changedArgumentsJson = request.WasAdjusted ? request.Call.ArgumentsJson : null;
         switch (decision)
         {
             case ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT:
@@ -136,15 +139,29 @@ public sealed class ToolCallingLoopContext
                     this.ChatThread.ApprovedToolCollectionIds.Add(collectionId);
 
                 await this.ShowApprovedToolAsync(implementation, decision);
-                return ToolCallApproval.Allowed(decision);
+                return ToolCallApproval.Allowed(decision, changedArgumentsJson);
 
             case ToolApprovalDecision.RUN:
                 await this.ShowApprovedToolAsync(implementation, decision);
-                return ToolCallApproval.Allowed(decision);
+                return ToolCallApproval.Allowed(decision, changedArgumentsJson);
 
             default:
                 return ToolCallApproval.DECLINED_BY_USER;
         }
+    }
+
+    /// <summary>
+    /// Prepares a call for the confirmation: what it is about to do, and what the user may change about it.
+    /// </summary>
+    /// <param name="definition">The definition of the tool.</param>
+    /// <param name="implementation">The implementation of the tool.</param>
+    /// <param name="argumentsJson">The arguments of the call, as the model sent them or as the user changed them.</param>
+    /// <param name="token">The cancellation token of the request.</param>
+    private async Task<ProposedToolCall> ProposeToolCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, CancellationToken token)
+    {
+        var description = await this.ToolExecutor.DescribeCallAsync(definition, implementation, argumentsJson, this.ChatThread, this.Provider, token);
+        var adjustment = await this.ToolExecutor.GetCallAdjustmentAsync(definition, implementation, argumentsJson, this.ChatThread, this.Provider, token);
+        return new ProposedToolCall(argumentsJson, description, adjustment);
     }
 
     /// <summary>

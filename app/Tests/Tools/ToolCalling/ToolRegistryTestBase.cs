@@ -172,6 +172,13 @@ public abstract class ToolRegistryTestBase
         // Named after its ID, so a test can tell the tools apart wherever their names appear:
         public string GetDisplayName() => definition.Id;
 
+        /// <summary>
+        /// The defaults of the settings fields, by field name; when left out, none, as for a tool which names no default.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> SettingsFieldDefaults { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => this.SettingsFieldDefaults.GetValueOrDefault(fieldName);
+
         public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition registeredDefinition, ToolResolutionContext context, CancellationToken token = default)
         {
             this.ResolveCount++;
@@ -201,6 +208,14 @@ public abstract class ToolRegistryTestBase
 
         public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
             ValueTask.FromResult(this.Describe?.Invoke(arguments, context));
+
+        /// <summary>
+        /// What the user may change about a call before confirming it; when left out, nothing, as for most tools.
+        /// </summary>
+        public Func<JsonElement, ToolCallDescriptionContext, ToolCallAdjustment?>? Adjust { get; init; }
+
+        public ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+            ValueTask.FromResult(this.Adjust?.Invoke(arguments, context));
 
         public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
         {

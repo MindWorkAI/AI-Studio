@@ -485,6 +485,9 @@ public static class AppIcons
     /// <summary>Marks a single file, such as a file path field.</summary>
     public const string FILE = LucideIcons.FILE;
 
+    /// <summary>Stands for the tool that searches the computer of the user for files by their names.</summary>
+    public const string FIND_FILES = LucideIcons.FOLDER_SEARCH;
+
     /// <summary>Shows the text the AI receives from a file, such as from an attached document.</summary>
     public const string FILE_CONTENT_PREVIEW = LucideIcons.FILE_SEARCH;
 

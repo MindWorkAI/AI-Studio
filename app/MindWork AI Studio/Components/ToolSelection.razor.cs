@@ -46,6 +46,19 @@ public partial class ToolSelection : MSGComponentBase
     [Parameter]
     public bool Disabled { get; set; }
 
+    /// <summary>
+    /// The folders Find Files searches in this chat, or null where the host keeps no folders, such as an assistant.
+    /// </summary>
+    /// <remarks>
+    /// With folders, the selection shows them below the row of Find Files while the tool is selected,
+    /// see ChatSearchFolderSelection.
+    /// </remarks>
+    [Parameter]
+    public IReadOnlyList<string>? SearchFolders { get; set; }
+
+    [Parameter]
+    public EventCallback<List<string>> SearchFoldersChanged { get; set; }
+
     [Parameter]
     public string PopoverButtonClasses { get; set; } = string.Empty;
 
@@ -161,6 +174,18 @@ public partial class ToolSelection : MSGComponentBase
     /// running, or the model cannot call tools in the first place.
     /// </remarks>
     private bool IsRowDisabled(ToolCatalogItem item) => !this.IsSelectable(item) || this.Disabled || !this.SupportsTools;
+
+    /// <summary>
+    /// The folders of Find Files, as far as they show, see ShowsSearchFolders.
+    /// </summary>
+    private IReadOnlyList<string> ShownSearchFolders => this.SearchFolders ?? [];
+
+    /// <summary>
+    /// Whether the folders of Find Files show below this row.
+    /// </summary>
+    private bool ShowsSearchFolders(ToolCatalogItem item) => this.SearchFolders is not null
+        && string.Equals(item.Id, ToolSelectionRules.FIND_FILES_TOOL_ID, StringComparison.Ordinal)
+        && this.SelectedToolIds.Contains(item.Id);
 
     private bool IsSelectable(ToolCatalogItem item) => ToolSelectionRules.IsSelectable(item, this.ProviderConfidence, this.RequiredOutboundDataRestriction.Restriction);
 

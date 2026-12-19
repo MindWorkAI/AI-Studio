@@ -17,16 +17,22 @@
         }
         <ToolCallDescriptionView Description="@this.Request.Description" Class="mb-2" />
         <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AppIcons.ALLOW_TOOL_CALL" OnClick="@(() => this.AnswerAsync(ToolApprovalDecision.RUN))">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AppIcons.ALLOW_TOOL_CALL" Disabled="@this.isAdjusting" OnClick="@(() => this.AnswerAsync(ToolApprovalDecision.RUN))">
                 @T("Run")
             </MudButton>
             @if (this.Request.MayApproveForWholeChat)
             {
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.ALLOW_TOOL_IN_CHAT" OnClick="@(() => this.AnswerAsync(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT))">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.ALLOW_TOOL_IN_CHAT" Disabled="@this.isAdjusting" OnClick="@(() => this.AnswerAsync(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT))">
                     @T("Always allow in this chat")
                 </MudButton>
             }
-            <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@AppIcons.DECLINE_TOOL_CALL" OnClick="@(() => this.AnswerAsync(ToolApprovalDecision.DECLINE))">
+            @if (this.Request.Call.Adjustment is { Kind: ToolCallAdjustmentKind.FOLDER })
+            {
+                <MudButton Variant="Variant.Outlined" StartIcon="@AppIcons.FOLDER_OPEN" Disabled="@this.isAdjusting" OnClick="@this.ChangeFolderAsync">
+                    @T("Change folder")
+                </MudButton>
+            }
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@AppIcons.DECLINE_TOOL_CALL" Disabled="@this.isAdjusting" OnClick="@(() => this.AnswerAsync(ToolApprovalDecision.DECLINE))">
                 @T("Decline")
             </MudButton>
         </MudStack>

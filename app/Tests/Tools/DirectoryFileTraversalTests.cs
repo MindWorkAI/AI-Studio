@@ -118,6 +118,151 @@ public sealed class DirectoryFileTraversalTests
     }
 
     [Test]
+    public async Task FilesComeInAFixedOrdinalOrderWithTheFilesOfAFolderBeforeItsSubfolders()
+    {
+        var rootPath = Path.Combine(Path.GetTempPath(), $"ai-studio-traversal-order-{Guid.NewGuid():N}");
+
+        //
+        // Names of several scripts, and a decomposed ä as macOS writes it. The traversal sorts the
+        // names as the file system returns them, so the decomposed one keeps its two code points:
+        //
+        string[] rootFileNames = ["b.txt", "a.txt", "Z.txt", "Ärger.txt", "Ma\u0308rz.txt", "ß€.txt", "été.txt", "øşł.txt", "жук.txt", "日本.txt", "한.txt"];
+        string[] expectedRelativePaths =
+        [
+            ..rootFileNames.Order(StringComparer.Ordinal),
+            Path.Combine("Sub0", "w.txt"),
+            Path.Combine("sub1", "x.txt"),
+            Path.Combine("sub1", "inner", "z.txt"),
+            Path.Combine("sub2", "y.txt")
+        ];
+
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(rootPath, "sub2"));
+            Directory.CreateDirectory(Path.Combine(rootPath, "sub1", "inner"));
+            Directory.CreateDirectory(Path.Combine(rootPath, "Sub0"));
+            foreach (var relativePath in expectedRelativePaths.Reverse())
+                await File.WriteAllTextAsync(Path.Combine(rootPath, relativePath), "content");
+
+            var askedFolders = new List<string>();
+            var entries = DirectoryFileTraversal.EnumerateFileEntries(rootPath, true, false, includeDirectory: path =>
+            {
+                askedFolders.Add(Path.GetFileName(path));
+                return true;
+            }).ToList();
+
+            var paths = DirectoryFileTraversal.EnumerateFiles(rootPath, true, false).ToList();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(entries.Select(entry => Path.GetRelativePath(rootPath, entry.FullName)), Is.EqualTo(expectedRelativePaths));
+                Assert.That(askedFolders, Is.EqualTo(new[] { "Sub0", "sub1", "sub2", "inner" }), "The callback hears about the subfolders of a folder in their order.");
+                Assert.That(paths, Is.EqualTo(entries.Select(entry => entry.FullName)), "A second enumeration returns the same paths in the same order.");
+            }
+        }
+        finally
+        {
+            Directory.Delete(rootPath, true);
+        }
+    }
+
+    [Test]
+    public async Task EntriesCarryTheSizeAndTheTimeOfTheLastChange()
+    {
+        var rootPath = Path.Combine(Path.GetTempPath(), $"ai-studio-traversal-entries-{Guid.NewGuid():N}");
+        var filePath = Path.Combine(rootPath, "Rechnung März.pdf");
+        var lastChange = new DateTime(2025, 3, 14, 9, 26, 53, DateTimeKind.Utc);
+        Directory.CreateDirectory(rootPath);
+
+        try
+        {
+            await File.WriteAllBytesAsync(filePath, new byte[1234]);
+            File.SetLastWriteTimeUtc(filePath, lastChange);
+
+            var entry = DirectoryFileTraversal.EnumerateFileEntries(rootPath, true, false).Single();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(entry.FullName, Is.EqualTo(filePath));
+                Assert.That(entry.Length, Is.EqualTo(1234));
+                Assert.That(entry.LastWriteTimeUtc, Is.EqualTo(lastChange));
+            }
+        }
+        finally
+        {
+            Directory.Delete(rootPath, true);
+        }
+    }
+
+    [Test]
+    public async Task ACancelledTokenEndsTheEnumerationBeforeTheNextFolderIsRead()
+    {
+        var rootPath = Path.Combine(Path.GetTempPath(), $"ai-studio-traversal-cancel-{Guid.NewGuid():N}");
+        var firstFilePath = Path.Combine(rootPath, "a.txt");
+        Directory.CreateDirectory(Path.Combine(rootPath, "sub"));
+
+        try
+        {
+            await File.WriteAllTextAsync(firstFilePath, "first");
+            await File.WriteAllTextAsync(Path.Combine(rootPath, "sub", "b.txt"), "second");
+
+            using var cancellation = new CancellationTokenSource();
+            var foundFiles = new List<string>();
+            var wasCancelled = false;
+            try
+            {
+                foreach (var entry in DirectoryFileTraversal.EnumerateFileEntries(rootPath, true, false, token: cancellation.Token))
+                {
+                    foundFiles.Add(entry.FullName);
+                    cancellation.Cancel();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                wasCancelled = true;
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(wasCancelled, Is.True);
+                Assert.That(foundFiles, Is.EqualTo(new[] { firstFilePath }), "The subfolder is not read once the token is cancelled.");
+            }
+        }
+        finally
+        {
+            Directory.Delete(rootPath, true);
+        }
+    }
+
+    [Test]
+    public async Task TheSelectionEnumeratesTheSameFilesAsEntriesAndHonorsTheToken()
+    {
+        var rootPath = Path.Combine(Path.GetTempPath(), $"ai-studio-selection-entries-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.Combine(rootPath, "Finanzen"));
+        Directory.CreateDirectory(Path.Combine(rootPath, "Projekte"));
+
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(rootPath, "notes.md"), "notes");
+            await File.WriteAllTextAsync(Path.Combine(rootPath, "Finanzen", "Steuer.pdf"), "tax");
+            await File.WriteAllTextAsync(Path.Combine(rootPath, "Projekte", "Plan.pdf"), "plan");
+            var selection = new FolderFileSelection(["*"], FileExclusions.Parse("*finanzen*/"), true, false, FolderFileSelection.DEFAULT_MAX_FILE_SIZE_MEGABYTES);
+
+            var entries = selection.EnumerateCandidateEntries(rootPath).Select(entry => entry.FullName).ToList();
+            var cancelledToken = new CancellationToken(canceled: true);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(entries, Is.EqualTo(selection.EnumerateCandidates(rootPath)));
+                Assert.That(entries, Is.EqualTo(new[] { Path.Combine(rootPath, "notes.md"), Path.Combine(rootPath, "Projekte", "Plan.pdf") }));
+                Assert.That(() => selection.EnumerateCandidateEntries(rootPath, token: cancelledToken).ToList(), Throws.TypeOf<OperationCanceledException>());
+            }
+        }
+        finally
+        {
+            Directory.Delete(rootPath, true);
+        }
+    }
+
+    [Test]
     public async Task DeepLongPathsAndUnusualFileNamesRemainDiscoverable()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), $"ai-studio-long-path-{Guid.NewGuid():N}");

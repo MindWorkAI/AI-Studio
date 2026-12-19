@@ -6,6 +6,7 @@ using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
@@ -55,6 +56,13 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     /// Where a mismatching snapshot is written for comparison in the IDE.
     /// </summary>
     private static readonly string ACTUAL_FILE_PATH = Path.Combine(DIRECTORY, "ToolSystemSnapshot.actual.txt");
+
+    /// <summary>
+    /// The optional choices whose empty value means something of its own, which their descriptions explain, so that
+    /// they name no default: the preferred search service, without which the services are asked in a fixed order, and
+    /// the safe search policy, without which every search service applies its own.
+    /// </summary>
+    private static readonly string[] CHOICES_WITHOUT_DEFAULT = ["web_search.primaryBackend", "web_search.defaultSafeSearch"];
 
     [Test]
     public async Task TheToolsOfTheAppStillLookAsTheSnapshotRecorded()
@@ -111,6 +119,70 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     }
 
     /// <summary>
+    /// Whoever leaves an optional choice empty follows its default, and the settings dialog names it in the empty
+    /// entry, e.g., "Default (Off)", instead of "Not set", which reads as if nothing applied at all.
+    /// </summary>
+    [Test]
+    public void EveryOptionalChoiceOfTheAppNamesItsDefaultAmongItsOptions()
+    {
+        var choicesWithoutDefault = new List<string>();
+        var defaultsOutsideTheOptions = new List<string>();
+        var exceptionsWithDefault = new List<string>();
+        foreach (var tool in this.CreateTools(null!))
+        {
+            var definition = tool.GetDefinition();
+            foreach (var (fieldName, field) in definition.SettingsSchema.Properties)
+            {
+                var options = field.GetOptions();
+                if (options.Count == 0 || definition.SettingsSchema.Required.Contains(fieldName))
+                    continue;
+
+                var key = $"{definition.Id}.{fieldName}";
+                var defaultValue = tool.GetSettingsFieldDefaultValue(fieldName, field);
+                if (CHOICES_WITHOUT_DEFAULT.Contains(key))
+                {
+                    if (defaultValue is not null)
+                        exceptionsWithDefault.Add(key);
+                }
+                else if (string.IsNullOrWhiteSpace(defaultValue))
+                    choicesWithoutDefault.Add(key);
+                else if (options.All(option => !string.Equals(option.Value, defaultValue, StringComparison.Ordinal)))
+                    defaultsOutsideTheOptions.Add($"{key} = {defaultValue}");
+            }
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(choicesWithoutDefault, Is.Empty, "Name the default in GetSettingsFieldDefaultValue, or add the choice to CHOICES_WITHOUT_DEFAULT when its empty value means something of its own.");
+            Assert.That(defaultsOutsideTheOptions, Is.Empty, "The dialog finds the default by the value of its option.");
+            Assert.That(exceptionsWithDefault, Is.Empty, "A choice which names a default no longer belongs into CHOICES_WITHOUT_DEFAULT.");
+        }
+    }
+
+    /// <summary>
+    /// The tools of the app, as Program.cs registers them.
+    /// </summary>
+    /// <param name="toolSettingsService">The settings service the tools which read settings of others ask.</param>
+    private IToolImplementation[] CreateTools(ToolSettingsService toolSettingsService)
+    {
+        var retrievalService = new MailboxRetrievalService(this.SettingsManager, null!, null!, NullLogger<MailboxRetrievalService>.Instance);
+        var computationService = new MathComputationService(NullLogger<MathComputationService>.Instance);
+        return
+        [
+            new ReadWebPageTool(null!, null!, toolSettingsService, NullLogger<ReadWebPageTool>.Instance),
+            new ConfluenceSearchTool(null!, null!, toolSettingsService, null!),
+            new WebSearchTool([new SearXNGSearchBackend(), new StaanSearchBackend(), new TavilySearchBackend()], null!, null!, NullLogger<WebSearchTool>.Instance),
+            new SemanticSearchTool(this.SettingsManager, null!, null!, null!, NullLogger<SemanticSearchTool>.Instance),
+            new SearchMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance),
+            new ReadMailTool(this.SettingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance),
+            new CountMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
+            new CalculateTool(this.SettingsManager, computationService),
+            new ComputeSymbolicallyTool(this.SettingsManager, computationService),
+            new FindFilesTool(toolSettingsService, null!, NullLogger<FindFilesTool>.Instance),
+        ];
+    }
+
+    /// <summary>
     /// Builds a registry from all tools and collections of the app, as Program.cs registers them, and renders what it knows.
     /// </summary>
     private async Task<string> RenderAsync()
@@ -133,21 +205,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         rustService.SetLogger(NullLogger<RustService>.Instance);
         var toolSettingsService = new ToolSettingsService(this.SettingsManager, rustService, NullLogger<ToolSettingsService>.Instance);
 
-        var retrievalService = new MailboxRetrievalService(this.SettingsManager, null!, null!, NullLogger<MailboxRetrievalService>.Instance);
-        var computationService = new MathComputationService(NullLogger<MathComputationService>.Instance);
-        IToolImplementation[] tools =
-        [
-            new ReadWebPageTool(null!, null!, toolSettingsService, NullLogger<ReadWebPageTool>.Instance),
-            new ConfluenceSearchTool(null!, null!, toolSettingsService, null!),
-            new WebSearchTool([new SearXNGSearchBackend(), new StaanSearchBackend(), new TavilySearchBackend()], null!, null!, NullLogger<WebSearchTool>.Instance),
-            new SemanticSearchTool(this.SettingsManager, null!, null!, null!, NullLogger<SemanticSearchTool>.Instance),
-            new SearchMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance),
-            new ReadMailTool(this.SettingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance),
-            new CountMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
-            new CalculateTool(this.SettingsManager, computationService),
-            new ComputeSymbolicallyTool(this.SettingsManager, computationService),
-        ];
-
+        var tools = this.CreateTools(toolSettingsService);
         IToolCollection[] collections = [new MailboxToolCollection(), new MathematicsToolCollection()];
         var registry = new ToolRegistry([new CodeToolSource(tools, collections)], this.SettingsManager, toolSettingsService, NullLogger<ToolRegistry>.Instance);
 
@@ -196,7 +254,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         text.AppendLineLF($"function parameters: {definition.Function.Parameters.GetRawText()}");
         text.AppendLineLF($"settings schema: type={definition.SettingsSchema.Type}, required=[{string.Join(", ", definition.SettingsSchema.Required.Order(StringComparer.Ordinal))}]");
         foreach (var (fieldName, field) in definition.SettingsSchema.Properties.OrderBy(entry => entry.Key, StringComparer.Ordinal))
-            text.AppendLineLF($"- {fieldName}: type={field.Type}, title={field.Title}, group={field.Group}, secret={field.Secret}, api key={field.IsAPIKey}, option source={field.OptionSource}, enum=[{string.Join(", ", field.EnumValues)}], description={field.Description}");
+            text.AppendLineLF($"- {fieldName}: type={field.Type}, title={field.Title}, group={field.Group}, secret={field.Secret}, api key={field.IsAPIKey}, exclusion list={field.IsFileExclusionList}, folder list={field.IsFolderList}, option source={field.OptionSource}, enum=[{string.Join(", ", field.EnumValues)}], description={field.Description}");
 
         //
         // How the executor runs the tool. A time limit on a tool which streams data would end a slow

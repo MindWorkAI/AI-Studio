@@ -194,6 +194,25 @@ public interface IToolImplementation
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
         ValueTask.FromResult<ToolCallDescription?>(null);
 
+    /// <summary>
+    /// What the user may change about one call of this tool while it waits for the confirmation, such as the folder a search looks in.
+    /// </summary>
+    /// <remarks>
+    /// The confirmation offers the change next to its buttons, see ToolCallAdjustmentKind. Once the user chose, it
+    /// passes the choice to ToolCallAdjustment.ApplyAsync and shows the changed call with a new description; the loop
+    /// then runs the call with the changed arguments, and the model reads which arguments it ran with, see
+    /// ToolApprovalRules.ARGUMENTS_CHANGED_BY_USER. Read the arguments with the methods ExecuteAsync uses, as in
+    /// DescribeCallAsync; an argument the tool refuses throws an ArgumentException, and the call offers no change.
+    /// The changed arguments must pass those methods as well.<br/><br/>
+    /// Asked only when the user is about to confirm a call. Most tools offer nothing and return null.
+    /// </remarks>
+    /// <param name="arguments">The arguments of the call, read as for running it. Valid only during this call: ApplyAsync keeps their text, not the element.</param>
+    /// <param name="context">What the call would run with.</param>
+    /// <param name="token">The cancellation token of the request, which ApplyAsync may keep.</param>
+    /// <returns>What the user may change, or null when nothing.</returns>
+    public ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+        ValueTask.FromResult<ToolCallAdjustment?>(null);
+
     public string GetDisplayName() => TB("Tool");
 
     public string GetDescription() => TB("Tool description");
@@ -204,6 +223,16 @@ public interface IToolImplementation
     public string GetSettingsFieldDescription(string fieldName, ToolSettingsFieldDefinition fieldDefinition) =>
         TB(fieldDefinition.Description);
 
+    /// <summary>
+    /// The value which applies while a setting is not set, as the settings dialog shows it.
+    /// </summary>
+    /// <remarks>
+    /// The dialog shows the default of a text field as its placeholder and behind its description, restores the
+    /// default of a list with a button, and names the empty entry of a choice after the option of this value, e.g.,
+    /// "Default (Off)". Return the value the tool reads from an empty one, taken from the same constant, so the dialog
+    /// cannot drift from what runs. Every optional choice of the app names its default, see ToolSystemInvarianceTests;
+    /// null is for a choice whose empty value means something of its own, which its description then explains.
+    /// </remarks>
     public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => null;
 
     /// <summary>

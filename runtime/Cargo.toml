@@ -102,6 +102,10 @@ qdrant-edge = "0.9.0"
 # phrases in one pass no matter how long that list grows.
 regex = "1.13.2"
 aho-corasick = "1.1.5"
+
+# Composes decomposed text before the prompt-injection scan, e.g., the file names macOS hands over,
+# since the phrases only match composed text.
+unicode-normalization = "0.1.26"
 toml = "1.2.2"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
 tokenizers = "0.23.2"

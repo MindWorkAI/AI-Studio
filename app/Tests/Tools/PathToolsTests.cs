@@ -3,12 +3,16 @@ using AIStudio.Tools;
 namespace AIStudio.Tests.Tools;
 
 /// <summary>
-/// Checks where a file dialog opens for a file or a folder which was moved or renamed.
+/// Checks where a file dialog opens for a file or a folder which was moved or renamed, and which
+/// relative paths stay inside a directory.
 /// </summary>
 /// <remarks>
 /// The native dialog cannot open a place which no longer exists and falls back to wherever it was
 /// used last, which may be anywhere. The nearest folder which still exists is where the file or the
 /// folder was moved from, so its new place is often close by.
+///
+/// A relative path which somebody else wrote, such as a model, must not lead outside of the
+/// directory it is meant for, neither by its text nor through a link.
 /// </remarks>
 [TestFixture]
 public sealed class PathToolsTests
@@ -77,5 +81,162 @@ public sealed class PathToolsTests
         var path = OperatingSystem.IsWindows() ? "/Users/somebody/documents" : @"C:\Users\somebody\documents";
 
         Assert.That(PathTools.FindNearestExistingPath(path), Is.Null, "A backup from another computer must not make the dialog open at a folder which happens to exist here.");
+    }
+
+    [TestCase("Dokumente/Rechnungen")]
+    [TestCase(@"Dokumente\Rechnungen")]
+    [TestCase("Dokumente//Rechnungen/")]
+    [TestCase("./Dokumente/Rechnungen")]
+    public void ARelativePathResolvesInsideTheDirectoryWithEitherSlash(string relativePath)
+    {
+        var isInside = PathTools.TryResolveInsideDirectory(this.testRoot, relativePath, out var fullPath, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isInside, Is.True);
+            Assert.That(issue, Is.EqualTo(RelativePathIssue.NONE));
+            Assert.That(fullPath, Is.EqualTo(Path.Combine(this.testRoot, "Dokumente", "Rechnungen")), "Whether the folder exists is left to the caller.");
+        }
+    }
+
+    [Test]
+    public void AnEmptyPathNamesTheDirectoryItself()
+    {
+        var isInside = PathTools.TryResolveInsideDirectory(this.testRoot, string.Empty, out var fullPath, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isInside, Is.True);
+            Assert.That(issue, Is.EqualTo(RelativePathIssue.NONE));
+            Assert.That(fullPath, Is.EqualTo(this.testRoot));
+        }
+    }
+
+    [Test]
+    public void NamesOfSeveralScriptsKeepTheirCodePoints()
+    {
+        var isInside = PathTools.TryResolveInsideDirectory(this.testRoot, "Ärger ß €/é ø ş ł ж 日本 한/Ma\u0308rz", out var fullPath, out _);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isInside, Is.True);
+            Assert.That(fullPath, Is.EqualTo(Path.Combine(this.testRoot, "Ärger ß €", "é ø ş ł ж 日本 한", "Ma\u0308rz")), "The decomposed ä stays decomposed.");
+        }
+    }
+
+    [TestCase("..", RelativePathIssue.PARENT_FOLDER_SEGMENT)]
+    [TestCase("../outside", RelativePathIssue.PARENT_FOLDER_SEGMENT)]
+    [TestCase("Dokumente/../../outside", RelativePathIssue.PARENT_FOLDER_SEGMENT)]
+    [TestCase(@"Dokumente\..\..", RelativePathIssue.PARENT_FOLDER_SEGMENT)]
+    [TestCase("Dokumente/..", RelativePathIssue.PARENT_FOLDER_SEGMENT)]
+    [TestCase("~", RelativePathIssue.HOME_FOLDER_SHORTCUT)]
+    [TestCase("~/Documents", RelativePathIssue.HOME_FOLDER_SHORTCUT)]
+    [TestCase(@"~\Documents", RelativePathIssue.HOME_FOLDER_SHORTCUT)]
+    [TestCase("~somebody/Documents", RelativePathIssue.HOME_FOLDER_SHORTCUT)]
+    [TestCase("/etc", RelativePathIssue.ABSOLUTE_PATH)]
+    [TestCase(@"\\server\share", RelativePathIssue.ABSOLUTE_PATH)]
+    [TestCase("Dokumente/\0/Rechnungen", RelativePathIssue.INVALID)]
+    public void APathWhichCouldLeadElsewhereIsRefused(string relativePath, RelativePathIssue expectedIssue)
+    {
+        var isInside = PathTools.TryResolveInsideDirectory(this.testRoot, relativePath, out var fullPath, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isInside, Is.False);
+            Assert.That(issue, Is.EqualTo(expectedIssue));
+            Assert.That(fullPath, Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AnAbsolutePathIsRefusedEvenWhenItNamesAFolderInside()
+    {
+        var isInside = PathTools.TryResolveInsideDirectory(this.testRoot, Path.Combine(this.testRoot, "Dokumente"), out _, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isInside, Is.False, "Whoever writes an absolute path may mean another place than this directory.");
+            Assert.That(issue, Is.EqualTo(RelativePathIssue.ABSOLUTE_PATH));
+        }
+    }
+
+    [TestCase("Verknüpfung")]
+    [TestCase("Verknüpfung/Steuer")]
+    [TestCase("Verknüpfung/Steuer/gibt es nicht")]
+    public void ALinkWhichLeadsOutsideIsRefusedAlsoWhenThePathGoesThroughIt(string relativePath)
+    {
+        var outside = Directory.CreateDirectory(Path.Combine(this.testRoot, "outside")).FullName;
+        var root = Directory.CreateDirectory(Path.Combine(this.testRoot, "root")).FullName;
+        Directory.CreateDirectory(Path.Combine(outside, "Steuer"));
+        CreateDirectoryLinkOrIgnore(Path.Combine(root, "Verknüpfung"), outside);
+
+        var isInside = PathTools.TryResolveInsideDirectory(root, relativePath, out var fullPath, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isInside, Is.False);
+            Assert.That(issue, Is.EqualTo(RelativePathIssue.LEADS_OUTSIDE));
+            Assert.That(fullPath, Is.Empty);
+        }
+    }
+
+    [Test]
+    public void ALinkWhichStaysInsideIsAccepted()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(this.testRoot, "root")).FullName;
+        var target = Directory.CreateDirectory(Path.Combine(root, "Projekte")).FullName;
+        CreateDirectoryLinkOrIgnore(Path.Combine(root, "Abkürzung"), target);
+
+        var isInside = PathTools.TryResolveInsideDirectory(root, "Abkürzung", out var fullPath, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isInside, Is.True);
+            Assert.That(issue, Is.EqualTo(RelativePathIssue.NONE));
+            Assert.That(fullPath, Is.EqualTo(Path.Combine(root, "Abkürzung")), "The path keeps the link; only its target was checked.");
+        }
+    }
+
+    [Test]
+    public void ALinkToAPlaceOutsideWhichDoesNotExistIsRefusedAsWell()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(this.testRoot, "root")).FullName;
+        CreateDirectoryLinkOrIgnore(Path.Combine(root, "Verwaist"), Path.Combine(this.testRoot, "gibt es nicht"));
+
+        var isInside = PathTools.TryResolveInsideDirectory(root, "Verwaist", out _, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isInside, Is.False, "The target may appear later, so the link counts by where it points.");
+            Assert.That(issue, Is.EqualTo(RelativePathIssue.LEADS_OUTSIDE));
+        }
+    }
+
+    [Test]
+    public void LinksWhichFormACycleCannotBeFollowed()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(this.testRoot, "root")).FullName;
+        CreateDirectoryLinkOrIgnore(Path.Combine(root, "a"), Path.Combine(root, "b"));
+        CreateDirectoryLinkOrIgnore(Path.Combine(root, "b"), Path.Combine(root, "a"));
+
+        var isInside = PathTools.TryResolveInsideDirectory(root, "a", out _, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isInside, Is.False);
+            Assert.That(issue, Is.EqualTo(RelativePathIssue.INVALID));
+        }
+    }
+
+    private static void CreateDirectoryLinkOrIgnore(string linkPath, string targetPath)
+    {
+        try
+        {
+            Directory.CreateSymbolicLink(linkPath, targetPath);
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+        {
+            Assert.Ignore("Creating symbolic links needs a privilege this system does not grant.");
+        }
     }
 }

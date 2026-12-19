@@ -1,5 +1,6 @@
 using AIStudio.Settings;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
 namespace AIStudio.Tools.Security;
@@ -50,7 +51,7 @@ public sealed class PromptInjectionGuardService(
         if (string.IsNullOrWhiteSpace(text))
             return text;
 
-        if (await rustService.SanitizePromptInjections(text) is not { } response)
+        if (await rustService.SanitizePromptInjections(text, source.Kind.TextKind) is not { } response)
         {
             logger.LogError("Could not check {SourceKind} '{SourceLabel}' for prompt injections. The content is used unchanged.", source.Kind, source.Label);
             await MessageBus.INSTANCE.SendWarning(new(
@@ -100,7 +101,7 @@ public sealed class PromptInjectionGuardService(
         if (indicesToScan.Count is 0)
             return sanitizedTexts;
 
-        var responses = await rustService.SanitizePromptInjectionsBatch(indicesToScan.Select(index => texts[index].Text).ToList());
+        var responses = await this.SanitizeByTextKindAsync(texts, indicesToScan);
         if (responses is null)
         {
             var sources = texts.Select(x => x.Source).Distinct().ToList();
@@ -149,6 +150,33 @@ public sealed class PromptInjectionGuardService(
             await this.ReportAsync(new(source, aggregate.Findings, aggregate.RedactedCount), batchScope);
 
         return sanitizedTexts;
+    }
+
+    /// <summary>
+    /// Asks the runtime to filter the given texts, with one request for each kind of text among them.
+    /// </summary>
+    /// <remarks>
+    /// The runtime reads names differently from other content, see PromptInjectionSourceKind.TextKind,
+    /// and one request carries texts of one kind. Almost every batch holds one kind only.
+    /// </remarks>
+    /// <param name="texts">All texts of the batch.</param>
+    /// <param name="indicesToScan">The positions of the texts to filter.</param>
+    /// <returns>One result for each position to filter, in that order, or null when any request failed.</returns>
+    private async Task<SanitizePromptInjectionsResponse[]?> SanitizeByTextKindAsync(IReadOnlyList<PromptInjectionText> texts, List<int> indicesToScan)
+    {
+        var responses = new SanitizePromptInjectionsResponse[indicesToScan.Count];
+        foreach (var positionsOfKind in Enumerable.Range(0, indicesToScan.Count).GroupBy(position => texts[indicesToScan[position]].Source.Kind.TextKind))
+        {
+            var positions = positionsOfKind.ToList();
+            var responsesOfKind = await rustService.SanitizePromptInjectionsBatch(positions.Select(position => texts[indicesToScan[position]].Text).ToList(), positionsOfKind.Key);
+            if (responsesOfKind is null)
+                return null;
+
+            for (var index = 0; index < positions.Count; index++)
+                responses[positions[index]] = responsesOfKind[index];
+        }
+
+        return responses;
     }
 
     /// <summary>

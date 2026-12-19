@@ -13,16 +13,24 @@ use axum::http::StatusCode;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 
-use super::{sanitize_text, Finding};
+use super::{sanitize_text_as, Finding, TextKind};
 
 #[derive(Deserialize)]
 pub struct SanitizeRequest {
     pub text: String,
+
+    /// What the text consists of. Absent, it is content, as before names had a kind of their own.
+    #[serde(default)]
+    pub kind: TextKind,
 }
 
 #[derive(Deserialize)]
 pub struct SanitizeBatchRequest {
     pub texts: Vec<String>,
+
+    /// What all the texts consist of. A batch of names and other content goes as two requests.
+    #[serde(default)]
+    pub kind: TextKind,
 }
 
 #[derive(Serialize)]
@@ -53,7 +61,7 @@ pub async fn sanitize(
     // meanwhile.
     //
     tokio::task::spawn_blocking(move || {
-        let (sanitized_text, report) = sanitize_text(&request.text);
+        let (sanitized_text, report) = sanitize_text_as(&request.text, request.kind);
 
         Json(SanitizeResponse {
             sanitized_text,
@@ -83,7 +91,7 @@ pub async fn sanitize_batch(
             .texts
             .iter()
             .map(|text| {
-                let (sanitized_text, report) = sanitize_text(text);
+                let (sanitized_text, report) = sanitize_text_as(text, request.kind);
                 SanitizeResponse {
                     sanitized_text,
                     findings: report.findings,

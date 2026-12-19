@@ -28,6 +28,21 @@ public static partial class SourceExtensions
     /// <returns>The address.</returns>
     public static string CreateMailSourceUrl(string mailboxId, string mailId) => $"{MAIL_SOURCE_SCHEME}://{mailboxId}/{mailId}";
 
+    /// <summary>
+    /// The address of the source a file on this computer leaves in a chat, e.g., a file a search found.
+    /// </summary>
+    /// <remarks>
+    /// The list of sources opens such a source with the program the system uses for the file, and
+    /// TryGetDocumentLocation reads the path back from it. The address escapes what means something in
+    /// an address, such as # or %, so that a file named "Offer #2.pdf" keeps its whole name instead of
+    /// losing its end to a page.<br/><br/>
+    /// Uri escapes # and ? of a path by itself, but takes a % for the start of an escaped character, so
+    /// a file named "100%41.pdf" would come back as "100A.pdf". This is why the % is escaped first.
+    /// </remarks>
+    /// <param name="path">The full path of the file.</param>
+    /// <returns>The address.</returns>
+    public static string CreateFileSourceUrl(string path) => new Uri(Path.GetFullPath(path).Replace("%", "%25", StringComparison.Ordinal)).AbsoluteUri;
+
     /// <param name="source">The source.</param>
     extension(ISource source)
     {
@@ -71,8 +86,10 @@ public static partial class SourceExtensions
             //
             // The link was made from a path of this system, so reading it back gives that path again --
             // percent-encoded spaces and umlauts included, and with the separators this system uses.
+            // LocalPath decodes everything but an escaped %, so that one is decoded here, e.g., for a
+            // file named "100%41.pdf", see CreateFileSourceUrl:
             //
-            var path = absoluteUri.LocalPath;
+            var path = Uri.UnescapeDataString(absoluteUri.LocalPath);
             if (string.IsNullOrWhiteSpace(path))
                 return false;
 
