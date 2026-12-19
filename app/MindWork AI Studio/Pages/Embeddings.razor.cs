@@ -586,6 +586,13 @@ public partial class Embeddings : MSGComponentBase
     }
 
     /// <summary>
+    /// Names the number of documents on the button which removes them, since the agreement holds for exactly that number.
+    /// </summary>
+    private string GetRemovalButtonText(DataSourceEmbeddingStatus status, int removalCount) => string.Format(
+        IsMailbox(status) ? T("Remove {0} mails from the index") : T("Remove {0} files from the index"),
+        removalCount.CompactCount());
+
+    /// <summary>
     /// Agrees to the removal a data source held back, for the very number the user read.
     /// </summary>
     private async Task ApproveRemoval(DataSourceEmbeddingStatus status)
@@ -594,7 +601,7 @@ public partial class Embeddings : MSGComponentBase
             return;
 
         if (!await this.DataSourceEmbeddingService.ApprovePendingRemovalAsync(status.DataSourceId, removalCount))
-            await this.MessageBus.SendWarning(new(AppIcons.REMOVE_FROM_INDEX, TA("Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync.")));
+            await this.MessageBus.SendWarning(new(AppIcons.REMOVE_FROM_INDEX, TA("Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source.")));
 
         this.ReloadStatuses();
         await this.InvokeAsync(this.StateHasChanged);
