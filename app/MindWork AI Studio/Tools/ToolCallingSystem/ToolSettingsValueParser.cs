@@ -131,4 +131,19 @@ internal static class ToolSettingsValueParser
     /// <returns>The parsed list, see FileExclusions.Parse.</returns>
     public static string[] ReadFileExclusions(IReadOnlyDictionary<string, string> settingsValues, string key, string defaultValue) =>
         FileExclusions.Parse(settingsValues.TryGetValue(key, out var value) ? value : defaultValue);
+
+    /// <summary>
+    /// Reads a list of folders, see ToolSettingsFieldDefinition.IsFolderList.
+    /// </summary>
+    /// <remarks>
+    /// A list which was never set is the default of the tool. A list saved empty, by the user or by an
+    /// organization, names no folder; it never falls back to the default. The entries keep their placeholders,
+    /// such as ~ or %USERPROFILE%: FolderList.Resolve finds the folders they name on this computer.
+    /// </remarks>
+    /// <param name="settingsValues">The values of the settings, as the tool settings service reads them.</param>
+    /// <param name="key">The name of the field.</param>
+    /// <param name="defaultValue">The default list of the tool.</param>
+    /// <returns>The entries of the list, see FolderList.Parse.</returns>
+    public static string[] ReadFolderList(IReadOnlyDictionary<string, string> settingsValues, string key, string defaultValue) =>
+        FolderList.Parse(settingsValues.TryGetValue(key, out var value) ? value : defaultValue);
 }

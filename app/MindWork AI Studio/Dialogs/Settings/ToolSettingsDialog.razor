@@ -94,9 +94,18 @@
                         {
                             var defaultExclusions = GetFieldDefaultValue(field);
                             <FileExclusionEditor @ref="@this.exclusionEditors[field]" Text="@GetValue(ownerSection, field.Name)" TextChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Label="@GetFieldLabel(field)" Disabled="@this.IsFieldDisabled(field)" ShowReset="@(!string.IsNullOrEmpty(defaultExclusions))" ResetValue="@defaultExclusions"/>
-                            @if (GetExclusionFieldDescription(field) is { Length: > 0 } exclusionDescription)
+                            @if (GetListFieldDescription(field) is { Length: > 0 } exclusionDescription)
                             {
                                 <MudJustifiedText Typo="Typo.body2" Class="mb-3">@exclusionDescription</MudJustifiedText>
+                            }
+                        }
+                        else if (field.Definition.IsFolderList)
+                        {
+                            var defaultFolders = GetFieldDefaultValue(field);
+                            <FolderListEditor Text="@GetValue(ownerSection, field.Name)" TextChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Label="@GetFieldLabel(field)" Disabled="@this.IsFieldDisabled(field)" ShowReset="@(!string.IsNullOrEmpty(defaultFolders))" ResetValue="@defaultFolders"/>
+                            @if (GetListFieldDescription(field) is { Length: > 0 } folderDescription)
+                            {
+                                <MudJustifiedText Typo="Typo.body2" Class="mb-3">@folderDescription</MudJustifiedText>
                             }
                         }
                         else if (fieldOptions.Count > 0)

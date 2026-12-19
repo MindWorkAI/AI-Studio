@@ -59,7 +59,7 @@ public partial class ToolSettingsDialog : SettingsDialogBase
 
             // Once for all tools of the owner, so a password manager asks once for a secret they share:
             var values = await this.ToolSettingsService.GetSettingsAsync(tools.Select(tool => tool.Definition).ToList());
-            ToolSettingsService.AddDefaultFileExclusions(toolsOfOwner, values);
+            ToolSettingsService.AddDefaultLists(toolsOfOwner, values);
             loadedSections.Add(new(tools, values, new Dictionary<string, string>(values, StringComparer.Ordinal), BuildFieldGroups(tools)));
         }
 
@@ -269,12 +269,12 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     }
 
     /// <summary>
-    /// The description of a list of excluded files and folders, without its default.
+    /// The description of a list of excluded files and folders, or of a list of folders, without its default.
     /// </summary>
     /// <remarks>
-    /// The default of such a list spans many entries, and the editor restores it with a button of its own.
+    /// The default of such a list may span many entries, and the editor restores it with a button of its own.
     /// </remarks>
-    private static string GetExclusionFieldDescription(SectionField field) => field.Tool.Implementation.GetSettingsFieldDescription(field.Name, field.Definition);
+    private static string GetListFieldDescription(SectionField field) => field.Tool.Implementation.GetSettingsFieldDescription(field.Name, field.Definition);
 
     private bool IsFieldDisabled(SectionField field) => this.ToolSettingsService.IsFieldLocked(field.Tool.Definition, field.Name);
 

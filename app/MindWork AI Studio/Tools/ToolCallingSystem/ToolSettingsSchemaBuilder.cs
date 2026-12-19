@@ -86,13 +86,23 @@ public sealed class ToolSettingsSchemaBuilder
     /// </remarks>
     public ToolSettingsSchemaBuilder OptionalFileExclusions(string name) => this.Add(name, isRequired: false, isFileExclusionList: true);
 
+    /// <summary>
+    /// An optional list of folders, which the user picks through the folder dialog of the system.
+    /// </summary>
+    /// <remarks>
+    /// The tool names its default list through the settings field default value hook, e.g., ~ for the home
+    /// folder. See the field definition for the placeholders and for how an empty list differs from one which
+    /// was never set.
+    /// </remarks>
+    public ToolSettingsSchemaBuilder OptionalFolderList(string name) => this.Add(name, isRequired: false, isFolderList: true);
+
     public ToolSettingsSchema Build() => new()
     {
         Properties = new(this.properties, StringComparer.Ordinal),
         Required = [..this.requiredNames],
     };
 
-    private ToolSettingsSchemaBuilder Add(string name, bool isRequired, string optionSource = "", bool isSecret = false, IReadOnlyList<string>? enumValues = null, bool isAPIKey = false, bool isFileExclusionList = false)
+    private ToolSettingsSchemaBuilder Add(string name, bool isRequired, string optionSource = "", bool isSecret = false, IReadOnlyList<string>? enumValues = null, bool isAPIKey = false, bool isFileExclusionList = false, bool isFolderList = false)
     {
         this.properties[name] = new ToolSettingsFieldDefinition
         {
@@ -101,6 +111,7 @@ public sealed class ToolSettingsSchemaBuilder
             Secret = isSecret,
             IsAPIKey = isAPIKey,
             IsFileExclusionList = isFileExclusionList,
+            IsFolderList = isFolderList,
             Group = this.currentGroup,
         };
 

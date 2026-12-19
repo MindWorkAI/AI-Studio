@@ -63,7 +63,7 @@ public sealed class ToolSettingsFileExclusionsTests : ToolRegistryTestBase
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        ToolSettingsService.AddDefaultFileExclusions([CatalogTool(ExclusionTool(TOOL_DEFAULT))], values);
+        ToolSettingsService.AddDefaultLists([CatalogTool(ExclusionTool(TOOL_DEFAULT))], values);
 
         using (Assert.EnterMultipleScope())
         {
@@ -78,7 +78,7 @@ public sealed class ToolSettingsFileExclusionsTests : ToolRegistryTestBase
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal) { [EXCLUSIONS] = savedList };
 
-        ToolSettingsService.AddDefaultFileExclusions([CatalogTool(ExclusionTool(TOOL_DEFAULT))], values);
+        ToolSettingsService.AddDefaultLists([CatalogTool(ExclusionTool(TOOL_DEFAULT))], values);
 
         Assert.That(values[EXCLUSIONS], Is.EqualTo(savedList));
     }
@@ -88,7 +88,7 @@ public sealed class ToolSettingsFileExclusionsTests : ToolRegistryTestBase
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        ToolSettingsService.AddDefaultFileExclusions([CatalogTool(ExclusionTool(defaultList: null))], values);
+        ToolSettingsService.AddDefaultLists([CatalogTool(ExclusionTool(defaultList: null))], values);
 
         Assert.That(values[EXCLUSIONS], Is.Empty);
     }
@@ -100,7 +100,7 @@ public sealed class ToolSettingsFileExclusionsTests : ToolRegistryTestBase
         var second = CatalogTool(ExclusionTool("*.log", toolId: "second_tool"));
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
 
-        ToolSettingsService.AddDefaultFileExclusions([first, second], values);
+        ToolSettingsService.AddDefaultLists([first, second], values);
 
         Assert.That(values[EXCLUSIONS], Is.EqualTo(TOOL_DEFAULT));
     }
@@ -113,7 +113,7 @@ public sealed class ToolSettingsFileExclusionsTests : ToolRegistryTestBase
 
         await service.SaveSettingsAsync(tool.GetDefinition(), new Dictionary<string, string> { [EXCLUSIONS] = string.Empty });
         var values = await service.GetSettingsAsync(tool.GetDefinition());
-        ToolSettingsService.AddDefaultFileExclusions([CatalogTool(tool)], values);
+        ToolSettingsService.AddDefaultLists([CatalogTool(tool)], values);
 
         using (Assert.EnterMultipleScope())
         {
@@ -132,7 +132,7 @@ public sealed class ToolSettingsFileExclusionsTests : ToolRegistryTestBase
 
         await service.SaveSettingsAsync(tool.GetDefinition(), new Dictionary<string, string> { [EXCLUSIONS] = string.Empty });
         var values = await service.GetSettingsAsync(tool.GetDefinition());
-        ToolSettingsService.AddDefaultFileExclusions([CatalogTool(tool)], values);
+        ToolSettingsService.AddDefaultLists([CatalogTool(tool)], values);
 
         using (Assert.EnterMultipleScope())
         {
@@ -150,7 +150,7 @@ public sealed class ToolSettingsFileExclusionsTests : ToolRegistryTestBase
         this.SettingsManager.ConfigurationData.Tools.DefaultToolSettings[$"{TOOL_ID}.{EXCLUSIONS}"] = SUGGESTED_LIST;
 
         var values = await this.CreateToolSettingsService().GetSettingsAsync(tool.GetDefinition());
-        ToolSettingsService.AddDefaultFileExclusions([CatalogTool(tool)], values);
+        ToolSettingsService.AddDefaultLists([CatalogTool(tool)], values);
 
         Assert.That(values[EXCLUSIONS], Is.EqualTo(SUGGESTED_LIST));
     }

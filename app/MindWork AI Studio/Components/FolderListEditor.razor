@@ -1,0 +1,44 @@
+@inherits MSGComponentBase
+
+<div class="mb-3">
+    <MudText Typo="Typo.subtitle2" Class="mb-1">@this.EditorLabel</MudText>
+    @if (this.entries.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@T("The list holds no folder.")</MudText>
+    }
+    @foreach (var entry in this.entries)
+    {
+        <MudStack @key="entry.Text" Row="true" AlignItems="AlignItems.Center" Spacing="1">
+            <MudIcon Icon="@AppIcons.FOLDER" Size="Size.Small" Color="@(this.GetIssue(entry) is null ? Color.Info : Color.Warning)" />
+            <MudStack Spacing="0" Class="flex-grow-1" Style="min-width: 0;">
+                <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">@this.GetName(entry)</MudText>
+                @if (this.GetIssue(entry) is { } issue)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Warning">@issue</MudText>
+                }
+                else if (FolderList.HasPlaceholder(entry.Text))
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="overflow-wrap: anywhere;">@entry.FullPath</MudText>
+                }
+            </MudStack>
+            <MudTooltip Text="@T("Remove folder")">
+                <MudIconButton Icon="@AppIcons.REMOVE" Size="Size.Small" Disabled="@this.Disabled" OnClick="@(async () => await this.RemoveAsync(entry.Text))" aria-label="@T("Remove folder")" />
+            </MudTooltip>
+        </MudStack>
+    }
+    @if (!string.IsNullOrEmpty(this.notice))
+    {
+        <MudJustifiedText Typo="Typo.caption" Color="Color.Warning" HtmlTag="div" Class="mt-1">@this.notice</MudJustifiedText>
+    }
+    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" Class="mt-1">
+        <MudButton StartIcon="@AppIcons.ADD" Size="Size.Small" Variant="Variant.Text" Disabled="@(this.Disabled || this.isDirectoryDialogOpen)" OnClick="@this.AddFolderAsync">
+            @T("Add folder")
+        </MudButton>
+        @if (this.ShowReset)
+        {
+            <MudButton StartIcon="@AppIcons.RESTORE_DEFAULT" Size="Size.Small" Variant="Variant.Text" Disabled="@this.Disabled" OnClick="@this.RestoreDefaultAsync">
+                @T("Restore default")
+            </MudButton>
+        }
+    </MudStack>
+</div>

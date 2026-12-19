@@ -198,7 +198,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         text.AppendLineLF($"function parameters: {definition.Function.Parameters.GetRawText()}");
         text.AppendLineLF($"settings schema: type={definition.SettingsSchema.Type}, required=[{string.Join(", ", definition.SettingsSchema.Required.Order(StringComparer.Ordinal))}]");
         foreach (var (fieldName, field) in definition.SettingsSchema.Properties.OrderBy(entry => entry.Key, StringComparer.Ordinal))
-            text.AppendLineLF($"- {fieldName}: type={field.Type}, title={field.Title}, group={field.Group}, secret={field.Secret}, api key={field.IsAPIKey}, exclusion list={field.IsFileExclusionList}, option source={field.OptionSource}, enum=[{string.Join(", ", field.EnumValues)}], description={field.Description}");
+            text.AppendLineLF($"- {fieldName}: type={field.Type}, title={field.Title}, group={field.Group}, secret={field.Secret}, api key={field.IsAPIKey}, exclusion list={field.IsFileExclusionList}, folder list={field.IsFolderList}, option source={field.OptionSource}, enum=[{string.Join(", ", field.EnumValues)}], description={field.Description}");
 
         //
         // How the executor runs the tool. A time limit on a tool which streams data would end a slow

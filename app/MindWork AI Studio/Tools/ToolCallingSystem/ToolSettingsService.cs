@@ -178,19 +178,23 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
 
         //
         // A broken list of excluded files and folders stops the tool rather than letting it run
-        // without some of the exclusions. The dialog never saves one, but a configuration plugin may
+        // without some of the exclusions, and so does a list of folders with an entry which names
+        // no folder by its full path. The dialog never saves one, but a configuration plugin may
         // provide one:
         //
         foreach (var (fieldName, fieldDefinition) in definition.SettingsSchema.Properties)
         {
-            if (!fieldDefinition.IsFileExclusionList || !values.TryGetValue(fieldName, out var exclusions) || FileExclusions.Validate(exclusions) is not { } issue)
+            if ((!fieldDefinition.IsFileExclusionList && !fieldDefinition.IsFolderList) || !values.TryGetValue(fieldName, out var list))
                 continue;
 
             var label = implementation?.GetSettingsFieldLabel(fieldName, fieldDefinition);
+            if (DescribeListIssue(fieldDefinition, list, string.IsNullOrWhiteSpace(label) ? fieldName : label) is not { } message)
+                continue;
+
             return new ToolConfigurationState
             {
                 IsConfigured = false,
-                Message = string.Format(TB("The setting '{0}' is no valid list of excluded files and folders. {1}"), string.IsNullOrWhiteSpace(label) ? fieldName : label, issue),
+                Message = message,
             };
         }
 
@@ -208,25 +212,44 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     }
 
     /// <summary>
-    /// Fills in the default of every list of excluded files and folders which was never set.
+    /// Says what is wrong with a list of excluded files and folders, or with a list of folders.
+    /// </summary>
+    /// <param name="fieldDefinition">The field which holds the list.</param>
+    /// <param name="list">The list.</param>
+    /// <param name="label">What the user knows the field by.</param>
+    /// <returns>The message, or null when the list is valid.</returns>
+    private static string? DescribeListIssue(ToolSettingsFieldDefinition fieldDefinition, string list, string label)
+    {
+        if (fieldDefinition.IsFileExclusionList && FileExclusions.Validate(list) is { } exclusionIssue)
+            return string.Format(TB("The setting '{0}' is no valid list of excluded files and folders. {1}"), label, exclusionIssue);
+
+        if (fieldDefinition.IsFolderList && FolderList.Validate(list) is { } folderIssue)
+            return string.Format(TB("The setting '{0}' is no valid list of folders. {1}"), label, folderIssue);
+
+        return null;
+    }
+
+    /// <summary>
+    /// Fills in the default of every list of excluded files and folders, and of every list of folders,
+    /// which was never set.
     /// </summary>
     /// <remarks>
     /// The settings dialog shows the list a tool works with, so that the user edits that list
     /// rather than an empty one which stands for the default, see
-    /// ToolSettingsFieldDefinition.IsFileExclusionList. Saving the dialog then stores the default
-    /// as the user's own list. A list which was set, even empty, stays as it is. As in
-    /// SaveSettingsAsync, the first tool declaring a field decides about it.
+    /// ToolSettingsFieldDefinition.IsFileExclusionList and IsFolderList. Saving the dialog then
+    /// stores the default as the user's own list. A list which was set, even empty, stays as it is.
+    /// As in SaveSettingsAsync, the first tool declaring a field decides about it.
     /// </remarks>
     /// <param name="tools">The tools whose fields to fill in, all with the same settings owner.</param>
     /// <param name="values">The values as GetSettingsAsync read them, by field name; filled in place.</param>
-    public static void AddDefaultFileExclusions(IEnumerable<ToolCatalogTool> tools, Dictionary<string, string> values)
+    public static void AddDefaultLists(IEnumerable<ToolCatalogTool> tools, Dictionary<string, string> values)
     {
         var fieldNames = new HashSet<string>(StringComparer.Ordinal);
         foreach (var tool in tools)
         {
             foreach (var (fieldName, fieldDefinition) in tool.Definition.SettingsSchema.Properties)
             {
-                if (!fieldNames.Add(fieldName) || !fieldDefinition.IsFileExclusionList || values.ContainsKey(fieldName))
+                if (!fieldNames.Add(fieldName) || (!fieldDefinition.IsFileExclusionList && !fieldDefinition.IsFolderList) || values.ContainsKey(fieldName))
                     continue;
 
                 values[fieldName] = tool.Implementation.GetSettingsFieldDefaultValue(fieldName, fieldDefinition) ?? string.Empty;

@@ -80,9 +80,9 @@ function: find_files, strict=True
 function description: Find files on the computer of the user by their names, and optionally by when they were changed last. The tool never reads what a file holds. Returns the path of each file found, starting with the label of its folder, together with its size and the time of its last change.
 function parameters: {"type":"object","properties":{"name_patterns":{"type":"string","description":"File name patterns with the wildcards * and ?, separated by semicolons, e.g., *invoice*.pdf;*Rechnung*.pdf. They match the name of a file, not its path, and ignore case. At most 20 patterns."},"folder":{"type":"string","description":"Optional label of the folder to search, out of those listed in the description of this tool. Leave it out to search all of them."},"subfolder":{"type":"string","description":"Optional path of a folder inside the folder named in folder, relative to it and with / between the names, e.g., Documents/Invoices. Leave it out to search the whole folder. The search always includes the subfolders."},"modified_after":{"type":"string","description":"Optional: only files changed at this point in time or later, as a date such as 2026-09-01, or a date with a time of day such as 2026-09-01T14:30, in the time zone of the user."},"modified_before":{"type":"string","description":"Optional: only files changed before this point in time, written as for modified_after."},"order":{"type":"string","description":"Optional order of the files. path, the default, lists them folder by folder; newest_first lists the files changed last first, e.g., to find the latest invoice.","enum":["path","newest_first"]},"page":{"type":"integer","description":"Optional page of results, starting at 1, at most 20. Each page holds up to 50 files."}},"required":["name_patterns"],"additionalProperties":false}
 settings schema: type=object, required=[]
-- exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, option source=, enum=[], description=
-- outboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=outbound_data_restriction, enum=[], description=
-- searchScope: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=file_search_scope, enum=[], description=
+- exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, option source=, enum=[], description=
+- outboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=outbound_data_restriction, enum=[], description=
+- searchScope: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=file_search_scope, enum=[], description=
 result filtering: BY_TOOL, execution timeout: none
 outbound data: NONE, enforces outbound data restriction: False, approval requirement: ALWAYS
 system prompt instructions:
@@ -130,14 +130,14 @@ function: read_web_page, strict=True
 function description: Load a single HTTP or HTTPS URL. HTML pages return their metadata and main content as Markdown; plain text, JSON, XML, CSV, and other text formats return their text unchanged. Documents such as PDF, Word, PowerPoint, Excel, or OpenDocument files return their text where the rules allow documents, in a chat often the whole text, which AI Studio then attaches to the latest message of the user. JavaScript is not executed, and images are not supported.
 function parameters: {"type":"object","properties":{"url":{"type":"string","description":"The full HTTP or HTTPS URL of the web page to read."}},"required":["url"],"additionalProperties":false}
 settings schema: type=object, required=[]
-- allowedPrivateHosts: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- attachDocuments: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=attached_documents, enum=[], description=
-- documentAccess: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=document_access, enum=[], description=
-- freeAddressChoice: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=free_address_choice, enum=[], description=
-- internalPageOutboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=outbound_data_restriction, enum=[], description=
-- maxContentCharacters: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- maxDocumentMegabytes: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- timeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
+- allowedPrivateHosts: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- attachDocuments: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=attached_documents, enum=[], description=
+- documentAccess: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=document_access, enum=[], description=
+- freeAddressChoice: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=free_address_choice, enum=[], description=
+- internalPageOutboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=outbound_data_restriction, enum=[], description=
+- maxContentCharacters: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- maxDocumentMegabytes: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- timeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
 result filtering: BY_TOOL, execution timeout: none
 outbound data: MODEL_CHOSEN_ADDRESSES, enforces outbound data restriction: True, approval requirement: BY_MODE
 system prompt instructions:
@@ -161,11 +161,11 @@ function: search_confluence, strict=True
 function description: Full-text search in the Confluence Data Center wiki of the user's organization. Returns the wiki's search results page as Markdown: the title, a short excerpt, and a link for each result, and the content of the best results.
 function parameters: {"type":"object","properties":{"query":{"type":"string","description":"A few distinctive keywords or a short phrase to find in the wiki\u0027s pages. Plain words only, no CQL or other search syntax."},"spaceKey":{"type":"string","description":"Optional key of the Confluence space to restrict the search to. Pass it only when the user named the space or an earlier result showed its key."}},"required":["query"],"additionalProperties":false}
 settings schema: type=object, required=[baseUrl]
-- allPagesRetrievalTimeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- baseUrl: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- maxTotalContentCharacters: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- readTopHits: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- timeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
+- allPagesRetrievalTimeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- baseUrl: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- maxTotalContentCharacters: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- readTopHits: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- timeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
 result filtering: BY_TOOL, execution timeout: none
 outbound data: CONFIGURED_SERVICE, enforces outbound data restriction: False, approval requirement: BY_MODE
 system prompt instructions:
@@ -249,21 +249,21 @@ function: web_search, strict=True
 function description: Search the internet for current public web information and return ranked results, each with the page's readable content as Markdown and metadata. A result whose page could not be read carries the search service's own snippet instead and says why the content is missing.
 function parameters: {"type":"object","properties":{"query":{"type":"string","description":"The search query."},"language":{"type":"string","description":"Optional IETF language tag restricting the search to one language, such as \u0027de-DE\u0027, \u0027en-US\u0027, or \u0027all\u0027 for no restriction. Leave it out to search in the language configured for this tool. Do not pass a language name such as \u0027German\u0027: search engines expect the tag and silently return nothing for anything else."},"time_range":{"type":"string","description":"Optional time range filter for the search.","enum":["day","week","month","year"]},"page":{"type":"integer","description":"Optional search result page number starting at 1."},"limit":{"type":"integer","description":"Optional maximum number of ranked result pages to retrieve and return. The hard maximum is 20."}},"required":["query"],"additionalProperties":false}
 settings schema: type=object, required=[defaultLanguage]
-- allPagesRetrievalTimeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- backendStrategy: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=web_search_backend_strategy, enum=[], description=
-- defaultLanguage: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=common_languages, enum=[], description=
-- defaultSafeSearch: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=safe_search, enum=[], description=
-- maxResults: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- maxTotalContentCharacters: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- minContentCharactersPerResult: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- pageTimeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- primaryBackend: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=web_search_backends, enum=[], description=
-- searchTimeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- searxng.baseUrl: type=string, title=, group=searxng, secret=False, api key=False, exclusion list=False, option source=, enum=[], description=
-- staan.apiKey: type=string, title=, group=staan, secret=True, api key=True, exclusion list=False, option source=, enum=[], description=
-- staan.market: type=string, title=, group=staan, secret=False, api key=False, exclusion list=False, option source=, enum=[de-de, en-us, fr-fr], description=
-- tavily.apiKey: type=string, title=, group=tavily, secret=True, api key=True, exclusion list=False, option source=, enum=[], description=
-- tavily.searchDepth: type=string, title=, group=tavily, secret=False, api key=False, exclusion list=False, option source=, enum=[basic, advanced], description=
+- allPagesRetrievalTimeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- backendStrategy: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=web_search_backend_strategy, enum=[], description=
+- defaultLanguage: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=common_languages, enum=[], description=
+- defaultSafeSearch: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=safe_search, enum=[], description=
+- maxResults: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- maxTotalContentCharacters: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- minContentCharactersPerResult: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- pageTimeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- primaryBackend: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=web_search_backends, enum=[], description=
+- searchTimeoutSeconds: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- searxng.baseUrl: type=string, title=, group=searxng, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- staan.apiKey: type=string, title=, group=staan, secret=True, api key=True, exclusion list=False, folder list=False, option source=, enum=[], description=
+- staan.market: type=string, title=, group=staan, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[de-de, en-us, fr-fr], description=
+- tavily.apiKey: type=string, title=, group=tavily, secret=True, api key=True, exclusion list=False, folder list=False, option source=, enum=[], description=
+- tavily.searchDepth: type=string, title=, group=tavily, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[basic, advanced], description=
 result filtering: BY_TOOL, execution timeout: none
 outbound data: THIRD_PARTY_QUERIES, enforces outbound data restriction: False, approval requirement: BY_MODE
 system prompt instructions:
