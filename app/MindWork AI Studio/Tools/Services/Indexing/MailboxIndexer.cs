@@ -31,7 +31,7 @@ namespace AIStudio.Tools.Services.Indexing;
 /// A run reads a limited number of mails, for a limited time, cf. Share, and leaves the rest to the
 /// next run. The first sync of a large mailbox takes hours, and the other data sources wait in the
 /// same queue. Nothing is removed before a run got through the whole mailbox, and a removal of a
-/// large part of it waits for the user to agree, cf. MailRemovalGuard.
+/// large part of it waits for the user to agree, cf. IndexRemovalGuard.
 ///
 /// Signing in is guarded, because every refused attempt brings an account closer to being locked.
 /// A refused sign-in is stored, and no run signs in again until the user saves a new password,
@@ -266,7 +266,8 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             // folder had its chance to turn up in another.
             //
             var removals = await CollectRemovalsAsync(context, mailbox, plannedFolders, storedFolders.Keys, token);
-            if (MailRemovalGuard.Decide(removals.IndexedCount, removals.Count, syncState) is MailRemovalDecision.HOLD_BACK)
+            var approvedRemovalCount = syncState.PendingRemovalApprovedUtc is null ? null : syncState.PendingRemovalCount;
+            if (IndexRemovalGuard.Decide(removals.IndexedCount, removals.Count, approvedRemovalCount) is IndexRemovalDecision.HOLD_BACK)
             {
                 logger.LogWarning("Syncing mailbox '{MailboxId}' would remove {RemovalCount} of {IndexedCount} location(s) from the index at once. The removal waits for the user to agree.", mailbox.Id, removals.Count, removals.IndexedCount);
                 await context.IndexStore.HoldBackMailRemovalAsync(mailbox.Id, removals.Count, token);
