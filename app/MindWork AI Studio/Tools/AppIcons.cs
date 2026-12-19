@@ -869,6 +869,9 @@ public static class AppIcons
     /// <summary>Marks the encoding in which a username and a password travel, such as when signing in to a mailbox.</summary>
     public const string PASSWORD_ENCODING = LucideIcons.BINARY;
 
+    /// <summary>Pauses a process, such as the updates of a data source. RESUME continues it.</summary>
+    public const string PAUSE = LucideIcons.PAUSE;
+
     /// <summary>Marks the component that reads PDF files, such as the PDFium version on the information page.</summary>
     public const string PDF_READER = LucideIcons.FILE_SCAN;
 

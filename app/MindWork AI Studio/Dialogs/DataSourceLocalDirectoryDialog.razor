@@ -142,6 +142,11 @@
                 </MudAlert>
             }
 
+            @if (this.IsEditing)
+            {
+                <DataSourceUpdatesPauseSwitch @bind-PausedSinceUtc="@this.dataUpdatesPausedSinceUtc" StoredPausedSinceUtc="@this.DataSource.UpdatesPausedSinceUtc" Explanation="@TA("While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime.")"/>
+            }
+
             <MudStack Class="mb-3">
                 <MudButton OnClick="@this.ToggleExpertSettings" Variant="Variant.Text" Color="Color.Primary" StartIcon="@AppIcons.ADVANCED_SETTINGS">
                     @(this.showExpertSettings ? T("Hide Expert Settings") : T("Show Expert Settings"))

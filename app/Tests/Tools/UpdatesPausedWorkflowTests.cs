@@ -157,6 +157,53 @@ public sealed class UpdatesPausedWorkflowTests
         }
     }
 
+    [Test]
+    public async Task PausingTwiceKeepsTheTimeOfTheFirstPause()
+    {
+        this.SetPaused(PAUSED_SINCE);
+
+        var changed = await DataSourceEditing.SetUpdatesPausedAsync(this.settings, this.service, this.Source.Id, true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changed, Is.True);
+            Assert.That(this.Source.UpdatesPausedSinceUtc, Is.EqualTo(PAUSED_SINCE), "The page says since when the index misses changes.");
+            Assert.That(this.Queue.TryDequeue(out _), Is.False);
+            Assert.That(this.service.GetStatuses().Single().State, Is.EqualTo(DataSourceEmbeddingState.PAUSED));
+        }
+    }
+
+    [Test]
+    public async Task PausingAndResumingThroughTheButtonsChangesOnlyThePause()
+    {
+        var before = this.Source;
+
+        await DataSourceEditing.SetUpdatesPausedAsync(this.settings, this.service, before.Id, true);
+        var paused = this.Source;
+        await DataSourceEditing.SetUpdatesPausedAsync(this.settings, this.service, before.Id, false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(paused.UpdatesPausedSinceUtc, Is.Not.Null);
+            Assert.That(paused with { UpdatesPausedSinceUtc = null }, Is.EqualTo(before), "Pausing must not change any other setting.");
+            Assert.That(this.Source, Is.EqualTo(before), "Resuming restores the settings as they were.");
+            Assert.That(this.Queue.TryDequeue(out var request), Is.True, "Resuming must catch up with what changed meanwhile.");
+            Assert.That(request!.RefreshMode, Is.EqualTo(DataSourceEmbeddingRefreshMode.HASH_CHECK));
+        }
+    }
+
+    [Test]
+    public async Task AnUnknownDataSourceCannotBePaused()
+    {
+        var changed = await DataSourceEditing.SetUpdatesPausedAsync(this.settings, this.service, Guid.NewGuid().ToString(), true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changed, Is.False);
+            Assert.That(this.Source.UpdatesPausedSinceUtc, Is.Null);
+        }
+    }
+
     private void SetPaused(DateTimeOffset? pausedSinceUtc) => this.settings.ConfigurationData.DataSources[0] = this.Source with { UpdatesPausedSinceUtc = pausedSinceUtc };
 
     /// <summary>

@@ -72,6 +72,13 @@
                                     <MudIconButton Icon="@AppIcons.REFRESH" Color="Color.Info" Size="Size.Small" OnClick="@(async () => await this.RefreshDataSource(status))" />
                                 </MudTooltip>
                             }
+                            @if (this.TryGetPausable(status, out var areUpdatesPaused))
+                            {
+                                @* The same as the refresh button above: a click opens or closes the panel as well. *@
+                                <MudTooltip Text="@(areUpdatesPaused ? T("Resume the updates of this data source") : T("Pause the updates of this data source"))">
+                                    <MudIconButton Icon="@(areUpdatesPaused ? AppIcons.RESUME : AppIcons.PAUSE)" Color="Color.Primary" Size="Size.Small" OnClick="@(async () => await this.SetUpdatesPaused(status, !areUpdatesPaused))" />
+                                </MudTooltip>
+                            }
                             @if (this.CanRepair(status))
                             {
                                 <MudTooltip Text="@T("Repair this data source by indexing it anew")">
@@ -87,6 +94,13 @@
                             <MudText Typo="Typo.body2">
                                 @this.GetProgressText(status)
                             </MudText>
+
+                            @if (status is { State: DataSourceEmbeddingState.PAUSED, PausedSinceUtc: { } pausedSinceUtc })
+                            {
+                                <MudText Typo="Typo.body2">
+                                    @this.GetPausedText(pausedSinceUtc)
+                                </MudText>
+                            }
 
                             @if (IsMailbox(status))
                             {

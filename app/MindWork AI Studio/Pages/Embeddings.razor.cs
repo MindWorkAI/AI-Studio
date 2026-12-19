@@ -3,6 +3,7 @@ using System.Globalization;
 using AIStudio.Components;
 using AIStudio.Dialogs.Settings;
 using AIStudio.Provider;
+using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
@@ -84,9 +85,10 @@ public partial class Embeddings : MSGComponentBase
 
     /// <remarks>
     /// The one being worked on is the one after those which are done. A data source which needs
-    /// attention counts as done here: nothing is going to happen to it during this pass.
+    /// attention counts as done here: nothing is going to happen to it during this pass. So does one
+    /// whose updates are paused.
     /// </remarks>
-    private int CurrentDataSourceNumber => Math.Min(this.Statuses.Count, this.Statuses.Count(status => status.State is DataSourceEmbeddingState.COMPLETED or DataSourceEmbeddingState.FAILED) + 1);
+    private int CurrentDataSourceNumber => Math.Min(this.Statuses.Count, this.Statuses.Count(status => status.State is DataSourceEmbeddingState.COMPLETED or DataSourceEmbeddingState.FAILED or DataSourceEmbeddingState.PAUSED) + 1);
 
     protected override async Task OnInitializedAsync()
     {
@@ -267,12 +269,24 @@ public partial class Embeddings : MSGComponentBase
         ? string.Format(T("Last complete sync: {0}"), lastSyncUtc.ToLocalTime().ToString("g", this.currentCulture))
         : T("Not synced completely yet. AI Studio works through the mailbox piece by piece, the newest mails first, and older mails are still missing.");
 
+    /// <remarks>
+    /// The data source can still be searched, which is the point of pausing its updates rather than
+    /// removing it. What it misses is everything which changed since.
+    /// </remarks>
+    private string GetPausedText(DateTimeOffset pausedSinceUtc) => string.Format(
+        T("Updates paused since {0}. The data source stays searchable, but its index lacks what changed since then."),
+        pausedSinceUtc.ToLocalTime().ToString("g", this.currentCulture));
+
     private string FormatNumber(int value) => value.ToString("N0", this.currentCulture);
 
+    /// <remarks>
+    /// A paused data source is gray rather than green: it is fine, but nothing keeps it up to date.
+    /// </remarks>
     private static Color GetStatusColor(DataSourceEmbeddingStatus status) => status.State switch
     {
         DataSourceEmbeddingState.RUNNING => Color.Warning,
         DataSourceEmbeddingState.QUEUED => Color.Info,
+        DataSourceEmbeddingState.PAUSED => Color.Default,
         _ => status.Health switch
         {
             DataSourceEmbeddingHealth.ERROR => Color.Error,
@@ -480,7 +494,7 @@ public partial class Embeddings : MSGComponentBase
     private bool CanRefresh(DataSourceEmbeddingStatus status)
     {
         return this.DataSourceEmbeddingService.CanRefreshDataSource(status.DataSourceId) &&
-               status is { VectorStoreUnreadable: false, State: not DataSourceEmbeddingState.RUNNING and not DataSourceEmbeddingState.QUEUED } &&
+               status is { VectorStoreUnreadable: false, State: not DataSourceEmbeddingState.RUNNING and not DataSourceEmbeddingState.QUEUED and not DataSourceEmbeddingState.PAUSED } &&
                (status.State is DataSourceEmbeddingState.FAILED
                 || status.FailedDocuments > 0
                 || status.NeedsTranscriptionProvider);
@@ -505,6 +519,32 @@ public partial class Embeddings : MSGComponentBase
     /// having to find the right page is where people give up.
     /// </remarks>
     private void OpenProviderSettings() => this.NavigationManager.NavigateTo(Routes.SETTINGS);
+
+    /// <summary>
+    /// Whether the user may pause or resume the updates of a data source, and whether they are paused now.
+    /// </summary>
+    /// <remarks>
+    /// Read from the settings, not from the status: the status follows only once the service got
+    /// around to it, and the button has to offer the opposite of what the user chose last.
+    /// </remarks>
+    private bool TryGetPausable(DataSourceEmbeddingStatus status, out bool areUpdatesPaused)
+    {
+        areUpdatesPaused = false;
+        if (!DataSourceEditing.TryGetPausable(this.SettingsManager, status.DataSourceId, out var dataSource))
+            return false;
+
+        areUpdatesPaused = dataSource.AreUpdatesPaused;
+        return true;
+    }
+
+    /// <remarks>
+    /// The page reloads through CONFIGURATION_CHANGED, which it receives like everybody else.
+    /// </remarks>
+    private async Task SetUpdatesPaused(DataSourceEmbeddingStatus status, bool paused)
+    {
+        if (await DataSourceEditing.SetUpdatesPausedAsync(this.SettingsManager, this.DataSourceEmbeddingService, status.DataSourceId, paused))
+            await this.MessageBus.SendMessage<bool>(this, Event.CONFIGURATION_CHANGED);
+    }
 
     private async Task RefreshDataSource(DataSourceEmbeddingStatus status)
     {

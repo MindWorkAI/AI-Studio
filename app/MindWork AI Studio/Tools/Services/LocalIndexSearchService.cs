@@ -49,7 +49,13 @@ public sealed class LocalIndexSearchService(SettingsManager settingsManager, Rus
             return false;
 
         logger.LogWarning("Skipping local retrieval for data source '{DataSourceName}' ({DataSourceId}) because its index has to be built anew.", dataSource.Name, dataSource.Id);
-        await this.ReportRetrievalGapAsync(dataSource, run, RetrievalGap.NOT_SEARCHED, "index-rebuilding", string.Format(TB("The data source '{0}' was left out of the answer: it is being indexed again and cannot be searched until that is finished."), dataSource.Name));
+
+        // With its updates paused, the data source waits for the user rather than for the indexing:
+        var userMessage = dataSource.AreUpdatesPaused
+            ? string.Format(TA("The data source '{0}' was left out of the answer: it has to be indexed again, which starts only once you resume its updates."), dataSource.Name)
+            : string.Format(TB("The data source '{0}' was left out of the answer: it is being indexed again and cannot be searched until that is finished."), dataSource.Name);
+
+        await this.ReportRetrievalGapAsync(dataSource, run, RetrievalGap.NOT_SEARCHED, "index-rebuilding", userMessage);
         return true;
     }
 
