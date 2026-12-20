@@ -23,7 +23,7 @@ Reasoning is a field, not a flag. The three capabilities `OPTIONAL_REASONING`, `
 
 Four sources, in this order, and then nothing. The first one that says something wins for that one detail; everything it stays silent about falls through.
 
-1. **The expert settings of the configured provider.** One person's explicit statement about their own installation. The expert dialog and the `CapabilityOverrides` of a provider in a configuration plugin write into the very same place, so an organization that only wants a different context window needs no model plugin — a number on their provider is enough.
+1. **The expert settings of the configured provider.** One person's explicit statement about their own installation. The expert dialog and the `CapabilityOverrides` of a provider in a configuration plugin write into the very same place, so an organization that only wants a different context window needs no model plugin — a number on their provider is enough. The two never compete for one provider: the expert settings of a provider from a configuration plugin are locked. Where the window set here differs from the one the model list states, it still wins, and `ContextWindowOverrideNotice` logs the difference once per run: as a warning when the expert settings allow more than the provider states, since requests may then fail, and otherwise as information.
 2. **The model list of the provider.** Fetched before every chat round anyway, to check that the selected model still exists, so reading what it already carries costs no request. Only some providers state a window there; see below.
 3. **What a model plugin declares.** An organization describing its own models.
 4. **The built-in family rules.** What the model card says.
@@ -108,13 +108,15 @@ Both are documented for administrators on the wiki page [Providers and API Keys]
 
 ## Live Metadata From The Model Lists
 
-Some providers state the context window in the model list they answer with anyway. AI Studio reads it where it is there: OpenRouter (`context_length`), Groq (`context_window`), Requesty (`context_window`), Mistral (`max_context_length`), the Hugging Face router (per inference provider), and any OpenAI-compatible self-hosted engine that fills `max_model_len`, which vLLM does.
+Some providers state the context window in the model list they answer with anyway. AI Studio reads it where it is there: OpenRouter (`context_length`), Groq (`context_window`), Requesty (`context_window`), Mistral (`max_context_length`), Anthropic (`max_input_tokens`), xAI (`context_length`), DeepSeek (`context_window`), LiteLLM (`max_input_tokens`), Blablador (`max_model_len`), the Hugging Face router (per inference provider), and any OpenAI-compatible self-hosted engine that fills `max_model_len`, which vLLM does, or `max_input_tokens`, which a LiteLLM proxy does. GWDG's SAIA states no window in its list.
+
+**When the lists load.** Before every chat round, as said above, and whenever somebody reloads the models in a provider dialog. `ModelListingService` adds one occasion: any provider, once it is selected somewhere — in the chat, the writer, or an assistant, picked or preselected — loads its list in the background, without a message to the user when the provider does not answer. It asks only a provider whose list may state a window at all (`LLMProviders.StatesContextWindows`), only when that list stated nothing yet about the configured model and the expert settings set no window, which would win anyway, and at most every few minutes per provider. The providers of a configuration plugin are deliberately not loaded at startup: selecting one loads its list as well, and loading all of them would ask providers nobody uses, on every computer of an organization.
 
 Three things to know when adding another one:
 
-- **A listing describes one installation, never the model as such.** It is kept per configured provider instance and never written to disk. Two machines may serve the same weights behind different windows.
+- **A listing describes one installation, never the model as such.** It is kept per configured provider instance and never written to disk: the list loads again once its provider is selected and before every chat round, and a kept window could be one its operator changed meanwhile. Two machines may serve the same weights behind different windows.
 - **Reporting replaces, it never adds.** A model an installation no longer serves has to stop answering. Therefore only report from a call that holds the *whole* list — OpenRouter's embedding route deliberately reports nothing, because it would wipe the windows of the chat models.
-- Pass a `listingFactory` to `BaseProvider.LoadModelsResponse` and let `ModelListing.For` drop what cannot be used. Hosts that would need an extra request — Ollama's `/api/show`, LM Studio's `/api/v0/models`, LiteLLM's `/model/info` — are deliberately left out.
+- Pass a `listingFactory` to `BaseProvider.LoadModelsResponse` and let `ModelListing.For` drop what cannot be used. Hosts that would need an extra request — Ollama's `/api/show`, LM Studio's `/api/v0/models`, LiteLLM's `/model/info` — are deliberately left out; LiteLLM states the window in its plain model list anyway.
 
 ## Verification
 

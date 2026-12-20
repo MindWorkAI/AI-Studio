@@ -18,4 +18,10 @@ internal enum WebSearchPageRetrievalOutcome
     RETRIEVAL_TIMED_OUT,
     FAILED,
     NO_READABLE_CONTENT,
+
+    /// <summary>
+    /// The hit returned a document, such as a PDF, whose text cannot be read: a scanned one, a
+    /// protected one, one in a format AI Studio does not read, or one above the size limit.
+    /// </summary>
+    UNREADABLE_DOCUMENT,
 }

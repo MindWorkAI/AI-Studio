@@ -26,7 +26,34 @@ public sealed record ToolDefinition
 
     public ToolSettingsSchema SettingsSchema { get; init; } = new();
 
+    /// <summary>
+    /// The ID under which the settings of this tool are kept, or empty to keep them under the tool's own ID.
+    /// </summary>
+    /// <remarks>
+    /// Tools which reach the same service, such as the tools of one connection of a plugin, share
+    /// their settings by naming the same owner: the user enters an address or a password once, and
+    /// an organization addresses it once, as "ownerId.fieldName". Read it through
+    /// ToolSettingsService.GetSettingsOwnerId, which stands in the tool's own ID for an empty one.<br/><br/>
+    /// Only tools of one source may share an owner, see ToolRegistry: otherwise a plugin could read
+    /// the API key of a tool of the app by naming that tool as its owner.<br/><br/>
+    /// An owner consists of 1 to 64 ASCII letters, digits, underscores, or hyphens, and so does the
+    /// ID of a tool which names none: with a dot or a colon, it could build the key of a field of
+    /// another owner, see ToolSettingsService.IsValidSettingsOwnerId. The registry leaves out a tool
+    /// which breaks the rule.
+    /// </remarks>
+    public string SettingsOwnerId { get; init; } = string.Empty;
+
     public string SystemPromptInstructions { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The instructions of the tool's collection, or null when the tool belongs to no collection with instructions.
+    /// </summary>
+    /// <remarks>
+    /// Only the registry sets this, see ToolCollectionPrompt. It travels with the definition because
+    /// the system prompt is written from the definitions a request offers, and the token count from
+    /// the registered ones, and neither of them knows the registry.
+    /// </remarks>
+    public ToolCollectionPrompt? CollectionPrompt { get; init; }
 
     /// <summary>
     /// The lowest provider confidence this tool may be used with, unless an administrator or the

@@ -199,7 +199,7 @@ public sealed class BflMarkdownSectionsTests
     }
 
     [Test]
-    public void OnlyEmptyFieldsWithATextOrASingleChoiceWhichAreNotPersonalGetSuggestions()
+    public void OnlyEmptyFieldsWithATextOrAChoiceWhichAreNotPersonalGetSuggestions()
     {
         var goals = BflMarkdownSections.SuggestableFields(BflStep.GOALS_AND_ROLE, new BflStepFormData()).Select(field => field.Id);
         var values = BflMarkdownSections.SuggestableFields(BflStep.VALUES_AND_PERSPECTIVES, new BflStepFormData()).Select(field => field.Id);
@@ -207,7 +207,7 @@ public sealed class BflMarkdownSectionsTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(goals, Is.EqualTo(new[] { BflFieldCatalog.GOALS }), "A field with several choices gets no suggestion.");
+            Assert.That(goals, Is.EqualTo(new[] { BflFieldCatalog.GOALS, BflFieldCatalog.GOAL_DIRECTIONS }));
             Assert.That(values, Is.EqualTo(new[] { BflFieldCatalog.VALUES_AND_CONCERNS, BflFieldCatalog.OTHER_PERSPECTIVES }));
             Assert.That(test, Is.EqualTo(new[] { BflFieldCatalog.QUESTION_TYPE, BflFieldCatalog.DIFFICULTY, BflFieldCatalog.TEST_NOTES }));
         }
@@ -231,12 +231,9 @@ public sealed class BflMarkdownSectionsTests
 
     [TestCase("## [FIELD:difficulty]\nSomewhat demanding", TestName = "ASuggestionWhichNamesNoOptionIsLeftOut")]
     [TestCase("## [FIELD:difficulty]\ndifficulty_moderate, difficulty_demanding", TestName = "ASuggestionWithSeveralOptionsIsLeftOut")]
-    [TestCase("## [FIELD:goal_directions]\ngoal_inform", TestName = "AFieldWithSeveralChoicesGetsNoSuggestion")]
     public void ASuggestionForAChoiceWhichDoesNotFitIsLeftOut(string suggestion)
     {
-        var step = suggestion.Contains("goal_", StringComparison.Ordinal) ? BflStep.GOALS_AND_ROLE : BflStep.TEST_SITUATION;
-
-        var answer = BflMarkdownSections.Read(suggestion, step, new BflStepFormData());
+        var answer = BflMarkdownSections.Read(suggestion, BflStep.TEST_SITUATION, new BflStepFormData());
 
         Assert.That(answer.FieldSuggestions, Is.Empty);
     }
@@ -250,6 +247,56 @@ public sealed class BflMarkdownSectionsTests
         var answer = BflMarkdownSections.Read($"## [FIELD:difficulty]\n{BflFieldCatalog.DIFFICULTY_DEMANDING}", BflStep.TEST_SITUATION, form);
 
         Assert.That(answer.FieldSuggestions, Is.Empty);
+    }
+
+    [Test]
+    public void ASuggestionForSeveralChoicesNamesItsOptionsByLabelOrIdInTheOrderOfTheForm()
+    {
+        var field = BflFieldCatalog.FIELDS.Single(candidate => candidate.Id == BflFieldCatalog.GOAL_DIRECTIONS);
+        var inform = field.Options.Single(option => option.Id == BflFieldCatalog.GOAL_INFORM).Label;
+        var awareness = field.Options.Single(option => option.Id == BflFieldCatalog.GOAL_RAISE_AWARENESS).Label;
+        string[] suggestions = [$"{awareness}, {inform}", $"{inform}; {BflFieldCatalog.GOAL_RAISE_AWARENESS}", $"- {inform}\n- {awareness}", $"* „{awareness}“\n* **{inform}**", $"{inform}, {inform.ToUpperInvariant()}, {awareness}."];
+        var expected = $"{BflFieldCatalog.GOAL_INFORM},{BflFieldCatalog.GOAL_RAISE_AWARENESS}";
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var suggestion in suggestions)
+                Assert.That(Read($"## [FIELD:goal_directions]\n{suggestion}").FieldSuggestions, Is.EqualTo(new Dictionary<string, string> { [BflFieldCatalog.GOAL_DIRECTIONS] = expected }), suggestion);
+
+            Assert.That(Read($"## [FIELD:goal_directions]\n{inform}").FieldSuggestions[BflFieldCatalog.GOAL_DIRECTIONS], Is.EqualTo(BflFieldCatalog.GOAL_INFORM), "A single option is a suggestion as well.");
+        }
+    }
+
+    [TestCase("## [FIELD:goal_directions]\ngoal_inform, Entertain", TestName = "ASuggestionForSeveralChoicesWithAPartWhichNamesNoOptionIsLeftOut")]
+    [TestCase("## [FIELD:goal_directions]\nInform and raise awareness", TestName = "ASuggestionForSeveralChoicesInProseIsLeftOut")]
+    [TestCase("## [FIELD:goal_directions]\n- , ;", TestName = "ASuggestionForSeveralChoicesWithoutAnyOptionIsLeftOut")]
+    public void ASuggestionForSeveralChoicesWhichDoesNotFitIsLeftOut(string suggestion)
+    {
+        var answer = Read(suggestion);
+
+        Assert.That(answer.FieldSuggestions, Is.Empty);
+    }
+
+    [Test]
+    public void AFieldWithSeveralChoicesWhichHoldsAnOptionGetsNoSuggestion()
+    {
+        var form = new BflStepFormData();
+        form.Set(BflFieldCatalog.GOAL_DIRECTIONS, BflFieldCatalog.GOAL_MODERATE);
+
+        var answer = BflMarkdownSections.Read($"## [FIELD:goal_directions]\n{BflFieldCatalog.GOAL_INFORM}", BflStep.GOALS_AND_ROLE, form);
+
+        Assert.That(answer.FieldSuggestions, Is.Empty);
+    }
+
+    [Test]
+    public void ReadingOnlyTheSuggestionsLeavesOutEveryOtherSectionWithoutAProblem()
+    {
+        var form = new BflStepFormData();
+        form.Set(BflFieldCatalog.FORMAT, "Podium");
+
+        var suggestions = BflMarkdownSections.ReadSuggestions("Hier sind meine Vorschläge:\n## [AUDIENCE] Zielgruppe\nFachpublikum\n## [FIELD:audience] Zielgruppe\nSchüler*innen\n## [FIELD:format]\nInterview\n## [FIELD:event_link]\nexample.org\n## [FIELD:unknown_field]\nWert", BflStep.FRAMEWORK, form);
+
+        Assert.That(suggestions, Is.EqualTo(new Dictionary<string, string> { [BflFieldCatalog.AUDIENCE] = "Schüler*innen" }));
     }
 
     private static BflWorkStateAnswer Read(string answer) => BflMarkdownSections.Read(answer, BflStep.GOALS_AND_ROLE, new BflStepFormData());

@@ -1,5 +1,8 @@
 using AIStudio.Components;
 using AIStudio.Dialogs;
+using AIStudio.Settings;
+using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using Microsoft.AspNetCore.Components;
@@ -57,6 +60,17 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Parameter]
     public Func<IContent, Task>? RemoveBlockFunc { get; set; }
+
+    /// <summary>
+    /// Takes the given attachments away from the message, after the user removed them in its attachments dialog.
+    /// </summary>
+    /// <remarks>
+    /// Removing needs whoever keeps the message: the chat stores itself without the attachments, or else they would
+    /// come back when the chat is opened again, and only then deletes the files of its managed attachments. Without
+    /// it, the dialog only shows the attachments.
+    /// </remarks>
+    [Parameter]
+    public Func<IContent, IReadOnlyList<FileAttachment>, Task>? RemoveAttachmentsFunc { get; set; }
     
     [Parameter]
     public Func<IContent, Task>? RegenerateFunc { get; set; }
@@ -139,6 +153,18 @@ public partial class ContentBlockComponent : MSGComponentBase
     [Parameter]
     public IReadOnlyList<Tools.Components> SendToDestinations { get; set; } = [];
 
+    /// <summary>
+    /// Tells where the content of this block comes from, so that an export into a Word template lets the AI task fill
+    /// the template, see DocumentExportSource.
+    /// </summary>
+    /// <remarks>
+    /// Asked at the time of the export, since the restrictions of a chat grow with it. Null for a block whose source
+    /// nobody knows: its export writes the content in place of the sample text of the template, without sending it
+    /// anywhere.
+    /// </remarks>
+    [Parameter]
+    public Func<DocumentExportSource>? ExportSourceFunc { get; set; }
+
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
 
@@ -156,6 +182,12 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Inject]
     private PandocAvailabilityService PandocAvailability { get; init; } = null!;
+
+    [Inject]
+    private DocumentTemplateFillingService DocumentTemplateFilling { get; init; } = null!;
+
+    [Inject]
+    private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
     private bool HideContent { get; set; }
     private bool hasRenderHash;
@@ -460,6 +492,10 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.IsThinking);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
+
+                // The instance, not only whether there is one: a call may wait right after the one before.
+                hash.Add(text.PendingToolApproval);
+                hash.Add(text.PendingToolApproval?.IsAnswered);
                 hash.Add(this.showToolTrace);
                 hash.Add(this.expandedToolInvocations.Count);
                 foreach (var expandedInvocation in this.expandedToolInvocations.Order())
@@ -469,6 +505,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                     hash.Add(invocation.Order);
                     hash.Add(invocation.ToolId);
                     hash.Add(invocation.Status);
+                    hash.Add(invocation.Approval);
                     hash.Add(invocation.StatusMessage);
                     hash.Add(invocation.Result);
                     hash.Add(invocation.JsonResult is not null);
@@ -501,6 +538,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         ToolInvocationTraceStatus.SUCCESS => Color.Success,
         ToolInvocationTraceStatus.ERROR => Color.Error,
         ToolInvocationTraceStatus.BLOCKED => Color.Warning,
+        ToolInvocationTraceStatus.DECLINED => Color.Error,
         _ => Color.Default,
     };
 
@@ -509,6 +547,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         ToolInvocationTraceStatus.SUCCESS => this.T("Executed"),
         ToolInvocationTraceStatus.ERROR => this.T("Failed"),
         ToolInvocationTraceStatus.BLOCKED => this.T("Blocked"),
+        ToolInvocationTraceStatus.DECLINED => this.T("Declined"),
         _ => this.T("Unknown"),
     };
 
@@ -649,7 +688,9 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <summary>
     /// Exports the entire message, ending with the notice that AI generated it when that is switched on.
     /// </summary>
-    private async Task ExportDocument(FileExportFormat format)
+    /// <param name="format">The format to write.</param>
+    /// <param name="documentTemplate">The template to export into; null to write the document without one.</param>
+    private async Task ExportDocument(FileExportFormat format, DocumentTemplate? documentTemplate = null)
     {
         try
         {
@@ -659,7 +700,12 @@ public partial class ContentBlockComponent : MSGComponentBase
             //
             var disclosureService = this.GetsAIGeneratedContentDisclosure ? this.DisclosureService : null;
             if (format.UsesPandoc)
-                await PandocExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName);
+            {
+                // Only what a model wrote passes the prompt injection filter:
+                var source = this.ExportSourceFunc?.Invoke() is { } host ? host with { IsWrittenByModel = this.Role is ChatRole.AI } : null;
+                var filling = DocumentExportFilling.Of(source, this.DocumentTemplateFilling, this.PromptInjectionGuard, this.SettingsManager);
+                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName, documentTemplate, filling);
+            }
             else if (this.Content.TryGetExportMarkdown(out var markdown))
                 await PlainFileExport.ToFile(this.RustService, this.EffectiveExportTitle, format, disclosureService?.AddDisclosureToMarkdown(markdown) ?? markdown, this.ExportFileName);
         }
@@ -766,8 +812,13 @@ public partial class ContentBlockComponent : MSGComponentBase
     
     private async Task OpenAttachmentsDialog()
     {
-        var result = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.Content.FileAttachments.ToHashSet());
-        this.Content.FileAttachments = [.. result];
+        // Like every other change to a message, not while an answer is being written into the chat:
+        var canRemove = this.RemoveAttachmentsFunc is not null && this.BlockActionsEnabled();
+        var attachments = this.Content.FileAttachments.ToList();
+        var keptAttachments = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, attachments.ToHashSet(), canRemove: canRemove);
+        var removedAttachments = attachments.Where(attachment => !keptAttachments.Contains(attachment)).ToList();
+        if (removedAttachments.Count > 0 && this.RemoveAttachmentsFunc is not null)
+            await this.RemoveAttachmentsFunc(this.Content, removedAttachments);
     }
 
     /// <summary>

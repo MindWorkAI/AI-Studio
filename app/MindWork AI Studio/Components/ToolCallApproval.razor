@@ -1,0 +1,40 @@
+@using AIStudio.Tools.ToolCallingSystem
+@inherits MSGComponentBase
+@if (!this.Request.IsAnswered)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@AppIcons.TOOL_CALL_AWAITS_CONFIRMATION" Class="@this.Class">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+            <MudIcon Icon="@this.Request.ToolIcon" Size="Size.Small" />
+            <MudText Typo="Typo.body1">
+                @string.Format(T("The AI wants to use the tool '{0}'"), this.Request.ToolName)
+            </MudText>
+        </MudStack>
+        @if (this.Request.AsksInEveryMode)
+        {
+            <MudJustifiedText Typo="Typo.body2" Class="mb-2">
+                @T("This tool always asks before it runs, regardless of the settings.")
+            </MudJustifiedText>
+        }
+        <ToolCallDescriptionView Description="@this.Request.Description" Class="mb-2" />
+        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AppIcons.ALLOW_TOOL_CALL" Disabled="@this.isAdjusting" OnClick="@(() => this.AnswerAsync(ToolApprovalDecision.RUN))">
+                @T("Run")
+            </MudButton>
+            @if (this.Request.MayApproveForWholeChat)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.ALLOW_TOOL_IN_CHAT" Disabled="@this.isAdjusting" OnClick="@(() => this.AnswerAsync(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT))">
+                    @T("Always allow in this chat")
+                </MudButton>
+            }
+            @if (this.Request.Call.Adjustment is { Kind: ToolCallAdjustmentKind.FOLDER })
+            {
+                <MudButton Variant="Variant.Outlined" StartIcon="@AppIcons.FOLDER_OPEN" Disabled="@this.isAdjusting" OnClick="@this.ChangeFolderAsync">
+                    @T("Change folder")
+                </MudButton>
+            }
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@AppIcons.DECLINE_TOOL_CALL" Disabled="@this.isAdjusting" OnClick="@(() => this.AnswerAsync(ToolApprovalDecision.DECLINE))">
+                @T("Decline")
+            </MudButton>
+        </MudStack>
+    </MudAlert>
+}

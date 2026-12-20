@@ -208,6 +208,7 @@ public static class HostNaming
         "servicenow" or "servicenow-ai" => ModelVendor.SERVICE_NOW,
         "internlm" or "opengvlab" or "shanghai-ai-laboratory" => ModelVendor.SHANGHAI_AI_LAB,
         "swiss-ai" => ModelVendor.SWISS_AI,
+        "aleph-alpha" => ModelVendor.ALEPH_ALPHA,
 
         _ => ModelVendor.UNKNOWN,
     };

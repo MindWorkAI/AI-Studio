@@ -24,6 +24,7 @@
                         Content="@block.Content"
                         ExportFileName="@this.ChatThread.Name"
                         RemoveBlockFunc="@this.RemoveBlock"
+                        RemoveAttachmentsFunc="@this.RemoveAttachments"
                         IsLastContentBlock="@isLastBlock"
                         IsSecondToLastBlock="@isSecondLastBlock"
                         RegenerateFunc="@this.RegenerateBlock"
@@ -33,7 +34,8 @@
                         EditLastBlockFunc="@this.EditLastBlock"
                         EditLastUserBlockFunc="@this.EditLastUserBlock"
                         SendToFunc="@this.SendBlockToAsync"
-                        SendToDestinations="@sendToDestinations"/>
+                        SendToDestinations="@sendToDestinations"
+                        ExportSourceFunc="@this.ExportSourceOfChat"/>
                 }
             }
         }
@@ -117,7 +119,7 @@
                 <MudIconButton Icon="@AppIcons.COMPRESS_CHAT" Disabled="@(!this.CanThreadBeCompressed)" OnClick="@this.CompressFromButtonAsync"/>
             </MudTooltip>
             
-            <AttachDocuments Name="File Attachments" DocumentPaths="@this.ComposerState.FileAttachments" DocumentPathsChanged="@this.ComposerAttachmentsChanged" CatchAllDocuments="true" UseSmallForm="true" ShowMediaStatus="false" Provider="@this.Provider" OwnerChat="@this.ChatThread" EnsureOwnerChatAsync="@this.EnsureMediaImportChatAsync" KeepPreviewedText="@this.KeepPreviewedTextAsync" Disabled="@(!this.CanAttachFiles)"/>
+            <AttachDocuments Name="File Attachments" DocumentPaths="@this.ComposerState.FileAttachments" DocumentPathsChanged="@this.ComposerAttachmentsChanged" CatchAllDocuments="true" UseSmallForm="true" ShowMediaStatus="false" Provider="@this.Provider" OwnerChat="@this.ChatThread" EnsureOwnerChatAsync="@this.EnsureMediaImportChatAsync" KeepPreviewedText="@this.KeepPreviewedTextAsync" FoldersDropped="@this.FoldersDroppedCallback" FoldersRefusedHint="@this.DroppedFoldersHint" Disabled="@(!this.CanAttachFiles)"/>
             
             <MudTooltip Text="@T("Show all files attached to this chat")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
                 <MudIconButton Icon="@AppIcons.ATTACHED_FILES" Disabled="@(!this.HasSentFileAttachments)" OnClick="@this.ShowSentFileAttachments"/>
@@ -151,7 +153,7 @@
 
             @if (this.SettingsManager.AreToolsEnabled())
             {
-                <ToolSelection Component="Components.CHAT" LLMProvider="@this.Provider" RequiredOutboundDataRestriction="@(this.ChatThread?.RequiredOutboundDataRestriction ?? OutboundDataRequirement.NONE)" SelectedToolIds="@this.selectedToolIds" SelectedToolIdsChanged="@this.SelectedToolIdsChanged" Disabled="@this.IsCurrentChatStreaming" />
+                <ToolSelection Component="Components.CHAT" LLMProvider="@this.Provider" RequiredOutboundDataRestriction="@(this.ChatThread?.RequiredOutboundDataRestriction ?? OutboundDataRequirement.NONE)" SelectedToolIds="@this.selectedToolIds" SelectedToolIdsChanged="@this.SelectedToolIdsChanged" SearchFolders="@this.CurrentSearchFolders" SearchFoldersChanged="@this.SearchFoldersChanged" Disabled="@this.IsCurrentChatStreaming" />
             }
             
             @if (PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager))

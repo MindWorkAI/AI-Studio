@@ -13,9 +13,10 @@ namespace AIStudio.Models.Live;
 /// their engine must not go on being reported alongside its correction.
 ///
 /// Nothing here is written to disk. These are statements about a machine as it is running right
-/// now, and the app asks that machine again before every chat round anyway. An instance somebody
-/// deleted keeps its snapshot until the app is closed -- a few dozen kilobytes at the very worst,
-/// which is not worth a second mechanism to watch the settings for.
+/// now, and the app asks that machine again before every chat round anyway, and once somebody
+/// selects its provider, see ModelListingService. An instance somebody deleted keeps its snapshot
+/// until the app is closed -- a few dozen kilobytes at the very worst, which is not worth a second
+/// mechanism to watch the settings for.
 /// </remarks>
 public sealed class ListedModels
 {

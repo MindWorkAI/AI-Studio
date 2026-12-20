@@ -1,0 +1,44 @@
+using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+using static AIStudio.Tests.Tools.ToolCalling.DescribedToolCall;
+
+namespace AIStudio.Tests.Tools.ToolCalling;
+
+/// <summary>
+/// Checks what the confirmation of Read Web Page says the call is about to do.
+/// </summary>
+/// <remarks>
+/// The address itself can carry data out, so the confirmation shows it as the model wrote it, and the server it goes
+/// to by a name nobody mistakes for another one.
+/// </remarks>
+[TestFixture]
+public sealed class ReadWebPageCallDescriptionTests
+{
+    private readonly IToolImplementation tool = new ReadWebPageTool(null!, null!, null!, NullLogger<ReadWebPageTool>.Instance);
+
+    [Test]
+    public async Task ACallNamesThePageAndItsServer()
+    {
+        var description = await this.tool.DescribeCallAsync(Arguments("""{"url":"https://www.example.org/reports/2026?lang=de#summary"}"""), Context());
+
+        Assert.That(Show(description), Is.EqualTo("The AI wants to read the web page '[https://www.example.org/reports/2026?lang=de#summary]'. To do so, AI Studio contacts the server '[www.example.org]'."));
+    }
+
+    [Test]
+    public async Task AServerWhoseNameOnlyLooksFamiliarShowsItsAsciiName()
+    {
+        // The first letter is a Cyrillic а, not a Latin a:
+        var description = await this.tool.DescribeCallAsync(Arguments("""{"url":"https://аpple.com/login"}"""), Context());
+
+        Assert.That(Show(description), Does.EndWith("To do so, AI Studio contacts the server '[xn--pple-43d.com]'."));
+    }
+
+    [TestCase("""{"url":"ftp://example.org/file"}""", TestName = "An address other than HTTP or HTTPS is refused")]
+    [TestCase("""{"url":"example.org"}""", TestName = "An address without a scheme is refused")]
+    [TestCase("{}", TestName = "A call without an address is refused")]
+    public void AddressesWhichTheToolRefusesAreRefusedHereAsWell(string argumentsJson) =>
+        Assert.That(async () => await this.tool.DescribeCallAsync(Arguments(argumentsJson), Context()), Throws.ArgumentException);
+}

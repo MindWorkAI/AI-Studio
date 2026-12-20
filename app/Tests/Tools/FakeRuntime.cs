@@ -32,6 +32,26 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private readonly ConcurrentQueue<string> readFiles = new();
     private readonly ConcurrentQueue<string> filteredTexts = new();
     private readonly ConcurrentQueue<IReadOnlyList<string>> filteredBatches = new();
+    private readonly ConcurrentQueue<string> filteredKinds = new();
+    private readonly ConcurrentQueue<string> requestedSecrets = new();
+    private readonly ConcurrentQueue<string> changedSecrets = new();
+
+    /// <summary>
+    /// The keys of the secrets the app asked the keyring for, in order, such as "tool::web_search::tavily.apiKey".
+    /// </summary>
+    /// <remarks>
+    /// The test runtime keeps no keyring, so it answers each of these questions as the runtime
+    /// answers when it cannot be reached: the secret stays unknown, as for somebody who never stored one.
+    /// </remarks>
+    public IReadOnlyList<string> RequestedSecrets => [..this.requestedSecrets];
+
+    /// <summary>
+    /// The keys of the secrets the app asked the keyring to store or to remove, in order.
+    /// </summary>
+    /// <remarks>
+    /// The test runtime keeps no keyring, so it refuses each of these requests, see SendAsync.
+    /// </remarks>
+    public IReadOnlyList<string> ChangedSecrets => [..this.changedSecrets];
 
     /// <summary>
     /// The paths of the files the app asked to read, in order.
@@ -48,6 +68,16 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// </summary>
     public IReadOnlyList<IReadOnlyList<string>> FilteredBatches => [..this.filteredBatches];
 
+    /// <summary>
+    /// The kinds of text the app named for each request to filter, in order, as the runtime spells them.
+    /// </summary>
+    public IReadOnlyList<string> FilteredKinds => [..this.filteredKinds];
+
+    /// <summary>
+    /// How long reading a file takes before its text arrives, for a test of a timeout.
+    /// </summary>
+    public TimeSpan ReadDelay { get; set; } = TimeSpan.Zero;
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var uri = request.RequestUri!;
@@ -57,6 +87,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                 var query = HttpUtility.ParseQueryString(uri.Query);
                 var path = query["path"] ?? string.Empty;
                 this.readFiles.Enqueue(path);
+                await Task.Delay(this.ReadDelay, cancellationToken);
 
                 var content = await File.ReadAllTextAsync(path, cancellationToken);
                 return Answer(this.StreamFile(query["stream_id"] ?? string.Empty, content), "text/event-stream");
@@ -66,6 +97,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                 {
                     var text = body.RootElement.GetProperty("text").GetString() ?? string.Empty;
                     this.filteredTexts.Enqueue(text);
+                    this.filteredKinds.Enqueue(body.RootElement.GetProperty("kind").GetString() ?? string.Empty);
 
                     var filtered = this.Filter(text);
                     return Answer(JsonSerializer.Serialize(ToResponse(filtered)), "application/json");
@@ -76,10 +108,27 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                 {
                     var texts = body.RootElement.GetProperty("texts").EnumerateArray().Select(text => text.GetString() ?? string.Empty).ToList();
                     this.filteredBatches.Enqueue(texts);
+                    this.filteredKinds.Enqueue(body.RootElement.GetProperty("kind").GetString() ?? string.Empty);
                     foreach (var text in texts)
                         this.filteredTexts.Enqueue(text);
 
                     return Answer(JsonSerializer.Serialize(new { results = texts.Select(text => ToResponse(this.Filter(text))) }), "application/json");
+                }
+
+            case "/secrets/get":
+                using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
+                {
+                    this.requestedSecrets.Enqueue(body.RootElement.GetProperty("destination").GetString() ?? string.Empty);
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }
+
+            // The test runtime keeps no keyring, so storing or removing a secret fails, as when the runtime cannot be reached:
+            case "/secrets/store":
+            case "/secrets/delete":
+                using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
+                {
+                    this.changedSecrets.Enqueue(body.RootElement.GetProperty("destination").GetString() ?? string.Empty);
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
                 }
 
             case "/tokenizer/count":

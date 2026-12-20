@@ -1,0 +1,20 @@
+@inherits MSGComponentBase
+
+@* Centered, as in SecretInputField: an icon button has no baseline of text to align with the select: *@
+<MudStack Row="true" AlignItems="AlignItems.Center" StretchItems="StretchItems.Start" Class="mb-3" Wrap="Wrap.NoWrap">
+    <MudSelect T="string" Strict="@true" Disabled="@this.Disabled" Value="@this.ShownDocumentTemplateId" ValueChanged="@this.SelectionChanged" ToStringFunc="@this.NameOf" Adornment="Adornment.Start" AdornmentIcon="@this.Icon" Margin="Margin.Dense" Label="@this.Label" Variant="Variant.Outlined" Validation="@this.ValidateChoice">
+        @foreach (var option in this.options)
+        {
+            <MudSelectItem Value="@option.Value">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudIcon Icon="@this.IconOf(option.Value)" Size="Size.Small"/>
+                    @option.Name
+                </MudStack>
+            </MudSelectItem>
+        }
+    </MudSelect>
+
+    <MudTooltip Text="@TA("Manage your templates")" Placement="Placement.Top">
+        <MudIconButton Disabled="@this.Disabled" Icon="@AppIcons.SETTINGS" OnClick="@this.OpenSettingsDialog"/>
+    </MudTooltip>
+</MudStack>

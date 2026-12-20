@@ -40,7 +40,10 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
 
     [Inject]
     protected ToolRegistry ToolRegistry { get; init; } = null!;
-    
+
+    [Inject]
+    private ToolRunConsentService ToolRunConsentService { get; init; } = null!;
+
     [Inject]
     protected NavigationManager NavigationManager { get; init; } = null!;
     
@@ -166,6 +169,15 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     protected virtual bool ShowProviderConfidence => true;
 
     /// <summary>
+    /// The minimum confidence of a provider which may see what this assistant holds.
+    /// </summary>
+    /// <remarks>
+    /// The one of its component, see SettingsManager.GetMinimumConfidenceLevel. An assistant whose selection of providers
+    /// demands more, e.g., the minimum of a policy, says so here, so that an export of its result demands the same.
+    /// </remarks>
+    protected virtual ConfidenceLevel MinimumConfidenceOfProviders => this.SettingsManager.GetMinimumConfidenceLevel(this.Component);
+
+    /// <summary>
     /// Whether the system prompt starts with the current date and time.
     /// </summary>
     /// <remarks>
@@ -258,6 +270,12 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     private ChatRestrictions CurrentRestrictions => this.ChatThread?.CaptureRestrictions().StricterOf(this.transferredRestrictions) ?? this.transferredRestrictions;
 
     /// <summary>
+    /// Tells an export of the result where its content comes from: this assistant, with what it holds demands, also its
+    /// minimum confidence, and its provider.
+    /// </summary>
+    protected DocumentExportSource ExportSourceOfResult() => DocumentExportSource.Of(this.Title, this.CurrentRestrictions, this.ProviderSettings.Id, this.MinimumConfidenceOfProviders);
+
+    /// <summary>
     /// Keeps what the current result demands, before the assistant puts that result into its own input.
     /// </summary>
     /// <remarks>
@@ -282,6 +300,16 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     protected MudForm? Form;
     protected CancellationTokenSource? CancellationTokenSource;
     private bool isDisposed;
+
+    /// <summary>
+    /// Whether this instance counts as showing its assistant, see AssistantSessionService.SetShown.
+    /// </summary>
+    /// <remarks>
+    /// Blazor may dispose the instance while OnInitializedAsync still awaits something. It then signs in
+    /// no more, and it signs off only once it signed in: otherwise, the assistant would count as shown
+    /// forever, and a confirmation which waits there would notify nobody.
+    /// </remarks>
+    private bool countsAsShown;
     private AssistantSessionKey assistantSessionKey;
     private ImportOwner CurrentImportOwner => ImportOwner.ForAssistant(this.assistantSessionKey);
     private Guid? assistantSessionId;
@@ -377,6 +405,11 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         await this.OnDefaultsAppliedAsync();
         this.assistantSessionKey = new(this.Component, this.AssistantSessionInstanceId);
         this.stateWithDefaults = this.CaptureAssistantSessionState();
+        if (this.isDisposed)
+            return;
+
+        this.AssistantSessionService.SetShown(this.assistantSessionKey, true);
+        this.countsAsShown = true;
         await this.AttachAssistantSessionIfAvailable();
         await this.ConsumeMediaOutcomeAsync();
     }
@@ -708,6 +741,73 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     }
 
     /// <summary>
+    /// Asks once, before requests which nobody sees, whether their tools which need confirmation may run.
+    /// </summary>
+    /// <remarks>
+    /// A request out of sight, such as one document of a batch or the research of the SWOT analysis,
+    /// cannot show a single tool call for confirmation, see ToolRunConsentService. The caller puts
+    /// the allowed collections into ChatThread.ApprovedToolCollectionIds of each thread of the run.
+    /// How to ask comes from the entry of the assistant in ToolRunConsentAssistants.
+    /// </remarks>
+    /// <param name="runnableToolIds">The tools the requests may use.</param>
+    /// <returns>What the user decided, with the collections they allowed.</returns>
+    protected Task<ToolRunConsent> AskForToolRunConsentAsync(IEnumerable<string> runnableToolIds) => this.ToolRunConsentService.AskAsync(this.DialogService, runnableToolIds, this.GetToolRunConsentOptions());
+
+    /// <summary>
+    /// How this assistant asks before it works in the background, taken from its entry in ToolRunConsentAssistants.
+    /// </summary>
+    /// <remarks>
+    /// An assistant without an entry still asks, as one which runs without its tools, but the tool settings leave it
+    /// out when they warn about switching off allowances beforehand.
+    /// </remarks>
+    private ToolRunConsentOptions GetToolRunConsentOptions()
+    {
+        if (ToolRunConsentAssistants.Find(this.Component) is { } assistant)
+            return assistant.Options;
+
+        this.Logger.LogWarning("The assistant '{Component}' asks whether its tools may run in the background, but it is missing from ToolRunConsentAssistants.", this.Component);
+        return new();
+    }
+
+    /// <summary>
+    /// The thread whose hidden answers asked about their tools, see ApproveToolsForHiddenAnswerAsync.
+    /// </summary>
+    private ChatThread? toolApprovalAskedThread;
+
+    /// <summary>
+    /// The collections asked about for that thread, whatever the user answered.
+    /// </summary>
+    private readonly HashSet<string> toolApprovalAskedCollectionIds = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Asks before a hidden answer of the assistant's own thread whether its tools may run, once per thread and collection.
+    /// </summary>
+    /// <remarks>
+    /// An assistant which hides its answers, such as the Slide Assistant, often asks again right
+    /// away to repair an answer. Asking the user each time would not tell them anything new, so a
+    /// collection once asked about counts as decided for the thread, also when the user declined.<br/><br/>
+    /// The thread is the assistant's own, so what the user allows here holds for the rest of the
+    /// assistant, like an allowance given while confirming a call in it.
+    /// </remarks>
+    private async Task ApproveToolsForHiddenAnswerAsync(ChatThread thread)
+    {
+        if (!ReferenceEquals(this.toolApprovalAskedThread, thread))
+        {
+            this.toolApprovalAskedThread = thread;
+            this.toolApprovalAskedCollectionIds.Clear();
+        }
+
+        var decided = new HashSet<string>(this.toolApprovalAskedCollectionIds, StringComparer.Ordinal);
+        decided.UnionWith(thread.ApprovedToolCollectionIds);
+
+        // The request is on its way already, so the user may only allow the tools or go on without them:
+        var asked = this.ToolRegistry.NormalizeSelection(thread.RuntimeSelectedToolIds);
+        var consent = await this.ToolRunConsentService.AskAsync(this.DialogService, thread.RuntimeSelectedToolIds, this.GetToolRunConsentOptions() with { MayCancel = false }, decided);
+        thread.ApprovedToolCollectionIds.UnionWith(consent.ApprovedCollectionIds);
+        this.toolApprovalAskedCollectionIds.UnionWith(asked);
+    }
+
+    /// <summary>
     /// Takes over a changed tool selection, no matter where the user made it.
     /// </summary>
     /// <remarks>
@@ -832,6 +932,11 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             this.ChatThread.SelectedToolIds = [..this.SelectedToolIds];
             this.ChatThread.RuntimeSelectedToolIds = useSelectedTools ? this.GetRunnableToolIds(this.ChatThread.RequiredOutboundDataRestriction.Restriction) : [];
             this.ChatThread.RuntimeToolsAreAssistantManaged = this.AssistantManagedToolIds is not null;
+
+            // Only an answer the user sees can show a tool call which waits for confirmation:
+            this.ChatThread.RuntimeAsksForToolApproval = !hideContentFromUser;
+            if (hideContentFromUser && this.ChatThread.RuntimeSelectedToolIds.Count > 0)
+                await this.ApproveToolsForHiddenAnswerAsync(this.ChatThread);
         }
 
         this.IsProcessing = true;
@@ -1117,7 +1222,16 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         // The chat starts from the conversation of this assistant, unless it only takes the text for the next message:
         if (destination is Tools.Components.CHAT && !sendToButton.SendToChatAsInput)
         {
-            var convertedChatThread = this.WithChatSystemPrompt(this.ConvertToChatThread with { SelectedProvider = this.ProviderSettings.Id });
+            //
+            // A chat of its own, so it starts without the tools the user allowed for the rest of this assistant: a
+            // set shared with the thread of the assistant would carry what the user allows in the chat back into
+            // the assistant, and the other way round:
+            //
+            var convertedChatThread = this.WithChatSystemPrompt(this.ConvertToChatThread with
+            {
+                SelectedProvider = this.ProviderSettings.Id,
+                ApprovedToolCollectionIds = new(StringComparer.Ordinal),
+            });
 
             //
             // The chat holds what this assistant held, whichever thread the assistant builds it from: some
@@ -1199,6 +1313,12 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     {
         this.SaveDraftIfChanged();
         this.MediaTranscriptionService.StateChanged -= this.OnMediaImportStateChanged;
+        if (this.countsAsShown)
+        {
+            this.AssistantSessionService.SetShown(this.assistantSessionKey, false);
+            this.countsAsShown = false;
+        }
+
         this.isDisposed = true;
         try
         {
@@ -1363,7 +1483,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// organization chose on the assistants page, see DataAssistantsPage.InputsWhenLeaving.
     /// </summary>
     /// <remarks>
-    /// When not, an assistant behaves as before v26.11.2: it stores no draft and starts anew. Runs are not
+    /// When not, an assistant behaves as before v26.12.1: it stores no draft and starts anew. Runs are not
     /// affected, since their sessions keep their state either way.
     /// </remarks>
     private bool KeepsInputsWhenLeaving => this.SettingsManager.ConfigurationData.AssistantsPage.InputsWhenLeaving is AssistantInputsWhenLeaving.KEEP_INPUTS;

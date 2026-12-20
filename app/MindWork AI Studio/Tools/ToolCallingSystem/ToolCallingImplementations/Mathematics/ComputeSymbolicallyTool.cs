@@ -126,6 +126,56 @@ public sealed class ComputeSymbolicallyTool(SettingsManager settingsManager, Mat
 
     public string GetDescription() => TA("Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, and solve equations. Every result is checked numerically where possible, right on your computer.");
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Shows the expression as the model wrote it: reading it as mathematics takes the computation service, which
+    /// no confirmation should wait for.
+    /// </remarks>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) => ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(ReadRequest(arguments)));
+
+    /// <summary>
+    /// Says what a computation is about to do, for the user who confirms it.
+    /// </summary>
+    /// <param name="request">The computation, as ReadRequest read it.</param>
+    internal static ToolCallDescription DescribeRequest(SymbolicRequest request)
+    {
+        var expression = ToolCallValue.Of(request.Expression);
+        var variable = request.Variable is { } name ? ToolCallValue.Of(name) : null;
+        List<ToolCallSentence> sentences =
+        [
+            request.Operation switch
+            {
+                SymbolicOperation.SIMPLIFY => new(TB("The AI wants to simplify '{0}'."), [expression]),
+                SymbolicOperation.EXPAND => new(TB("The AI wants to expand '{0}'."), [expression]),
+                SymbolicOperation.FACTOR => new(TB("The AI wants to factor '{0}'."), [expression]),
+                SymbolicOperation.DIFFERENTIATE when variable is not null => new(TB("The AI wants to differentiate '{0}' with respect to '{1}'."), [expression, variable]),
+                SymbolicOperation.DIFFERENTIATE => new(TB("The AI wants to differentiate '{0}' with respect to its only variable."), [expression]),
+                SymbolicOperation.INTEGRATE when variable is not null => new(TB("The AI wants to integrate '{0}' with respect to '{1}'."), [expression, variable]),
+                SymbolicOperation.INTEGRATE => new(TB("The AI wants to integrate '{0}' with respect to its only variable."), [expression]),
+                SymbolicOperation.LIMIT when variable is not null => new(TB("The AI wants the limit of '{0}' as '{1}' approaches '{2}'."), [expression, variable, ToolCallValue.Of(request.Approach ?? string.Empty)]),
+                SymbolicOperation.LIMIT => new(TB("The AI wants the limit of '{0}' as its only variable approaches '{1}'."), [expression, ToolCallValue.Of(request.Approach ?? string.Empty)]),
+                SymbolicOperation.SOLVE when variable is not null => new(TB("The AI wants to solve '{0}' for '{1}'."), [expression, variable]),
+                _ => new ToolCallSentence(TB("The AI wants to solve '{0}' for its only variable."), [expression]),
+            }
+        ];
+
+        if (request.Operation is SymbolicOperation.DIFFERENTIATE && request.Order > 1)
+            sentences.Add(new(TB("The AI wants the derivative of order {0}."), [ToolCallValue.Of(request.Order)]));
+
+        if (request.Operation is SymbolicOperation.INTEGRATE)
+            sentences.Add(request is { LowerBound: { } lowerBound, UpperBound: { } upperBound }
+                ? new(TB("The integral is to run from '{0}' to '{1}'."), [ToolCallValue.Of(lowerBound), ToolCallValue.Of(upperBound)])
+                : new(TB("The AI wants an antiderivative, without bounds.")));
+
+        if (request.Operation is SymbolicOperation.LIMIT && request.Direction is ApproachFrom.Left)
+            sentences.Add(new(TB("The variable is to approach the point from the left, from smaller values.")));
+
+        if (request.Operation is SymbolicOperation.LIMIT && request.Direction is ApproachFrom.Right)
+            sentences.Add(new(TB("The variable is to approach the point from the right, from larger values.")));
+
+        return new(sentences);
+    }
+
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);

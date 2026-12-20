@@ -33,12 +33,30 @@ public sealed class AIGeneratedContentDisclosureService(SettingsManager settings
     /// </summary>
     /// <param name="markdown">The Markdown text which AI generated.</param>
     /// <returns>The text followed by the notice, or the text itself when the notice is off or there is no text.</returns>
-    public string AddDisclosureToMarkdown(string markdown)
+    public string AddDisclosureToMarkdown(string markdown) => AppendDisclosure(markdown, this.DisclosureOf(markdown));
+
+    /// <summary>
+    /// Returns the notice for the given Markdown text on its own, for an export which places it apart from the text.
+    /// </summary>
+    /// <remarks>
+    /// An export into a Word template keeps the notice out of what the AI task which fills the template reads, so
+    /// that the AI neither places it nor leaves it out; the writer puts it after the content, see WordContent.
+    /// </remarks>
+    /// <param name="markdown">The Markdown text which AI generated.</param>
+    /// <returns>The notice as a Markdown block; empty when the notice is off or there is no text.</returns>
+    public string DisclosureOf(string markdown)
     {
         if (!settingsManager.ConfigurationData.App.AddAIGeneratedContentDisclosure || string.IsNullOrWhiteSpace(markdown))
-            return markdown;
+            return string.Empty;
 
-        var disclosure = Markdown.EscapeInlineText(TB("This content was generated using artificial intelligence (AI)."));
-        return Markdown.AppendBlock(markdown.TrimEnd('\r', '\n'), $"**{disclosure}**");
+        return $"**{Markdown.EscapeInlineText(TB("This content was generated using artificial intelligence (AI)."))}**";
     }
+
+    /// <summary>
+    /// Adds a notice which DisclosureOf returned below a Markdown text.
+    /// </summary>
+    /// <param name="markdown">The Markdown text which AI generated.</param>
+    /// <param name="disclosure">The notice; empty for none.</param>
+    /// <returns>The text followed by the notice, or the text itself without a notice.</returns>
+    public static string AppendDisclosure(string markdown, string disclosure) => disclosure.Length is 0 ? markdown : Markdown.AppendBlock(markdown.TrimEnd('\r', '\n'), disclosure);
 }

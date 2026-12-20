@@ -106,7 +106,7 @@ else
                             <MudMarkdown Value="@found.Text" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.SAFE_MARKDOWN_PIPELINE"/>
                         </div>
 
-                        <BflResearchTrace Research="@found"/>
+                        <BflResearchTrace SearchQueries="@found.SearchQueries" Pages="@found.Pages"/>
                     }
 
                     <MudButton Size="Size.Small"

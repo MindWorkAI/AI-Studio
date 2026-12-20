@@ -42,11 +42,17 @@ else
         </div>
     }
 
-    @foreach (var block in thread.Blocks)
+    @for (var index = 0; index < thread.Blocks.Count; index++)
     {
+        var block = thread.Blocks[index];
+        @if (index == this.revealedMessageIndex)
+        {
+            @* SendMessageAsync scrolls the message after this anchor into view: *@
+            <div @ref="@this.revealedMessageAnchor"></div>
+        }
         @if (block is { HideFromUser: false, Content: not null })
         {
-            <ContentBlockComponent Role="@block.Role" Type="@block.ContentType" Time="@block.Time" Content="@block.Content" ExportTitle="@T("Export message")" ExportFileName="@this.ExportFileName"/>
+            <ContentBlockComponent Role="@block.Role" Type="@block.ContentType" Time="@block.Time" Content="@block.Content" ExportTitle="@T("Export message")" ExportFileName="@this.ExportFileName" ExportSourceFunc="@(() => this.ExportSourceOf(thread))"/>
         }
     }
 

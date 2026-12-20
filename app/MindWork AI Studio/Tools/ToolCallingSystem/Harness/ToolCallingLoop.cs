@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 
+using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Tools.RAG;
 
@@ -53,6 +54,12 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             var roundStreamedText = false;
 
             //
+            // Every round is a message of its own, which the model may open with thinking. Only the
+            // answer goes on, so that neither the text nor the separator below shows any thinking:
+            //
+            var thinking = new InlineThinkingSeparator();
+
+            //
             // Only the first round passes on what its request cost. Its prompt is the conversation up
             // to the question, which is exactly what the next question will be sent after. Every later
             // round carries the tool calls and their results on top, and none of that is sent again
@@ -82,7 +89,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 if (streamEvent.Delta is null)
                     continue;
 
-                var delta = streamEvent.Delta;
+                var delta = thinking.Separate(streamEvent.Delta);
                 if (!passesOnUsage && delta.Usage.IsKnown)
                 {
                     // A delta which carried nothing but the usage has nothing left to hand over:
@@ -92,22 +99,21 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     delta = delta with { Usage = TokenUsage.UNKNOWN };
                 }
 
-                if (!string.IsNullOrWhiteSpace(delta.Content))
-                {
-                    //
-                    // The separator goes out once the new round actually has something to say:
-                    // otherwise it would trail a round which only called a tool.
-                    //
-                    if (!roundStreamedText && hasStreamedTextBefore)
-                        yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
-
-                    roundStreamedText = true;
-                    hasStreamedTextBefore = true;
-                }
+                if (NeedsSeparatorBefore(delta, ref roundStreamedText, ref hasStreamedTextBefore))
+                    yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
 
                 yield return delta;
             }
-            
+
+            // What the separator held back, because it might have become a marker, is answer after all:
+            if (thinking.Complete() is { } heldBack)
+            {
+                if (NeedsSeparatorBefore(heldBack, ref roundStreamedText, ref hasStreamedTextBefore))
+                    yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
+
+                yield return heldBack;
+            }
+
             //
             // No outcome means the round failed: its request errored out, or a stop, a timeout, or
             // a broken connection cut off its stream. The user has been told about an error
@@ -128,8 +134,13 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 yield break;
             }
             
-            var roundAnswered = roundStreamedText || !string.IsNullOrWhiteSpace(round.TextOutput);
-            toolSources.MergeSources(round.Sources);
+            // A round which only thought gave no answer, even though its text is not empty:
+            var roundAnswered = roundStreamedText || round.TextOutput.HasTextBeyondThinkTags;
+            if (round.Sources.Count > 0)
+            {
+                toolSources.MergeSources(round.Sources);
+                context.CurrentAssistantContent?.KeepWhatTheToolsContributed(WithWhatTheToolsContributed(string.Empty));
+            }
 
             //
             // A call without an ID cannot be answered: the provider correlates the result by that
@@ -229,17 +240,51 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     }
 
                     toolCallCount++;
+
+                    //
+                    // Some calls run only once the user confirmed them, see ToolApprovalRules. A
+                    // declined call counts towards the limit as well, so a model which asks again
+                    // and again cannot keep the user clicking forever. A tool which is not runnable
+                    // here needs no confirmation, since the executor refuses it anyway:
+                    //
+                    var (definition, implementation) = FindRunnableTool(context, call.ToolName);
+                    var approval = implementation is null
+                        ? ToolCallApproval.NOT_NEEDED
+                        : await context.ApproveToolCallAsync(definition, implementation, call.ArgumentsJson, token);
+
+                    if (implementation is not null && approval.DeclinedMessage is { } declinedMessage)
+                    {
+                        var declined = context.ToolExecutor.CreateDeclinedResult(call.CallId, definition, implementation, call.ArgumentsJson, toolCallCount, declinedMessage, approval.Decision);
+                        toolResultCharacterCount += declined.Content.Length;
+                        await context.AddToolInvocationAsync(declined.Trace);
+                        adapter.RecordToolResult(call.CallId, declined.Content, isError: true);
+                        await context.PublishPendingToolConversationAsync(adapter);
+                        continue;
+                    }
+
+                    //
+                    // The user may have changed the call before allowing it, e.g., chosen another folder
+                    // to search. It runs as changed, and the model reads so before the result, since it
+                    // would take the result for the answer to the arguments it sent:
+                    //
+                    var changedArgumentsJson = approval.ChangedArgumentsJson;
                     var outcome = await context.ToolExecutor.ExecuteAsync(
                         call.CallId,
                         call.ToolName,
-                        call.ArgumentsJson,
+                        changedArgumentsJson ?? call.ArgumentsJson,
                         context.RunnableTools,
                         context.Provider,
                         context.ChatThread,
                         toolCallCount,
+                        context.ProviderSettings,
                         token);
 
-                    toolResultCharacterCount += outcome.Content.Length;
+                    // The answer keeps saying that the user allowed what the tool sent:
+                    outcome.Trace.Approval = approval.Decision;
+
+                    var resultForModel = changedArgumentsJson is null ? outcome.Content : ToolApprovalRules.WithArgumentsChangedByUser(changedArgumentsJson, outcome.Content);
+                    toolResultCharacterCount += outcome.ResultBudgetCharacters + resultForModel.Length - outcome.Content.Length;
+                    context.KeepAttachmentsFromTools(outcome.Attachments);
                     context.ChatThread.RequireProviderConfidence(outcome.RequiredProviderConfidence);
                     context.ChatThread.RequireDataSecurity(outcome.RequiredDataSecurity);
                     context.ChatThread.RequireOutboundDataRestriction(outcome.RequiredOutboundDataRestriction);
@@ -247,11 +292,12 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     context.CurrentAssistantContent?.KeepWebAddressesFromTools(outcome.ReturnedWebAddresses);
                     toolSources.MergeSources(outcome.Sources);
                     toolPassages.MergePassages(outcome.Passages);
+                    context.CurrentAssistantContent?.KeepWhatTheToolsContributed(WithWhatTheToolsContributed(string.Empty));
                     await context.AddToolInvocationAsync(outcome.Trace);
 
                     // A blocked call counts as a failure towards the model as much as an errored
                     // one does: in both cases it did not get the data it asked for.
-                    adapter.RecordToolResult(call.CallId, outcome.Content, outcome.Trace.Status is not ToolInvocationTraceStatus.SUCCESS);
+                    adapter.RecordToolResult(call.CallId, resultForModel, outcome.Trace.Status is not ToolInvocationTraceStatus.SUCCESS);
                     await context.PublishPendingToolConversationAsync(adapter);
                 }
             }
@@ -264,7 +310,8 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         //
         // What the tools contributed goes out with the last chunk of the conversation: the sources,
         // and the passages the model received from them. One way out for every way the conversation
-        // ends, so none of them hands over the sources and forgets the passages.
+        // ends, so none of them hands over the sources and forgets the passages. The answer keeps it
+        // as well, for a conversation whose last chunk never arrives, see ContentText.KeepWhatTheToolsContributed.
         //
         ContentStreamChunk WithWhatTheToolsContributed(string content) => new(content, [..toolSources]) { Passages = [..toolPassages] };
 
@@ -275,7 +322,30 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         ContentStreamChunk WithoutAnswer(string notice) => WithWhatTheToolsContributed(notice) with { EndsWithoutAnswer = true };
     }
 
-    private static string GetDisplayName(ToolCallingLoopContext context, string toolName) => context.RunnableTools
-            .FirstOrDefault(tool => tool.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal))
-            .Implementation?.GetDisplayName() ?? toolName;
+    /// <summary>
+    /// Tells whether the separator has to go out in front of a delta, and notes whether the delta brings text.
+    /// </summary>
+    /// <remarks>
+    /// The separator goes out once the new round actually has something to say: otherwise it would trail a round
+    /// which only called a tool, or which only thought.
+    /// </remarks>
+    /// <param name="delta">The delta, without thinking.</param>
+    /// <param name="roundStreamedText">Whether the current round brought text already.</param>
+    /// <param name="hasStreamedTextBefore">Whether any round brought text already.</param>
+    /// <returns>True, when the delta starts the text of its round after an earlier round which brought text.</returns>
+    private static bool NeedsSeparatorBefore(ContentStreamChunk delta, ref bool roundStreamedText, ref bool hasStreamedTextBefore)
+    {
+        if (string.IsNullOrWhiteSpace(delta.Content))
+            return false;
+
+        var needsSeparator = !roundStreamedText && hasStreamedTextBefore;
+        roundStreamedText = true;
+        hasStreamedTextBefore = true;
+        return needsSeparator;
+    }
+
+    private static string GetDisplayName(ToolCallingLoopContext context, string toolName) => FindRunnableTool(context, toolName).Implementation?.GetDisplayName() ?? toolName;
+
+    private static (ToolDefinition Definition, IToolImplementation Implementation) FindRunnableTool(ToolCallingLoopContext context, string toolName) => context.RunnableTools
+            .FirstOrDefault(tool => tool.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal));
 }

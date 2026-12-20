@@ -190,6 +190,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MAILBOXES_COLLECTION_ID));
             Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID }));
             Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW), "Each mailbox asks for its own level, and none may ask for less.");
+            Assert.That(new MailboxToolCollection().GetPerSourceConfidence().Name, Is.EqualTo("Per mailbox"), "The tool settings name the mailboxes rather than a level which says nothing about who reads them.");
         }
     }
 
@@ -211,7 +212,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
     {
         var computationService = new MathComputationService(NullLogger<MathComputationService>.Instance);
         IToolImplementation[] tools = [new CalculateTool(this.SettingsManager, computationService), new ComputeSymbolicallyTool(this.SettingsManager, computationService)];
-        var registry = new ToolRegistry(tools, [new CodeToolDefinitionSource(tools)], [new MathematicsToolCollection()], this.SettingsManager, this.CreateToolSettingsService(), NullLogger<ToolRegistry>.Instance);
+        var registry = this.CreateRegistry([new CodeToolSource(tools, [new MathematicsToolCollection()])]);
 
         var withoutPreview = await registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT);
         this.SettingsManager.ConfigurationData.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_MATHEMATICS_2026);
@@ -223,6 +224,32 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
             Assert.That(withPreview.Select(item => item.Id), Is.EqualTo(new[] { ToolSelectionRules.MATHEMATICS_COLLECTION_ID }), "Both tools appear as one collection.");
             Assert.That(registry.GetCollectionId(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID), Is.EqualTo(ToolSelectionRules.MATHEMATICS_COLLECTION_ID));
             Assert.That(registry.ExpandSelection([ToolSelectionRules.MATHEMATICS_COLLECTION_ID]), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID }));
+        }
+    }
+
+    [Test]
+    public async Task TheLevelsOfTheSourcesShowUntilSomebodyRaisesTheMinimum()
+    {
+        var registry = this.CreateRegistry(
+            [new TestCollection(COLLECTION_ID, ConfidenceLevel.VERY_LOW, SEARCH_TOOL_ID, READ_TOOL_ID) { PerSourceConfidence = new("Per source", "Each source sets its own level.") }],
+            new TestTool(Definition(SEARCH_TOOL_ID)),
+            new TestTool(Definition(READ_TOOL_ID)));
+
+        var byDefault = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
+        registry.SetMinimumProviderConfidence(COLLECTION_ID, ConfidenceLevel.MEDIUM);
+        var raised = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
+        registry.SetMinimumProviderConfidence(COLLECTION_ID, ConfidenceLevel.VERY_LOW);
+        var restored = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(byDefault.PerSourceConfidence?.Name, Is.EqualTo("Per source"));
+            Assert.That(byDefault.DefaultMinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW));
+            Assert.That(byDefault.IsConfidenceSetPerSource, Is.True, "Below the levels of the sources, the minimum of the collection says nothing about who reads the content.");
+            Assert.That(raised.IsConfidenceSetPerSource, Is.False, "A raised minimum applies to every source, so the settings show it as a level.");
+            Assert.That(raised.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM));
+            Assert.That(restored.IsConfidenceSetPerSource, Is.True, "Choosing the default again removes the override.");
+            Assert.That(this.StoredLevels, Is.Empty);
         }
     }
 

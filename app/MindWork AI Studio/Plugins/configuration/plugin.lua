@@ -530,6 +530,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportChatTemplate"] = false
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportERIDataSource"] = false
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportDocumentAnalysisPolicy"] = false
+-- CONFIG["SETTINGS"]["DataApp.AllowUserToImportDocumentTemplate"] = false
 
 -- Configure the user permission to import plugin archives from disk.
 -- When set to false, the import button on the plugins page stays visible but is disabled.
@@ -691,6 +692,15 @@ CONFIG["SETTINGS"] = {}
 -- Allowed values are: true, false
 -- CONFIG["SETTINGS"]["DataChat.ReadChangedAttachmentsAgain"] = true
 --
+-- Configure what the chat page shows when users return to it, e.g., from an assistant or the settings.
+-- START_NEW_CHAT shows a new, empty chat. REOPEN_LAST_CHAT, the default, shows the chat which was open
+-- when they left the page; a chat which is not saved is kept until AI Studio closes.
+-- REOPEN_LAST_CHAT_AFTER_RESTART does the same and, after a restart, shows the saved chat which was open
+-- last. Whatever an assistant sends to the chat, and a direct chat launcher tile, always show their own
+-- chat instead.
+-- Allowed values are: START_NEW_CHAT, REOPEN_LAST_CHAT, REOPEN_LAST_CHAT_AFTER_RESTART
+-- CONFIG["SETTINGS"]["DataChat.ReturnBehavior"] = "START_NEW_CHAT"
+--
 -- Allow users to change any configured chat default locally.
 -- Allowed values are: true, false
 -- CONFIG["SETTINGS"]["DataChat.PreselectOptions.AllowUserOverride"] = true
@@ -704,6 +714,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataChat.PreselectedDataSourceIds.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChat.SendToChatDataSourceBehavior.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChat.ReadChangedAttachmentsAgain.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataChat.ReturnBehavior.AllowUserOverride"] = true
 
 -- Configure defaults for the Slide Assistant.
 -- Preselection must be enabled for the template, the picture library, and the other defaults
@@ -716,17 +727,18 @@ CONFIG["SETTINGS"] = {}
 -- can create a PowerPoint file from the result. Without a template, the assistant plans an
 -- outline only.
 --
--- The simplest way is to ship the template with this plugin: put the file next to this
--- plugin.lua, or into a folder below it, and give its path relative to this plugin.lua. The
--- path must stay inside the plugin directory, i.e., no '..' segments and no links pointing
--- out of it. When the file is missing or the path is rejected, AI Studio logs a warning, and
--- this plugin does not manage the template: users keep the one they chose, or have none.
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "Corporate.potx"
+-- Users choose the template from the PowerPoint templates among their document templates, see
+-- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
+-- give its Id here. This is always a default which users can change, in the settings as well as
+-- in the assistant, so this setting cannot be locked and needs no AllowUserOverride. An Id which
+-- names no PowerPoint template counts as no template. Requires AI Studio v26.12.1 or newer.
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedDocumentTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
--- An absolute path works as well. It must be readable on every machine, e.g., on a network
--- share or in a folder your software distribution fills; for Flatpak installations, it must
--- be readable inside the sandbox.
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "C:\\Templates\\Corporate.potx"
+-- AI Studio v26.10.1 and v26.11.1 took the path of the file instead, and ignore the Id above.
+-- Until May 2027, AI Studio still reads this path when the Id above is not set: it then uses the
+-- document template of this plugin with the same file, or adds one named after the file. Set both
+-- while your devices run different versions, then the Id only:
+-- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "Corporate.potx"
 --
 -- Configure the footer text for every slide whose layout has a footer, e.g., the name of
 -- the organization. Leave it empty for no footer.
@@ -806,9 +818,8 @@ CONFIG["SETTINGS"] = {}
 --     [4] = "EDIT",
 -- }
 --
--- Allow users to choose another template or change the defaults locally.
+-- Allow users to change the defaults locally.
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectOptions.AllowUserOverride"] = true
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFooterText.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedMaxBulletPointsPerSlide.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedKeepEmptyPicturePlaceholders.AllowUserOverride"] = true
@@ -917,10 +928,21 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataBatchProcessing.OutputMode"] = "INDIVIDUAL_FILES"
 --
 -- Configure the file format of the individual result files. Used only when the output
--- mode is INDIVIDUAL_FILES. Everything except MARKDOWN is converted by Pandoc, which
--- AI Studio installs on demand.
+-- mode is INDIVIDUAL_FILES. Pandoc, which AI Studio installs on demand, writes every format
+-- except MARKDOWN, and MICROSOFT_WORD only when no Word template is configured, see below.
 -- Allowed values are: MICROSOFT_WORD, OPEN_DOCUMENT_TEXT, LATEX, MARKDOWN, HTML
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFileFormat"] = "MARKDOWN"
+--
+-- Configure the Word template (.docx, .dotx) the result files are written into, when their
+-- format is MICROSOFT_WORD. The result files then keep the styles, the page layout, the headers
+-- and footers, and the logos of the template, and AI Studio writes them without Pandoc. Leave it
+-- empty for no template. Requires AI Studio v26.12.1 or newer; older versions ignore it.
+--
+-- Users choose the template from the Word templates among their document templates, see
+-- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
+-- give its Id here. This is always a default which users can change, so this setting cannot be
+-- locked and needs no AllowUserOverride. An Id which names no Word template counts as no template.
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultDocumentTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvFileName"] = "batch-results.csv"
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultColumnHeader"] = "Result"
@@ -934,7 +956,7 @@ CONFIG["SETTINGS"] = {}
 -- This spares your AI servers. Both values must be between 6 and 300 seconds; the defaults are
 -- 6 and 10 seconds. You may set one bound or both. A bound you set wins, and AI Studio adjusts
 -- the other one to it. Should the upper bound be below the lower bound, the lower bound wins.
--- The upper bound requires AI Studio v26.11.2 or newer; older versions ignore it.
+-- The upper bound requires AI Studio v26.12.1 or newer; older versions ignore it.
 -- CONFIG["SETTINGS"]["DataBatchProcessing.MinimumDelaySeconds"] = 12
 -- CONFIG["SETTINGS"]["DataBatchProcessing.MaximumDelaySeconds"] = 30
 --
@@ -1006,7 +1028,7 @@ CONFIG["SETTINGS"] = {}
 -- assistant that is supposed to stay hidden, otherwise those become visible too.
 -- CONFIG["SETTINGS"]["DataApp.HiddenAssistants"] = { "ERI_ASSISTANT", "I18N_ASSISTANT" }
 
--- Configure which categories of assistants are disabled. Requires AI Studio v26.11.2 or newer.
+-- Configure which categories of assistants are disabled. Requires AI Studio v26.12.1 or newer.
 -- Unlike DataApp.HiddenAssistants above, this also covers assistant plugins, e.g., plugins users
 -- imported from the internet. An assistant of a disabled category disappears everywhere: from the
 -- assistants page, from the "Send to" menu, from links, from direct chat launchers, and from the
@@ -1037,7 +1059,7 @@ CONFIG["SETTINGS"] = {}
 -- Users may collapse categories on the assistants page, and hide categories they do not need.
 -- Both are their own choices, which your organization cannot preset. You can preset, though,
 -- what happens to the assistants of such categories outside of the assistants page, e.g., in
--- the "Send to ..." menu. Requires AI Studio v26.11.2 or newer. Allowed values are:
+-- the "Send to ..." menu. Requires AI Studio v26.12.1 or newer. Allowed values are:
 --   KEEP_OFFERING: AI Studio keeps offering the assistants.
 --   TREAT_AS_ABSENT: AI Studio treats the assistants as if they did not exist.
 --
@@ -1054,7 +1076,7 @@ CONFIG["SETTINGS"] = {}
 -- When users switch to the chat or to another assistant and come back, assistants still show
 -- their inputs, their options, and their last result. Assistants keep them in memory only,
 -- until users reset the assistant or quit AI Studio. You can preset whether assistants do so.
--- Requires AI Studio v26.11.2 or newer. Allowed values are:
+-- Requires AI Studio v26.12.1 or newer. Allowed values are:
 --   KEEP_INPUTS: assistants keep the inputs. This is the default.
 --   DISCARD_INPUTS: assistants start anew whenever users open them again.
 -- CONFIG["SETTINGS"]["DataAssistantsPage.InputsWhenLeaving"] = "DISCARD_INPUTS"
@@ -1923,6 +1945,36 @@ CONFIG["SETTINGS"] = {}
 -- but the global tool settings remain available to administrators.
 -- CONFIG["SETTINGS"]["DataTools.EnableTools"] = false
 
+-- Configure which tool calls the user confirms before they run.
+-- Allowed values are: ASK_FOR_TOOLS_REQUIRING_APPROVAL, ASK_FOR_EVERY_TOOL, NEVER_ASK
+-- ASK_FOR_TOOLS_REQUIRING_APPROVAL, the default, asks for the tools which require confirmation,
+-- see DataTools.ToolApprovalByToolId below. By default, these are the tools which send data the AI
+-- wrote to third parties, such as the web search, or which open web addresses the AI chose itself,
+-- while tools which stay within your organization, such as the Confluence search or the data
+-- sources, run without asking. ASK_FOR_EVERY_TOOL asks for every call of every tool. NEVER_ASK asks
+-- for none. In every mode, a chat which holds internal content keeps tools from running whose data
+-- would go too far.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalMode"] = "ASK_FOR_EVERY_TOOL"
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured mode becomes the organization default,
+-- but users can still choose another mode in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalMode.AllowUserOverride"] = true
+
+-- Confirming a call may also allow the tool for the rest of the chat, and assistants which work in
+-- the background, such as the batch processing or the SWOT analysis, ask once before they start
+-- whether their tools may run. Set this to false when every single call has to be confirmed. Such
+-- assistants then run without these tools, or do not start when they need them, since nobody could
+-- confirm a call there. The default is true.
+-- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat"] = false
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured value becomes the organization default,
+-- but users can still switch it on or off in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat.AllowUserOverride"] = true
+
 -- Tools and tool collections:
 -- Some tools only make sense together, e.g., searching, reading, and counting mails. They form a
 -- tool collection: users select it as one, it needs one minimum provider confidence, and you
@@ -1948,11 +2000,14 @@ CONFIG["SETTINGS"] = {}
 
 -- Configure the minimum provider confidence level required for individual tools or tool
 -- collections.
--- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search, find_files
 -- Collection IDs include: mailboxes, mathematics
--- Allowed values are: NONE, UNTRUSTED, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
--- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE
+-- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE, find_files = MEDIUM
+-- find_files shows the model the names of the user's files, which can tell a lot, e.g., about
+-- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
+-- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
 -- mathematics computes locally and sees nothing but what the model writes into its arguments,
 -- so it needs no minimum of its own.
 -- search_confluence always searches with a HIGH-confidence provider only, whatever value is
@@ -1966,8 +2021,35 @@ CONFIG["SETTINGS"] = {}
 --     ["search_confluence"] = "HIGH",
 --     ["semantic_search"] = "NONE",
 --     ["mailboxes"] = "VERY_LOW",
---     ["mathematics"] = "NONE"
+--     ["mathematics"] = "NONE",
+--     ["find_files"] = "MEDIUM"
 -- }
+
+-- Configure which tools or tool collections require confirmation. This counts while
+-- DataTools.ToolApprovalMode is ASK_FOR_TOOLS_REQUIRING_APPROVAL, the default. Whether a tool is
+-- worth protecting depends on where its data goes: when your mails live with a provider in the
+-- cloud, a search of the mailboxes sends queries there, while it stays on your own servers when
+-- you run them yourself.
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search, find_files
+-- Collection IDs include: mailboxes, mathematics
+-- Allowed values are: REQUIRED, NOT_REQUIRED
+-- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, every other tool = NOT_REQUIRED
+-- read_web_page never asks for a web address which stands in the chat, such as one the user wrote
+-- or one a search returned, since such an address carries nothing the AI chose.
+-- Tools which delete or change something may ask for every call, whatever is set here, and
+-- find_files asks before every search of the computer of the user, whatever is set here.
+-- You decide only the tools you name: users decide the others themselves, in the settings of
+-- each tool. Without AllowUserOverride, users cannot change the tools you name.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId"] = {
+--     ["mailboxes"] = "REQUIRED",
+--     ["web_search"] = "NOT_REQUIRED"
+-- }
+--
+-- Allow users to change these settings locally.
+-- Allowed values are: true, false
+-- When set to true, the tools you name get your value as a default, but users can still change
+-- it in the settings of each tool.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId.AllowUserOverride"] = true
 
 -- Configure the settings of individual tools. Keys are "<tool ID>.<field name>", values are
 -- always strings. This works for every tool, including tools added by plugins, because nothing
@@ -2031,8 +2113,11 @@ CONFIG["SETTINGS"] = {}
 --   minContentCharactersPerResult    Per-result content allocation.
 --
 -- Field names of the Read Web Page tool:
---   timeoutSeconds        Page-loading timeout in seconds.
---   maxContentCharacters  Content-character limit.
+--   timeoutSeconds        Page-loading timeout in seconds. For a document, it covers the wait for
+--                         the server's answer and then the longest pause while downloading, so a
+--                         large document from a slow server may take longer. Reading the text of a
+--                         document has the same timeout once more.
+--   maxContentCharacters  Content-character limit, at most 100000. Default: 80000.
 --   freeAddressChoice     Whether the AI may read web addresses it chose itself. Allowed values are:
 --                           OFF -> the AI reads only addresses which appear in the chat, such as in
 --                                  a message, an attached document, or a data source, or which a
@@ -2068,6 +2153,62 @@ CONFIG["SETTINGS"] = {}
 --                           UNRESTRICTED             -> no restriction beyond the ones of each tool.
 --                         Lock it to ONLY_CONFIGURED_SERVICES when the AI must not even choose which
 --                         of the given links to follow.
+--   documentAccess        From where the AI reads documents such as PDF, Word, PowerPoint, Excel,
+--                         or OpenDocument files. AI Studio recognizes the format by the content,
+--                         filters the text for prompt injections, and cuts it at
+--                         maxContentCharacters, unless it attaches the whole document to the chat,
+--                         see attachDocuments. Documents from a private or VPN address or from the
+--                         Confluence wiki require a provider with HIGH confidence and raise the
+--                         chat to HIGH. The values besides OFF carry the names of
+--                         internalPageOutboundDataRestriction, whose configured services are the
+--                         same: the Confluence wiki and the allowed private hosts. Allowed values are:
+--                           OFF                      -> no documents, only web pages and text formats.
+--                           ONLY_CONFIGURED_SERVICES -> only documents of the services configured in
+--                                                       AI Studio. This is the default.
+--                           ONLY_LINKS_FROM_CHAT     -> documents of the configured services, and
+--                                                       documents whose address stands in the chat,
+--                                                       written by the user or returned by a tool,
+--                                                       exactly as it stands there. These are the
+--                                                       same addresses ONLY_LINKS_FROM_CHAT of
+--                                                       internalPageOutboundDataRestriction lets a
+--                                                       chat read as pages. While freeAddressChoice
+--                                                       is OFF, the tool reads such addresses only,
+--                                                       so this level then reads the same documents
+--                                                       as UNRESTRICTED.
+--                           UNRESTRICTED             -> documents from every address the tool may read.
+--                         The results which web_search and search_confluence read follow this
+--                         setting and maxDocumentMegabytes as well, while read_web_page is switched
+--                         on. A result of web_search lies on a public address, so web_search reads
+--                         its document with UNRESTRICTED, and with ONLY_LINKS_FROM_CHAT when its
+--                         address stood in the chat already.
+--                         Requires AI Studio v26.12.1 or newer; older versions ignore it.
+--   maxDocumentMegabytes  The largest document the AI may download, in megabytes, as an integer
+--                         string, at most 200. Default: 50. The document lands in a temporary file
+--                         while its text is read and is deleted right after, unless AI Studio
+--                         attaches it to the chat, see attachDocuments. Requires AI Studio v26.12.1
+--                         or newer; older versions ignore it.
+--   attachDocuments       Whether AI Studio attaches a document which read_web_page reads to the
+--                         chat, in a chat only, not in an assistant. When the whole text fits the
+--                         room left in the context window of the model, up to the share from which
+--                         AI Studio asks before sending, the AI gets the whole text instead of the
+--                         first maxContentCharacters characters, and AI Studio attaches the file to
+--                         the latest message of the user once the answer ends. Later requests send
+--                         its text along, and the AI does not load the same address again. The chat
+--                         folder keeps a copy of the file. A document which does not fit, or whose
+--                         model has no known context window, is cut as before. For a model which
+--                         AI Studio does not know, state the window through CONTEXT_WINDOW in the
+--                         CapabilityOverrides of its provider, see above; the log names why a
+--                         document was not attached. Allowed values are:
+--                           OFF                   -> the AI reads documents for the current answer
+--                                                    only, cut at maxContentCharacters.
+--                           ONLY_PUBLIC_DOCUMENTS -> only documents from public addresses; internal
+--                                                    ones, as documentAccess defines them, stay out
+--                                                    of the chat folders.
+--                           ALL_DOCUMENTS         -> all documents, internal ones included. This is
+--                                                    the default.
+--                         An unknown value counts as OFF. Documents which web_search and
+--                         search_confluence read are never attached. Requires AI Studio v26.12.1 or
+--                         newer; older versions ignore it.
 --
 -- Field names of the Search Confluence tool, which supports Confluence Data Center. Confluence
 -- Cloud is not supported yet.
@@ -2077,10 +2218,79 @@ CONFIG["SETTINGS"] = {}
 --                    read_web_page and uses the current user's operating-system sign-in when the
 --                    wiki has a private or VPN address. Redirects outside this URL are refused. A
 --                    provider must have HIGH confidence to receive search results.
---   timeoutSeconds   Search request timeout in seconds, at most 120. Default: 30.
+--   timeoutSeconds   Search request timeout in seconds, at most 120. Default: 30. Each result
+--                    read right away gets the same timeout.
+--   readTopHits      How many of the best results the search reads right away, wiki pages and
+--                    attachments alike, as an integer string from 0 to 10. Default: 5, as many as
+--                    web_search reads. 0 switches this off, and so does switching read_web_page
+--                    off, since these are the pages it would read. Only results within the wiki
+--                    are read, and documents follow read_web_page.documentAccess and
+--                    read_web_page.maxDocumentMegabytes. Requires AI Studio v26.12.1 or newer;
+--                    older versions ignore it.
+--   maxTotalContentCharacters
+--                    Total character budget shared by the results read right away, at most 200000.
+--                    Default: 100000, the same name and values as for web_search. A result which
+--                    fails or is short leaves the rest to the others. Requires AI Studio v26.12.1
+--                    or newer; older versions ignore it.
+--   allPagesRetrievalTimeoutSeconds
+--                    Overall timeout in seconds for reading the results right away, at most 120.
+--                    Default: 60, the same name and values as for web_search. A result which is
+--                    not read by then counts as failed. Requires AI Studio v26.12.1 or newer;
+--                    older versions ignore it.
 -- Selecting search_confluence also selects read_web_page, which opens the pages found. If your
 -- wiki has a private or VPN address, add its host to read_web_page.allowedPrivateHosts as well.
 -- Where a chat may send data after a search is set by read_web_page.internalPageOutboundDataRestriction.
+--
+-- Field names of the Find Files tool, find_files, which searches the computer of the user for files
+-- by their names, never by what they hold. It asks the user before every search, whatever
+-- DataTools.ToolApprovalMode says; only an allowance for the rest of a chat spares further
+-- questions, where you permit such allowances. Requires AI Studio v26.12.2 or newer; older versions
+-- ignore these fields.
+--   searchScope   Which folders the AI may search. Allowed values are:
+--                   FIXED_FOLDERS_AND_CHAT_FOLDERS -> the folders of fixedFolders, together with
+--                                                     the folders the user chooses in a chat. This
+--                                                     is the default.
+--                   CHAT_FOLDERS_ONLY              -> only the folders the user chooses in a chat.
+--                                                     Without any, the tool is not offered.
+--                 A misspelled value keeps the tool from running.
+--   fixedFolders  The folders the AI may search in every chat while searchScope is
+--                 FIXED_FOLDERS_AND_CHAT_FOLDERS, separated by semicolons. Write each one as a
+--                 full path, e.g., C:\_Data, or start it with a placeholder, which AI Studio
+--                 resolves on each computer for the user who runs it: ~ is the home folder of
+--                 the user, and ~/Documents a folder inside it; %NAME% is the value of the
+--                 environment variable NAME, e.g., %USERPROFILE%\Documents, written so on macOS
+--                 and Linux as well. The default is ~. Replace it when the profile folders of
+--                 your organization hold nothing to search, e.g., because a server synchronizes
+--                 them or they lie on a network drive. A full path of another system, such as
+--                 C:\_Data on a Mac, or a variable which is not set names no folder there, so one
+--                 list serves all your computers; the settings of the tool warn about it. A fixed
+--                 folder is left out when the exclusions name it, as a folder of a chat is. An
+--                 empty string searches no fixed folder. An entry which is neither a full path
+--                 nor starts with a placeholder, such as Documents, keeps the tool from running.
+--   exclusions    Files and folders the AI never finds, in the syntax of the exclusion lists of
+--                 the local data sources: file name patterns such as *finances*, and folder
+--                 names ending with a slash such as *finances*/, which leave out the folder with
+--                 everything inside it, separated by semicolons or line breaks and ignoring case.
+--                 A folder the user chooses in a chat is left out as well when the list names it,
+--                 or a folder between the home folder and it. The default is the list the local
+--                 data sources start with. An empty string excludes nothing beyond what is always
+--                 left out: hidden files and folders, and what operating systems leave in folders.
+--                 A list which is no valid exclusion list keeps the tool from running.
+--   outboundDataRestriction
+--                 Where a chat may send data once the AI found files: their names can tell a lot,
+--                 e.g., about customers or projects, and a web search or an address the AI writes
+--                 could carry them to third parties. A search which finds nothing restricts
+--                 nothing, and a chat keeps the level it had when the AI found files. Allowed
+--                 values are:
+--                   ONLY_CONFIGURED_SERVICES -> the chat uses only the services configured in
+--                                               AI Studio, and no web search runs.
+--                   ONLY_LINKS_FROM_CHAT     -> the chat also reads pages whose addresses stand
+--                                               in the chat, written by the user or returned by
+--                                               a tool, exactly as they stand there. No web
+--                                               search runs. This is the default, as for
+--                                               read_web_page.internalPageOutboundDataRestriction.
+--                   UNRESTRICTED             -> no restriction beyond the ones of each tool.
+--                 A misspelled value keeps the tool from running.
 --
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
@@ -2090,7 +2300,12 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.freeAddressChoice"] = "OFF",
 --     ["read_web_page.allowedPrivateHosts"] = "example.org, *.example.org",
 --     ["read_web_page.internalPageOutboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
---     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/"
+--     ["read_web_page.documentAccess"] = "ONLY_CONFIGURED_SERVICES",
+--     ["read_web_page.attachDocuments"] = "ONLY_PUBLIC_DOCUMENTS",
+--     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/",
+--     ["find_files.searchScope"] = "CHAT_FOLDERS_ONLY",
+--     ["find_files.exclusions"] = "*finances*/; *salary*; *.kdbx",
+--     ["find_files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT"
 -- }
 --
 -- CONFIG["SETTINGS"]["DataTools.DefaultToolSettings"] = {
@@ -2098,7 +2313,9 @@ CONFIG["SETTINGS"] = {}
 --     ["web_search.defaultSafeSearch"] = "MODERATE",
 --     ["web_search.tavily.searchDepth"] = "basic",
 --     ["read_web_page.timeoutSeconds"] = "30",
---     ["search_confluence.timeoutSeconds"] = "30"
+--     ["read_web_page.maxDocumentMegabytes"] = "50",
+--     ["search_confluence.timeoutSeconds"] = "30",
+--     ["find_files.fixedFolders"] = "C:\\_Data; %USERPROFILE%\\Documents"
 -- }
 
 -- Configure the tool selection of each assistant.
@@ -2321,11 +2538,11 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataDataSourceIndexing.MinimumPauseBetweenStepsSeconds.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataDataSourceIndexing.MaximumPauseBetweenStepsSeconds.AllowUserOverride"] = true
 
--- Before v26.11.2, seven of the following settings had "Agent" in their names, such as
+-- Before v26.12.1, seven of the following settings had "Agent" in their names, such as
 -- "DataAgentDataSourceSelection.PreselectedAgentProvider" for "DataDataSourceSelection.PreselectedProvider".
 -- AI Studio reads these former names until May 2027 and names the new one in its log. Devices with
--- v26.11.1 read only the former names: set both until every device runs v26.11.2 or newer. When a
--- plugin sets both, v26.11.2 and newer take the new name.
+-- v26.11.1 read only the former names: set both until every device runs v26.12.1 or newer. When a
+-- plugin sets both, v26.12.1 and newer take the new name.
 
 -- Configure the text content cleaner, an AI task.
 -- It removes navigation, advertisements, and other clutter from web pages which an assistant reads.
@@ -2451,6 +2668,66 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataChatCompression.ContextWindowThresholdPercent.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChatCompression.MaxSummaryTokens.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChatCompression.ContextWindowFullBehavior.AllowUserOverride"] = true
+
+-- Configure the AI task which analyzes Word templates before an export fills them. It runs once
+-- per template file and finds out what the fields and parts of the template mean, e.g., which
+-- field takes the date of a letter and where its text goes. AI Studio keeps the result until the
+-- file changes, until no export used it for 90 days, or until an update of AI Studio reads
+-- templates in a new way. Placeholders which tell where the content goes, such as {{content}},
+-- make the analysis unnecessary.
+--
+-- Configure a dedicated provider which analyzes the templates.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
+-- provider selected in the chat or assistant of the content to export analyzes the template, or
+-- else the app-wide default.
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of every provider which analyzes a template, also of those
+-- AI Studio falls back to. Templates may be confidential themselves.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.MinimumProviderConfidence.AllowUserOverride"] = true
+
+-- Configure the AI task which fills a Word template when users export content into it, e.g.,
+-- the answer of a chat. It fills the fields of the template, such as the date or the subject of
+-- a letter, and puts the content where the template expects it.
+--
+-- Configure whether an export fills the fields of a Word template. When false, an export only
+-- replaces the sample text of the body of the template with the content.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.IsEnabled"] = true
+--
+-- Configure a dedicated provider which fills the templates.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
+-- provider selected in the chat or assistant of the content fills the template, or else the
+-- app-wide default. A provider
+-- which must not see the content never fills the template.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of every provider which fills a template, also of those
+-- AI Studio falls back to.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure what an export does with a field of the template which the AI did not fill:
+-- CLEAR empties it, KEEP_SAMPLE keeps the sample text of the template, and HIGHLIGHT_SAMPLE keeps
+-- the sample text, marked in yellow.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields"] = "HIGHLIGHT_SAMPLE"
+--
+-- Configure whether the AI may write parts of the content anew so that they fit the template,
+-- e.g., split a table into the fields of the template or turn a bold line into a heading. It
+-- changes only the form and keeps every statement. When false, the AI takes the content over
+-- word for word.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent"] = true
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.IsEnabled.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.MinimumProviderConfidence.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent.AllowUserOverride"] = true
 
 -- Example chat templates for this configuration:
 CONFIG["CHAT_TEMPLATES"] = {}
@@ -2724,3 +3001,58 @@ CONFIG["PROFILES"] = {}
 --     ["NeedToKnow"] = "I like to cook in my free time. My favorite meal is ...",
 --     ["Actions"] = "Please always ensure the portion size is ..."
 -- }
+
+-- Document templates for this configuration, which users can choose for the documents they create.
+-- A document template is a Word document or template (.docx, .dotx), which users can choose when they
+-- export to Word, or a PowerPoint presentation or template (.pptx, .potx), which users can choose in
+-- the Slide Assistant. Users see these templates in the settings, but cannot change or delete them.
+--
+-- When users export an answer into a Word template, AI Studio keeps the styles, the page layout,
+-- the headers and footers, and the logos of the template. The AI tasks DataDocumentStructureAnalysis
+-- and DataDocumentTemplateFilling, see above, fill its fields and put the answer where the template
+-- expects it; without them, the answer replaces the sample text of the template. The answer takes
+-- the styles Word knows by their built-in names, such as "heading 1", "List Paragraph", "Quote", or
+-- "Hyperlink", and tables take the style the template sets for new tables. A style the template
+-- lacks gets a plain definition.
+--
+-- To preselect one of these PowerPoint templates in the Slide Assistant, set
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedDocumentTemplate"] to its Id, see above. To do so
+-- with one of these Word templates for the result files of the Batch Processing Assistant, set
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultDocumentTemplate"] to its Id, see above as well.
+--
+-- The simplest way is to ship the template with this plugin: put the file next to this
+-- plugin.lua, or into a folder below it, and give its path relative to this plugin.lua. The
+-- path must stay inside the plugin directory, i.e., no '..' segments and no links pointing
+-- out of it. When the file is missing or the path is rejected, AI Studio logs a warning and
+-- leaves the document template out.
+--
+-- An absolute path works as well. It must be readable on every machine, e.g., on a network
+-- share or in a folder your software distribution fills; for Flatpak installations, it must
+-- be readable inside the sandbox. AI Studio does not check such a file when it reads this
+-- plugin; the settings show a warning to users who cannot reach it.
+--
+-- A path is absolute only on the systems which read it so. macOS and Linux read a path of
+-- Windows such as "S:\\Templates\\Letter.dotx" as one relative to this plugin, which does not
+-- hold such a file, and Windows takes a path such as "/Volumes/Templates/Letter.dotx", which
+-- names no drive, for one outside of this plugin. Either way, AI Studio leaves the document
+-- template out. When the computers of your organization run different systems, ship the
+-- template with this plugin, or give each system a configuration of its own.
+CONFIG["DOCUMENT_TEMPLATES"] = {}
+
+-- A document template shipped with this plugin:
+-- CONFIG["DOCUMENT_TEMPLATES"][#CONFIG["DOCUMENT_TEMPLATES"]+1] = {
+--     ["Id"] = "00000000-0000-0000-0000-000000000000",
+--     ["Name"] = "<user-friendly name of the document template>",
+--     ["FilePath"] = "templates/Report.dotx"
+-- }
+
+-- A document template at an absolute path, here on Windows:
+-- CONFIG["DOCUMENT_TEMPLATES"][#CONFIG["DOCUMENT_TEMPLATES"]+1] = {
+--     ["Id"] = "00000000-0000-0000-0000-000000000000",
+--     ["Name"] = "<user-friendly name of the document template>",
+--     ["FilePath"] = "S:\\Templates\\Letter.dotx"
+-- }
+--
+-- The same on macOS, e.g., on a mounted network share, or on Linux:
+--     ["FilePath"] = "/Volumes/Templates/Letter.dotx"
+--     ["FilePath"] = "/mnt/templates/Letter.dotx"

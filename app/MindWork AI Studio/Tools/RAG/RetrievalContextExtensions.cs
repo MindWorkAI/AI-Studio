@@ -434,7 +434,7 @@ public static class RetrievalContextExtensions
             if (!Path.IsPathRooted(link))
                 return false;
 
-            normalizedLink = new Uri(Path.GetFullPath(link)).AbsoluteUri;
+            normalizedLink = SourceExtensions.CreateFileSourceUrl(link);
             return true;
         }
         catch

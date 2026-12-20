@@ -20,6 +20,7 @@ namespace AIStudio.Tests.Provider.Reasoning;
 public sealed class ReasoningDispatcherTests
 {
     [TestCase(LLMProviders.OPEN_AI, """ "reasoning_effort": "high" """, ReasoningConfigurationState.EXPLICITLY_ENABLED)]
+    [TestCase(LLMProviders.OPEN_AI, """ "reasoning_effort": "xhigh" """, ReasoningConfigurationState.EXPLICITLY_ENABLED)]
     [TestCase(LLMProviders.OPEN_AI, """ "reasoning": { "effort": "none" } """, ReasoningConfigurationState.EXPLICITLY_DISABLED)]
     [TestCase(LLMProviders.OPEN_AI, """ "reasoning": { } """, ReasoningConfigurationState.NOT_CONFIGURED, Description = "An empty object is somebody who has not asked for anything yet.")]
     [TestCase(LLMProviders.OPEN_AI, """ "temperature": 0.5 """, ReasoningConfigurationState.NOT_CONFIGURED)]
@@ -46,6 +47,10 @@ public sealed class ReasoningDispatcherTests
     [TestCase(Host.LLAMA_CPP, """ "reasoning_budget": 0 """, ReasoningConfigurationState.EXPLICITLY_DISABLED)]
     [TestCase(Host.VLLM, """ "thinking_token_budget": 2048 """, ReasoningConfigurationState.EXPLICITLY_ENABLED)]
     [TestCase(Host.VLLM, """ "chat_template_kwargs": { "thinking": true } """, ReasoningConfigurationState.EXPLICITLY_ENABLED)]
+    [TestCase(Host.VLLM, """ "chat_template_kwargs": { "reasoning_effort": "off" } """, ReasoningConfigurationState.EXPLICITLY_DISABLED, Description = "Qwen 4 takes its effort as a template argument, and off switches thinking off.")]
+    [TestCase(Host.VLLM, """ "chat_template_kwargs": { "reasoning_effort": "xhigh" } """, ReasoningConfigurationState.EXPLICITLY_ENABLED)]
+    [TestCase(Host.LLAMA_CPP, """ "chat_template_kwargs": { "reasoning_effort": "off" } """, ReasoningConfigurationState.EXPLICITLY_DISABLED)]
+    [TestCase(Host.OLLAMA, """ "chat_template_kwargs": { "reasoning_effort": "off" } """, ReasoningConfigurationState.EXPLICITLY_DISABLED)]
     [TestCase(Host.LLMMAN, """ "reasoning_budget": 0 """, ReasoningConfigurationState.EXPLICITLY_DISABLED, Description = "llmman serves GGUF models with llama.cpp and hands the budget to it.")]
     [TestCase(Host.LLMMAN, """ "thinking_token_budget": 2048 """, ReasoningConfigurationState.EXPLICITLY_ENABLED, Description = "llmman serves other models with vLLM and hands the budget to it.")]
     public void EachSelfHostedEngineIsReadInItsOwn(Host host, string parameters, ReasoningConfigurationState wanted)

@@ -98,14 +98,13 @@ public static class ReasoningDispatcher
 
         LLMProviders.ANTHROPIC => [ReasoningDialect.ANTHROPIC_THINKING],
 
-        LLMProviders.MISTRAL or LLMProviders.PERPLEXITY => [ReasoningDialect.REASONING_EFFORT],
+        LLMProviders.MISTRAL or LLMProviders.PERPLEXITY or LLMProviders.HETZNER => [ReasoningDialect.REASONING_EFFORT],
 
         LLMProviders.GOOGLE => [ReasoningDialect.OPEN_AI_COMPATIBLE, ReasoningDialect.REASONING_EFFORT, ReasoningDialect.GOOGLE_THINKING],
 
         LLMProviders.ALIBABA_CLOUD => [ReasoningDialect.OPEN_AI_COMPATIBLE, ReasoningDialect.REASONING_EFFORT, ReasoningDialect.QWEN_THINKING],
 
         LLMProviders.OPEN_ROUTER or
-            LLMProviders.HETZNER or
             LLMProviders.IONOS or
             LLMProviders.LITE_LLM or
             LLMProviders.REQUESTY or

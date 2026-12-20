@@ -23,5 +23,10 @@ public static class BflFormSectionExtensions
         /// Gets whether the section holds the card sort, above its fields.
         /// </summary>
         public bool HasCardSort => section is BflFormSection.WHAT_MATTERS_TO_ME;
+
+        /// <summary>
+        /// Gets whether the section holds the window "Another reality", below its fields.
+        /// </summary>
+        public bool HasOtherReality => section is BflFormSection.WHAT_MOVES_OTHERS;
     }
 }

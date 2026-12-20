@@ -31,15 +31,16 @@ public sealed partial class RustService
     /// the transcript of a recording loaded into the field of an assistant.
     /// </remarks>
     /// <param name="text">The content to filter.</param>
+    /// <param name="kind">What the content consists of.</param>
     /// <returns>The filtered content and what was found or null when the runtime could not be reached.</returns>
-    public async Task<SanitizePromptInjectionsResponse?> SanitizePromptInjections(string text)
+    public async Task<SanitizePromptInjectionsResponse?> SanitizePromptInjections(string text, PromptInjectionTextKind kind)
     {
         try
         {
             using var timeoutTokenSource = new CancellationTokenSource(SANITIZE_TIMEOUT);
             using var response = await this.http.PostAsJsonAsync(
                 "/security/prompt-injection/sanitize",
-                new SanitizePromptInjectionsRequest(text),
+                new SanitizePromptInjectionsRequest(text, kind),
                 PROMPT_INJECTION_JSON_OPTIONS,
                 timeoutTokenSource.Token);
 
@@ -67,12 +68,13 @@ public sealed partial class RustService
     /// round trip per field.
     /// </remarks>
     /// <param name="texts">The contents to filter.</param>
+    /// <param name="kind">What all the contents consist of.</param>
     /// <returns>
     /// One result per text, in the same order, or null when the runtime could not be reached or
     /// answered with a different number of results than were requested. Callers match results to
     /// their texts by index, so a mismatched answer is unusable rather than partially usable.
     /// </returns>
-    public async Task<IReadOnlyList<SanitizePromptInjectionsResponse>?> SanitizePromptInjectionsBatch(IReadOnlyList<string> texts)
+    public async Task<IReadOnlyList<SanitizePromptInjectionsResponse>?> SanitizePromptInjectionsBatch(IReadOnlyList<string> texts, PromptInjectionTextKind kind)
     {
         if (texts.Count is 0)
             return [];
@@ -82,7 +84,7 @@ public sealed partial class RustService
             using var timeoutTokenSource = new CancellationTokenSource(SANITIZE_BATCH_TIMEOUT);
             using var response = await this.http.PostAsJsonAsync(
                 "/security/prompt-injection/sanitize-batch",
-                new SanitizePromptInjectionsBatchRequest(texts),
+                new SanitizePromptInjectionsBatchRequest(texts, kind),
                 PROMPT_INJECTION_JSON_OPTIONS,
                 timeoutTokenSource.Token);
 

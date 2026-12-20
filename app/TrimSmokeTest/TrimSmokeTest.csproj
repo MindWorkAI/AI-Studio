@@ -4,7 +4,9 @@
         Checks what only a published build of AI Studio lacks. The trimmer removes code of .NET which System.Text.Json
         reaches by reflection only, and the same holds for AngouriMath and ReverseMarkdown, which are marked as
         trimmable, while debug builds and the tests are not trimmed. Hence, this program has to run published, trimmed
-        by the same Trimming.props as the app; the command verify of the build script does both.
+        by the same Trimming.props as the app; the command verify of the build script does both. Being a release build,
+        it also reads the files which come with the app the way a release does: from the files embedded into the app,
+        which a debug build and the tests read from the disk instead.
     -->
     <PropertyGroup>
         <OutputType>Exe</OutputType>
@@ -30,6 +32,17 @@
     -->
     <ItemGroup>
         <TrimmerRootAssembly Include="mindworkAIStudio" />
+    </ItemGroup>
+
+    <!--
+        The app is a web project and takes ASP.NET Core from the shared framework. Without this reference, the
+        packages of ASP.NET Core which MudBlazor names would come along here as packages of their own, in the
+        old version MudBlazor was built against, Microsoft.Extensions.Validation among them, which NuGet reports
+        as vulnerable (NU1903). With it, NuGet prunes them, as it does for the app, and the trimmed build holds
+        the same assemblies as that of the app.
+    -->
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
 
     <ItemGroup>

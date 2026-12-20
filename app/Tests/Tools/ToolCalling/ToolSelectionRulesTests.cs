@@ -1,3 +1,5 @@
+using AIStudio.Chat;
+using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
@@ -24,6 +26,21 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
     private const string READ_MAIL = ToolSelectionRules.READ_MAIL_TOOL_ID;
     private const string COUNT_MAILS = ToolSelectionRules.COUNT_MAILS_TOOL_ID;
     private const string MAILBOXES = ToolSelectionRules.MAILBOXES_COLLECTION_ID;
+
+    // A connection of a plugin, whose collection tells the model what the tools reach:
+    private const string CONNECTION = "acme_hr";
+    private const string CONNECTION_SEARCH = "acme_hr_search";
+    private const string CONNECTION_READ = "acme_hr_read";
+    private const string CONNECTION_LIST = "acme_hr_list";
+    private const string CONNECTION_INSTRUCTIONS = "Use the tools of the HR database for questions about staff.";
+    private const string SEARCH_INSTRUCTIONS = "Search before you read.";
+    private const string READ_INSTRUCTIONS = "Read only what the search found.";
+    private const string WEB_INSTRUCTIONS = "Search the web for public information.";
+
+    private const string COLLECTION_SECTION = $"## Tool collection `{CONNECTION}`\n{CONNECTION_INSTRUCTIONS}";
+    private const string SEARCH_SECTION = $"## Tool `{CONNECTION_SEARCH}`\n{SEARCH_INSTRUCTIONS}";
+    private const string READ_SECTION = $"## Tool `{CONNECTION_READ}`\n{READ_INSTRUCTIONS}";
+    private const string WEB_SECTION = $"## Tool `{WEB_SEARCH}`\n{WEB_INSTRUCTIONS}";
 
     [TestCase(SEARCH_MAILS)]
     [TestCase(READ_MAIL)]
@@ -137,6 +154,74 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
 
         Assert.That(registry.GetDefaultToolIds(AIStudio.Tools.Components.CHAT), Is.EquivalentTo(new[] { MAILBOXES }), "Defaults stored before the collection existed preselect it.");
     }
+
+    [Test]
+    public void ACollectionStatesItsInstructionsOnceAheadOfItsTools()
+    {
+        var registry = this.CreateConnectionRegistry(CONNECTION_INSTRUCTIONS);
+        var search = registry.GetDefinition(CONNECTION_SEARCH)!;
+        var read = registry.GetDefinition(CONNECTION_READ)!;
+        var list = registry.GetDefinition(CONNECTION_LIST)!;
+        var web = registry.GetDefinition(WEB_SEARCH)!;
+
+        var collectionFirst = ToolSelectionRules.BuildToolPolicyPrompt([read, web, search, list]);
+        var webFirst = ToolSelectionRules.BuildToolPolicyPrompt([web, list, read, search]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(collectionFirst, Does.EndWith(Sections(COLLECTION_SECTION, SEARCH_SECTION, READ_SECTION, WEB_SECTION)), "The collection stands where its first tool stands, and its tools follow in the order of the collection.");
+            Assert.That(webFirst, Does.EndWith(Sections(WEB_SECTION, COLLECTION_SECTION, SEARCH_SECTION, READ_SECTION)));
+            Assert.That(collectionFirst.Split("## Tool collection").Length - 1, Is.EqualTo(1), "Three tools of the collection, one section for it.");
+            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt([list, read, search]), Is.EqualTo(ToolSelectionRules.BuildToolPolicyPrompt([search, read, list])), "The order of the collection decides, not the order of the request, which follows the translated names of the tools. Only the same text keeps the prompt cache of a provider working.");
+        }
+    }
+
+    [Test]
+    public void ACollectionWithoutInstructionsLeavesThePromptAsItWas()
+    {
+        var registry = this.CreateConnectionRegistry("   ");
+        var definitions = new[] { CONNECTION_READ, WEB_SEARCH, CONNECTION_SEARCH, CONNECTION_LIST }.Select(id => registry.GetDefinition(id)!).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(definitions.Select(definition => definition.CollectionPrompt), Is.All.Null);
+            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(definitions), Does.EndWith(Sections(READ_SECTION, WEB_SECTION, SEARCH_SECTION)), "Each tool stands where the request lists it, as before collections had instructions.");
+        }
+    }
+
+    [Test]
+    public void TheTokenCountCountsTheInstructionsOfACollection()
+    {
+        //
+        // The token count reads the registered definitions, see ChatComponent.GetRunnableToolDefinitions.
+        // Even a tool without instructions of its own brings those of its collection:
+        //
+        var list = this.CreateConnectionRegistry(CONNECTION_INSTRUCTIONS).GetDefinition(CONNECTION_LIST)!;
+        var prepared = new ChatThread { SystemPrompt = "You are a helpful assistant." }.BuildSystemPrompt(this.SettingsManager, [list]);
+        var toolInstructions = prepared.Parts.Single(part => part.Kind is SystemPromptPartKind.TOOL_INSTRUCTIONS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(prepared.Text, Does.Contain(COLLECTION_SECTION));
+            Assert.That(toolInstructions.Tools, Is.EqualTo(new[] { list }), "The dialog of the system prompt names the tool as the source of the instructions.");
+        }
+    }
+
+    private static string Sections(params string[] sections) => string.Join("\n\n", sections);
+
+    /// <summary>
+    /// The tools of a connection in a collection with the given instructions, and a web search outside of it.
+    /// </summary>
+    /// <remarks>
+    /// The tools are registered in another order than the collection lists them, and the tool which
+    /// lists entries has no instructions of its own.
+    /// </remarks>
+    private ToolRegistry CreateConnectionRegistry(string collectionInstructions) => this.CreateRegistry(
+        [new TestCollection(CONNECTION, ConfidenceLevel.NONE, CONNECTION_SEARCH, CONNECTION_READ, CONNECTION_LIST) { SystemPromptInstructions = collectionInstructions }],
+        new TestTool(Definition(WEB_SEARCH) with { SystemPromptInstructions = WEB_INSTRUCTIONS }),
+        new TestTool(Definition(CONNECTION_LIST)),
+        new TestTool(Definition(CONNECTION_READ) with { SystemPromptInstructions = READ_INSTRUCTIONS }),
+        new TestTool(Definition(CONNECTION_SEARCH) with { SystemPromptInstructions = SEARCH_INSTRUCTIONS }));
 
     /// <summary>
     /// The tools of the app as far as selecting them goes, with the mailbox collection.

@@ -38,4 +38,29 @@ internal static class ChatCompletionContent
 
         return text.Length == 0 ? null : text.ToString();
     }
+
+    /// <summary>
+    /// Tells whether the content carries thinking as a part of its own.
+    /// </summary>
+    /// <remarks>
+    /// Mistral's API sends the thinking of its reasoning models this way, as a part of the type
+    /// "thinking" next to the parts of the type "text". GetText leaves such a part out, so the
+    /// thinking never shows; this only tells that the model is thinking, cf. ContentStreamChunk.IsReasoning.
+    /// </remarks>
+    /// <param name="content">The content as it arrived.</param>
+    /// <returns>True when one of the parts of the content is thinking.</returns>
+    public static bool HasThinking(JsonElement? content)
+    {
+        if (content is not { ValueKind: JsonValueKind.Array } parts)
+            return false;
+
+        foreach (var part in parts.EnumerateArray())
+            if (part.ValueKind is JsonValueKind.Object &&
+                part.TryGetProperty("type", out var type) &&
+                type.ValueKind is JsonValueKind.String &&
+                string.Equals(type.GetString(), "thinking", StringComparison.Ordinal))
+                return true;
+
+        return false;
+    }
 }

@@ -104,6 +104,21 @@ public partial class AttachDocuments : MSGComponentBase
     [Parameter]
     public Func<FileAttachment, string, FileVersion, Task>? KeepPreviewedText { get; set; }
 
+    /// <summary>
+    /// Takes the folders the user dropped, which cannot be attached, e.g., for the file search of a chat.
+    /// </summary>
+    /// <remarks>
+    /// Without it, a dropped folder is refused with a message of its own, see FoldersRefusedHint.
+    /// </remarks>
+    [Parameter]
+    public EventCallback<IReadOnlyList<string>> FoldersDropped { get; set; }
+
+    /// <summary>
+    /// A sentence which follows the message about refused folders, e.g., how the user can make use of them instead.
+    /// </summary>
+    [Parameter]
+    public string FoldersRefusedHint { get; set; } = string.Empty;
+
     [Inject]
     private ILogger<AttachDocuments> Logger { get; set; } = null!;
 
@@ -201,7 +216,7 @@ public partial class AttachDocuments : MSGComponentBase
         var completed = this.EffectiveImportOwner.Kind.PersistsOwnSources
             ? Array.Empty<FileAttachment>()
             : delivery?.Attachments ?? [];
-        var pending = this.OwnerChat?.Draft.MediaTranscripts ?? [];
+        var pending = this.OwnerChat?.Draft.ManagedAttachments ?? [];
         var changed = false;
 
         foreach (var attachment in completed.Concat(pending))
@@ -289,7 +304,7 @@ public partial class AttachDocuments : MSGComponentBase
         this.DocumentPaths = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.DocumentPaths, this.AttachDroppedPathsAsync, () => this.IsUnavailable, this.KeepPreviewedText);
         var removedAttachments = previousAttachments.Except(this.DocumentPaths).ToList();
         foreach (var removedAttachment in removedAttachments)
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(removedAttachment);
+            ManagedAttachment.TryDeleteOwnedFile(removedAttachment, this.OwnerChat?.ChatId);
 
         this.RemoveFromOwnerDraft(removedAttachments);
 
@@ -309,7 +324,7 @@ public partial class AttachDocuments : MSGComponentBase
 
         var removedAttachments = this.DocumentPaths.ToList();
         foreach (var attachment in removedAttachments)
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(attachment);
+            ManagedAttachment.TryDeleteOwnedFile(attachment, this.OwnerChat?.ChatId);
 
         this.DocumentPaths.Clear();
         this.RemoveFromOwnerDraft(removedAttachments);
@@ -323,7 +338,7 @@ public partial class AttachDocuments : MSGComponentBase
             return;
 
         this.DocumentPaths.Remove(fileAttachment);
-        ManagedTranscriptAttachment.TryDeleteOwnedFile(fileAttachment);
+        ManagedAttachment.TryDeleteOwnedFile(fileAttachment, this.OwnerChat?.ChatId);
         this.RemoveFromOwnerDraft([fileAttachment]);
 
         await this.DocumentPathsChanged.InvokeAsync(this.DocumentPaths);
@@ -354,6 +369,24 @@ public partial class AttachDocuments : MSGComponentBase
     {
         var attached = new List<FileAttachment>();
         var pathList = paths.ToList();
+
+        //
+        // A folder is no file, so it never becomes an attachment. Before, a dropped folder ended up
+        // among the files which could not be accessed, with a message which sent the user to the file
+        // chooser, which cannot choose folders either:
+        //
+        var folderPaths = pathList.Where(Directory.Exists).ToList();
+        if (folderPaths.Count > 0)
+        {
+            pathList.RemoveAll(path => folderPaths.Contains(path, StringComparer.Ordinal));
+            if (this.FoldersDropped.HasDelegate)
+                await this.FoldersDropped.InvokeAsync(folderPaths);
+            else
+                await this.MessageBus.SendWarning(new(AppIcons.WARNING, string.IsNullOrWhiteSpace(this.FoldersRefusedHint)
+                    ? this.TA("Folders cannot be attached. Please drop files instead.")
+                    : $"{this.T("Folders cannot be attached.")} {this.FoldersRefusedHint}"));
+        }
+
         if (this.AllowedFileTypes is { Length: > 0 })
         {
             var rejectedPaths = pathList.Where(path => !FileTypes.IsAllowedPath(path, this.AllowedFileTypes)).ToArray();

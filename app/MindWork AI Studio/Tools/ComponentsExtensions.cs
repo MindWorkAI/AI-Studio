@@ -128,6 +128,8 @@ public static class ComponentsExtensions
             Components.AI_TASK_RETRIEVAL_CONTEXT_VALIDATION => false,
             Components.AI_TASK_ASSISTANT_PLUGIN_AUDIT => false,
             Components.AI_TASK_CHAT_COMPRESSION => false,
+            Components.AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS => false,
+            Components.AI_TASK_DOCUMENT_TEMPLATE_FILLING => false,
             Components.META_ASSISTANT => false,
         
             _ => true,
@@ -231,6 +233,12 @@ public static class ComponentsExtensions
 
             // Without a switch for its preselection, and only for the provider picked for it, see DataChatCompression:
             Components.AI_TASK_CHAT_COMPRESSION => settingsManager.ConfigurationData.ChatCompression.MinimumProviderConfidence,
+
+            // Without a switch for its preselection, and for every provider which analyzes, see DataDocumentStructureAnalysis:
+            Components.AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS => settingsManager.ConfigurationData.DocumentStructureAnalysis.MinimumProviderConfidence,
+
+            // Without a switch for its preselection, and for every provider which fills, see DataDocumentTemplateFilling:
+            Components.AI_TASK_DOCUMENT_TEMPLATE_FILLING => settingsManager.ConfigurationData.DocumentTemplateFilling.MinimumProviderConfidence,
 
             _ => default,
         };

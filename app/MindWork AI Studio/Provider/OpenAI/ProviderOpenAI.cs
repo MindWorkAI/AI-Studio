@@ -216,10 +216,12 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
                 RunnableTools = runnableTools,
                 ToolExecutor = toolExecutor,
                 Provider = this,
+                ProviderSettings = this.CreateSettingsProvider(chatModel),
                 CurrentAssistantContent = currentAssistantContent,
                 ProviderInstanceName = this.InstanceName,
                 ProviderType = this.Provider,
                 ModelId = chatModel.Id,
+                ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
             };
 
             await foreach (var content in loop.RunAsync(adapter, loopContext, token))
@@ -327,9 +329,9 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
     }
     
     /// <inheritdoc />
-    public override async Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts)
+    public override async Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, string? apiKeyProvisional, CancellationToken token = default, params List<string> texts)
     {
-        var requestedSecret = await Program.RUST_SERVICE.GetAPIKey(this, SecretStoreType.EMBEDDING_PROVIDER);
+        var requestedSecret = await this.GetEmbeddingSecret(apiKeyProvisional);
         return await this.PerformStandardTextEmbeddingRequest(requestedSecret, embeddingModel, token: token, texts: texts);
     }
 

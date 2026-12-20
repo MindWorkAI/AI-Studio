@@ -178,7 +178,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
 
     public string Icon => AppIcons.WEB;
 
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // The model writes the queries, and the search engine is somebody else's:
     public ToolOutboundData OutboundData => ToolOutboundData.THIRD_PARTY_QUERIES;
@@ -226,7 +226,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
             BACKEND_STRATEGY_SETTING => TA("What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another."),
             PRIMARY_BACKEND_SETTING => TA("Which search service to ask first, and the only one asked when you chose to use just the preferred one. When this is not set, the services are asked in a fixed order."),
             DEFAULT_LANGUAGE_SETTING => TA("The language to search in when the AI model does not ask for a specific one. This is required: without a language, many search engines return no results at all, and the search would come back empty without telling you why. Choose 'Any language' if you do not want to restrict the results."),
-            DEFAULT_SAFE_SEARCH_SETTING => TB("Optional safe search policy sent to the search service when configured."),
+            DEFAULT_SAFE_SEARCH_SETTING => TB("Optional safe search policy sent to the search services. When this is not set, AI Studio sends none, and each search service applies its own."),
             MAX_RESULTS_SETTING => TB("Optional default maximum number of results returned to the model when the model does not provide a limit."),
             SEARCH_TIMEOUT_SECONDS_SETTING => TB("Optional HTTP timeout for the search request in seconds."),
             MAX_TOTAL_CONTENT_CHARACTERS_SETTING => TB("Optional total character budget shared by all retrieved pages."),
@@ -245,6 +245,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
 
         return fieldName switch
         {
+            BACKEND_STRATEGY_SETTING => DEFAULT_BACKEND_STRATEGY.ToString(),
             MAX_RESULTS_SETTING => DEFAULT_MAX_RESULTS.ToString(),
             SEARCH_TIMEOUT_SECONDS_SETTING => DEFAULT_SEARCH_TIMEOUT_SECONDS.ToString(),
             MAX_TOTAL_CONTENT_CHARACTERS_SETTING => DEFAULT_MAX_TOTAL_CONTENT_CHARACTERS.ToString(),
@@ -259,9 +260,9 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
     /// Both of these decide between search services, so they appear once there is something to
     /// decide: a second configured service. The preferred service additionally has no meaning
     /// while every service is asked anyway.<br/><br/>
-    /// Neither is given a default value on purpose. The dialog would append the stored value to
-    /// the description, and a strategy reads as a sentence rather than as a value — so what
-    /// happens without a choice is part of the description instead.
+    /// The strategy names its default, which the dialog shows as the empty entry of the choice. The
+    /// preferred service names none, since without one the services are asked in a fixed order,
+    /// which its description says.
     /// </remarks>
     public bool IsSettingsFieldVisible(string fieldName, IReadOnlyDictionary<string, string> settingsValues)
     {
@@ -504,19 +505,45 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
         return Task.FromResult<ToolConfigurationState?>(null);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names the language and the number of results the search actually uses, see ReadEffectiveLanguage and
+    /// ReadEffectiveLimit: the model often leaves both out, and the settings decide.
+    /// </remarks>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var query = ReadQuery(arguments);
+        var language = ReadEffectiveLanguage(arguments, context.SettingsValues);
+        var timeRange = ReadTimeRange(arguments);
+        var page = ReadPage(arguments);
+        var limit = ReadEffectiveLimit(arguments, context.SettingsValues);
+
+        List<ToolCallSentence> sentences = [new(TB("The AI wants to run a web search with the query '{0}'."), [ToolCallValue.Of(query)])];
+        if (DescribeLanguage(language) is { } languageSentence)
+            sentences.Add(languageSentence);
+
+        if (DescribeTimeRange(timeRange) is { } timeRangeSentence)
+            sentences.Add(timeRangeSentence);
+
+        sentences.Add(limit is 1
+            ? new(TB("The AI wants to read the content of only the first page found."))
+            : new(TB("The AI wants to read the content of at most {0} of the pages found."), [ToolCallValue.Of(limit)]));
+
+        if (page is > 1)
+            sentences.Add(new(TB("The AI asks for page {0} of the search results."), [ToolCallValue.Of(page.Value)]));
+
+        return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription(sentences));
+    }
+
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var query = ReadQuery(arguments);
-        var language = ReadLanguage(arguments);
+        var language = ReadEffectiveLanguage(arguments, context.SettingsValues);
         var timeRange = ReadTimeRange(arguments);
         var page = ReadPage(arguments);
-        var requestedLimit = ReadLimit(arguments);
+        var effectiveLimit = ReadEffectiveLimit(arguments, context.SettingsValues);
 
-        language = string.IsNullOrWhiteSpace(language) ? context.SettingsValues.GetValueOrDefault(DEFAULT_LANGUAGE_SETTING) : language;
         var safeSearch = ReadSafeSearchPolicy(context.SettingsValues);
-
-        var defaultLimit = ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, MAX_RESULTS_SETTING) ?? DEFAULT_MAX_RESULTS;
-        var effectiveLimit = Math.Min(requestedLimit ?? defaultLimit, MAX_RESULTS);
         var searchTimeoutSeconds = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, SEARCH_TIMEOUT_SECONDS_SETTING) ?? DEFAULT_SEARCH_TIMEOUT_SECONDS, MAX_SEARCH_TIMEOUT_SECONDS);
         var maxTotalContentCharacters = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, MAX_TOTAL_CONTENT_CHARACTERS_SETTING) ?? DEFAULT_MAX_TOTAL_CONTENT_CHARACTERS, MAX_TOTAL_CONTENT_CHARACTERS);
         var minContentCharactersPerResult = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, MIN_CONTENT_CHARACTERS_PER_RESULT_SETTING) ?? DEFAULT_MIN_CONTENT_CHARACTERS_PER_RESULT, MAX_MIN_CONTENT_CHARACTERS_PER_RESULT);
@@ -556,13 +583,17 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
                 searchTimeoutSeconds),
             context.SettingsValues,
             token);
+
+        // Documents are filtered while the runtime reads them and once more below; the user hears of both together:
+        await using var reportingScope = promptInjectionGuardService.BeginAction();
         var retrievalResult = await this.pageRetrievalService.RetrieveAsync(
             searchResponse.Candidates,
             pageTimeoutSeconds,
             allPagesRetrievalTimeoutSeconds,
             maxTotalContentCharacters,
             minContentCharactersPerResult,
-            token);
+            token,
+            await CreateDocumentOptionsAsync(context, maxTotalContentCharacters, reportingScope));
 
         //
         // Everything a result carries is untrusted material from the public web, so all of it is
@@ -578,7 +609,8 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
                 .Select(result => (
                     Content: BuildModelContent(result),
                     Source: PromptInjectionSource.WebContent(result.CitationUrl.ToString())))
-                .ToList());
+                .ToList(),
+            reportingScope);
 
         var resultArray = new JsonArray();
         var sources = new List<Source>();
@@ -653,7 +685,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
 
         var retrievalStatistics = retrievalResult.ErrorStatistics;
         logger.LogInformation(
-            "Completed web search. ToolCallId={ToolCallId}, Strategy={Strategy}, Backends={Backends}, CandidateCount={CandidateCount}, ResultCount={ResultCount}, RetrievedPageCount={RetrievedPageCount}, BlockedPageCount={BlockedPageCount}, PageTimeoutCount={PageTimeoutCount}, FailedPageCount={FailedPageCount}, EmptyContentCount={EmptyContentCount}, RetrievalTimedOut={RetrievalTimedOut}, ReturnedContentCharacters={ReturnedContentCharacters}, TruncatedResultCount={TruncatedResultCount}, Notes={Notes}",
+            "Completed web search. ToolCallId={ToolCallId}, Strategy={Strategy}, Backends={Backends}, CandidateCount={CandidateCount}, ResultCount={ResultCount}, RetrievedPageCount={RetrievedPageCount}, BlockedPageCount={BlockedPageCount}, PageTimeoutCount={PageTimeoutCount}, HttpErrorPageCount={HttpErrorPageCount}, FailedPageCount={FailedPageCount}, EmptyContentCount={EmptyContentCount}, RetrievalTimedOut={RetrievalTimedOut}, ReturnedContentCharacters={ReturnedContentCharacters}, TruncatedResultCount={TruncatedResultCount}, Notes={Notes}",
             context.ToolCallId,
             backendStrategy,
             string.Join(", ", searchResponse.Backends.Select(backend => backend.Name)),
@@ -662,6 +694,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
             retrievedPageCount,
             retrievalStatistics.BlockedCount,
             retrievalStatistics.PageTimedOutCount,
+            retrievalStatistics.HttpErrorCount,
             retrievalStatistics.FailedCount,
             retrievalStatistics.EmptyContentCount,
             retrievalResult.RetrievalTimedOut,
@@ -675,6 +708,51 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
             Sources = sources,
             Passages = passages,
         };
+    }
+
+    /// <summary>
+    /// Decides for each hit whether a document there is read, such as a PDF.
+    /// </summary>
+    /// <remarks>
+    /// Documents follow the settings of Read Web Page, read_web_page.documentAccess and
+    /// read_web_page.maxDocumentMegabytes, so that one setting decides for every tool from where
+    /// the AI reads documents. Reading a hit reads what Read Web Page would, so no document is read
+    /// while that tool is switched off, by the user or by the organization, as for the hits of
+    /// Search Confluence, see ReadWebPageTool.ReadSearchHitSettingsAsync. A hit lies on a public address, since this tool reads no other, so it is
+    /// never internal: only UNRESTRICTED lets its document through, and
+    /// ONLY_LINKS_FROM_CHAT when the address of the hit was given in the chat already.
+    /// </remarks>
+    /// <param name="context">The context of the call, for the chat.</param>
+    /// <param name="maxContentCharacters">The character budget of all hits, which a document may take as a whole when the other hits fail.</param>
+    /// <param name="reportingScope">The action of the search.</param>
+    /// <returns>The decision per hit, or null when no document is read at all.</returns>
+    private static async Task<Func<Uri, WebDocumentOptions?>?> CreateDocumentOptionsAsync(ToolExecutionContext context, int maxContentCharacters, PromptInjectionReportingScope reportingScope) =>
+        await ReadWebPageTool.ReadSearchHitSettingsAsync() is { } documentSettings
+            ? CreateDocumentOptions(documentSettings, maxContentCharacters, context.ChatThread.IsWebAddressGivenToTheModel, reportingScope)
+            : null;
+
+    /// <summary>
+    /// Decides for each hit whether a document there is read, given the settings, see CreateDocumentOptionsAsync.
+    /// </summary>
+    /// <param name="documentSettings">From where documents are read and how large they may be.</param>
+    /// <param name="maxContentCharacters">The character budget of all hits.</param>
+    /// <param name="isGivenInChat">Whether an address was given in the chat, see ChatThread.IsWebAddressGivenToTheModel.</param>
+    /// <param name="reportingScope">The action of the search.</param>
+    /// <returns>The decision per hit, or null when no document is read at all.</returns>
+    internal static Func<Uri, WebDocumentOptions?>? CreateDocumentOptions(WebDocumentSettings documentSettings, int maxContentCharacters, Func<Uri, bool> isGivenInChat, PromptInjectionReportingScope? reportingScope)
+    {
+        if (documentSettings.Access is not (DocumentAccess.UNRESTRICTED or DocumentAccess.ONLY_LINKS_FROM_CHAT))
+            return null;
+
+        return hit => ReadWebPageTool.IsDocumentAllowed(documentSettings.Access, isInternal: false, isGivenInChat: isGivenInChat(hit))
+            ? new WebDocumentOptions
+            {
+                IsAllowed = (_, _) => true,
+                MaxBytes = documentSettings.MaxBytes,
+                MaxCharacters = maxContentCharacters,
+                ReportingScope = reportingScope,
+            }
+            : null;
     }
 
     /// <summary>
@@ -693,7 +771,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
     /// services one after another, which is the behaviour that costs the least and surprises
     /// nobody.
     /// </remarks>
-    private static WebSearchBackendStrategy ReadBackendStrategy(IReadOnlyDictionary<string, string> settingsValues)
+    internal static WebSearchBackendStrategy ReadBackendStrategy(IReadOnlyDictionary<string, string> settingsValues)
     {
         var configuredStrategy = settingsValues.GetValueOrDefault(BACKEND_STRATEGY_SETTING);
         return WebSearchBackendStrategy.TryParseName(configuredStrategy, out var strategy) ? strategy : DEFAULT_BACKEND_STRATEGY;
@@ -791,6 +869,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
         WebSearchPageRetrievalOutcome.PAGE_TIMED_OUT => "Loading the page timed out.",
         WebSearchPageRetrievalOutcome.RETRIEVAL_TIMED_OUT => "The time budget for loading all result pages ran out before this one was loaded.",
         WebSearchPageRetrievalOutcome.NO_READABLE_CONTENT => "The page was loaded but held no readable static content, which is what a page assembled in the browser looks like from here.",
+        WebSearchPageRetrievalOutcome.UNREADABLE_DOCUMENT => "The result is a document whose text could not be read, such as a scanned or protected PDF, a format AI Studio does not read, or one above the size limit.",
         _ => "The page could not be loaded.",
     };
 
@@ -852,6 +931,55 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
     /// Reads how many results the model asked for, or null for the configured number.
     /// </summary>
     internal static int? ReadLimit(JsonElement arguments) => ToolArgumentReader.ReadOptionalPositiveInt(arguments, LIMIT_ARGUMENT, "to get as many results as configured");
+
+    /// <summary>
+    /// Reads the language a search runs in: the one the model asked for, or else the configured one.
+    /// </summary>
+    /// <returns>A language tag, ToolSettingsOptionSources.ANY_LANGUAGE, or null when neither the model nor the settings name one.</returns>
+    private static string? ReadEffectiveLanguage(JsonElement arguments, IReadOnlyDictionary<string, string> settingsValues)
+    {
+        var language = ReadLanguage(arguments);
+        return string.IsNullOrWhiteSpace(language) ? settingsValues.GetValueOrDefault(DEFAULT_LANGUAGE_SETTING) : language;
+    }
+
+    /// <summary>
+    /// Reads how many results a search returns: as many as the model asked for, or else as configured, and never more
+    /// than the tool allows.
+    /// </summary>
+    private static int ReadEffectiveLimit(JsonElement arguments, IReadOnlyDictionary<string, string> settingsValues)
+    {
+        var requestedLimit = ReadLimit(arguments);
+        var defaultLimit = ToolSettingsValueParser.ReadOptionalPositiveInt(settingsValues, MAX_RESULTS_SETTING) ?? DEFAULT_MAX_RESULTS;
+        return Math.Min(requestedLimit ?? defaultLimit, MAX_RESULTS);
+    }
+
+    /// <summary>
+    /// Says in which language the search looks for results, by the name the settings show for it.
+    /// </summary>
+    private static ToolCallSentence? DescribeLanguage(string? language)
+    {
+        if (string.IsNullOrWhiteSpace(language))
+            return null;
+
+        if (string.Equals(language, ToolSettingsOptionSources.ANY_LANGUAGE, StringComparison.OrdinalIgnoreCase))
+            return new(TB("The search looks for results in all languages."));
+
+        // A tag which the settings do not offer is shown as the model wrote it:
+        var option = ToolSettingsOptionSources.Resolve(ToolSettingsOptionSources.COMMON_LANGUAGES).FirstOrDefault(candidate => string.Equals(candidate.Value, language, StringComparison.OrdinalIgnoreCase));
+        return new(TB("The search looks for results in the language '{0}'."), [ToolCallValue.Of(option?.Label ?? language)]);
+    }
+
+    /// <summary>
+    /// Says from when the results should be, counted back from now, as the search services take the time ranges.
+    /// </summary>
+    private static ToolCallSentence? DescribeTimeRange(string? timeRange) => timeRange switch
+    {
+        TIME_RANGE_DAY => new(TB("The results should come from the last 24 hours.")),
+        TIME_RANGE_WEEK => new(TB("The results should come from the last 7 days.")),
+        TIME_RANGE_MONTH => new(TB("The results should come from the last 30 days.")),
+        TIME_RANGE_YEAR => new(TB("The results should come from the last 12 months.")),
+        _ => null,
+    };
 
     private static string FormatQueryForLog(string query)
     {

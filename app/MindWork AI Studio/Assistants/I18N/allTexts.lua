@@ -466,6 +466,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Instructions
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1221801316"] = "Instructions"
 
+-- declined
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T128482375"] = "declined"
+
 -- Process all documents and media files of a folder in one batch run: documents are converted to Markdown, while audio and video files are transcribed automatically, before their content is sent to the AI along with your instructions. You choose whether each answer is stored as its own Markdown file or whether all answers are collected in one CSV results table. A log records what happened to every file, so a run which was interrupted or produced errors can be continued later. A single failing file never stops the entire run.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T131887991"] = "Process all documents and media files of a folder in one batch run: documents are converted to Markdown, while audio and video files are transcribed automatically, before their content is sent to the AI along with your instructions. You choose whether each answer is stored as its own Markdown file or whether all answers are collected in one CSV results table. A log records what happened to every file, so a run which was interrupted or produced errors can be continued later. A single failing file never stops the entire run."
 
@@ -495,12 +498,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- Failed
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1434043348"] = "Failed"
-
--- Choose the format of the result files. Everything except Markdown is converted by Pandoc, which AI Studio offers to install when it is missing.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1457759640"] = "Choose the format of the result files. Everything except Markdown is converted by Pandoc, which AI Studio offers to install when it is missing."
-
--- Choose the format of the result files. Everything except Markdown is converted by Pandoc, which AI Studio offers to install when it is missing.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1457759640::INFORMAL"] = "Choose the format of the result files. Everything except Markdown is converted by Pandoc, which AI Studio offers to install when it is missing."
 
 -- Please select the file which contains your instructions.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1462027716"] = "Please select the file which contains your instructions."
@@ -532,6 +529,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- The configured default policy no longer exists. Please select another document analysis policy.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T169666151::INFORMAL"] = "The configured default policy no longer exists. Please select another document analysis policy."
 
+-- Template
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1704356651"] = "Template"
+
 -- Waiting {0} seconds before starting the next file.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1708373046"] = "Waiting {0} seconds before starting the next file."
 
@@ -550,6 +550,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Please provide a file name without a path, e.g., my-results.csv
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T189587595::INFORMAL"] = "Please provide a file name without a path, e.g., my-results.csv"
 
+-- The AI did not fill the template, so the whole answer goes into its placeholder of the content. The log of AI Studio tells why.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1898110144"] = "The AI did not fill the template, so the whole answer goes into its placeholder of the content. The log of AI Studio tells why."
+
 -- Hidden files and folders
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1902969218"] = "Hidden files and folders"
 
@@ -558,6 +561,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- Select the folder containing your documents
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1926838679::INFORMAL"] = "Select the folder containing your documents"
+
+-- The result file would overwrite the template of the result files, so AI Studio did not write it.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1983201896"] = "The result file would overwrite the template of the result files, so AI Studio did not write it."
 
 -- Files to include
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T2000156297"] = "Files to include"
@@ -688,6 +694,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- The selected model cannot read images, so the {0} images among the selected files will fail. All other files are processed as usual.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T324865195"] = "The selected model cannot read images, so the {0} images among the selected files will fail. All other files are processed as usual."
 
+-- Please choose a template of this format ({0}).
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3262517652"] = "Please choose a template of this format ({0})."
+
+-- Please choose a template of this format ({0}).
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3262517652::INFORMAL"] = "Please choose a template of this format ({0})."
+
 -- Please select the folder that contains the documents you want to process.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T33077198"] = "Please select the folder that contains the documents you want to process."
 
@@ -744,6 +756,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- {0} of {1} files processed
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3648144402"] = "{0} of {1} files processed"
+
+-- Choose the format of the result files. Pandoc writes all of them except Markdown, and Word files only without a template. AI Studio offers to install Pandoc when it is missing.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3654379631"] = "Choose the format of the result files. Pandoc writes all of them except Markdown, and Word files only without a template. AI Studio offers to install Pandoc when it is missing."
+
+-- Choose the format of the result files. Pandoc writes all of them except Markdown, and Word files only without a template. AI Studio offers to install Pandoc when it is missing.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3654379631::INFORMAL"] = "Choose the format of the result files. Pandoc writes all of them except Markdown, and Word files only without a template. AI Studio offers to install Pandoc when it is missing."
 
 -- Time
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3756319748"] = "Time"
@@ -826,14 +844,26 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Start batch processing
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T50133258"] = "Start batch processing"
 
+-- The template changed while the result file was written into it, e.g., because Word saved it.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T529355564"] = "The template changed while the result file was written into it, e.g., because Word saved it."
+
 -- Was not able to read the results table of the previous run. Its completed documents cannot be restored and will be processed again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T544244392"] = "Was not able to read the results table of the previous run. Its completed documents cannot be restored and will be processed again."
+
+-- The AI did not fill the template, so the answer takes the place of its sample text. The log of AI Studio tells why.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T604651737"] = "The AI did not fill the template, so the answer takes the place of its sample text. The log of AI Studio tells why."
 
 -- Yes, process files in subfolders as well
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T618448696"] = "Yes, process files in subfolders as well"
 
 -- Status
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T6222351"] = "Status"
+
+-- The template of the result files cannot be found. Please check the template, or write the result files without one.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T650109592"] = "The template of the result files cannot be found. Please check the template, or write the result files without one."
+
+-- The template of the result files cannot be found. Please check the template, or write the result files without one.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T650109592::INFORMAL"] = "The template of the result files cannot be found. Please check the template, or write the result files without one."
 
 -- File
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T723007075"] = "File"
@@ -846,6 +876,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- A separate output folder is excluded from document discovery. This includes the default 'ai-results' folder, so results from an earlier run are not processed again. If the input folder itself is used for output, known batch result files are excluded instead.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T822136905"] = "A separate output folder is excluded from document discovery. This includes the default 'ai-results' folder, so results from an earlier run are not processed again. If the input folder itself is used for output, known batch result files are excluded instead."
+
+-- Without its pictures, the template of the result files takes {0} MB. With the memory of this computer, AI Studio can write into templates of up to {1} MB. Please choose another template or write the result files without one.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T841679630"] = "Without its pictures, the template of the result files takes {0} MB. With the memory of this computer, AI Studio can write into templates of up to {1} MB. Please choose another template or write the result files without one."
+
+-- Without its pictures, the template of the result files takes {0} MB. With the memory of this computer, AI Studio can write into templates of up to {1} MB. Please choose another template or write the result files without one.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T841679630::INFORMAL"] = "Without its pictures, the template of the result files takes {0} MB. With the memory of this computer, AI Studio can write into templates of up to {1} MB. Please choose another template or write the result files without one."
 
 -- Include hidden files and folders?
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T85084423"] = "Include hidden files and folders?"
@@ -948,6 +984,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::
 
 -- Copy preparation ID
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T2344012850"] = "Copy preparation ID"
+
+-- The lab has not started the research on the web yet. First, decide on the suggestion below the form 'Your details' whether the event is public. Afterward, you can start the research in the step '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T2464515258"] = "The lab has not started the research on the web yet. First, decide on the suggestion below the form 'Your details' whether the event is public. Afterward, you can start the research in the step '{0}'."
+
+-- The lab has not started the research on the web yet. First, decide on the suggestion below the form 'Your details' whether the event is public. Afterward, you can start the research in the step '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T2464515258::INFORMAL"] = "The lab has not started the research on the web yet. First, decide on the suggestion below the form 'Your details' whether the event is public. Afterward, you can start the research in the step '{0}'."
 
 -- The model of this provider reads at most {0} tokens at once. The lab needs at least {1}, because its guide alone takes about 20,000. Please select another provider.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T2481344122"] = "The model of this provider reads at most {0} tokens at once. The lab needs at least {1}, because its guide alone takes about 20,000. Please select another provider."
@@ -1062,12 +1104,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::
 
 -- New preparation
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T851005164"] = "New preparation"
-
--- The lab has not started the research on the web yet. First, decide on the suggestion below the work state whether the event is public. Afterward, you can start the research in the step '{0}'.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T916994259"] = "The lab has not started the research on the web yet. First, decide on the suggestion below the work state whether the event is public. Afterward, you can start the research in the step '{0}'."
-
--- The lab has not started the research on the web yet. First, decide on the suggestion below the work state whether the event is public. Afterward, you can start the research in the step '{0}'.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T916994259::INFORMAL"] = "The lab has not started the research on the web yet. First, decide on the suggestion below the work state whether the event is public. Afterward, you can start the research in the step '{0}'."
 
 -- Your organization has set these guidelines for public appearances. The conversations of the steps know them as well, and the material '{0}' ends with them.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BEYONDFACTSLABASSISTANT::T951943350"] = "Your organization has set these guidelines for public appearances. The conversations of the steps know them as well, and the material '{0}' ends with them."
@@ -1206,6 +1242,81 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLCONVERSATIONSERVICE::T
 
 -- The event is not public. Therefore, the lab does not research it on the web.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLEVENTVISIBILITY::T2308862256"] = "The event is not public. Therefore, the lab does not research it on the web."
+
+-- The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T1150375027"] = "The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again."
+
+-- The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T1150375027::INFORMAL"] = "The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again."
+
+-- The lab found nothing in the material for the empty fields of your details in the step '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T1245794317"] = "The lab found nothing in the material for the empty fields of your details in the step '{0}'."
+
+-- The lab found nothing in the material for the empty fields of your details in the step '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T1245794317::INFORMAL"] = "The lab found nothing in the material for the empty fields of your details in the step '{0}'."
+
+-- AI Studio could not suggest values from the material. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T872488110"] = "AI Studio could not suggest values from the material. Please try again."
+
+-- AI Studio could not suggest values from the material. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONGENERATOR::T872488110::INFORMAL"] = "AI Studio could not suggest values from the material. Please try again."
+
+-- Stop
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T1266644741"] = "Stop"
+
+-- The lab looks through your material for values of the empty fields of your details. You take over what fits.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T278373961"] = "The lab looks through your material for values of the empty fields of your details. You take over what fits."
+
+-- The lab looks through your material for values of the empty fields of your details. You take over what fits.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T278373961::INFORMAL"] = "The lab looks through your material for values of the empty fields of your details. You take over what fits."
+
+-- The lab looks through the material for values of your details
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T2925947403"] = "The lab looks through the material for values of your details"
+
+-- The lab looks through the material for values of your details
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T2925947403::INFORMAL"] = "The lab looks through the material for values of your details"
+
+-- Add material first, such as an invitation or a paper, which the lab can look through.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3059075093"] = "Add material first, such as an invitation or a paper, which the lab can look through."
+
+-- Add material first, such as an invitation or a paper, which the lab can look through.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3059075093::INFORMAL"] = "Add material first, such as an invitation or a paper, which the lab can look through."
+
+-- Take over all
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3088018659"] = "Take over all"
+
+-- Suggestions for your details
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3210808530"] = "Suggestions for your details"
+
+-- Suggestions for your details
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3210808530::INFORMAL"] = "Suggestions for your details"
+
+-- The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3706312341"] = "The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then."
+
+-- The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3706312341::INFORMAL"] = "The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then."
+
+-- Take over
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T3967633552"] = "Take over"
+
+-- AI Studio could not save the suggestions. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T457464275"] = "AI Studio could not save the suggestions. Please try again."
+
+-- AI Studio could not save the suggestions. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T457464275::INFORMAL"] = "AI Studio could not save the suggestions. Please try again."
+
+-- Your details have no empty field for which the lab could suggest a value.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T529300559"] = "Your details have no empty field for which the lab could suggest a value."
+
+-- Your details have no empty field for which the lab could suggest a value.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T529300559::INFORMAL"] = "Your details have no empty field for which the lab could suggest a value."
+
+-- Dismiss
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T643372531"] = "Dismiss"
+
+-- Suggest from the material
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDSUGGESTIONS::T783334337"] = "Suggest from the material"
 
 -- In your own words, with the suggestions below, or still open: the chat sharpens your goals and roles with you.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFIELDTEXTS::T1063404761"] = "In your own words, with the suggestions below, or still open: the chat sharpens your goals and roles with you."
@@ -1462,6 +1573,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1266652
 -- In the last step, let the lab create your materials from your confirmed work states: a reflection folder, a position paper, a conversation guide, questions and answers, and your open points. You check, edit, and confirm each of them, and then export it as a document.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1266652635::INFORMAL"] = "In the last step, let the lab create your materials from your confirmed work states: a reflection folder, a position paper, a conversation guide, questions and answers, and your open points. You check, edit, and confirm each of them, and then export it as a document."
 
+-- Another reality
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1318333588"] = "Another reality"
+
 -- In the step '{0}', the lab simulates generic counterparts and gives you feedback after every answer. Under 'Simulation', you can instead let it simulate participants whom it researched in depth: one person, a panel discussion with up to three, or a press conference with up to five people. The lab lets them argue only with the positions their research documents, invents no quotes, and marks each of their contributions as a simulation. Such a simulation runs until you end it with 'End and evaluate the exercise'; then you get feedback on the whole exercise, and with 'Pause' you get brief feedback in between. The research on each person takes room in the context of the model, and the lab tells you how much.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1320373512"] = "In the step '{0}', the lab simulates generic counterparts and gives you feedback after every answer. Under 'Simulation', you can instead let it simulate participants whom it researched in depth: one person, a panel discussion with up to three, or a press conference with up to five people. The lab lets them argue only with the positions their research documents, invents no quotes, and marks each of their contributions as a simulation. Such a simulation runs until you end it with 'End and evaluate the exercise'; then you get feedback on the whole exercise, and with 'Pause' you get brief feedback in between. The research on each person takes room in the context of the model, and the lab tells you how much."
 
@@ -1477,17 +1591,17 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1509612
 -- You keep the decision about which position you take.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1509612483::INFORMAL"] = "You keep the decision about which position you take."
 
+-- Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know. When the lab starts the conversation of one of the first three steps, it also looks through your material for values of empty fields of 'Your details'. You find them as suggestions below the form and take over what fits.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T160322340"] = "Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know. When the lab starts the conversation of one of the first three steps, it also looks through your material for values of empty fields of 'Your details'. You find them as suggestions below the form and take over what fits."
+
+-- Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know. When the lab starts the conversation of one of the first three steps, it also looks through your material for values of empty fields of 'Your details'. You find them as suggestions below the form and take over what fits.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T160322340::INFORMAL"] = "Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know. When the lab starts the conversation of one of the first three steps, it also looks through your material for values of empty fields of 'Your details'. You find them as suggestions below the form and take over what fits."
+
 -- Plan about 30 to 60 minutes for a preparation. You can pause at any time: AI Studio saves your details and conversations, and you continue where you left off.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1637266933"] = "Plan about 30 to 60 minutes for a preparation. You can pause at any time: AI Studio saves your details and conversations, and you continue where you left off."
 
 -- Plan about 30 to 60 minutes for a preparation. You can pause at any time: AI Studio saves your details and conversations, and you continue where you left off.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1637266933::INFORMAL"] = "Plan about 30 to 60 minutes for a preparation. You can pause at any time: AI Studio saves your details and conversations, and you continue where you left off."
-
--- Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1776665173"] = "Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know."
-
--- Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1776665173::INFORMAL"] = "Let the lab start the conversation of a step, or write first and say what support you want, e.g., with your roles, your strategy, or a round of critical questions. You can always say that you do not know."
 
 -- Value card sort
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T194927200"] = "Value card sort"
@@ -1528,6 +1642,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T2980837
 -- What the lab does not do
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T2988041082"] = "What the lab does not do"
 
+-- In the step '{0}', the window 'Another reality' lets you read a short story from a perspective you have considered little so far. If the web search is set up in AI Studio, the lab looks for a published text from this perspective and summarizes it in its own words; it keeps the summary only when it opened the page of the text itself. Otherwise, it writes a fictional, AI-generated scene. Each story says what it is, and none shows what the people affected actually think. You can think about a story in the conversation of the step, continue without one, or skip the window.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3060884576"] = "In the step '{0}', the window 'Another reality' lets you read a short story from a perspective you have considered little so far. If the web search is set up in AI Studio, the lab looks for a published text from this perspective and summarizes it in its own words; it keeps the summary only when it opened the page of the text itself. Otherwise, it writes a fictional, AI-generated scene. Each story says what it is, and none shows what the people affected actually think. You can think about a story in the conversation of the step, continue without one, or skip the window."
+
+-- In the step '{0}', the window 'Another reality' lets you read a short story from a perspective you have considered little so far. If the web search is set up in AI Studio, the lab looks for a published text from this perspective and summarizes it in its own words; it keeps the summary only when it opened the page of the text itself. Otherwise, it writes a fictional, AI-generated scene. Each story says what it is, and none shows what the people affected actually think. You can think about a story in the conversation of the step, continue without one, or skip the window.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3060884576::INFORMAL"] = "In the step '{0}', the window 'Another reality' lets you read a short story from a perspective you have considered little so far. If the web search is set up in AI Studio, the lab looks for a published text from this perspective and summarizes it in its own words; it keeps the summary only when it opened the page of the text itself. Otherwise, it writes a fictional, AI-generated scene. Each story says what it is, and none shows what the people affected actually think. You can think about a story in the conversation of the step, continue without one, or skip the window."
+
 -- In the step '{0}', you can sort twelve values in three rounds by how important they are to you for this occasion, add values of your own, and choose two or three to look at more closely. The conversation of the step knows your card sort and builds on it; the later steps learn what you take from it through its confirmed work state. The card sort is voluntary and no validated test of values or personality.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3258811819"] = "In the step '{0}', you can sort twelve values in three rounds by how important they are to you for this occasion, add values of your own, and choose two or three to look at more closely. The conversation of the step knows your card sort and builds on it; the later steps learn what you take from it through its confirmed work state. The card sort is voluntary and no validated test of values or personality."
 
@@ -1536,6 +1656,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3258811
 
 -- Simulated participants
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3371128229"] = "Simulated participants"
+
+-- The research agents receive only the public details about the event, which the form marks with a symbol. The search for a story in the window 'Another reality' receives only the perspective you enter there and, for a public event, its topic. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3475001490"] = "The research agents receive only the public details about the event, which the form marks with a symbol. The search for a story in the window 'Another reality' receives only the perspective you enter there and, for a public event, its topic. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event."
+
+-- The research agents receive only the public details about the event, which the form marks with a symbol. The search for a story in the window 'Another reality' receives only the perspective you enter there and, for a public event, its topic. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3475001490::INFORMAL"] = "The research agents receive only the public details about the event, which the form marks with a symbol. The search for a story in the window 'Another reality' receives only the perspective you enter there and, for a public event, its topic. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event."
 
 -- How to proceed
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3627201124"] = "How to proceed"
@@ -1558,12 +1684,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3771709
 -- Your organization has set guidelines for public appearances, which you find above your preparations. The conversations of the steps know them as information, and the material '{0}' ends with them. They add to the rules of the lab: where they contradict them, the rules of the lab apply, and the conversation points that out. Sharing with the research team leaves them out, since they would reveal your organization.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3771709114::INFORMAL"] = "Your organization has set guidelines for public appearances, which you find above your preparations. The conversations of the steps know them as information, and the material '{0}' ends with them. They add to the rules of the lab: where they contradict them, the rules of the lab apply, and the conversation points that out. Sharing with the research team leaves them out, since they would reveal your organization."
 
--- Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you take over one by one.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3813171730"] = "Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you take over one by one."
-
--- Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you take over one by one.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3813171730::INFORMAL"] = "Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you take over one by one."
-
 -- Uncertainties and the limits of your expertise stay visible.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T3849094383"] = "Uncertainties and the limits of your expertise stay visible."
 
@@ -1584,12 +1704,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T4050768
 
 -- Counterarguments are presented fairly.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T4133199796"] = "Counterarguments are presented fairly."
-
--- The research agents receive only the public details about the event, which the form marks with a symbol. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T4196036922"] = "The research agents receive only the public details about the event, which the form marks with a symbol. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event."
-
--- The research agents receive only the public details about the event, which the form marks with a symbol. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T4196036922::INFORMAL"] = "The research agents receive only the public details about the event, which the form marks with a symbol. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. The conversations of the steps never search the web themselves: they only read web pages whose addresses stand in them, e.g., the link to the event."
 
 -- The strategy fits your real speaking time and focuses on a few key messages.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T571189717"] = "The strategy fits your real speaking time and focuses on a few key messages."
@@ -1617,6 +1731,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T8042161
 
 -- The lab is a tool for reflection and training for researchers and science communicators. It helps you prepare a challenging public appearance, such as a talk, a panel discussion, an interview, or a hearing: not only its content, but also its strategy and its ethics. You clarify your goals and your roles, make scientific uncertainties and assumptions about values visible, reflect on framing, and practice critical questions.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T804216196::INFORMAL"] = "The lab is a tool for reflection and training for researchers and science communicators. It helps you prepare a challenging public appearance, such as a talk, a panel discussion, an interview, or a hearing: not only its content, but also its strategy and its ethics. You clarify your goals and your roles, make scientific uncertainties and assumptions about values visible, reflect on framing, and practice critical questions."
+
+-- Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you find below the form as well.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T965372705"] = "Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you find below the form as well."
+
+-- Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you find below the form as well.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T965372705::INFORMAL"] = "Once a step is largely clear, let the lab create its work state below the conversation. You check and edit it, and once you confirm it, the later steps build on it. The lab also suggests values for empty fields of 'Your details', which you find below the form as well."
 
 -- Image of {0} × {1} pixels, added on {2}
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T1012777859"] = "Image of {0} × {1} pixels, added on {2}"
@@ -1765,6 +1885,114 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLONBOARDING::T180931232
 -- Please select a provider.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLONBOARDING::T1809312323::INFORMAL"] = "Please select a provider."
 
+-- Continue without a story
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1006112134"] = "Continue without a story"
+
+-- AI Studio could not delete the story. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1242753237"] = "AI Studio could not delete the story. Please try again."
+
+-- AI Studio could not delete the story. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1242753237::INFORMAL"] = "AI Studio could not delete the story. Please try again."
+
+-- Stop
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1266644741"] = "Stop"
+
+-- Another reality
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1318333588"] = "Another reality"
+
+-- The message did not reach the conversation. Wait until the conversation has answered, and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1358816678"] = "The message did not reach the conversation. Wait until the conversation has answered, and try again."
+
+-- The message did not reach the conversation. Wait until the conversation has answered, and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1358816678::INFORMAL"] = "The message did not reach the conversation. Wait until the conversation has answered, and try again."
+
+-- AI Studio could not store the perspective. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1380722648"] = "AI Studio could not store the perspective. Please try again."
+
+-- AI Studio could not store the perspective. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1380722648::INFORMAL"] = "AI Studio could not store the perspective. Please try again."
+
+-- Delete
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1469573738"] = "Delete"
+
+-- Read a short story from the perspective of people whom you have considered little so far, and think about what matters to them and where values collide. The lab looks for a published text from this perspective, such as a report or an essay, and summarizes it. If it finds none whose source it can check, it writes a fictional scene. Every story shows which of the two it is.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1470913405"] = "Read a short story from the perspective of people whom you have considered little so far, and think about what matters to them and where values collide. The lab looks for a published text from this perspective, such as a report or an essay, and summarizes it. If it finds none whose source it can check, it writes a fictional scene. Every story shows which of the two it is."
+
+-- Read a short story from the perspective of people whom you have considered little so far, and think about what matters to them and where values collide. The lab looks for a published text from this perspective, such as a report or an essay, and summarizes it. If it finds none whose source it can check, it writes a fictional scene. Every story shows which of the two it is.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1470913405::INFORMAL"] = "Read a short story from the perspective of people whom you have considered little so far, and think about what matters to them and where values collide. The lab looks for a published text from this perspective, such as a report or an essay, and summarizes it. If it finds none whose source it can check, it writes a fictional scene. Every story shows which of the two it is."
+
+-- Delete the story from the perspective '{0}'? The lab cannot bring it back.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1790622115"] = "Delete the story from the perspective '{0}'? The lab cannot bring it back."
+
+-- Delete the story from the perspective '{0}'? The lab cannot bring it back.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1790622115::INFORMAL"] = "Delete the story from the perspective '{0}'? The lab cannot bring it back."
+
+-- To find a published text, the lab sends only the perspective to a web search.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1984161851"] = "To find a published text, the lab sends only the perspective to a web search."
+
+-- To find a published text, the lab sends only the perspective to a web search.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T1984161851::INFORMAL"] = "To find a published text, the lab sends only the perspective to a web search."
+
+-- Stories read: {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T2827553102"] = "Stories read: {0}"
+
+-- Read a story
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T295819355"] = "Read a story"
+
+-- AI Studio cannot open the stories of this preparation. Their file may be damaged, or a newer version of AI Studio stored it. AI Studio leaves the file unchanged.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T298321595"] = "AI Studio cannot open the stories of this preparation. Their file may be damaged, or a newer version of AI Studio stored it. AI Studio leaves the file unchanged."
+
+-- Skip
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3247949794"] = "Skip"
+
+-- Told on {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3274391435"] = "Told on {0}"
+
+-- Think about it in the conversation
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3472901456"] = "Think about it in the conversation"
+
+-- Another perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3509723958"] = "Another perspective"
+
+-- Perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3741716405"] = "Perspective"
+
+-- I have read the story from the perspective '{0}' and would like to think about it.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T3887937539"] = "I have read the story from the perspective '{0}' and would like to think about it."
+
+-- Delete story
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4040575083"] = "Delete story"
+
+-- Whose everyday life would you like to understand better? For example: relatives who care for a parent in the countryside. You can also let the lab suggest a perspective.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4063983519"] = "Whose everyday life would you like to understand better? For example: relatives who care for a parent in the countryside. You can also let the lab suggest a perspective."
+
+-- Whose everyday life would you like to understand better? For example: relatives who care for a parent in the countryside. You can also let the lab suggest a perspective.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4063983519::INFORMAL"] = "Whose everyday life would you like to understand better? For example: relatives who care for a parent in the countryside. You can also let the lab suggest a perspective."
+
+-- For a scene, the model receives the perspective, the topic of the event, and the topic and the short description of your contribution. To suggest a perspective, it also receives your notes on other perspectives and the perspectives of your earlier stories. What you wrote under '{0}', your material, and your conversations never reach a story.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4139509148"] = "For a scene, the model receives the perspective, the topic of the event, and the topic and the short description of your contribution. To suggest a perspective, it also receives your notes on other perspectives and the perspectives of your earlier stories. What you wrote under '{0}', your material, and your conversations never reach a story."
+
+-- For a scene, the model receives the perspective, the topic of the event, and the topic and the short description of your contribution. To suggest a perspective, it also receives your notes on other perspectives and the perspectives of your earlier stories. What you wrote under '{0}', your material, and your conversations never reach a story.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4139509148::INFORMAL"] = "For a scene, the model receives the perspective, the topic of the event, and the topic and the short description of your contribution. To suggest a perspective, it also receives your notes on other perspectives and the perspectives of your earlier stories. What you wrote under '{0}', your material, and your conversations never reach a story."
+
+-- The lab cannot search the web with the selected provider and your tool settings. Therefore, it writes a fictional scene, and nothing goes to the web.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4151560824"] = "The lab cannot search the web with the selected provider and your tool settings. Therefore, it writes a fictional scene, and nothing goes to the web."
+
+-- The lab cannot search the web with the selected provider and your tool settings. Therefore, it writes a fictional scene, and nothing goes to the web.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4151560824::INFORMAL"] = "The lab cannot search the web with the selected provider and your tool settings. Therefore, it writes a fictional scene, and nothing goes to the web."
+
+-- To find a published text, the lab sends only the perspective and the topic of the event to a web search, the topic as '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4266850740"] = "To find a published text, the lab sends only the perspective and the topic of the event to a web search, the topic as '{0}'."
+
+-- To find a published text, the lab sends only the perspective and the topic of the event to a web search, the topic as '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T4266850740::INFORMAL"] = "To find a published text, the lab sends only the perspective and the topic of the event to a web search, the topic as '{0}'."
+
+-- I would like to think about the perspective '{0}' without a story.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T525283405"] = "I would like to think about the perspective '{0}' without a story."
+
+-- I would like to continue without a story.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLOTHERREALITY::T841576398"] = "I would like to continue without a story."
+
 -- Not researched yet
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLPERSONRESEARCHPANEL::T1044513948"] = "Not researched yet"
 
@@ -1903,6 +2131,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T108
 -- The details of this step changed after this confirmation.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T116735836"] = "The details of this step changed after this confirmation."
 
+-- found no text from this perspective whose source the lab could check
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1185701753"] = "found no text from this perspective whose source the lab could check"
+
+-- Stories from other perspectives
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1286475807"] = "Stories from other perspectives"
+
 -- Appendix: the conversations
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1392283909"] = "Appendix: the conversations"
 
@@ -1911,6 +2145,18 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T149
 
 -- No confirmed work state names open questions.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1524103624"] = "No confirmed work state names open questions."
+
+-- Source
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1642243064"] = "Source"
+
+-- Summaries of published texts
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T1664887854"] = "Summaries of published texts"
+
+-- The stories themselves are left out, as they may contain personal disclosures.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T2315738013"] = "The stories themselves are left out, as they may contain personal disclosures."
+
+-- Web search
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T2639386875"] = "Web search"
 
 -- Open questions
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T2962485044"] = "Open questions"
@@ -1924,11 +2170,17 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T304
 -- No material was added.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3104633786"] = "No material was added."
 
+-- Fictional, AI-generated scenes
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3294141917"] = "Fictional, AI-generated scenes"
+
 -- Lab
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3303746196"] = "Lab"
 
 -- Material
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3419754368"] = "Material"
+
+-- Perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3741716405"] = "Perspective"
 
 -- Recording
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T3881628172"] = "Recording"
@@ -1944,6 +2196,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T416
 
 -- An earlier step changed after this confirmation.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T4271561391"] = "An earlier step changed after this confirmation."
+
+-- AI Studio could not read the stories.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLREFLECTIONFOLDER::T992183627"] = "AI Studio could not read the stories."
 
 -- The tool 'Web Search' is not set up yet. Therefore, the lab cannot research the event on the web. To let the lab research, set the tool up in the tool settings.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESEARCHAVAILABILITY::T1533623659"] = "The tool 'Web Search' is not set up yet. Therefore, the lab cannot research the event on the web. To let the lab research, set the tool up in the tool settings."
@@ -2188,6 +2443,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTKINDEXTENSIONS::
 -- The lab writes this material
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T1161855660"] = "The lab writes this material"
 
+-- No, the folder leaves out your personal involvement, the stories, and, in the appendix, the conversation of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T1246743752"] = "No, the folder leaves out your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"
+
+-- No, the folder leaves out your personal involvement, the stories, and, in the appendix, the conversation of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T1246743752::INFORMAL"] = "No, the folder leaves out your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"
+
 -- Stop
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T1266644741"] = "Stop"
 
@@ -2239,12 +2500,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2174778813"]
 -- These steps have no confirmed work state yet: {0}. The materials use only what you confirmed and name what is still open.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2174778813::INFORMAL"] = "These steps have no confirmed work state yet: {0}. The materials use only what you confirmed and name what is still open."
 
--- No, the folder leaves out your personal involvement and, in the appendix, the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T219251710"] = "No, the folder leaves out your personal involvement and, in the appendix, the conversation of '{0}'"
-
--- No, the folder leaves out your personal involvement and, in the appendix, the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T219251710::INFORMAL"] = "No, the folder leaves out your personal involvement and, in the appendix, the conversation of '{0}'"
-
 -- Discard draft
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2273967454"] = "Discard draft"
 
@@ -2268,12 +2523,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2679230892"]
 
 -- Confirm
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2709768687"] = "Confirm"
-
--- Yes, the folder holds your personal involvement and, in the appendix, the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2791825400"] = "Yes, the folder holds your personal involvement and, in the appendix, the conversation of '{0}'"
-
--- Yes, the folder holds your personal involvement and, in the appendix, the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2791825400::INFORMAL"] = "Yes, the folder holds your personal involvement and, in the appendix, the conversation of '{0}'"
 
 -- A work state changed since you confirmed this material. Please create it anew, or check whether it still fits.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T2881263992"] = "A work state changed since you confirmed this material. Please create it anew, or check whether it still fits."
@@ -2320,6 +2569,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T661725016::I
 -- Outdated
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T724820205"] = "Outdated"
 
+-- Yes, the folder holds your personal involvement, the stories, and, in the appendix, the conversation of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T907602778"] = "Yes, the folder holds your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"
+
+-- Yes, the folder holds your personal involvement, the stories, and, in the appendix, the conversation of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T907602778::INFORMAL"] = "Yes, the folder holds your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"
+
 -- Show preview
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESULTS::T934952176"] = "Show preview"
 
@@ -2353,29 +2608,23 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T14465551
 -- Shared session
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T1494358904"] = "Shared session"
 
--- No, the file leaves out your personal involvement and the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T1859480999"] = "No, the file leaves out your personal involvement and the conversation of '{0}'"
-
--- No, the file leaves out your personal involvement and the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T1859480999::INFORMAL"] = "No, the file leaves out your personal involvement and the conversation of '{0}'"
-
 -- What AI Studio replaced ({0})
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2050374220"] = "What AI Studio replaced ({0})"
 
 -- Share with the research team
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2202378897"] = "Share with the research team"
 
--- Yes, the file holds your personal involvement and the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2300527633"] = "Yes, the file holds your personal involvement and the conversation of '{0}'"
-
--- Yes, the file holds your personal involvement and the conversation of '{0}'
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2300527633::INFORMAL"] = "Yes, the file holds your personal involvement and the conversation of '{0}'"
-
 -- Placeholder
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2307342650"] = "Placeholder"
 
 -- Send it
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2402701656"] = "Send it"
+
+-- Yes, the file holds your personal involvement, the conversation, and the stories of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2531055953"] = "Yes, the file holds your personal involvement, the conversation, and the stories of '{0}'"
+
+-- Yes, the file holds your personal involvement, the conversation, and the stories of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T2531055953::INFORMAL"] = "Yes, the file holds your personal involvement, the conversation, and the stories of '{0}'"
 
 -- Further terms, one per line
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T275020693"] = "Further terms, one per line"
@@ -2464,6 +2713,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T89217506
 -- Your mail program sends the mail from your own address, so the research team sees who sends it. AI Studio anonymizes only the content of the file. The research institution stores your pseudonymized data so that nobody can link it to you or to your sender address.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T892175069::INFORMAL"] = "Your mail program sends the mail from your own address, so the research team sees who sends it. AI Studio anonymizes only the content of the file. The research institution stores your pseudonymized data so that nobody can link it to you or to your sender address."
 
+-- No, the file leaves out your personal involvement, the conversation, and the stories of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T951470935"] = "No, the file leaves out your personal involvement, the conversation, and the stories of '{0}'"
+
+-- No, the file leaves out your personal involvement, the conversation, and the stories of '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T951470935::INFORMAL"] = "No, the file leaves out your personal involvement, the conversation, and the stories of '{0}'"
+
 -- Create preview anew
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREDIALOG::T953794800"] = "Create preview anew"
 
@@ -2485,11 +2740,23 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T10
 -- Card sort
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T116016553"] = "Card sort"
 
+-- found no text from this perspective whose source the lab could check
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1185701753"] = "found no text from this perspective whose source the lab could check"
+
+-- Stories from other perspectives
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1286475807"] = "Stories from other perspectives"
+
 -- No conversation.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1296316689"] = "No conversation."
 
 -- Research on the web
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1322369504"] = "Research on the web"
+
+-- Source
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1642243064"] = "Source"
+
+-- Summaries of published texts
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1664887854"] = "Summaries of published texts"
 
 -- Shared on
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1703957189"] = "Shared on"
@@ -2500,8 +2767,14 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T18
 -- left out
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T1940843988"] = "left out"
 
+-- The stories themselves are left out, as they may contain personal disclosures.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T2315738013"] = "The stories themselves are left out, as they may contain personal disclosures."
+
 -- Details
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T247611973"] = "Details"
+
+-- Web search
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T2639386875"] = "Web search"
 
 -- Conversation
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T2640583206"] = "Conversation"
@@ -2527,6 +2800,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T32
 -- Person
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3278826400"] = "Person"
 
+-- Fictional, AI-generated scenes
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3294141917"] = "Fictional, AI-generated scenes"
+
 -- Lab
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3303746196"] = "Lab"
 
@@ -2548,6 +2824,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T36
 -- BeyondFacts Lab: a shared session
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3731741448"] = "BeyondFacts Lab: a shared session"
 
+-- Perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3741716405"] = "Perspective"
+
 -- To look at more closely
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T3757621498"] = "To look at more closely"
 
@@ -2565,6 +2844,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T72
 
 -- None
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T810547195"] = "None"
+
+-- AI Studio could not read the stories.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSHAREMODELBUILDER::T992183627"] = "AI Studio could not read the stories."
 
 -- Choose the person:
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSIMULATIONCHOICE::T1010486410"] = "Choose the person:"
@@ -2767,6 +3049,87 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTEPFORM::T3011046288:
 -- Public detail: the research of the lab receives it
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTEPFORM::T3459633363"] = "Public detail: the research of the lab receives it"
 
+-- The lab searches the web for a published text from this perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYACTIVITYEXTENSIONS::T2869638651"] = "The lab searches the web for a published text from this perspective"
+
+-- The lab writes a fictional scene from this perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYACTIVITYEXTENSIONS::T3089102565"] = "The lab writes a fictional scene from this perspective"
+
+-- The lab suggests a perspective
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYACTIVITYEXTENSIONS::T444944527"] = "The lab suggests a perspective"
+
+-- Fictional, AI-generated scene
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYKINDEXTENSIONS::T1598179516"] = "Fictional, AI-generated scene"
+
+-- Summary of a published text
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYKINDEXTENSIONS::T787630324"] = "Summary of a published text"
+
+-- The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T1150375027"] = "The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again."
+
+-- The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T1150375027::INFORMAL"] = "The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again."
+
+-- The lab cannot write a scene from the perspective '{0}'. Please choose another perspective.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T189160163"] = "The lab cannot write a scene from the perspective '{0}'. Please choose another perspective."
+
+-- The lab cannot write a scene from the perspective '{0}'. Please choose another perspective.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T189160163::INFORMAL"] = "The lab cannot write a scene from the perspective '{0}'. Please choose another perspective."
+
+-- This version of AI Studio cannot open the stories of this preparation. They stay as they are.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T2274507310"] = "This version of AI Studio cannot open the stories of this preparation. They stay as they are."
+
+-- The lab could not suggest a perspective. Please try again, or enter one yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T2524741603"] = "The lab could not suggest a perspective. Please try again, or enter one yourself."
+
+-- The lab could not suggest a perspective. Please try again, or enter one yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T2524741603::INFORMAL"] = "The lab could not suggest a perspective. Please try again, or enter one yourself."
+
+-- AI Studio could not finish the story or the perspective. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T3004370137"] = "AI Studio could not finish the story or the perspective. Please try again."
+
+-- AI Studio could not finish the story or the perspective. Please try again.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYTELLER::T3004370137::INFORMAL"] = "AI Studio could not finish the story or the perspective. Please try again."
+
+-- This scene is made up. It shows a possible view and is no report about real people. Check your assumptions with people who are actually affected.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T1517929130"] = "This scene is made up. It shows a possible view and is no report about real people. Check your assumptions with people who are actually affected."
+
+-- This scene is made up. It shows a possible view and is no report about real people. Check your assumptions with people who are actually affected.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T1517929130::INFORMAL"] = "This scene is made up. It shows a possible view and is no report about real people. Check your assumptions with people who are actually affected."
+
+-- The web search received the perspective '{0}' only.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T1519449354"] = "The web search received the perspective '{0}' only."
+
+-- The web search received the perspective '{0}' and the topic of the event '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T1812549816"] = "The web search received the perspective '{0}' and the topic of the event '{1}'."
+
+-- The web search found no text from this perspective whose source the lab could check. Therefore, the lab wrote a fictional scene.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T1815009807"] = "The web search found no text from this perspective whose source the lab could check. Therefore, the lab wrote a fictional scene."
+
+-- Summary of a text by {0}: {1}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T2220813030"] = "Summary of a text by {0}: {1}"
+
+-- Source checked
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T2495138993"] = "Source checked"
+
+-- The address of this page came from the web search, and the lab read the page itself. Open the text to judge it yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T257974949"] = "The address of this page came from the web search, and the lab read the page itself. Open the text to judge it yourself."
+
+-- The address of this page came from the web search, and the lab read the page itself. Open the text to judge it yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T257974949::INFORMAL"] = "The address of this page came from the web search, and the lab read the page itself. Open the text to judge it yourself."
+
+-- This is a summary in the words of the lab, not the text itself. Read the text to judge it yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T2733881264"] = "This is a summary in the words of the lab, not the text itself. Read the text to judge it yourself."
+
+-- This is a summary in the words of the lab, not the text itself. Read the text to judge it yourself.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T2733881264::INFORMAL"] = "This is a summary in the words of the lab, not the text itself. Read the text to judge it yourself."
+
+-- Open the text
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T2871247969"] = "Open the text"
+
+-- Quotation from the text: '{0}'
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLSTORYVIEW::T3021039797"] = "Quotation from the text: '{0}'"
+
 -- {0} of at most {1} values chosen.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLVALUECARDSORT::T2016759665"] = "{0} of at most {1} values chosen."
 
@@ -2845,6 +3208,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLVALUECATEGORYEXTENSION
 -- Especially important
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLVALUECATEGORYEXTENSIONS::T3612865466"] = "Especially important"
 
+-- The lab researches on the web with several agents: one for each topic, and several for each person you choose. They receive only the public details about the event, the names and list entries of these people, and, for a story, the perspective you enter. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. Your decision holds for this preparation until you close AI Studio.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWEBRESEARCHCONSENT::T2379857409"] = "The lab researches on the web with several agents: one for each topic, and several for each person you choose. They receive only the public details about the event, the names and list entries of these people, and, for a story, the perspective you enter. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. Your decision holds for this preparation until you close AI Studio."
+
+-- The lab researches on the web with several agents: one for each topic, and several for each person you choose. They receive only the public details about the event, the names and list entries of these people, and, for a story, the perspective you enter. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. Your decision holds for this preparation until you close AI Studio.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWEBRESEARCHCONSENT::T2379857409::INFORMAL"] = "The lab researches on the web with several agents: one for each topic, and several for each person you choose. They receive only the public details about the event, the names and list entries of these people, and, for a story, the perspective you enter. Your other details, your material, your work states, and your conversations stay in your preparation and never reach a search. Your decision holds for this preparation until you close AI Studio."
+
 -- The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEGENERATOR::T1150375027"] = "The file '{0}' in the test folder of the BeyondFacts Lab contains the placeholder '{1}', which the lab does not fill in this file. Please correct the file and try again."
 
@@ -2893,6 +3262,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T25844
 -- Confirm
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T2709768687"] = "Confirm"
 
+-- The lab suggests values for empty fields of your details. You find the suggestions below the form 'Your details', where you take them over.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T2861944777"] = "The lab suggests values for empty fields of your details. You find the suggestions below the form 'Your details', where you take them over."
+
+-- The lab suggests values for empty fields of your details. You find the suggestions below the form 'Your details', where you take them over.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T2861944777::INFORMAL"] = "The lab suggests values for empty fields of your details. You find the suggestions below the form 'Your details', where you take them over."
+
 -- You confirmed this work state on {0}. The lab builds on it in the later steps.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T2988765196"] = "You confirmed this work state on {0}. The lab builds on it in the later steps."
 
@@ -2905,26 +3280,11 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T30774
 -- The work state of an earlier step changed since you confirmed this one. Please check whether it still fits, and confirm it again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3077450290::INFORMAL"] = "The work state of an earlier step changed since you confirmed this one. Please check whether it still fits, and confirm it again."
 
--- Suggestions for your details
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3210808530"] = "Suggestions for your details"
-
--- Suggestions for your details
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3210808530::INFORMAL"] = "Suggestions for your details"
-
 -- Edit
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3267849393"] = "Edit"
 
 -- Create anew
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3560413436"] = "Create anew"
-
--- The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3706312341"] = "The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then."
-
--- The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3706312341::INFORMAL"] = "The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then."
-
--- Take over
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T3967633552"] = "Take over"
 
 -- AI Studio could not save the work state. Please try again.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T4108327582"] = "AI Studio could not save the work state. Please try again."
@@ -2940,9 +3300,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T52508
 
 -- AI Studio cannot open the work state of this step. Its file may be damaged, or a newer version of AI Studio stored it. AI Studio leaves the file unchanged.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T525089541::INFORMAL"] = "AI Studio cannot open the work state of this step. Its file may be damaged, or a newer version of AI Studio stored it. AI Studio leaves the file unchanged."
-
--- Dismiss
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T643372531"] = "Dismiss"
 
 -- Work state confirmed by you
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLWORKSTATEPANEL::T721492302"] = "Work state confirmed by you"
@@ -6676,12 +7033,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T144139589"
 -- The template has no layouts with room for content.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1443064107"] = "The template has no layouts with room for content."
 
--- The PowerPoint template of your organization is not available right now, e.g., because its network drive cannot be reached. Until it is, the assistant plans an outline only.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1473992941"] = "The PowerPoint template of your organization is not available right now, e.g., because its network drive cannot be reached. Until it is, the assistant plans an outline only."
-
--- The PowerPoint template of your organization is not available right now, e.g., because its network drive cannot be reached. Until it is, the assistant plans an outline only.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1473992941::INFORMAL"] = "The PowerPoint template of your organization is not available right now, e.g., because its network drive cannot be reached. Until it is, the assistant plans an outline only."
-
 -- Occasion of the presentation
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1500915876"] = "Occasion of the presentation"
 
@@ -6715,6 +7066,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1883918574
 -- These files are already attached as pictures for the slides and were removed from the documents: {0}
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1915311879"] = "These files are already attached as pictures for the slides and were removed from the documents: {0}"
 
+-- The template file cannot be found.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1941431282"] = "The template file cannot be found."
+
 -- Please provide a text or at least one valid document or image.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2013746884"] = "Please provide a text or at least one valid document or image."
 
@@ -6744,6 +7098,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2384026372
 
 -- (Optional) Important Aspects
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T24391765"] = "(Optional) Important Aspects"
+
+-- Choose one of your PowerPoint templates (.pptx, .potx) whose layouts the slides should use. You add your templates with the button next to the list or in the app settings. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T244737996"] = "Choose one of your PowerPoint templates (.pptx, .potx) whose layouts the slides should use. You add your templates with the button next to the list or in the app settings. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export."
+
+-- Choose one of your PowerPoint templates (.pptx, .potx) whose layouts the slides should use. You add your templates with the button next to the list or in the app settings. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T244737996::INFORMAL"] = "Choose one of your PowerPoint templates (.pptx, .potx) whose layouts the slides should use. You add your templates with the button next to the list or in the app settings. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export."
 
 -- The folder holds no PNG or JPEG pictures.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2452478824"] = "The folder holds no PNG or JPEG pictures."
@@ -6802,9 +7162,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2823798965
 -- Pictures for the slides
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2882839332"] = "Pictures for the slides"
 
--- Use no template
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T2967784903"] = "Use no template"
-
 -- Please enter a title for the presentation. This will help the LLM to select more relevant content.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3013824309"] = "Please enter a title for the presentation. This will help the LLM to select more relevant content."
 
@@ -6841,12 +7198,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3306802135
 -- Advanced Options
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3393521529"] = "Advanced Options"
 
--- Choose a PowerPoint presentation or template (.pptx, .potx) whose layouts the slides should use. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3447420430"] = "Choose a PowerPoint presentation or template (.pptx, .potx) whose layouts the slides should use. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export."
-
--- Choose a PowerPoint presentation or template (.pptx, .potx) whose layouts the slides should use. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3447420430::INFORMAL"] = "Choose a PowerPoint presentation or template (.pptx, .potx) whose layouts the slides should use. The LLM then plans every slide for one of these layouts, and you can create a PowerPoint file (.pptx) in the design of your template, which other programs such as LibreOffice Impress open as well. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Without a template, you get an outline, which you can copy or export."
-
 -- Please specify the audience for the planned presentation. This will help the LLM to create a presentation that fits your needs. You can specify the audience profile, the age group, organizational level, and the expertise. You don't have to specify all of these parameters, for example you might only want to specify the audience profile and leave the other parameters at their default values.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3465256803"] = "Please specify the audience for the planned presentation. This will help the LLM to create a presentation that fits your needs. You can specify the audience profile, the age group, organizational level, and the expertise. You don't have to specify all of these parameters, for example you might only want to specify the audience profile and leave the other parameters at their default values."
 
@@ -6874,20 +7225,17 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3649769130
 -- Attach documents
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3666048746"] = "Attach documents"
 
--- Select a PowerPoint template
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3690748035"] = "Select a PowerPoint template"
-
 -- For each planning, the LLM gets a random {0} of them.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T382757370"] = "For each planning, the LLM gets a random {0} of them."
+
+-- These placeholders of the template got no value, so AI Studio removed them from the slides: {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3847685047"] = "These placeholders of the template got no value, so AI Studio removed them from the slides: {0}"
 
 -- Custom target language
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3848935911"] = "Custom target language"
 
 -- Create PowerPoint file
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3852632268"] = "Create PowerPoint file"
-
--- The template file does not exist.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3882045083"] = "The template file does not exist."
 
 -- Presentation title
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T3893271035"] = "Presentation title"
@@ -6996,6 +7344,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T21432
 
 -- When a new slide has no picture for a picture placeholder of its layout, it leaves the placeholder out, as every other placeholder without content. Keep these placeholders to insert pictures of your own later: PowerPoint shows them while you edit and hides them in the slide show.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T2143216044::INFORMAL"] = "When a new slide has no picture for a picture placeholder of its layout, it leaves the placeholder out, as every other placeholder without content. Keep these placeholders to insert pictures of your own later: PowerPoint shows them while you edit and hides them in the slide show."
+
+-- Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read PowerPoint templates of up to {1} MB. Please choose another template.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T3557034632"] = "Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read PowerPoint templates of up to {1} MB. Please choose another template."
+
+-- Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read PowerPoint templates of up to {1} MB. Please choose another template.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T3557034632::INFORMAL"] = "Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read PowerPoint templates of up to {1} MB. Please choose another template."
 
 -- Choose a folder with pictures and icons, e.g., the picture library of your organization. The LLM reads only their names, never the pictures themselves, and uses a picture where its name fits a slide; it does not have to use any. So clear names such as “rocket-launch.jpg” help. Only PNG and JPEG pictures count: many icons come as SVG, which the assistant leaves out. A picture whose name, or the name of one of its folders, the chosen folder included, starts with “icon” is an icon. An icon may appear on several slides and goes into picture placeholders of any size, except those which cover half the slide or more, as a background picture does. From a folder with more than {0} pictures, the LLM gets a random {0} of them for each planning.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANTTEXTS::T4122949257"] = "Choose a folder with pictures and icons, e.g., the picture library of your organization. The LLM reads only their names, never the pictures themselves, and uses a picture where its name fits a slide; it does not have to use any. So clear names such as “rocket-launch.jpg” help. Only PNG and JPEG pictures count: many icons come as SVG, which the assistant leaves out. A picture whose name, or the name of one of its folders, the chosen folder included, starts with “icon” is an icon. An icon may appear on several slides and goes into picture placeholders of any size, except those which cover half the slide or more, as a background picture does. From a folder with more than {0} pictures, the LLM gets a random {0} of them for each planning."
@@ -8170,6 +8524,9 @@ UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1350385882"] = "Yes, re
 -- Failed
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1434043348"] = "Failed"
 
+-- Declined
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1456918375"] = "Declined"
+
 -- Tool Calls ({0})
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1493057571"] = "Tool Calls ({0})"
 
@@ -8349,6 +8706,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ASSISTANTBLOCK::T1233815302"] = "Media tr
 
 -- Media transcription was canceled. Open the assistant to review it.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ASSISTANTBLOCK::T1233815302::INFORMAL"] = "Media transcription was canceled. Open the assistant to review it."
+
+-- The assistant is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ASSISTANTBLOCK::T1625981573"] = "The assistant is waiting for you to confirm a tool call."
+
+-- The assistant is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ASSISTANTBLOCK::T1625981573::INFORMAL"] = "The assistant is waiting for you to confirm a tool call."
 
 -- Media transcription failed. Open the assistant to review it.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ASSISTANTBLOCK::T2177964639"] = "Media transcription failed. Open the assistant to review it."
@@ -8560,6 +8923,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1875575968"] = "Click h
 -- Click here to attach files.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1875575968::INFORMAL"] = "Click here to attach files."
 
+-- Folders cannot be attached. Please drop files instead.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T2108607248"] = "Folders cannot be attached. Please drop files instead."
+
+-- Folders cannot be attached. Please drop files instead.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T2108607248::INFORMAL"] = "Folders cannot be attached. Please drop files instead."
+
 -- Transcribe media files
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T2178031033"] = "Transcribe media files"
 
@@ -8592,6 +8961,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T3172443094"] = "Media f
 
 -- Media files require a configured transcription provider. Configure one in the transcription settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T3172443094::INFORMAL"] = "Media files require a configured transcription provider. Configure one in the transcription settings."
+
+-- Folders cannot be attached.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T318166700"] = "Folders cannot be attached."
 
 -- The selected audio and video files will be prepared locally. Their audio will then be uploaded to the configured transcription provider.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T322693339"] = "The selected audio and video files will be prepared locally. Their audio will then be uploaded to the configured transcription provider."
@@ -8628,6 +9000,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1317408357"] = "Stop gene
 
 -- Save chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1516264254"] = "Save chat"
+
+-- To let the AI search them, select Find Files in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1541000654"] = "To let the AI search them, select Find Files in the tool selection, then drop them again."
+
+-- To let the AI search them, select Find Files in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1541000654::INFORMAL"] = "To let the AI search them, select Find Files in the tool selection, then drop them again."
 
 -- The media file could not be transcribed.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1543974632"] = "The media file could not be transcribed."
@@ -8790,6 +9168,51 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T831965343::INFORMAL"] = "
 
 -- approx. {0} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T857715435"] = "approx. {0} tokens"
+
+-- Select a folder for the AI to search
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1503448499"] = "Select a folder for the AI to search"
+
+-- The AI searches your home folder and the folders below.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1555496200"] = "The AI searches your home folder and the folders below."
+
+-- The AI searches your home folder and the folders below.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1555496200::INFORMAL"] = "The AI searches your home folder and the folders below."
+
+-- The AI searches only the folders below.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1883949815"] = "The AI searches only the folders below."
+
+-- The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T192739141"] = "The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well."
+
+-- The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T192739141::INFORMAL"] = "The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well."
+
+-- Not available right now
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3146699123"] = "Not available right now"
+
+-- The settings of Find Files allow only the folders you choose here. Add a folder so that the AI can search for files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3322547081"] = "The settings of Find Files allow only the folders you choose here. Add a folder so that the AI can search for files."
+
+-- The settings of Find Files allow only the folders you choose here. Add a folder so that the AI can search for files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3322547081::INFORMAL"] = "The settings of Find Files allow only the folders you choose here. Add a folder so that the AI can search for files."
+
+-- Excluded in the tool settings
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3690206578"] = "Excluded in the tool settings"
+
+-- Add folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3732126600"] = "Add folder"
+
+-- The AI searches your home folder. Add a folder to search outside of it as well, such as another drive.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3768595544"] = "The AI searches your home folder. Add a folder to search outside of it as well, such as another drive."
+
+-- The AI searches your home folder. Add a folder to search outside of it as well, such as another drive.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3768595544::INFORMAL"] = "The AI searches your home folder. Add a folder to search outside of it as well, such as another drive."
+
+-- The AI searches the folders below and the fixed folders from the settings of Find Files: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4171837293"] = "The AI searches the folders below and the fixed folders from the settings of Find Files: {0}."
+
+-- Remove folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4233159539"] = "Remove folder"
 
 -- Create template from current chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATTEMPLATESELECTION::T1112722156"] = "Create template from current chat"
@@ -9136,12 +9559,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1259707710"] = "Your projec
 -- Your projects in the Visual Briefing Assistant.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1259707710::INFORMAL"] = "Your projects in the Visual Briefing Assistant."
 
--- Your temporary chats, along with their transcripts.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1293614512"] = "Your temporary chats, along with their transcripts."
-
--- Your temporary chats, along with their transcripts.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1293614512::INFORMAL"] = "Your temporary chats, along with their transcripts."
-
 -- What belongs into a backup
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1682175486"] = "What belongs into a backup"
 
@@ -9150,6 +9567,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T170332953"] = "The index of
 
 -- The index of your local data sources: which files AI Studio embedded, and their text.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T170332953::INFORMAL"] = "The index of your local data sources: which files AI Studio embedded, and their text."
+
+-- Your chats in workspaces, along with their transcripts and the documents the AI loaded from the web.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1910352547"] = "Your chats in workspaces, along with their transcripts and the documents the AI loaded from the web."
+
+-- Your chats in workspaces, along with their transcripts and the documents the AI loaded from the web.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1910352547::INFORMAL"] = "Your chats in workspaces, along with their transcripts and the documents the AI loaded from the web."
 
 -- Keys with which AI Studio protects data in its user interface. Only the Flatpak keeps them here, and on another computer, AI Studio creates new ones.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1981169629"] = "Keys with which AI Studio protects data in its user interface. Only the Flatpak keeps them here, and on another computer, AI Studio creates new ones."
@@ -9262,6 +9685,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3655837348::INFORMAL"] = "B
 -- Files which AI Studio needs only for a moment and deletes again.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T366353671"] = "Files which AI Studio needs only for a moment and deletes again."
 
+-- Results which AI Studio keeps to save work, such as what a model found out about the fields and parts of a document template. Without them, AI Studio does the work again when needed.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3676570373"] = "Results which AI Studio keeps to save work, such as what a model found out about the fields and parts of a document template. Without them, AI Studio does the work again when needed."
+
 -- What the AI received in your chats besides your messages, such as the content of attached files, the results of tools, and passages of your data sources. It is part of your chats.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3806894665"] = "What the AI received in your chats besides your messages, such as the content of attached files, the results of tools, and passages of your data sources. It is part of your chats."
 
@@ -9280,12 +9706,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T4093107108"] = "Your API ke
 -- Your API keys, tokens, and passwords are not in these folders. AI Studio keeps them in the secure storage of your OS. After you restored your data on another computer, enter them there once more.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T4093107108::INFORMAL"] = "Your API keys, tokens, and passwords are not in these folders. AI Studio keeps them in the secure storage of your OS. After you restored your data on another computer, enter them there once more."
 
--- Your chats in workspaces, along with their transcripts.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T509585668"] = "Your chats in workspaces, along with their transcripts."
-
--- Your chats in workspaces, along with their transcripts.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T509585668::INFORMAL"] = "Your chats in workspaces, along with their transcripts."
-
 -- Log files. They help when something goes wrong, but they hold none of your data.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T53143530"] = "Log files. They help when something goes wrong, but they hold none of your data."
 
@@ -9303,6 +9723,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T813925103"] = "The followin
 
 -- On this computer, the data folder lies inside the configuration folder. A backup of the configuration folder therefore takes the data folder along.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T91194331"] = "On this computer, the data folder lies inside the configuration folder. A backup of the configuration folder therefore takes the data folder along."
+
+-- Your temporary chats, along with their transcripts and the documents the AI loaded from the web.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T934498463"] = "Your temporary chats, along with their transcripts and the documents the AI loaded from the web."
+
+-- Your temporary chats, along with their transcripts and the documents the AI loaded from the web.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T934498463::INFORMAL"] = "Your temporary chats, along with their transcripts and the documents the AI loaded from the web."
 
 -- Local File, requires an embedding provider
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEADDBUTTONS::T1317002733"] = "Local File, requires an embedding provider"
@@ -9403,6 +9829,78 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCECLOUDEMBEDDINGWARNING::T3793916
 -- The selected file
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCECLOUDEMBEDDINGWARNING::T3999057817"] = "The selected file"
 
+-- Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1034185357"] = "Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise."
+
+-- Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1034185357::INFORMAL"] = "Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise."
+
+-- Index the checked-out branch instead
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1037996426"] = "Index the checked-out branch instead"
+
+-- None yet
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1093783801"] = "None yet"
+
+-- When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on "Keep Git repositories on their indexed branch?" in the settings of this data source.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1178476806"] = "When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on \"Keep Git repositories on their indexed branch?\" in the settings of this data source."
+
+-- When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on "Keep Git repositories on their indexed branch?" in the settings of this data source.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1178476806::INFORMAL"] = "When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on \"Keep Git repositories on their indexed branch?\" in the settings of this data source."
+
+-- Git repositories
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1201359693"] = "Git repositories"
+
+-- Not bound to a branch yet
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1600694310"] = "Not bound to a branch yet"
+
+-- AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1837426578"] = "AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository."
+
+-- AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1837426578::INFORMAL"] = "AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository."
+
+-- Index the Checked-Out Branch
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T202573056"] = "Index the Checked-Out Branch"
+
+-- Up to date
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2070757503"] = "Up to date"
+
+-- Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2180630774"] = "Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated."
+
+-- Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2180630774::INFORMAL"] = "Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated."
+
+-- Kept as indexed
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2686888394"] = "Kept as indexed"
+
+-- Git is at work
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2810575063"] = "Git is at work"
+
+-- Indexed
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2906901514"] = "Indexed"
+
+-- No branch (detached HEAD)
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3490164281"] = "No branch (detached HEAD)"
+
+-- Actions
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3865031940"] = "Actions"
+
+-- Repository
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3882076341"] = "Repository"
+
+-- State
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T502047894"] = "State"
+
+-- Checked out
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T532230022"] = "Checked out"
+
+-- Edit this data source
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T878700886"] = "Edit this data source"
+
+-- Kept while Git is at work
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T97156734"] = "Kept while Git is at work"
+
 -- AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T1006756723"] = "AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done."
 
@@ -9441,6 +9939,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T1652430727"] = "Ex
 
 -- Delete Data Source
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T1849107431"] = "Delete Data Source"
+
+-- Resume updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T190030524"] = "Resume updates"
 
 -- Are you sure you want to delete the mailbox '{0}'? Your mails stay on the server as they are. AI Studio only deletes its index of them and the stored password.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T2067030738"] = "Are you sure you want to delete the mailbox '{0}'? Your mails stay on the server as they are. AI Studio only deletes its index of them and the stored password."
@@ -9546,6 +10047,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4027572258"] = "Th
 
 -- This ERI data source has an access token configured. Do you want to include the encrypted access token in the export? Note: The recipient will need the same encryption secret to use the access token.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4027572258::INFORMAL"] = "This ERI data source has an access token configured. Do you want to include the encrypted access token in the export? Note: The recipient will need the same encryption secret to use the access token."
+
+-- Pause updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4099633551"] = "Pause updates"
 
 -- Waiting for indexing status
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4108252513"] = "Waiting for indexing status"
@@ -9763,6 +10267,27 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T4047623216"] = "
 -- The index of this data source cannot be read anymore. Open your data source settings with the gear icon above, then use the repair action there.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T4047623216::INFORMAL"] = "The index of this data source cannot be read anymore. Open your data source settings with the gear icon above, then use the repair action there."
 
+-- This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T624894309"] = "This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched."
+
+-- This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T624894309::INFORMAL"] = "This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched."
+
+-- Updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T1211135397"] = "Updates"
+
+-- No, keep the index up to date
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T3102714214"] = "No, keep the index up to date"
+
+-- Pause the updates?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T349805121"] = "Pause the updates?"
+
+-- Yes, keep the index as it is until you resume the updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T4174771884"] = "Yes, keep the index as it is until you resume the updates"
+
+-- Yes, keep the index as it is until you resume the updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T4174771884::INFORMAL"] = "Yes, keep the index as it is until you resume the updates"
+
 -- Settings of chat compression
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DIALOGTITLEWITHCHATCOMPRESSIONSETTINGS::T1424138911"] = "Settings of chat compression"
 
@@ -9843,6 +10368,99 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DIRECTCHATLAUNCHERSETTINGSACTION::T244391
 
 -- Change what this tile opens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DIRECTCHATLAUNCHERSETTINGSACTION::T4272203100"] = "Change what this tile opens"
+
+-- Export without template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTFORMATMENUITEMS::T2233581051"] = "Export without template"
+
+-- Manage your templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTFORMATMENUITEMS::T3058934130"] = "Manage your templates"
+
+-- Manage your templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTFORMATMENUITEMS::T3058934130::INFORMAL"] = "Manage your templates"
+
+-- Import Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEADDBUTTONS::T1030289141"] = "Import Document Template"
+
+-- Add Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEADDBUTTONS::T1147436565"] = "Add Document Template"
+
+-- Delete
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1469573738"] = "Delete"
+
+-- Placeholders of the Document Template '{0}'
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1571563628"] = "Placeholders of the Document Template '{0}'"
+
+-- View
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1582017048"] = "View"
+
+-- The template file cannot be found.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T1941431282"] = "The template file cannot be found."
+
+-- AI Studio analyzes the template '{0}' again at the next export into it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2127960611"] = "AI Studio analyzes the template '{0}' again at the next export into it."
+
+-- Delete Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2234428159"] = "Delete Document Template"
+
+-- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2410363932"] = "Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates."
+
+-- Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2410363932::INFORMAL"] = "Add your templates here, for example, the Word and PowerPoint templates of your organization. When you export a result to Word, you can choose one of your Word templates, and the Slide Assistant offers your PowerPoint templates."
+
+-- AI Studio holds no analysis of the template '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2665085202"] = "AI Studio holds no analysis of the template '{0}'."
+
+-- Edit Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2775745796"] = "Edit Document Template"
+
+-- View Document Template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T2970456417"] = "View Document Template"
+
+-- Edit
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3267849393"] = "Edit"
+
+-- Type
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3512062061"] = "Type"
+
+-- Actions
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3865031940"] = "Actions"
+
+-- Placeholders for document templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T3877561906"] = "Placeholders for document templates"
+
+-- This document template is managed by your organization.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T4151867878"] = "This document template is managed by your organization."
+
+-- This document template is managed by your organization.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T4151867878::INFORMAL"] = "This document template is managed by your organization."
+
+-- Analyze again
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T4269873947"] = "Analyze again"
+
+-- Document Template Name
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T440622073"] = "Document Template Name"
+
+-- Are you sure you want to delete the document template '{0}'?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T709706475"] = "Are you sure you want to delete the document template '{0}'?"
+
+-- Are you sure you want to delete the document template '{0}'?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T709706475::INFORMAL"] = "Are you sure you want to delete the document template '{0}'?"
+
+-- File
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T723007075"] = "File"
+
+-- No document templates configured yet.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T812166016"] = "No document templates configured yet."
+
+-- Check placeholders
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATEMANAGEMENT::T938073675"] = "Check placeholders"
+
+-- Manage your templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130"] = "Manage your templates"
+
+-- Manage your templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130::INFORMAL"] = "Manage your templates"
 
 -- Sections left unchanged because the AI model gave no usable answer for them: {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T1474806928"] = "Sections left unchanged because the AI model gave no usable answer for them: {0}"
@@ -10009,6 +10627,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEEXCLUSIONEDITOR::T913168756"] = "Rest
 -- Saving '{0}'...
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEEXPORTRUNNINGMESSAGE::T1063135893"] = "Saving '{0}'..."
 
+-- Cancel
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEEXPORTRUNNINGMESSAGE::T900713019"] = "Cancel"
+
 -- Exclude folders ending in build, such as build or app-build
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNHELP::T1241240542"] = "Exclude folders ending in build, such as build or app-build"
 
@@ -10041,6 +10662,36 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNHELP::T967949655"] = "Include 
 
 -- Pattern help and examples
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNSELECTION::T1369669520"] = "Pattern help and examples"
+
+-- Select a folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T1258911254"] = "Select a folder"
+
+-- Folders
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T1412427146"] = "Folders"
+
+-- The folder '{0}' is in the list already.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T2021360096"] = "The folder '{0}' is in the list already."
+
+-- AI Studio cannot add the folder '{0}', because its path contains a semicolon or a line break, which separate the folders of this list.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3303901210"] = "AI Studio cannot add the folder '{0}', because its path contains a semicolon or a line break, which separate the folders of this list."
+
+-- The list holds no folder.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3658514211"] = "The list holds no folder."
+
+-- Add folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3732126600"] = "Add folder"
+
+-- Your home folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T409529319"] = "Your home folder"
+
+-- Your home folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T409529319::INFORMAL"] = "Your home folder"
+
+-- Remove folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T4233159539"] = "Remove folder"
+
+-- Restore default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T913168756"] = "Restore default"
 
 -- LLMs can make mistakes. Check important information.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::HALLUZINATIONREMINDER::T3528806904"] = "LLMs can make mistakes. Check important information."
@@ -10717,6 +11368,66 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDATASOURCESE
 -- Preselect data source selection options?
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDATASOURCESELECTION::T991598424"] = "Preselect data source selection options?"
 
+-- Use the model of the chat or assistant, otherwise the app default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T1098995098"] = "Use the model of the chat or assistant, otherwise the app default"
+
+-- Optionally choose a model for analyzing templates. When left empty, the model selected in the chat or assistant you export from analyzes the template, or else the app-wide default provider.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T121360489"] = "Optionally choose a model for analyzing templates. When left empty, the model selected in the chat or assistant you export from analyzes the template, or else the app-wide default provider."
+
+-- Optionally choose a model for analyzing templates. When left empty, the model selected in the chat or assistant you export from analyzes the template, or else the app-wide default provider.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T121360489::INFORMAL"] = "Optionally choose a model for analyzing templates. When left empty, the model selected in the chat or assistant you export from analyzes the template, or else the app-wide default provider."
+
+-- Before an export fills a Word template for the first time, a model finds out what its fields and parts mean, e.g., which field takes the date of a letter and where its text goes. Placeholders which tell where the content goes, such as {{content}}, make this unnecessary. AI Studio keeps the result until the template file changes, until no export used it for 90 days, or until an update of AI Studio reads templates in a new way.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T3444326873"] = "Before an export fills a Word template for the first time, a model finds out what its fields and parts mean, e.g., which field takes the date of a letter and where its text goes. Placeholders which tell where the content goes, such as {{content}}, make this unnecessary. AI Studio keeps the result until the template file changes, until no export used it for 90 days, or until an update of AI Studio reads templates in a new way."
+
+-- AI Task: Document Structure Analysis
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTSTRUCTUREANALYSIS::T4084319324"] = "AI Task: Document Structure Analysis"
+
+-- Use the model of the chat or assistant, otherwise the app default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1098995098"] = "Use the model of the chat or assistant, otherwise the app default"
+
+-- The content does not answer every field of a template, e.g., the reference number of a letter. Marked in yellow, you find such fields quickly in Word.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1419499931"] = "The content does not answer every field of a template, e.g., the reference number of a letter. Marked in yellow, you find such fields quickly in Word."
+
+-- The content does not answer every field of a template, e.g., the reference number of a letter. Marked in yellow, you find such fields quickly in Word.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1419499931::INFORMAL"] = "The content does not answer every field of a template, e.g., the reference number of a letter. Marked in yellow, you find such fields quickly in Word."
+
+-- The model takes the content over word for word
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1835107590"] = "The model takes the content over word for word"
+
+-- AI Task: Filling Document Templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1902153481"] = "AI Task: Filling Document Templates"
+
+-- Adapt the content to the template?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T1931391290"] = "Adapt the content to the template?"
+
+-- The model may rewrite parts of the content to fit the template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T215842980"] = "The model may rewrite parts of the content to fit the template"
+
+-- The model may, e.g., split a table into the fields of the template or turn a bold line into a heading. It changes only the form and keeps every statement, name, number, and date.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T2423488797"] = "The model may, e.g., split a table into the fields of the template or turn a bold line into a heading. It changes only the form and keeps every statement, name, number, and date."
+
+-- The content only replaces the sample text of the template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3026662832"] = "The content only replaces the sample text of the template"
+
+-- Fields the model did not fill
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3371900599"] = "Fields the model did not fill"
+
+-- Optionally choose a model for filling templates. When left empty, the model selected in the chat or assistant you export from fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3718189153"] = "Optionally choose a model for filling templates. When left empty, the model selected in the chat or assistant you export from fills the template, or else the app-wide default provider. A model which must not see the content never fills the template."
+
+-- Optionally choose a model for filling templates. When left empty, the model selected in the chat or assistant you export from fills the template, or else the app-wide default provider. A model which must not see the content never fills the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3718189153::INFORMAL"] = "Optionally choose a model for filling templates. When left empty, the model selected in the chat or assistant you export from fills the template, or else the app-wide default provider. A model which must not see the content never fills the template."
+
+-- A model fills the fields of the template
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3827709301"] = "A model fills the fields of the template"
+
+-- Fill the fields of Word templates?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T3835395757"] = "Fill the fields of Word templates?"
+
+-- When content is exported into a Word template, a model fills the fields of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T4075426578"] = "When content is exported into a Word template, a model fills the fields of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template."
+
 -- Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKRETRIEVALCONTEXTVALIDATION::T1490986595"] = "Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations."
 
@@ -11221,6 +11932,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELCONFIDENCE::T90023
 -- Configure Data Sources
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELDATASOURCES::T476193103"] = "Configure Data Sources"
 
+-- Configure Document Templates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELDOCUMENTTEMPLATES::T1943847043"] = "Configure Document Templates"
+
 -- Embedding Result
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELEMBEDDINGS::T1387042335"] = "Embedding Result"
 
@@ -11449,14 +12163,26 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1112962504
 -- Settings
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1258653480"] = "Settings"
 
+-- works without these tools
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T168265585"] = "works without these tools"
+
 -- Description
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1725856265"] = "Description"
 
 -- Icon
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1759955728"] = "Icon"
 
+-- Allow a tool for the rest of the chat or for the assistant?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1942977831"] = "Allow a tool for the rest of the chat or for the assistant?"
+
 -- This tool still needs to be configured.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1958939818"] = "This tool still needs to be configured."
+
+-- You confirm the calls of this tool before they run.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2076919763"] = "You confirm the calls of this tool before they run."
+
+-- You confirm the calls of this tool before they run.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2076919763::INFORMAL"] = "You confirm the calls of this tool before they run."
 
 -- Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2160193517"] = "Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them."
@@ -11464,14 +12190,44 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2160193517
 -- Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2160193517::INFORMAL"] = "Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them."
 
+-- Right now, no tool requires your confirmation, so this matters only once one does.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2187451622"] = "Right now, no tool requires your confirmation, so this matters only once one does."
+
+-- Right now, no tool requires your confirmation, so this matters only once one does.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2187451622::INFORMAL"] = "Right now, no tool requires your confirmation, so this matters only once one does."
+
+-- Every call must be confirmed individually
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2203278705"] = "Every call must be confirmed individually"
+
+-- Confirm Every Tool Call Individually
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2316048814"] = "Confirm Every Tool Call Individually"
+
+-- Assistants which work in the background cannot show a tool call for confirmation. Once you confirm every call individually, they no longer use the tools which require your confirmation:
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2347358565"] = "Assistants which work in the background cannot show a tool call for confirmation. Once you confirm every call individually, they no longer use the tools which require your confirmation:"
+
+-- Assistants which work in the background cannot show a tool call for confirmation. Once you confirm every call individually, they no longer use the tools which require your confirmation:
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2347358565::INFORMAL"] = "Assistants which work in the background cannot show a tool call for confirmation. Once you confirm every call individually, they no longer use the tools which require your confirmation:"
+
 -- Missing required settings: {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2588115579"] = "Missing required settings: {0}"
 
 -- Enabled
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2626085950"] = "Enabled"
 
+-- These tools require your confirmation right now: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2631284264"] = "These tools require your confirmation right now: {0}."
+
+-- These tools require your confirmation right now: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2631284264::INFORMAL"] = "These tools require your confirmation right now: {0}."
+
 -- Name
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T266367750"] = "Name"
+
+-- Here you can set general settings for tools. Below the general settings, you can also configure each tool individually.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2747633749"] = "Here you can set general settings for tools. Below the general settings, you can also configure each tool individually."
+
+-- Here you can set general settings for tools. Below the general settings, you can also configure each tool individually.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2747633749::INFORMAL"] = "Here you can set general settings for tools. Below the general settings, you can also configure each tool individually."
 
 -- Switch this tool on to use it again.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2805631051"] = "Switch this tool on to use it again."
@@ -11485,14 +12241,20 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3035030488
 -- You switched off this tool. It appears in no tool selection, and the AI cannot use it.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3035030488::INFORMAL"] = "You switched off this tool. It appears in no tool selection, and the AI cannot use it."
 
+-- When enabled, you can allow a tool for the rest of a chat or for the assistant while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, you confirm every call individually: assistants which work in the background then use no tools which require your confirmation, and some of them cannot start at all.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3268916502"] = "When enabled, you can allow a tool for the rest of a chat or for the assistant while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, you confirm every call individually: assistants which work in the background then use no tools which require your confirmation, and some of them cannot start at all."
+
+-- When enabled, you can allow a tool for the rest of a chat or for the assistant while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, you confirm every call individually: assistants which work in the background then use no tools which require your confirmation, and some of them cannot start at all.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3268916502::INFORMAL"] = "When enabled, you can allow a tool for the rest of a chat or for the assistant while confirming one of its calls, and assistants which work in the background ask once before they start. When disabled, you confirm every call individually: assistants which work in the background then use no tools which require your confirmation, and some of them cannot start at all."
+
+-- You confirm the calls of this tool before they run. You can change this in its settings.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3426423126"] = "You confirm the calls of this tool before they run. You can change this in its settings."
+
+-- You confirm the calls of this tool before they run. You can change this in its settings.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3426423126::INFORMAL"] = "You confirm the calls of this tool before they run. You can change this in its settings."
+
 -- Minimum provider confidence
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3461070436"] = "Minimum provider confidence"
-
--- Configure global settings for each tool.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3728248397"] = "Configure global settings for each tool."
-
--- Configure global settings for each tool.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3728248397::INFORMAL"] = "Configure global settings for each tool."
 
 -- Tool Settings
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3730473128"] = "Tool Settings"
@@ -11503,11 +12265,32 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3794167684
 -- This tool has been disabled by your organization.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3794167684::INFORMAL"] = "This tool has been disabled by your organization."
 
+-- Do you want to confirm every tool call individually from now on?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4188510143"] = "Do you want to confirm every tool call individually from now on?"
+
+-- Do you want to confirm every tool call individually from now on?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T4188510143::INFORMAL"] = "Do you want to confirm every tool call individually from now on?"
+
+-- cannot start, because it needs these tools
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T433951446"] = "cannot start, because it needs these tools"
+
+-- Decide which tool calls you confirm before they run. Whether a tool requires confirmation, you decide in its settings. By default, these are the tools which send what the AI wrote to third parties, such as the query of a web search. In every case, a chat which holds internal content does not use tools which would carry it outside.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T479022333"] = "Decide which tool calls you confirm before they run. Whether a tool requires confirmation, you decide in its settings. By default, these are the tools which send what the AI wrote to third parties, such as the query of a web search. In every case, a chat which holds internal content does not use tools which would carry it outside."
+
+-- Decide which tool calls you confirm before they run. Whether a tool requires confirmation, you decide in its settings. By default, these are the tools which send what the AI wrote to third parties, such as the query of a web search. In every case, a chat which holds internal content does not use tools which would carry it outside.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T479022333::INFORMAL"] = "Decide which tool calls you confirm before they run. Whether a tool requires confirmation, you decide in its settings. By default, these are the tools which send what the AI wrote to third parties, such as the query of a web search. In every case, a chat which holds internal content does not use tools which would carry it outside."
+
 -- Status
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T6222351"] = "Status"
 
+-- A confirmation may allow a tool for the rest of the chat or for the assistant
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T627870243"] = "A confirmation may allow a tool for the rest of the chat or for the assistant"
+
 -- No minimum
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T671311234"] = "No minimum"
+
+-- Confirm tool calls
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T681692566"] = "Confirm tool calls"
 
 -- No transcription provider configured yet.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTRANSCRIPTION::T1079350363"] = "No transcription provider configured yet."
@@ -11626,6 +12409,66 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T2556408625"] = "Show the {0
 -- Show the passage the AI received from this source
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T3350418006"] = "Show the passage the AI received from this source"
 
+-- Kind
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1073024099"] = "Kind"
+
+-- A placeholder of the kind Content stands alone in its paragraph, its table cell, or its text box, since the parts of the content take its place. The fields of a table row, such as {{agendaItem.title}}, stand together in one row of a table in a Word template: AI Studio repeats this row for each entry, with its formatting and its fixed text, while all other rows of the table stay, e.g., a header row or a row of totals.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T123829280"] = "A placeholder of the kind Content stands alone in its paragraph, its table cell, or its text box, since the parts of the content take its place. The fields of a table row, such as {{agendaItem.title}}, stand together in one row of a table in a Word template: AI Studio repeats this row for each entry, with its formatting and its fixed text, while all other rows of the table stay, e.g., a header row or a row of totals."
+
+-- Kinds of values
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1746572297"] = "Kinds of values"
+
+-- AI Studio leaves a name which it does not know as it is, so that you notice a typing error.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1822014431"] = "AI Studio leaves a name which it does not know as it is, so that you notice a typing error."
+
+-- AI Studio leaves a name which it does not know as it is, so that you notice a typing error.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1822014431::INFORMAL"] = "AI Studio leaves a name which it does not know as it is, so that you notice a typing error."
+
+-- Examples
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1871132598"] = "Examples"
+
+-- In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows, the table of contents, and the headings of the current chapter and section work only in Word. A slide shows no placeholder for which the content gives no value.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1999763674"] = "In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows, the table of contents, and the headings of the current chapter and section work only in Word. A slide shows no placeholder for which the content gives no value."
+
+-- In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows, the table of contents, and the headings of the current chapter and section work only in Word. A slide shows no placeholder for which the content gives no value.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1999763674::INFORMAL"] = "In PowerPoint templates, placeholders work in the text boxes of the slide master and the slide layouts, in the slides of the template, and in the footer which you write in the Slide Assistant. Fields of table rows, the table of contents, and the headings of the current chapter and section work only in Word. A slide shows no placeholder for which the content gives no value."
+
+-- No placeholder matches the search.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2128697491"] = "No placeholder matches the search."
+
+-- Placeholder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2307342650"] = "Placeholder"
+
+-- Search by name or description
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2462650736"] = "Search by name or description"
+
+-- In a Word template, a placeholder of the kind Content, such as {{content}}, or the fields of a table row tell where the content goes, and AI Studio needs no analysis of the template. Without them, the AI analyzes the rest of the template once, as it does for a template without placeholders, and replaces its sample text with the content, while AI Studio fills the placeholders, e.g., the date in a header.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2687785891"] = "In a Word template, a placeholder of the kind Content, such as {{content}}, or the fields of a table row tell where the content goes, and AI Studio needs no analysis of the template. Without them, the AI analyzes the rest of the template once, as it does for a template without placeholders, and replaces its sample text with the content, while AI Studio fills the placeholders, e.g., the date in a header."
+
+-- All placeholders
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2820051982"] = "All placeholders"
+
+-- Meaning
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2840411108"] = "Meaning"
+
+-- Placeholders of AI Studio
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2896335404"] = "Placeholders of AI Studio"
+
+-- Copies the example to the clipboard
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T2927054007"] = "Copies the example to the clipboard"
+
+-- Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3298674144"] = "Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}."
+
+-- Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3298674144::INFORMAL"] = "Write placeholders such as {{meeting.date}} into your Word and PowerPoint templates, so that the AI knows what goes where: it fills each placeholder with what the content says, and everything else stays as your template has it. Letter case does not matter, and spaces inside the braces are allowed, e.g., {{ Meeting.Date }}."
+
+-- Table row
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T3838768003"] = "Table row"
+
+-- Copies the placeholder to the clipboard
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERNAME::T2001421482"] = "Copies the placeholder to the clipboard"
+
 -- Copy {0} to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEXTINFOLINE::T2206391442"] = "Copy {0} to the clipboard"
 
@@ -11649,6 +12492,36 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOKENIZERHINT::T924854143"] = "This model
 
 -- This model uses the tokenizer of {0}. Download its tokenizer.json file and select it below to count exactly instead of estimating.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOKENIZERHINT::T924854143::INFORMAL"] = "This model uses the tokenizer of {0}. Download its tokenizer.json file and select it below to count exactly instead of estimating."
+
+-- Decline
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T1491791673"] = "Decline"
+
+-- The AI wants to use the tool '{0}'
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2301377558"] = "The AI wants to use the tool '{0}'"
+
+-- Run
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2371348074"] = "Run"
+
+-- Select the folder for this tool call
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2705022285"] = "Select the folder for this tool call"
+
+-- The folder of this tool call could not be changed.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2724056208"] = "The folder of this tool call could not be changed."
+
+-- Always allow in this chat
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2877127686"] = "Always allow in this chat"
+
+-- Change folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3135774387"] = "Change folder"
+
+-- This tool always asks before it runs, regardless of the settings.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3360556519"] = "This tool always asks before it runs, regardless of the settings."
+
+-- Do you want to allow this request?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLDESCRIPTIONVIEW::T1736328519"] = "Do you want to allow this request?"
+
+-- Do you want to allow this request?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLDESCRIPTIONVIEW::T1736328519::INFORMAL"] = "Do you want to allow this request?"
 
 -- Tool selection is hidden
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLDEFAULTSCONFIGURATION::T2096103917"] = "Tool selection is hidden"
@@ -12871,6 +13744,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T121235760"
 -- {0} profiles
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T1238255445"] = "{0} profiles"
 
+-- {0} document templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T1558243005"] = "{0} document templates"
+
 -- No
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T1642511898"] = "No"
 
@@ -12903,6 +13779,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T264970454"
 
 -- {0} transcription provider
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T2681055470"] = "{0} transcription provider"
+
+-- {0} document template
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T3047286812"] = "{0} document template"
 
 -- {0} chat templates
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CONFIGURATIONPLUGINDELETEDIALOG::T3235448458"] = "{0} chat templates"
@@ -13501,6 +14380,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEERI_V1INFODIALOG::T951463987"] = "
 -- Folder
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T104168189"] = "Folder"
 
+-- When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1046847036"] = "When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead."
+
+-- When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1046847036::INFORMAL"] = "When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead."
+
 -- Hide Expert Settings
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1108876344"] = "Hide Expert Settings"
 
@@ -13564,6 +14449,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1827669611:
 -- Update
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1847791252"] = "Update"
 
+-- Yes, keep each repository on the branch the index holds
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1888666781"] = "Yes, keep each repository on the branch the index holds"
+
 -- Hidden files and folders
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1902969218"] = "Hidden files and folders"
 
@@ -13590,6 +14478,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2406580478:
 
 -- Search results
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2499087427"] = "Search results"
+
+-- While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2501631121"] = "While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime."
+
+-- While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2501631121::INFORMAL"] = "While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime."
 
 -- Data sharing
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2623330465"] = "Data sharing"
@@ -13633,6 +14527,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3119708878"
 -- Audio and video files which this data source selects are skipped until you choose a transcription provider in the settings.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3119708878::INFORMAL"] = "Audio and video files which this data source selects are skipped until you choose a transcription provider in the settings."
 
+-- Keep Git repositories on their indexed branch?
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3189067937"] = "Keep Git repositories on their indexed branch?"
+
 -- File size limit
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3225743883"] = "File size limit"
 
@@ -13641,6 +14538,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3242265813"
 
 -- Please enter 0 or a positive overlap length.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3242265813::INFORMAL"] = "Please enter 0 or a positive overlap length."
+
+-- No, index whichever branch is checked out
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3303624398"] = "No, index whichever branch is checked out"
 
 -- Ignore files larger than
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3353866230"] = "Ignore files larger than"
@@ -13959,6 +14859,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T787118522"] = "T
 
 -- Data Source Name
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T813773421"] = "Data Source Name"
+
+-- While the updates are paused, AI Studio neither watches this file nor indexes any change to it, and the data source stays searchable with what its index holds. When you resume the updates, AI Studio indexes the file again only if it changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T82273155"] = "While the updates are paused, AI Studio neither watches this file nor indexes any change to it, and the data source stays searchable with what its index holds. When you resume the updates, AI Studio indexes the file again only if it changed in the meantime."
+
+-- While the updates are paused, AI Studio neither watches this file nor indexes any change to it, and the data source stays searchable with what its index holds. When you resume the updates, AI Studio indexes the file again only if it changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T82273155::INFORMAL"] = "While the updates are paused, AI Studio neither watches this file nor indexes any change to it, and the data source stays searchable with what its index holds. When you resume the updates, AI Studio indexes the file again only if it changed in the meantime."
 
 -- Cancel
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T900713019"] = "Cancel"
@@ -14311,6 +15217,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T529871858::INFORMA
 -- Where a chat may send data after reading mails
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T591689002"] = "Where a chat may send data after reading mails"
 
+-- While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T676827166"] = "While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away."
+
+-- While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T676827166::INFORMAL"] = "While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away."
+
 -- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. Without a folder, AI Studio indexes the whole mailbox, apart from the trash and the junk folder.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T692644454"] = "Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. Without a folder, AI Studio indexes the whole mailbox, apart from the trash and the junk folder."
 
@@ -14475,6 +15387,126 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T652739927"] = "This is
 
 -- This is the content we loaded from your file — including headings, lists, and formatting. Use this to verify your file loads as expected.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T652739927::INFORMAL"] = "This is the content we loaded from your file — including headings, lists, and formatting. Use this to verify your file loads as expected."
+
+-- Please select a template file.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T11274556"] = "Please select a template file."
+
+-- Please select a template file.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T11274556::INFORMAL"] = "Please select a template file."
+
+-- Select a document template
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1401531591"] = "Select a document template"
+
+-- The name of the document template is mandatory, and each document template must have a unique name.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1713124420"] = "The name of the document template is mandatory, and each document template must have a unique name."
+
+-- Please enter a name for the document template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1836649566"] = "Please enter a name for the document template."
+
+-- Please enter a name for the document template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1836649566::INFORMAL"] = "Please enter a name for the document template."
+
+-- Update
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1847791252"] = "Update"
+
+-- The template file cannot be found.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T1941431282"] = "The template file cannot be found."
+
+-- The selected file is not a supported document template. Supported file types are: {0}.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2126713993"] = "The selected file is not a supported document template. Supported file types are: {0}."
+
+-- Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2373578504"] = "Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once."
+
+-- Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2373578504::INFORMAL"] = "Add a template, for example, a Word or PowerPoint template of your organization. AI Studio remembers where the file is located, so a new version of the template takes effect at once."
+
+-- Add
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T2646845972"] = "Add"
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T3448155331"] = "Close"
+
+-- Template file
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T3609077655"] = "Template file"
+
+-- The name of the document template must not exceed 40 characters.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T3860954064"] = "The name of the document template must not exceed 40 characters."
+
+-- Document Template Name
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T440622073"] = "Document Template Name"
+
+-- The name of the document template must be unique; the chosen name is already in use.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T87757024"] = "The name of the document template must be unique; the chosen name is already in use."
+
+-- Cancel
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEDIALOG::T900713019"] = "Cancel"
+
+-- Kind
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1073024099"] = "Kind"
+
+-- Reason
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1093747001"] = "Reason"
+
+-- These placeholders stay in the template as they are. Correct them in Word or PowerPoint, then check the template again.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1417541368"] = "These placeholders stay in the template as they are. Correct them in Word or PowerPoint, then check the template again."
+
+-- These placeholders stay in the template as they are. Correct them in Word or PowerPoint, then check the template again.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T1417541368::INFORMAL"] = "These placeholders stay in the template as they are. Correct them in Word or PowerPoint, then check the template again."
+
+-- Placeholder
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2307342650"] = "Placeholder"
+
+-- No placeholder of this template tells where the content goes, such as {{content}} or the fields of a table row. The AI therefore analyzes the rest of the template once and replaces its sample text with the content, while AI Studio fills the placeholders.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2326259833"] = "No placeholder of this template tells where the content goes, such as {{content}} or the fields of a table row. The AI therefore analyzes the rest of the template once and replaces its sample text with the content, while AI Studio fills the placeholders."
+
+-- AI Studio reads the placeholders of the template...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2328475789"] = "AI Studio reads the placeholders of the template..."
+
+-- Place
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2597472412"] = "Place"
+
+-- AI Studio cannot read the file of this template. It may have been moved, renamed, or deleted, or it is damaged.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2669220754"] = "AI Studio cannot read the file of this template. It may have been moved, renamed, or deleted, or it is damaged."
+
+-- AI Studio can fill every placeholder of this template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T2745860159"] = "AI Studio can fill every placeholder of this template."
+
+-- A placeholder of the kind Content or the fields of a table row tell where the content goes. AI Studio therefore needs no analysis of this template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T3413123422"] = "A placeholder of the kind Content or the fields of a table row tell where the content goes. AI Studio therefore needs no analysis of this template."
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T3448155331"] = "Close"
+
+-- Placeholders which AI Studio fills
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T3509718460"] = "Placeholders which AI Studio fills"
+
+-- This template holds no placeholder of AI Studio. Placeholders such as {{date}} tell the AI what goes where; the question mark next to your document templates shows all of them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T431076474"] = "This template holds no placeholder of AI Studio. Placeholders such as {{date}} tell the AI what goes where; the question mark next to your document templates shows all of them."
+
+-- This template holds no placeholder of AI Studio. Placeholders such as {{date}} tell the AI what goes where; the question mark next to your document templates shows all of them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T431076474::INFORMAL"] = "This template holds no placeholder of AI Studio. Placeholders such as {{date}} tell the AI what goes where; the question mark next to your document templates shows all of them."
+
+-- Placeholders which AI Studio cannot fill
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T584936562"] = "Placeholders which AI Studio cannot fill"
+
+-- Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read templates of up to {1} MB.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T90192969"] = "Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read templates of up to {1} MB."
+
+-- AI Studio checks whether the embedding provider computes the same digital fingerprints (vectors) as those stored for your data sources. Where it does, everything prepared for them stays, and nothing has to be prepared again. For this, some of their stored texts go to the embedding provider.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T1795977747"] = "AI Studio checks whether the embedding provider computes the same digital fingerprints (vectors) as those stored for your data sources. Where it does, everything prepared for them stays, and nothing has to be prepared again. For this, some of their stored texts go to the embedding provider."
+
+-- AI Studio checks whether the embedding provider computes the same digital fingerprints (vectors) as those stored for your data sources. Where it does, everything prepared for them stays, and nothing has to be prepared again. For this, some of their stored texts go to the embedding provider.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T1795977747::INFORMAL"] = "AI Studio checks whether the embedding provider computes the same digital fingerprints (vectors) as those stored for your data sources. Where it does, everything prepared for them stays, and nothing has to be prepared again. For this, some of their stored texts go to the embedding provider."
+
+-- Comparing '{0}' ({1} of {2})...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T3921485242"] = "Comparing '{0}' ({1} of {2})..."
+
+-- Preparing the comparison...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T4070699905"] = "Preparing the comparison..."
+
+-- Skip the comparison
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T772629494"] = "Skip the comparison"
 
 -- Embedding Name
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGMETHODDIALOG::T1427271797"] = "Embedding Name"
@@ -15121,6 +16153,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1238255445"] = "{0} pro
 -- Install plugin
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1525735539"] = "Install plugin"
 
+-- {0} document templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1558243005"] = "{0} document templates"
+
 -- Version
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T1573770551"] = "Version"
 
@@ -15186,6 +16221,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T266367750"] = "Name"
 
 -- {0} setting it takes control of
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T2868009192"] = "{0} setting it takes control of"
+
+-- {0} document template
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T3047286812"] = "{0} document template"
 
 -- {0} settings it takes control of
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PLUGINIMPORTDIALOG::T3190775003"] = "{0} settings it takes control of"
@@ -15949,6 +16987,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T2713115684"] = "He
 -- Here you can see all attached files. Files that can no longer be found (deleted, renamed, or moved) are marked with a warning icon and a strikethrough name.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T2713115684::INFORMAL"] = "Here you can see all attached files. Files that can no longer be found (deleted, renamed, or moved) are marked with a warning icon and a strikethrough name."
 
+-- Transcribed by AI Studio from {0}.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T2743214599"] = "Transcribed by AI Studio from {0}."
+
 -- Document Preview
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T285154968"] = "Document Preview"
 
@@ -15978,6 +17019,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T3909191077::INFORM
 
 -- Remove this attachment.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T3933470258"] = "Remove this attachment."
+
+-- Loaded by the AI from {0}.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T609750584"] = "Loaded by the AI from {0}."
 
 -- There is no social event
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGAGENDA::T1222800281"] = "There is no social event"
@@ -16318,6 +17362,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T22
 -- Hidden files and folders are included
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2288334048"] = "Hidden files and folders are included"
 
+-- New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your document templates, which you add in the app settings. Choose no template to let Pandoc write the result files.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2300958273"] = "New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your document templates, which you add in the app settings. Choose no template to let Pandoc write the result files."
+
+-- New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your document templates, which you add in the app settings. Choose no template to let Pandoc write the result files.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2300958273::INFORMAL"] = "New result files are written into this template: they keep its styles, page layout, headers and footers, and logos. The list offers the templates of this format among your document templates, which you add in the app settings. Choose no template to let Pandoc write the result files."
+
 -- Separate multiple file patterns with a semicolon, e.g., *.pdf;*.docx. The standard patterns include all supported audio and video formats as well as images in JPG, PNG, WebP, GIF, BMP, and TIFF format.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T232588799"] = "Separate multiple file patterns with a semicolon, e.g., *.pdf;*.docx. The standard patterns include all supported audio and video formats as well as images in JPG, PNG, WebP, GIF, BMP, and TIFF format."
 
@@ -16348,12 +17398,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T26
 -- Default column separator
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2745158463"] = "Default column separator"
 
--- Choose the format of new result files. Everything except Markdown is converted by Pandoc.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2760965660"] = "Choose the format of new result files. Everything except Markdown is converted by Pandoc."
-
--- Choose the format of new result files. Everything except Markdown is converted by Pandoc.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2760965660::INFORMAL"] = "Choose the format of new result files. Everything except Markdown is converted by Pandoc."
-
 -- Preselect batch processing options?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2849251744"] = "Preselect batch processing options?"
 
@@ -16365,6 +17409,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T29
 
 -- Only the selected folder is processed
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T2958253681"] = "Only the selected folder is processed"
+
+-- Choose the format of new result files. Pandoc writes all of them except Markdown, and Word files only without a template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3055422781"] = "Choose the format of new result files. Pandoc writes all of them except Markdown, and Word files only without a template."
+
+-- Choose the format of new result files. Pandoc writes all of them except Markdown, and Word files only without a template.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3055422781::INFORMAL"] = "Choose the format of new result files. Pandoc writes all of them except Markdown, and Word files only without a template."
 
 -- Include subfolders by default?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3106330739"] = "Include subfolders by default?"
@@ -16389,6 +17439,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T34
 
 -- Processing pace
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3428873429"] = "Processing pace"
+
+-- Default template
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3430473180"] = "Default template"
 
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGBATCHPROCESSING::T3448155331"] = "Close"
@@ -16582,6 +17635,15 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T263621180::IN
 -- Changed files are read again for the next message
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T264953820"] = "Changed files are read again for the next message"
 
+-- When returning to the chat page
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2677214794"] = "When returning to the chat page"
+
+-- Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved stays until AI Studio closes; after a restart, only a saved chat comes back. Whatever an assistant sends to the chat, and a direct chat launcher tile, takes precedence.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2682249333"] = "Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved stays until AI Studio closes; after a restart, only a saved chat comes back. Whatever an assistant sends to the chat, and a direct chat launcher tile, takes precedence."
+
+-- Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved stays until AI Studio closes; after a restart, only a saved chat comes back. Whatever an assistant sends to the chat, and a direct chat launcher tile, takes precedence.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2682249333::INFORMAL"] = "Choose what the chat page shows when you come back to it, e.g., from an assistant or the settings. A chat which is not saved stays until AI Studio closes; after a restart, only a saved chat comes back. Whatever an assistant sends to the chat, and a direct chat launcher tile, takes precedence."
+
 -- Provider selection when loading a chat and sending assistant results to chat
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGCHAT::T2868379953"] = "Provider selection when loading a chat and sending assistant results to chat"
 
@@ -16773,6 +17835,15 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDATASOURCES::T344815
 
 -- Configured Data Sources
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDATASOURCES::T543942217"] = "Configured Data Sources"
+
+-- Your Document Templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDOCUMENTTEMPLATES::T1167516740"] = "Your Document Templates"
+
+-- Your Document Templates
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDOCUMENTTEMPLATES::T1167516740::INFORMAL"] = "Your Document Templates"
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGDOCUMENTTEMPLATES::T3448155331"] = "Close"
 
 -- When enabled, you can preselect some ERI server options.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGERISERVER::T1280666275"] = "When enabled, you can preselect some ERI server options."
@@ -17389,12 +18460,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T25714
 -- Preselect the audience age group
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T2645589441"] = "Preselect the audience age group"
 
--- The slides use the layouts of this PowerPoint presentation or template (.pptx, .potx), and you can create a PowerPoint file (.pptx) from the result. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Leave it empty to plan an outline only.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T2931578847"] = "The slides use the layouts of this PowerPoint presentation or template (.pptx, .potx), and you can create a PowerPoint file (.pptx) from the result. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Leave it empty to plan an outline only."
-
--- The slides use the layouts of this PowerPoint presentation or template (.pptx, .potx), and you can create a PowerPoint file (.pptx) from the result. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Leave it empty to plan an outline only.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T2931578847::INFORMAL"] = "The slides use the layouts of this PowerPoint presentation or template (.pptx, .potx), and you can create a PowerPoint file (.pptx) from the result. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Leave it empty to plan an outline only."
-
 -- Preselect a readable template above to choose its layouts for kinds of slides.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3212897766"] = "Preselect a readable template above to choose its layouts for kinds of slides."
 
@@ -17419,6 +18484,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T33446
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3448155331"] = "Close"
 
+-- The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your document templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3454918828"] = "The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your document templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only."
+
+-- The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your document templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3454918828::INFORMAL"] = "The slides use the layouts of this PowerPoint template, and you can create a PowerPoint file (.pptx) from the result. The list offers the PowerPoint presentations and templates (.pptx, .potx) among your document templates, which you add in the app settings. OpenDocument presentations (.odp, .otp) cannot serve as a template yet. Choose no template to plan an outline only."
+
 -- PowerPoint template
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3472250354"] = "PowerPoint template"
 
@@ -17427,9 +18498,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T35064
 
 -- Visual elements
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T366689306"] = "Visual elements"
-
--- Select a PowerPoint template
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3690748035"] = "Select a PowerPoint template"
 
 -- Preselect important aspects
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGSLIDEBUILDER::T3705987833"] = "Preselect important aspects"
@@ -17914,14 +18982,50 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::SETTINGSDIALOGWRITINGEMAILS::T3832
 -- Save
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T1294818664"] = "Save"
 
+-- By default, this tool requires no confirmation, since it sends nothing beyond AI Studio and the services set up in it.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T1314134196"] = "By default, this tool requires no confirmation, since it sends nothing beyond AI Studio and the services set up in it."
+
 -- General
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T1432485131"] = "General"
+
+-- Decide whether you confirm each call of this tool before it runs. Whether a tool needs this depends on where its data goes: a search of your mailboxes, for example, sends queries to a provider in the cloud when your mails are stored there, but stays on your own servers when you run them yourself.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T1485519134"] = "Decide whether you confirm each call of this tool before it runs. Whether a tool needs this depends on where its data goes: a search of your mailboxes, for example, sends queries to a provider in the cloud when your mails are stored there, but stays on your own servers when you run them yourself."
+
+-- Decide whether you confirm each call of this tool before it runs. Whether a tool needs this depends on where its data goes: a search of your mailboxes, for example, sends queries to a provider in the cloud when your mails are stored there, but stays on your own servers when you run them yourself.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T1485519134::INFORMAL"] = "Decide whether you confirm each call of this tool before it runs. Whether a tool needs this depends on where its data goes: a search of your mailboxes, for example, sends queries to a provider in the cloud when your mails are stored there, but stays on your own servers when you run them yourself."
+
+-- Calls of this tool require your confirmation
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2337007994"] = "Calls of this tool require your confirmation"
+
+-- Calls of this tool require your confirmation
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2337007994::INFORMAL"] = "Calls of this tool require your confirmation"
 
 -- Please configure the required settings: {0}
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2412603418"] = "Please configure the required settings: {0}"
 
 -- Please configure the required settings: {0}
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2412603418::INFORMAL"] = "Please configure the required settings: {0}"
+
+-- AI Studio could not save the field '{0}' in the secure storage of your operating system. Your other settings were saved.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2618984457"] = "AI Studio could not save the field '{0}' in the secure storage of your operating system. Your other settings were saved."
+
+-- AI Studio could not save the field '{0}' in the secure storage of your operating system. Your other settings were saved.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T2618984457::INFORMAL"] = "AI Studio could not save the field '{0}' in the secure storage of your operating system. Your other settings were saved."
+
+-- This choice counts only while the setting "Confirm tool calls" asks only for tools which require confirmation. Right now, it says "{0}".
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T27866081"] = "This choice counts only while the setting \"Confirm tool calls\" asks only for tools which require confirmation. Right now, it says \"{0}\"."
+
+-- This choice counts only while the setting "Confirm tool calls" asks only for tools which require confirmation. Right now, it says "{0}".
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T27866081::INFORMAL"] = "This choice counts only while the setting \"Confirm tool calls\" asks only for tools which require confirmation. Right now, it says \"{0}\"."
+
+-- By default, this tool requires confirmation, since it sends what the AI wrote to third parties, such as a search engine.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T3092913058"] = "By default, this tool requires confirmation, since it sends what the AI wrote to third parties, such as a search engine."
+
+-- This tool asks for your confirmation in any case, since it acts in a way which no setting should allow on its own.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T324775763"] = "This tool asks for your confirmation in any case, since it acts in a way which no setting should allow on its own."
+
+-- This tool asks for your confirmation in any case, since it acts in a way which no setting should allow on its own.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T324775763::INFORMAL"] = "This tool asks for your confirmation in any case, since it acts in a way which no setting should allow on its own."
 
 -- Not set
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T3616903110"] = "Not set"
@@ -17947,6 +19051,27 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4131368882"] 
 -- You switched off this tool. It appears in no tool selection, and the AI cannot use it. You can switch it on again in the tool settings.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4131368882::INFORMAL"] = "You switched off this tool. It appears in no tool selection, and the AI cannot use it. You can switch it on again in the tool settings."
 
+-- Your organization decides whether this tool requires confirmation.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4219288380"] = "Your organization decides whether this tool requires confirmation."
+
+-- Your organization decides whether this tool requires confirmation.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4219288380::INFORMAL"] = "Your organization decides whether this tool requires confirmation."
+
+-- Default ({0})
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4271800371"] = "Default ({0})"
+
+-- Your organization suggests this choice. You can change it.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T451748803"] = "Your organization suggests this choice. You can change it."
+
+-- Your organization suggests this choice. You can change it.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T451748803::INFORMAL"] = "Your organization suggests this choice. You can change it."
+
+-- Please correct the excluded files and folders before saving.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T484788618"] = "Please correct the excluded files and folders before saving."
+
+-- Please correct the excluded files and folders before saving.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T484788618::INFORMAL"] = "Please correct the excluded files and folders before saving."
+
 -- Cancel
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T900713019"] = "Cancel"
 
@@ -17958,6 +19083,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T1064444
 
 -- The selected areas contain no configured API keys or other secrets.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T1362677286"] = "The selected areas contain no configured API keys or other secrets."
+
+-- This setting is always locked and applies to the entire tool. Unlike the minimum provider confidence, it locks only the tools the configuration plugin names; users decide the others themselves.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T1460872208"] = "This setting is always locked and applies to the entire tool. Unlike the minimum provider confidence, it locks only the tools the configuration plugin names; users decide the others themselves."
 
 -- Loading tool configuration...
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T1750745869"] = "Loading tool configuration..."
@@ -17979,6 +19107,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T2051465
 
 -- Editable defaults
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T2389486789"] = "Editable defaults"
+
+-- Current choice: {0}
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T2482041883"] = "Current choice: {0}"
 
 -- {0} of the selected settings are empty and are exported as empty locked values. Users cannot change a locked setting, so an empty required one leaves the tool unusable. Deselect the areas you have not configured, or export them as editable defaults.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T2555293033"] = "{0} of the selected settings are empty and are exported as empty locked values. Users cannot change a locked setting, so an empty required one leaves the tool unusable. Deselect the areas you have not configured, or export them as editable defaults."
@@ -18004,6 +19135,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3758205
 -- Export mode
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3810275878"] = "Export mode"
 
+-- Requires confirmation
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3813460514"] = "Requires confirmation"
+
 -- The selected tool could not be loaded.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3907843187"] = "The selected tool could not be loaded."
 
@@ -18013,11 +19147,14 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3911375
 -- Each area is independent. Select general settings separately if you want to include them.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T3911375461::INFORMAL"] = "Each area is independent. Select general settings separately if you want to include them."
 
--- This choice applies to settings other than secrets and the minimum provider confidence.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T4236004495"] = "This choice applies to settings other than secrets and the minimum provider confidence."
+-- Include whether the tool requires confirmation
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T4175267076"] = "Include whether the tool requires confirmation"
 
 -- Export to clipboard
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T508399334"] = "Export to clipboard"
+
+-- This choice applies to settings other than secrets, the minimum provider confidence, and whether the tool requires confirmation.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T557119818"] = "This choice applies to settings other than secrets, the minimum provider confidence, and whether the tool requires confirmation."
 
 -- No enterprise encryption secret is configured. API keys and other secrets cannot be exported.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T633982489"] = "No enterprise encryption secret is configured. API keys and other secrets cannot be exported."
@@ -18039,6 +19176,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T9007130
 
 -- Current requirement: {0}
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T982466527"] = "Current requirement: {0}"
+
+-- Requires no confirmation
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSEXPORTDIALOG::T989849617"] = "Requires no confirmation"
 
 -- Save
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SHORTCUTDIALOG::T1294818664"] = "Save"
@@ -18208,6 +19348,39 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SYSTEMPROMPTDIALOG::T920703436"] = "When you
 -- When you send your next message, AI Studio searches your data sources and adds what it finds here.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SYSTEMPROMPTDIALOG::T920703436::INFORMAL"] = "When you send your next message, AI Studio searches your data sources and adds what it finds here."
 
+-- Run without these tools
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T1297164730"] = "Run without these tools"
+
+-- This work needs these tools, so it cannot start without them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3023705805"] = "This work needs these tools, so it cannot start without them."
+
+-- If you run the assistant without these tools, it still works, but calls which need your confirmation do not run.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3463111782"] = "If you run the assistant without these tools, it still works, but calls which need your confirmation do not run."
+
+-- If you run the assistant without these tools, it still works, but calls which need your confirmation do not run.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3463111782::INFORMAL"] = "If you run the assistant without these tools, it still works, but calls which need your confirmation do not run."
+
+-- This assistant works in the background: it sends its requests to the AI without showing them to you, and it may call the following tools many times. Since confirming each call individually would interrupt you constantly, you decide once before the work starts.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3580629712"] = "This assistant works in the background: it sends its requests to the AI without showing them to you, and it may call the following tools many times. Since confirming each call individually would interrupt you constantly, you decide once before the work starts."
+
+-- This assistant works in the background: it sends its requests to the AI without showing them to you, and it may call the following tools many times. Since confirming each call individually would interrupt you constantly, you decide once before the work starts.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3580629712::INFORMAL"] = "This assistant works in the background: it sends its requests to the AI without showing them to you, and it may call the following tools many times. Since confirming each call individually would interrupt you constantly, you decide once before the work starts."
+
+-- Allow tools for work in the background
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3671901551"] = "Allow tools for work in the background"
+
+-- Allow these tools
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T3846537862"] = "Allow these tools"
+
+-- The AI decides by itself what it sends to these tools, such as the queries of a web search. You do not see these calls before they run.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T4178852212"] = "The AI decides by itself what it sends to these tools, such as the queries of a web search. You do not see these calls before they run."
+
+-- The AI decides by itself what it sends to these tools, such as the queries of a web search. You do not see these calls before they run.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T4178852212::INFORMAL"] = "The AI decides by itself what it sends to these tools, such as the queries of a web search. You do not see these calls before they run."
+
+-- Cancel
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T900713019"] = "Cancel"
+
 -- Hugging Face Inference Provider
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TRANSCRIPTIONPROVIDERDIALOG::T1085481431"] = "Hugging Face Inference Provider"
 
@@ -18336,6 +19509,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::WORKSPACESELECTIONDIALOG::T900713019"] = "Ca
 
 -- Reason
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1093747001"] = "Reason"
+
+-- AI Studio could not install the update. Please try again later.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1221207127"] = "AI Studio could not install the update. Please try again later."
+
+-- AI Studio could not install the update. Please try again later.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1221207127::INFORMAL"] = "AI Studio could not install the update. Please try again later."
 
 -- Some embeddings failed: {0} could not be indexed.
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1221577116"] = "Some embeddings failed: {0} could not be indexed."
@@ -18730,6 +19909,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::CHAT::T733672375::INFORMAL"] = "Show your work
 -- Mail {0} of {1} is being indexed.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1030874026"] = "Mail {0} of {1} is being indexed."
 
+-- Updates paused while another branch is checked out in the Git repository of this data source than the index holds. The data source stays searchable with the files of the indexed branch, and its updates go on once that branch is back.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1068056776"] = "Updates paused while another branch is checked out in the Git repository of this data source than the index holds. The data source stays searchable with the files of the indexed branch, and its updates go on once that branch is back."
+
 -- Last complete sync: {0}
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1080362549"] = "Last complete sync: {0}"
 
@@ -18802,11 +19984,11 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1811387825::INFORMAL"] = "These a
 -- Tried again during the next run
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1946414905"] = "Tried again during the next run"
 
--- Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2052110352"] = "Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync."
+-- Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2049436001"] = "Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source."
 
--- Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2052110352::INFORMAL"] = "Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync."
+-- Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2049436001::INFORMAL"] = "Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source."
 
 -- Manage your data sources
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2149927097"] = "Manage your data sources"
@@ -18850,6 +20032,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3013971506"] = "Not added to the 
 -- Failed files: {0}
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T309404893"] = "Failed files: {0}"
 
+-- AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309"] = "AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source."
+
+-- AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309::INFORMAL"] = "AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source."
+
 -- Show this file in the file browser of your system
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3273105305"] = "Show this file in the file browser of your system"
 
@@ -18871,8 +20059,14 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3483179115"] = "Mail {0} of {1} i
 -- Skipped mails: {0}.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3488200549"] = "Skipped mails: {0}."
 
+-- Remove {0} files from the index
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3529128451"] = "Remove {0} files from the index"
+
 -- Manage the data sources
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T357393405"] = "Manage the data sources"
+
+-- Updates paused since {0}. The data source stays searchable, but its index lacks what changed since then.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T357415301"] = "Updates paused since {0}. The data source stays searchable, but its index lacks what changed since then."
 
 -- {0} files ({1})
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3628102488"] = "{0} files ({1})"
@@ -18898,14 +20092,23 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3865031940"] = "Actions"
 -- These file types and folders were found in the folder of the data source, but its file patterns or its list of excluded files and folders leave them out. They are intentionally excluded and do not affect the indexing status. Excluded folders are not searched at all.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4007318423"] = "These file types and folders were found in the folder of the data source, but its file patterns or its list of excluded files and folders leave them out. They are intentionally excluded and do not affect the indexing status. Excluded folders are not searched at all."
 
+-- Remove {0} mails from the index
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4036352790"] = "Remove {0} mails from the index"
+
+-- Pause the updates of this data source
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4053251882"] = "Pause the updates of this data source"
+
+-- Pause updates instead
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4108484633"] = "Pause updates instead"
+
 -- Between two steps, AI Studio pauses for {0} to {1} seconds, to spare an embedding server which many people share.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4167794090"] = "Between two steps, AI Studio pauses for {0} to {1} seconds, to spare an embedding server which many people share."
 
--- Remove them from the index
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T419343388"] = "Remove them from the index"
-
 -- Not synced completely yet. AI Studio works through the mailbox piece by piece, the newest mails first, and older mails are still missing.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4205079539"] = "Not synced completely yet. AI Studio works through the mailbox piece by piece, the newest mails first, and older mails are still missing."
+
+-- Resume the updates of this data source
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4209312001"] = "Resume the updates of this data source"
 
 -- These image files match the data source patterns, but images cannot currently be added to the index.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T422032787"] = "These image files match the data source patterns, but images cannot currently be added to the index."
@@ -18927,6 +20130,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T542386347"] = "Skipped until the 
 
 -- File {0} of {1} is being indexed: block {2}.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T615458954"] = "File {0} of {1} is being indexed: block {2}."
+
+-- Updates paused while Git is at work in the repository of this data source, e.g., to check out another branch. AI Studio looks at the repository again once Git is done.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T67170557"] = "Updates paused while Git is at work in the repository of this data source, e.g., to check out another branch. AI Studio looks at the repository again once Git is done."
 
 -- File
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T723007075"] = "File"
@@ -19045,6 +20251,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::HOME::T3275341342::INFORMAL"] = "We hope you e
 -- Cost-effective
 UI_TEXT_CONTENT["AISTUDIO::PAGES::HOME::T3341379752"] = "Cost-effective"
 
+-- You are not tied to any single provider. Instead, you might choose the provider that best suits your needs. Right now, we support OpenAI (GPT-6, GPT-5, etc.), Perplexity, Mistral, Anthropic (Claude), Google Gemini, xAI (Grok), DeepSeek, Alibaba Cloud (Qwen), OpenRouter, Hetzner, IONOS, LiteLLM, Requesty, Hugging Face, Groq, Fireworks, and self-hosted models using vLLM, llama.cpp, ollama, LM Studio, or llmman. For scientists and employees of research institutions, we also support Helmholtz and GWDG AI services. These are available through federated logins like eduGAIN to all 18 Helmholtz Centers, the Max Planck Society, and most German and many international universities.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::HOME::T3514490767"] = "You are not tied to any single provider. Instead, you might choose the provider that best suits your needs. Right now, we support OpenAI (GPT-6, GPT-5, etc.), Perplexity, Mistral, Anthropic (Claude), Google Gemini, xAI (Grok), DeepSeek, Alibaba Cloud (Qwen), OpenRouter, Hetzner, IONOS, LiteLLM, Requesty, Hugging Face, Groq, Fireworks, and self-hosted models using vLLM, llama.cpp, ollama, LM Studio, or llmman. For scientists and employees of research institutions, we also support Helmholtz and GWDG AI services. These are available through federated logins like eduGAIN to all 18 Helmholtz Centers, the Max Planck Society, and most German and many international universities."
+
+-- You are not tied to any single provider. Instead, you might choose the provider that best suits your needs. Right now, we support OpenAI (GPT-6, GPT-5, etc.), Perplexity, Mistral, Anthropic (Claude), Google Gemini, xAI (Grok), DeepSeek, Alibaba Cloud (Qwen), OpenRouter, Hetzner, IONOS, LiteLLM, Requesty, Hugging Face, Groq, Fireworks, and self-hosted models using vLLM, llama.cpp, ollama, LM Studio, or llmman. For scientists and employees of research institutions, we also support Helmholtz and GWDG AI services. These are available through federated logins like eduGAIN to all 18 Helmholtz Centers, the Max Planck Society, and most German and many international universities.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::HOME::T3514490767::INFORMAL"] = "You are not tied to any single provider. Instead, you might choose the provider that best suits your needs. Right now, we support OpenAI (GPT-6, GPT-5, etc.), Perplexity, Mistral, Anthropic (Claude), Google Gemini, xAI (Grok), DeepSeek, Alibaba Cloud (Qwen), OpenRouter, Hetzner, IONOS, LiteLLM, Requesty, Hugging Face, Groq, Fireworks, and self-hosted models using vLLM, llama.cpp, ollama, LM Studio, or llmman. For scientists and employees of research institutions, we also support Helmholtz and GWDG AI services. These are available through federated logins like eduGAIN to all 18 Helmholtz Centers, the Max Planck Society, and most German and many international universities."
+
 -- Your own data
 UI_TEXT_CONTENT["AISTUDIO::PAGES::HOME::T3665704402"] = "Your own data"
 
@@ -19086,12 +20298,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::HOME::T873851215"] = "Here's what makes MindWo
 
 -- The app is free to use, both for personal and commercial purposes.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::HOME::T91074375"] = "The app is free to use, both for personal and commercial purposes."
-
--- You are not tied to any single provider. Instead, you might choose the provider that best suits your needs. Right now, we support OpenAI (GPT-6, GPT-5, etc.), Perplexity, Mistral, Anthropic (Claude), Google Gemini, xAI (Grok), DeepSeek, Alibaba Cloud (Qwen), OpenRouter, Hetzner (experimental), IONOS, LiteLLM, Requesty, Hugging Face, Groq, Fireworks, and self-hosted models using vLLM, llama.cpp, ollama, LM Studio, or llmman. For scientists and employees of research institutions, we also support Helmholtz and GWDG AI services. These are available through federated logins like eduGAIN to all 18 Helmholtz Centers, the Max Planck Society, and most German and many international universities.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::HOME::T953714606"] = "You are not tied to any single provider. Instead, you might choose the provider that best suits your needs. Right now, we support OpenAI (GPT-6, GPT-5, etc.), Perplexity, Mistral, Anthropic (Claude), Google Gemini, xAI (Grok), DeepSeek, Alibaba Cloud (Qwen), OpenRouter, Hetzner (experimental), IONOS, LiteLLM, Requesty, Hugging Face, Groq, Fireworks, and self-hosted models using vLLM, llama.cpp, ollama, LM Studio, or llmman. For scientists and employees of research institutions, we also support Helmholtz and GWDG AI services. These are available through federated logins like eduGAIN to all 18 Helmholtz Centers, the Max Planck Society, and most German and many international universities."
-
--- You are not tied to any single provider. Instead, you might choose the provider that best suits your needs. Right now, we support OpenAI (GPT-6, GPT-5, etc.), Perplexity, Mistral, Anthropic (Claude), Google Gemini, xAI (Grok), DeepSeek, Alibaba Cloud (Qwen), OpenRouter, Hetzner (experimental), IONOS, LiteLLM, Requesty, Hugging Face, Groq, Fireworks, and self-hosted models using vLLM, llama.cpp, ollama, LM Studio, or llmman. For scientists and employees of research institutions, we also support Helmholtz and GWDG AI services. These are available through federated logins like eduGAIN to all 18 Helmholtz Centers, the Max Planck Society, and most German and many international universities.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::HOME::T953714606::INFORMAL"] = "You are not tied to any single provider. Instead, you might choose the provider that best suits your needs. Right now, we support OpenAI (GPT-6, GPT-5, etc.), Perplexity, Mistral, Anthropic (Claude), Google Gemini, xAI (Grok), DeepSeek, Alibaba Cloud (Qwen), OpenRouter, Hetzner (experimental), IONOS, LiteLLM, Requesty, Hugging Face, Groq, Fireworks, and self-hosted models using vLLM, llama.cpp, ollama, LM Studio, or llmman. For scientists and employees of research institutions, we also support Helmholtz and GWDG AI services. These are available through federated logins like eduGAIN to all 18 Helmholtz Centers, the Max Planck Society, and most German and many international universities."
 
 -- Startup log file
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1019424746"] = "Startup log file"
@@ -19278,6 +20484,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2196053547"] = "The regex crate 
 
 -- OK
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2246359087"] = "OK"
+
+-- Browse a mirror of AI Studio's source code on our own Gitea server.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2259037438"] = "Browse a mirror of AI Studio's source code on our own Gitea server."
+
+-- Browse a mirror of AI Studio's source code on our own Gitea server.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2259037438::INFORMAL"] = "Browse a mirror of AI Studio's source code on our own Gitea server."
 
 -- Configuration server:
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2272122662"] = "Configuration server:"
@@ -19561,6 +20773,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3563271893"] = "Motivation"
 -- not available
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3574465749"] = "not available"
 
+-- The unicode-normalization crate composes decomposed letters, such as those in file names from macOS, before AI Studio scans a text for prompt injections. This way, an instruction cannot slip past the catalog of phrases just because its letters were written in another form.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3644999142"] = "The unicode-normalization crate composes decomposed letters, such as those in file names from macOS, before AI Studio scans a text for prompt injections. This way, an instruction cannot slip past the catalog of phrases just because its letters were written in another form."
+
 -- active
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3648362799"] = "active"
 
@@ -19725,6 +20940,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T768480635"] = "Working directory
 
 -- Copies the config ID to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T788846912"] = "Copies the config ID to the clipboard"
+
+-- Browse a mirror of AI Studio's source code on GitLab.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T818534106"] = "Browse a mirror of AI Studio's source code on GitLab."
+
+-- Browse a mirror of AI Studio's source code on GitLab.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T818534106::INFORMAL"] = "Browse a mirror of AI Studio's source code on GitLab."
 
 -- installed by AI Studio
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T833849470"] = "installed by AI Studio"
@@ -19927,17 +21148,20 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1242911840"] = "Ideas, Expertise,
 -- Thank you very much, Kerstin, for creating the Wiki, for advising us on ERI with real use cases, and for your work on version 2 of the ERI protocol.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1367356224"] = "Thank you very much, Kerstin, for creating the Wiki, for advising us on ERI with real use cases, and for your work on version 2 of the ERI protocol."
 
--- Thank you, Sabrina, for bringing file attachments to the chat, for the Slide Assistant and the SWOT Analysis Assistant, for the protection against prompt injection, and for translating, checking, and improving whole documents.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1425196484"] = "Thank you, Sabrina, for bringing file attachments to the chat, for the Slide Assistant and the SWOT Analysis Assistant, for the protection against prompt injection, and for translating, checking, and improving whole documents."
-
 -- Thank you for being the first to contribute a one-time donation.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1470916504"] = "Thank you for being the first to contribute a one-time donation."
 
 -- Thank you, Peer, for your courage in being the second person to support the project financially.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1714878838"] = "Thank you, Peer, for your courage in being the second person to support the project financially."
 
+-- Thank you, Sabrina, for bringing file attachments to the chat, for the Slide Assistant and the SWOT Analysis Assistant, for the protection against prompt injection, for translating, checking, and improving whole documents, and for the export into Word templates.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1852459341"] = "Thank you, Sabrina, for bringing file attachments to the chat, for the Slide Assistant and the SWOT Analysis Assistant, for the protection against prompt injection, for translating, checking, and improving whole documents, and for the export into Word templates."
+
 -- Individual Contributors
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T1874835680"] = "Individual Contributors"
+
+-- Thank you, Carsten, for fixing the first build after a fresh clone of AI Studio and for a chat page which remembers the last chat.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T2388633370"] = "Thank you, Carsten, for fixing the first build after a fresh clone of AI Studio and for a chat page which remembers the last chat."
 
 -- The first 10 supporters who make a one-time contribution:
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T2410456125"] = "The first 10 supporters who make a one-time contribution:"
@@ -19954,9 +21178,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T2640760894"] = "Become one of our
 -- Become one of our titans
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T2640760894::INFORMAL"] = "Become one of our titans"
 
--- Thank you, Carsten, for fixing the first build after a fresh clone of AI Studio.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T2698568606"] = "Thank you, Carsten, for fixing the first build after a fresh clone of AI Studio."
-
 -- Supporters
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T2929332068"] = "Supporters"
 
@@ -19965,9 +21186,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T3060804484"] = "Content Contribut
 
 -- Financial Support
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T3061261435"] = "Financial Support"
-
--- Thank you, Dominic, for supporting us not only financially but also with code: the Model Comparison assistant, a smoother chat, the audio quality setting for transcriptions, personal API keys for providers of an organization, sharing feature usage with self-hosted servers, and a better Confluence search.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T3091322681"] = "Thank you, Dominic, for supporting us not only financially but also with code: the Model Comparison assistant, a smoother chat, the audio quality setting for transcriptions, personal API keys for providers of an organization, sharing feature usage with self-hosted servers, and a better Confluence search."
 
 -- Thank you, Prodman, for bringing LiteLLM to AI Studio as a new provider.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T3226413110"] = "Thank you, Prodman, for bringing LiteLLM to AI Studio as a new provider."
@@ -20022,6 +21240,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T414604046::INFORMAL"] = "Become a
 
 -- In this section, we highlight the titan supporters of MindWork AI Studio. Titans are prestigious companies that provide significant support to our mission.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T4270177642"] = "In this section, we highlight the titan supporters of MindWork AI Studio. Titans are prestigious companies that provide significant support to our mission."
+
+-- Thank you, Dominic, for supporting us not only financially but also with code: the Model Comparison assistant, the confirmation of tool calls, a smoother chat, the audio quality setting for transcriptions, personal API keys for providers of an organization, sharing feature usage with self-hosted servers, and a better Confluence search.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T579122353"] = "Thank you, Dominic, for supporting us not only financially but also with code: the Model Comparison assistant, the confirmation of tool calls, a smoother chat, the audio quality setting for transcriptions, personal API keys for providers of an organization, sharing feature usage with self-hosted servers, and a better Confluence search."
 
 -- For companies, sponsoring MindWork AI Studio is not only a way to support innovation but also a valuable opportunity for public relations and marketing. Your company's name and logo will be featured prominently, showcasing your commitment to using cutting-edge AI tools and enhancing your reputation as an innovative enterprise.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::SUPPORTERS::T68519158"] = "For companies, sponsoring MindWork AI Studio is not only a way to support innovation but also a valuable opportunity for public relations and marketing. Your company's name and logo will be featured prominently, showcasing your commitment to using cutting-edge AI tools and enhancing your reputation as an innovative enterprise."
@@ -20206,9 +21427,6 @@ UI_TEXT_CONTENT["AISTUDIO::PROVIDER::CONFIDENCE::T2124364471"] = "You or your or
 -- You or your organization operate the LLM locally or within your trusted network. In terms of data processing and security, this is the best possible way.
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::CONFIDENCE::T2124364471::INFORMAL"] = "You or your organization operate the LLM locally or within your trusted network. In terms of data processing and security, this is the best possible way."
 
--- The provider operates its service in the EU and is subject to the **GDPR** (General Data Protection Regulation). It provides access to **open source models**. However, the service is currently **experimental**, and performance and availability are not guaranteed. We have no provider-specific information about whether submitted data is used for training.
-UI_TEXT_CONTENT["AISTUDIO::PROVIDER::CONFIDENCE::T2930312134"] = "The provider operates its service in the EU and is subject to the **GDPR** (General Data Protection Regulation). It provides access to **open source models**. However, the service is currently **experimental**, and performance and availability are not guaranteed. We have no provider-specific information about whether submitted data is used for training."
-
 -- The provider is located in the EU and is subject to the **GDPR** (General Data Protection Regulation). Additionally, the provider states that **your data is not used for training**.
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::CONFIDENCE::T3010553924"] = "The provider is located in the EU and is subject to the **GDPR** (General Data Protection Regulation). Additionally, the provider states that **your data is not used for training**."
 
@@ -20265,6 +21483,12 @@ UI_TEXT_CONTENT["AISTUDIO::PROVIDER::CONFIDENCELEVELEXTENSIONS::T3424652889"] = 
 
 -- Very Low
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::CONFIDENCELEVELEXTENSIONS::T786675843"] = "Very Low"
+
+-- Hetzner refuses further requests, because your inference token has reached its spending limit for this month. You can raise the limit of the token in the Hetzner Console.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::HETZNER::PROVIDERHETZNER::T846313082"] = "Hetzner refuses further requests, because your inference token has reached its spending limit for this month. You can raise the limit of the token in the Hetzner Console."
+
+-- Hetzner refuses further requests, because your inference token has reached its spending limit for this month. You can raise the limit of the token in the Hetzner Console.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::HETZNER::PROVIDERHETZNER::T846313082::INFORMAL"] = "Hetzner refuses further requests, because your inference token has reached its spending limit for this month. You can raise the limit of the token in the Hetzner Console."
 
 -- Automatic: the cheapest provider
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::HUGGINGFACE::HFINFERENCEPROVIDEREXTENSIONS::T1680748563"] = "Automatic: the cheapest provider"
@@ -20482,6 +21706,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2091731959
 -- Use the latest LLM provider, which was used before; use the default chat provider initially
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2128088682"] = "Use the latest LLM provider, which was used before; use the default chat provider initially"
 
+-- Ask only for tools which require confirmation
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2137132127"] = "Ask only for tools which require confirmation"
+
 -- Navigation expands on mouse hover
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2195945406"] = "Navigation expands on mouse hover"
 
@@ -20512,6 +21739,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2537778562
 -- Not yet specified
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2566503670"] = "Not yet specified"
 
+-- No template
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2655535264"] = "No template"
+
 -- No minimum confidence level chosen
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T2828607242"] = "No minimum confidence level chosen"
 
@@ -20532,6 +21762,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3061414822
 
 -- Check every hour
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3137986690"] = "Check every hour"
+
+-- Keep the sample text
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T314851818"] = "Keep the sample text"
+
+-- Leave the field empty
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3329363834"] = "Leave the field empty"
 
 -- Compress automatically and replace the earlier messages
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T340081694"] = "Compress automatically and replace the earlier messages"
@@ -20557,6 +21793,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3711207137
 -- Protected against wrong encryption secrets, needs AI Studio v26.10.1 or newer
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3831574746"] = "Protected against wrong encryption secrets, needs AI Studio v26.10.1 or newer"
 
+-- Never ask: allow every tool call which data protection permits
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T4027896484"] = "Never ask: allow every tool call which data protection permits"
+
 -- Updates disabled by your organization
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T4048970098"] = "Updates disabled by your organization"
 
@@ -20575,8 +21814,14 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T4289410063
 -- System scaling
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T453866521"] = "System scaling"
 
+-- Ask before every tool call
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T475236"] = "Ask before every tool call"
+
 -- Chat
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T578410699"] = "Chat"
+
+-- Mark the sample text in yellow
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T616768063"] = "Mark the sample text in yellow"
 
 -- Reset the assistant, so that it starts anew next time
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T715634053"] = "Reset the assistant, so that it starts anew next time"
@@ -20613,6 +21858,18 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ASSISTANTSTARTMODEEXTENSIONS::T6
 
 -- Always start with a text
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::ASSISTANTSTARTMODEEXTENSIONS::T97323650"] = "Always start with a text"
+
+-- Unknown behavior
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T1394162669"] = "Unknown behavior"
+
+-- Start a new chat
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T2017149536"] = "Start a new chat"
+
+-- Reopen the last chat until AI Studio closes
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T3782008502"] = "Reopen the last chat until AI Studio closes"
+
+-- Reopen the last chat, also after a restart
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::CHATPAGERETURNBEHAVIOREXTENSIONS::T4031621804"] = "Reopen the last chat, also after a restart"
 
 -- This data source can be used with any LLM provider. Your data may be sent to a cloud-based provider.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::DATASOURCESECURITYEXTENSIONS::T1531417967"] = "This data source can be used with any LLM provider. Your data may be sent to a cloud-based provider."
@@ -20709,6 +21966,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSION
 
 -- This chat holds content from a mailbox which has been removed since, read while its setting 'Where a chat may send data after reading mails' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2474328188"] = "This chat holds content from a mailbox which has been removed since, read while its setting 'Where a chat may send data after reading mails' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
+
+-- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2573077055"] = "This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
+
+-- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2573077055::INFORMAL"] = "This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
 
 -- This chat holds content from an internal web page on '{0}', read while the setting 'Where a chat may send data after reading internal pages' of the tool 'Read Web Page' was '{1}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T3062480014"] = "This chat holds content from an internal web page on '{0}', read while the setting 'Where a chat may send data after reading internal pages' of the tool 'Read Web Page' was '{1}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
@@ -20866,6 +22129,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T1807387355::INFORMAL"] 
 -- The AI job failed. The message is: '{0}'
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T237448388"] = "The AI job failed. The message is: '{0}'"
 
+-- The chat '{0}' is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T3093319993"] = "The chat '{0}' is waiting for you to confirm a tool call."
+
+-- The chat '{0}' is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T3093319993::INFORMAL"] = "The chat '{0}' is waiting for you to confirm a tool call."
+
 -- The selected model '{0}' is no longer available from '{1}' (provider={2}). Please adapt your provider settings.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T3267850764"] = "The selected model '{0}' is no longer available from '{1}' (provider={2}). Please adapt your provider settings."
 
@@ -20881,11 +22150,38 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T373499115"] = "Your dat
 -- Your data sources could not be used. This answer was created without them.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AIJOBS::AIJOBSERVICE::T373499115::INFORMAL"] = "Your data sources could not be used. This answer was created without them."
 
+-- Files of a plugin
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T1081637357"] = "Files of a plugin"
+
+-- Documents from the web saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T1551584868"] = "Documents from the web saved with your chat"
+
+-- Documents from the web saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T1551584868::INFORMAL"] = "Documents from the web saved with your chat"
+
+-- Data folder of AI Studio
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T2751557996"] = "Data folder of AI Studio"
+
+-- Transcripts saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T3258013562"] = "Transcripts saved with your chat"
+
+-- Transcripts saved with your chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T3258013562::INFORMAL"] = "Transcripts saved with your chat"
+
+-- Temporary folder of AI Studio
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::APPFILELOCATIONEXTENSIONS::T3267031789"] = "Temporary folder of AI Studio"
+
 -- This assistant is already running. AI Studio opens the running session instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::ASSISTANTLAUNCH::ASSISTANTLAUNCHSERVICE::T2575715765"] = "This assistant is already running. AI Studio opens the running session instead."
 
 -- Unnamed chat
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::ASSISTANTLAUNCH::ASSISTANTLAUNCHSERVICE::T3310482275"] = "Unnamed chat"
+
+-- The assistant '{0}' is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::ASSISTANTSESSIONS::ASSISTANTSESSIONSERVICE::T2568451315"] = "The assistant '{0}' is waiting for you to confirm a tool call."
+
+-- The assistant '{0}' is waiting for you to confirm a tool call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::ASSISTANTSESSIONS::ASSISTANTSESSIONSERVICE::T2568451315::INFORMAL"] = "The assistant '{0}' is waiting for you to confirm a tool call."
 
 -- SSO (Kerberos)
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AUTHMETHODSV1EXTENSIONS::T268552140"] = "SSO (Kerberos)"
@@ -21289,17 +22585,32 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1555760974"] = "Eve
 -- Every other file goes to your embedding provider once more, which takes a while with many files. Files missing at the new location are removed from the index, while your files on disk stay as they are.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1555760974::INFORMAL"] = "Every other file goes to your embedding provider once more, which takes a while with many files. Files missing at the new location are removed from the index, while your files on disk stay as they are."
 
+-- Comparing the Embedding Provider
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1797615122"] = "Comparing the Embedding Provider"
+
+-- AI Studio compares again before it prepares their documents next time. If the embedding provider computes the same digital fingerprints (vectors) as those stored, everything prepared for them stays. Otherwise, it is thrown away, and every one of their documents goes to your embedding provider once more. Until the comparison succeeds, these data sources cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1827509974"] = "AI Studio compares again before it prepares their documents next time. If the embedding provider computes the same digital fingerprints (vectors) as those stored, everything prepared for them stays. Otherwise, it is thrown away, and every one of their documents goes to your embedding provider once more. Until the comparison succeeds, these data sources cannot be searched."
+
+-- AI Studio compares again before it prepares their documents next time. If the embedding provider computes the same digital fingerprints (vectors) as those stored, everything prepared for them stays. Otherwise, it is thrown away, and every one of their documents goes to your embedding provider once more. Until the comparison succeeds, these data sources cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1827509974::INFORMAL"] = "AI Studio compares again before it prepares their documents next time. If the embedding provider computes the same digital fingerprints (vectors) as those stored, everything prepared for them stays. Otherwise, it is thrown away, and every one of their documents goes to your embedding provider once more. Until the comparison succeeds, these data sources cannot be searched."
+
+-- Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1945384784"] = "Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched."
+
+-- Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1945384784::INFORMAL"] = "Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched."
+
 -- AI Studio keeps what it has already prepared for every file it finds unchanged at the new location, that is, of the same type and with the same size and modification time. In a folder, such a file also has to keep its name and the subfolder it is in.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2205693550"] = "AI Studio keeps what it has already prepared for every file it finds unchanged at the new location, that is, of the same type and with the same size and modification time. In a folder, such a file also has to keep its name and the subfolder it is in."
 
--- They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. The ones which are already prepared stay tied to this provider as well, so you cannot simply move them to another one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2343773457"] = "They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. The ones which are already prepared stay tied to this provider as well, so you cannot simply move them to another one."
-
--- They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. The ones which are already prepared stay tied to this provider as well, so you cannot simply move them to another one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2343773457::INFORMAL"] = "They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. The ones which are already prepared stay tied to this provider as well, so you cannot simply move them to another one."
+-- Documents May Be Prepared Again
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2361412286"] = "Documents May Be Prepared Again"
 
 -- and {0} more.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2519847121"] = "and {0} more."
+
+-- AI Studio could not compare the embedding provider with what is stored for the following data sources ({0}):
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2615995086"] = "AI Studio could not compare the embedding provider with what is stored for the following data sources ({0}):"
 
 -- Your embedding provider runs in the cloud, so preparing files again costs money.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2635623258"] = "Your embedding provider runs in the cloud, so preparing files again costs money."
@@ -21319,6 +22630,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3419411838::INFORMA
 -- New Location for This Data Source
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3462449568"] = "New Location for This Data Source"
 
+-- They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. Should you set them up with another embedding provider later, the documents already prepared stay only when it runs the same model and computes the same digital fingerprints (vectors). Otherwise, everything is prepared again.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T401938751"] = "They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. Should you set them up with another embedding provider later, the documents already prepared stay only when it runs the same model and computes the same digital fingerprints (vectors). Otherwise, everything is prepared again."
+
+-- They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. Should you set them up with another embedding provider later, the documents already prepared stay only when it runs the same model and computes the same digital fingerprints (vectors). Otherwise, everything is prepared again.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T401938751::INFORMAL"] = "They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. Should you set them up with another embedding provider later, the documents already prepared stay only when it runs the same model and computes the same digital fingerprints (vectors). Otherwise, everything is prepared again."
+
 -- Documents Will Be Prepared Again
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T737291513"] = "Documents Will Be Prepared Again"
 
@@ -21328,6 +22645,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T774305382"] = "Your
 -- Your embedding provider runs in the cloud, so preparing everything again costs money.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T774305382::INFORMAL"] = "Your embedding provider runs in the cloud, so preparing everything again costs money."
 
+-- For {0} of them, AI Studio compared the embedding provider with what is stored. It computes other digital fingerprints (vectors), so their prepared documents cannot be kept.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T819574284"] = "For {0} of them, AI Studio compared the embedding provider with what is stored. It computes other digital fingerprints (vectors), so their prepared documents cannot be kept."
+
 -- These data sources are set up with this embedding provider ({0}):
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T858000918"] = "These data sources are set up with this embedding provider ({0}):"
 
@@ -21336,6 +22656,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T874850580"] = "Ever
 
 -- Everything prepared for them is thrown away, and every one of their documents goes to your embedding provider once more. With a large data source, this takes a while.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T874850580::INFORMAL"] = "Everything prepared for them is thrown away, and every one of their documents goes to your embedding provider once more. With a large data source, this takes a while."
+
+-- The updates of this data source are paused, so all of this happens only once you resume them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T935678546"] = "The updates of this data source are paused, so all of this happens only once you resume them."
+
+-- The updates of this data source are paused, so all of this happens only once you resume them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T935678546::INFORMAL"] = "The updates of this data source are paused, so all of this happens only once you resume them."
 
 -- AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREPAIR::T1006756723"] = "AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done."
@@ -21354,6 +22680,117 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREPAIR::T857336889"] = "The index of
 
 -- The index of the data source '{0}' cannot be read anymore. Repairing it means building the index from scratch: everything indexed so far is thrown away, and every document of this data source is sent to your embedding provider once more. With a cloud provider, this costs money, and with a large data source it takes a while. Do you want to repair this data source now?
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREPAIR::T857336889::INFORMAL"] = "The index of the data source '{0}' cannot be read anymore. Repairing it means building the index from scratch: everything indexed so far is thrown away, and every document of this data source is sent to your embedding provider once more. With a cloud provider, this costs money, and with a large data source it takes a while. Do you want to repair this data source now?"
+
+-- '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1183113293"] = "'{0}'"
+
+-- The export would overwrite the file of the document template '{0}' itself. Please export again and choose another file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1326212050"] = "The export would overwrite the file of the document template '{0}' itself. Please export again and choose another file."
+
+-- The export would overwrite the file of the document template '{0}' itself. Please export again and choose another file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1326212050::INFORMAL"] = "The export would overwrite the file of the document template '{0}' itself. Please export again and choose another file."
+
+-- AI Studio cannot read the places of the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1356496134"] = "AI Studio cannot read the places of the document template '{0}', so the content takes the place of its sample text instead."
+
+-- No model may see this content and fill the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1578278007"] = "No model may see this content and fill the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings."
+
+-- No model may see this content and fill the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1578278007::INFORMAL"] = "No model may see this content and fill the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings."
+
+-- The export succeeded.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1713926719"] = "The export succeeded."
+
+-- a field without a name
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1797256854"] = "a field without a name"
+
+-- The export failed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1895034475"] = "The export failed."
+
+-- No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1926432378"] = "No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings."
+
+-- No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1926432378::INFORMAL"] = "No model may analyze the document template '{0}', so the content takes the place of its sample text instead. Please check the minimum confidence and the model of the AI task which analyzes document templates in the settings."
+
+-- Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1929227007"] = "Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one."
+
+-- Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T1929227007::INFORMAL"] = "Without its pictures, the document template '{0}' takes {1} MB. With the memory of this computer, AI Studio can write into templates of up to {2} MB. Please choose another template or export without one."
+
+-- AI Studio cannot write the content where the AI placed it in the document template '{0}', so the whole content goes into its placeholder of the content instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2082501229"] = "AI Studio cannot write the content where the AI placed it in the document template '{0}', so the whole content goes into its placeholder of the content instead."
+
+-- The AI gave no usable analysis of the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2315577359"] = "The AI gave no usable analysis of the document template '{0}', so the content takes the place of its sample text instead."
+
+-- The AI gave no usable answer about what goes where in the document template '{0}', so the whole content goes into its placeholder of the content instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T241639652"] = "The AI gave no usable answer about what goes where in the document template '{0}', so the whole content goes into its placeholder of the content instead."
+
+-- The AI left one part of the content out of the document template '{0}': {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2531826285"] = "The AI left one part of the content out of the document template '{0}': {1}"
+
+-- The document template '{0}' changed while AI Studio filled it, so the whole content goes into its placeholder of the content instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2628290150"] = "The document template '{0}' changed while AI Studio filled it, so the whole content goes into its placeholder of the content instead."
+
+-- No model may see this content and fill the document template '{0}', so the whole content goes into its placeholder of the content instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2638764874"] = "No model may see this content and fill the document template '{0}', so the whole content goes into its placeholder of the content instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings."
+
+-- No model may see this content and fill the document template '{0}', so the whole content goes into its placeholder of the content instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2638764874::INFORMAL"] = "No model may see this content and fill the document template '{0}', so the whole content goes into its placeholder of the content instead. Please check the minimum confidence and the model of the AI task which fills document templates in the settings."
+
+-- AI Studio cannot read the text of this content, e.g., because it nests lists or quotes too deeply, so it cannot write the text into the document template '{0}'. Please export it without a template.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2648505909"] = "AI Studio cannot read the text of this content, e.g., because it nests lists or quotes too deeply, so it cannot write the text into the document template '{0}'. Please export it without a template."
+
+-- AI Studio cannot read the text of this content, e.g., because it nests lists or quotes too deeply, so it cannot write the text into the document template '{0}'. Please export it without a template.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2648505909::INFORMAL"] = "AI Studio cannot read the text of this content, e.g., because it nests lists or quotes too deeply, so it cannot write the text into the document template '{0}'. Please export it without a template."
+
+-- The document template '{0}' has more than {1} paragraphs and tables, too many for the AI to analyze it, so the content takes the place of its sample text instead. A placeholder of the content tells AI Studio where the content goes without an analysis.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2998232453"] = "The document template '{0}' has more than {1} paragraphs and tables, too many for the AI to analyze it, so the content takes the place of its sample text instead. A placeholder of the content tells AI Studio where the content goes without an analysis."
+
+-- The AI is analyzing the document template. This happens once per template...
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3312481094"] = "The AI is analyzing the document template. This happens once per template..."
+
+-- The AI chose {0} values which AI Studio cannot write into the document template '{1}': {2}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3313941356"] = "The AI chose {0} values which AI Studio cannot write into the document template '{1}': {2}"
+
+-- The document template '{0}' changed while AI Studio filled it, so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3560819861"] = "The document template '{0}' changed while AI Studio filled it, so the content takes the place of its sample text instead."
+
+-- Only text messages can be exported.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3576815370"] = "Only text messages can be exported."
+
+-- The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3584392165"] = "The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."
+
+-- The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3584392165::INFORMAL"] = "The export into the document template '{0}' failed. Please check that the template can be read and that the target file is not open in another program."
+
+-- The AI left {0} parts of the content out of the document template '{1}': {2}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3589324794"] = "The AI left {0} parts of the content out of the document template '{1}': {2}"
+
+-- The file of the document template '{0}' cannot be found. Please check the template in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619"] = "The file of the document template '{0}' cannot be found. Please check the template in the settings."
+
+-- The file of the document template '{0}' cannot be found. Please check the template in the settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619::INFORMAL"] = "The file of the document template '{0}' cannot be found. Please check the template in the settings."
+
+-- The AI is deciding what goes where in the document template...
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3818253471"] = "The AI is deciding what goes where in the document template..."
+
+-- The AI chose a value which AI Studio cannot write into the document template '{0}': {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T448856732"] = "The AI chose a value which AI Studio cannot write into the document template '{0}': {1}"
+
+-- AI Studio cannot write the content where the AI placed it in the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T49602686"] = "AI Studio cannot write the content where the AI placed it in the document template '{0}', so the content takes the place of its sample text instead."
+
+-- AI Studio is reading the document template...
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T74610319"] = "AI Studio is reading the document template..."
+
+-- The AI gave no usable answer about what goes where in the document template '{0}', so the content takes the place of its sample text instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T751232571"] = "The AI gave no usable answer about what goes where in the document template '{0}', so the content takes the place of its sample text instead."
 
 -- Document
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::DOCUMENTSEGMENTFORMATS::T4165204724"] = "Document"
@@ -21378,6 +22815,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T39
 
 -- Charts, SmartArt, comments, the alternative texts of pictures, and the properties of the document, such as its title, stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check text boxes and table cells of a fixed size.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T3987467163::INFORMAL"] = "Charts, SmartArt, comments, the alternative texts of pictures, and the properties of the document, such as its title, stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check text boxes and table cells of a fixed size."
+
+-- Unknown template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTTEMPLATEEXTENSIONS::T2426101481"] = "Unknown template"
+
+-- PowerPoint template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTTEMPLATEEXTENSIONS::T3472250354"] = "PowerPoint template"
+
+-- Word template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTTEMPLATEEXTENSIONS::T3743897861"] = "Word template"
 
 -- Please drop a file, not a folder.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DROPPEDFILE::T1472251601"] = "Please drop a file, not a folder."
@@ -21700,8 +23146,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXTRACTIONERRORCODEEXTENSIONS::T353017028"
 -- The file '{0}' is currently open in another program, which is why it was not indexed. When the file is stored on a shared network drive, a colleague might have it open. AI Studio tries again during the next run.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXTRACTIONERRORCODEEXTENSIONS::T3821277097"] = "The file '{0}' is currently open in another program, which is why it was not indexed. When the file is stored on a shared network drive, a colleague might have it open. AI Studio tries again during the next run."
 
+-- Too large to unpack
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXTRACTIONERRORCODEEXTENSIONS::T3966439355"] = "Too large to unpack"
+
 -- Unsupported file type
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXTRACTIONERRORCODEEXTENSIONS::T4041351522"] = "Unsupported file type"
+
+-- The file '{0}' would take up too much memory when unpacked, so it was not indexed. AI Studio reads it again as soon as the file changes.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXTRACTIONERRORCODEEXTENSIONS::T4077688271"] = "The file '{0}' would take up too much memory when unpacked, so it was not indexed. AI Studio reads it again as soon as the file changes."
 
 -- File is open elsewhere
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXTRACTIONERRORCODEEXTENSIONS::T4201096587"] = "File is open elsewhere"
@@ -21738,6 +23190,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXTRACTIONRESULTEXTENSIONS::T2036654169"] 
 
 -- The file type of '{0}' is not supported, so the file was not sent.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXTRACTIONRESULTEXTENSIONS::T2064321829"] = "The file type of '{0}' is not supported, so the file was not sent."
+
+-- The file '{0}' would take up too much memory when unpacked and was not sent.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXTRACTIONRESULTEXTENSIONS::T2104274849"] = "The file '{0}' would take up too much memory when unpacked and was not sent."
 
 -- The file '{0}' is not a readable spreadsheet and was not sent. It might be damaged or transferred incompletely.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXTRACTIONRESULTEXTENSIONS::T2240855899"] = "The file '{0}' is not a readable spreadsheet and was not sent. It might be damaged or transferred incompletely."
@@ -21816,6 +23271,42 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILENAMEPATTERNS::T495100949"] = "Please use o
 
 -- Please use only single asterisks as wildcards, e.g., *.txt or report-*.md.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILENAMEPATTERNS::T495100949::INFORMAL"] = "Please use only single asterisks as wildcards, e.g., *.txt or report-*.md."
+
+-- The folder '{0}' could not be found.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T1394828415"] = "The folder '{0}' could not be found."
+
+-- The AI may now search these folders in this chat: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T2246325964"] = "The AI may now search these folders in this chat: {0}"
+
+-- The AI may now search the folder '{0}' in this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T2788597053"] = "The AI may now search the folder '{0}' in this chat."
+
+-- The exclusion list in the settings of Find Files leaves out these folders, so the AI cannot search them: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T497513030"] = "The exclusion list in the settings of Find Files leaves out these folders, so the AI cannot search them: {0}"
+
+-- The exclusion list in the settings of Find Files leaves out the folder '{0}', so the AI cannot search it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T580860590"] = "The exclusion list in the settings of Find Files leaves out the folder '{0}', so the AI cannot search it."
+
+-- These folders could not be found: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T676640470"] = "These folders could not be found: {0}"
+
+-- AI Studio cannot use this entry, because the system names no home folder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T2609049027"] = "AI Studio cannot use this entry, because the system names no home folder."
+
+-- '{0}' names no folder by its full path, such as C:\Data or /Users/Shared, and starts with no placeholder, such as ~ or %USERPROFILE%.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T2934792117"] = "'{0}' names no folder by its full path, such as C:\\Data or /Users/Shared, and starts with no placeholder, such as ~ or %USERPROFILE%."
+
+-- This folder does not exist on this computer right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3091503686"] = "This folder does not exist on this computer right now."
+
+-- AI Studio cannot use this entry, because it is a path of another operating system.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3154237156"] = "AI Studio cannot use this entry, because it is a path of another operating system."
+
+-- AI Studio cannot use this entry, because the variable {0} is not set on this computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3856349591"] = "AI Studio cannot use this entry, because the variable {0} is not set on this computer."
+
+-- This entry names no folder by its full path.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T702174891"] = "This entry names no folder by its full path."
 
 -- The chosen encoding cannot carry your username or your password to this server: it lacks one of their characters, or the server accepts no other encoding than UTF-8. AI Studio did not try to sign in, so that your account is not locked. Choose another encoding in the server details of the mailbox, or ask your IT department which one the server expects.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILBOXCONNECTIONFAILUREEXTENSIONS::T1203063005"] = "The chosen encoding cannot carry your username or your password to this server: it lacks one of their characters, or the server accepts no other encoding than UTF-8. AI Studio did not try to sign in, so that your account is not locked. Choose another encoding in the server details of the mailbox, or ask your IT department which one the server expects."
@@ -21969,15 +23460,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::PANDOC::T695293525"] = "AI Studio couldn't fin
 
 -- AI Studio couldn't install Pandoc.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PANDOC::T932858631"] = "AI Studio couldn't install Pandoc."
-
--- The export succeeded.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::PANDOCEXPORT::T1713926719"] = "The export succeeded."
-
--- The export failed.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::PANDOCEXPORT::T1895034475"] = "The export failed."
-
--- Only text messages can be exported.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::PANDOCEXPORT::T3576815370"] = "Only text messages can be exported."
 
 -- The export succeeded.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLAINFILEEXPORT::T1713926719"] = "The export succeeded."
@@ -22620,6 +24102,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATION::T3331620576
 
 -- Document Analysis Policy
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T16338172"] = "Document Analysis Policy"
+
+-- Document Template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T2404156870"] = "Document Template"
 
 -- Chat Template
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINCONFIGURATIONOBJECTTYPEEXTENSIONS::T2515475479"] = "Chat Template"
@@ -23875,6 +25360,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T3507473059"] = "Media"
 -- Certificate bundle
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T3543954504"] = "Certificate bundle"
 
+-- Document template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T3742750438"] = "Document template"
+
 -- Source like prefix
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RUST::FILETYPES::T378481461"] = "Source like prefix"
 
@@ -23971,11 +25459,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS:
 -- Data source description
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T1553588912"] = "Data source description"
 
+-- Tool definition
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T1674949152"] = "Tool definition"
+
 -- AI answer
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T2066071095"] = "AI answer"
 
 -- Web content
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T2626468388"] = "Web content"
+
+-- Tool result
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T2695263140"] = "Tool result"
+
+-- File names
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T324738739"] = "File names"
 
 -- Retrieved context
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T3347144620"] = "Retrieved context"
@@ -24265,6 +25762,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T8319007
 -- The index of the data source '{0}' cannot be read anymore. The data source stays out of your chats until its index was built anew. Use the repair action to start that.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T831900720::INFORMAL"] = "The index of the data source '{0}' cannot be read anymore. The data source stays out of your chats until its index was built anew. Use the repair action to start that."
 
+-- AI Studio could not compare the embedding provider '{0}' with the stored index of this data source, so the index stays as it is. Until the comparison succeeds, the data source stays out of your chats. The next indexing tries again. The provider reported: {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T851679280"] = "AI Studio could not compare the embedding provider '{0}' with the stored index of this data source, so the index stays as it is. Until the comparison succeeds, the data source stays out of your chats. The next indexing tries again. The provider reported: {1}"
+
+-- AI Studio could not compare the embedding provider '{0}' with the stored index of this data source, so the index stays as it is. Until the comparison succeeds, the data source stays out of your chats. The next indexing tries again. The provider reported: {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T851679280::INFORMAL"] = "AI Studio could not compare the embedding provider '{0}' with the stored index of this data source, so the index stays as it is. Until the comparison succeeds, the data source stays out of your chats. The next indexing tries again. The provider reported: {1}"
+
 -- Running
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T1160324588"] = "Running"
 
@@ -24273,6 +25776,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T11687750
 
 -- Needs attention
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T1566837660"] = "Needs attention"
+
+-- Updates paused
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T2385161153"] = "Updates paused"
 
 -- Queued
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T2655222900"] = "Queued"
@@ -24361,6 +25867,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::DOCUMENTRUNPROGRESS::T2967
 -- The mail '{0}' could not be indexed. AI Studio tries again during the next sync.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::DOCUMENTRUNPROGRESS::T804280374"] = "The mail '{0}' could not be indexed. AI Studio tries again during the next sync."
 
+-- The embedding provider answered with {0} vectors for {1} texts.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T1363559893"] = "The embedding provider answered with {0} vectors for {1} texts."
+
+-- The embedding provider answered with an empty vector or an invalid number. Please select another embedding model or provider.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T3860539799"] = "The embedding provider answered with an empty vector or an invalid number. Please select another embedding model or provider."
+
+-- The embedding provider answered with an empty vector or an invalid number. Please select another embedding model or provider.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T3860539799::INFORMAL"] = "The embedding provider answered with an empty vector or an invalid number. Please select another embedding model or provider."
+
 -- The folder '{0}' could not be opened. Please check whether you are allowed to read it. Nothing was removed from the index.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T1214987337"] = "The folder '{0}' could not be opened. Please check whether you are allowed to read it. Nothing was removed from the index."
 
@@ -24388,11 +25903,29 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T299927
 -- The folder '{0}' currently appears empty. AI Studio kept the index of this data source, because the folder of a drive that is not connected can look empty. Connect the drive and refresh this data source. If you emptied the folder on purpose, remove this data source.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T2999277901::INFORMAL"] = "The folder '{0}' currently appears empty. AI Studio kept the index of this data source, because the folder of a drive that is not connected can look empty. Connect the drive and refresh this data source. If you emptied the folder on purpose, remove this data source."
 
+-- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Once the folder is back, refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3020854399"] = "The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Once the folder is back, refresh this data source."
+
+-- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Once the folder is back, refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3020854399::INFORMAL"] = "The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Once the folder is back, refresh this data source."
+
+-- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3127659975"] = "{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."
+
+-- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3127659975::INFORMAL"] = "{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."
+
 -- The folder '{0}' could not be opened. Please check whether you are allowed to read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3230000698"] = "The folder '{0}' could not be opened. Please check whether you are allowed to read it."
 
 -- The folder '{0}' could not be opened. Please check whether you are allowed to read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3230000698::INFORMAL"] = "The folder '{0}' could not be opened. Please check whether you are allowed to read it."
+
+-- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Nothing was removed from the index. Once the folder is back, refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3844153530"] = "The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Nothing was removed from the index. Once the folder is back, refresh this data source."
+
+-- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Nothing was removed from the index. Once the folder is back, refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3844153530::INFORMAL"] = "The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Nothing was removed from the index. Once the folder is back, refresh this data source."
 
 -- The file '{0}' could not be read. Please check whether you are allowed to read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3924882233"] = "The file '{0}' could not be read. Please check whether you are allowed to read it."
@@ -24495,6 +26028,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T1842169943
 
 -- The data source '{0}' was left out of the answer: its embedding provider '{1}' did not return a vector to search with.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2103139465"] = "The data source '{0}' was left out of the answer: its embedding provider '{1}' did not return a vector to search with."
+
+-- The data source '{0}' was left out of the answer: it has to be indexed again, which starts only once you resume its updates.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2119404262"] = "The data source '{0}' was left out of the answer: it has to be indexed again, which starts only once you resume its updates."
+
+-- The data source '{0}' was left out of the answer: it has to be indexed again, which starts only once you resume its updates.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2119404262::INFORMAL"] = "The data source '{0}' was left out of the answer: it has to be indexed again, which starts only once you resume its updates."
 
 -- The data source '{0}' was left out of the answer: its local index is not available.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2962514474"] = "The data source '{0}' was left out of the answer: its local index is not available."
@@ -24829,12 +26368,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T1064148123"] = "Fail
 -- Failed to check for updates. Please try again later.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T1064148123::INFORMAL"] = "Failed to check for updates. Please try again later."
 
--- Failed to install update automatically. Please try again manually.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T3709709946"] = "Failed to install update automatically. Please try again manually."
-
--- Failed to install update automatically. Please try again manually.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::UPDATESERVICE::T3709709946::INFORMAL"] = "Failed to install update automatically. Please try again manually."
-
 -- Text
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCECODELANGUAGES::T1041509726"] = "Text"
 
@@ -24877,6 +26410,633 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCEEXTENSIONS::T4261248356"] = "Sources pro
 -- Sources used by tools
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCEEXTENSIONS::T535360212"] = "Sources used by tools"
 
+-- Account number as its country writes it, e.g., CLABE (MX), CBU or CVU (AR), or CCI (PE)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1058719092"] = "Account number as its country writes it, e.g., CLABE (MX), CBU or CVU (AR), or CCI (PE)"
+
+-- Number in a commercial or company register, e.g., of Companies House or a corporate number (JP)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1061003932"] = "Number in a commercial or company register, e.g., of Companies House or a corporate number (JP)"
+
+-- Name, student ID, degree program, degree, and semester of a student
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1105653244"] = "Name, student ID, degree program, degree, and semester of a student"
+
+-- National tax number, e.g., Steuernummer (DE), EIN (US), ABN (AU), business number (CA), or unified social credit code (CN)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1124128066"] = "National tax number, e.g., Steuernummer (DE), EIN (US), ABN (AU), business number (CA), or unified social credit code (CN)"
+
+-- List of references or sources
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1131141911"] = "List of references or sources"
+
+-- Person who carries out the experiment, person responsible, and witness
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1167704240"] = "Person who carries out the experiment, person responsible, and witness"
+
+-- Hypothesis of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1193467778"] = "Hypothesis of the experiment"
+
+-- Start and end of a business trip
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1208648834"] = "Start and end of a business trip"
+
+-- Medical history, findings, diagnoses, and procedures
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1242749110"] = "Medical history, findings, diagnoses, and procedures"
+
+-- Description, probability, impact, and mitigation of a risk
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1310777343"] = "Description, probability, impact, and mitigation of a risk"
+
+-- Examiners of a thesis
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1315420457"] = "Examiners of a thesis"
+
+-- Objective, setup, and materials and devices of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1365748911"] = "Objective, setup, and materials and devices of the experiment"
+
+-- Date of the message of the recipient which the document answers
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1365946173"] = "Date of the message of the recipient which the document answers"
+
+-- Postal address of the patient
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1366157985"] = "Postal address of the patient"
+
+-- Name of the applicant
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T138260334"] = "Name of the applicant"
+
+-- Contact details as one block
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1384841058"] = "Contact details as one block"
+
+-- General
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1432485131"] = "General"
+
+-- Number, description, responsible person, and status of a task
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1439064293"] = "Number, description, responsible person, and status of a task"
+
+-- Place, room, or link of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1474867277"] = "Place, room, or link of the meeting"
+
+-- Allergies
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1497829143"] = "Allergies"
+
+-- A table of minutes in a Word template, line by line, with | between its cells: a header row and one row whose left cell holds the title and the text of an agenda item, each in a paragraph of its own. AI Studio repeats this row for each agenda item and keeps the header row.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1542217587"] = "A table of minutes in a Word template, line by line, with | between its cells: a header row and one row whose left cell holds the title and the text of an agenda item, each in a paragraph of its own. AI Studio repeats this row for each agenda item and keeps the header row."
+
+-- Quantity, unit price, tax rate, and amount of an item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1545023492"] = "Quantity, unit price, tax rate, and amount of an item"
+
+-- Costs of a business trip
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1563171896"] = "Costs of a business trip"
+
+-- Chapters whose headings the template gives: introduction, methods, results, and discussion
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1588904966"] = "Chapters whose headings the template gives: introduction, methods, results, and discussion"
+
+-- Chair and minute taker
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T160806382"] = "Chair and minute taker"
+
+-- Type of the bank account, e.g., checking or savings
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1625788302"] = "Type of the bank account, e.g., checking or savings"
+
+-- Therapy, medication, laboratory results, and recommended further procedure
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1635913959"] = "Therapy, medication, laboratory results, and recommended further procedure"
+
+-- Date of birth of the patient
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1697671706"] = "Date of birth of the patient"
+
+-- Participants: {{meeting.participants}}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1724215150"] = "Participants: {{meeting.participants}}"
+
+-- Person who signs the document, with role
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1749615594"] = "Person who signs the document, with role"
+
+-- Postal address of the recipient, as on an envelope
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1759319053"] = "Postal address of the recipient, as on an envelope"
+
+-- Item                   | Tasks {{agendaItem.title}}   | {{agendaItem.actions}} {{agendaItem.content}} |
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1853194485"] = "Item                   | Tasks\n{{agendaItem.title}}   | {{agendaItem.actions}}\n{{agendaItem.content}} |"
+
+-- Grade and examiner of an exam
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1900431283"] = "Grade and examiner of an exam"
+
+-- Name, number, and laboratory of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1921356388"] = "Name, number, and laboratory of the experiment"
+
+-- Date of the quote and date until which it is valid
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1961010840"] = "Date of the quote and date until which it is valid"
+
+-- Releasability marking, copy number, and issuing office of a classified document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T197151045"] = "Releasability marking, copy number, and issuing office of a classified document"
+
+-- Subject line, e.g., of a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1973184821"] = "Subject line, e.g., of a letter"
+
+-- Milestones, risks, and the history of revisions, each as one block
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1983853199"] = "Milestones, risks, and the history of revisions, each as one block"
+
+-- Headings of the current chapter and section, e.g., in a header: Word shows them on every page
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2029371800"] = "Headings of the current chapter and section, e.g., in a header: Word shows them on every page"
+
+-- A list within a sentence separates its entries with commas. Alone in its paragraph, it shows one entry per line.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2063561805"] = "A list within a sentence separates its entries with commas. Alone in its paragraph, it shows one entry per line."
+
+-- Postal address of the applicant
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2073801294"] = "Postal address of the applicant"
+
+-- Date of the invoice
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2145213826"] = "Date of the invoice"
+
+-- Patient with number, health insurer, insurance number, and case number
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2212698068"] = "Patient with number, health insurer, insurance number, and case number"
+
+-- A text box in the slide master of a PowerPoint template: every slide shows the name of the project and the date. The footer which you write in the Slide Assistant takes placeholders as well.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2227473509"] = "A text box in the slide master of a PowerPoint template: every slide shows the name of the project and the date. The footer which you write in the Slide Assistant takes placeholders as well."
+
+-- A text box in the slide master of a PowerPoint template: every slide shows the name of the project and the date. The footer which you write in the Slide Assistant takes placeholders as well.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2227473509::INFORMAL"] = "A text box in the slide master of a PowerPoint template: every slide shows the name of the project and the date. The footer which you write in the Slide Assistant takes placeholders as well."
+
+-- Several placeholders within one sentence: AI Studio writes the date and the times in the language of the document, and the words around them stay.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2238917826"] = "Several placeholders within one sentence: AI Studio writes the date and the times in the language of the document, and the words around them stay."
+
+-- Holder or beneficiary of the bank account
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2259695154"] = "Holder or beneficiary of the bank account"
+
+-- Title, kind, and supervisor of a thesis
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2261839284"] = "Title, kind, and supervisor of a thesis"
+
+-- Postal address of the organization
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2273289095"] = "Postal address of the organization"
+
+-- Who is responsible for the tasks of an agenda item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2280873148"] = "Who is responsible for the tasks of an agenda item"
+
+-- Ward, physician in charge, referring physician, and when the patient comes back
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2283346255"] = "Ward, physician in charge, referring physician, and when the patient comes back"
+
+-- Results, deviations from the plan, and notes on safety
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2283620952"] = "Results, deviations from the plan, and notes on safety"
+
+-- Date of the meeting or event
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2284138409"] = "Date of the meeting or event"
+
+-- Date of an exam
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2313122804"] = "Date of an exam"
+
+-- Alias for instant payments, e.g., PIX key (BR), UPI ID (IN), PayNow (SG), or alias CBU (AR)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2341445068"] = "Alias for instant payments, e.g., PIX key (BR), UPI ID (IN), PayNow (SG), or alias CBU (AR)"
+
+-- Name and status of a milestone
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2353374141"] = "Name and status of a milestone"
+
+-- Courts and contracts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2392725175"] = "Courts and contracts"
+
+-- Court with its chamber or division
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2409262960"] = "Court with its chamber or division"
+
+-- Recommendation of a review, e.g., accept
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2412450514"] = "Recommendation of a review, e.g., accept"
+
+-- Date of the hearing
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2446319281"] = "Date of the hearing"
+
+-- Meetings and minutes
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2492829019"] = "Meetings and minutes"
+
+-- Date by which the payment is due
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2511238308"] = "Date by which the payment is due"
+
+-- Email address of the recipient
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2550225144"] = "Email address of the recipient"
+
+-- Medicine
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2556266301"] = "Medicine"
+
+-- Date of a revision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2581274482"] = "Date of a revision"
+
+-- Letters and contacts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T258787568"] = "Letters and contacts"
+
+-- Participants, absentees, and guests
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2620552247"] = "Participants, absentees, and guests"
+
+-- Decisions, tasks, and notes of an agenda item, often empty
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2649787974"] = "Decisions, tasks, and notes of an agenda item, often empty"
+
+-- When the tasks of an agenda item are due
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2656207759"] = "When the tasks of an agenda item are due"
+
+-- Date of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2704971144"] = "Date of the experiment"
+
+-- Facts, motions, and evidence of a case
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2710611595"] = "Facts, motions, and evidence of a case"
+
+-- When a task is due
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2732527275"] = "When a task is due"
+
+-- Payment reference
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2739663784"] = "Payment reference"
+
+-- Date of a milestone
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2804104019"] = "Date of a milestone"
+
+-- Topic, kind, and number of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T284222687"] = "Topic, kind, and number of the meeting"
+
+-- Number of the invoice and date or period of the service
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2886409347"] = "Number of the invoice and date or period of the service"
+
+-- Laboratory and experiments
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2894570385"] = "Laboratory and experiments"
+
+-- Parties of a case and their counsel
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2897438755"] = "Parties of a case and their counsel"
+
+-- Judges, witnesses, and experts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2909378936"] = "Judges, witnesses, and experts"
+
+-- Postal address of the bank, e.g., for international transfers
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2929121219"] = "Postal address of the bank, e.g., for international transfers"
+
+-- Summary, strengths, weaknesses, and comments of a review
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T295611819"] = "Summary, strengths, weaknesses, and comments of a review"
+
+-- Docket number, title, subject, and amount in dispute of a case
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2990172978"] = "Docket number, title, subject, and amount in dispute of a case"
+
+-- Admission and discharge
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T2999522347"] = "Admission and discharge"
+
+-- Date of the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3017624590"] = "Date of the document"
+
+-- Notes and remarks
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3031931558"] = "Notes and remarks"
+
+-- Bank details as one block, as the content writes them: the most robust choice in every country
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T303460660"] = "Bank details as one block, as the content writes them: the most robust choice in every country"
+
+-- Title, number, term, lecturer, and credits of a course
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3041238262"] = "Title, number, term, lecturer, and credits of a course"
+
+-- Subject matter and clauses of a contract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3081104095"] = "Subject matter and clauses of a contract"
+
+-- University, faculty, and chair or institute
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3109160005"] = "University, faculty, and chair or institute"
+
+-- Date of the invitation and of the next meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3113585463"] = "Date of the invitation and of the next meeting"
+
+-- Salutation and closing of a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3116466559"] = "Salutation and closing of a letter"
+
+-- Authority with its department and the officer in charge
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3139731075"] = "Authority with its department and the officer in charge"
+
+-- Organization and payment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3146017649"] = "Organization and payment"
+
+-- File or case number under which the organization files the matter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3153277533"] = "File or case number under which the organization files the matter"
+
+-- Item                     | Quantity              | Price                  | Amount {{lineItem.description}} | {{lineItem.quantity}} | {{lineItem.unitPrice}} | {{lineItem.amount}} Net                      |                       |                        | {{total.net}} Tax                      |                       |                        | {{total.tax}} Total                    |                       |                        | {{total.gross}}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3162663864"] = "Item                     | Quantity              | Price                  | Amount\n{{lineItem.description}} | {{lineItem.quantity}} | {{lineItem.unitPrice}} | {{lineItem.amount}}\nNet                      |                       |                        | {{total.net}}\nTax                      |                       |                        | {{total.tax}}\nTotal                    |                       |                        | {{total.gross}}"
+
+-- Delivery address
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3174374221"] = "Delivery address"
+
+-- Ruling and reasoning of an administrative decision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3179328037"] = "Ruling and reasoning of an administrative decision"
+
+-- Postal address of the sender
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T31894817"] = "Postal address of the sender"
+
+-- Laboratory notebook and page
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3222619863"] = "Laboratory notebook and page"
+
+-- Classification or confidentiality, e.g., internal
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T322467143"] = "Classification or confidentiality, e.g., internal"
+
+-- Reasoning and operative part of a decision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3237714988"] = "Reasoning and operative part of a decision"
+
+-- How the total is calculated
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3282531712"] = "How the total is calculated"
+
+-- What was reported and discussed in the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T332280452"] = "What was reported and discussed in the meeting"
+
+-- References of the sender and of the recipient, e.g., in a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3334050960"] = "References of the sender and of the recipient, e.g., in a letter"
+
+-- Number of the quote
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3335357310"] = "Number of the quote"
+
+-- Name, organization, role, and attendance of a participant
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3339736512"] = "Name, organization, role, and attendance of a participant"
+
+-- Samples of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3359179025"] = "Samples of the experiment"
+
+-- Tasks as one list
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3369913653"] = "Tasks as one list"
+
+-- Number of the minutes
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3405528671"] = "Number of the minutes"
+
+-- Name, acronym, and number of the project
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3422811224"] = "Name, acronym, and number of the project"
+
+-- Date of an application
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3436731567"] = "Date of an application"
+
+-- Bank and branch
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3455215914"] = "Bank and branch"
+
+-- Reports, projects, and science
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3499023985"] = "Reports, projects, and science"
+
+-- Version, author, and changes of a revision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3525342095"] = "Version, author, and changes of a revision"
+
+-- Number and period of a report
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3527102182"] = "Number and period of a report"
+
+-- Contact person with email address, phone number, and department
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3596055364"] = "Contact person with email address, phone number, and department"
+
+-- Email address and phone number of the sender
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3603385328"] = "Email address and phone number of the sender"
+
+-- Terms of payment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T368774891"] = "Terms of payment"
+
+-- Items as one block
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3716102568"] = "Items as one block"
+
+-- VAT or GST registration, e.g., VAT ID (EU), VAT number (UK), GSTIN (IN), GST/HST number (CA), or registration number starting with T (JP)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3717853849"] = "VAT or GST registration, e.g., VAT ID (EU), VAT number (UK), GSTIN (IN), GST/HST number (CA), or registration number starting with T (JP)"
+
+-- Title and subtitle of the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3727610079"] = "Title and subtitle of the document"
+
+-- Quotes, orders, and invoices
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3807516694"] = "Quotes, orders, and invoices"
+
+-- Start, end, and date of signing of a contract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T381524811"] = "Start, end, and date of signing of a contract"
+
+-- Sender with role, organization, and department
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3823391706"] = "Sender with role, organization, and department"
+
+-- Summary and abstract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T385075788"] = "Summary and abstract"
+
+-- Recipient with organization and department
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3916533136"] = "Recipient with organization and department"
+
+-- Person who prepared the document and answers for it, besides the other authors
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T3979974735"] = "Person who prepared the document and answers for it, besides the other authors"
+
+-- Legal basis and fee of an administrative decision
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4001119533"] = "Legal basis and fee of an administrative decision"
+
+-- Start and end of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4043562966"] = "Start and end of the meeting"
+
+-- Keywords
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4050491253"] = "Keywords"
+
+-- People who travel
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4055647574"] = "People who travel"
+
+-- IBAN and BIC, which is also called SWIFT code
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4060352991"] = "IBAN and BIC, which is also called SWIFT code"
+
+-- Submission and defense of a thesis
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4063448834"] = "Submission and defense of a thesis"
+
+-- Deadline which the document sets
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4065352785"] = "Deadline which the document sets"
+
+-- VAT ID of the customer, e.g., for the reverse charge in the EU
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4085022797"] = "VAT ID of the customer, e.g., for the reverse charge in the EU"
+
+-- National code of the bank, e.g., ABA routing number (US), sort code (UK), institution and transit number (CA), BSB (AU), IFSC (IN), CNAPS code (CN), bank and branch code (JP), or Bankleitzahl (DE)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4095903650"] = "National code of the bank, e.g., ABA routing number (US), sort code (UK), institution and transit number (CA), BSB (AU), IFSC (IN), CNAPS code (CN), bank and branch code (JP), or Bankleitzahl (DE)"
+
+-- Further chapters whose headings the template gives: conclusion, outlook, acknowledgements, and appendix
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4103673328"] = "Further chapters whose headings the template gives: conclusion, outlook, acknowledgements, and appendix"
+
+-- The prompt text of a placeholder in a slide layout of PowerPoint, which shows until somebody types: when it is exactly one placeholder of AI Studio, the AI learns what this field of the layout is meant for.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4133960938"] = "The prompt text of a placeholder in a slide layout of PowerPoint, which shows until somebody types: when it is exactly one placeholder of AI Studio, the AI learns what this field of the layout is meant for."
+
+-- Main content: everything which no other placeholder takes. Without the AI, the whole content goes here.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4155400169"] = "Main content: everything which no other placeholder takes. Without the AI, the whole content goes here."
+
+-- Currency of the amounts
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4164671557"] = "Currency of the amounts"
+
+-- Security and public administration
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4170235631"] = "Security and public administration"
+
+-- Agenda
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4191600949"] = "Agenda"
+
+-- Parties of a contract, one per line
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4198279980"] = "Parties of a contract, one per line"
+
+-- Destination and purpose of a business trip
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4210519867"] = "Destination and purpose of a business trip"
+
+-- A letter, one paragraph per line: the address of the recipient takes as many lines as it has, place and date share a line, and {{content}} stands alone in its paragraph, where the text of the letter goes.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4221030534"] = "A letter, one paragraph per line: the address of the recipient takes as many lines as it has, place and date share a line, and {{content}} stands alone in its paragraph, where the text of the letter goes."
+
+-- Number of an application
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T426754886"] = "Number of an application"
+
+-- Meeting on {{meeting.date}} from {{meeting.start}} to {{meeting.end}}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4269335470"] = "Meeting on {{meeting.date}} from {{meeting.start}} to {{meeting.end}}"
+
+-- Version and status, e.g., draft
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4269788713"] = "Version and status, e.g., draft"
+
+-- Position, description, and unit of an item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T4277223212"] = "Position, description, and unit of an item"
+
+-- Start and end of the project
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T466497970"] = "Start and end of the project"
+
+-- Number of the order and of the customer
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T503233541"] = "Number of the order and of the customer"
+
+-- What was reported and discussed about an agenda item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T515077758"] = "What was reported and discussed about an agenda item"
+
+-- Number, title, period of notice, remuneration, and place of signing of a contract
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T578782401"] = "Number, title, period of notice, remuneration, and place of signing of a contract"
+
+-- Name and website of the organization which issues the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T581197338"] = "Name and website of the organization which issues the document"
+
+-- Further recipients and attachments
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T600627308"] = "Further recipients and attachments"
+
+-- Authors, reviewers, and the people who approve the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T725850983"] = "Authors, reviewers, and the people who approve the document"
+
+-- Client with number, attorney, and law firm
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T740183702"] = "Client with number, attorney, and law firm"
+
+-- Number, title, and presenter of an agenda item
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T742515004"] = "Number, title, and presenter of an agenda item"
+
+-- Procedure, parameters, and observations of the experiment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T750406903"] = "Procedure, parameters, and observations of the experiment"
+
+-- Place where the document is written, e.g., before the date of a letter
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T751712260"] = "Place where the document is written, e.g., before the date of a letter"
+
+-- Universities and teaching
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T771473435"] = "Universities and teaching"
+
+-- Decisions of the meeting
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T780178999"] = "Decisions of the meeting"
+
+-- Business trips
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T785904375"] = "Business trips"
+
+-- Table of contents, which AI Studio inserts as a field of Word
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T789625343"] = "Table of contents, which AI Studio inserts as a field of Word"
+
+-- Net total, taxes, tax rate, gross total, and discount
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T857145604"] = "Net total, taxes, tax rate, gross total, and discount"
+
+-- A table of an invoice in a Word template: AI Studio repeats the row of the items for each item, keeps the header row, and fills the rows of the totals below.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T871878368"] = "A table of an invoice in a Word template: AI Studio repeats the row of the items for each item, keeps the header row, and fills the rows of the totals below."
+
+-- Grant number, funder, and lead of the project
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T908574298"] = "Grant number, funder, and lead of the project"
+
+-- Date of the order and of the delivery
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T988574186"] = "Date of the order and of the delivery"
+
+-- Unknown place
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T1278534514"] = "Unknown place"
+
+-- Text box
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T2144992647"] = "Text box"
+
+-- Text of the document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T248301081"] = "Text of the document"
+
+-- Footnote or endnote
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T273359587"] = "Footnote or endnote"
+
+-- Header or footer
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T2862286436"] = "Header or footer"
+
+-- Table, row {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3179798447"] = "Table, row {0}"
+
+-- Table
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3607948159"] = "Table"
+
+-- Slide layout
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3613808460"] = "Slide layout"
+
+-- Slide {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T3921179924"] = "Slide {0}"
+
+-- Slide
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T4291281030"] = "Slide"
+
+-- Slide master
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T777019536"] = "Slide master"
+
+-- Table row within a content control
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T923305369"] = "Table row within a content control"
+
+-- Slide layout '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEEXTENSIONS::T953802814"] = "Slide layout '{0}'"
+
+-- The template cannot take this placeholder there, e.g., a table of contents or a field of a table row on a slide.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T1181010118"] = "The template cannot take this placeholder there, e.g., a table of contents or a field of a table row on a slide."
+
+-- Another placeholder of the same name takes the parts of the content already.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T129932022"] = "Another placeholder of the same name takes the parts of the content already."
+
+-- Another row holds the fields of the same kind of entry already.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T1715154145"] = "Another row holds the fields of the same kind of entry already."
+
+-- This looks like a placeholder but is none, so AI Studio leaves it as it is. A name consists of the letters A to Z and digits, starts with a letter, and separates its parts with dots, e.g., meeting.date.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T2011280877"] = "This looks like a placeholder but is none, so AI Studio leaves it as it is. A name consists of the letters A to Z and digits, starts with a letter, and separates its parts with dots, e.g., meeting.date."
+
+-- AI Studio knows no placeholder of this name, e.g., because of a typing error.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T2062625742"] = "AI Studio knows no placeholder of this name, e.g., because of a typing error."
+
+-- The row holds fields of another kind of entry already, e.g., of agenda items and of tasks.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T2251052711"] = "The row holds fields of another kind of entry already, e.g., of agenda items and of tasks."
+
+-- The placeholder has to stand alone in its paragraph, or alone in the prompt text of a slide layout.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T3164669542"] = "The placeholder has to stand alone in its paragraph, or alone in the prompt text of a slide layout."
+
+-- AI Studio cannot fill this placeholder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T3403077170"] = "AI Studio cannot fill this placeholder."
+
+-- The placeholder is a field of a table row, so it has to stand in a row of a table in the text of the document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T35479502"] = "The placeholder is a field of a table row, so it has to stand in a row of a table in the text of the document."
+
+-- The placeholder is no plain text, e.g., it lies across a link, a line break, a tracked change, or a field.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T569504004"] = "The placeholder is no plain text, e.g., it lies across a link, a line break, a tracked change, or a field."
+
+-- The placeholder takes parts of the content or makes a table of contents, so it has to stand in the text of the document, not in a header or a footer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERISSUEKINDEXTENSIONS::T830075095"] = "The placeholder takes parts of the content or makes a table of contents, so it has to stand in the text of the document, not in a header or a footer."
+
+-- Text
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1041509726"] = "Text"
+
+-- AI Studio makes it itself, without the AI, e.g., the table of contents of a Word document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1523567510"] = "AI Studio makes it itself, without the AI, e.g., the table of contents of a Word document."
+
+-- Automatic
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1634363268"] = "Automatic"
+
+-- Number
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T1642719936"] = "Number"
+
+-- Lines
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2316959964"] = "Lines"
+
+-- List
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2368288673"] = "List"
+
+-- One line, e.g., a subject.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2630957418"] = "One line, e.g., a subject."
+
+-- Entries such as names: within a sentence separated by commas, alone in a paragraph one per line.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T2956614765"] = "Entries such as names: within a sentence separated by commas, alone in a paragraph one per line."
+
+-- Content
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3244793698"] = "Content"
+
+-- A time of day, written in the language of the document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T335306028"] = "A time of day, written in the language of the document."
+
+-- Unknown
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3424652889"] = "Unknown"
+
+-- Several lines, e.g., a postal address.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3531274690"] = "Several lines, e.g., a postal address."
+
+-- Time
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3756319748"] = "Time"
+
+-- A date, written in the language of the document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3808335280"] = "A date, written in the language of the document."
+
+-- A number or an amount, as the content writes it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T3952316806"] = "A number or an amount, as the content writes it."
+
+-- Parts of the content, taken over word for word. The placeholder stands alone in its paragraph, its table cell, or its text box.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T865265894"] = "Parts of the content, taken over word for word. The placeholder stands alone in its paragraph, its table cell, or its text box."
+
+-- Date
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::TEMPLATEPLACEHOLDERKINDEXTENSIONS::T995259257"] = "Date"
+
 -- The provider '{0}' returned an invalid tool calling response. Check the provider's tool calling configuration and see the logs for details.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::HARNESS::TOOLCALLINGMESSAGES::T2768311456"] = "The provider '{0}' returned an invalid tool calling response. Check the provider's tool calling configuration and see the logs for details."
 
@@ -24904,6 +27064,36 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::ITOOLIMPLEMENTATION::T35170
 -- Tool description
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::ITOOLIMPLEMENTATION::T4056470505"] = "Tool description"
 
+-- You allowed the tool '{0}' to run.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T1153462851"] = "You allowed the tool '{0}' to run."
+
+-- You allowed the tool '{0}' to run.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T1153462851::INFORMAL"] = "You allowed the tool '{0}' to run."
+
+-- You allowed the tool '{0}' for some of its calls and declined the others. The answer may therefore be incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T194355920"] = "You allowed the tool '{0}' for some of its calls and declined the others. The answer may therefore be incomplete."
+
+-- You allowed the tool '{0}' for some of its calls and declined the others. The answer may therefore be incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T194355920::INFORMAL"] = "You allowed the tool '{0}' for some of its calls and declined the others. The answer may therefore be incomplete."
+
+-- The tool '{0}' needs your confirmation, which cannot be given here, so it did not run. The answer may therefore be outdated or incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T2245802547"] = "The tool '{0}' needs your confirmation, which cannot be given here, so it did not run. The answer may therefore be outdated or incomplete."
+
+-- The tool '{0}' needs your confirmation, which cannot be given here, so it did not run. The answer may therefore be outdated or incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T2245802547::INFORMAL"] = "The tool '{0}' needs your confirmation, which cannot be given here, so it did not run. The answer may therefore be outdated or incomplete."
+
+-- You allowed the tool '{0}' for this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T3040528366"] = "You allowed the tool '{0}' for this chat."
+
+-- You allowed the tool '{0}' for this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T3040528366::INFORMAL"] = "You allowed the tool '{0}' for this chat."
+
+-- You declined the tool '{0}', so it did not run. The answer may therefore be outdated or incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T381924939"] = "You declined the tool '{0}', so it did not run. The answer may therefore be outdated or incomplete."
+
+-- You declined the tool '{0}', so it did not run. The answer may therefore be outdated or incomplete.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLAPPROVALNOTICEBUILDER::T381924939::INFORMAL"] = "You declined the tool '{0}', so it did not run. The answer may therefore be outdated or incomplete."
+
 -- Please select an LLM provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTENSIONS::T1110311702"] = "Please select an LLM provider."
 
@@ -24916,11 +27106,23 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTE
 -- Tool calling support is not enabled by default for this model, but you can enable this capability in the expert settings of the provider if you are sure the model supports it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTENSIONS::T3805542503::INFORMAL"] = "Tool calling support is not enabled by default for this model, but you can enable this capability in the expert settings of the provider if you are sure the model supports it."
 
+-- (Optional) Overall timeout in seconds for reading the results right away, at most {0}. A result which is not read by then counts as failed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1004195615"] = "(Optional) Overall timeout in seconds for reading the results right away, at most {0}. A result which is not read by then counts as failed."
+
+-- The AI wants to search the Confluence wiki '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1319070747"] = "The AI wants to search the Confluence wiki '{0}' for '{1}'."
+
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1391527409"] = "The setting '{0}' must be less than or equal to {1}."
 
 -- The Confluence base URL is not configured correctly.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1459998186"] = "The Confluence base URL is not configured correctly."
+
+-- (Optional) How many of the best results the search reads right away, wiki pages and attachments alike, at most {0}. The AI then needs no further step per result, and an answer which needs several searches does not run out of tool calls. 0 switches this off.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1473453300"] = "(Optional) How many of the best results the search reads right away, wiki pages and attachments alike, at most {0}. The AI then needs no further step per result, and an answer which needs several searches does not run out of tool calls. 0 switches this off."
+
+-- All Pages Retrieval Timeout Seconds
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1633427398"] = "All Pages Retrieval Timeout Seconds"
 
 -- Confluence asked for a sign-in instead of showing search results. AI Studio signs in with your operating system account only when your wiki has a private or VPN address, and either the wiki did not accept that sign-in or its address is public. Open the wiki in your browser to check your access.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2220129199"] = "Confluence asked for a sign-in instead of showing search results. AI Studio signs in with your operating system account only when your wiki has a private or VPN address, and either the wiki did not accept that sign-in or its address is public. Open the wiki in your browser to check your access."
@@ -24928,11 +27130,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Confluence asked for a sign-in instead of showing search results. AI Studio signs in with your operating system account only when your wiki has a private or VPN address, and either the wiki did not accept that sign-in or its address is public. Open the wiki in your browser to check your access.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2220129199::INFORMAL"] = "Confluence asked for a sign-in instead of showing search results. AI Studio signs in with your operating system account only when your wiki has a private or VPN address, and either the wiki did not accept that sign-in or its address is public. Open the wiki in your browser to check your access."
 
+-- The search covers only the space '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2272043005"] = "The search covers only the space '{0}'."
+
 -- Find pages in your company's Confluence wiki.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2450314571"] = "Find pages in your company's Confluence wiki."
 
 -- Find pages in your company's Confluence wiki.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2450314571::INFORMAL"] = "Find pages in your company's Confluence wiki."
+
+-- The setting '{0}' must be a whole number of 0 or more.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2773062734"] = "The setting '{0}' must be a whole number of 0 or more."
 
 -- Confluence returned a search page without readable results.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2900295830"] = "Confluence returned a search page without readable results."
@@ -24943,6 +27151,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Confluence Base URL
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3278636117"] = "Confluence Base URL"
 
+-- The AI wants to search the Confluence wiki for '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3310015300"] = "The AI wants to search the Confluence wiki for '{0}'."
+
 -- Enter a valid HTTPS Confluence base URL without a query or fragment.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3364049139"] = "Enter a valid HTTPS Confluence base URL without a query or fragment."
 
@@ -24952,8 +27163,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Timeout Seconds
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3567699845"] = "Timeout Seconds"
 
+-- Maximum Total Content Characters
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T366488298"] = "Maximum Total Content Characters"
+
 -- (Optional) Search request timeout in seconds.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3778965668"] = "(Optional) Search request timeout in seconds."
+
+-- Results Read Right Away
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3847905805"] = "Results Read Right Away"
+
+-- (Optional) Total character budget shared by all results read right away, at most {0}. A result which fails or is short leaves the rest to the others.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T418932620"] = "(Optional) Total character budget shared by all results read right away, at most {0}. A result which fails or is short leaves the rest to the others."
 
 -- The setting '{0}' must be a positive integer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T4199432074"] = "The setting '{0}' must be a positive integer."
@@ -24976,8 +27196,116 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Searching your company's wiki requires a High-confidence provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T882060522::INFORMAL"] = "Searching your company's wiki requires a High-confidence provider."
 
+-- (Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1101917792"] = "(Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs."
+
+-- (Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1101917792::INFORMAL"] = "(Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs."
+
+-- The fixed folder '{0}' is not searched. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1393876891"] = "The fixed folder '{0}' is not searched. {1}"
+
+-- The AI wants to search the folder '{0}' for files named {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1788977239"] = "The AI wants to search the folder '{0}' for files named {1}."
+
+-- Lets the AI find files on your computer by their names, without reading them. You confirm every search.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1792223646"] = "Lets the AI find files on your computer by their names, without reading them. You confirm every search."
+
+-- Lets the AI find files on your computer by their names, without reading them. You confirm every search.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1792223646::INFORMAL"] = "Lets the AI find files on your computer by their names, without reading them. You confirm every search."
+
+-- None of the folders chosen in this chat can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1961208603"] = "None of the folders chosen in this chat can be searched right now."
+
+-- The AI wants to search for files named {0}, but none of the folders can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2240704639"] = "The AI wants to search for files named {0}, but none of the folders can be searched right now."
+
+-- Folders to Search
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2283670949"] = "Folders to Search"
+
+-- The AI wants to search the folders {0} for files named {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2411714954"] = "The AI wants to search the folders {0} for files named {1}."
+
+-- The AI asks for page {0} of the results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2490094446"] = "The AI asks for page {0} of the results."
+
+-- (Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T259240910"] = "(Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either."
+
+-- (Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T259240910::INFORMAL"] = "(Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either."
+
+-- The files changed last come first.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2786542429"] = "The files changed last come first."
+
+-- Excluded Files and Folders
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3101538148"] = "Excluded Files and Folders"
+
+-- The fixed folder '{0}' is not searched, because the excluded files and folders of this tool leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3242947859"] = "The fixed folder '{0}' is not searched, because the excluded files and folders of this tool leave it out."
+
+-- Only files changed before {0} count.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3265718796"] = "Only files changed before {0} count."
+
+-- Only files changed on {0} or later count.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3495392817"] = "Only files changed on {0} or later count."
+
+-- When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3623261912"] = "When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog."
+
+-- When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3623261912::INFORMAL"] = "When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog."
+
+-- Fixed Folders
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3743497892"] = "Fixed Folders"
+
+-- macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T65260401"] = "macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time."
+
+-- macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T65260401::INFORMAL"] = "macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time."
+
+-- Find Files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T666313505"] = "Find Files"
+
+-- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T68683294"] = "The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values."
+
+-- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T68683294::INFORMAL"] = "The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values."
+
+-- (Optional) The folders the AI may search in every chat, next to the folders you choose there. By default, this is your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. Remove it when it holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead, through the folder dialog or by dropping them here. Your organization may name folders by variables of your system, such as %USERPROFILE%\Documents; below such an entry, AI Studio shows which folder it stands for on this computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T924357838"] = "(Optional) The folders the AI may search in every chat, next to the folders you choose there. By default, this is your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\\Users\\<name> on Windows, or /home/<name> on Linux. Remove it when it holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead, through the folder dialog or by dropping them here. Your organization may name folders by variables of your system, such as %USERPROFILE%\\Documents; below such an entry, AI Studio shows which folder it stands for on this computer."
+
+-- (Optional) The folders the AI may search in every chat, next to the folders you choose there. By default, this is your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. Remove it when it holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead, through the folder dialog or by dropping them here. Your organization may name folders by variables of your system, such as %USERPROFILE%\Documents; below such an entry, AI Studio shows which folder it stands for on this computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T924357838::INFORMAL"] = "(Optional) The folders the AI may search in every chat, next to the folders you choose there. By default, this is your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\\Users\\<name> on Windows, or /home/<name> on Linux. Remove it when it holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead, through the folder dialog or by dropping them here. Your organization may name folders by variables of your system, such as %USERPROFILE%\\Documents; below such an entry, AI Studio shows which folder it stands for on this computer."
+
+-- Where a chat may send data after this tool found files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T96840263"] = "Where a chat may send data after this tool found files"
+
+-- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T994935347"] = "(Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files."
+
+-- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T994935347::INFORMAL"] = "(Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files."
+
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "No mailbox can be counted in this chat right now."
+
+-- The AI wants to count mails, but no mailbox of this chat can be counted right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T1422691573"] = "The AI wants to count mails, but no mailbox of this chat can be counted right now."
+
+-- The AI wants the number of each mailbox broken down by folders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T1461169000"] = "The AI wants the number of each mailbox broken down by folders."
+
+-- The AI wants the number of each mailbox broken down by senders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T1919317781"] = "The AI wants the number of each mailbox broken down by senders."
+
+-- The AI wants to count the mails in the mailboxes {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T2921966278"] = "The AI wants to count the mails in the mailboxes {0}."
+
+-- The AI wants to count the mails in the mailbox '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T3467991342"] = "The AI wants to count the mails in the mailbox '{0}'."
 
 -- Count Mails
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T4202164560"] = "Count Mails"
@@ -24994,8 +27322,68 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI search, read, and count the mails in your mailboxes, including their attachments.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1374500312::INFORMAL"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments."
 
+-- Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1589202194"] = "Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition."
+
+-- Per mailbox
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2052634228"] = "Per mailbox"
+
 -- Mailboxes
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2067506811"] = "Mailboxes"
+
+-- The mails have to be received before {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1397712114"] = "The mails have to be received before {0}."
+
+-- The mails have to have attachments.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1506953113"] = "The mails have to have attachments."
+
+-- The mails have to lie in the folder of the sent mails.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1530831069"] = "The mails have to lie in the folder of the sent mails."
+
+-- The mails have to be unread.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1556234291"] = "The mails have to be unread."
+
+-- The mails must not be flagged.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1594235111"] = "The mails must not be flagged."
+
+-- The mails have to be received on {0} or later.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1614849757"] = "The mails have to be received on {0} or later."
+
+-- The mails must not have any attachments.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1646295596"] = "The mails must not have any attachments."
+
+-- The mails have to be of normal importance.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1708015356"] = "The mails have to be of normal importance."
+
+-- The sender has to have marked the mails as of high importance.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1869826782"] = "The sender has to have marked the mails as of high importance."
+
+-- The mails have to be encrypted.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T2055758146"] = "The mails have to be encrypted."
+
+-- The address or the name of a recipient has to contain '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T2980266225"] = "The address or the name of a recipient has to contain '{0}'."
+
+-- The mails have to lie in the folder '{0}', not in one of its subfolders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3024147117"] = "The mails have to lie in the folder '{0}', not in one of its subfolders."
+
+-- The mails have to lie in the folder of the drafts.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3120304011"] = "The mails have to lie in the folder of the drafts."
+
+-- The mails have to be flagged.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3411162424"] = "The mails have to be flagged."
+
+-- The sender has to have marked the mails as of low importance.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3607966248"] = "The sender has to have marked the mails as of low importance."
+
+-- The address or the name of the sender has to contain '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3823267073"] = "The address or the name of the sender has to contain '{0}'."
+
+-- The mails have to be read already.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T691807962"] = "The mails have to be read already."
+
+-- The mails must not be encrypted.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T921909489"] = "The mails must not be encrypted."
 
 -- To use this tool, add a mailbox to your data sources first.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILTOOLCONFIGURATION::T1547505353"] = "To use this tool, add a mailbox to your data sources first."
@@ -25021,6 +27409,18 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Attachments
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILTOOLRESULTS::T498946337"] = "Attachments"
 
+-- Instead of the text of the mail, the AI wants to read its attachment '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T1107607467"] = "Instead of the text of the mail, the AI wants to read its attachment '{0}'."
+
+-- The AI wants to read a mail without a subject in the mailbox '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T1435008655"] = "The AI wants to read a mail without a subject in the mailbox '{0}'."
+
+-- The AI wants to read a mail which AI Studio cannot find in the mailboxes of this chat, so the tool will refuse the call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2041330940"] = "The AI wants to read a mail which AI Studio cannot find in the mailboxes of this chat, so the tool will refuse the call."
+
+-- The mail was received on {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2189561014"] = "The mail was received on {0}."
+
 -- Read Mail
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2299936968"] = "Read Mail"
 
@@ -25030,14 +27430,47 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI read the mails it found in your mailboxes, including their attachments.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2518816505::INFORMAL"] = "Lets the AI read the mails it found in your mailboxes, including their attachments."
 
+-- The AI wants to read the mail '{0}' in the mailbox '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2824990315"] = "The AI wants to read the mail '{0}' in the mailbox '{1}'."
+
+-- The AI asks for page {0} of the text.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T301086369"] = "The AI asks for page {0} of the text."
+
+-- Instead of the text of the mail, the AI wants to read its attachment number {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3718757006"] = "Instead of the text of the mail, the AI wants to read its attachment number {0}."
+
 -- No mailbox can be read in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3744431780"] = "No mailbox can be read in this chat right now."
+
+-- The mail is from {0} and was received on {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3802315520"] = "The mail is from {0} and was received on {1}."
+
+-- The AI also wants to read the complete header block of the mail.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3975053556"] = "The AI also wants to read the complete header block of the mail."
 
 -- Search Mails
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T1496011861"] = "Search Mails"
 
+-- The AI wants to list the mails of the mailbox '{0}', the most recently received first.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2125217718"] = "The AI wants to list the mails of the mailbox '{0}', the most recently received first."
+
+-- The AI wants to search mails, but no mailbox of this chat can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2232725145"] = "The AI wants to search mails, but no mailbox of this chat can be searched right now."
+
+-- The AI wants to list the mails of the mailboxes {0}, the most recently received first.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2483716926"] = "The AI wants to list the mails of the mailboxes {0}, the most recently received first."
+
+-- The AI asks for page {0} of the results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2490094446"] = "The AI asks for page {0} of the results."
+
 -- No mailbox can be searched in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T3567307073"] = "No mailbox can be searched in this chat right now."
+
+-- The AI wants to search the mailbox '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T4003476677"] = "The AI wants to search the mailbox '{0}' for '{1}'."
+
+-- The AI wants to search the mailboxes {0} for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T476970957"] = "The AI wants to search the mailboxes {0} for '{1}'."
 
 -- Lets the AI search your mailboxes, list mails by sender, date, or flags, and quote what they say.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T553285901"] = "Lets the AI search your mailboxes, list mails by sender, date, or flags, and quote what they say."
@@ -25051,8 +27484,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI calculate exactly instead of guessing digits, e.g., fractions, roots, or integrals, and check an equation. Everything is computed on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::CALCULATETOOL::T1801415227::INFORMAL"] = "Lets the AI calculate exactly instead of guessing digits, e.g., fractions, roots, or integrals, and check an equation. Everything is computed on your computer."
 
+-- The AI wants to calculate '{0}' to {1} significant digits.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::CALCULATETOOL::T2100252101"] = "The AI wants to calculate '{0}' to {1} significant digits."
+
 -- Calculate
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::CALCULATETOOL::T3960340175"] = "Calculate"
+
+-- The AI wants the limit of '{0}' as its only variable approaches '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1004346421"] = "The AI wants the limit of '{0}' as its only variable approaches '{1}'."
+
+-- The AI wants the limit of '{0}' as '{1}' approaches '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1107562459"] = "The AI wants the limit of '{0}' as '{1}' approaches '{2}'."
 
 -- Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, and solve equations. Every result is checked numerically where possible, right on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1552482768"] = "Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, and solve equations. Every result is checked numerically where possible, right on your computer."
@@ -25060,8 +27502,50 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, and solve equations. Every result is checked numerically where possible, right on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1552482768::INFORMAL"] = "Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, and solve equations. Every result is checked numerically where possible, right on your computer."
 
+-- The AI wants to solve '{0}' for its only variable.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1576459286"] = "The AI wants to solve '{0}' for its only variable."
+
+-- The AI wants to solve '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1646172297"] = "The AI wants to solve '{0}' for '{1}'."
+
+-- The variable is to approach the point from the left, from smaller values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1904595286"] = "The variable is to approach the point from the left, from smaller values."
+
+-- The variable is to approach the point from the right, from larger values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T2561012266"] = "The variable is to approach the point from the right, from larger values."
+
+-- The AI wants to expand '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T2673810330"] = "The AI wants to expand '{0}'."
+
+-- The integral is to run from '{0}' to '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T2964048296"] = "The integral is to run from '{0}' to '{1}'."
+
+-- The AI wants to integrate '{0}' with respect to '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3252952865"] = "The AI wants to integrate '{0}' with respect to '{1}'."
+
+-- The AI wants to integrate '{0}' with respect to its only variable.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3503042270"] = "The AI wants to integrate '{0}' with respect to its only variable."
+
+-- The AI wants to differentiate '{0}' with respect to its only variable.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3523443723"] = "The AI wants to differentiate '{0}' with respect to its only variable."
+
+-- The AI wants an antiderivative, without bounds.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T361570338"] = "The AI wants an antiderivative, without bounds."
+
+-- The AI wants to factor '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3617116191"] = "The AI wants to factor '{0}'."
+
 -- Compute Symbolically
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3797998120"] = "Compute Symbolically"
+
+-- The AI wants to simplify '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T45532951"] = "The AI wants to simplify '{0}'."
+
+-- The AI wants to differentiate '{0}' with respect to '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T505986036"] = "The AI wants to differentiate '{0}' with respect to '{1}'."
+
+-- The AI wants the derivative of order {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T810949088"] = "The AI wants the derivative of order {0}."
 
 -- Mathematics
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T3403411261"] = "Mathematics"
@@ -25075,6 +27559,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- This chat holds internal content, such as e-mails, wiki pages, or internal web pages, so it may only read pages of the wiki and of the allowed private hosts configured in AI Studio. The requested address is not one of them. A new chat can read other web pages again.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1012489816"] = "This chat holds internal content, such as e-mails, wiki pages, or internal web pages, so it may only read pages of the wiki and of the allowed private hosts configured in AI Studio. The requested address is not one of them. A new chat can read other web pages again."
 
+-- This address returned a document, such as a PDF. Reading documents is switched off in the settings of Read Web Page.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1105539307"] = "This address returned a document, such as a PDF. Reading documents is switched off in the settings of Read Web Page."
+
 -- (Optional) Host allowlist for private or VPN web pages. For security reasons, private or VPN web pages aren't allowed to be read by default. Separate host patterns with commas, such as example.de, *.example.de. Allowed private hosts require a High-confidence provider. For allowed HTTPS internal hosts, AI Studio also tries the operating system's default sign-in automatically when the server responds with integrated authentication.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1105887195"] = "(Optional) Host allowlist for private or VPN web pages. For security reasons, private or VPN web pages aren't allowed to be read by default. Separate host patterns with commas, such as example.de, *.example.de. Allowed private hosts require a High-confidence provider. For allowed HTTPS internal hosts, AI Studio also tries the operating system's default sign-in automatically when the server responds with integrated authentication."
 
@@ -25084,8 +27571,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- This chat holds internal content, such as e-mails, wiki pages, or internal web pages, so it may only read web pages whose address the user wrote into the chat or a tool returned, exactly as it stands there, and pages of the wiki and of the allowed private hosts configured in AI Studio. The requested address is none of them. If the page is needed, the user can write its address into the chat.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1345856008"] = "This chat holds internal content, such as e-mails, wiki pages, or internal web pages, so it may only read web pages whose address the user wrote into the chat or a tool returned, exactly as it stands there, and pages of the wiki and of the allowed private hosts configured in AI Studio. The requested address is none of them. If the page is needed, the user can write its address into the chat."
 
+-- The setting '{0}' must be less than or equal to {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1391527409"] = "The setting '{0}' must be less than or equal to {1}."
+
 -- This page lies on an allowed private host, but it or one of its redirects leads to a public address. This chat read internal content, so it may not follow such an address.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1492035627"] = "This page lies on an allowed private host, but it or one of its redirects leads to a public address. This chat read internal content, so it may not follow such an address."
+
+-- The AI wants to read the web page '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T161711026"] = "The AI wants to read the web page '{0}'."
 
 -- The wiki redirected this page to an address outside of it. This chat holds internal content, so it may not follow such a redirect.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1662103425"] = "The wiki redirected this page to an address outside of it. This chat holds internal content, so it may not follow such a redirect."
@@ -25093,17 +27586,47 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Free Address Choice
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1691759278"] = "Free Address Choice"
 
+-- (Optional) Whether AI Studio attaches a document the AI read, such as a PDF, to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the document being loaded again. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI gets the beginning of the document, cut at the maximum content characters, for the current answer only. If AI Studio does not know the context window of a model, you can enter it in the settings of the provider; your organization does so for the providers it manages. The chat keeps a copy of each attached document in its folder. By default, AI Studio attaches every document. Internal documents, those of the wiki and of the allowed private hosts, can be kept out of the folders of chats.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1831649108"] = "(Optional) Whether AI Studio attaches a document the AI read, such as a PDF, to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the document being loaded again. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI gets the beginning of the document, cut at the maximum content characters, for the current answer only. If AI Studio does not know the context window of a model, you can enter it in the settings of the provider; your organization does so for the providers it manages. The chat keeps a copy of each attached document in its folder. By default, AI Studio attaches every document. Internal documents, those of the wiki and of the allowed private hosts, can be kept out of the folders of chats."
+
+-- (Optional) Whether AI Studio attaches a document the AI read, such as a PDF, to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the document being loaded again. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI gets the beginning of the document, cut at the maximum content characters, for the current answer only. If AI Studio does not know the context window of a model, you can enter it in the settings of the provider; your organization does so for the providers it manages. The chat keeps a copy of each attached document in its folder. By default, AI Studio attaches every document. Internal documents, those of the wiki and of the allowed private hosts, can be kept out of the folders of chats.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1831649108::INFORMAL"] = "(Optional) Whether AI Studio attaches a document the AI read, such as a PDF, to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the document being loaded again. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI gets the beginning of the document, cut at the maximum content characters, for the current answer only. If AI Studio does not know the context window of a model, you can enter it in the settings of the provider; your organization does so for the providers it manages. The chat keeps a copy of each attached document in its folder. By default, AI Studio attaches every document. Internal documents, those of the wiki and of the allowed private hosts, can be kept out of the folders of chats."
+
+-- Attach Documents to the Chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1840148910"] = "Attach Documents to the Chat"
+
 -- (Optional) With free address choice off, the AI reads only web addresses that appear in the chat, such as in your messages, attached documents, or data sources, or that a tool returned. AI Studio refuses every other address. With it on, the AI may also choose addresses itself. Off is the default.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2016138446"] = "(Optional) With free address choice off, the AI reads only web addresses that appear in the chat, such as in your messages, attached documents, or data sources, or that a tool returned. AI Studio refuses every other address. With it on, the AI may also choose addresses itself. Off is the default."
 
 -- (Optional) With free address choice off, the AI reads only web addresses that appear in the chat, such as in your messages, attached documents, or data sources, or that a tool returned. AI Studio refuses every other address. With it on, the AI may also choose addresses itself. Off is the default.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2016138446::INFORMAL"] = "(Optional) With free address choice off, the AI reads only web addresses that appear in the chat, such as in your messages, attached documents, or data sources, or that a tool returned. AI Studio refuses every other address. With it on, the AI may also choose addresses itself. Off is the default."
 
+-- (Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters, unless AI Studio attaches them to the chat in full.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2017224849"] = "(Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters, unless AI Studio attaches them to the chat in full."
+
+-- (Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters, unless AI Studio attaches them to the chat in full.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2017224849::INFORMAL"] = "(Optional) From where the AI may read documents such as PDF, Word, PowerPoint, or Excel files, for example the forms and guidelines of your intranet. With '{0}', the default, it reads them only from the services configured in AI Studio, such as the allowed private hosts. With '{1}', it also reads documents whose address stands in the chat, written by you or returned by a tool, and with '{2}', documents from every address. The results of Web Search and Search Confluence follow this setting as well. Documents of the configured services are internal: reading them requires a High-confidence provider, and the chat then keeps them away from less trusted providers. Long documents are cut at the maximum content characters, unless AI Studio attaches them to the chat in full."
+
+-- (Optional) Global truncation limit for extracted characters returned to the model. A document which AI Studio attaches to the chat in full is not cut.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2045928455"] = "(Optional) Global truncation limit for extracted characters returned to the model. A document which AI Studio attaches to the chat in full is not cut."
+
 -- Allowed private hosts must be host names only, without scheme or path.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2196457612"] = "Allowed private hosts must be host names only, without scheme or path."
 
 -- Free address choice is off, so only web pages whose address stands word for word in the chat can be read: in the system prompt, in a message of the user or a document attached to it, or in the result of a tool. The requested address is none of them. If the page is needed, the user can write its address into the chat.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2217674090"] = "Free address choice is off, so only web pages whose address stands word for word in the chat can be read: in the system prompt, in a message of the user or a document attached to it, or in the result of a tool. The requested address is none of them. If the page is needed, the user can write its address into the chat."
+
+-- Read Documents
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2233190715"] = "Read Documents"
+
+-- To do so, AI Studio contacts the server '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2340823106"] = "To do so, AI Studio contacts the server '{0}'."
+
+-- (Optional) HTTP timeout for loading a web page in seconds. For a document, it is the longest pause while downloading, so a large document may take longer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2470270848"] = "(Optional) HTTP timeout for loading a web page in seconds. For a document, it is the longest pause while downloading, so a large document may take longer."
+
+-- This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and this address is none of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2555293834"] = "This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and this address is none of them."
 
 -- Maximum Content Characters
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2801581200"] = "Maximum Content Characters"
@@ -25126,20 +27649,29 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Read Web Page
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3612587998"] = "Read Web Page"
 
+-- The document was not loaded because documents from the wiki and the allowed private hosts configured in AI Studio require a High-confidence provider.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3670010438"] = "The document was not loaded because documents from the wiki and the allowed private hosts configured in AI Studio require a High-confidence provider."
+
 -- Load a web page and extract its readable content, links, and page details.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3715690061"] = "Load a web page and extract its readable content, links, and page details."
 
 -- Load a web page and extract its readable content, links, and page details.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3715690061::INFORMAL"] = "Load a web page and extract its readable content, links, and page details."
 
+-- (Optional) The largest document the AI may download, in megabytes, at most {0}. AI Studio writes the document to a temporary file while it reads its text, and deletes it right after unless it attaches the document to the chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3752373241"] = "(Optional) The largest document the AI may download, in megabytes, at most {0}. AI Studio writes the document to a temporary file while it reads its text, and deletes it right after unless it attaches the document to the chat."
+
+-- Maximum Document Size (MB)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3781482907"] = "Maximum Document Size (MB)"
+
 -- The web page was not loaded because private or VPN web pages require a High-confidence provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T3856267430"] = "The web page was not loaded because private or VPN web pages require a High-confidence provider."
 
--- (Optional) HTTP timeout for loading a web page in seconds.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T4126164830"] = "(Optional) HTTP timeout for loading a web page in seconds."
-
 -- The setting '{0}' must be a positive integer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T4199432074"] = "The setting '{0}' must be a positive integer."
+
+-- This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and from addresses which stand word for word in the chat. This address is none of them. If the document is needed, the user can write its address into the chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T4204760216"] = "This address returned a document, such as a PDF. Documents are read only from the wiki and the allowed private hosts configured in AI Studio, and from addresses which stand word for word in the chat. This address is none of them. If the document is needed, the user can write its address into the chat."
 
 -- Where a chat may send data after reading internal pages
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T644445659"] = "Where a chat may send data after reading internal pages"
@@ -25150,17 +27682,32 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T68683294::INFORMAL"] = "The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values."
 
--- (Optional) Global truncation limit for extracted characters returned to the model.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T900659180"] = "(Optional) Global truncation limit for extracted characters returned to the model."
-
 -- Lets the AI search the data sources of your chat itself, whenever a question calls for it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T1093293142"] = "Lets the AI search the data sources of your chat itself, whenever a question calls for it."
 
 -- Lets the AI search the data sources of your chat itself, whenever a question calls for it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T1093293142::INFORMAL"] = "Lets the AI search the data sources of your chat itself, whenever a question calls for it."
 
+-- Per data source
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T1505058537"] = "Per data source"
+
+-- The AI asks for page {0} of the results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2490094446"] = "The AI asks for page {0} of the results."
+
+-- The AI wants to search the data source '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2671925958"] = "The AI wants to search the data source '{0}' for '{1}'."
+
 -- None of the data sources of this chat can be searched right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2761160878"] = "None of the data sources of this chat can be searched right now."
+
+-- The AI wants to search the data sources {0} for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2980387057"] = "The AI wants to search the data sources {0} for '{1}'."
+
+-- Each data source decides which providers may see its content: a local one by the confidence level in its settings, an external one by the rules of its server. A level chosen here applies to all data sources in addition. With a provider below it, AI Studio searches the data sources with every message instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T4078881542"] = "Each data source decides which providers may see its content: a local one by the confidence level in its settings, an external one by the rules of its server. A level chosen here applies to all data sources in addition. With a provider below it, AI Studio searches the data sources with every message instead."
+
+-- The AI wants to search the data sources of this chat for '{0}', but none of them can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T632903289"] = "The AI wants to search the data sources of this chat for '{0}', but none of them can be searched right now."
 
 -- Semantic Search
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T853993291"] = "Semantic Search"
@@ -25288,11 +27835,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1391527409"] = "The setting '{0}' must be less than or equal to {1}."
 
+-- The AI wants to read the content of at most {0} of the pages found.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1625782203"] = "The AI wants to read the content of at most {0} of the pages found."
+
 -- All Pages Retrieval Timeout Seconds
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1633427398"] = "All Pages Retrieval Timeout Seconds"
 
 -- Optional minimum character budget reserved for each successfully retrieved website.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1671995661"] = "Optional minimum character budget reserved for each successfully retrieved website."
+
+-- The AI wants to read the content of only the first page found.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1723989391"] = "The AI wants to read the content of only the first page found."
 
 -- Please choose the preferred search service, or let the services be used one after another.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1970207093"] = "Please choose the preferred search service, or let the services be used one after another."
@@ -25318,6 +27871,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The preferred search service {0} is not configured. Please configure it, or choose one of the services you did configure.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T2823904666::INFORMAL"] = "The preferred search service {0} is not configured. Please configure it, or choose one of the services you did configure."
 
+-- The AI wants to run a web search with the query '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T2879229519"] = "The AI wants to run a web search with the query '{0}'."
+
 -- None of the configured search services can filter explicit results, but a safe search policy is configured. Please configure a search service that can filter, or set the safe search policy to off.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T2949616452"] = "None of the configured search services can filter explicit results, but a safe search policy is configured. Please configure a search service that can filter, or set the safe search policy to off."
 
@@ -25326,6 +27882,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The configured web search content budget is not valid.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T299004879"] = "The configured web search content budget is not valid."
+
+-- The results should come from the last 12 months.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T300082026"] = "The results should come from the last 12 months."
 
 -- Optional HTTP timeout for the search request in seconds.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3078115445"] = "Optional HTTP timeout for the search request in seconds."
@@ -25341,6 +27900,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Optional default maximum number of results returned to the model when the model does not provide a limit.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3603838271"] = "Optional default maximum number of results returned to the model when the model does not provide a limit."
+
+-- The results should come from the last 7 days.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T361080336"] = "The results should come from the last 7 days."
 
 -- Maximum Total Content Characters
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T366488298"] = "Maximum Total Content Characters"
@@ -25369,8 +27931,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Please configure at least one search service for the web search.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3938842968::INFORMAL"] = "Please configure at least one search service for the web search."
 
--- Optional safe search policy sent to the search service when configured.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3945713075"] = "Optional safe search policy sent to the search service when configured."
+-- The search looks for results in all languages.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4018727378"] = "The search looks for results in all languages."
+
+-- The results should come from the last 24 hours.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4114045795"] = "The results should come from the last 24 hours."
+
+-- The search looks for results in the language '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4118671597"] = "The search looks for results in the language '{0}'."
+
+-- Optional safe search policy sent to the search services. When this is not set, AI Studio sends none, and each search service applies its own.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T416060311"] = "Optional safe search policy sent to the search services. When this is not set, AI Studio sends none, and each search service applies its own."
 
 -- Which search service to ask first, and the only one asked when you chose to use just the preferred one. When this is not set, the services are asked in a fixed order.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4182311694"] = "Which search service to ask first, and the only one asked when you chose to use just the preferred one. When this is not set, the services are asked in a fixed order."
@@ -25383,6 +27954,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Minimum Content Characters Budget Per Website
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4200431837"] = "Minimum Content Characters Budget Per Website"
+
+-- The AI asks for page {0} of the search results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T492701298"] = "The AI asks for page {0} of the search results."
+
+-- The results should come from the last 30 days.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T497174226"] = "The results should come from the last 30 days."
 
 -- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T68683294"] = "The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values."
@@ -25399,14 +27976,83 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T935060005::INFORMAL"] = "What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another."
 
+-- The AI sent the following:
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1604243462"] = "The AI sent the following:"
+
+-- The AI wants to call the tool with the following details:
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1754762609"] = "The AI wants to call the tool with the following details:"
+
+-- The tool cannot read the details which the AI sent, so it will refuse the call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1881266042"] = "The tool cannot read the details which the AI sent, so it will refuse the call."
+
+-- The AI wants to call the tool without any details.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T2717826817"] = "The AI wants to call the tool without any details."
+
+-- This tool is no longer available, so AI Studio did not run it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T494528326"] = "This tool is no longer available, so AI Studio did not run it."
+
+-- The tool did not finish within {0} seconds, so AI Studio stopped waiting for it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T80820277"] = "The tool did not finish within {0} seconds, so AI Studio stopped waiting for it."
+
+-- These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T3087526495"] = "These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools."
+
+-- These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T3087526495::INFORMAL"] = "These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools."
+
+-- These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it cannot start.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T3268760224"] = "These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it cannot start."
+
+-- These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it cannot start.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T3268760224::INFORMAL"] = "These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it cannot start."
+
+-- Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T457213652"] = "Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools."
+
+-- Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T457213652::INFORMAL"] = "Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools."
+
+-- Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools. You can change this in the tool settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T789296895"] = "Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools. You can change this in the tool settings."
+
+-- Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools. You can change this in the tool settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T789296895::INFORMAL"] = "Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools. You can change this in the tool settings."
+
+-- Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start. You can change this in the tool settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T941840028"] = "Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start. You can change this in the tool settings."
+
+-- Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start. You can change this in the tool settings.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T941840028::INFORMAL"] = "Your settings require you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start. You can change this in the tool settings."
+
+-- Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T949875371"] = "Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start."
+
+-- Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T949875371::INFORMAL"] = "Your organization requires you to confirm every call of these tools: {0}. This assistant cannot show individual calls for confirmation, so it cannot start."
+
 -- Using tools: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T2834986024"] = "Using tools: {0}"
+
+-- Using tool: {0}. You allowed this call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T3557445956"] = "Using tool: {0}. You allowed this call."
+
+-- Using tool: {0}. You allowed this call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T3557445956::INFORMAL"] = "Using tool: {0}. You allowed this call."
 
 -- Using tool: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T4185351801"] = "Using tool: {0}"
 
+-- Using tool: {0}. You allowed it for this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T612371004"] = "Using tool: {0}. You allowed it for this chat."
+
+-- Using tool: {0}. You allowed it for this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T612371004::INFORMAL"] = "Using tool: {0}. You allowed it for this chat."
+
 -- Only the preferred one
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T1404354313"] = "Only the preferred one"
+
+-- Fixed folders and the folders chosen in the chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T146370297"] = "Fixed folders and the folders chosen in the chat"
 
 -- Moderate
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T177463328"] = "Moderate"
@@ -25417,14 +28063,29 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 -- Off
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T231126186"] = "Off"
 
+-- Off: only web pages and text formats
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T241775540"] = "Off: only web pages and text formats"
+
+-- All documents, including internal ones
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T2421199335"] = "All documents, including internal ones"
+
 -- Off: only web addresses from the chat or tools
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T2504836763"] = "Off: only web addresses from the chat or tools"
 
 -- All of them at once, results combined
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T2615378810"] = "All of them at once, results combined"
 
+-- Only documents from public addresses
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3169922088"] = "Only documents from public addresses"
+
+-- Only the folders chosen in the chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3835385927"] = "Only the folders chosen in the chat"
+
 -- One after another, until one answers
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T4261738929"] = "One after another, until one answers"
+
+-- Off: the AI reads documents for the current answer only
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T533099037"] = "Off: the AI reads documents for the current answer only"
 
 -- Any language
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T747012729"] = "Any language"
@@ -25432,11 +28093,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 -- On: the AI may also choose web addresses itself
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T841557705"] = "On: the AI may also choose web addresses itself"
 
+-- Whether the tool requires confirmation is unknown.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T167396352"] = "Whether the tool requires confirmation is unknown."
+
 -- The tool's minimum provider confidence level is invalid.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T2093219126"] = "The tool's minimum provider confidence level is invalid."
 
 -- Cannot export encrypted tool secrets: No enterprise encryption secret is configured.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3174877792"] = "Cannot export encrypted tool secrets: No enterprise encryption secret is configured."
+
+-- The setting '{0}' is no valid list of folders. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3831770064"] = "The setting '{0}' is no valid list of folders. {1}"
+
+-- The setting '{0}' is no valid list of excluded files and folders. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3976701040"] = "The setting '{0}' is no valid list of excluded files and folders. {1}"
 
 -- The tool secrets could not be encrypted. Nothing was exported.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T403101133"] = "The tool secrets could not be encrypted. Nothing was exported."

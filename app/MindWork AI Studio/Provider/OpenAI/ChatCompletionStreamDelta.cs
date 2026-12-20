@@ -30,6 +30,24 @@ public sealed record ChatCompletionStreamDelta
     public string? ReasoningContent { get; set; }
 
     /// <summary>
+    /// The reasoning text as other providers name it, such as Hetzner and OpenRouter.
+    /// </summary>
+    [JsonPropertyName("reasoning")]
+    public JsonElement? RawReasoning { get; set; }
+
+    /// <summary>
+    /// The reasoning text of this fragment, whichever of the two fields carried it.
+    /// </summary>
+    [JsonIgnore]
+    public string? ReasoningText => ChatCompletionReasoning.GetText(this.ReasoningContent, this.RawReasoning);
+
+    /// <summary>
+    /// Whether the model is reasoning in this fragment, in a field of its own or in a part of the content.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsReasoning => !string.IsNullOrEmpty(this.ReasoningText) || ChatCompletionContent.HasThinking(this.RawContent);
+
+    /// <summary>
     /// The fragments of the tool calls the model is asking for.
     /// </summary>
     public IList<ChatCompletionToolCallDelta?>? ToolCalls { get; set; }

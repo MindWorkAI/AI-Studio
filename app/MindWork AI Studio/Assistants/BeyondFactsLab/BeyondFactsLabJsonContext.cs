@@ -14,6 +14,7 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 [JsonSerializable(typeof(BflResearch))]
 [JsonSerializable(typeof(BflPersonResearch))]
 [JsonSerializable(typeof(BflParticipantSelection))]
+[JsonSerializable(typeof(BflStoryCollection))]
 
 // The value deck, which comes with the app:
 [JsonSerializable(typeof(BflValueDeck))]

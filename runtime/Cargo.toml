@@ -1,6 +1,6 @@
 [package]
 name = "mindwork-ai-studio"
-version = "26.11.1"
+version = "26.12.1"
 edition = "2024"
 
 # The minor version of our toolchain, which line 6 of metadata.txt names. Every build of AI Studio uses that
@@ -78,6 +78,11 @@ cfg-if = "1.0.5"
 pptx-to-md = "2.0.0"
 docx-to-md = "0.2.0"
 
+# Reads the table of contents of an Office package before one of the readers above unpacks it, see
+# office_package.rs. The same version and features as these readers and calamine use, so the build
+# gains no crate.
+zip = { version = "9.8.1", default-features = false, features = ["deflate"] }
+
 # Reads the sections of OneNote notebooks (.one) page by page. It reads the file on demand instead of
 # loading it into memory, and so does every image it hands out. It is licensed under the MPL-2.0, which
 # is why its notices ship with the app, cf. resources/notices/THIRD_PARTY_DOCUMENT_NOTICES.md. Packages
@@ -97,6 +102,10 @@ qdrant-edge = "0.9.0"
 # phrases in one pass no matter how long that list grows.
 regex = "1.13.2"
 aho-corasick = "1.1.5"
+
+# Composes decomposed text before the prompt-injection scan, e.g., the file names macOS hands over,
+# since the phrases only match composed text.
+unicode-normalization = "0.1.26"
 toml = "1.2.2"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
 tokenizers = "0.23.2"

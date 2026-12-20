@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Components;
+using AIStudio.Settings;
 using AIStudio.Tools.PluginSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -93,20 +94,41 @@ public partial class ReviewAttachmentsDialog : MSGComponentBase
     }
 
     /// <summary>
-    /// The attachments, sorted by their folder and, within it, by their file name, the latest version of a file first.
+    /// The attachments, sorted by their group and, within it, by their file name, the latest version of a file first.
     /// </summary>
     /// <remarks>
-    /// The list below starts a new heading whenever the folder changes from one attachment to the
-    /// next, which names every folder exactly once -- but only as long as the attachments of a
-    /// folder arrive together. The set behind them keeps no order of its own to guarantee that:
+    /// The list below starts a new heading whenever the group changes from one attachment to the
+    /// next, which names every group exactly once -- but only as long as the attachments of a
+    /// group arrive together. The set behind them keeps no order of its own to guarantee that:
     /// removing one attachment already scrambles it, and one attached while this dialog is open
-    /// lands at its end, giving its folder a second heading further down. Sorting here is what that
-    /// list assumes anyway.
+    /// lands at its end, giving its group a second heading further down. Sorting here is what that
+    /// list assumes anyway. The folders of the user come first, then those of AI Studio, see AppFileLocation.
     /// </remarks>
     private IEnumerable<FileAttachment> OrderedAttachments => this.DocumentPaths
-        .OrderBy(attachment => Path.GetDirectoryName(attachment.FilePath) ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+        .OrderBy(LocationOf)
+        .ThenBy(GroupOf, StringComparer.OrdinalIgnoreCase)
         .ThenBy(attachment => attachment.FileName, StringComparer.OrdinalIgnoreCase)
         .ThenByDescending(attachment => attachment.Version?.LastWriteUtc);
+
+    /// <summary>Tells where the file of an attachment lies.</summary>
+    /// <param name="attachment">The attachment.</param>
+    /// <returns>The location.</returns>
+    private static AppFileLocation LocationOf(FileAttachment attachment) => AppFileLocation.Of(attachment.FilePath, SettingsManager.DataDirectory);
+
+    /// <summary>
+    /// The group under whose heading an attachment stands: the folder of a file of the user, or the location of a file
+    /// AI Studio keeps.
+    /// </summary>
+    /// <remarks>
+    /// The files AI Studio keeps lie in folders of their own, such as one for each transcript waiting in the temporary
+    /// folder, which only their location tells apart for the user. One heading for each location is what the user
+    /// can read.
+    /// </remarks>
+    /// <param name="attachment">The attachment.</param>
+    /// <returns>The group.</returns>
+    private static string GroupOf(FileAttachment attachment) => LocationOf(attachment) is var location && location is AppFileLocation.OUTSIDE_DATA_DIRECTORY
+        ? Path.GetDirectoryName(attachment.FilePath) ?? string.Empty
+        : location.ToString();
 
     /// <summary>
     /// The paths which the list holds more than once, i.e., the files which were sent in several versions.
@@ -122,6 +144,30 @@ public partial class ReviewAttachmentsDialog : MSGComponentBase
         .Where(group => group.Count() > 1)
         .Select(group => group.Key)
         .ToHashSet();
+
+    /// <summary>
+    /// Says where an attachment came from, for its tooltip.
+    /// </summary>
+    /// <param name="attachment">The attachment.</param>
+    /// <returns>The address of a document the AI loaded from the web, the media file of a transcript, or that the user attached the file.</returns>
+    private string Origin(FileAttachment attachment) => attachment switch
+    {
+        ManagedWebDocumentAttachment webDocument => string.Format(T("Loaded by the AI from {0}."), webDocument.SourceAddress),
+        ManagedTranscriptAttachment transcript => string.Format(T("Transcribed by AI Studio from {0}."), transcript.OriginalFileName),
+        _ => TA("Your attached file."),
+    };
+
+    /// <summary>
+    /// The icon of an attachment, which tells a document the AI loaded from the web and a transcript from a file of the user.
+    /// </summary>
+    /// <param name="attachment">The attachment.</param>
+    /// <returns>The icon.</returns>
+    private static string IconOf(FileAttachment attachment) => attachment switch
+    {
+        ManagedWebDocumentAttachment => AppIcons.WEB_DOCUMENT,
+        ManagedTranscriptAttachment => AppIcons.VOICE_TRANSCRIPTION,
+        _ => AppIcons.ATTACH_FILE,
+    };
 
     /// <summary>
     /// Tells apart the versions of a file which the list holds more than once, by the time their file was saved.

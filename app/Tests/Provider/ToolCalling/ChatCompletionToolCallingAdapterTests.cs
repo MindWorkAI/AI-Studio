@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Tools.ToolCallingSystem.Harness;
@@ -196,6 +197,81 @@ public sealed class ChatCompletionToolCallingAdapterTests
     /// <summary>
     /// Runs the next round and returns the prompt of every usage it passed on.
     /// </summary>
+    [Test]
+    public async Task TheTextBeforeAToolCallGoesOutOnce()
+    {
+        const string TEXT_BEFORE_THE_CALL = "Let me check the weather first.";
+
+        //
+        // As in a chat: the answer is a block of the thread, and the provider builds the messages of
+        // every round from the blocks of the thread, see ProviderOpenAI. The text of the first round
+        // lands in the answer while it streams, as AIJobService does with every chunk.
+        //
+        var answer = new ContentText { Text = string.Empty, InitialRemoteWait = true };
+        var thread = new ChatThread
+        {
+            ChatId = Guid.NewGuid(),
+            Blocks =
+            [
+                new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "What is the weather?" } },
+                new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.AI, Content = answer },
+            ],
+        };
+
+        var provider = AIStudio.Settings.Provider.NONE with
+        {
+            UsedLLMProvider = LLMProviders.SELF_HOSTED,
+            IsSelfHosted = true,
+            Model = new Model("model-a", "Model A"),
+        };
+
+        var sent = new List<ChatCompletionAPIRequest>();
+        var nextRound = 0;
+        string[][] rounds =
+        [
+            [
+                $$$"""{"choices":[{"index":0,"delta":{"content":"{{{TEXT_BEFORE_THE_CALL}}}"}}]}""",
+                """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"web_search","arguments":"{\"query\":\"weather\"}"}}]}}]}""",
+                "[DONE]",
+            ],
+            [
+                """{"choices":[{"index":0,"delta":{"content":"It is sunny."}}]}""",
+                "[DONE]",
+            ],
+        ];
+
+        var adapter = new ChatCompletionToolCallingAdapter<ChatCompletionAPIRequest>(
+            async (systemPrompt, _, tools) => new ChatCompletionAPIRequest("model-a", [systemPrompt, ..await thread.Blocks.BuildMessagesUsingNestedImageUrlAsync(provider)], true) { Tools = tools },
+            new TextMessage("You are a helpful assistant.", "system"),
+            new Dictionary<string, object>(),
+            [],
+            true,
+            [],
+            (request, streamEnd, token) =>
+            {
+                sent.Add(request);
+                return ScriptedStream.Lines(rounds[nextRound++], streamEnd, token);
+            },
+            _ => [],
+            NullLogger.Instance);
+
+        await foreach (var streamEvent in adapter.ExecuteRoundAsync(null, true))
+            if (streamEvent.Delta is { } delta)
+                answer.ApplyStreamChunk(delta, "model-a", thread.Blocks.Count);
+
+        adapter.RecordAssistantTurn();
+        adapter.RecordToolResult("call_1", "Sunny, 24 degrees.");
+
+        await foreach (var _ in adapter.ExecuteRoundAsync(null, true))
+        {
+        }
+
+        var secondRequest = JsonSerializer.Serialize(sent[^1], ProviderJsonOptions.OPTIONS);
+        var occurrences = secondRequest.Split(TEXT_BEFORE_THE_CALL).Length - 1;
+
+        Assert.That(occurrences, Is.EqualTo(1), "The model reads its own words twice, once as an answer of its own and once with its call, and the provider charges both.");
+    }
+
     private static async Task<List<int>> Usages(ChatCompletionToolCallingAdapter<ChatCompletionAPIRequest> adapter)
     {
         var usages = new List<int>();

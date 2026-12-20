@@ -43,7 +43,7 @@ public static class BflWorkStateSections
         new("VALUES", BflStep.VALUES_AND_PERSPECTIVES, "Für den Anlass wichtige Werte und ihre Bedeutung, auch aus der Werte-Sortierung und den eigenen Werten der Person; die Werte, die sie genauer betrachtet hat, zuerst."),
         new("VALUE_CONFLICTS", BflStep.VALUES_AND_PERSPECTIVES, "Erkannte Wertkonflikte und die Abwägungen der Person."),
         new("PERSONAL_INVOLVEMENT", BflStep.VALUES_AND_PERSPECTIVES, "Erkenntnisse zur persönlichen Betroffenheit, nur soweit die Person sie ausdrücklich übernehmen möchte; sonst leer.") { IsPersonalDisclosure = true },
-        new("PERSPECTIVES", BflStep.VALUES_AND_PERSPECTIVES, "Berücksichtigte Perspektiven, jeweils mit dem Hinweis, ob sie auf Aussagen Betroffener oder auf Vermutungen beruhen."),
+        new("PERSPECTIVES", BflStep.VALUES_AND_PERSPECTIVES, "Berücksichtigte Perspektiven, jeweils mit dem Hinweis, worauf sie beruhen: auf Aussagen Betroffener, auf der Zusammenfassung eines veröffentlichten Texts, auf einer fiktiven Szene oder auf Vermutungen."),
         new("CONSEQUENCES", BflStep.VALUES_AND_PERSPECTIVES, "Folgen für die Position oder die Kommunikation der Person."),
         new(OPEN_POINTS, BflStep.VALUES_AND_PERSPECTIVES, "Offene Fragen und Annahmen, die die Person überprüfen möchte."),
 

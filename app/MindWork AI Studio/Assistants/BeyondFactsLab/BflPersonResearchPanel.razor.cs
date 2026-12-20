@@ -25,6 +25,12 @@ public partial class BflPersonResearchPanel : MSGComponentBase
     private BflResearchRunner Runner { get; init; } = null!;
 
     [Inject]
+    private BflWebResearchConsent WebResearchConsent { get; init; } = null!;
+
+    [Inject]
+    private IDialogService DialogService { get; init; } = null!;
+
+    [Inject]
     private ILogger<BflPersonResearchPanel> Logger { get; init; } = null!;
 
     /// <summary>
@@ -178,7 +184,7 @@ public partial class BflPersonResearchPanel : MSGComponentBase
             return;
 
         var people = this.ToStart;
-        if (people.Count is 0)
+        if (people.Count is 0 || !await this.WebResearchConsent.AskAsync(this.DialogService, this.ProjectId))
             return;
 
         this.expandedPerson = BflPersonId.Of(people[0].Name);
@@ -187,7 +193,7 @@ public partial class BflPersonResearchPanel : MSGComponentBase
 
     private async Task StartPersonAsync(BflParticipant participant)
     {
-        if (!this.CanStart)
+        if (!this.CanStart || !await this.WebResearchConsent.AskAsync(this.DialogService, this.ProjectId))
             return;
 
         this.expandedPerson = BflPersonId.Of(participant.Name);

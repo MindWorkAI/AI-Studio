@@ -57,6 +57,9 @@ public record struct DataSourceLocalDirectory: IInternalDataSource
     public ConfidenceLevel ConfidenceLevel { get; set; } = ConfidenceLevel.UNKNOWN;
 
     /// <inheritdoc />
+    public DateTimeOffset? UpdatesPausedSinceUtc { get; set; }
+
+    /// <inheritdoc />
     public bool IsEnterpriseConfiguration { get; set; }
 
     /// <inheritdoc />
@@ -115,6 +118,20 @@ public record struct DataSourceLocalDirectory: IInternalDataSource
     /// only while this is on.
     /// </remarks>
     public bool IncludeHiddenFilesAndFolders { get; set; } = DEFAULT_INCLUDE_HIDDEN_FILES_AND_FOLDERS;
+
+    /// <summary>
+    /// Whether every Git repository in the folder keeps the branch the index holds of it: while
+    /// another branch is checked out, or while Git is at work in it, the index keeps the files of
+    /// the repository as they are.
+    /// </summary>
+    /// <remarks>
+    /// Data sources from before this option existed keep their behavior, since reading them without
+    /// a value gives false; the dialog switches it on for new ones. Which branch the index holds of
+    /// each repository is a fact about the index, which runs write, so the index store keeps it, cf.
+    /// IndexStoreClient.GetGitRepositoriesAsync. Like the pause of the updates, it is in no
+    /// signature: switching it changes neither the files of the data source nor their embeddings.
+    /// </remarks>
+    public bool PinGitBranches { get; set; }
 
     /// <summary>
     /// The patterns used at runtime. An invalid value can only come from malformed or hand-edited

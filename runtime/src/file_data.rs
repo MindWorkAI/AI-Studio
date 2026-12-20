@@ -30,6 +30,7 @@ use tokio_stream::wrappers::ReceiverStream;
 use tokenizers::tokenizer::Tokenizer;
 use typed_path::{PathType, TypedPath};
 use crate::onenote_markdown;
+use crate::office_package;
 
 #[derive(Debug, Serialize)]
 pub struct Chunk {
@@ -200,8 +201,12 @@ pub enum ExtractionErrorCode {
     /// The file was read as text, but its bytes are not text.
     NotTextContent,
 
-    /// The file is an executable, no matter what its extension claims.
+    /// The file is a program, an installer, or an app package, no matter what its extension claims.
     ExecutableRejected,
+
+    /// The package of an Office document has too many parts, or would take up too much memory when
+    /// unpacked, see `office_package`.
+    PackageTooLarge,
 
     Unsupported,
 
@@ -777,7 +782,7 @@ enum ExtractionRoute {
     Text,
     Image,
 
-    /// The file is an executable and is never read.
+    /// The file is a program, an installer, or an app package, and is never read.
     Executable,
 
     /// A format we recognize but have no reader for, e.g. the legacy binary Office formats.
@@ -836,12 +841,54 @@ fn route_from_content(fmt: FileFormat) -> Option<ExtractionRoute> {
         FileFormat::MicrosoftWordDocument | FileFormat::MicrosoftPowerpointPresentation => Some(ExtractionRoute::Unsupported),
 
         _ => match fmt.kind() {
-            Kind::Executable => Some(ExtractionRoute::Executable),
+            //
+            // An installer or an app package, such as an MSI, a DEB, or an APK, installs a program
+            // once it is opened, so it counts as one:
+            //
+            Kind::Executable | Kind::Package => Some(ExtractionRoute::Executable),
             Kind::Image => Some(ExtractionRoute::Image),
             Kind::Ebook | Kind::Archive | Kind::Compressed => Some(ExtractionRoute::Unsupported),
             _ => None,
         },
     }
+}
+
+/// How a file is read, and whether its extension claims another format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct RouteChoice {
+    route: ExtractionRoute,
+
+    /// Whether the extension claims another format than the content, which the user then hears of.
+    extension_is_wrong: bool,
+}
+
+/// Decides how a file is read, from its extension and from the format of its content.
+fn choose_route(ext: &str, fmt: FileFormat) -> RouteChoice {
+    let extension_route = route_from_extension(ext);
+    let content_route = route_from_content(fmt);
+
+    //
+    // The content decides whenever it points at a specific reader and contradicts the extension.
+    // `Text` is excluded on purpose: it is the least specific answer, and letting it win would
+    // cost a `.csv` its CSV fence. When the content says nothing, the extension keeps its say and
+    // the text reader decides whether the bytes are readable at all.
+    //
+    let content_is_specific = matches!(content_route, Some(route) if route != ExtractionRoute::Text);
+    let content_contradicts_extension = content_is_specific && content_route != extension_route;
+
+    let route = match (extension_route, content_route) {
+        _ if content_contradicts_extension => content_route.unwrap(),
+        (Some(from_extension), _) => from_extension,
+        (None, Some(from_content)) => from_content,
+        (None, None) => ExtractionRoute::Text,
+    };
+
+    //
+    // A file without an extension claims nothing, so there is nothing to be wrong about. The .NET
+    // app saves a document from the web under a name without an extension, for example, and its
+    // content alone decides how it is read.
+    //
+    RouteChoice { route, extension_is_wrong: content_contradicts_extension && !ext.is_empty() }
 }
 
 /// Whether the content of a file is a program rather than something to read.
@@ -890,26 +937,8 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str) -> 
 
     debug!("Extracting data from file: '{file_path}', {file_size}, format: '{fmt:?}', extension: '{ext}'");
 
-    let extension_route = route_from_extension(ext.as_str());
-    let content_route = route_from_content(fmt);
-
-    //
-    // The content decides whenever it points at a specific reader and contradicts the extension.
-    // `Text` is excluded on purpose: it is the least specific answer, and letting it win would
-    // cost a `.csv` its CSV fence. When the content says nothing, the extension keeps its say and
-    // the text reader decides whether the bytes are readable at all.
-    //
-    let content_is_specific = matches!(content_route, Some(route) if route != ExtractionRoute::Text);
-    let content_contradicts_extension = content_is_specific && content_route != extension_route;
-
-    let route = match (extension_route, content_route) {
-        _ if content_contradicts_extension => content_route.unwrap(),
-        (Some(from_extension), _) => from_extension,
-        (None, Some(from_content)) => from_content,
-        (None, None) => ExtractionRoute::Text,
-    };
-
-    debug!("Reading '{file_path}' via {route:?} (extension: {extension_route:?}, content: {content_route:?}).");
+    let RouteChoice { route, extension_is_wrong } = choose_route(ext.as_str(), fmt);
+    debug!("Reading '{file_path}' via {route:?} (extension: '{ext}', content: '{name}', extension is wrong: {extension_is_wrong}).", name = fmt.name());
 
     match route {
         ExtractionRoute::Executable => {
@@ -936,6 +965,14 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str) -> 
         _ => {},
     }
 
+    //
+    // The readers of these formats unpack the parts of the package into memory, so its table of
+    // contents is checked first:
+    //
+    if matches!(route, ExtractionRoute::Docx | ExtractionRoute::Odt | ExtractionRoute::PresentationPptx | ExtractionRoute::PresentationOdp | ExtractionRoute::Spreadsheet) {
+        office_package::check_off_worker(file_path).await?;
+    }
+
     let stream = match route {
         ExtractionRoute::Pdf => stream_pdf(file_path).await?,
         ExtractionRoute::Docx | ExtractionRoute::Odt => stream_document(file_path, extract_images, stream_id).await?,
@@ -956,7 +993,7 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str) -> 
     // The file was readable, but not as its extension claims. We prepend a notice so the user
     // learns what the file really is, while the content itself is read correctly.
     //
-    if content_contradicts_extension {
+    if extension_is_wrong {
         warn!("The content of '{file_path}' is '{name}', which does not match its extension '{ext}'.", name = fmt.name());
 
         let notice = Chunk::from_error(&ExtractionError::with_detected_format(
@@ -2172,6 +2209,87 @@ mod tests {
         });
 
         assert!(!notice.carries_filterable_text());
+    }
+
+    /// The content decides how a file is read; the user hears of a wrong extension only when the file
+    /// has one at all.
+    #[test]
+    fn a_file_without_an_extension_is_read_by_its_content_without_a_notice() {
+        assert_eq!(choose_route("", FileFormat::PortableDocumentFormat), RouteChoice { route: ExtractionRoute::Pdf, extension_is_wrong: false });
+        assert_eq!(choose_route("", FileFormat::OfficeOpenXmlDocument), RouteChoice { route: ExtractionRoute::Docx, extension_is_wrong: false });
+        assert_eq!(choose_route("", FileFormat::OfficeOpenXmlSpreadsheet), RouteChoice { route: ExtractionRoute::Spreadsheet, extension_is_wrong: false });
+    }
+
+    #[test]
+    fn a_file_whose_extension_claims_another_format_is_read_by_its_content_with_a_notice() {
+        assert_eq!(choose_route("docx", FileFormat::PortableDocumentFormat), RouteChoice { route: ExtractionRoute::Pdf, extension_is_wrong: true });
+    }
+
+    #[test]
+    fn a_file_whose_extension_matches_its_content_comes_without_a_notice() {
+        assert_eq!(choose_route("pdf", FileFormat::PortableDocumentFormat), RouteChoice { route: ExtractionRoute::Pdf, extension_is_wrong: false });
+        assert_eq!(choose_route("csv", FileFormat::PlainText), RouteChoice { route: ExtractionRoute::Csv, extension_is_wrong: false });
+    }
+
+    /// Reads a file of the given bytes through `extract_data` and returns the codes of its errors.
+    async fn error_codes_of(file_name: &str, bytes: &[u8]) -> Vec<String> {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join(file_name);
+        std::fs::write(&path, bytes).expect("the file must be writable");
+
+        extracted_events(&path, false).await.iter()
+            .filter_map(|event| event["metadata"].get("Error").map(|error| error["code"].as_str().expect("an error must carry its code").to_string()))
+            .collect()
+    }
+
+    /// The smallest file which `file-format` takes for an MS-DOS program: its signature and a header
+    /// long enough to hold the address of a newer header, here none.
+    fn ms_dos_program() -> Vec<u8> {
+        let mut bytes = b"MZ".to_vec();
+        bytes.resize(64, 0);
+        bytes
+    }
+
+    /// A program is refused by its content, also without an extension, as a document from the web
+    /// arrives.
+    #[tokio::test]
+    async fn a_program_without_an_extension_is_refused() {
+        assert_eq!(error_codes_of("guideline", &ms_dos_program()).await, vec!["EXECUTABLE_REJECTED"]);
+        assert_eq!(error_codes_of("guideline", b"\x7FELF\x02\x01\x01\x00").await, vec!["EXECUTABLE_REJECTED"]);
+    }
+
+    #[test]
+    fn installers_and_app_packages_count_as_programs() {
+        for format in [FileFormat::MicrosoftSoftwareInstaller, FileFormat::DebianPackage, FileFormat::RedHatPackageManager, FileFormat::AndroidPackage, FileFormat::Appimage, FileFormat::WindowsAppPackage, FileFormat::JavaArchive] {
+            assert!(is_executable_content(format), "{format:?} installs or starts a program once it is opened");
+        }
+
+        assert!(!is_executable_content(FileFormat::OfficeOpenXmlDocument), "a document is no program");
+    }
+
+    #[tokio::test]
+    async fn an_installer_is_refused_whatever_its_name() {
+        assert_eq!(error_codes_of("guideline", b"!<arch>\ndebian-binary   ").await, vec!["EXECUTABLE_REJECTED"]);
+        assert_eq!(error_codes_of("guideline.pdf", b"\xED\xAB\xEE\xDB\x03\x00\x00\x00").await, vec!["EXECUTABLE_REJECTED"]);
+    }
+
+    /// A package whose table of contents states a part too large is refused before a reader unpacks it.
+    #[tokio::test]
+    async fn a_document_whose_package_states_a_huge_part_is_refused() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("report.docx");
+        crate::office_package::tests::write_document_stating_size(&path, 4_000_000_000);
+
+        let codes: Vec<String> = extracted_events(&path, false).await.iter()
+            .filter_map(|event| event["metadata"].get("Error").map(|error| error["code"].as_str().expect("an error must carry its code").to_string()))
+            .collect();
+
+        assert_eq!(codes, vec!["PACKAGE_TOO_LARGE"]);
+    }
+
+    #[tokio::test]
+    async fn a_program_with_the_extension_of_a_document_is_refused() {
+        assert_eq!(error_codes_of("guideline.docx", &ms_dos_program()).await, vec!["EXECUTABLE_REJECTED"]);
     }
 
     /// Dumps the text pdfium extracts from a PDF, so the prompt-injection throughput test can

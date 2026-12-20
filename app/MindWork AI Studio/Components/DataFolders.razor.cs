@@ -76,8 +76,8 @@ public partial class DataFolders : MSGComponentBase
     private string Describe(DataBackupEntryKind kind) => kind switch
     {
         DataBackupEntryKind.SETTINGS => TA("Your settings."),
-        DataBackupEntryKind.WORKSPACES => TA("Your chats in workspaces, along with their transcripts."),
-        DataBackupEntryKind.TEMPORARY_CHATS => TA("Your temporary chats, along with their transcripts."),
+        DataBackupEntryKind.WORKSPACES => TA("Your chats in workspaces, along with their transcripts and the documents the AI loaded from the web."),
+        DataBackupEntryKind.TEMPORARY_CHATS => TA("Your temporary chats, along with their transcripts and the documents the AI loaded from the web."),
         DataBackupEntryKind.CHAT_PROVENANCE => TA("What the AI received in your chats besides your messages, such as the content of attached files, the results of tools, and passages of your data sources. It is part of your chats."),
         DataBackupEntryKind.PLUGINS => TA("Your plugins, such as the assistants you built, apart from the folders listed below."),
         DataBackupEntryKind.TOKENIZERS => TA("The tokenizers you chose for your providers."),
@@ -93,6 +93,7 @@ public partial class DataFolders : MSGComponentBase
         DataBackupEntryKind.ORGANIZATION_PLUGINS => TA("Plugins of your organization. Your organization brings them back."),
         DataBackupEntryKind.TEMPORARY_FILES => T("Files which AI Studio needs only for a moment and deletes again."),
         DataBackupEntryKind.DOWNLOADED_TOOLS => T("Tools which AI Studio downloaded for this OS, such as Pandoc. On another computer, AI Studio downloads them again."),
+        DataBackupEntryKind.CACHE => T("Results which AI Studio keeps to save work, such as what a model found out about the fields and parts of a document template. Without them, AI Studio does the work again when needed."),
         DataBackupEntryKind.INTERFACE_KEYS => T("Keys with which AI Studio protects data in its user interface. Only the Flatpak keeps them here, and on another computer, AI Studio creates new ones."),
         DataBackupEntryKind.LOGS => TA("Log files. They help when something goes wrong, but they hold none of your data."),
 

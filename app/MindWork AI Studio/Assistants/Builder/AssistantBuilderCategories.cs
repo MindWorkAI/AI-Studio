@@ -90,7 +90,7 @@ public static class AssistantBuilderCategories
     /// </summary>
     /// <remarks>
     /// The loader reads CATEGORIES by the names of the categories and drops what it does not know; versions
-    /// before v26.11.2 also drop a name in another case. A model which writes "1", or "business", would thus
+    /// before v26.12.1 also drop a name in another case. A model which writes "1", or "business", would thus
     /// leave a plugin without its category, at least in an older version. We refuse such an answer instead
     /// of guessing what the model meant, and ask for the exact spelling. CORE stays valid, so that
     /// a revision of a plugin written before COMMON existed keeps working. The names of custom categories

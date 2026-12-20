@@ -73,9 +73,15 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
 
         this.hasReadAnything = true;
         
-        var isReasoning = !string.IsNullOrEmpty(delta.ReasoningContent);
-        if (isReasoning)
-            this.reasoning.Append(delta.ReasoningContent);
+        //
+        // Only the reasoning of a field of its own goes back to the provider. Thinking which arrives
+        // as a part of the content, as at Mistral's API, still says that the model is reasoning.
+        //
+        var reasoningText = delta.ReasoningText;
+        if (!string.IsNullOrEmpty(reasoningText))
+            this.reasoning.Append(reasoningText);
+
+        var isReasoning = delta.IsReasoning;
 
         foreach (var toolCallDelta in delta.ToolCalls ?? [])
         {

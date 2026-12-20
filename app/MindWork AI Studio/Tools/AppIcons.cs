@@ -35,6 +35,12 @@ public static class AppIcons
     /// <summary>Marks the data sources that the AI selected for a question.</summary>
     public const string AI_SELECTED_DATA_SOURCES = LucideIcons.LIST_FILTER;
 
+    /// <summary>Lets a tool call which waits for a confirmation run once.</summary>
+    public const string ALLOW_TOOL_CALL = LucideIcons.PLAY;
+
+    /// <summary>Lets a tool run for the rest of a chat without asking again.</summary>
+    public const string ALLOW_TOOL_IN_CHAT = LucideIcons.CHECK_CHECK;
+
     /// <summary>Sets the goal of an analysis, such as of a SWOT analysis.</summary>
     public const string ANALYSIS_GOAL = LucideIcons.TARGET;
 
@@ -43,6 +49,9 @@ public static class AppIcons
 
     /// <summary>Marks what anonymizing replaced, such as the names in a session shared from the BeyondFacts Lab.</summary>
     public const string ANONYMIZED = LucideIcons.VENETIAN_MASK;
+
+    /// <summary>Lets the AI suggest another perspective, such as in the window "Another reality" of the BeyondFacts Lab.</summary>
+    public const string ANOTHER_PERSPECTIVE = LucideIcons.SHUFFLE;
 
     /// <summary>Marks the streamed answer of an AI, such as when generating or reading it fails.</summary>
     public const string ANSWER_STREAM = LucideIcons.ACTIVITY;
@@ -299,6 +308,9 @@ public static class AppIcons
     /// <summary>Sets the context window of a model in tokens.</summary>
     public const string CONTEXT_WINDOW = LucideIcons.RULER;
 
+    /// <summary>Goes on in the conversation without what a window offers, such as without a story of the BeyondFacts Lab.</summary>
+    public const string CONTINUE_IN_CONVERSATION = LucideIcons.MESSAGE_SQUARE_MORE;
+
     /// <summary>Stands for contributions to moderation, design, the wiki, and documentation.</summary>
     public const string CONTRIBUTION_DESIGN_AND_DOCS = LucideIcons.PEN_TOOL;
 
@@ -349,6 +361,9 @@ public static class AppIcons
 
     /// <summary>Marks a period, such as a date range field or the date range picker component.</summary>
     public const string DATE_RANGE = LucideIcons.CALENDAR_RANGE;
+
+    /// <summary>Declines a tool call which waits for a confirmation, so the tool does not run.</summary>
+    public const string DECLINE_TOOL_CALL = LucideIcons.BAN;
 
     /// <summary>Deletes or removes an item, such as a chat, a provider, or an attachment.</summary>
     public const string DELETE = LucideIcons.TRASH;
@@ -461,8 +476,17 @@ public static class AppIcons
     /// <summary>Exports settings as a section for an enterprise configuration.</summary>
     public const string EXPORT_CONFIGURATION = LucideIcons.FILE_OUTPUT;
 
+    /// <summary>Marks a fictional scene which the AI wrote, such as a story of the BeyondFacts Lab.</summary>
+    public const string FICTIONAL_SCENE = LucideIcons.FEATHER;
+
+    /// <summary>Lets the AI look through material for values of empty fields, which the user takes over, such as the details of the BeyondFacts Lab.</summary>
+    public const string FIELD_SUGGESTION_FROM_MATERIAL = LucideIcons.TEXT_SEARCH;
+
     /// <summary>Marks a single file, such as a file path field.</summary>
     public const string FILE = LucideIcons.FILE;
+
+    /// <summary>Stands for the tool that searches the computer of the user for files by their names.</summary>
+    public const string FIND_FILES = LucideIcons.FOLDER_SEARCH;
 
     /// <summary>Shows the text the AI receives from a file, such as from an attached document.</summary>
     public const string FILE_CONTENT_PREVIEW = LucideIcons.FILE_SEARCH;
@@ -527,11 +551,26 @@ public static class AppIcons
     /// <summary>Formats the selected text in italics.</summary>
     public const string FORMAT_ITALIC = LucideIcons.ITALIC;
 
+    /// <summary>Marks a document template, such as a Word or PowerPoint template of the user or of the organization, or the settings which list them.</summary>
+    public const string DOCUMENT_TEMPLATE = LucideIcons.LAYOUT_TEMPLATE;
+
+    /// <summary>Marks the AI task which finds out what the places and parts of a document template mean, or its settings.</summary>
+    public const string DOCUMENT_STRUCTURE_ANALYSIS = LucideIcons.SCAN_TEXT;
+
+    /// <summary>Marks the AI task which fills the places and parts of a document template with the content of an export, or its settings.</summary>
+    public const string DOCUMENT_TEMPLATE_FILLING = LucideIcons.FILE_PEN_LINE;
+
+    /// <summary>Checks which placeholders of AI Studio, such as {{date}}, a document template holds, and which of them AI Studio cannot fill.</summary>
+    public const string DOCUMENT_TEMPLATE_PLACEHOLDERS = LucideIcons.BRACES;
+
     /// <summary>Shows a dialog or an editor in fullscreen.</summary>
     public const string FULLSCREEN = LucideIcons.MAXIMIZE;
 
     /// <summary>Lets the AI generate content, such as a draft, a result, or a briefing.</summary>
     public const string GENERATE = LucideIcons.SPARKLES;
+
+    /// <summary>Marks the Git repositories of a folder data source, and which branch the index holds of each.</summary>
+    public const string GIT_REPOSITORIES = LucideIcons.GIT_BRANCH;
 
     /// <summary>The GitHub logo for the links to the repositories of AI Studio. A brand logo, so it stays the one of MudBlazor.</summary>
     public const string GITHUB = Icons.Custom.Brands.GitHub;
@@ -586,6 +625,9 @@ public static class AppIcons
 
     /// <summary>Marks whether a local directory data source includes its subfolders.</summary>
     public const string INCLUDE_SUBFOLDERS = LucideIcons.FOLDER_TREE;
+
+    /// <summary>Lets the index of a folder data source hold the branch checked out in a Git repository instead of the one it holds.</summary>
+    public const string INDEX_CHECKED_OUT_BRANCH = LucideIcons.GIT_BRANCH_PLUS;
 
     /// <summary>Shows information, such as details about an item or the Information page.</summary>
     public const string INFO = LucideIcons.INFO;
@@ -658,6 +700,9 @@ public static class AppIcons
 
     /// <summary>Stands for a list of points, such as bullet points, an agenda's content list, or the list component of an assistant plugin.</summary>
     public const string LIST = LucideIcons.LIST;
+
+    /// <summary>Marks the summary of a published text which the AI found on the web, such as a story of the BeyondFacts Lab.</summary>
+    public const string LITERATURE = LucideIcons.BOOK_TEXT;
 
     /// <summary>Stands for an LLM provider, such as configuring providers or selecting one.</summary>
     public const string LLM_PROVIDER = LucideIcons.CPU_AI;
@@ -830,6 +875,9 @@ public static class AppIcons
     /// <summary>Marks the encoding in which a username and a password travel, such as when signing in to a mailbox.</summary>
     public const string PASSWORD_ENCODING = LucideIcons.BINARY;
 
+    /// <summary>Pauses a process, such as the updates of a data source. RESUME continues it.</summary>
+    public const string PAUSE = LucideIcons.PAUSE;
+
     /// <summary>Marks the component that reads PDF files, such as the PDFium version on the information page.</summary>
     public const string PDF_READER = LucideIcons.FILE_SCAN;
 
@@ -917,6 +965,9 @@ public static class AppIcons
     /// <summary>Stands for the quick start guide.</summary>
     public const string QUICK_START = LucideIcons.ROCKET;
 
+    /// <summary>Lets the AI tell a story from a perspective, such as in the window "Another reality" of the BeyondFacts Lab.</summary>
+    public const string READ_STORY = LucideIcons.BOOK_OPEN;
+
     /// <summary>Marks the tool that reads a web page.</summary>
     public const string READ_WEB_PAGE = LucideIcons.NEWSPAPER;
 
@@ -928,6 +979,9 @@ public static class AppIcons
 
     /// <summary>Creates a new version with a different design.</summary>
     public const string REDESIGN = LucideIcons.PAINTBRUSH;
+
+    /// <summary>Sends a message into the conversation to think about something, such as about a story of the BeyondFacts Lab.</summary>
+    public const string REFLECT_IN_CONVERSATION = LucideIcons.MESSAGES_SQUARE;
 
     /// <summary>Creates the reflection folder of the BeyondFacts Lab, which collects the confirmed work word for word.</summary>
     public const string REFLECTION_FOLDER = LucideIcons.FOLDER_ARCHIVE;
@@ -1079,6 +1133,9 @@ public static class AppIcons
     /// <summary>Shows the sidebar, such as the workspaces.</summary>
     public const string SHOW_SIDEBAR = LucideIcons.PANEL_LEFT_OPEN;
 
+    /// <summary>Skips something optional and closes it, such as the window "Another reality" of the BeyondFacts Lab.</summary>
+    public const string SKIP = LucideIcons.CHEVRONS_RIGHT;
+
     /// <summary>Marks files that are skipped for good, such as files whose embedding failed permanently.</summary>
     public const string SKIPPED = LucideIcons.SKIP_FORWARD;
 
@@ -1181,6 +1238,12 @@ public static class AppIcons
     /// <summary>Marks a tool that the AI can call, or the tool settings.</summary>
     public const string TOOL = LucideIcons.WRENCH;
 
+    /// <summary>Marks a tool call which waits for the user to confirm it, such as in a workspace or on an assistant tile.</summary>
+    public const string TOOL_CALL_AWAITS_CONFIRMATION = LucideIcons.TRIANGLE_EXCLAMATION_POINT;
+
+    /// <summary>Marks a tool whose calls the user confirms before they run, such as in the tool settings.</summary>
+    public const string TOOL_REQUIRES_CONFIRMATION = LucideIcons.HAND;
+
     /// <summary>Marks the tool that computes mathematical expressions symbolically.</summary>
     public const string TOOL_SYMBOLIC_MATH = LucideIcons.SQUARE_FUNCTION;
 
@@ -1238,6 +1301,9 @@ public static class AppIcons
     /// <summary>Marks the vector database of AI Studio.</summary>
     public const string VECTOR_STORE = LucideIcons.DATABASE;
 
+    /// <summary>Marks a source whose address and page AI Studio checked, such as the text of a story of the BeyondFacts Lab.</summary>
+    public const string VERIFIED_SOURCE = LucideIcons.BADGE_CHECK;
+
     /// <summary>Marks the version of an item, such as of a plugin.</summary>
     public const string VERSION = LucideIcons.GIT_COMMIT_HORIZONTAL;
 
@@ -1276,6 +1342,9 @@ public static class AppIcons
 
     /// <summary>Marks a website, such as the homepage of MindWork AI.</summary>
     public const string WEBSITE = LucideIcons.GLOBE;
+
+    /// <summary>Marks a document the AI loaded from the web and attached to a question of the chat.</summary>
+    public const string WEB_DOCUMENT = LucideIcons.GLOBE;
 
     /// <summary>Marks the research of the BeyondFacts Lab on the web and the report it writes from it.</summary>
     public const string WEB_RESEARCH = LucideIcons.SCROLL_TEXT;

@@ -23,6 +23,10 @@ partial class IndexStoreDbContextModelSnapshot : ModelSnapshot
                 .HasColumnType("TEXT")
                 .HasColumnName("data_source_id");
 
+            entity.Property<string>("ChunkingSignature")
+                .HasColumnType("TEXT")
+                .HasColumnName("chunking_signature");
+
             entity.Property<string>("DataSourceType")
                 .IsRequired()
                 .HasColumnType("TEXT")
@@ -703,6 +707,31 @@ partial class IndexStoreDbContextModelSnapshot : ModelSnapshot
             entity.ToTable("mailbox_sync_state");
         });
 
+        modelBuilder.Entity("AIStudio.Tools.Databases.IndexStore.GitRepositoryEntity", entity =>
+        {
+            entity.Property<string>("DataSourceId")
+                .HasColumnType("TEXT")
+                .HasColumnName("data_source_id");
+
+            entity.Property<string>("RepositoryPath")
+                .HasColumnType("TEXT")
+                .HasColumnName("repository_path");
+
+            entity.Property<string>("IndexedBranch")
+                .IsRequired()
+                .HasColumnType("TEXT")
+                .HasColumnName("indexed_branch");
+
+            entity.Property<DateTimeOffset?>("SwitchApprovedUtc")
+                .HasConversion(utcDateTimeOffsetConverter)
+                .HasColumnType("TEXT")
+                .HasColumnName("switch_approved_utc");
+
+            entity.HasKey("DataSourceId", "RepositoryPath");
+
+            entity.ToTable("git_repositories");
+        });
+
         modelBuilder.Entity("AIStudio.Tools.Databases.IndexStore.EmbeddingStateFileEntity", entity =>
         {
             entity.HasOne("AIStudio.Tools.Databases.IndexStore.EmbeddingStateDataSourceEntity", "DataSource")
@@ -806,6 +835,15 @@ partial class IndexStoreDbContextModelSnapshot : ModelSnapshot
             entity.HasOne("AIStudio.Tools.Databases.IndexStore.EmbeddingStateDataSourceEntity", null)
                 .WithOne()
                 .HasForeignKey("AIStudio.Tools.Databases.IndexStore.MailboxSyncStateEntity", "DataSourceId")
+                .OnDelete(DeleteBehavior.Cascade)
+                .IsRequired();
+        });
+
+        modelBuilder.Entity("AIStudio.Tools.Databases.IndexStore.GitRepositoryEntity", entity =>
+        {
+            entity.HasOne("AIStudio.Tools.Databases.IndexStore.EmbeddingStateDataSourceEntity", null)
+                .WithMany()
+                .HasForeignKey("DataSourceId")
                 .OnDelete(DeleteBehavior.Cascade)
                 .IsRequired();
         });

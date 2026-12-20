@@ -61,6 +61,22 @@ public sealed class ChatCompressionInputTests
     }
 
     [Test]
+    public void TheLastAnswerReadsWithoutTheThinkingOfTheModel()
+    {
+        var answer = Block(ChatRole.AI, "[THINK]Let me consider this.[/THINK]\n\nThe answer.");
+
+        Assert.That(ConversationSummaryInput.TextOfKeptMessage(answer).Trim(), Is.EqualTo("The answer."), "An answer stored by an older version of AI Studio may still hold the thinking, which neither the user nor the model reads.");
+    }
+
+    [Test]
+    public void TheLastQuestionReadsAsTheUserWroteIt()
+    {
+        const string TEXT = "[THINK]A text which only looks like thinking.[/THINK]\n\nThe question.";
+
+        Assert.That(ConversationSummaryInput.TextOfKeptMessage(Block(ChatRole.USER, TEXT)), Is.EqualTo(TEXT));
+    }
+
+    [Test]
     public void MessagesWhichFitStayInOnePart()
     {
         var parts = ConversationSummaryInput.SplitIntoParts([new("first", 10), new("second", 10), new("third", 10)], 100);
@@ -148,5 +164,13 @@ public sealed class ChatCompressionInputTests
         Content = new ContentText { Text = "The stored text, which the rendering does not read" },
         Role = role,
         HideFromUser = hidden,
+    };
+
+    private static ContentBlock Block(ChatRole role, string text) => new()
+    {
+        Time = TIME,
+        ContentType = ContentType.TEXT,
+        Content = new ContentText { Text = text },
+        Role = role,
     };
 }

@@ -24,7 +24,8 @@ var rootCommand = new Command("build-script", "Build, check, and release MindWor
     AssistantPluginHashCommand.CreateCommand(),
     VerifyModelsCommand.CreateCommand(),
     VerifyCommand.CreateCommand(),
-    FlatpakCommand.CreateCommand()
+    FlatpakCommand.CreateCommand(),
+    MirrorReleaseCommand.CreateCommand()
 };
 
 //

@@ -51,9 +51,10 @@ public sealed class FileExportFeedback : IAsyncDisposable
     /// Shows that the given file is being exported, unless the export ends before that is due.
     /// </summary>
     /// <param name="filePath">The file the export writes.</param>
-    public void ShowRunning(string filePath)
+    /// <param name="progress">What the export does right now, and how to cancel it, which the notification shows; null for an export which reports neither.</param>
+    public void ShowRunning(string filePath, FileExportProgress? progress = null)
     {
-        this.runningMessage = new DataFileExportRunningMessage(this.key, filePath);
+        this.runningMessage = new DataFileExportRunningMessage(this.key, filePath, progress);
         this.delayedRunningMessage = this.ShowRunningWhenDueAsync(this.runningMessageCancellation.Token);
     }
 

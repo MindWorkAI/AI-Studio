@@ -26,7 +26,7 @@ public sealed class LlamaCppReasoningDialect : IReasoningDialect
 
         if (ReasoningParameters.TryGet(parameters, "chat_template_kwargs", out var chatTemplateKwargs) &&
             chatTemplateKwargs is IDictionary<string, object> chatTemplateKwargsObject)
-            states.Add(QwenThinkingDialect.In(chatTemplateKwargsObject));
+            states.Add(QwenThinkingDialect.InTemplateArguments(chatTemplateKwargsObject));
 
         return ReasoningParameters.Merge(states);
     }

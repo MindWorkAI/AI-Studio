@@ -138,6 +138,8 @@ remove a tool and the rules every tool implementation follows.
 
 What a model can do is answered in `app/MindWork AI Studio/Models/`, through `provider.GetModelProfile()`. Never ask `ModelRegistry` directly from a component: the extension method is what adds the expert settings and what a provider's model list reported, and the registry alone answers neither.
 
+**Read everything a model list states.** Many providers state more than a name in their list of models, such as the context window (`max_model_len`, `max_input_tokens`, `context_length`, `context_window`), a name to show, or what a model is for (`mode`). The shared OpenAI record `Provider.Model` keeps only the ID and the display name, so a provider which reads its list with `OpenAI.ModelsResponse` silently drops the rest: the list still loads, and nobody ever sees the window. Whenever you add a provider or change how one loads its models, look at a live answer of its route, not only at its documentation, and read the list with a record of its own, as `HetznerModel` or `LiteLLMModel` do. Report the windows of the whole, unfiltered list through `listingFactory` of `LoadModelsResponse`, or `ListedModels.Shared.Report` on a path of your own, since a report replaces everything the instance said before, and add the provider to `LLMProviders.StatesContextWindows`, so that the app loads its list in the background once somebody selects the provider and its window is still unknown. Add the response to `ProviderJsonContext` and `JsonTestRoots`, and a shortened real answer to `ModelListMetadataTests`.
+
 **Area guide:** `app/MindWork AI Studio/Models/AGENTS.md`, with how to add, change, or remove model
 knowledge.
 
@@ -186,6 +188,30 @@ presentation with the Open XML SDK (`DocumentFormat.OpenXml`), in `app/MindWork 
 
 **Area guide:** `app/MindWork AI Studio/Tools/PowerPoint/AGENTS.md`, with how a presentation comes about
 and the rules which are easy to break.
+
+## Word templates
+
+An answer exported into a Word template is written with the Open XML SDK as well, in
+`app/MindWork AI Studio/Tools/Word/`; without a template, Pandoc writes it. Both kinds of Office documents
+come about along a `PackageSkeleton` of their template, in a `StagedDocument` which `TargetFile` streams into the
+file the user chose, all from `app/MindWork AI Studio/Tools/OpenXml/`.
+
+Word and PowerPoint templates are document templates (`Settings/DocumentTemplate.cs`), which users keep in the
+app settings: the export menus of documents list the Word templates, the Slide Assistant the PowerPoint
+ones. Every export menu which offers the document formats, such as that of a chat answer or of a result of
+the BeyondFacts Lab, takes them from `DocumentFormatMenuItems`, so that each one lists the templates. Which templates of a kind a place offers, and how it shows them, comes from `DocumentTemplateExtensions`;
+a selection of them is `DocumentTemplateSelection`. A setting or an assistant keeps the ID of the chosen document
+template, never the path of its file, and finds the template with `FindServing`. A new kind of template joins
+`FileTypes.DOCUMENT_TEMPLATE` once something uses it.
+
+An AI task fills a Word template during an export, and it sends the content to a model. So an export tells where its
+content comes from, as a `DocumentExportSource` with the restrictions of its chat or assistant and the provider selected
+there right now, e.g., through `ExportSourceFunc` of `ContentBlockComponent`. A host which cannot tell passes none; the export
+then sends the content nowhere and writes it as without the AI task: into the placeholder of the content of a prepared
+template, or else in place of the sample text.
+
+**Area guide:** `app/MindWork AI Studio/Tools/Word/AGENTS.md`, with how a document comes about and the
+rules which are easy to break.
 
 ## Document Segments
 

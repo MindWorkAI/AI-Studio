@@ -225,6 +225,18 @@ public sealed class WebContentImportService(
             var cleaningResult = await textContentCleaning.RunAsync(cleaningRequest, new(choice.Provider));
             return new(request.Url, cleaningResult.Markdown, cleaningResult.IsCleaned ? WebContentImportIssue.NONE : WebContentImportIssue.NOT_CLEANED_NO_ANSWER);
         }
+        catch (WebPageHttpErrorException exception)
+        {
+            // The doing of the server, e.g., a page which is gone, so a stack trace would say nothing:
+            logger.LogWarning("Could not load the web content from '{ProvidedUrl}', because the server answered with HTTP {HttpStatusCode}.", request.Url, (int)exception.StatusCode);
+            return new(request.Url, markdown, WebContentImportIssue.LOAD_FAILED, exception.Message);
+        }
+        catch (WebPageUnreachableException exception)
+        {
+            // So is a server which cannot be reached or closes the connection:
+            logger.LogWarning("Could not load the web content from '{ProvidedUrl}', because the server could not be reached. Reason={Reason}", request.Url, exception.Reason);
+            return new(request.Url, markdown, WebContentImportIssue.LOAD_FAILED, exception.Message);
+        }
         catch (Exception exception)
         {
             logger.LogWarning(exception, "Could not load the web content from '{ProvidedUrl}'.", request.Url);

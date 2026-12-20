@@ -197,6 +197,50 @@ public static partial class ManagedConfiguration
         bool dryRun,
         Func<string, string?>? convert = null)
     {
+        return TryProcessStringConfiguration(configSelection, propertyExpression, configuredType, configPluginId, settings, dryRun, convert, ReadManagedConfigurationMode(propertyExpression, settings));
+    }
+
+    /// <summary>
+    /// Attempts to process the ID of a configuration object which a configuration plugin presets, e.g., the
+    /// document template of an assistant.
+    /// </summary>
+    /// <remarks>
+    /// Users choose among configuration objects freely, wherever they use them, so a plugin only presets
+    /// the choice: the value is always a default which users can change, and the plugin cannot lock it. Its
+    /// <c>.AllowUserOverride</c> companion has no effect, which the log says when a plugin sets it to false.
+    /// An empty text presets no object.
+    /// </remarks>
+    /// <param name="configSelection">The expression to select the configuration class.</param>
+    /// <param name="propertyExpression">The expression to select the property within the configuration class.</param>
+    /// <param name="configPluginId">The ID of the related configuration plugin.</param>
+    /// <param name="settings">The Lua table containing the settings to process.</param>
+    /// <param name="dryRun">When true, the method will not apply any changes, but only check if the configuration can be read.</param>
+    /// <typeparam name="TClass">The type of the configuration class.</typeparam>
+    /// <returns>True when the configuration was successfully processed, otherwise false.</returns>
+    public static bool TryProcessEditableDefaultId<TClass>(
+        Expression<Func<Data, TClass>> configSelection,
+        Expression<Func<TClass, string>> propertyExpression,
+        Guid configPluginId,
+        LuaTable settings,
+        bool dryRun)
+    {
+        // A dry run comes before the actual one, so only the actual one reports the companion:
+        if (!dryRun && ReadManagedConfigurationMode(propertyExpression, settings) is ManagedConfigurationMode.LOCKED && settings.TryGetValue($"{SettingsManager.ToSettingName(propertyExpression)}.AllowUserOverride", out _))
+            Log.LogWarning($"The configuration plugin '{configPluginId}' sets '{SettingsManager.ToSettingName(propertyExpression)}.AllowUserOverride' to false. That setting is always a default which users can change, so the companion has no effect.");
+
+        return TryProcessStringConfiguration(configSelection, propertyExpression, Guid.Empty, configPluginId, settings, dryRun, null, ManagedConfigurationMode.EDITABLE_DEFAULT);
+    }
+
+    private static bool TryProcessStringConfiguration<TClass, TDataType>(
+        Expression<Func<Data, TClass>> configSelection,
+        Expression<Func<TClass, string>> propertyExpression,
+        TDataType configuredType,
+        Guid configPluginId,
+        LuaTable settings,
+        bool dryRun,
+        Func<string, string?>? convert,
+        ManagedConfigurationMode managedMode)
+    {
         //
         // Handle configured string values
         //
@@ -249,7 +293,6 @@ public static partial class ManagedConfiguration
         }
 
         var settingName = SettingName(propertyExpression);
-        var managedMode = ReadManagedConfigurationMode(propertyExpression, settings);
         return HandleParsedScalarValue(configPluginId, dryRun, successful, configMeta, configuredValue, managedMode, settingName);
     }
 

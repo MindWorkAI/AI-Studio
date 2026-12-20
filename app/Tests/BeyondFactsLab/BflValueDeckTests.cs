@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using AIStudio.Assistants.BeyondFactsLab;
+using AIStudio.Tools;
 
 namespace AIStudio.Tests.BeyondFactsLab;
 
@@ -10,7 +11,8 @@ namespace AIStudio.Tests.BeyondFactsLab;
 /// </summary>
 /// <remarks>
 /// The tests run a development build, which reads the decks from its output folder: the project file copies every
-/// embedded file there as well.
+/// embedded file there as well. A release reads them from the files embedded into the app instead, which
+/// TheReleaseReadsTheSameDeckInEveryLanguage checks.
 /// </remarks>
 [TestFixture]
 public sealed class BflValueDeckTests
@@ -30,6 +32,14 @@ public sealed class BflValueDeckTests
         }
     }
 
+    [TestCaseSource(nameof(Languages))]
+    public async Task TheReleaseReadsTheSameDeckInEveryLanguage(string language)
+    {
+        var path = BflValueDeck.PathOf(CultureInfo.GetCultureInfo(language));
+
+        Assert.That(await AppResources.ReadEmbeddedTextAsync(path), Is.EqualTo(await AppResources.ReadTextAsync(path)).And.Not.Empty);
+    }
+
     [Test]
     public async Task EveryLanguageHasTheSameValuesInTheSameRounds()
     {
@@ -41,11 +51,11 @@ public sealed class BflValueDeckTests
         }
     }
 
-    [TestCase("de-DE", "values.de.json")]
-    [TestCase("de-AT", "values.de.json")]
-    [TestCase("en-US", "values.en.json")]
-    [TestCase("fr-FR", "values.en.json")]
-    [TestCase("", "values.en.json")]
+    [TestCase("de-DE", "values-de.json")]
+    [TestCase("de-AT", "values-de.json")]
+    [TestCase("en-US", "values-en.json")]
+    [TestCase("fr-FR", "values-en.json")]
+    [TestCase("", "values-en.json")]
     public void TheAppShowsTheDeckOfItsLanguageOrElseTheEnglishOne(string culture, string fileName)
     {
         Assert.That(BflValueDeck.PathOf(CultureInfo.GetCultureInfo(culture)), Does.EndWith($"/{fileName}"));

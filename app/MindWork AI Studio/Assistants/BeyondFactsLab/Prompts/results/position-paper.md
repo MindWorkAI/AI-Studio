@@ -19,5 +19,5 @@ Schreibe jetzt das Positionsblatt der Person: eine Seite, die sie vor ihrem Auft
 
 - Höchstens etwa 400 Wörter, damit das Blatt auf eine Seite passt.
 - Beginne mit einer Überschrift erster Ebene, die das Blatt als Positionsblatt benennt, und gliedere die Teile mit Überschriften zweiter Ebene.
-- Schreibe aus der Sicht der Person in der ersten Person, knapp, in Stichpunkten oder kurzen Sätzen, ohne Anrede an die Person und in der Sprache des Gesprächs.
+- Schreibe aus der Sicht der Person in der ersten Person, knapp, in Stichpunkten oder kurzen Sätzen, ohne Anrede an die Person und in der Sprache, die der Abschnitt „Sprache und Anrede“ festlegt.
 - Antworte nur mit dem Positionsblatt in Markdown, ohne Einleitung und ohne Nachsatz, und setze es nicht in einen Codeblock.

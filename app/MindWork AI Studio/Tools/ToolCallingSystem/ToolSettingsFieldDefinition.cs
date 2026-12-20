@@ -39,6 +39,34 @@ public sealed class ToolSettingsFieldDefinition
     public bool IsAPIKey { get; init; }
 
     /// <summary>
+    /// Whether the field holds a list of excluded files and folders, in the syntax of FileExclusions.
+    /// </summary>
+    /// <remarks>
+    /// The settings dialog shows the exclusion editor of the folder-based features for it, filled with
+    /// the default of the tool while the field was never set. Unlike other fields, an empty value is
+    /// not the default: a list saved empty excludes nothing beyond what is always left out. Read the
+    /// value with ToolSettingsValueParser.ReadFileExclusions, which keeps both apart.<br/><br/>
+    /// Settings validation checks the list, so that a broken list, e.g., from a configuration plugin,
+    /// keeps the tool from running instead of letting it run without some of its exclusions.
+    /// </remarks>
+    public bool IsFileExclusionList { get; init; }
+
+    /// <summary>
+    /// Whether the field holds a list of folders, in the syntax of FolderList.
+    /// </summary>
+    /// <remarks>
+    /// The settings dialog shows the folder list editor for it, which adds folders through the folder dialog of
+    /// the system and shows what a placeholder such as ~ or %USERPROFILE% stands for on this computer. As with a
+    /// list of excluded files and folders, the editor is filled with the default of the tool while the field was
+    /// never set, and a list saved empty stays empty. Read the value with ToolSettingsValueParser.ReadFolderList,
+    /// which keeps both apart, and find the folders with FolderList.Resolve.<br/><br/>
+    /// Settings validation checks the list, so that an entry which names no folder by its full path, e.g., from a
+    /// configuration plugin, keeps the tool from running. A full path of another system, such as C:\Data on a Mac,
+    /// passes, since an organization may write one list for all of its computers: it names no folder there.
+    /// </remarks>
+    public bool IsFolderList { get; init; }
+
+    /// <summary>
     /// Name of the group this field belongs to, or empty when it stands on its own.
     /// </summary>
     /// <remarks>

@@ -77,6 +77,27 @@ public static class Environment
         return Path.GetFullPath(directory);
     }
 
+    /// <summary>
+    /// Replaces a leading ~ of a path, as shells do, with the home folder of the user.
+    /// </summary>
+    /// <remarks>
+    /// A shell expands ~ only at the start of a word, so a path like --output=~/Downloads reaches the build script
+    /// unexpanded, and NuShell passes a quoted ~ unexpanded as well.
+    /// </remarks>
+    /// <param name="path">The path as the user gave it.</param>
+    /// <returns>The path with the home folder in place of a leading ~, or the path unchanged.</returns>
+    public static string ExpandHomeDirectory(string path)
+    {
+        var homeDirectory = global::System.Environment.GetFolderPath(global::System.Environment.SpecialFolder.UserProfile);
+        if (path == "~")
+            return homeDirectory;
+
+        if (path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith(@"~\", StringComparison.Ordinal))
+            return Path.Join(homeDirectory, path[2..]);
+
+        return path;
+    }
+
     public static bool IsOfflineBuildRequested(bool offlineOption)
     {
         if (offlineOption)

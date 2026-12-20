@@ -1,5 +1,7 @@
 using System.IO.Compression;
 
+using AIStudio.Tools.DocumentSegments;
+
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 
@@ -99,6 +101,37 @@ internal sealed class PackageSkeleton : IDisposable
             file.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Gets the unpacked size of the XML of an Office document, which a skeleton keeps and the SDK reads as a DOM.
+    /// </summary>
+    /// <remarks>
+    /// The entries of XML and of relationships count with their unpacked size, which the directory of the archive
+    /// holds, so nothing is unpacked; pictures, videos, and other binary entries never come into memory.
+    /// </remarks>
+    /// <param name="path">The document.</param>
+    /// <returns>The size in bytes.</returns>
+    public static long XmlSizeOf(string path)
+    {
+        using var file = TemplateFile.OpenRead(path);
+        using var archive = new ZipArchive(file, ZipArchiveMode.Read);
+        return archive.Entries.Where(HoldsXml).Sum(entry => entry.Length);
+    }
+
+    /// <summary>
+    /// Refuses an Office document whose XML would not fit into the memory of this computer as the DOM of the SDK,
+    /// before a skeleton of it is written.
+    /// </summary>
+    /// <param name="path">The document.</param>
+    /// <param name="maxXmlSize">The size of the largest XML to read, in bytes, e.g., DocumentMemoryBudget.MaxTextSize
+    /// with OPEN_XML_MEMORY_FACTOR.</param>
+    /// <exception cref="DocumentTooLargeException">The XML of the document is larger than maxXmlSize.</exception>
+    public static void RefuseTooLargeXml(string path, long maxXmlSize)
+    {
+        var xmlSize = XmlSizeOf(path);
+        if (xmlSize > maxXmlSize)
+            throw new DocumentTooLargeException(path, xmlSize, maxXmlSize);
     }
 
     /// <summary>

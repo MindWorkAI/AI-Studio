@@ -24,7 +24,7 @@ public sealed class GlmFamily : ModelFamily
     public override ModelVendor Vendor => ModelVendor.Z_AI;
 
     /// <inheritdoc />
-    public override ModelSource Source => new("https://huggingface.co/zai-org", new DateOnly(2026, 9, 11), "Ported unchanged from the Z AI block of ProviderExtensions.OpenSource.cs.");
+    public override ModelSource Source => new("https://huggingface.co/zai-org", new DateOnly(2026, 12, 7), "Ported from the Z AI block of ProviderExtensions.OpenSource.cs; GLM 5.3 reads text only and GLM 5.3 Flash also images, as the cards at https://huggingface.co/zai-org/GLM-5.3 and https://huggingface.co/zai-org/GLM-5.3-Flash state.");
 
     /// <inheritdoc />
     public override ModelProfile Refine(in ModelId id, in ModelProfile selected)
@@ -58,12 +58,21 @@ public sealed class GlmFamily : ModelFamily
         builder.Rule("glm-5-2").AsSegment().Inherits();
 
         // 5.3 thinks whatever it is told: only the effort can be lowered, not the thinking itself.
+        // It reads text only:
         builder.Rule("glm-5.3").AsSegment()
-            .Capabilities(TEXT_INPUT | MULTIPLE_IMAGE_INPUT | TEXT_OUTPUT | FUNCTION_CALLING)
+            .Capabilities(TEXT_INPUT | TEXT_OUTPUT | FUNCTION_CALLING)
             .Apis(CHAT_COMPLETION_API)
             .Reasoning(ReasoningSupport.ALWAYS);
 
         builder.Rule("glm-5-3").AsSegment().Inherits();
+
+        // 5.3 Flash thinks the same way, and it is the first GLM 5 which also reads images:
+        builder.Rule("glm-5.3-flash").AsSegment()
+            .Capabilities(TEXT_INPUT | MULTIPLE_IMAGE_INPUT | TEXT_OUTPUT | FUNCTION_CALLING)
+            .Apis(CHAT_COMPLETION_API)
+            .Reasoning(ReasoningSupport.ALWAYS);
+
+        builder.Rule("glm-5-3-flash").AsSegment().Inherits();
     }
 
     /// <summary>

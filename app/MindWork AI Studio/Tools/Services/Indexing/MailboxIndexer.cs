@@ -31,7 +31,7 @@ namespace AIStudio.Tools.Services.Indexing;
 /// A run reads a limited number of mails, for a limited time, cf. Share, and leaves the rest to the
 /// next run. The first sync of a large mailbox takes hours, and the other data sources wait in the
 /// same queue. Nothing is removed before a run got through the whole mailbox, and a removal of a
-/// large part of it waits for the user to agree, cf. MailRemovalGuard.
+/// large part of it waits for the user to agree, cf. IndexRemovalGuard.
 ///
 /// Signing in is guarded, because every refused attempt brings an account closer to being locked.
 /// A refused sign-in is stored, and no run signs in again until the user saves a new password,
@@ -204,6 +204,9 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     public void StopTrackingAll() => this.syncRequester.StopAll();
 
     /// <inheritdoc />
+    public bool CannotWatch(string dataSourceId) => false;
+
+    /// <inheritdoc />
     public void Dispose() => this.syncRequester.Dispose();
 
     #endregion
@@ -266,7 +269,8 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             // folder had its chance to turn up in another.
             //
             var removals = await CollectRemovalsAsync(context, mailbox, plannedFolders, storedFolders.Keys, token);
-            if (MailRemovalGuard.Decide(removals.IndexedCount, removals.Count, syncState) is MailRemovalDecision.HOLD_BACK)
+            var approvedRemovalCount = syncState.PendingRemovalApprovedUtc is null ? null : syncState.PendingRemovalCount;
+            if (IndexRemovalGuard.Decide(removals.IndexedCount, removals.Count, approvedRemovalCount) is IndexRemovalDecision.HOLD_BACK)
             {
                 logger.LogWarning("Syncing mailbox '{MailboxId}' would remove {RemovalCount} of {IndexedCount} location(s) from the index at once. The removal waits for the user to agree.", mailbox.Id, removals.Count, removals.IndexedCount);
                 await context.IndexStore.HoldBackMailRemovalAsync(mailbox.Id, removals.Count, token);
@@ -580,19 +584,38 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
         progress.PublishStoredState(syncState.LastSyncCompletedUtc is not null);
     }
 
-    /// <summary>
-    /// Counts what the index holds of a mailbox, for a status which comes without a run.
-    /// </summary>
+    /// <inheritdoc />
     /// <remarks>
     /// Counted by location, as during a run, cf. SyncAsync.
     /// </remarks>
+    public async Task<int> CountStoredDocumentsAsync(IndexStoreClient indexStore, string dataSourceId, DataSourceEmbeddingManifest manifest, CancellationToken token)
+    {
+        var locationCount = 0;
+        foreach (var folder in await indexStore.GetMailFoldersAsync(dataSourceId, token))
+            locationCount += (await indexStore.GetMailLocationsAsync(dataSourceId, folder.Path, token)).Count;
+
+        return locationCount;
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSourceGitRepository>> DescribeStoredGitRepositoriesAsync(IndexStoreClient indexStore, IIndexedDataSource dataSource, CancellationToken token) => Task.FromResult<IReadOnlyList<DataSourceGitRepository>>([]);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Stored next to the sync state, so that the agreement outlasts a restart, as the held back
+    /// removal does. The sync which carries the removal out signs in like any other, so a recorded
+    /// sign-in failure still keeps it from the server.
+    /// </remarks>
+    public Task<bool> ApprovePendingRemovalAsync(IndexStoreClient indexStore, string dataSourceId, int removalCount, CancellationToken token) =>
+        indexStore.ApprovePendingMailRemovalAsync(dataSourceId, removalCount, token);
+
+    /// <summary>
+    /// Counts what the index holds of a mailbox, for a status which comes without a run.
+    /// </summary>
     private async Task<DocumentRunProgress> CreateStoredStateProgressAsync(IndexedRunContext context, CancellationToken token)
     {
         var dataSourceId = context.DataSource.Id;
-        var locationCount = 0;
-        foreach (var folder in await context.IndexStore.GetMailFoldersAsync(dataSourceId, token))
-            locationCount += (await context.IndexStore.GetMailLocationsAsync(dataSourceId, folder.Path, token)).Count;
-
+        var locationCount = await this.CountStoredDocumentsAsync(context.IndexStore, dataSourceId, context.Manifest, token);
         var progress = DocumentRunProgress.FromStoredState(context, locationCount, logger);
         progress.LastSyncUtc = (await context.IndexStore.GetMailboxSyncStateAsync(dataSourceId, token)).LastSyncCompletedUtc;
         return progress;

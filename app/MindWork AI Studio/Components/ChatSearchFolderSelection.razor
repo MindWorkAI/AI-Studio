@@ -1,0 +1,30 @@
+@using AIStudio.Tools.FileSearch
+@inherits MSGComponentBase
+
+@*
+    The folders belong to Find Files, so they sit right below its row and share one frame: it shows
+    what the tool searches in this chat, the home folder included.
+*@
+<div class="border-dashed border rounded-lg pa-2 ml-2 mt-1">
+    <MudJustifiedText Typo="Typo.caption" HtmlTag="div" Class="mb-1">@this.Explanation</MudJustifiedText>
+    @foreach (var folder in this.Folders)
+    {
+        <MudStack @key="folder" Row="true" AlignItems="AlignItems.Center" Spacing="1">
+            <MudIcon Icon="@AppIcons.FOLDER" Size="Size.Small" Color="@(this.GetIssue(folder) is null ? Color.Info : Color.Warning)" />
+            <MudTooltip Text="@folder">
+                <MudText Typo="Typo.body2">@FileSearchRoots.NameOf(folder)</MudText>
+            </MudTooltip>
+            @if (this.GetIssue(folder) is { } issue)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Warning">@issue</MudText>
+            }
+            <MudSpacer />
+            <MudTooltip Text="@T("Remove folder")">
+                <MudIconButton Icon="@AppIcons.REMOVE" Size="Size.Small" Disabled="@this.Disabled" OnClick="@(async () => await this.RemoveFolderAsync(folder))" />
+            </MudTooltip>
+        </MudStack>
+    }
+    <MudButton StartIcon="@AppIcons.ADD" Size="Size.Small" Variant="Variant.Text" Class="mt-1" Disabled="@(this.Disabled || this.isDirectoryDialogOpen)" OnClick="@this.AddFolderAsync">
+        @T("Add folder")
+    </MudButton>
+</div>

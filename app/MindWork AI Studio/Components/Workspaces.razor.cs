@@ -457,17 +457,25 @@ public partial class Workspaces : MSGComponentBase
         {
             AIJobStatus.WAITING_FOR_REMOTE => AppIcons.PENDING,
             AIJobStatus.RUNNING => AppIcons.RUNNING,
+            AIJobStatus.WAITING_FOR_APPROVAL => AppIcons.TOOL_CALL_AWAITS_CONFIRMATION,
             _ => defaultIcon,
         };
     }
 
     /// <summary>
-    /// Colors the icon of a chat red when its media transcription failed, like every other error icon.
+    /// Colors the icon of a chat red when its media transcription failed, like every other error icon, and orange when
+    /// it waits for the user to confirm a tool call, so it stands out in the list.
     /// </summary>
     /// <param name="treeItem">The chat in the tree.</param>
-    private Color GetChatTreeIconColor(TreeItemData treeItem) => this.MediaTranscriptionService.GetSnapshot(ImportOwner.ForChat(treeItem.ChatId))?.Status is MediaImportStatus.FAILED
-        ? Color.Error
-        : Color.Default;
+    private Color GetChatTreeIconColor(TreeItemData treeItem)
+    {
+        // The icon shows the media transcription before the AI job, see GetChatTreeIcon, so the color does as well:
+        var mediaStatus = this.MediaTranscriptionService.GetSnapshot(ImportOwner.ForChat(treeItem.ChatId))?.Status;
+        if (mediaStatus is not null)
+            return mediaStatus is MediaImportStatus.FAILED ? Color.Error : Color.Default;
+
+        return this.AIJobService.TryGetChatSnapshot(treeItem.ChatId)?.Status is AIJobStatus.WAITING_FOR_APPROVAL ? Color.Warning : Color.Default;
+    }
 
     private void OnMediaImportStateChanged(ImportOwner owner)
     {

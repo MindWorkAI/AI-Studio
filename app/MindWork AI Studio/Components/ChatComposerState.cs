@@ -70,4 +70,22 @@ public sealed class ChatComposerState
         this.ReplaceFileAttachments(draft.FileAttachments);
         this.HasUserDraft = !draft.IsEmpty;
     }
+
+    /// <summary>
+    /// Copies the message the user started, so that it can come back without this composer.
+    /// </summary>
+    /// <remarks>
+    /// The copy is a draft of its own: whatever happens to the composer afterward leaves it as it is.
+    /// </remarks>
+    /// <returns>The text and the attachments of the message, or null when the composer holds no message of the user, e.g., only what a chat template put there.</returns>
+    public ChatDraft? CopyUserDraft()
+    {
+        if (!this.HasVisibleUserDraft)
+            return null;
+
+        var copy = new ChatDraft();
+        copy.SetText(this.UserInput);
+        copy.MirrorAttachments(this.FileAttachments);
+        return copy;
+    }
 }

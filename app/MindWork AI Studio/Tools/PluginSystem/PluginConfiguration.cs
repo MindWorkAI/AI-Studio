@@ -4,6 +4,7 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem;
 
 using Lua;
 
@@ -231,7 +232,14 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // settings under their current names only:
         settingsTable = FormerSettingNames.Resolve(settingsTable, this.Name, !dryRun);
 
+        // Compatibility shim, remove after 2027-05-31, see FormerSlideTemplatePath. Everything below reads the
+        // template of the Slide Assistant as the ID of a document template only:
+        FormerSlideTemplatePath.Resolve(ref mainTable, ref settingsTable, this.Id, this.Name, this.PluginPath, !dryRun);
+
         if (!TryValidateMinimumProviderConfidenceConfiguration(settingsTable, out message))
+            return false;
+
+        if (!TryValidateToolApprovalConfiguration(settingsTable, out message))
             return false;
 
         this.DeclaredSettingsCount = CountDeclaredSettings(settingsTable);
@@ -305,6 +313,9 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // Config: allow the user to import document analysis policies?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.AllowUserToImportDocumentAnalysisPolicy, this.Id, settingsTable, dryRun);
 
+        // Config: allow the user to import document templates?
+        ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.AllowUserToImportDocumentTemplate, this.Id, settingsTable, dryRun);
+
         // Config: allow the user to import plugin archives?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.AllowUserToImportPlugins, this.Id, settingsTable, dryRun);
 
@@ -358,6 +369,15 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // Config: global tool availability
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.EnableTools, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.DisabledToolIds, this.Id, settingsTable, dryRun);
+
+        // Config: which tool calls the user confirms before they run
+        ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.ToolApprovalMode, this.Id, settingsTable, dryRun);
+
+        // Config: may the user allow a tool which needs confirmation for a whole chat?
+        ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.AllowApprovingToolsForWholeChat, this.Id, settingsTable, dryRun);
+
+        // Config: which tool collections require confirmation; the user decides the collections it leaves out
+        ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.ToolApprovalByToolId, this.Id, settingsTable, dryRun);
 
         // Config: minimum provider confidence per tool collection; a tool outside of one forms its own
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.MinimumProviderConfidenceByToolId, this.Id, settingsTable, dryRun);
@@ -454,6 +474,17 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         if (!maxSummaryTokensIsValid && settingsTable.TryGetValue("DataChatCompression.MaxSummaryTokens", out _))
             LOG.LogWarning("The most tokens of a summary configured by plugin {ConfigPluginId} for chat compression must be between {MinimumTokens} and {MaximumTokens}.", this.Id, DataChatCompression.MIN_SUMMARY_TOKENS, DataChatCompression.MAX_SUMMARY_TOKENS);
 
+        // Config: the analysis of document templates
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentStructureAnalysis, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentStructureAnalysis, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+
+        // Config: filling document templates
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.IsEnabled, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.UnfilledFields, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.AdaptContent, this.Id, settingsTable, dryRun);
+
         // Config: enterprise-managed approvals for assistant plugins
         this.TryProcessEnterpriseApprovedAssistantPlugins(settingsTable, dryRun);
         
@@ -494,9 +525,12 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // Config: read changed attachments of a chat again?
         ManagedConfiguration.TryProcessConfiguration(x => x.Chat, x => x.ReadChangedAttachmentsAgain, this.Id, settingsTable, dryRun);
 
+        // Config: what the chat page shows when the user returns to it?
+        ManagedConfiguration.TryProcessConfiguration(x => x.Chat, x => x.ReturnBehavior, this.Id, settingsTable, dryRun);
+
         // Config: Slide Assistant template and defaults?
         ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
-        ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.TemplatePath, this.Id, settingsTable, dryRun, convert: this.ResolvePluginFile);
+        ManagedConfiguration.TryProcessEditableDefaultId(x => x.SlideBuilder, x => x.PreselectedDocumentTemplate, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedFooterText, this.Id, settingsTable, dryRun);
 
         var maxBulletPointsIsValid = ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedMaxBulletPointsPerSlide, this.Id, settingsTable, dryRun, validator: DataSlideBuilder.IsValidMaxBulletPointsPerSlide);
@@ -530,6 +564,8 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         var resultFileFormatIsValid = ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.ResultFileFormat, this.Id, settingsTable, dryRun, validator: DataBatchProcessing.IsValidResultFileFormat);
         if (!resultFileFormatIsValid && settingsTable.TryGetValue("DataBatchProcessing.ResultFileFormat", out _))
             LOG.LogWarning("The Batch Processing result file format configured by plugin {ConfigPluginId} must be one of {ResultFileFormats}.", this.Id, string.Join(", ", FileExportFormat.AnswerFormats));
+
+        ManagedConfiguration.TryProcessEditableDefaultId(x => x.BatchProcessing, x => x.ResultDocumentTemplate, this.Id, settingsTable, dryRun);
 
         ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.CsvFileName, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.BatchProcessing, x => x.ResultColumnHeader, this.Id, settingsTable, dryRun);
@@ -884,6 +920,46 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
                 confidenceLevel is ConfidenceLevel.UNKNOWN)
             {
                 message = $"The setting '{SETTING_NAME}' contains an invalid tool or collection ID or confidence level. Allowed confidence levels are NONE, UNTRUSTED, VERY_LOW, LOW, MODERATE, MEDIUM, and HIGH.";
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Checks the table of the tool collections which require confirmation, before anything of the plugin applies.
+    /// </summary>
+    /// <remarks>
+    /// A plugin with a value which is no ToolApprovalNeed is refused as a whole, like one with an invalid minimum
+    /// confidence: reading such a value as either need would decide on behalf of the organization, which wrote
+    /// something else.
+    /// </remarks>
+    /// <param name="settingsTable">The table of settings of the plugin.</param>
+    /// <param name="message">Why the plugin is refused, or empty.</param>
+    /// <returns>True when the table is missing or valid.</returns>
+    internal static bool TryValidateToolApprovalConfiguration(LuaTable settingsTable, out string message)
+    {
+        const string SETTING_NAME = "DataTools.ToolApprovalByToolId";
+        message = string.Empty;
+        if (!settingsTable.TryGetValue(SETTING_NAME, out var configuredValue))
+            return true;
+
+        if (configuredValue.Type is not LuaValueType.Table || !configuredValue.TryRead<LuaTable>(out var configuredTable))
+        {
+            message = $"The setting '{SETTING_NAME}' must be a table of tool or collection IDs and the values REQUIRED or NOT_REQUIRED.";
+            return false;
+        }
+
+        var previousKey = LuaValue.Nil;
+        while (configuredTable.TryGetNext(previousKey, out var pair))
+        {
+            previousKey = pair.Key;
+            if (!pair.Key.TryRead<string>(out var toolId) || string.IsNullOrWhiteSpace(toolId) ||
+                !pair.Value.TryRead<string>(out var configuredNeed) ||
+                !ToolApprovalNeeds.TryParse(configuredNeed, out _))
+            {
+                message = $"The setting '{SETTING_NAME}' contains an invalid tool or collection ID or value. Allowed values are REQUIRED and NOT_REQUIRED.";
                 return false;
             }
         }

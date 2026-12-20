@@ -123,10 +123,7 @@
                                      Color="Color.Primary"
                                      MaxHeight="@MenuDefaults.MAX_HEIGHT"
                                      Disabled="@this.IsBusy(kind)">
-                                @foreach (var format in FileExportFormat.DocumentFormats)
-                                {
-                                    <MudMenuItem @key="format" OnClick="@(() => this.ExportAsync(kind, confirmed, format))" Icon="@format.Icon" Label="@format.Name"/>
-                                }
+                                <DocumentFormatMenuItems OnExport="@(choice => this.ExportAsync(kind, confirmed, choice.Format, choice.DocumentTemplate))"/>
                                 <MudDivider/>
                                 @foreach (var format in FileExportFormat.TextFormats)
                                 {
@@ -143,8 +140,8 @@
                                        Color="Color.Primary"
                                        Disabled="@this.IsBusy(kind)"
                                        Label="@T("Include personal disclosures?")"
-                                       LabelOn="@(string.Format(Culture, TA("Yes, the folder holds your personal involvement and, in the appendix, the conversation of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"
-                                       LabelOff="@(string.Format(Culture, TA("No, the folder leaves out your personal involvement and, in the appendix, the conversation of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"/>
+                                       LabelOn="@(string.Format(Culture, TA("Yes, the folder holds your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"
+                                       LabelOff="@(string.Format(Culture, TA("No, the folder leaves out your personal involvement, the stories, and, in the appendix, the conversation of '{0}'"), BflStep.VALUES_AND_PERSPECTIVES.Title))"/>
                         <MudTextSwitch @bind-Value="@this.includeConversations"
                                        Color="Color.Primary"
                                        Disabled="@this.IsBusy(kind)"

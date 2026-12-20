@@ -54,7 +54,7 @@ public static class ChatTranscript
         if (role is ChatRole.AI)
             lines.AddRange(content.ToolInvocations.OrderBy(call => call.Order).Select(call => $"[Tool call: {call.ToolName}({Arguments(call.Arguments)})]"));
 
-        var text = role is ChatRole.AI ? content.Text.RemoveThinkTags().Trim() : content.Text.Trim();
+        var text = role is ChatRole.AI ? content.Text.RemoveTextNotMeantForUser().Trim() : content.Text.Trim();
         if (text.Length > 0)
             lines.Add(text);
 

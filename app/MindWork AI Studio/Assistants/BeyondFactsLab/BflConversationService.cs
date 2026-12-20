@@ -30,15 +30,21 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     /// The request which lets the model open the conversation of a step. The person does not see it.
     /// </summary>
     /// <remarks>
-    /// German, like the prompts: what the first message does is up to the prompt of the step.
+    /// German, like the prompts: what the first message does is up to the prompt of the step. The model would take a
+    /// request in German for a message of the person and answer in German, whatever the language of the app, so the
+    /// request names the section of the prompt which sets the language. It does not name the language itself: the
+    /// chat stores the request, while the language may change.
     /// </remarks>
-    public const string OPENING_REQUEST = "Beginne das Gespräch dieses Schritts mit deiner ersten Nachricht, wie es der Abschnitt „Dieser Schritt“ beschreibt.";
+    public const string OPENING_REQUEST = "Beginne das Gespräch dieses Schritts mit deiner ersten Nachricht, wie es der Abschnitt „Dieser Schritt“ beschreibt, und schreibe in der Sprache, die der Abschnitt „Sprache und Anrede“ festlegt.";
 
     /// <summary>
     /// The request which lets the model open the conversation about whether the lab fits a task. The person does not
     /// see it.
     /// </summary>
-    public const string ONBOARDING_OPENING_REQUEST = "Beginne das Gespräch mit deiner ersten Nachricht, wie es der Abschnitt „Gesprächsführung“ beschreibt.";
+    /// <remarks>
+    /// It names the section of the prompt which sets the language, as OPENING_REQUEST does.
+    /// </remarks>
+    public const string ONBOARDING_OPENING_REQUEST = "Beginne das Gespräch mit deiner ersten Nachricht, wie es der Abschnitt „Gesprächsführung“ beschreibt, und schreibe in der Sprache, die der Abschnitt „Sprache und Anrede“ festlegt.";
 
     private static string TA(string fallbackEN) => Tools.PluginSystem.I18N.I.TA(fallbackEN, typeof(BflConversationService).Namespace, nameof(BflConversationService));
 
@@ -208,9 +214,10 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
                 var parts = await BflPromptLibrary.LoadPartsAsync(stepLocation.Step, addressForm, this.PromptOverridesDirectory, simulation.Mode);
                 var research = await this.LoadResearchAsync(stepLocation);
                 var valueDeck = await LoadValueDeckAsync(stepLocation);
-                var shares = await this.ShareMaterialsAsync(stepLocation, parts, forms, workStates, tools, research, rules, valueDeck, simulation, language, provider);
+                var stories = await this.LoadStoriesAsync(stepLocation);
+                var shares = await this.ShareMaterialsAsync(stepLocation, parts, forms, workStates, tools, research, rules, valueDeck, stories, simulation, language, provider);
                 var materials = await this.ReadMaterialsAsync(stepLocation.ProjectId, shares);
-                return new(BflPromptComposer.Compose(parts, stepLocation.Step, forms, materials, language, workStates, tools, research.Topics, rules, valueDeck, research.People, simulation), this.ImagesOf(stepLocation.ProjectId, shares), rules, simulation);
+                return new(BflPromptComposer.Compose(parts, stepLocation.Step, forms, materials, language, workStates, tools, research.Topics, rules, valueDeck, research.People, simulation, stories), this.ImagesOf(stepLocation.ProjectId, shares), rules, simulation);
 
             case BflOnboardingThreadLocation:
                 // It never gets the guidelines themselves, but it tells the person that they exist:
@@ -329,7 +336,7 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
         var tools = await BflResearchAvailability.CheckAsync(toolRegistry, provider);
         var research = await this.LoadResearchAsync(location);
         var rules = BflOrganizationRules.For(location, settingsManager.ConfigurationData.BeyondFactsLab);
-        return await this.ShareMaterialsAsync(location, parts, forms, workStates, tools, research, rules, await LoadValueDeckAsync(location), simulation, language, provider);
+        return await this.ShareMaterialsAsync(location, parts, forms, workStates, tools, research, rules, await LoadValueDeckAsync(location), await this.LoadStoriesAsync(location), simulation, language, provider);
     }
 
     /// <summary>
@@ -370,6 +377,32 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
         : null;
 
     /// <summary>
+    /// Loads the stories a step carries in its prompt: the step "Values and perspectives" those of the window "Another
+    /// reality", every other step none.
+    /// </summary>
+    /// <remarks>
+    /// Stories this version cannot open stay out, and the conversation goes on without them; the window tells the
+    /// person.
+    /// </remarks>
+    /// <param name="location">The step.</param>
+    /// <returns>The stories, or null for every other step and for stories this version cannot open.</returns>
+    private async Task<BflStoryCollection?> LoadStoriesAsync(BflStepThreadLocation location)
+    {
+        if (location.Step is not BflStep.VALUES_AND_PERSPECTIVES)
+            return null;
+
+        try
+        {
+            return await store.LoadStoriesAsync(location.ProjectId);
+        }
+        catch (InvalidDataException exception)
+        {
+            logger.LogWarning(exception, "The conversation of the BeyondFacts Lab leaves out the stories of the preparation '{ProjectId}', which this version cannot open.", location.ProjectId);
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Decides how much of the material of a preparation a request of a step carries: which images go along, and how
     /// much of each text fits beside them.
     /// </summary>
@@ -381,11 +414,12 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     /// <param name="research">The research the prompt of the step carries, on the topics and on people.</param>
     /// <param name="organizationRules">The guidelines of the organization, which take room in the prompt and in the first message.</param>
     /// <param name="valueDeck">The value deck with which the prompt of the step shows the card sort, which takes room as well; null for the other steps.</param>
+    /// <param name="stories">The stories of the window "Another reality", which take room in the prompt of the step "Values and perspectives" as well; null for the other steps.</param>
     /// <param name="simulation">Whom the chat of the step "Test situation" plays, whose dossiers take room as well.</param>
     /// <param name="language">The name of the language the model answers in.</param>
     /// <param name="provider">The provider which answers.</param>
     /// <returns>The share of each material this version can open, in the order the person added them.</returns>
-    private async Task<IReadOnlyList<BflMaterialShare>> ShareMaterialsAsync(BflStepThreadLocation location, BflPromptParts parts, IReadOnlyDictionary<BflStep, BflStepFormData> forms, IReadOnlyDictionary<BflStep, BflWorkState> workStates, BflResearchAvailability tools, BflStepResearch research, string organizationRules, BflValueDeck? valueDeck, BflEffectiveSimulation simulation, string language, AIStudio.Settings.Provider provider)
+    private async Task<IReadOnlyList<BflMaterialShare>> ShareMaterialsAsync(BflStepThreadLocation location, BflPromptParts parts, IReadOnlyDictionary<BflStep, BflStepFormData> forms, IReadOnlyDictionary<BflStep, BflWorkState> workStates, BflResearchAvailability tools, BflStepResearch research, string organizationRules, BflValueDeck? valueDeck, BflStoryCollection? stories, BflEffectiveSimulation simulation, string language, AIStudio.Settings.Provider provider)
     {
         var materials = (await store.ListMaterialsAsync(location.ProjectId)).Select(entry => entry.Material).OfType<BflMaterial>().ToList();
         if (materials.Count is 0)
@@ -394,7 +428,7 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
         var imageShares = BflMaterialBudget.ShareImages([.. materials.Where(material => material.Kind is BflMaterialKind.IMAGE)], ImagesTheModelTakes(provider));
         var sentImages = imageShares.Count(share => share.Image is BflImageDelivery.SENT);
 
-        var promptWithoutMaterials = BflPromptComposer.Compose(parts, location.Step, forms, [], language, workStates, tools, research.Topics, organizationRules, valueDeck, research.People, simulation);
+        var promptWithoutMaterials = BflPromptComposer.Compose(parts, location.Step, forms, [], language, workStates, tools, research.Topics, organizationRules, valueDeck, research.People, simulation, stories);
         var characters = BflMaterialBudget.CharactersFor(provider.GetModelProfile().Context, promptWithoutMaterials.Length + BflOrganizationRules.Frame(organizationRules).Length, sentImages);
         var textShares = BflMaterialBudget.Share([.. materials.Where(material => material.Kind is not BflMaterialKind.IMAGE)], characters);
 

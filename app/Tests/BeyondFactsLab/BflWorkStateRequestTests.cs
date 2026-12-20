@@ -57,6 +57,22 @@ public sealed class BflWorkStateRequestTests
     }
 
     [Test]
+    public void TheRequestNamesTheOptionsOfAnEmptyFieldWithSeveralChoices()
+    {
+        var directions = BflFieldCatalog.FIELDS.Single(field => field.Id == BflFieldCatalog.GOAL_DIRECTIONS);
+
+        var request = BflPromptComposer.ComposeWorkStateRequest("{{FIELDS}}", BflStep.GOALS_AND_ROLE, new BflStepFormData());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(request, Does.Contain($"[{BflMarkdownSections.FIELD_PREFIX}{BflFieldCatalog.GOAL_DIRECTIONS}]"));
+            Assert.That(request, Does.Contain("durch Kommas getrennt"));
+            foreach (var option in directions.Options)
+                Assert.That(request, Does.Contain($"„{option.Label}“"), option.Id);
+        }
+    }
+
+    [Test]
     public void ARequestWithoutEmptyFieldsAsksForNoSuggestions()
     {
         var form = new BflStepFormData();

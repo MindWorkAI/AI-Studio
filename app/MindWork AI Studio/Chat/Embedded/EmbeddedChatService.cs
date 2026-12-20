@@ -178,7 +178,13 @@ public sealed class EmbeddedChatService(SettingsManager settingsManager, Assista
             sessionId = (await sessionService.TryBeginAsync(sessionKey, conversation.Component.Name, cancellation, thread, new(StringComparer.Ordinal))).SessionId;
             await this.NotifyAsync(chatId);
 
-            await this.answerAsync(request, answer, preparation.ThreadForRequest(thread), cancellation.Token);
+            //
+            // The answer shows in the chat, so a tool call which needs confirmation waits for the user there. The session
+            // tells the user when nobody shows the chat meanwhile, see SetShown:
+            //
+            var threadForRequest = preparation.ThreadForRequest(thread);
+            threadForRequest.RuntimeAsksForToolApproval = true;
+            await this.answerAsync(request, answer, threadForRequest, cancellation.Token);
             status = cancellation.IsCancellationRequested ? AssistantSessionStatus.CANCELED : AssistantSessionStatus.COMPLETED;
         }
         catch (OperationCanceledException)
@@ -206,6 +212,17 @@ public sealed class EmbeddedChatService(SettingsManager settingsManager, Assista
 
         return messageIsStored;
     }
+
+    /// <summary>
+    /// Says that a page shows a chat, or no longer does.
+    /// </summary>
+    /// <remarks>
+    /// A tool call which waits for confirmation in a chat nobody shows notifies the user; on the page of the chat, the
+    /// user sees it anyway. See AssistantSessionService.SetShown, which counts the pages per chat.
+    /// </remarks>
+    /// <param name="conversation">The chat, as GetAsync gave it.</param>
+    /// <param name="isShown">True when the page appears, false when it goes.</param>
+    public void SetShown(EmbeddedConversation conversation, bool isShown) => sessionService.SetShown(SessionKey(conversation), isShown);
 
     /// <summary>
     /// Stops the answer the model writes in a chat.

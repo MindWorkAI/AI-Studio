@@ -1,5 +1,7 @@
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.DataSourceChoice;
+using AIStudio.AIOperations.DocumentStructureAnalysis;
+using AIStudio.AIOperations.DocumentTemplateFilling;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.Assistants.BeyondFactsLab;
@@ -11,6 +13,7 @@ using AIStudio.Assistants.SWOTAnalysis;
 using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.PowerPoint;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.Word;
 
 namespace AIStudio.Tests.Serialization;
 
@@ -28,6 +31,8 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(List<SelectedDataSource>), AIOperationsJson.OPTIONS));
         yield return Case(new(typeof(RetrievalContextValidationAnswer), AIOperationsJson.OPTIONS));
         yield return Case(new(typeof(PluginAuditResult), AIOperationsJson.OPTIONS));
+        yield return Case(new(typeof(DocumentStructureAnswer), AIOperationsJson.OPTIONS));
+        yield return Case(new(typeof(DocumentTemplateFillingAnswer), AIOperationsJson.OPTIONS));
 
         // The Assistant Builder, for assistant plugins and for direct chat launchers:
         yield return Case(new(typeof(LuaResponse), LuaResponse.JSON_OPTIONS));
@@ -63,5 +68,9 @@ public static partial class JsonTestRoots
 
         // The segments of a document, which a model works on:
         yield return Case(new(typeof(SegmentBatch), SegmentJson.PROMPT_OPTIONS));
+
+        // The outline of a Word template, which a model analyzes, and what of it a model fills:
+        yield return Case(new(typeof(WordTemplateOutline), WordTemplateOutlineJson.PROMPT_OPTIONS));
+        yield return Case(new(typeof(DocumentTemplateFillingPrompt), DocumentTemplateFillingOperation.PROMPT_OPTIONS));
     }
 }

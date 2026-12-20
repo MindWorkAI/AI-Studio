@@ -11,12 +11,12 @@ public enum DataBackupEntryKind
     SETTINGS,
 
     /// <summary>
-    /// The chats of the workspaces, with their transcripts.
+    /// The chats of the workspaces, with their managed attachments, such as transcripts.
     /// </summary>
     WORKSPACES,
 
     /// <summary>
-    /// The temporary chats, with their transcripts.
+    /// The temporary chats, with their managed attachments, such as transcripts.
     /// </summary>
     TEMPORARY_CHATS,
 
@@ -90,6 +90,11 @@ public enum DataBackupEntryKind
     /// Tools AI Studio downloaded, which depend on the OS, such as Pandoc.
     /// </summary>
     DOWNLOADED_TOOLS,
+
+    /// <summary>
+    /// What AI Studio keeps to save work it can do again, such as the analyses of document templates.
+    /// </summary>
+    CACHE,
 
     /// <summary>
     /// The keys with which the user interface protects its data. Only the Flatpak keeps them in the data

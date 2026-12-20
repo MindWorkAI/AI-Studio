@@ -22,6 +22,50 @@ changelog entries.
    "Requires AI Studio vX.Y.Z or newer", and raise the version in `_Footer.md` and `de/_Footer.md`. The
    pull requests are listed by the command of step 2 with `--json number,title,body` and without `--jq`.
    The release command reminds you of this step when it is done.
+10. Once the release is promoted on GitHub, run from `app/Build`: `dotnet run -- mirror-release`. It brings
+    the release to the update mirrors, see "Mirroring a release" below. The release command reminds you of
+    this step as well.
+
+## Mirroring a release
+
+AI Studio asks GitHub, `updates.mindworkai.org`, and GitLab for updates, in this order, see "Updates come
+from several sources" in `runtime/AGENTS.md`. The pipeline publishes a release on GitHub only. The command
+`mirror-release` brings the promoted release to both mirrors, from the computer of the maintainer, so that no
+token and no key of the mirrors lies in the pipeline. With `--dry-run`, it checks the release and the access
+to both mirrors and names what it would upload and remove, without changing anything.
+
+What the command needs on that computer:
+
+- rsync 3, first on the PATH, e.g., through `brew install rsync`. macOS brings openrsync, which the server
+  refuses.
+- The SSH alias `mindwork-updates` for the user `updates-upload` on `updates.mindworkai.org`, with a key of
+  its own. On the server, `authorized_keys` confines the key to
+  `restrict,command="umask 022; exec /usr/bin/rrsync /srv/updates"`. Keep the `umask`: the server sets 077
+  for every login, and Caddy could not read the files otherwise.
+- A token of the GitLab service account which is maintainer of `mindworkai/ai-studio` and of no other
+  project, with the scope `api`. The command asks for it without showing it, unless `AI_STUDIO_GITLAB_TOKEN`
+  holds it. A token runs out after a year at the latest, and the command warns 30 days before.
+
+What the command does, and what a change to it has to keep:
+
+- **Files first, the manifest last.** The server gets its `latest.json` after all files of the release, from
+  rsync, which renames a complete temporary file into place; never add `--inplace`. GitLab announces the
+  version once the command creates the release, after all files of the package.
+- **The signatures stay as they are.** The `latest.json` of each mirror differs from the one on GitHub only
+  in `platforms.*.url`, which points to the downloads of that mirror.
+- **A mirror never goes back.** One which already announces a newer version is skipped. The same version
+  runs through again, which completes a run which ended halfway; files which are already there are skipped.
+- **Old releases go.** The server keeps the newest 10 releases, GitLab the newest 3, and both always keep
+  the one just mirrored. Folders below `releases/` on the server whose names are no versions stay untouched.
+- **Files from a folder carry the names of the release page.** `--from <folder>` is the way when GitHub
+  fails. The folder holds the files with the names which the release page on GitHub shows, dots instead of
+  spaces, `latest.json` included.
+- **The tag reaches GitLab through Gitea.** A release on GitLab needs its tag. When it is missing, sync the
+  pull mirror of AI-Studio in Gitea, then its push mirror to GitLab. A tag pushed to GitLab directly vanishes
+  with the next push of Gitea, and the release on GitLab with it.
+- **A failing mirror does not stop the other one.** The command ends with 0 only when both mirrors serve the
+  release and the final check passes, which asks every address of `tauri.conf.json` the way AI Studio does.
+  Until then, the downloads stay in the temporary folder, so a second run starts at once.
 
 ## Crediting contributors
 

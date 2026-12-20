@@ -7,7 +7,8 @@ These instructions cover the AI operations in `app/MindWork AI Studio/AIOperatio
 
 An AI operation is a task which AI Studio hands to a model on its own: one request in, one result out, without
 a loop. The text content cleaner, the data source selection and the retrieval context validation of the
-classic RAG process, the security audit of plugins, and the summary which compresses a chat are AI operations.
+classic RAG process, the security audit of plugins, the summary which compresses a chat, the analysis of the
+structure of a document template, and the filling of a document template are AI operations.
 A conversation with the user, a loop of tool calls, or an agent which plans its own steps is not one.
 
 The common types live in this folder; each operation lives in a folder of its own, `AIOperations/<Name>/`,
@@ -66,7 +67,9 @@ chooses one itself.
 Build the options of a caller in one place, so that a check in advance counts the providers which run:
 `ClassicRagProviderOptions` serves the classic RAG process and `DataSourceService`,
 `AssistantPluginAuditService.GetProviderOptions` the audit, `ReadWebContent.GetCleanerProviderOptions` the text
-content cleaner, and `ChatCompressionService.GetProviderOptions` the summary of a chat.
+content cleaner, `ChatCompressionService.GetProviderOptions` the summary of a chat,
+`DocumentTemplateStructureService.GetProviderOptions` the analysis of document templates, and
+`DocumentTemplateFillingService.GetProviderOptions` their filling.
 
 ## Settings
 
@@ -81,7 +84,11 @@ it.
 Find the JSON in an answer with `ModelAnswerJson` and read it with `AIOperationsJson.OPTIONS`. A new JSON type
 goes into `AIOperationsJsonContext` and into `JsonTestRoots.ModelAnswers` in `app/Tests/Serialization/`. Give
 a result an explicit way to say that the model gave no usable answer, such as `IsAnswered`, instead of a value
-which stands for it.
+which stands for it. Keep the kinds of an answer as text and read them with `ModelAnswerNames.TryRead`, so that a
+check can name the word the model got wrong. Why a check refuses an answer goes into the log, which keeps no content:
+quote what the model wrote only through `ModelAnswerNames.Quote`, which shows an ID or a name but no value or sentence. A text which a model may write without quotes, such as the value of a
+check box or an amount, takes `[JsonConverter(typeof(ModelAnswerTextConverter))]`. JSON allows null in any list,
+whatever its type says, so a check refuses null where it expects an entry rather than failing on it.
 
 ## Tests
 
