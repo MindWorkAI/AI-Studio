@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Git;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.Indexing;
 
@@ -275,6 +276,59 @@ public sealed class FileSourceIndexerWatcherFailureTests
         Assert.That(requestedDelays, Is.EqualTo(new[] { 1 }), "Only the watcher which is still in use gets a retry.");
     }
 
+    [Test]
+    public void AGitFolderWhichRefusesItsWatcherIsLeftOutAndAskedOnlyOnce()
+    {
+        var workTree = this.CreateWorkTree("repository");
+        var refusedWatchers = new List<FileSystemWatcher>();
+        using var indexer = CreateIndexer(watcher =>
+        {
+            if (watcher.Path == this.GetFolder("first"))
+                return;
+
+            refusedWatchers.Add(watcher);
+            RaiseError(watcher);
+        });
+
+        this.Track(indexer, "first");
+        indexer.WatchGitBranches(DATA_SOURCE_ID, [workTree]);
+        indexer.WatchGitBranches(DATA_SOURCE_ID, [workTree]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refusedWatchers, Has.Count.EqualTo(1), "Every run reports its Git folders, and asking the same folder again changes nothing.");
+            Assert.That(() => refusedWatchers[0].EnableRaisingEvents = true, Throws.TypeOf<ObjectDisposedException>(), "A watcher which refused is not kept.");
+            Assert.That(indexer.GetWatchedGitDirectories(DATA_SOURCE_ID), Is.EqualTo(new[] { workTree.GitDirectory }), "The folder stays listed, so that the next run does not ask it again.");
+        }
+    }
+
+    [Test]
+    public async Task AGitFolderWatcherWhichLostChangesStaysAndARunFindsThem()
+    {
+        var workTree = this.CreateWorkTree("repository");
+        var gitWatchers = new List<FileSystemWatcher>();
+        var runRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var indexer = CreateIndexer(watcher =>
+        {
+            if (watcher.Path != this.GetFolder("first"))
+                gitWatchers.Add(watcher);
+        });
+
+        this.Track(indexer, "first", (_, _) =>
+        {
+            runRequested.TrySetResult();
+            return Task.CompletedTask;
+        });
+
+        indexer.WatchGitBranches(DATA_SOURCE_ID, [workTree]);
+        RaiseOverflow(gitWatchers.Single());
+        await runRequested.Task.WaitAsync(TIMEOUT);
+        Assert.That(indexer.GetWatchedGitDirectories(DATA_SOURCE_ID), Is.EqualTo(new[] { workTree.GitDirectory }), "The watcher goes on working, so nothing has to replace it.");
+
+        RaiseError(gitWatchers.Single());
+        Assert.That(indexer.GetWatchedGitDirectories(DATA_SOURCE_ID), Is.Empty, "A watcher which failed while it worked is created anew by the next run.");
+    }
+
     [TestCase(1, 5)]
     [TestCase(2, 10)]
     [TestCase(3, 20)]
@@ -301,6 +355,16 @@ public sealed class FileSourceIndexerWatcherFailureTests
     private static extern void OnError(FileSystemWatcher watcher, ErrorEventArgs args);
 
     private string GetFolder(string name) => Path.Combine(this.rootPath, name);
+
+    /// <summary>
+    /// Creates a Git work tree outside the folders of the data source, whose Git folder needs a watcher of its own.
+    /// </summary>
+    private GitWorkTreeState CreateWorkTree(string name)
+    {
+        var gitDirectory = Path.Combine(this.GetFolder(name), ".git");
+        Directory.CreateDirectory(gitDirectory);
+        return new GitWorkTreeState(this.GetFolder(name), gitDirectory, "main", false);
+    }
 
     private void Track(FileSourceIndexer indexer, string folderName, Func<string, DataSourceEmbeddingRefreshMode, Task>? requestRun = null)
     {

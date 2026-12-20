@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
@@ -178,6 +177,7 @@ internal sealed partial class FileSourceIndexer
     private bool TryStartWatcher(string dataSourceId, DataSourceWatcherConfiguration configuration, int earlierFailures)
     {
         DataSourceWatcherRegistration? registration = null;
+        Exception? startFailure;
         try
         {
             registration = this.CreateWatcher(dataSourceId, configuration, earlierFailures);
@@ -187,7 +187,7 @@ internal sealed partial class FileSourceIndexer
                 return true;
             }
 
-            this.StartWatcher(registration.Watcher);
+            startFailure = registration.Watcher.Start(this.StartWatcher, overflow => this.OnWatcherOverflowed(dataSourceId, registration, overflow), failure => this.OnWatcherFailed(dataSourceId, registration, failure));
         }
         catch (Exception exception)
         {
@@ -199,7 +199,7 @@ internal sealed partial class FileSourceIndexer
             return false;
         }
 
-        if (registration.CompleteStart() is not { } startFailure)
+        if (startFailure is null)
         {
             this.lastWatchedConfigurations[dataSourceId] = configuration;
             return true;
@@ -250,33 +250,11 @@ internal sealed partial class FileSourceIndexer
             NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.Size,
         };
 
-        var registration = new DataSourceWatcherRegistration(watcher, configuration, earlierFailures);
         watcher.Changed += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
         watcher.Deleted += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
         watcher.Created += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
         watcher.Renamed += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
-        watcher.Error += (_, args) =>
-        {
-            //
-            // Too many changes at once, e.g., from a sync tool. The watcher lost some of them but goes
-            // on working, whether it is still starting or not, so it is no failure of the folder:
-            //
-            if (args.GetException() is InternalBufferOverflowException overflow)
-            {
-                this.OnWatcherOverflowed(dataSourceId, registration, overflow);
-                return;
-            }
-
-            //
-            // .NET reports a folder which refuses to be watched from within the start of the watcher,
-            // on the same stack. Creating the next watcher right here would nest one start into the
-            // other until the stack overflows, which ends the whole process:
-            //
-            if (!registration.KeepStartFailure(args.GetException()))
-                this.OnWatcherFailed(dataSourceId, registration, args.GetException());
-        };
-
-        return registration;
+        return new DataSourceWatcherRegistration(new GuardedWatcher(watcher), configuration, earlierFailures);
     }
 
     /// <summary>
@@ -289,7 +267,7 @@ internal sealed partial class FileSourceIndexer
             return;
 
         // Overflows arrive in bursts, like the changes which cause them:
-        if (registration.IsOverflowLogDue())
+        if (registration.Watcher.IsOverflowLogDue())
             logger.LogWarning(exception, "The file watcher for data source '{DataSourceId}' lost some changes because too many arrived at once. A run will find them. Further losses within {Seconds} s are not logged.", dataSourceId, WATCHER_SUMMARY_SECONDS);
 
         this.ScheduleWatchedDataSourceRefresh(dataSourceId);
@@ -301,7 +279,7 @@ internal sealed partial class FileSourceIndexer
         if (!this.RemoveWatcher(dataSourceId, registration))
             return;
 
-        var failures = registration.RunningTime >= WATCHER_STABLE_AFTER ? 1 : registration.EarlierFailures + 1;
+        var failures = registration.Watcher.RunningTime >= WATCHER_STABLE_AFTER ? 1 : registration.EarlierFailures + 1;
         var delay = this.WatcherRetryDelay(failures);
         logger.LogWarning(exception, "The file watcher for data source '{DataSourceId}' failed. Recreating it in {Seconds} s.", dataSourceId, delay.TotalSeconds);
 
@@ -624,17 +602,11 @@ internal sealed partial class FileSourceIndexer
     }
 
     /// <summary>
-    /// A watcher, and whether it failed while it started. A class, so that a failure is compared by reference and removes only its own watcher.
+    /// The watcher of a data source. A class, so that a failure is compared by reference and removes only its own watcher.
     /// </summary>
-    private sealed class DataSourceWatcherRegistration(FileSystemWatcher watcher, DataSourceWatcherConfiguration configuration, int earlierFailures)
+    private sealed class DataSourceWatcherRegistration(GuardedWatcher watcher, DataSourceWatcherConfiguration configuration, int earlierFailures)
     {
-        private readonly Lock stateLock = new();
-        private bool isStarted;
-        private Exception? startFailure;
-        private long startedTimestamp;
-        private long? overflowLoggedTimestamp;
-
-        public FileSystemWatcher Watcher { get; } = watcher;
+        public GuardedWatcher Watcher { get; } = watcher;
 
         public DataSourceWatcherConfiguration Configuration { get; } = configuration;
 
@@ -642,55 +614,5 @@ internal sealed partial class FileSourceIndexer
         /// How many watchers of the data source failed in a row before this one.
         /// </summary>
         public int EarlierFailures { get; } = earlierFailures;
-
-        /// <summary>
-        /// How long the watcher has been working since its start was completed.
-        /// </summary>
-        public TimeSpan RunningTime => Stopwatch.GetElapsedTime(this.startedTimestamp);
-
-        /// <summary>
-        /// Keeps a failure for CompleteStart while the watcher is still starting.
-        /// </summary>
-        /// <returns>Whether the failure was kept. Otherwise, the watcher was working already.</returns>
-        public bool KeepStartFailure(Exception exception)
-        {
-            lock (this.stateLock)
-            {
-                if (this.isStarted)
-                    return false;
-
-                this.startFailure ??= exception;
-                return true;
-            }
-        }
-
-        /// <summary>
-        /// Ends the start of the watcher.
-        /// </summary>
-        /// <returns>The failure which was reported meanwhile, or null when the watcher works.</returns>
-        public Exception? CompleteStart()
-        {
-            lock (this.stateLock)
-            {
-                this.isStarted = true;
-                this.startedTimestamp = Stopwatch.GetTimestamp();
-                return this.startFailure;
-            }
-        }
-
-        /// <summary>
-        /// Whether an overflow gets a line in the log. The first one does, and then at most one per WATCHER_SUMMARY_SECONDS.
-        /// </summary>
-        public bool IsOverflowLogDue()
-        {
-            lock (this.stateLock)
-            {
-                if (this.overflowLoggedTimestamp is { } lastTimestamp && Stopwatch.GetElapsedTime(lastTimestamp) < TimeSpan.FromSeconds(WATCHER_SUMMARY_SECONDS))
-                    return false;
-
-                this.overflowLoggedTimestamp = Stopwatch.GetTimestamp();
-                return true;
-            }
-        }
     }
 }
