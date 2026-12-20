@@ -20034,6 +20034,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3013971506"] = "Not added to the 
 -- Failed files: {0}
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T309404893"] = "Failed files: {0}"
 
+-- AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309"] = "AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source."
+
+-- AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309::INFORMAL"] = "AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source."
+
 -- Show this file in the file browser of your system
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3273105305"] = "Show this file in the file browser of your system"
 

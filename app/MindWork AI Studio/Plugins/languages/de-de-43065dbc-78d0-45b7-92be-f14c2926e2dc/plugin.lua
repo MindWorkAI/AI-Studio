@@ -20034,6 +20034,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3013971506"] = "Nicht zum Index h
 -- Failed files: {0}
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T309404893"] = "Fehlerhafte Dateien: {0}"
 
+-- AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309"] = "AI Studio kann den Ordner dieser Datenquelle nicht auf Änderungen überwachen, da dessen Dateisystem keine Änderungen meldet. Deshalb sucht AI Studio nur beim Start nach Änderungen und immer dann, wenn Sie diese Datenquelle aktualisieren."
+
+-- AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309::INFORMAL"] = "AI Studio kann den Ordner dieser Datenquelle nicht auf Änderungen überwachen, da dessen Dateisystem keine Änderungen meldet. Deshalb sucht AI Studio nur beim Start nach Änderungen und immer dann, wenn du diese Datenquelle aktualisierst."
+
 -- Show this file in the file browser of your system
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3273105305"] = "Diese Datei im Dateibrowser Ihres Systems anzeigen"
 
