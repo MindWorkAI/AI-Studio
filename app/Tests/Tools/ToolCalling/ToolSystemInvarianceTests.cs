@@ -279,6 +279,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         text.AppendLineLF($"configured: {item.ConfigurationState.IsConfigured}, missing=[{string.Join(", ", item.ConfigurationState.MissingRequiredFields)}], message={item.ConfigurationState.Message}");
         text.AppendLineLF($"switch-off reason: {item.SwitchOffReason}");
         text.AppendLineLF($"minimum provider confidence: {item.MinimumProviderConfidence}");
+        text.AppendLineLF($"per-source confidence: {item.PerSourceConfidence?.Name ?? "none"}, shown instead of the minimum: {item.IsConfidenceSetPerSource}");
         text.AppendLineLF($"approval need: {item.ApprovalNeed.Need}, source={item.ApprovalNeed.Source}, may require approval: {item.MayRequireApproval}, asks in every mode: {item.AsksInEveryMode}");
         text.AppendLineLF();
     }

@@ -138,6 +138,8 @@ A collection may bring instructions for the system prompt in `ToolCollectionDefi
 
 The settings of a tool stay with the tool, also inside a collection, unless the tool shares them through a settings owner, see "Settings Owners" below. The settings dialog of a collection shows one section per owner, which for the tools of the app is one per tool. The declared collections so far are `mailboxes`, with `search_mails`, `read_mail`, and `count_mails`, and `mathematics`, with `calculate` and `compute_symbolically`.
 
+Where each source of the content sets the provider confidence it needs, as each mailbox and each data source does, the minimum of the collection is only a floor below those levels. A low floor reads as if any provider saw the content, so such a collection, or a tool outside a declared one, names its sources through `GetPerSourceConfidence`: `mailboxes` says "Per mailbox", `semantic_search` "Per data source". The tool settings show that name and its explanation instead of the level, as long as nobody raised the minimum above its default, see `ToolCatalogItem.IsConfidenceSetPerSource`; their menu then offers the name, which removes the override, and only the levels above the default, since a lower one would change nothing. Once raised, the minimum applies to all sources and shows as a level.
+
 ## Settings Owners
 
 The settings of a tool belong to its settings owner: the tool itself, unless its definition names another ID in `ToolDefinition.SettingsOwnerId`. Tools which reach the same service, such as the tools of one connection of a plugin, name the same owner and share their settings, so the user enters the address and the password once, and an organization fixes them once. Each tool still reads only the fields it declares when it runs. The settings dialog shows the fields of all tools of an owner in one section, where the first tool which declares a field decides what it is, and reads and saves them together, through the overloads of `ToolSettingsService.GetSettingsAsync` and `SaveSettingsAsync` which take a list of tools; so does the export of tool settings. A secret which several tools declare is then read from the keyring once, and a password manager asks the user once rather than once per tool.
@@ -428,7 +430,7 @@ AngouriMath is marked as trimmable, so a published build of AI Studio contains o
 - Register the implementation in `Program.cs`.
 - When the tool belongs to a preview feature, return false from `IsAvailable` while the preview is switched off.
 - Put every argument and setting name in a constant that the schema and the reading code share.
-- Set `MinimumProviderConfidence` to what the tool actually exposes.
+- Set `MinimumProviderConfidence` to what the tool actually exposes. When each source of its content sets its own level, name the sources with `GetPerSourceConfidence`, see "Tool Collections".
 - When the tool only makes sense together with others, put them into a tool collection, and set the minimum provider confidence there.
 - Mark a setting the tool cannot work without as `Required`, rather than saying so in its description.
 - Validate settings and model arguments, and refuse a wrong argument with a message the model can correct itself from.

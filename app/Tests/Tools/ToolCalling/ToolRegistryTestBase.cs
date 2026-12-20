@@ -240,6 +240,11 @@ public abstract class ToolRegistryTestBase
         /// </summary>
         public string SystemPromptInstructions { get; init; } = string.Empty;
 
+        /// <summary>
+        /// Whether each source sets its own level; when left out, no, as for most collections.
+        /// </summary>
+        public PerSourceConfidence? PerSourceConfidence { get; init; }
+
         public ToolCollectionDefinition GetDefinition() => new()
         {
             Id = id,
@@ -253,5 +258,7 @@ public abstract class ToolRegistryTestBase
         public string GetDisplayName() => id;
 
         public string GetDescription() => id;
+
+        public PerSourceConfidence? GetPerSourceConfidence() => this.PerSourceConfidence;
     }
 }

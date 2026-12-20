@@ -321,6 +321,7 @@ tools: find_files
 configured: True, missing=[], message=
 switch-off reason: NONE
 minimum provider confidence: MEDIUM
+per-source confidence: none, shown instead of the minimum: False
 approval need: NOT_REQUIRED, source=DEFAULT, may require approval: True, asks in every mode: True
 
 ### mailboxes
@@ -332,6 +333,7 @@ tools: search_mails, read_mail, count_mails
 configured: False, missing=[], message=To use this tool, add a mailbox to your data sources first.
 switch-off reason: NONE
 minimum provider confidence: VERY_LOW
+per-source confidence: Per mailbox, shown instead of the minimum: True
 approval need: NOT_REQUIRED, source=DEFAULT, may require approval: False, asks in every mode: False
 
 ### mathematics
@@ -343,6 +345,7 @@ tools: calculate, compute_symbolically
 configured: True, missing=[], message=
 switch-off reason: NONE
 minimum provider confidence: NONE
+per-source confidence: none, shown instead of the minimum: False
 approval need: NOT_REQUIRED, source=DEFAULT, may require approval: False, asks in every mode: False
 
 ### read_web_page
@@ -354,6 +357,7 @@ tools: read_web_page
 configured: True, missing=[], message=
 switch-off reason: NONE
 minimum provider confidence: VERY_LOW
+per-source confidence: none, shown instead of the minimum: False
 approval need: REQUIRED, source=DEFAULT, may require approval: True, asks in every mode: False
 
 ### search_confluence
@@ -365,6 +369,7 @@ tools: search_confluence
 configured: False, missing=[baseUrl], message=
 switch-off reason: NONE
 minimum provider confidence: HIGH
+per-source confidence: none, shown instead of the minimum: False
 approval need: NOT_REQUIRED, source=DEFAULT, may require approval: False, asks in every mode: False
 
 ### semantic_search
@@ -376,6 +381,7 @@ tools: semantic_search
 configured: True, missing=[], message=
 switch-off reason: NONE
 minimum provider confidence: NONE
+per-source confidence: Per data source, shown instead of the minimum: True
 approval need: NOT_REQUIRED, source=DEFAULT, may require approval: False, asks in every mode: False
 
 ### web_search
@@ -387,6 +393,7 @@ tools: web_search
 configured: False, missing=[defaultLanguage], message=
 switch-off reason: NONE
 minimum provider confidence: VERY_LOW
+per-source confidence: none, shown instead of the minimum: False
 approval need: REQUIRED, source=DEFAULT, may require approval: True, asks in every mode: False
 
 ## Catalog of the chat

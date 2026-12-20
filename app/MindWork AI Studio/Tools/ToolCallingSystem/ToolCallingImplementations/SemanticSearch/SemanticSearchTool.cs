@@ -352,6 +352,11 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
 
     public string GetDescription() => TA("Lets the AI search the data sources of your chat itself, whenever a question calls for it.");
 
+    // The tool offers a provider only the data sources it may use, see DataSourceService, so its own minimum is no more than a floor:
+    public PerSourceConfidence GetPerSourceConfidence() => new(
+        TB("Per data source"),
+        TB("Each data source decides which providers may see its content: a local one by the confidence level in its settings, an external one by the rules of its server. A level chosen here applies to all data sources in addition. With a provider below it, AI Studio searches the data sources with every message instead."));
+
     /// <inheritdoc />
     /// <remarks>
     /// Names the data sources the search covers by the data sources offered right now, checked the same way as when

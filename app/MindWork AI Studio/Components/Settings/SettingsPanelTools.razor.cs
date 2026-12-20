@@ -157,10 +157,16 @@ public partial class SettingsPanelTools : SettingsPanelBase
         return tool.Implementation.GetSettingsFieldLabel(fieldName, fieldDefinition);
     }
 
-    private IEnumerable<ConfidenceLevel> GetSelectableConfidenceLevels() =>
-        Enum.GetValues<ConfidenceLevel>().OrderBy(x => x).Where(x => x is not ConfidenceLevel.UNKNOWN);
+    //
+    // Where each source sets its own level, the first entry of the menu restores that, and a level at or
+    // below the default of the tool would change nothing but the label, so only stricter ones are offered:
+    //
+    private static IEnumerable<ConfidenceLevel> GetSelectableConfidenceLevels(ToolCatalogItem item) =>
+        Enum.GetValues<ConfidenceLevel>().OrderBy(x => x).Where(x => x is not ConfidenceLevel.UNKNOWN && (item.PerSourceConfidence is null || x > item.DefaultMinimumProviderConfidence));
 
-    private string GetCurrentConfidenceLevelName(ToolCatalogItem item) => this.GetConfidenceLevelName(GetMinimumProviderConfidence(item));
+    private string GetCurrentConfidenceLevelName(ToolCatalogItem item) => item is { IsConfidenceSetPerSource: true, PerSourceConfidence: { } perSourceConfidence }
+        ? perSourceConfidence.Name
+        : this.GetConfidenceLevelName(GetMinimumProviderConfidence(item));
 
     // Short, because it labels the button in a narrow column whose heading already names the
     // minimum confidence; the long wording wraps into a tall block there:
@@ -168,8 +174,10 @@ public partial class SettingsPanelTools : SettingsPanelBase
         ? this.T("No minimum")
         : confidenceLevel.Name;
 
-    private string SetCurrentConfidenceLevelColorStyle(ToolCatalogItem item) =>
-        $"background-color: {GetMinimumProviderConfidence(item).GetBackgroundColor(this.SettingsManager)};";
+    // Without a level of its own, the button keeps the color of every other button, rather than that of a level which says nothing here:
+    private string SetCurrentConfidenceLevelColorStyle(ToolCatalogItem item) => item.IsConfidenceSetPerSource
+        ? string.Empty
+        : $"background-color: {GetMinimumProviderConfidence(item).GetBackgroundColor(this.SettingsManager)};";
 
     private bool IsToolConfidenceManaged() =>
         ManagedConfiguration.TryGet(x => x.Tools, x => x.MinimumProviderConfidenceByToolId, out var meta) && meta.IsLocked;

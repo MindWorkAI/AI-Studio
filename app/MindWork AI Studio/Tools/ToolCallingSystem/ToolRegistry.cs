@@ -951,6 +951,8 @@ public sealed class ToolRegistry
             ConfigurationState = tools.FirstOrDefault(tool => !tool.ConfigurationState.IsConfigured)?.ConfigurationState ?? new() { IsConfigured = true },
             SwitchOffReason = this.GetSwitchOffReason(snapshot, collectionId),
             MinimumProviderConfidence = this.GetMinimumProviderConfidenceResolution(snapshot, collectionId).ConfidenceLevel,
+            DefaultMinimumProviderConfidence = snapshot.GetDefaultMinimumProviderConfidence(collectionId),
+            PerSourceConfidence = declaredCollection is not null ? declaredCollection.Collection.GetPerSourceConfidence() : firstTool.Implementation.GetPerSourceConfidence(),
             ApprovalNeed = this.ResolveApprovalNeed(snapshot, collectionId, this.settingsManager.ConfigurationData.Tools.UserToolApprovalByToolId),
             MayRequireApproval = tools.Any(tool => ToolApprovalRules.MayRequireApproval(approvalPolicy, tool.Definition.Id, tool.Implementation)),
             AsksInEveryMode = tools.Any(tool => ToolApprovalRules.AsksInEveryMode(tool.Implementation)),
