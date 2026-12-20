@@ -120,4 +120,18 @@ internal interface IIndexedSourceIndexer : IDisposable
     /// Stops tracking changes to any data source.
     /// </summary>
     public void StopTrackingAll();
+
+    /// <summary>
+    /// Whether a data source refused to be tracked, so that only a run notices its changes.
+    /// </summary>
+    /// <remarks>
+    /// E.g., a folder on a network file system which reports no changes, such as a SharePoint site
+    /// opened through WebDAV. The indexer asks such a data source no more on its own, since every
+    /// queued data source calls TrackChanges. After StopTracking, the next TrackChanges asks it again.
+    /// A kind of data source which tracks its changes by itself, such as a mailbox synced at an
+    /// interval, never refuses.
+    /// </remarks>
+    /// <param name="dataSourceId">The id of the data source.</param>
+    /// <returns>True when the indexer gave up tracking the data source.</returns>
+    public bool CannotWatch(string dataSourceId);
 }

@@ -127,6 +127,9 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
 
     public Task QueueAllInternalDataSourcesAsync()
     {
+        foreach (var dataSource in this.GetConfiguredIndexedSources())
+            this.RetryRefusedWatcher(dataSource.Id);
+
         return this.QueueAllInternalDataSourcesAsync(true);
     }
 
@@ -413,6 +416,7 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
 
     public Task QueueDataSourceAsync(IDataSourceBase dataSource)
     {
+        this.RetryRefusedWatcher(dataSource.Id);
         return this.QueueDataSourceAsync(dataSource, true, DataSourceEmbeddingRefreshMode.HASH_CHECK);
     }
 
@@ -425,9 +429,11 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
 
     public Task RetryDataSourceAsync(string dataSourceId)
     {
-        return this.TryGetConfiguredIndexedSource(dataSourceId, out var dataSource)
-            ? this.QueueDataSourceAsync(dataSource, true, DataSourceEmbeddingRefreshMode.MANUAL_RETRY)
-            : Task.CompletedTask;
+        if (!this.TryGetConfiguredIndexedSource(dataSourceId, out var dataSource))
+            return Task.CompletedTask;
+
+        this.RetryRefusedWatcher(dataSourceId);
+        return this.QueueDataSourceAsync(dataSource, true, DataSourceEmbeddingRefreshMode.MANUAL_RETRY);
     }
 
     /// <summary>

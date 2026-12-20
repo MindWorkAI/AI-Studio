@@ -38,6 +38,22 @@ public sealed partial class DataSourceEmbeddingService
             indexer.TrackChanges(trackedSources.Where(indexer.Supports).ToList(), this.RequestRunAsync);
     }
 
+    /// <summary>
+    /// Lets the next RefreshWatchers ask a data source again whether it can be tracked, should it have refused before.
+    /// </summary>
+    /// <remarks>
+    /// An indexer asks a data source which refused no more on its own, cf. IIndexedSourceIndexer.CannotWatch.
+    /// A folder may refuse only for a while, though, e.g., a network drive while its VPN is not connected
+    /// yet. A refresh which the user asks for is the moment to ask it again.
+    /// </remarks>
+    /// <param name="dataSourceId">The id of the data source.</param>
+    private void RetryRefusedWatcher(string dataSourceId)
+    {
+        foreach (var indexer in this.indexers)
+            if (indexer.CannotWatch(dataSourceId))
+                indexer.StopTracking(dataSourceId);
+    }
+
     private void RemoveWatcher(string dataSourceId)
     {
         foreach (var indexer in this.indexers)

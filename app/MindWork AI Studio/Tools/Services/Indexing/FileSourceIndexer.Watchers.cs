@@ -36,7 +36,8 @@ internal sealed partial class FileSourceIndexer
     /// </summary>
     /// <remarks>
     /// The watchers are refreshed whenever a data source is queued. Without this memory, every one of
-    /// these passes would ask the folder anew and log the same warning.
+    /// these passes would ask the folder anew and log the same warning. A refresh which the user asks
+    /// for drops the memory through StopTracking, cf. CannotWatch, so the folder is asked again then.
     /// </remarks>
     private readonly ConcurrentDictionary<string, DataSourceWatcherConfiguration> unwatchableSources = new(StringComparer.OrdinalIgnoreCase);
 
@@ -111,6 +112,9 @@ internal sealed partial class FileSourceIndexer
         foreach (var watcherId in this.GetKnownWatcherIds())
             this.StopTracking(watcherId);
     }
+
+    /// <inheritdoc />
+    public bool CannotWatch(string dataSourceId) => this.unwatchableSources.ContainsKey(dataSourceId);
 
     /// <inheritdoc />
     public void Dispose()
@@ -218,7 +222,7 @@ internal sealed partial class FileSourceIndexer
         }
 
         this.unwatchableSources[dataSourceId] = configuration;
-        logger.LogWarning(startFailure, "The folder '{RootPath}' of data source '{DataSourceId}' cannot be watched for changes. They are noticed only by the check at the next start or by a manual refresh.", configuration.RootPath, dataSourceId);
+        logger.LogWarning(startFailure, "The folder '{RootPath}' of data source '{DataSourceId}' cannot be watched for changes. They are noticed only by the check at the next start or by a manual refresh, which also asks the folder again.", configuration.RootPath, dataSourceId);
         return false;
     }
 

@@ -87,6 +87,35 @@ public sealed class FileSourceIndexerWatcherFailureTests
     }
 
     [Test]
+    public void OnlyAFolderWhichRefusedItsFirstWatcherCannotBeWatchedUntilItIsAskedAgain()
+    {
+        var startedWatchers = new List<FileSystemWatcher>();
+        using var indexer = CreateIndexer(watcher =>
+        {
+            startedWatchers.Add(watcher);
+            if (watcher.Path == this.GetFolder("second"))
+                RaiseError(watcher);
+        }, _ => TimeSpan.FromHours(1));
+
+        this.Track(indexer, "first");
+        RaiseError(startedWatchers[0]);
+        Assert.That(indexer.CannotWatch(DATA_SOURCE_ID), Is.False, "A folder which was watched before is only out of reach for now, and its retries go on.");
+
+        this.Track(indexer, "second");
+        Assert.That(indexer.CannotWatch(DATA_SOURCE_ID), Is.True);
+
+        indexer.StopTracking(DATA_SOURCE_ID);
+        Assert.That(indexer.CannotWatch(DATA_SOURCE_ID), Is.False, "A refresh which the user asks for stops the tracking of such a folder.");
+
+        this.Track(indexer, "second");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(startedWatchers.Count(watcher => watcher.Path == this.GetFolder("second")), Is.EqualTo(2), "The refresh asks the folder again, e.g., once the VPN is connected.");
+            Assert.That(indexer.CannotWatch(DATA_SOURCE_ID), Is.True);
+        }
+    }
+
+    [Test]
     public void AWatcherWhichFailsLaterWaitsForItsRetry()
     {
         var startedWatchers = new List<FileSystemWatcher>();
