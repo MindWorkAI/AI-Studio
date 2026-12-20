@@ -1815,6 +1815,40 @@ CONFIG["SETTINGS"] = {}
 -- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
 -- CONFIG["SETTINGS"]["DataCoding.PreselectOptions.AllowUserOverride"] = true
 
+-- Configure defaults for the ERI Server assistant, a preview feature.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the ERI Server assistant? The other settings named Preselect... take
+-- effect only while this is enabled. The assistant saves the inputs of the users only while this
+-- is enabled.
+-- CONFIG["SETTINGS"]["DataERI.PreselectOptions"] = true
+--
+-- Should the ERI Server assistant save the inputs of the users automatically? This sets its switch
+-- for saving; locked, users cannot change the switch.
+-- CONFIG["SETTINGS"]["DataERI.AutoSaveChanges"] = true
+--
+-- Configure the minimum provider confidence required for the ERI Server assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataERI.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the ERI Server assistant. Unless locked, the assistant
+-- replaces it with the provider used last whenever it saves the inputs.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataERI.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the ERI Server assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataERI.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- The ERI servers the users describe in the assistant stay theirs, so no configuration plugin
+-- presets them.
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataERI.PreselectOptions.AllowUserOverride"] = true
+
 -- Configure defaults for the Bias of the Day assistant.
 -- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --

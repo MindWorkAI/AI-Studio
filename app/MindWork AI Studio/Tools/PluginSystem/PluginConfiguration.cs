@@ -772,6 +772,13 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         ManagedConfiguration.TryProcessConfiguration(x => x.Coding, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.Coding, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
 
+        // Config: ERI Server assistant defaults?
+        ManagedConfiguration.TryProcessConfiguration(x => x.ERI, x => x.AutoSaveChanges, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.ERI, x => x.PreselectOptions, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.ERI, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.ERI, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.ERI, x => x.PreselectedProfile, this.Id, settingsTable, dryRun);
+
         // Config: Bias of the Day assistant defaults?
         ManagedConfiguration.TryProcessConfiguration(x => x.BiasOfTheDay, x => x.RestrictOneBiasPerDay, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.BiasOfTheDay, x => x.PreselectOptions, this.Id, settingsTable, dryRun);

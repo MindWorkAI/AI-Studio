@@ -1,6 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Dialogs;
 using AIStudio.Dialogs.Settings;
+using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.AssistantSessions;
 using AIStudio.Tools.Rust;
@@ -178,7 +179,9 @@ public partial class AssistantERI : AssistantBaseCore<SettingsDialogERIServer>
         if(this.selectedERIServer is null)
             return;
 
-        this.SettingsManager.ConfigurationData.ERI.PreselectedProvider = this.ProviderSettings.Id;
+        if (!this.IsProviderLocked)
+            this.SettingsManager.ConfigurationData.ERI.PreselectedProvider = this.ProviderSettings.Id;
+
         this.selectedERIServer.ServerName = this.serverName;
         this.selectedERIServer.ServerDescription = this.serverDescription;
         this.selectedERIServer.ERIVersion = this.selectedERIVersion;
@@ -303,7 +306,7 @@ public partial class AssistantERI : AssistantBaseCore<SettingsDialogERIServer>
         if (!serverStillExists)
             return;
 
-        state.Restore(AUTO_SAVE_STATE_KEY, value => this.autoSave = value);
+        state.Restore(AUTO_SAVE_STATE_KEY, value => this.autoSave = this.IsAutoSaveLocked ? this.SettingsManager.ConfigurationData.ERI.AutoSaveChanges : value);
         state.Restore(SERVER_NAME_STATE_KEY, value => this.serverName = value);
         state.Restore(SERVER_DESCRIPTION_STATE_KEY, value => this.serverDescription = value);
         state.Restore(SELECTED_ERI_VERSION_STATE_KEY, value => this.selectedERIVersion = value);
@@ -334,7 +337,17 @@ public partial class AssistantERI : AssistantBaseCore<SettingsDialogERIServer>
     /// Gets whether ERI server preset controls should be disabled.
     /// </summary>
     private bool AreServerPresetControlsDisabled => this.AreServerPresetsBlocked || this.IsProcessing;
-    
+
+    /// <summary>
+    /// Gets whether a configuration plugin locked the switch for saving the inputs.
+    /// </summary>
+    private bool IsAutoSaveLocked => ManagedConfiguration.TryGet(x => x.ERI, x => x.AutoSaveChanges, out var meta) && meta.IsLocked;
+
+    /// <summary>
+    /// Gets whether a configuration plugin locked the preselected provider, which saving the inputs then keeps.
+    /// </summary>
+    private bool IsProviderLocked => ManagedConfiguration.TryGet(x => x.ERI, x => x.PreselectedProvider, out var meta) && meta.IsLocked;
+
     private void SelectedERIServerChanged(DataERIServer? server)
     {
         if (this.IsProcessing)

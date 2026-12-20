@@ -191,7 +191,7 @@ public sealed class Data
 
     public DataCoding Coding { get; set; } = new(x => x.Coding);
     
-    public DataERI ERI { get; set; } = new();
+    public DataERI ERI { get; set; } = new(x => x.ERI);
     
     public DataDocumentAnalysis DocumentAnalysis { get; set; } = new();
 
