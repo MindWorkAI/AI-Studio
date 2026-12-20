@@ -20035,10 +20035,10 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3013971506"] = "Nicht zum Index h
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T309404893"] = "Fehlerhafte Dateien: {0}"
 
 -- AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309"] = "AI Studio kann den Ordner dieser Datenquelle nicht auf Änderungen überwachen, da dessen Dateisystem diese nicht meldet. Daher sucht AI Studio nur beim Start und immer dann nach Änderungen, wenn Sie diese Datenquelle aktualisieren."
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309"] = "AI Studio kann den Ordner dieser Datenquelle nicht beobachten, weil dessen Dateisystem keine Änderungen meldet. Deshalb sucht AI Studio nur beim Start und immer dann nach Änderungen, wenn Sie diese Datenquelle aktualisieren."
 
 -- AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309::INFORMAL"] = "AI Studio kann den Ordner dieser Datenquelle nicht auf Änderungen überwachen, da dessen Dateisystem diese nicht meldet. Daher sucht AI Studio nur beim Start und immer dann nach Änderungen, wenn du diese Datenquelle aktualisierst."
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309::INFORMAL"] = "AI Studio kann den Ordner dieser Datenquelle nicht beobachten, weil dessen Dateisystem keine Änderungen meldet. Deshalb sucht AI Studio nur beim Start und immer dann nach Änderungen, wenn du diese Datenquelle aktualisierst."
 
 -- Show this file in the file browser of your system
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3273105305"] = "Diese Datei im Dateibrowser Ihres Systems anzeigen"
@@ -25906,10 +25906,10 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T299927
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T2999277901::INFORMAL"] = "Der Ordner „{0}“ scheint derzeit leer zu sein. AI Studio hat den Index dieser Datenquelle beibehalten, da ein Ordner auf einem nicht verbundenen Laufwerk leer erscheinen kann. Verbinde das Laufwerk und aktualisiere diese Datenquelle. Wenn du den Ordner absichtlich geleert hast, entferne diese Datenquelle."
 
 -- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Once the folder is back, refresh this data source.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3020854399"] = "Der Ordner '{0}' konnte nicht geöffnet werden. Möglicherweise liegt er auf einem Netzlaufwerk, das derzeit nicht erreichbar ist. Sobald der Ordner wieder verfügbar ist, aktualisieren Sie diese Datenquelle."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3020854399"] = "Der Ordner „{0}“ konnte nicht geöffnet werden. Möglicherweise liegt er auf einem Netzlaufwerk, das derzeit nicht erreichbar ist. Sobald der Ordner wieder verfügbar ist, aktualisieren Sie diese Datenquelle."
 
 -- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Once the folder is back, refresh this data source.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3020854399::INFORMAL"] = "Der Ordner '{0}' konnte nicht geöffnet werden. Möglicherweise liegt er auf einem Netzlaufwerk, das derzeit nicht erreichbar ist. Sobald der Ordner wieder verfügbar ist, aktualisiere diese Datenquelle."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3020854399::INFORMAL"] = "Der Ordner „{0}“ konnte nicht geöffnet werden. Möglicherweise liegt er auf einem Netzlaufwerk, das derzeit nicht erreichbar ist. Sobald der Ordner wieder verfügbar ist, aktualisiere diese Datenquelle."
 
 -- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3127659975"] = "{0} Dateien dieser Datenquelle sind auf einmal von der Festplatte verschwunden. Deshalb fragt AI Studio Sie, bevor es sie aus dem Index entfernt. Das passiert z. B., wenn Sie in einem Git-Repository einen anderen Branch auschecken oder einen Unterordner an einen anderen Ort verschieben. Bis Sie sich entscheiden, bleibt der Index unverändert. Dateien, die nach dem Entfernen zurückkehren, müssen erneut eingebettet werden. Das kostet Zeit und bei einem Cloud-Anbieter auch Geld."
@@ -25924,10 +25924,10 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T323000
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3230000698::INFORMAL"] = "Der Ordner „{0}“ konnte nicht geöffnet werden. Bitte prüfe, ob du ihn lesen darfst."
 
 -- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Nothing was removed from the index. Once the folder is back, refresh this data source.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3844153530"] = "Der Ordner '{0}' konnte nicht geöffnet werden. Möglicherweise befindet er sich auf einem Netzlaufwerk, das derzeit nicht erreichbar ist. Es wurde nichts aus dem Index entfernt. Sobald der Ordner wieder verfügbar ist, aktualisieren Sie diese Datenquelle."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3844153530"] = "Der Ordner „{0}“ konnte nicht geöffnet werden. Möglicherweise liegt er auf einem Netzlaufwerk, das derzeit nicht erreichbar ist. Aus dem Index wurde nichts entfernt. Sobald der Ordner wieder verfügbar ist, aktualisieren Sie diese Datenquelle."
 
 -- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Nothing was removed from the index. Once the folder is back, refresh this data source.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3844153530::INFORMAL"] = "Der Ordner '{0}' konnte nicht geöffnet werden. Möglicherweise befindet er sich auf einem Netzlaufwerk, das derzeit nicht erreichbar ist. Es wurde nichts aus dem Index entfernt. Sobald der Ordner wieder verfügbar ist, aktualisiere diese Datenquelle."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3844153530::INFORMAL"] = "Der Ordner „{0}“ konnte nicht geöffnet werden. Möglicherweise liegt er auf einem Netzlaufwerk, das derzeit nicht erreichbar ist. Aus dem Index wurde nichts entfernt. Sobald der Ordner wieder verfügbar ist, aktualisiere diese Datenquelle."
 
 -- The file '{0}' could not be read. Please check whether you are allowed to read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3924882233"] = "Die Datei „{0}“ konnte nicht gelesen werden. Bitte prüfen Sie, ob Sie berechtigt sind, sie zu lesen."
