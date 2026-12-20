@@ -206,7 +206,7 @@ public static class DataSourceReindexWarning
         body.AppendLineLF();
         body.AppendLineLF(FormatDataSourceNames(affected));
         body.AppendLineLF();
-        body.AppendLineLF(TA("They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. Should you set them up with another embedding provider later, the documents already prepared stay only when it runs the same model and computes the same vectors. Otherwise, everything is prepared again."));
+        body.AppendLineLF(TA("They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. Should you set them up with another embedding provider later, the documents already prepared stay only when it runs the same model and computes the same digital fingerprints (vectors). Otherwise, everything is prepared again."));
 
         return body.ToString();
     }
@@ -347,7 +347,7 @@ public static class DataSourceReindexWarning
             if (outlook.LostAfterComparison > 0)
             {
                 body.AppendLineLF();
-                body.AppendLineLF(string.Format(TB("For {0} of them, AI Studio compared the embedding provider with what is stored. It computes other vectors, so their prepared documents cannot be kept."), outlook.LostAfterComparison.CompactCount()));
+                body.AppendLineLF(string.Format(TB("For {0} of them, AI Studio compared the embedding provider with what is stored. It computes other digital fingerprints (vectors), so their prepared documents cannot be kept."), outlook.LostAfterComparison.CompactCount()));
             }
         }
 
@@ -360,7 +360,7 @@ public static class DataSourceReindexWarning
             body.AppendLineLF();
             body.AppendLineLF(FormatDataSourceNames(outlook.Uncompared));
             body.AppendLineLF();
-            body.AppendLineLF(TA("AI Studio compares again before it prepares their documents next time. If the embedding provider computes the vectors which are stored, everything prepared for them stays. Otherwise, it is thrown away, and every one of their documents goes to your embedding provider once more. Until the comparison succeeds, these data sources cannot be searched."));
+            body.AppendLineLF(TA("AI Studio compares again before it prepares their documents next time. If the embedding provider computes the same digital fingerprints (vectors) as those stored, everything prepared for them stays. Otherwise, it is thrown away, and every one of their documents goes to your embedding provider once more. Until the comparison succeeds, these data sources cannot be searched."));
         }
 
         if (usesCloudEmbedding)
