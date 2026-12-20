@@ -380,6 +380,15 @@ public sealed class FileSourceIndexerWatcherFailureTests
 
     private static void RaiseOverflow(FileSystemWatcher watcher) => OnError(watcher, new ErrorEventArgs(new InternalBufferOverflowException()));
 
+    /// <summary>
+    /// Raises the error of a watcher the way the file system does, through the protected FileSystemWatcher.OnError.
+    /// </summary>
+    /// <remarks>
+    /// Only the file system makes a watcher raise its error, and no folder on a machine which runs
+    /// these tests refuses to be watched. OnError is documented, protected API of .NET. The accessor is no
+    /// reflection: the runtime binds it to OnError once, like a direct call, without looking members up
+    /// while the test runs. Only the tests use it, never the app.
+    /// </remarks>
     [UnsafeAccessor(UnsafeAccessorKind.Method)]
     private static extern void OnError(FileSystemWatcher watcher, ErrorEventArgs args);
 
