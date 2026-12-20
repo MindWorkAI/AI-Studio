@@ -233,7 +233,9 @@ public sealed class FileSourceIndexerWatcherFailureTests
         var isQueuedMeanwhile = false;
         var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         FileSystemWatcher? firstWatcher = null;
-        FileSourceIndexer? trackedIndexer = null;
+
+        // The retry delay below needs the indexer, which exists only once CreateIndexer returned:
+        var trackedIndexer = new StrongBox<FileSourceIndexer>();
 
         using var indexer = CreateIndexer(watcher =>
         {
@@ -258,13 +260,13 @@ public sealed class FileSourceIndexerWatcherFailureTests
             if (!isQueuedMeanwhile)
             {
                 isQueuedMeanwhile = true;
-                this.Track(trackedIndexer!, "first");
+                this.Track(trackedIndexer.Value!, "first");
             }
 
             return TimeSpan.FromMilliseconds(1);
         });
 
-        trackedIndexer = indexer;
+        trackedIndexer.Value = indexer;
         this.Track(indexer, "first");
         RaiseError(firstWatcher!);
 
