@@ -1,3 +1,6 @@
+// The property ToolApprovalMode shares its name with its type, so its default names the type through this alias:
+using ApprovalMode = AIStudio.Settings.DataModel.ToolApprovalMode;
+
 namespace AIStudio.Settings.DataModel.PreviousModels;
 
 /// <summary>
@@ -36,7 +39,7 @@ public sealed class DataToolsV7
     /// <summary>
     /// Which tool calls the user confirms before they run.
     /// </summary>
-    public ToolApprovalMode ToolApprovalMode { get; set; } = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL;
+    public ToolApprovalMode ToolApprovalMode { get; set; } = ApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL;
 
     /// <summary>
     /// Which tool collections require confirmation, as the organization decided.
