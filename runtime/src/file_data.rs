@@ -209,6 +209,9 @@ pub enum ExtractionErrorCode {
     /// unpacked, see `office_package`.
     PackageTooLarge,
 
+    /// The file is too large for a reader which holds it in memory whole, see `MAX_HTML_FILE_SIZE`.
+    FileTooLarge,
+
     Unsupported,
 
     /// Any failure which does not carry a code of its own yet.
@@ -329,6 +332,13 @@ const IMAGE_SEGMENT_SIZE_IN_CHARS: usize = 8_192; // equivalent to ~ 5500 token
 /// a segment of this many bytes fills `IMAGE_SEGMENT_SIZE_IN_CHARS` exactly and needs no padding.
 const IMAGE_SEGMENT_SIZE_IN_BYTES: usize = IMAGE_SEGMENT_SIZE_IN_CHARS / 4 * 3;
 const MAX_TEXT_SEGMENT_LENGTH_IN_CHARS: usize = 100_000;
+
+/// How large an HTML file may be, in bytes.
+///
+/// Pandoc reads the file whole and builds the tree of the whole document, which takes several times
+/// its size in memory, so it cannot be read piece by piece. The limit is the one the .NET app sets for
+/// formats which it holds in memory whole, `DocumentMemoryBudget.LARGEST_TEXT_SIZE`.
+const MAX_HTML_FILE_SIZE: u64 = 512 * 1024 * 1024;
 
 /// The signature which identifies a PDF file.
 ///
@@ -931,12 +941,13 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str) -> 
     
     // The size is part of the diagnostics: a truncated or not-yet-available file on a network
     // share is what tells a broken extraction apart from a document without text.
-    let file_size = match tokio::fs::metadata(file_path).await {
-        Ok(metadata) => format!("{} bytes", metadata.len()),
+    let file_size = tokio::fs::metadata(file_path).await.map(|metadata| metadata.len());
+    let file_size_text = match &file_size {
+        Ok(size) => format!("{size} bytes"),
         Err(error) => format!("unknown size ({error})"),
     };
 
-    debug!("Extracting data from file: '{file_path}', {file_size}, format: '{fmt:?}', extension: '{ext}'");
+    debug!("Extracting data from file: '{file_path}', {file_size_text}, format: '{fmt:?}', extension: '{ext}'");
 
     let RouteChoice { route, extension_is_wrong } = choose_route(ext.as_str(), fmt);
     debug!("Reading '{file_path}' via {route:?} (extension: '{ext}', content: '{name}', extension is wrong: {extension_is_wrong}).", name = fmt.name());
@@ -961,6 +972,14 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str) -> 
 
         ExtractionRoute::Image if !extract_images => {
             return Err(ExtractionError::new(ExtractionErrorCode::Unsupported, "Image extraction is disabled.").into());
+        },
+
+        ExtractionRoute::PandocHtml if file_size.as_ref().is_ok_and(|size| *size > MAX_HTML_FILE_SIZE) => {
+            warn!("Refused to read '{file_path}' ({file_size_text}): Pandoc would hold more than {MAX_HTML_FILE_SIZE} bytes of HTML in memory.");
+            return Err(ExtractionError::new(
+                ExtractionErrorCode::FileTooLarge,
+                format!("The HTML file takes {file_size_text}, more than the {MAX_HTML_FILE_SIZE} bytes Pandoc may read at once."),
+            ).into());
         },
 
         _ => {},
@@ -2825,6 +2844,26 @@ mod tests {
     #[tokio::test]
     async fn a_program_with_the_extension_of_a_document_is_refused() {
         assert_eq!(error_codes_of("guideline.docx", &ms_dos_program()).await, vec!["EXECUTABLE_REJECTED"]);
+    }
+
+    /// Pandoc would hold an HTML file this large in memory whole, and its tree on top, so the file is
+    /// refused before Pandoc starts. A Pandoc which started would fail differently, or not at all.
+    #[tokio::test]
+    async fn an_html_file_too_large_for_pandoc_is_refused() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("archive.html");
+        std::fs::write(&path, "<!DOCTYPE html><html><body><p>Hello</p></body></html>").expect("the file must be writable");
+
+        // The file grows without taking space on most disks, since nothing is written:
+        let file = std::fs::OpenOptions::new().write(true).open(&path).expect("the file must be writable");
+        file.set_len(MAX_HTML_FILE_SIZE + 1).expect("the file must be able to grow");
+        drop(file);
+
+        let codes: Vec<String> = extracted_events(&path, false).await.iter()
+            .filter_map(|event| event["metadata"].get("Error").map(|error| error["code"].as_str().expect("an error must carry its code").to_string()))
+            .collect();
+
+        assert_eq!(codes, vec!["FILE_TOO_LARGE"]);
     }
 
     /// Dumps the text pdfium extracts from a PDF, so the prompt-injection throughput test can

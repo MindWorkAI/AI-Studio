@@ -65,6 +65,11 @@ public enum FileExtractionErrorCode
     /// unpacked.
     /// </summary>
     PACKAGE_TOO_LARGE,
+
+    /// <summary>
+    /// The file is too large for a reader which holds it in memory whole, such as Pandoc for an HTML file.
+    /// </summary>
+    FILE_TOO_LARGE,
     UNSUPPORTED,
     INTERNAL,
 

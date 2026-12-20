@@ -32,6 +32,7 @@ public sealed class WebDocumentReaderTests
     [TestCase(FileExtractionErrorCode.UNSUPPORTED, true)]
     [TestCase(FileExtractionErrorCode.EXECUTABLE_REJECTED, true)]
     [TestCase(FileExtractionErrorCode.PACKAGE_TOO_LARGE, true)]
+    [TestCase(FileExtractionErrorCode.FILE_TOO_LARGE, true)]
     [TestCase(FileExtractionErrorCode.PDF_ENCRYPTED, true)]
     [TestCase(FileExtractionErrorCode.NO_TEXT_EXTRACTED, true)]
     [TestCase(FileExtractionErrorCode.NOT_A_VALID_PDF, true)]
@@ -55,6 +56,20 @@ public sealed class WebDocumentReaderTests
             Assert.That(code, Is.EqualTo(FileExtractionErrorCode.PACKAGE_TOO_LARGE));
             Assert.That(code.IsPermanentIndexingFailure, Is.True, "The same file fails the same way on every run.");
             Assert.That(WebDocumentReader.DescribeFailure(FileExtractionResult.Failed(code, null)), Does.Contain("memory"), "Without its own text, the model only learns that the document could not be read.");
+        }
+    }
+
+    [Test]
+    public void AFileTooLargeToReadAtOnceIsNamedAsSuch()
+    {
+        // The code as the runtime sends it for an HTML file larger than Pandoc may read:
+        var code = new ContentStreamErrorDetails { Code = "FILE_TOO_LARGE" }.ParsedCode;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(code, Is.EqualTo(FileExtractionErrorCode.FILE_TOO_LARGE));
+            Assert.That(code.IsPermanentIndexingFailure, Is.True, "The same file fails the same way on every run.");
+            Assert.That(WebDocumentReader.DescribeFailure(FileExtractionResult.Failed(code, null)), Does.Contain("too large"), "Without its own text, the model only learns that the document could not be read.");
         }
     }
 }
