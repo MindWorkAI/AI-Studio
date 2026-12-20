@@ -158,11 +158,13 @@ public partial class SettingsPanelTools : SettingsPanelBase
     }
 
     //
-    // Where each source sets its own level, the first entry of the menu restores that, and a level at or
-    // below the default of the tool would change nothing but the label, so only stricter ones are offered:
+    // Every provider has at least UNTRUSTED, so that minimum would keep out no provider, just as no minimum,
+    // while it reads as if it kept out the untrusted ones. Where each source sets its own level, the first
+    // entry of the menu restores that, and a level at or below the default of the tool would change nothing
+    // but the label, so only stricter ones are offered:
     //
     private static IEnumerable<ConfidenceLevel> GetSelectableConfidenceLevels(ToolCatalogItem item) =>
-        Enum.GetValues<ConfidenceLevel>().OrderBy(x => x).Where(x => x is not ConfidenceLevel.UNKNOWN && (item.PerSourceConfidence is null || x > item.DefaultMinimumProviderConfidence));
+        Enum.GetValues<ConfidenceLevel>().OrderBy(x => x).Where(x => x is not (ConfidenceLevel.UNKNOWN or ConfidenceLevel.UNTRUSTED) && (item.PerSourceConfidence is null || x > item.DefaultMinimumProviderConfidence));
 
     private string GetCurrentConfidenceLevelName(ToolCatalogItem item) => item is { IsConfidenceSetPerSource: true, PerSourceConfidence: { } perSourceConfidence }
         ? perSourceConfidence.Name

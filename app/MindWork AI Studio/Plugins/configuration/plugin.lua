@@ -1345,7 +1345,7 @@ CONFIG["SETTINGS"] = {}
 -- collections.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search, find_files
 -- Collection IDs include: mailboxes, mathematics
--- Allowed values are: NONE, UNTRUSTED, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
 -- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE, find_files = MEDIUM
 -- find_files shows the model the names of the user's files, which can tell a lot, e.g., about
