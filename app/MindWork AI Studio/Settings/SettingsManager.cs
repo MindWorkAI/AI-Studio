@@ -20,7 +20,7 @@ public sealed class SettingsManager
     public readonly record struct ToolMinimumProviderConfidenceResolution(ConfidenceLevel ConfidenceLevel, string Source);
 
     private const string SETTINGS_FILENAME = "settings.json";
-    private const Version CURRENT_SETTINGS_VERSION = Version.V7;
+    private const Version CURRENT_SETTINGS_VERSION = Version.V8;
     
     private readonly record struct SettingsVersionReadResult(Version Version, SettingsWriteBlockReason FailureReason);
     

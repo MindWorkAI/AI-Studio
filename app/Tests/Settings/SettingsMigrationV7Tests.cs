@@ -94,7 +94,7 @@ public sealed class SettingsMigrationV7Tests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(settings.Version, Is.EqualTo(Version.V7));
+            Assert.That(settings.Version, Is.EqualTo(Version.V8));
 
             Assert.That(settings.TextContentCleaner.PreselectOptions, Is.True);
             Assert.That(settings.TextContentCleaner.PreselectedProvider, Is.EqualTo("cleaner"));
@@ -155,7 +155,7 @@ public sealed class SettingsMigrationV7Tests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(settings.Version, Is.EqualTo(Version.V7));
+            Assert.That(settings.Version, Is.EqualTo(Version.V8));
             Assert.That(settings.Translation.PreselectContentCleaner, Is.True);
             Assert.That(settings.TextContentCleaner.PreselectOptions, Is.True);
             Assert.That(settings.TextContentCleaner.PreselectedProvider, Is.EqualTo("cleaner"));
@@ -220,7 +220,7 @@ public sealed class SettingsMigrationV7Tests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(settingsManager.ConfigurationData.AssistantPluginAudit.PreselectedProvider, Is.EqualTo("audit"));
-            Assert.That(stored["Version"]!.GetValue<string>(), Is.EqualTo(nameof(Version.V7)));
+            Assert.That(stored["Version"]!.GetValue<string>(), Is.EqualTo(nameof(Version.V8)));
             Assert.That(stored.ContainsKey("DataSourceSelection"), Is.True);
             Assert.That(stored.ContainsKey("AgentDataSourceSelection"), Is.False);
             Assert.That(stored["ManagedLockedConfigurations"]!.AsObject().ContainsKey("DataAssistantPluginAudit.PreselectedProvider"), Is.True);

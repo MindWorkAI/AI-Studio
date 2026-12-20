@@ -200,5 +200,5 @@ public sealed class DataV6
 
     public DataI18N I18N { get; set; } = new();
 
-    public DataTools Tools { get; set; } = new();
+    public DataToolsV7 Tools { get; set; } = new();
 }

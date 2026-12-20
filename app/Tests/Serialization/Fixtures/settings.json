@@ -1,5 +1,5 @@
 {
-  "Version": "V7",
+  "Version": "V8",
   "Providers": [
     {
       "Num": 7,
@@ -1730,20 +1730,6 @@
         "SettingsKey sample 731": "Settings sample 732"
       }
     },
-    "DefaultToolIdsByComponent": {
-      "DefaultToolIdsByComponentKey sample 733": [
-        "DefaultToolIdsByComponent sample 734",
-        "DefaultToolIdsByComponent sample 735"
-      ],
-      "DefaultToolIdsByComponentKey sample 736": [
-        "DefaultToolIdsByComponent sample 737",
-        "DefaultToolIdsByComponent sample 738"
-      ]
-    },
-    "VisibleToolSelectionComponents": [
-      "VisibleToolSelectionComponents sample 739",
-      "VisibleToolSelectionComponents sample 740"
-    ],
     "EnableTools": true,
     "DisabledToolIds": [
       "DisabledToolIds sample 741",
