@@ -285,6 +285,12 @@ public partial class Embeddings : MSGComponentBase
         ? T("Updates paused while Git is at work in the repository of this data source, e.g., to check out another branch. AI Studio looks at the repository again once Git is done.")
         : T("Updates paused while another branch is checked out in the Git repository of this data source than the index holds. The data source stays searchable with the files of the indexed branch, and its updates go on once that branch is back.");
 
+    /// <remarks>
+    /// E.g., a SharePoint site opened in Windows Explorer, whose file system reports no changes. No
+    /// setting of AI Studio can change that, so the note names the reason and what still works.
+    /// </remarks>
+    private bool CannotWatch(DataSourceEmbeddingStatus status) => this.DataSourceEmbeddingService.CannotWatch(status.DataSourceId);
+
     private string FormatNumber(int value) => value.ToString("N0", this.currentCulture);
 
     /// <remarks>

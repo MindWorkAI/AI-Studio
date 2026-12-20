@@ -10,6 +10,18 @@ namespace AIStudio.Tools.Services;
 public sealed partial class DataSourceEmbeddingService
 {
     /// <summary>
+    /// The data sources which refused to be tracked, as the user interface heard of them last.
+    /// </summary>
+    private HashSet<string> refusedWatchers = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether a data source refused to be tracked, so that only the check at the next start and a refresh by the user notice its changes.
+    /// </summary>
+    /// <param name="dataSourceId">The id of the data source.</param>
+    /// <returns>True when its indexer gave up tracking it, e.g., for a folder whose file system reports no changes.</returns>
+    public bool CannotWatch(string dataSourceId) => this.indexers.Any(indexer => indexer.CannotWatch(dataSourceId));
+
+    /// <summary>
     /// Lets every indexer track changes to its data sources, or stops all tracking.
     /// </summary>
     /// <remarks>
@@ -36,6 +48,27 @@ public sealed partial class DataSourceEmbeddingService
         var trackedSources = this.GetConfiguredIndexedSources().Where(dataSource => !dataSource.AreUpdatesPaused).ToList();
         foreach (var indexer in this.indexers)
             indexer.TrackChanges(trackedSources.Where(indexer.Supports).ToList(), this.RequestRunAsync);
+
+        this.PublishWhenRefusedWatchersChanged();
+    }
+
+    /// <summary>
+    /// Tells the user interface once the data sources which refused to be tracked changed, cf. CannotWatch.
+    /// </summary>
+    /// <remarks>
+    /// An indexer decides about a refusal only within TrackChanges and StopTracking, so every method
+    /// here which calls one of them for good calls this afterward. RetryRefusedWatcher does not: the
+    /// RefreshWatchers after it asks anew, and the note on the page would only flicker meanwhile.
+    /// </remarks>
+    private void PublishWhenRefusedWatchersChanged()
+    {
+        var refused = this.GetConfiguredIndexedSources()
+            .Select(dataSource => dataSource.Id)
+            .Where(this.CannotWatch)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (!Interlocked.Exchange(ref this.refusedWatchers, refused).SetEquals(refused))
+            PublishStatusChanged();
     }
 
     /// <summary>
@@ -58,12 +91,16 @@ public sealed partial class DataSourceEmbeddingService
     {
         foreach (var indexer in this.indexers)
             indexer.StopTracking(dataSourceId);
+
+        this.PublishWhenRefusedWatchersChanged();
     }
 
     private void RemoveAllWatchers()
     {
         foreach (var indexer in this.indexers)
             indexer.StopTrackingAll();
+
+        this.PublishWhenRefusedWatchersChanged();
     }
 
     private void DisposeWatchers()
