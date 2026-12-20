@@ -2,7 +2,7 @@ using System.Linq.Expressions;
 
 namespace AIStudio.Settings.DataModel;
 
-public sealed class DataChat(Expression<Func<Data, DataChat>>? configSelection = null)
+public sealed class DataChat(Expression<Func<Data, DataChat>>? configSelection = null) : IToolPreselection
 {
     /// <summary>
     /// The default constructor for the JSON deserializer.
@@ -133,13 +133,6 @@ public sealed class DataChat(Expression<Func<Data, DataChat>>? configSelection =
     /// </remarks>
     public bool ReadChangedAttachmentsAgain { get; set; } = ManagedConfiguration.Register(configSelection, n => n.ReadChangedAttachmentsAgain, false);
 
-    /// <summary>
-    /// The tools or tool collections to preselect in this assistant, as a configuration plugin presets them.
-    /// </summary>
-    /// <remarks>
-    /// Only a configuration plugin sets this, locked or as an editable default. The user's own
-    /// choice lives in DataTools.DefaultToolIdsByComponent, and AI Studio's own default in
-    /// ToolSelectionFactoryDefaults; ToolRegistry.GetDefaultToolIds weighs all of them.
-    /// </remarks>
+    /// <inheritdoc/>
     public HashSet<string> PreselectedToolIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedToolIds, []);
 }

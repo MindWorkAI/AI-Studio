@@ -19,7 +19,7 @@
             <ConfigurationMinConfidenceSelection Disabled="@(() => !this.SettingsManager.ConfigurationData.Synonyms.PreselectOptions)" RestrictToGlobalMinimumConfidence="@true" SelectedValue="@(() => this.SettingsManager.ConfigurationData.Synonyms.MinimumProviderConfidence)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.Synonyms.MinimumProviderConfidence = selectedValue)" IsLocked="() => ManagedConfiguration.TryGet(x => x.Synonyms, x => x.MinimumProviderConfidence, out var meta) && meta.IsLocked"/>
             <ConfigurationProviderSelection Component="Components.SYNONYMS_ASSISTANT" Data="@this.AvailableLLMProviders" Disabled="@(() => !this.SettingsManager.ConfigurationData.Synonyms.PreselectOptions)" SelectedValue="@(() => this.SettingsManager.ConfigurationData.Synonyms.PreselectedProvider)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.Synonyms.PreselectedProvider = selectedValue)" IsLocked="() => ManagedConfiguration.TryGet(x => x.Synonyms, x => x.PreselectedProvider, out var meta) && meta.IsLocked"/>
         </MudPaper>
-        <ToolDefaultsConfiguration Component="Components.SYNONYMS_ASSISTANT" />
+        <ToolDefaultsConfiguration Component="Components.SYNONYMS_ASSISTANT" IsVisibilityLocked="() => ManagedConfiguration.TryGet(x => x.Synonyms, x => x.ShowToolSelection, out var meta) && meta.IsLocked" AreToolsLocked="() => ManagedConfiguration.TryGet(x => x.Synonyms, x => x.PreselectedToolIds, out var meta) && meta.IsLocked" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@this.Close" Variant="Variant.Filled">

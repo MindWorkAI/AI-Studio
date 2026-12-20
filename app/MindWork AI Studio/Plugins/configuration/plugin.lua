@@ -2322,11 +2322,11 @@ CONFIG["SETTINGS"] = {}
 -- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
 --
 -- ShowToolSelection decides whether an assistant shows its tool selection. Where it is hidden,
--- the assistant uses no tools at all, not even preselected ones. Without this setting, the user
--- decides, and until they do, AI Studio's own default applies: the selection is visible in the
--- Assistant Builder, Synonyms, E-Mail, SWOT Analysis, My Tasks, Agenda, Job Posting, Legal Check,
--- and Icon Finder assistants, and hidden in the others. The chat and the Coding, Slide, and Batch
--- Processing assistants always show their tools, so they have no such setting.
+-- the assistant uses no tools at all, not even preselected ones. By default, the selection is
+-- visible in the Assistant Builder, Synonyms, E-Mail, SWOT Analysis, My Tasks, Agenda, Job
+-- Posting, Legal Check, and Icon Finder assistants, and hidden in the others. The chat, the
+-- Coding assistant, and the Slide Assistant always show their tools, and the Batch Processing
+-- assistant chooses them in a field of its own, so they have no such setting.
 --
 -- PreselectedToolIds names the tools or tool collections which are switched on when the
 -- assistant starts. Use the IDs listed above for DataTools.MinimumProviderConfidenceByToolId.
@@ -2335,13 +2335,14 @@ CONFIG["SETTINGS"] = {}
 -- so does one the provider is not trusted enough for.
 --
 -- Without AllowUserOverride, users cannot change the setting. With AllowUserOverride = true, your
--- value applies until a user makes a choice of their own in the settings of the assistant.
+-- value becomes the organization default, but users can still change it in the settings of the
+-- assistant.
 --
 -- The keys are named after the settings of each assistant:
 --   DataAssistantBuilder, DataAgenda, DataBiasOfTheDay, DataEMail, DataGrammarSpelling, DataI18N,
 --   DataIconFinder, DataJobPostings, DataLegalCheck, DataMyTasks, DataRewriteImprove,
 --   DataSWOTAnalysis, DataSynonyms, DataTextSummarizer, DataTranslation
--- PreselectedToolIds only, for the chat and the assistants which always show their tools:
+-- PreselectedToolIds only, for the chat and the assistants without such a setting:
 --   DataChat, DataCoding, DataSlideBuilder, DataBatchProcessing
 --
 -- CONFIG["SETTINGS"]["DataLegalCheck.ShowToolSelection"] = true

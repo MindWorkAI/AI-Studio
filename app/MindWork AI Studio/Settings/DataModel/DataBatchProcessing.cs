@@ -10,7 +10,7 @@ namespace AIStudio.Settings.DataModel;
 /// Stores managed defaults for the Batch Processing Assistant.
 /// </summary>
 /// <param name="configSelection">The managed-configuration selector.</param>
-public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessing>>? configSelection = null)
+public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessing>>? configSelection = null) : IToolPreselection
 {
     public const string DEFAULT_FILE_PATTERNS = "*.pdf;*.docx;*.pptx;*.xlsx;*.md;*.txt;*.jpg;*.jpeg;*.png;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.mp3;*.wav;*.wave;*.aac;*.flac;*.ogg;*.opus;*.m4a;*.m4b;*.wma;*.alac;*.aif;*.aiff;*.caf;*.mp4;*.m4v;*.avi;*.mkv;*.mov;*.wmv;*.flv;*.webm";
 
@@ -105,13 +105,6 @@ public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessin
 
     public string PreselectedProvider { get; set; } = ManagedConfiguration.Register(configSelection, value => value.PreselectedProvider, string.Empty);
 
-    /// <summary>
-    /// The tools or tool collections to preselect in this assistant, as a configuration plugin presets them.
-    /// </summary>
-    /// <remarks>
-    /// Only a configuration plugin sets this, locked or as an editable default. The user's own
-    /// choice lives in DataTools.DefaultToolIdsByComponent, and AI Studio's own default in
-    /// ToolSelectionFactoryDefaults; ToolRegistry.GetDefaultToolIds weighs all of them.
-    /// </remarks>
+    /// <inheritdoc/>
     public HashSet<string> PreselectedToolIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedToolIds, []);
 }

@@ -258,8 +258,10 @@ for their users, so a new assistant, and every new setting of an existing one, r
 (`IsLocked`), and documents it in `Plugins/configuration/plugin.lua`. Its data class takes the
 managed-configuration selector, as `DataTranslation` does. A value which records what happened rather than
 preselecting anything, such as the bias history, stays unmanaged; say why in its remarks. An assistant with
-a tool selection gets an entry in `ToolSelectionFactoryDefaults`, and its data class the managed slots
-`ShowToolSelection` and `PreselectedToolIds`, mapped in `ToolSelectionPresets`.
+a tool selection keeps it in its own settings: its data class implements `IToolPreselection`, or
+`IOptionalToolSelection` when users may hide the selection, with the default of `ShowToolSelection` deciding
+whether it shows out of the box, and `ComponentsExtensions.GetToolSelection` maps the assistant to them. Its
+settings dialog places `ToolDefaultsConfiguration` and passes it the locks of both settings.
 
 ## Provider Confidence System
 

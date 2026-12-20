@@ -7,7 +7,6 @@ using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
-using AIStudio.Tools.ToolCallingSystem;
 
 // ReSharper disable NotAccessedPositionalProperty.Local
 
@@ -1090,58 +1089,9 @@ public sealed class SettingsManager
     /// Whether a component shows its tool selection.
     /// </summary>
     /// <remarks>
-    /// The sources count in this order: a locked preset of the organization, the user's own
-    /// choice, an editable preset of the organization, and the factory default, see
-    /// ToolSelectionPresets and ToolSelectionFactoryDefaults. The document analysis is deliberately
-    /// hidden: there its policy names the tools, so the user has nothing to select.
+    /// See ComponentsExtensions.GetToolSelection.
     /// </remarks>
-    public bool IsToolSelectionVisible(AIStudio.Tools.Components component)
-    {
-        var factoryDefault = ToolSelectionFactoryDefaults.Get(component);
-        if (factoryDefault.IsAlwaysVisible)
-            return true;
-
-        var preset = ToolSelectionPresets.GetVisibility(component);
-        if (preset.IsLocked)
-            return preset.Value;
-
-        var key = component.ToString();
-        if (this.ConfigurationData.Tools.VisibleToolSelectionComponents.Contains(key))
-            return true;
-
-        if (this.ConfigurationData.Tools.HiddenToolSelectionComponents.Contains(key))
-            return false;
-
-        if (preset.IsEditableDefault)
-            return preset.Value;
-
-        return factoryDefault.IsVisible;
-    }
-
-    /// <summary>
-    /// Stores the user's own choice whether a component shows its tool selection.
-    /// </summary>
-    /// <remarks>
-    /// A component whose selection is always visible has no such choice, and neither has one whose
-    /// visibility the organization locked, so nothing is stored.
-    /// </remarks>
-    public void SetToolSelectionVisibility(AIStudio.Tools.Components component, bool isVisible)
-    {
-        if (ToolSelectionFactoryDefaults.Get(component).IsAlwaysVisible || ToolSelectionPresets.GetVisibility(component).IsLocked)
-            return;
-
-        var key = component.ToString();
-        if (isVisible)
-        {
-            this.ConfigurationData.Tools.VisibleToolSelectionComponents.Add(key);
-            this.ConfigurationData.Tools.HiddenToolSelectionComponents.Remove(key);
-        }
-        else
-        {
-            this.ConfigurationData.Tools.HiddenToolSelectionComponents.Add(key);
-            this.ConfigurationData.Tools.VisibleToolSelectionComponents.Remove(key);
-        }
-    }
+    public bool IsToolSelectionVisible(AIStudio.Tools.Components component) => component.GetToolSelection(this.ConfigurationData).IsVisible;
 
     /// <summary>
     /// Resolves which provider confidence a tool collection needs, and where that value came from.

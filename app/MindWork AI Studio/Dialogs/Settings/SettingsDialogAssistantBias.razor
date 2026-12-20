@@ -32,7 +32,7 @@
                 <ConfigurationProviderSelection Component="Components.BIAS_DAY_ASSISTANT" Data="@this.AvailableLLMProviders" Disabled="@(() => !this.SettingsManager.ConfigurationData.BiasOfTheDay.PreselectOptions)" SelectedValue="@(() => this.SettingsManager.ConfigurationData.BiasOfTheDay.PreselectedProvider)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.BiasOfTheDay.PreselectedProvider = selectedValue)" IsLocked="() => ManagedConfiguration.TryGet(x => x.BiasOfTheDay, x => x.PreselectedProvider, out var meta) && meta.IsLocked"/>
             </MudPaper>
         </MudField>
-        <ToolDefaultsConfiguration Component="Components.BIAS_DAY_ASSISTANT" />
+        <ToolDefaultsConfiguration Component="Components.BIAS_DAY_ASSISTANT" IsVisibilityLocked="() => ManagedConfiguration.TryGet(x => x.BiasOfTheDay, x => x.ShowToolSelection, out var meta) && meta.IsLocked" AreToolsLocked="() => ManagedConfiguration.TryGet(x => x.BiasOfTheDay, x => x.PreselectedToolIds, out var meta) && meta.IsLocked" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@this.Close" Variant="Variant.Filled">

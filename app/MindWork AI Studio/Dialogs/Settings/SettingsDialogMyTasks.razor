@@ -20,7 +20,7 @@
             <ConfigurationMinConfidenceSelection Disabled="@(() => !this.SettingsManager.ConfigurationData.MyTasks.PreselectOptions)" RestrictToGlobalMinimumConfidence="@true" SelectedValue="@(() => this.SettingsManager.ConfigurationData.MyTasks.MinimumProviderConfidence)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.MyTasks.MinimumProviderConfidence = selectedValue)" IsLocked="() => ManagedConfiguration.TryGet(x => x.MyTasks, x => x.MinimumProviderConfidence, out var meta) && meta.IsLocked"/>
             <ConfigurationProviderSelection Component="Components.MY_TASKS_ASSISTANT" Data="@this.AvailableLLMProviders" Disabled="@(() => !this.SettingsManager.ConfigurationData.MyTasks.PreselectOptions)" SelectedValue="@(() => this.SettingsManager.ConfigurationData.MyTasks.PreselectedProvider)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.MyTasks.PreselectedProvider = selectedValue)" IsLocked="() => ManagedConfiguration.TryGet(x => x.MyTasks, x => x.PreselectedProvider, out var meta) && meta.IsLocked"/>
         </MudPaper>
-        <ToolDefaultsConfiguration Component="Components.MY_TASKS_ASSISTANT" />
+        <ToolDefaultsConfiguration Component="Components.MY_TASKS_ASSISTANT" IsVisibilityLocked="() => ManagedConfiguration.TryGet(x => x.MyTasks, x => x.ShowToolSelection, out var meta) && meta.IsLocked" AreToolsLocked="() => ManagedConfiguration.TryGet(x => x.MyTasks, x => x.PreselectedToolIds, out var meta) && meta.IsLocked" />
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@this.Close" Variant="Variant.Filled">

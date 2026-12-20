@@ -8,7 +8,7 @@ namespace AIStudio.Settings.DataModel;
 /// Stores the settings of the Legal Check assistant.
 /// </summary>
 /// <param name="configSelection">The managed-configuration selector.</param>
-public class DataLegalCheck(Expression<Func<Data, DataLegalCheck>>? configSelection = null)
+public class DataLegalCheck(Expression<Func<Data, DataLegalCheck>>? configSelection = null) : IOptionalToolSelection
 {
     /// <summary>
     /// Initializes an unmanaged settings instance of the Legal Check assistant.
@@ -52,23 +52,9 @@ public class DataLegalCheck(Expression<Func<Data, DataLegalCheck>>? configSelect
     /// </summary>
     public string PreselectedProfile { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedProfile, string.Empty);
 
-    /// <summary>
-    /// Show the tool selection in this assistant, as a configuration plugin presets it?
-    /// </summary>
-    /// <remarks>
-    /// Only a configuration plugin sets this, locked or as an editable default. The user's own
-    /// choice lives in DataTools, and AI Studio's own default in ToolSelectionFactoryDefaults;
-    /// SettingsManager.IsToolSelectionVisible weighs all of them.
-    /// </remarks>
-    public bool ShowToolSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.ShowToolSelection, false);
+    /// <inheritdoc/>
+    public bool ShowToolSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.ShowToolSelection, true);
 
-    /// <summary>
-    /// The tools or tool collections to preselect in this assistant, as a configuration plugin presets them.
-    /// </summary>
-    /// <remarks>
-    /// Only a configuration plugin sets this, locked or as an editable default. The user's own
-    /// choice lives in DataTools.DefaultToolIdsByComponent, and AI Studio's own default in
-    /// ToolSelectionFactoryDefaults; ToolRegistry.GetDefaultToolIds weighs all of them.
-    /// </remarks>
+    /// <inheritdoc/>
     public HashSet<string> PreselectedToolIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedToolIds, []);
 }

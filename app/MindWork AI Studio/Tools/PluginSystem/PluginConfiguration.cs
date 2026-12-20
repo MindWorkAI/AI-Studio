@@ -803,7 +803,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
 
         // Config: the tool selection of each assistant, and its preselected tools?
-        // Chat, Coding, Slide Builder, and Batch Processing always show their tools, so they have no visibility:
+        // Chat, Coding, and Slide Builder always show their tools, and Batch Processing chooses them in a field of its own, so they have no visibility:
         ManagedConfiguration.TryProcessConfiguration(x => x.Chat, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
         ManagedConfiguration.TryProcessConfiguration(x => x.Coding, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
         ManagedConfiguration.TryProcessConfiguration(x => x.SlideBuilder, x => x.PreselectedToolIds, this.Id, settingsTable, dryRun, allowEditableDefault: true);
