@@ -12,4 +12,5 @@ public enum PromptInjectionSourceKind
     MODEL_ANSWER,
     TOOL_RESULT,
     TOOL_DEFINITION,
+    FILE_NAMES,
 }

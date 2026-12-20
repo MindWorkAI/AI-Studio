@@ -33,6 +33,11 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     [Inject]
     private ToolSettingsService ToolSettingsService { get; init; } = null!;
 
+    /// <summary>
+    /// The exclusion editors rendered right now, by their field, to tell whether one holds a draft it cannot pass on.
+    /// </summary>
+    private readonly Dictionary<SectionField, FileExclusionEditor> exclusionEditors = [];
+
     private ToolCatalogItem? item;
     private IReadOnlyList<OwnerSection> sections = [];
     private string validationMessage = string.Empty;
@@ -54,6 +59,7 @@ public partial class ToolSettingsDialog : SettingsDialogBase
 
             // Once for all tools of the owner, so a password manager asks once for a secret they share:
             var values = await this.ToolSettingsService.GetSettingsAsync(tools.Select(tool => tool.Definition).ToList());
+            ToolSettingsService.AddDefaultLists(toolsOfOwner, values);
             loadedSections.Add(new(tools, values, new Dictionary<string, string>(values, StringComparer.Ordinal), BuildFieldGroups(tools)));
         }
 
@@ -262,7 +268,49 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         return string.Format(T("{0} Default: {1}"), description, defaultValue);
     }
 
+    /// <summary>
+    /// The description of a field whose editor shows its default itself, without the default.
+    /// </summary>
+    /// <remarks>
+    /// The default of a list may span many entries, and the editor restores it with a button of its own. A choice
+    /// names its default in its empty entry, by the label of the option rather than by the stored value, see
+    /// GetEmptyChoiceLabel.
+    /// </remarks>
+    private static string GetFieldDescriptionWithoutDefault(SectionField field) => field.Tool.Implementation.GetSettingsFieldDescription(field.Name, field.Definition);
+
+    /// <summary>
+    /// The text of the empty entry of a choice: the option which applies then, or that nothing is set.
+    /// </summary>
+    /// <remarks>
+    /// Whoever leaves a choice empty follows its default, so a stricter default of a later version reaches them as
+    /// well. The entry says which option that is, since "Not set" reads as if nothing applied at all. A choice whose
+    /// empty value means something of its own names no default; its description explains it.
+    /// </remarks>
+    private string GetEmptyChoiceLabel(SectionField field, IReadOnlyList<ToolSettingsOption> options) =>
+        FindDefaultOption(field, options) is { } defaultOption ? string.Format(T("Default ({0})"), defaultOption.Label) : T("Not set");
+
+    /// <summary>
+    /// The placeholder of a choice: the text of its empty entry while nothing is chosen and a default applies.
+    /// </summary>
+    private string GetChoicePlaceholder(OwnerSection section, SectionField field, IReadOnlyList<ToolSettingsOption> options) =>
+        string.IsNullOrWhiteSpace(GetValue(section, field.Name)) && FindDefaultOption(field, options) is not null ? this.GetEmptyChoiceLabel(field, options) : string.Empty;
+
+    private static ToolSettingsOption? FindDefaultOption(SectionField field, IReadOnlyList<ToolSettingsOption> options) =>
+        GetFieldDefaultValue(field) is { Length: > 0 } defaultValue ? options.FirstOrDefault(option => string.Equals(option.Value, defaultValue, StringComparison.Ordinal)) : null;
+
     private bool IsFieldDisabled(SectionField field) => this.ToolSettingsService.IsFieldLocked(field.Tool.Definition, field.Name);
+
+    /// <summary>
+    /// Whether an exclusion editor which the user sees holds a draft it cannot pass on.
+    /// </summary>
+    /// <remarks>
+    /// The editor keeps an invalid draft to itself, so the values still hold the last valid list.
+    /// Saving them would drop what the user typed without a word. A field which the tool hides or
+    /// the organization locked holds no draft of the user.
+    /// </remarks>
+    private bool HasInvalidExclusionDraft() => this.sections
+        .SelectMany(section => BuildVisibleFieldGroups(section).SelectMany(group => group.Fields))
+        .Any(field => !this.IsFieldDisabled(field) && this.exclusionEditors.TryGetValue(field, out var editor) && !editor.IsValid);
 
     /// <summary>
     /// Whether a field must be filled in: when any tool of the section requires it.
@@ -342,6 +390,12 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         if (this.TryFindAPIKeyIssue(out var apiKeyIssue))
         {
             this.validationMessage = apiKeyIssue;
+            return;
+        }
+
+        if (this.HasInvalidExclusionDraft())
+        {
+            this.validationMessage = TA("Please correct the excluded files and folders before saving.");
             return;
         }
 

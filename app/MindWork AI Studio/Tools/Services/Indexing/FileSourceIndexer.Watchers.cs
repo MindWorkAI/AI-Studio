@@ -102,6 +102,8 @@ internal sealed partial class FileSourceIndexer
 
         if (this.watchers.TryRemove(dataSourceId, out var registration))
             registration.Watcher.Dispose();
+
+        this.ForgetGitBranchWatch(dataSourceId);
     }
 
     /// <inheritdoc />
@@ -123,6 +125,7 @@ internal sealed partial class FileSourceIndexer
             registration.Watcher.Dispose();
 
         this.watchers.Clear();
+        this.ForgetAllGitBranchWatches();
     }
 
     private List<string> GetKnownWatcherIds() => this.watchers.Keys
@@ -371,10 +374,11 @@ internal sealed partial class FileSourceIndexer
             retry.Cancellation.Cancel();
     }
 
-    private void OnWatchedDataSourceChanged(string dataSourceId, DataSourceWatcherConfiguration configuration, FileSystemEventArgs args)
-    {
-        var isRelevant = IsRelevantWatcherEvent(configuration, args);
+    private void OnWatchedDataSourceChanged(string dataSourceId, DataSourceWatcherConfiguration configuration, FileSystemEventArgs args) =>
+        this.OnDataSourceChanged(dataSourceId, args, this.IsGitBranchEvent(dataSourceId, args) || IsRelevantWatcherEvent(configuration, args));
 
+    private void OnDataSourceChanged(string dataSourceId, FileSystemEventArgs args, bool isRelevant)
+    {
         //
         // Only the first change of a burst gets a line of its own, and the others are counted,
         // cf. WatcherChangeTally:
@@ -522,7 +526,9 @@ internal sealed partial class FileSourceIndexer
         //
         // Git renames .git/index.lock to .git/index with almost every command, and a build or
         // npm install writes thousands of files into bin, obj, or node_modules. None of them is
-        // part of the data source, so none of them may start a run over the whole folder:
+        // part of the data source, so none of them may start a run over the whole folder. Only a
+        // data source which keeps its Git repositories on their branch listens for a few files of
+        // Git, cf. GitBranchWatch:
         //
         var selection = configuration.Selection;
         if (selection.LeavesOut(configuration.RootPath, path))

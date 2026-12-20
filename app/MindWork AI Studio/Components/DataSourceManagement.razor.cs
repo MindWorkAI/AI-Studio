@@ -77,6 +77,10 @@ public partial class DataSourceManagement : MSGComponentBase
         if (status is null || status.State is DataSourceEmbeddingState.IDLE or DataSourceEmbeddingState.QUEUED or DataSourceEmbeddingState.RUNNING)
             return Color.Warning;
 
+        // Gray like on the embeddings page: the data source is fine, but nothing keeps it up to date.
+        if (status.State is DataSourceEmbeddingState.PAUSED)
+            return Color.Default;
+
         return status.Health switch
         {
             DataSourceEmbeddingHealth.ERROR => Color.Error,
@@ -122,9 +126,26 @@ public partial class DataSourceManagement : MSGComponentBase
         return T("Unknown");
     }
 
+    /// <remarks>
+    /// Not for a data source whose updates are paused: the service would only hold it again, so the
+    /// button would do nothing.
+    /// </remarks>
     private bool CanRefreshDataSource(IDataSourceBase dataSource)
     {
+        if (dataSource is IIndexedDataSource indexedDataSource && indexedDataSource.AreUpdatesPaused)
+            return false;
+
         return this.DataSourceEmbeddingService.CanRefreshDataSource(dataSource);
+    }
+
+    /// <remarks>
+    /// Offered for every data source AI Studio indexes itself, mailboxes included. The table
+    /// renders again through CONFIGURATION_CHANGED, which it receives like everybody else.
+    /// </remarks>
+    private async Task SetUpdatesPaused(IIndexedDataSource dataSource, bool paused)
+    {
+        if (await DataSourceEditing.SetUpdatesPausedAsync(this.SettingsManager, this.DataSourceEmbeddingService, dataSource.Id, paused))
+            await this.MessageBus.SendMessage<bool>(this, Event.CONFIGURATION_CHANGED);
     }
 
     private bool HasRefreshableDataSources()

@@ -30,6 +30,14 @@ namespace AIStudio.Tools.Services.Indexing;
 /// folder anew, and counts what needs no reading before it reads the first file. A step stores no
 /// hash, so a folder which is indexed for the first time stays out of every search until its index
 /// is complete, cf. DocumentRunProgress.PauseRunAsync.
+///
+/// A file renamed or moved within the data source keeps its chunks and vectors under its new path,
+/// cf. RenamedFiles. A run which finds many files gone from the disk at once asks the user before it
+/// removes them, cf. IndexRemovalGuard, and changes nothing meanwhile.
+///
+/// A folder data source may keep its Git repositories on the branch the index holds of each, cf.
+/// GitBranchBinding: while another branch is checked out, the files of the repository stay in the
+/// index as they are, and the rest of the folder keeps its index up to date.
 /// </remarks>
 /// <param name="settingsManager">The settings, read for whether local data sources refresh on their own.</param>
 /// <param name="rustService">The runtime, which extracts the text of the files.</param>
@@ -44,6 +52,8 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(FileSourceIndexer).Namespace, nameof(FileSourceIndexer));
 
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(FileSourceIndexer).Namespace, nameof(FileSourceIndexer));
+
+    private readonly HeldBackRemovals heldBackRemovals = new();
 
     private enum RagFileIndexingDecision
     {
@@ -72,6 +82,20 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     public RunShare Share => new(RunShare.DEFAULT_DURATION);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Every file the index holds has a row, so the manifest is the whole answer, as for a run which
+    /// stops before it lists the files, cf. StopWithoutRoot.
+    /// </remarks>
+    public Task<int> CountStoredDocumentsAsync(IndexStoreClient indexStore, string dataSourceId, DataSourceEmbeddingManifest manifest, CancellationToken token) => Task.FromResult(manifest.Files.Count);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Kept in memory only: every run lists the whole folder, so after a restart, the next run finds
+    /// the same files gone and asks again, cf. HeldBackRemovals.
+    /// </remarks>
+    public Task<bool> ApprovePendingRemovalAsync(IndexStoreClient indexStore, string dataSourceId, int removalCount, CancellationToken token) => Task.FromResult(this.heldBackRemovals.Approve(dataSourceId, removalCount));
+
+    /// <inheritdoc />
     public async Task<IndexedRunOutcome> ProcessAsync(IndexedRunContext context, DataSourceEmbeddingRefreshMode refreshMode, CancellationToken token)
     {
         if (context.DataSource is not IDataSource dataSource || !this.Supports(dataSource))
@@ -82,9 +106,17 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
         if (!await this.RelocateStoredFilesAsync(context, dataSource, token))
             return await DocumentRunProgress.FromStoredState(context, manifest.Files.Count, logger).PauseRunAsync(null, "file relocation paused", token);
 
+        var gitBranches = await this.LoadGitBranchesAsync(context, dataSource, token);
+        if (gitBranches?.CheckWholeSource() is { } heldWholeSource)
+        {
+            this.WatchGitBranches(dataSource.Id, gitBranches.SeenWorkTrees);
+            return this.HoldWholeSource(context, dataSource, heldWholeSource);
+        }
+
         var enumerationStartedUtc = DateTimeOffset.UtcNow;
-        var inputFiles = this.GetInputFiles(dataSource, manifest);
+        var inputFiles = this.GetInputFiles(dataSource, manifest, gitBranches: gitBranches);
         var enumerationDuration = DateTimeOffset.UtcNow - enumerationStartedUtc;
+        this.WatchGitBranches(dataSource.Id, gitBranches is { IsPinned: true } ? gitBranches.SeenWorkTrees : null);
         if (inputFiles.UnreachableRootReason is { } unreachableRootReason)
             return this.StopWithoutRoot(context, dataSource, unreachableRootReason);
 
@@ -95,11 +127,16 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
             && (manifest.Files.Count > 0 || manifest.UnfinishedFiles.Count > 0 || manifest.PermanentFailures.Count > 0)
             && inputFiles.Files.Count == 0 && inputFiles.IgnoredFiles.Count == 0
             && inputFiles.FilePatternExclusionCount == 0 && inputFiles.ExcludedFolderCount == 0
-            && inputFiles.FailedFiles == 0 && inputFiles.UnreadableDirectories.Count == 0)
+            && inputFiles.FailedFiles == 0 && inputFiles.UnreadableDirectories.Count == 0 && inputFiles.HeldGitRepositories.Count == 0)
             return this.StopWithoutRoot(context, dataSource, string.Format(TA("The folder '{0}' currently appears empty. AI Studio kept the index of this data source, because the folder of a drive that is not connected can look empty. Connect the drive and refresh this data source. If you emptied the folder on purpose, remove this data source."), directory.Path));
 
+        //
+        // The files of a held Git repository stay in the index as they are, so they count as
+        // unchanged. Otherwise, the page would show far fewer documents than a search finds:
+        //
         var indexedFiles = inputFiles.Files;
-        var totalFiles = indexedFiles.Count + inputFiles.FailedFiles + inputFiles.IgnoredFiles.Count;
+        var keptFiles = CountKeptFiles(manifest, inputFiles.HeldGitRepositories);
+        var totalFiles = indexedFiles.Count + inputFiles.FailedFiles + inputFiles.IgnoredFiles.Count + keptFiles;
 
         foreach (var failure in inputFiles.Failures)
         {
@@ -127,6 +164,37 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
             enumerationDuration.TotalMilliseconds,
             context.CollectionName);
 
+        if (inputFiles.HeldGitRepositories.Count > 0)
+            logger.LogInformation(
+                "Kept the files of {HeldRepositories} Git repositories of data source '{DataSourceName}' ({DataSourceId}) in the index as they are, since another branch is checked out than the index holds, or Git is at work in them. KeptFiles={KeptFiles}, Examples={HeldExamples}.",
+                inputFiles.HeldGitRepositories.Count,
+                dataSource.Name,
+                dataSource.Id,
+                keptFiles,
+                string.Join(", ", inputFiles.HeldGitRepositories.Take(MAX_LOGGED_EXCLUDED_FILE_EXAMPLES).Select(DescribeForLog)));
+
+        // A renamed file is not gone, cf. RenamedFiles:
+        if (!await this.MoveRenamedFilesAsync(context, dataSource, inputFiles, token))
+            return await DocumentRunProgress.FromStoredState(context, manifest.Files.Count, logger, inputFiles.GitRepositories).PauseRunAsync(null, "matching renamed files paused", token);
+
+        //
+        // Many files gone at once are seldom meant to leave the index for good, e.g., after checking
+        // out an old branch of a Git repository. Embedding them again once they are back costs as long
+        // as it took the first time, so the user decides first. A few large files count by their chunks.
+        // Only files gone from the disk count: what the user deselected, e.g. by a pattern or the size
+        // limit, leaves as the user chose, and so do the files of a Git repository whose branch the user
+        // chose to index instead.
+        //
+        var vanishedFiles = GetVanishedFiles(GetGoneFiles(manifest.Files.Keys, indexedFiles, inputFiles.OutOfReachDirectories));
+        var unapprovedRemovals = gitBranches is null ? vanishedFiles : vanishedFiles.Where(filePath => !gitBranches.IsSwitchApproved(filePath)).ToList();
+        var removedChunks = new IndexRemovalChunks(manifest.Files.Values.Sum(record => (long)record.ChunkCount), unapprovedRemovals.Sum(filePath => (long)manifest.Files[filePath].ChunkCount));
+        if (this.heldBackRemovals.Decide(dataSource.Id, manifest.Files.Count, unapprovedRemovals.Count, removedChunks) is IndexRemovalDecision.HOLD_BACK)
+            return this.HoldBackRemoval(context, dataSource, unapprovedRemovals.Count, removedChunks, inputFiles.GitRepositories);
+
+        // From here on, the run changes the index, and the branches it holds with it:
+        if (gitBranches is not null)
+            await gitBranches.SaveAsync(context.IndexStore, token);
+
         var metadataSnapshot = this.BuildDataSourceMetadataSnapshot(dataSource, indexedFiles);
         var removedMissingFiles = await this.RemoveMissingFileEmbeddingsAsync(context, inputFiles, token);
         token.ThrowIfCancellationRequested();
@@ -144,7 +212,8 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
             indexedFiles.Count,
             removedMissingFiles);
 
-        var progress = new DocumentRunProgress(context, totalFiles, inputFiles.FailedFiles, inputFiles.LastError, inputFiles.Failures, logger, inputFiles.IgnoredFiles, inputFiles.FilePatternExclusions, inputFiles.ExcludedFolders);
+        var progress = new DocumentRunProgress(context, totalFiles, inputFiles.FailedFiles, inputFiles.LastError, inputFiles.Failures, logger, inputFiles.IgnoredFiles, inputFiles.FilePatternExclusions, inputFiles.ExcludedFolders, inputFiles.GitRepositories);
+        progress.RecordUnchanged(keptFiles);
         if (CanSkipDataSourceByHash(manifest, metadataSnapshot, indexedFiles))
         {
             logger.LogInformation(
@@ -225,6 +294,7 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                 // embedding them again. The transcript of an audio or video file is filed under the
                 // same hash, so a recording indexed before this hash was kept is recognized as well.
                 //
+                VanishedFileCheck.ThrowIfGone(file.FullName);
                 var contentHash = await FileContentHash.ComputeAsync(file.FullName, token);
                 document = this.CreateFileDocument(context, dataSource, file, fingerprint, null, contentHash);
                 if (existingRecord is { ParentFileId: not null } && string.Equals(existingRecord.ContentHash ?? existingRecord.TranscriptKey, contentHash, StringComparison.Ordinal))
@@ -260,6 +330,7 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
 
                 var indexed = await context.IndexDocumentAsync(document, reportBlockProgress, token);
                 token.ThrowIfCancellationRequested();
+                VanishedFileCheck.ThrowIfGone(file.FullName);
                 var fingerprintAfterEmbedding = BuildFileMetadataHash(file);
                 if (!string.Equals(fingerprint, fingerprintAfterEmbedding, StringComparison.Ordinal))
                     throw new IOException(string.Format(TB("The file '{0}' changed while it was being indexed. What was indexed of it is discarded, and the file is tried again during the next run."), file.FullName));
@@ -290,6 +361,24 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                 // with one entry per file and hide the single cause behind them.
                 //
                 throw;
+            }
+            catch (FileVanishedException)
+            {
+                //
+                // Renamed, moved, or deleted meanwhile, so no failure of the file. When the user
+                // renamed several files, the rest of the list holds their old names as well, and
+                // every one of them would fail on its own. The next step lists the files anew and
+                // finds them under their new names, cf. MoveRenamedFilesAsync:
+                //
+                await progress.AbandonDocumentAsync(document, token);
+                logger.LogInformation(
+                    "Stopped reading file '{FilePath}' of data source '{DataSourceName}' ({DataSourceId}) after {DurationSeconds:F0} seconds, since it was renamed, moved, or deleted meanwhile. The next step lists the files anew.",
+                    file.FullName,
+                    dataSource.Name,
+                    dataSource.Id,
+                    (DateTimeOffset.UtcNow - startedAtUtc).TotalSeconds);
+
+                return await this.PauseAsync(dataSource, progress, refreshMode, partition.ToRead.Count - fileIndex - 1, token);
             }
             catch (Exception exception)
             {
@@ -425,6 +514,105 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     }
 
     /// <summary>
+    /// Ends a run which would remove many files at once, and keeps the index as it is until the user agreed.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is written, not even what changed in the files which are still there: the stored hash
+    /// keeps telling which state of the folder the index holds, so the next run picks up from there.
+    /// Should the files come back meanwhile, e.g. since the user checked out the branch of before
+    /// again, the next run finds nothing to ask about.
+    /// </remarks>
+    /// <param name="context">The run.</param>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="removalCount">How many files are gone from the disk.</param>
+    /// <param name="chunks">The chunks of the files, for the log.</param>
+    /// <param name="gitRepositories">The Git repositories of the data source, which the page keeps showing while it asks.</param>
+    /// <returns>DONE, since nothing can be done until the user decided.</returns>
+    private IndexedRunOutcome HoldBackRemoval(IndexedRunContext context, IDataSource dataSource, int removalCount, IndexRemovalChunks chunks, IReadOnlyList<DataSourceGitRepository> gitRepositories)
+    {
+        logger.LogWarning(
+            "Embedding data source '{DataSourceName}' ({DataSourceId}) would remove {RemovalCount} of {IndexedFiles} file(s) with {RemovedChunks} of {IndexedChunks} chunk(s) from the index at once, since they are gone from the disk. The run changes nothing and waits for the user to agree.",
+            dataSource.Name,
+            dataSource.Id,
+            removalCount,
+            context.Manifest.Files.Count,
+            chunks.RemovalCount,
+            chunks.IndexedCount);
+
+        DocumentRunProgress.FromStoredState(context, context.Manifest.Files.Count, logger, gitRepositories).PublishRunFailure(GetRemovalMessage(removalCount), DataSourceAttention.MASS_REMOVAL_PENDING, removalCount);
+        return IndexedRunOutcome.DONE;
+    }
+
+    private static string GetRemovalMessage(int removalCount) => string.Format(
+        TA("{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."),
+        removalCount.CompactCount());
+
+    /// <summary>
+    /// Reads which branch the index holds of every Git repository of a folder data source, when the
+    /// data source keeps its repositories on their branch.
+    /// </summary>
+    /// <remarks>
+    /// Once the data source no longer keeps them, the stored branches go: should the user switch it
+    /// on again, every repository is bound to the branch checked out by then, as the index holds
+    /// whatever the runs of the meantime found. The binding then only looks, so the user still sees
+    /// the repositories, cf. GitBranchBinding.IsPinned.
+    /// </remarks>
+    /// <param name="context">The run.</param>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The binding for this run, or null when the data source is no local folder.</returns>
+    private async Task<GitBranchBinding?> LoadGitBranchesAsync(IndexedRunContext context, IDataSource dataSource, CancellationToken token)
+    {
+        if (dataSource is not DataSourceLocalDirectory directory || !RelocatedFilePaths.IsLocalAbsolute(directory.Path))
+            return null;
+
+        if (!directory.PinGitBranches && (await context.IndexStore.GetGitRepositoriesAsync(directory.Id, token)).Count > 0)
+        {
+            await context.IndexStore.DeleteGitRepositoriesAsync(directory.Id, token);
+            logger.LogInformation("Forgot the branches of the Git repositories of data source '{DataSourceName}' ({DataSourceId}), since it no longer keeps its repositories on their branch.", directory.Name, directory.Id);
+        }
+
+        return await GitBranchBinding.LoadAsync(context.IndexStore, directory, logger, token);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<DataSourceGitRepository>> DescribeStoredGitRepositoriesAsync(IndexStoreClient indexStore, IIndexedDataSource dataSource, CancellationToken token) =>
+        dataSource is DataSourceLocalDirectory { PinGitBranches: true } directory && RelocatedFilePaths.IsLocalAbsolute(directory.Path)
+            ? await GitBranchBinding.DescribeStoredAsync(indexStore, directory, logger, token)
+            : [];
+
+    /// <summary>
+    /// Ends a run whose whole folder lies in a Git repository which is held, and keeps the index as it is.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is written: the stored hash still tells which state of the folder the index holds, so
+    /// once the branch the index holds is checked out again, the next run finds nothing changed. The
+    /// data source shows as paused, not as failed: nothing went wrong, and nothing is for the user to
+    /// do, unless they want the index to hold the branch checked out instead.
+    /// </remarks>
+    /// <param name="context">The run.</param>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="repository">The repository which holds the whole data source.</param>
+    /// <returns>DONE, since nothing is to be done until the branch the index holds is back.</returns>
+    private IndexedRunOutcome HoldWholeSource(IndexedRunContext context, IDataSource dataSource, DataSourceGitRepository repository)
+    {
+        logger.LogInformation(
+            "Keeping the index of data source '{DataSourceName}' ({DataSourceId}) as it is, since the Git repository which holds it is held: {HeldRepository}. StoredFiles={StoredFiles}.",
+            dataSource.Name,
+            dataSource.Id,
+            DescribeForLog(repository),
+            context.Manifest.Files.Count);
+
+        var reason = repository.State is DataSourceGitRepositoryState.KEPT_GIT_AT_WORK ? DataSourceUpdatesPause.GIT_AT_WORK : DataSourceUpdatesPause.OTHER_GIT_BRANCH;
+        DocumentRunProgress.FromStoredState(context, context.Manifest.Files.Count, logger).PublishPaused(reason, [repository]);
+        return IndexedRunOutcome.DONE;
+    }
+
+    private static string DescribeForLog(DataSourceGitRepository repository) => repository.State is DataSourceGitRepositoryState.KEPT_GIT_AT_WORK
+        ? $"'{repository.WorkTreePath}' (Git at work)"
+        : $"'{repository.WorkTreePath}' (checked out '{repository.CheckedOutBranch ?? "detached HEAD"}', indexed '{repository.IndexedBranch}')";
+
+    /// <summary>
     /// Deletes the transcripts which no file of the data source uses anymore, once a run got through all of it.
     /// </summary>
     /// <remarks>
@@ -501,7 +689,7 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     {
         var manifest = context.Manifest;
         var removedFiles = 0;
-        foreach (var removedFilePath in GetGoneFiles(manifest.Files.Keys, inputFiles.Files, inputFiles.UnreadableDirectories))
+        foreach (var removedFilePath in GetGoneFiles(manifest.Files.Keys, inputFiles.Files, inputFiles.OutOfReachDirectories))
         {
             await context.DeleteDocumentPointsAsync(removedFilePath, token);
             await context.IndexStore.DeleteFileAsync(context.DataSource.Id, removedFilePath, token);
@@ -521,7 +709,7 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
         // was closed meanwhile, left a row without chunks and perhaps some vectors. Indexing it again
         // would replace both, but a file which is gone or no longer selected is never indexed again:
         //
-        foreach (var unfinishedFilePath in GetGoneFiles(manifest.UnfinishedFiles, inputFiles.Files, inputFiles.UnreadableDirectories))
+        foreach (var unfinishedFilePath in GetGoneFiles(manifest.UnfinishedFiles, inputFiles.Files, inputFiles.OutOfReachDirectories))
         {
             await context.DeleteDocumentPointsAsync(unfinishedFilePath, token);
             await context.IndexStore.DeleteFileAsync(context.DataSource.Id, unfinishedFilePath, token);
@@ -537,7 +725,7 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
         // A file which is gone needs no mark keeping it out of the index. Without this, the table
         // would grow with every document the user ever deleted:
         //
-        foreach (var removedFilePath in GetGoneFiles(manifest.PermanentFailures.Keys, inputFiles.Files, inputFiles.UnreadableDirectories))
+        foreach (var removedFilePath in GetGoneFiles(manifest.PermanentFailures.Keys, inputFiles.Files, inputFiles.OutOfReachDirectories))
             await context.ForgetPermanentFailureAsync(removedFilePath, token);
 
         return removedFiles;
@@ -549,7 +737,8 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     /// <remarks>
     /// A file below a folder which could not be listed is not gone, only out of reach, e.g. while the
     /// user may not read that folder. Removing it would throw away its index, and embedding it again
-    /// once the folder can be read costs as long as it took the first time.
+    /// once the folder can be read costs as long as it took the first time. The same holds for the
+    /// files of a Git repository which is held, cf. GitBranchBinding.
     /// <br /><br />
     /// Paths are compared ignoring their case, as everywhere in the index, cf. the remarks on
     /// DataSourceEmbeddingManifest.PATH_COMPARER. On Linux and macOS, that keeps a file whose path
@@ -558,24 +747,62 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     /// </remarks>
     /// <param name="storedPaths">The paths of the files the index knows about.</param>
     /// <param name="files">The files this run found.</param>
-    /// <param name="unreadableDirectories">The folders this run could not list.</param>
+    /// <param name="outOfReachDirectories">The folders whose files are out of reach, cf. FileEnumerationResult.OutOfReachDirectories.</param>
     /// <returns>The paths of the files which are gone.</returns>
-    internal static List<string> GetGoneFiles(IEnumerable<string> storedPaths, IEnumerable<FileInfo> files, IEnumerable<string> unreadableDirectories)
+    internal static List<string> GetGoneFiles(IEnumerable<string> storedPaths, IEnumerable<FileInfo> files, IEnumerable<string> outOfReachDirectories)
     {
         var existingPaths = files
             .Select(file => file.FullName)
             .ToHashSet(DataSourceEmbeddingManifest.PATH_COMPARER);
 
-        var unreadablePrefixes = unreadableDirectories
-            .Select(Path.GetFullPath)
-            .Select(directory => Path.EndsInDirectorySeparator(directory) ? directory : directory + Path.DirectorySeparatorChar)
-            .ToList();
-
+        var outOfReachPrefixes = outOfReachDirectories.Select(AsDirectoryPrefix).ToList();
         return storedPaths
             .Where(path => !existingPaths.Contains(path))
-            .Where(path => !unreadablePrefixes.Any(prefix => path.StartsWith(prefix, DataSourceEmbeddingManifest.PATH_COMPARISON)))
+            .Where(path => !outOfReachPrefixes.Any(prefix => path.StartsWith(prefix, DataSourceEmbeddingManifest.PATH_COMPARISON)))
             .ToList();
     }
+
+    /// <summary>
+    /// Counts the files the index keeps of the Git repositories which are held.
+    /// </summary>
+    /// <remarks>
+    /// A file skipped for good is counted where the list of skipped files shows it, not here.
+    /// </remarks>
+    /// <param name="manifest">What the index stores about the data source.</param>
+    /// <param name="heldRepositories">The repositories which are held.</param>
+    /// <returns>How many indexed files lie in the repositories.</returns>
+    internal static int CountKeptFiles(DataSourceEmbeddingManifest manifest, IReadOnlyCollection<DataSourceGitRepository> heldRepositories)
+    {
+        if (heldRepositories.Count == 0)
+            return 0;
+
+        var heldPrefixes = heldRepositories.Select(repository => AsDirectoryPrefix(repository.WorkTreePath)).ToList();
+        return manifest.Files.Keys.Count(path => !manifest.PermanentFailures.ContainsKey(path) && heldPrefixes.Any(prefix => path.StartsWith(prefix, DataSourceEmbeddingManifest.PATH_COMPARISON)));
+    }
+
+    /// <summary>
+    /// Turns a folder into the prefix of the full paths of everything below it.
+    /// </summary>
+    /// <param name="directoryPath">The folder.</param>
+    /// <returns>The full path of the folder, ending in a separator, so "repo" never matches "repository".</returns>
+    internal static string AsDirectoryPrefix(string directoryPath)
+    {
+        var fullPath = Path.GetFullPath(directoryPath);
+        return Path.EndsInDirectorySeparator(fullPath) ? fullPath : fullPath + Path.DirectorySeparatorChar;
+    }
+
+    /// <summary>
+    /// Picks the files which are no longer on the disk, out of those which are gone from the data source.
+    /// </summary>
+    /// <remarks>
+    /// A file can leave a data source while it stays on the disk, e.g. once the user excludes it by a
+    /// pattern, excludes its folder, or lowers the size limit. The user chose that, so it is nothing
+    /// to ask about, however many files it concerns. Asks the disk once per file which is gone, never
+    /// for the files which are still there.
+    /// </remarks>
+    /// <param name="goneFiles">The paths of the files which are gone from the data source, cf. GetGoneFiles.</param>
+    /// <returns>The paths of the files which are no longer on the disk.</returns>
+    internal static List<string> GetVanishedFiles(IEnumerable<string> goneFiles) => goneFiles.Where(path => !File.Exists(path)).ToList();
 
     /// <remarks>
     /// A file counts as settled when it was indexed or when it was skipped for good, both with a
@@ -640,8 +867,13 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
         var strategy = TextChunker.GetStrategyForFile(contentPath);
         var content = await ExtractedFileText.ReadAsync(rustService, contentPath, embeddingProvider, reportAs, reportingScope, token);
 
+        // The file the user sees, since the transcript stays where it is when the user renames the recording:
+        var vanishedFileCheck = new VanishedFileCheck(filePath, TimeProvider.System);
         await foreach (var chunk in textChunker.SplitAsync(content, strategy, options, embeddingProvider, token))
+        {
+            vanishedFileCheck.ThrowIfVanished();
             yield return chunk;
+        }
     }
 
     /// <summary>
@@ -743,8 +975,9 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     /// <param name="dataSource">The data source.</param>
     /// <param name="manifest">What the index stores about the data source, or null when it does not matter.</param>
     /// <param name="mediaTranscription">Which transcription provider may hear its audio and video files, or null to ask the settings once a media file turns up.</param>
+    /// <param name="gitBranches">Which Git repositories of a folder data source are held, or null when the data source keeps no branches.</param>
     /// <returns>The files, and those which were left out.</returns>
-    internal FileEnumerationResult GetInputFiles(IDataSource dataSource, DataSourceEmbeddingManifest? manifest = null, MediaTranscriptionAvailability? mediaTranscription = null)
+    internal FileEnumerationResult GetInputFiles(IDataSource dataSource, DataSourceEmbeddingManifest? manifest = null, MediaTranscriptionAvailability? mediaTranscription = null, GitBranchBinding? gitBranches = null)
     {
         var result = new FileEnumerationResult();
         var mediaTranscriptionAvailability = new Lazy<MediaTranscriptionAvailability>(() => mediaTranscription ?? this.GetMediaTranscriptionAvailability(dataSource));
@@ -761,7 +994,7 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                 return result;
 
             case DataSourceLocalDirectory localDirectory when RelocatedFilePaths.IsLocalAbsolute(localDirectory.Path) && Directory.Exists(localDirectory.Path):
-                this.EnumerateAccessibleFiles(localDirectory, manifest, mediaTranscriptionAvailability, result);
+                this.EnumerateAccessibleFiles(localDirectory, manifest, mediaTranscriptionAvailability, gitBranches, result);
                 if (result.UnreadableDirectories.Any(directory => string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)),
                         Path.TrimEndingDirectorySeparator(Path.GetFullPath(localDirectory.Path)), PathTools.COMPARISON)))
                     result.UnreachableRootReason = string.Format(TA("The folder '{0}' could not be opened. Please check whether you are allowed to read it. Nothing was removed from the index."), localDirectory.Path);
@@ -786,7 +1019,7 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
         return result;
     }
 
-    private void EnumerateAccessibleFiles(DataSourceLocalDirectory dataSource, DataSourceEmbeddingManifest? manifest, Lazy<MediaTranscriptionAvailability> mediaTranscription, FileEnumerationResult result)
+    private void EnumerateAccessibleFiles(DataSourceLocalDirectory dataSource, DataSourceEmbeddingManifest? manifest, Lazy<MediaTranscriptionAvailability> mediaTranscription, GitBranchBinding? gitBranches, FileEnumerationResult result)
     {
         var selection = FolderFileSelection.Of(dataSource);
         var rules = new InputFileRules(selection, manifest, mediaTranscription);
@@ -805,7 +1038,8 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                      {
                          logger.LogWarning(exception, "Cannot access directory '{DirectoryPath}' while indexing.", directoryPath);
                          result.AddUnreadableDirectory(directoryPath, string.Format(TA("The folder '{0}' could not be opened. Please check whether you are allowed to read it."), directoryPath));
-                     }))
+                     },
+                     includeWorkTree: gitBranches is null ? null : gitBranches.Includes))
         {
             if (!selection.Selects(filePath))
             {
@@ -850,6 +1084,9 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
 
         if (excludedFiles > 0)
             logger.LogDebug("Skipped {ExcludedFiles} excluded file(s) in '{RootPath}' while indexing, for example: {ExampleFiles}.", excludedFiles, dataSource.Path, string.Join(", ", excludedFileExamples.Select(path => $"'{path}'")));
+
+        if (gitBranches is not null)
+            result.GitRepositories.AddRange(gitBranches.Repositories);
     }
 
     /// <param name="file">The file.</param>

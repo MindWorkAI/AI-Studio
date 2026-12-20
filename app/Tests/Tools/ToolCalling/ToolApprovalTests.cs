@@ -335,6 +335,35 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task TheQuestionSaysWhatTheCallIsAboutToDo()
+    {
+        var described = new ToolCallDescription([new ToolCallSentence("The AI wants to look up '{0}'.", [ToolCallValue.Of("tax rates")])]);
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, describe: (_, _) => described);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1));
+            Assert.That(run.Descriptions, Is.EqualTo(new[] { described }));
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichDescribesNothingIsAskedAboutAllTheSame()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1));
+            Assert.That(run.Descriptions.Select(description => description.Sentences.Single().Template), Is.EqualTo(new[] { "The AI wants to call the tool without any details." }), "The model sent no arguments, and the question says so.");
+        }
+    }
+
+    [Test]
     public void ReadWebPageExemptsOnlyAnAddressTheModelWasGiven()
     {
         var tool = new ReadWebPageTool(null!, null!, null!, NullLogger<ReadWebPageTool>.Instance);
@@ -353,7 +382,120 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         }
     }
 
-    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData, ToolApprovalRequirement requirement = ToolApprovalRequirement.BY_MODE, bool exemptsEveryCall = false)
+    [Test]
+    public async Task ACallTheUserChangedRunsWithTheChangedArgumentsAndTheModelLearnsSo()
+    {
+        const string CHANGED = """{"query":"chosen by the user"}""";
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, describe: DescribeQuery, adjust: (_, _) => Adjustment(ToolCallAdjustmentResult.Adjusted(CHANGED)));
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1, adjustTo: "another folder");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1));
+            Assert.That(run.Refusals, Is.Empty);
+            Assert.That(run.Descriptions.Single().Sentences.Single().Values.Single().Items, Is.EqualTo(new[] { "chosen by the user" }), "The user confirms the changed call, so the confirmation describes it.");
+            Assert.That(run.Answer.ToolInvocations.Single().Arguments, Is.EqualTo(new Dictionary<string, string> { ["query"] = "chosen by the user" }), "The trace shows what ran.");
+            Assert.That(run.Answer.ToolInvocations.Single().Approval, Is.EqualTo(ToolApprovalDecision.RUN));
+            Assert.That(run.Adapter.RecordedResults, Is.EqualTo(new[] { ToolApprovalRules.WithArgumentsChangedByUser(CHANGED, RESULT) }), "Without the sentence, the model would take the result for the answer to the arguments it sent.");
+            Assert.That(run.Adapter.RecordedResults.Single(), Does.StartWith("The user changed this tool call before it ran. It ran with these arguments instead of the ones you sent: " + CHANGED));
+        }
+    }
+
+    [Test]
+    public async Task AChangeTheToolRefusesLeavesTheCallAsTheModelSentIt()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, describe: DescribeQuery, adjust: (_, _) => Adjustment(ToolCallAdjustmentResult.Refused("The exclusion list leaves out this folder.")));
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1, adjustTo: "Finanzen");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1));
+            Assert.That(run.Refusals, Is.EqualTo(new[] { "The exclusion list leaves out this folder." }), "The user learns why the call stays as it was.");
+            Assert.That(run.Descriptions.Single().Sentences.Single().Values.Single().Items, Is.EqualTo(new[] { "nothing" }));
+            Assert.That(run.Answer.ToolInvocations.Single().Arguments, Is.Empty);
+            Assert.That(run.Adapter.RecordedResults, Is.EqualTo(new[] { RESULT }), "Nothing changed, so the model reads nothing about a change.");
+        }
+    }
+
+    [Test]
+    public async Task DecliningAChangedCallRunsNothing()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, adjust: (_, _) => Adjustment(ToolCallAdjustmentResult.Adjusted("""{"query":"chosen by the user"}""")));
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, adjustTo: "another folder");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.Zero);
+            Assert.That(run.Adapter.RecordedResults, Is.EqualTo(new[] { ToolApprovalRules.DECLINED_BY_USER }));
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichOffersNoChangeShowsNone()
+    {
+        var (tool, _) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1, adjustTo: "another folder");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(run.Adjustments, Is.EqualTo(new ToolCallAdjustment?[] { null }));
+            Assert.That(run.Adapter.RecordedResults, Is.EqualTo(new[] { RESULT }), "A change nobody may make changes nothing.");
+        }
+    }
+
+    [Test]
+    public async Task AnAnswerGivenWhileAChangeIsCheckedCountsForTheCallTheUserSaw()
+    {
+        var check = new TaskCompletionSource<ToolCallAdjustmentResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var original = new ProposedToolCall("{}", new ToolCallDescription([new ToolCallSentence("The AI wants to look up nothing.")]), new ToolCallAdjustment
+        {
+            Kind = ToolCallAdjustmentKind.FOLDER,
+            ApplyAsync = _ => check.Task,
+        });
+
+        var request = new ToolApprovalRequest
+        {
+            ToolName = TOOL_ID,
+            ToolIcon = string.Empty,
+            Call = original,
+            ProposeChangedCallAsync = argumentsJson => Task.FromResult(new ProposedToolCall(argumentsJson, new ToolCallDescription([new ToolCallSentence("The AI wants to look up something else.")]), null)),
+            MayApproveForWholeChat = false,
+            AsksInEveryMode = true,
+        };
+
+        var adjusting = request.AdjustAsync("another folder");
+        request.Answer(ToolApprovalDecision.RUN);
+        check.SetResult(ToolCallAdjustmentResult.Adjusted("""{"query":"chosen by the user"}"""));
+        var refusal = await adjusting;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refusal, Is.Null);
+            Assert.That(request.WasAdjusted, Is.False, "The user allowed the call they saw, not one they never saw.");
+            Assert.That(request.Call, Is.SameAs(original));
+        }
+    }
+
+    /// <summary>
+    /// Describes a call by its query, so that a test can tell which call the user confirmed.
+    /// </summary>
+    private static ToolCallDescription DescribeQuery(JsonElement arguments, ToolCallDescriptionContext _) =>
+        new([new ToolCallSentence("The AI wants to look up '{0}'.", [ToolCallValue.Of(arguments.TryGetProperty("query", out var query) ? query.GetString() ?? "nothing" : "nothing")])]);
+
+    /// <summary>
+    /// Lets the user choose another folder, which the tool answers with the given result.
+    /// </summary>
+    private static ToolCallAdjustment Adjustment(ToolCallAdjustmentResult result) => new()
+    {
+        Kind = ToolCallAdjustmentKind.FOLDER,
+        ApplyAsync = _ => Task.FromResult(result),
+    };
+
+    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData, ToolApprovalRequirement requirement = ToolApprovalRequirement.BY_MODE, bool exemptsEveryCall = false, Func<JsonElement, ToolCallDescriptionContext, ToolCallDescription?>? describe = null, Func<JsonElement, ToolCallDescriptionContext, ToolCallAdjustment?>? adjust = null)
     {
         var count = 0;
         var tool = new TestTool(Definition(), execute: _ =>
@@ -365,12 +507,25 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
             OutboundData = outboundData,
             ApprovalRequirement = requirement,
             ExemptsEveryCallFromApproval = exemptsEveryCall,
+            Describe = describe,
+            Adjust = adjust,
         };
 
         return (tool, () => count);
     }
 
-    private async Task<Run> RunAsync(TestTool tool, ToolApprovalDecision decision, int calls, ChatThread? thread = null, bool mayApproveForWholeChat = true, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null)
+    /// <summary>
+    /// Runs the loop with a model which calls the tool, and a user who answers every question alike.
+    /// </summary>
+    /// <param name="tool">The tool the model calls.</param>
+    /// <param name="decision">What the user answers to every question.</param>
+    /// <param name="calls">How many times the model calls the tool, one call per round.</param>
+    /// <param name="thread">The chat; when left out, one whose user can answer.</param>
+    /// <param name="mayApproveForWholeChat">Whether the organization lets the user allow a tool for the chat.</param>
+    /// <param name="mode">How much the user wants to be asked.</param>
+    /// <param name="needs">What the user and the organization decided per collection; when left out, nothing.</param>
+    /// <param name="adjustTo">What the user chooses on the confirmation before answering, such as a folder; null to change nothing.</param>
+    private async Task<Run> RunAsync(TestTool tool, ToolApprovalDecision decision, int calls, ChatThread? thread = null, bool mayApproveForWholeChat = true, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null, string? adjustTo = null)
     {
         thread ??= new ChatThread { RuntimeAsksForToolApproval = true };
         var answer = new ContentText();
@@ -378,21 +533,28 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var questions = 0;
         var offeredTheAllowance = false;
         var saidTheToolAlwaysAsks = false;
-        answer.StreamingEvent = () =>
+        var descriptions = new List<ToolCallDescription>();
+        var adjustments = new List<ToolCallAdjustment?>();
+        var refusals = new List<string>();
+        answer.StreamingEvent = async () =>
         {
             if (answer.PendingToolApproval is { IsAnswered: false } request)
             {
                 questions++;
                 offeredTheAllowance |= request.MayApproveForWholeChat;
                 saidTheToolAlwaysAsks |= request.AsksInEveryMode;
+                adjustments.Add(request.Call.Adjustment);
+                if (adjustTo is not null && await request.AdjustAsync(adjustTo) is { } refusal)
+                    refusals.Add(refusal);
+
+                // What the user saw when answering:
+                descriptions.Add(request.Description);
                 request.Answer(decision);
             }
-
-            return Task.CompletedTask;
         };
 
         await Drain(new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(adapter, this.Context(tool, thread, answer, mayApproveForWholeChat, mode, needs)));
-        return new Run(adapter, answer, thread, questions, offeredTheAllowance, saidTheToolAlwaysAsks);
+        return new Run(adapter, answer, thread, questions, offeredTheAllowance, saidTheToolAlwaysAsks, descriptions, adjustments, refusals);
     }
 
     private ToolCallingLoopContext Context(TestTool tool, ChatThread thread, ContentText answer, bool mayApproveForWholeChat, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null) => new()
@@ -415,7 +577,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         }
     }
 
-    private sealed record Run(CallingAdapter Adapter, ContentText Answer, ChatThread Thread, int Questions, bool QuestionsOfferedTheAllowance, bool QuestionsSaidTheToolAlwaysAsks);
+    private sealed record Run(CallingAdapter Adapter, ContentText Answer, ChatThread Thread, int Questions, bool QuestionsOfferedTheAllowance, bool QuestionsSaidTheToolAlwaysAsks, IReadOnlyList<ToolCallDescription> Descriptions, IReadOnlyList<ToolCallAdjustment?> Adjustments, IReadOnlyList<string> Refusals);
 
     /// <summary>
     /// A model which calls the test tool once per round, as many rounds as it is told, and then answers.

@@ -57,6 +57,25 @@ public sealed class ToolCatalogItem
     public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
 
     /// <summary>
+    /// The minimum the collection asks for itself, before the user or the organization chose another one.
+    /// </summary>
+    public ConfidenceLevel DefaultMinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
+
+    /// <summary>
+    /// Whether each source of the content sets the provider confidence it needs, see IToolCollection.GetPerSourceConfidence.
+    /// </summary>
+    public PerSourceConfidence? PerSourceConfidence { get; init; }
+
+    /// <summary>
+    /// Whether the tool settings show the name of the sources instead of the minimum.
+    /// </summary>
+    /// <remarks>
+    /// As long as nobody raised the minimum above its default, it is only a floor below the levels of the sources.
+    /// Once somebody raised it, it applies to all sources, and the settings show it as a level.
+    /// </remarks>
+    public bool IsConfidenceSetPerSource => this.PerSourceConfidence is not null && this.MinimumProviderConfidence <= this.DefaultMinimumProviderConfidence;
+
+    /// <summary>
     /// Whether the calls of the collection require confirmation, and who decided it, see ToolRegistry.GetApprovalNeedResolution.
     /// </summary>
     public ToolApprovalNeedResolution ApprovalNeed { get; init; } = new(ToolApprovalNeed.NOT_REQUIRED, ToolApprovalNeedSource.DEFAULT);

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 using AIStudio.Chat;
@@ -37,9 +38,26 @@ public static class ToolApprovalRules
     public const string DECLINED_BY_USER = "The user declined this tool call, so it did not run. Do not look up what it asked for again, also not in other words. Everything else the user asked for is still wanted: if parts of the request are still open, continue with them now and call the tools they need. Only when nothing is left, answer, and tell the user what is missing because of the declined call.";
 
     /// <summary>
+    /// What the model reads before the result of a call which the user changed before it ran, with the arguments it ran with.
+    /// </summary>
+    /// <remarks>
+    /// Without it, the model would read, say, files from a folder it never asked for, and take them for the answer to
+    /// its own call. The arguments name only what the model may know, such as the label of a folder, never a full path.
+    /// </remarks>
+    public const string ARGUMENTS_CHANGED_BY_USER = "The user changed this tool call before it ran. It ran with these arguments instead of the ones you sent: {0}. The result below belongs to these arguments.";
+
+    /// <summary>
     /// What the model reads instead of a result when nobody could confirm a call.
     /// </summary>
     public const string NOBODY_TO_CONFIRM = "This tool call needs the confirmation of the user, but the user cannot confirm calls in this context, so it did not run. Do not call this tool again, since it cannot run here. If parts of the user request are still open, continue with them now, with the other tools where they help. Only when nothing is left, answer, and tell the user what is missing because of this.";
+
+    /// <summary>
+    /// Puts ARGUMENTS_CHANGED_BY_USER before the result of a call which the user changed before it ran.
+    /// </summary>
+    /// <param name="changedArgumentsJson">The arguments the call ran with.</param>
+    /// <param name="result">What the call returned to the model.</param>
+    /// <returns>What the model reads as the result.</returns>
+    public static string WithArgumentsChangedByUser(string changedArgumentsJson, string result) => $"{string.Format(CultureInfo.InvariantCulture, ARGUMENTS_CHANGED_BY_USER, changedArgumentsJson)}\n\n{result}";
 
     /// <summary>
     /// Whether the user has to confirm this call before it runs.

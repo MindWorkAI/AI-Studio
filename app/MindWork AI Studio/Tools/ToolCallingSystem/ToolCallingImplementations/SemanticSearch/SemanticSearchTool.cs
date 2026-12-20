@@ -352,6 +352,45 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
 
     public string GetDescription() => TA("Lets the AI search the data sources of your chat itself, whenever a question calls for it.");
 
+    // The tool offers a provider only the data sources it may use, see DataSourceService, so its own minimum is no more than a floor:
+    public PerSourceConfidence GetPerSourceConfidence() => new(
+        TB("Per data source"),
+        TB("Each data source decides which providers may see its content: a local one by the confidence level in its settings, an external one by the rules of its server. A level chosen here applies to all data sources in addition. With a provider below it, AI Studio searches the data sources with every message instead."));
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names the data sources the search covers by the data sources offered right now, checked the same way as when
+    /// the call runs.
+    /// </remarks>
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var offered = await this.GetOfferedDataSourcesAsync(context.Provider, context.ChatThread);
+        return DescribeRequest(ReadRequest(arguments, offered.Searchable));
+    }
+
+    /// <summary>
+    /// Says what a search is about to do, for the user who confirms it.
+    /// </summary>
+    /// <param name="request">The search, as ReadRequest read it.</param>
+    internal static ToolCallDescription DescribeRequest(SemanticSearchRequest request)
+    {
+        var query = ToolCallValue.Of(request.Query);
+        List<ToolCallSentence> sentences =
+        [
+            request.DataSources.Count switch
+            {
+                0 => new(TB("The AI wants to search the data sources of this chat for '{0}', but none of them can be searched right now."), [query]),
+                1 => new(TB("The AI wants to search the data source '{0}' for '{1}'."), [ToolCallValue.Of(request.DataSources[0].Name), query]),
+                _ => new(TB("The AI wants to search the data sources {0} for '{1}'."), [ToolCallValue.List([..request.DataSources.Select(dataSource => dataSource.Name)]), query]),
+            }
+        ];
+
+        if (request.Page > 1)
+            sentences.Add(new(TB("The AI asks for page {0} of the results."), [ToolCallValue.Of(request.Page)]));
+
+        return new(sentences);
+    }
+
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         //

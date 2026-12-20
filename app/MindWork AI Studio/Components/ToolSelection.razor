@@ -141,5 +141,9 @@
             *@
             <MudJustifiedText Typo="Typo.caption" HtmlTag="div" Color="Color.Warning" Class="ml-2">@warningText</MudJustifiedText>
         }
+        @if (this.ShowsSearchFolders(item))
+        {
+            <ChatSearchFolderSelection Folders="@this.ShownSearchFolders" FoldersChanged="@this.SearchFoldersChanged" Disabled="@this.Disabled" />
+        }
     </div>;
 }

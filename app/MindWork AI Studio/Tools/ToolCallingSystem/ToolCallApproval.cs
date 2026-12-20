@@ -5,7 +5,8 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// </summary>
 /// <param name="Decision">How the user allowed the call; NONE when it needed no confirmation, or when it may not run.</param>
 /// <param name="DeclinedMessage">What the model reads instead of a result when the call may not run, otherwise null.</param>
-public readonly record struct ToolCallApproval(ToolApprovalDecision Decision, string? DeclinedMessage)
+/// <param name="ChangedArgumentsJson">The arguments the call runs with when the user changed them before allowing it, otherwise null, see ToolApprovalRequest.AdjustAsync.</param>
+public readonly record struct ToolCallApproval(ToolApprovalDecision Decision, string? DeclinedMessage, string? ChangedArgumentsJson = null)
 {
     /// <summary>
     /// A call which needs no confirmation.
@@ -26,5 +27,6 @@ public readonly record struct ToolCallApproval(ToolApprovalDecision Decision, st
     /// A call the user allowed.
     /// </summary>
     /// <param name="decision">How the user allowed it.</param>
-    public static ToolCallApproval Allowed(ToolApprovalDecision decision) => new(decision, null);
+    /// <param name="changedArgumentsJson">The arguments the user changed the call to before allowing it, or null when the call runs as the model sent it.</param>
+    public static ToolCallApproval Allowed(ToolApprovalDecision decision, string? changedArgumentsJson = null) => new(decision, null, changedArgumentsJson);
 }

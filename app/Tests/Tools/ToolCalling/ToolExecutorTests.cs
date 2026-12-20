@@ -82,6 +82,31 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task TheToolLearnsTheMinimumProviderConfidenceAsChosen()
+    {
+        ConfidenceLevel? seenMinimum = null;
+        var tool = new TestTool(Definition(minimumConfidence: ConfidenceLevel.MEDIUM), execute: context =>
+        {
+            seenMinimum = context.MinimumProviderConfidence;
+            return new ToolExecutionResult();
+        });
+        var registry = this.CreateRegistry(tool);
+        var executor = this.CreateToolExecutor(registry: registry);
+
+        await executor.ExecuteAsync("call-1", TOOL_ID, "{}", [(tool.GetDefinition(), tool)], new NoProvider(), new ChatThread(), order: 1);
+        var defaultMinimum = seenMinimum;
+
+        registry.SetMinimumProviderConfidence(TOOL_ID, ConfidenceLevel.HIGH);
+        await executor.ExecuteAsync("call-2", TOOL_ID, "{}", [(tool.GetDefinition(), tool)], new NoProvider(), new ChatThread(), order: 2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(defaultMinimum, Is.EqualTo(ConfidenceLevel.MEDIUM), "Without a choice, the minimum of the definition counts.");
+            Assert.That(seenMinimum, Is.EqualTo(ConfidenceLevel.HIGH), "Find Files raises the chat to the level the user chose, not to the one it declares.");
+        }
+    }
+
+    [Test]
     public async Task ABlockedCallDemandsNothing()
     {
         var tool = new TestTool(Definition(), execute: _ => throw new ToolExecutionBlockedException("The data source is not available to this provider."));
@@ -592,6 +617,121 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         Assert.That(outcome.Attachments, Is.EqualTo(new[] { attachment }));
     }
 
+    [Test]
+    public async Task AToolDescribesACallWithWhatTheCallWouldRunWith()
+    {
+        ToolCallDescriptionContext? seen = null;
+        var described = new ToolCallDescription([new ToolCallSentence("The AI wants to look up '{0}'.", [ToolCallValue.Of("tax rates")])]);
+        var tool = new TestTool(Definition())
+        {
+            Describe = (_, context) =>
+            {
+                seen = context;
+                return described;
+            },
+        };
+
+        var thread = new ChatThread();
+        var description = await this.CreateToolExecutor().DescribeCallAsync(tool.GetDefinition(), tool, """{"query":"tax rates"}""", thread, new NoProvider(), CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(description, Is.SameAs(described));
+            Assert.That(seen?.ChatThread, Is.SameAs(thread));
+            Assert.That(seen?.ProviderConfidence, Is.EqualTo(new NoProvider().Provider.GetConfidence(this.SettingsManager).Level), "The tool sees what the provider may see, as a call does.");
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichDescribesNothingGetsItsArgumentsListedWithTheSensitiveOnesMasked()
+    {
+        var tool = new TestTool(Definition()) { SensitiveTraceArgumentNames = new HashSet<string>(StringComparer.Ordinal) { "password" } };
+
+        var description = await this.Describe(tool, """{"query":"quarterly report","limit":10,"password":"not-a-real-one"}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Templates(description), Is.EqualTo(new[] { "The AI wants to call the tool with the following details:" }));
+            Assert.That(description.Details, Is.EqualTo(new Dictionary<string, string> { ["query"] = "quarterly report", ["limit"] = "10", ["password"] = "*****" }));
+        }
+    }
+
+    [Test]
+    public async Task ACallWithoutArgumentsSaysSo()
+    {
+        var description = await this.Describe(new TestTool(Definition()), "{}");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Templates(description), Is.EqualTo(new[] { "The AI wants to call the tool without any details." }));
+            Assert.That(description.Details, Is.Empty);
+        }
+    }
+
+    [TestCase("""{"query":"first","query":"second"}""", TestName = "Arguments named twice are said to be refused")]
+    [TestCase("""{"query":""", TestName = "Broken arguments are said to be refused")]
+    public async Task ArgumentsWhichNoCallCanReadAreSaidToBeRefused(string argumentsJson)
+    {
+        var asked = false;
+        var tool = new TestTool(Definition())
+        {
+            Describe = (_, _) =>
+            {
+                asked = true;
+                return null;
+            },
+        };
+
+        var description = await this.Describe(tool, argumentsJson);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Templates(description).First(), Is.EqualTo("The tool cannot read the details which the AI sent, so it will refuse the call."));
+            Assert.That(asked, Is.False, "The call would not run, so the tool must not describe it as if it did.");
+        }
+    }
+
+    [Test]
+    public async Task ArgumentsWhichTheToolRefusesAreSaidToBeRefused()
+    {
+        var tool = new TestTool(Definition()) { Describe = (_, _) => throw new ArgumentException("The argument 'limit' must be a positive number.") };
+
+        var description = await this.Describe(tool, """{"limit":-1}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Templates(description), Is.EqualTo(new[] { "The tool cannot read the details which the AI sent, so it will refuse the call.", "The AI sent the following:" }));
+            Assert.That(description.Details, Is.EqualTo(new Dictionary<string, string> { ["limit"] = "-1" }));
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichFailsToDescribeACallGetsItsArgumentsListedAndLogged()
+    {
+        var tool = new TestTool(Definition()) { Describe = (_, _) => throw new InvalidOperationException("The index is not ready.") };
+        var log = new LogRecorder();
+
+        var description = await this.Describe(tool, """{"query":"tax rates"}""", log);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Templates(description), Is.EqualTo(new[] { "The AI wants to call the tool with the following details:" }));
+            Assert.That(description.Details, Is.EqualTo(new Dictionary<string, string> { ["query"] = "tax rates" }));
+            Assert.That(log.Entries.Select(entry => entry.Level), Is.EqualTo(new[] { LogLevel.Warning }));
+        }
+    }
+
+    [Test]
+    public void StoppingWhileACallIsDescribedStopsTheRequest()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
+        cancellation.Cancel();
+        var tool = new TestTool(Definition()) { Describe = (_, _) => throw new OperationCanceledException(token) };
+
+        Assert.That(async () => await this.Describe(tool, "{}", token: token), Throws.InstanceOf<OperationCanceledException>());
+    }
+
     private static ManagedWebDocumentAttachment StagedDocument(string filePath) => new(Path.GetFileName(filePath), filePath, SUSPICIOUS_PASSAGE.Length, "https://example.org/report.pdf", "Report", true);
 
     private static void AssertDemandsNothing(ToolCallOutcome outcome)
@@ -634,6 +774,14 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         var executor = this.CreateToolExecutor(runtime, logger);
         return executor.ExecuteAsync("call-1", TOOL_ID, argumentsJson, [(tool.GetDefinition(), tool)], new NoProvider(), thread, order: 1, token: token);
     }
+
+    /// <summary>
+    /// Describes a call of the test tool for its confirmation.
+    /// </summary>
+    private Task<ToolCallDescription> Describe(TestTool tool, string argumentsJson, ILogger<ToolExecutor>? logger = null, CancellationToken token = default) =>
+        this.CreateToolExecutor(logger: logger).DescribeCallAsync(tool.GetDefinition(), tool, argumentsJson, new ChatThread(), new NoProvider(), token);
+
+    private static IEnumerable<string> Templates(ToolCallDescription description) => description.Sentences.Select(sentence => sentence.Template);
 
     /// <summary>
     /// Executes a tool with the given runtime, which filters the passage it was made for.

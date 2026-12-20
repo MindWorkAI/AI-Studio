@@ -180,6 +180,18 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
 
     public IReadOnlySet<string> SensitiveTraceArgumentNames => new HashSet<string>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Reads the address of the page to read, which has to be an absolute HTTP or HTTPS address.
+    /// </summary>
+    internal static Uri ReadUrl(JsonElement arguments)
+    {
+        var urlText = ToolArgumentReader.ReadRequiredString(arguments, URL_ARGUMENT);
+        if (!Uri.TryCreate(urlText, UriKind.Absolute, out var url) || url is not { Scheme: "http" or "https" })
+            throw new ArgumentException("Argument 'url' must be a valid HTTP or HTTPS URL.");
+
+        return url;
+    }
+
     public string GetDisplayName() => TB("Read Web Page");
 
     public string GetDescription() => TA("Load a web page and extract its readable content, links, and page details.");
@@ -215,6 +227,10 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         TIMEOUT_SECONDS_SETTING => DEFAULT_TIMEOUT_SECONDS.ToString(),
         MAX_CONTENT_CHARACTERS_SETTING => DEFAULT_MAX_CONTENT_CHARACTERS.ToString(),
         MAX_DOCUMENT_MEGABYTES_SETTING => DEFAULT_MAX_DOCUMENT_MEGABYTES.ToString(),
+        FREE_ADDRESS_CHOICE_SETTING => DEFAULT_FREE_ADDRESS_CHOICE.ToString(),
+        INTERNAL_PAGE_OUTBOUND_DATA_RESTRICTION_SETTING => DEFAULT_INTERNAL_PAGE_OUTBOUND_DATA_RESTRICTION.ToString(),
+        DOCUMENT_ACCESS_SETTING => DEFAULT_DOCUMENT_ACCESS.ToString(),
+        ATTACH_DOCUMENTS_SETTING => DEFAULT_ATTACHED_DOCUMENTS.ToString(),
         _ => null,
     };
 
@@ -655,11 +671,24 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
                 """;
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names the server by its ASCII form, see Uri.IdnHost, so that an address which only looks like a known one, with
+    /// a Cyrillic letter in its name, say, shows a name nobody mistakes for it.
+    /// </remarks>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var url = ReadUrl(arguments);
+        return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription(
+        [
+            new(TB("The AI wants to read the web page '{0}'."), [ToolCallValue.Of(url.OriginalString)]),
+            new(TB("To do so, AI Studio contacts the server '{0}'."), [ToolCallValue.Of(url.IdnHost)])
+        ]));
+    }
+
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        var urlText = ToolArgumentReader.ReadRequiredString(arguments, URL_ARGUMENT);
-        if (!Uri.TryCreate(urlText, UriKind.Absolute, out var url) || url is not { Scheme: "http" or "https" })
-            throw new ArgumentException("Argument 'url' must be a valid HTTP or HTTPS URL.");
+        var url = ReadUrl(arguments);
 
         //
         // Checked before anything is logged or sent: an address the model made up may carry

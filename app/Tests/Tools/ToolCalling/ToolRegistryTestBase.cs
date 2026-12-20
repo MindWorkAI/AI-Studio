@@ -75,7 +75,8 @@ public abstract class ToolRegistryTestBase
     /// </summary>
     /// <param name="runtime">What filters a result for prompt injections; when left out, a runtime which cannot be reached.</param>
     /// <param name="logger">What the executor writes to; when left out, nowhere.</param>
-    protected ToolExecutor CreateToolExecutor(RustService? runtime = null, ILogger<ToolExecutor>? logger = null) => new(this.CreateToolSettingsService(), new PromptInjectionGuardService(runtime ?? this.rustService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), logger ?? NullLogger<ToolExecutor>.Instance);
+    /// <param name="registry">Where the executor reads the minimum provider confidence of a tool; when left out, a registry without tools.</param>
+    protected ToolExecutor CreateToolExecutor(RustService? runtime = null, ILogger<ToolExecutor>? logger = null, ToolRegistry? registry = null) => new(this.CreateToolSettingsService(), registry ?? this.CreateRegistry(), new PromptInjectionGuardService(runtime ?? this.rustService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), logger ?? NullLogger<ToolExecutor>.Instance);
 
     protected ToolResolutionContext ContextFor(AIStudio.Settings.Provider provider) => new()
     {
@@ -172,6 +173,13 @@ public abstract class ToolRegistryTestBase
         // Named after its ID, so a test can tell the tools apart wherever their names appear:
         public string GetDisplayName() => definition.Id;
 
+        /// <summary>
+        /// The defaults of the settings fields, by field name; when left out, none, as for a tool which names no default.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> SettingsFieldDefaults { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => this.SettingsFieldDefaults.GetValueOrDefault(fieldName);
+
         public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition registeredDefinition, ToolResolutionContext context, CancellationToken token = default)
         {
             this.ResolveCount++;
@@ -193,6 +201,22 @@ public abstract class ToolRegistryTestBase
         /// The arguments whose values the trace hides; when left out, none.
         /// </summary>
         public IReadOnlySet<string> SensitiveTraceArgumentNames { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// How the tool describes a call for its confirmation; when left out, not at all, as a tool which says nothing.
+        /// </summary>
+        public Func<JsonElement, ToolCallDescriptionContext, ToolCallDescription?>? Describe { get; init; }
+
+        public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+            ValueTask.FromResult(this.Describe?.Invoke(arguments, context));
+
+        /// <summary>
+        /// What the user may change about a call before confirming it; when left out, nothing, as for most tools.
+        /// </summary>
+        public Func<JsonElement, ToolCallDescriptionContext, ToolCallAdjustment?>? Adjust { get; init; }
+
+        public ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+            ValueTask.FromResult(this.Adjust?.Invoke(arguments, context));
 
         public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
         {
@@ -216,6 +240,11 @@ public abstract class ToolRegistryTestBase
         /// </summary>
         public string SystemPromptInstructions { get; init; } = string.Empty;
 
+        /// <summary>
+        /// Whether each source sets its own level; when left out, no, as for most collections.
+        /// </summary>
+        public PerSourceConfidence? PerSourceConfidence { get; init; }
+
         public ToolCollectionDefinition GetDefinition() => new()
         {
             Id = id,
@@ -229,5 +258,7 @@ public abstract class ToolRegistryTestBase
         public string GetDisplayName() => id;
 
         public string GetDescription() => id;
+
+        public PerSourceConfidence? GetPerSourceConfidence() => this.PerSourceConfidence;
     }
 }

@@ -8925,6 +8925,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1875575968"] = "Klicken
 -- Click here to attach files.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1875575968::INFORMAL"] = "Klicke hier, um Dateien anzuhängen."
 
+-- Folders cannot be attached. Please drop files instead.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T2108607248"] = "Ordner können nicht angehängt werden. Bitte legen Sie stattdessen Dateien ab."
+
+-- Folders cannot be attached. Please drop files instead.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T2108607248::INFORMAL"] = "Ordner können nicht angehängt werden. Bitte leg stattdessen Dateien ab."
+
 -- Transcribe media files
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T2178031033"] = "Mediendateien transkribieren"
 
@@ -8957,6 +8963,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T3172443094"] = "Für Me
 
 -- Media files require a configured transcription provider. Configure one in the transcription settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T3172443094::INFORMAL"] = "Für Mediendateien muss ein Transkriptionsanbieter eingerichtet sein. Richte in den Transkriptionseinstellungen einen Anbieter ein."
+
+-- Folders cannot be attached.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T318166700"] = "Ordner können nicht angehängt werden."
 
 -- The selected audio and video files will be prepared locally. Their audio will then be uploaded to the configured transcription provider.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T322693339"] = "Die ausgewählten Audio- und Videodateien werden lokal vorbereitet. Anschließend werden die Audiodaten an den konfigurierten Transkriptionsanbieter hochgeladen."
@@ -8993,6 +9002,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1317408357"] = "Generieru
 
 -- Save chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1516264254"] = "Chat speichern"
+
+-- To let the AI search them, select Find Files in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1541000654"] = "Damit die KI sie durchsuchen kann, wählen Sie in der Werkzeugauswahl „Dateien finden“ aus und legen Sie die Ordner dann erneut ab."
+
+-- To let the AI search them, select Find Files in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1541000654::INFORMAL"] = "Damit die KI sie durchsuchen kann, wähle in der Werkzeugauswahl „Dateien finden“ aus und lege die Ordner dann erneut ab."
 
 -- The media file could not be transcribed.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1543974632"] = "Die Mediendatei konnte nicht transkribiert werden."
@@ -9155,6 +9170,51 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T831965343::INFORMAL"] = "
 
 -- approx. {0} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T857715435"] = "ca. {0} Token"
+
+-- Select a folder for the AI to search
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1503448499"] = "Ordner für die Suche der KI auswählen"
+
+-- The AI searches your home folder and the folders below.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1555496200"] = "Die KI durchsucht Ihren Benutzerordner und die folgenden Ordner."
+
+-- The AI searches your home folder and the folders below.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1555496200::INFORMAL"] = "Die KI durchsucht deinen Benutzerordner und die folgenden Ordner."
+
+-- The AI searches only the folders below.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1883949815"] = "Die KI durchsucht nur die folgenden Ordner."
+
+-- The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T192739141"] = "Die KI durchsucht die festen Ordner aus den Einstellungen von „Dateien finden“: {0}. Fügen Sie einen Ordner hinzu, damit sie auch einen weiteren durchsucht."
+
+-- The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T192739141::INFORMAL"] = "Die KI durchsucht die festen Ordner aus den Einstellungen von „Dateien finden“: {0}. Füge einen Ordner hinzu, damit sie auch einen weiteren durchsucht."
+
+-- Not available right now
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3146699123"] = "Derzeit nicht verfügbar"
+
+-- The settings of Find Files allow only the folders you choose here. Add a folder so that the AI can search for files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3322547081"] = "Die Einstellungen von „Dateien finden“ erlauben nur die Ordner, die Sie hier auswählen. Fügen Sie einen Ordner hinzu, damit die KI nach Dateien suchen kann."
+
+-- The settings of Find Files allow only the folders you choose here. Add a folder so that the AI can search for files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3322547081::INFORMAL"] = "Die Einstellungen von „Dateien finden“ erlauben nur die Ordner, die du hier auswählst. Füge einen Ordner hinzu, damit die KI nach Dateien suchen kann."
+
+-- Excluded in the tool settings
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3690206578"] = "In den Werkzeugeinstellungen ausgeschlossen"
+
+-- Add folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3732126600"] = "Ordner hinzufügen"
+
+-- The AI searches your home folder. Add a folder to search outside of it as well, such as another drive.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3768595544"] = "Die KI durchsucht Ihren Benutzerordner. Fügen Sie einen Ordner hinzu, damit sie auch außerhalb davon sucht, z. B. auf einem anderen Laufwerk."
+
+-- The AI searches your home folder. Add a folder to search outside of it as well, such as another drive.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3768595544::INFORMAL"] = "Die KI durchsucht deinen Benutzerordner. Füge einen Ordner hinzu, damit sie auch außerhalb davon sucht, z. B. auf einem anderen Laufwerk."
+
+-- The AI searches the folders below and the fixed folders from the settings of Find Files: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4171837293"] = "Die KI durchsucht die folgenden Ordner und die festen Ordner aus den Einstellungen von „Dateien finden“: {0}."
+
+-- Remove folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4233159539"] = "Ordner entfernen"
 
 -- Create template from current chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATTEMPLATESELECTION::T1112722156"] = "Vorlage aus aktuellem Chat erstellen"
@@ -9771,6 +9831,78 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCECLOUDEMBEDDINGWARNING::T3793916
 -- The selected file
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCECLOUDEMBEDDINGWARNING::T3999057817"] = "Die ausgewählte Datei"
 
+-- Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1034185357"] = "Möchten Sie, dass der Index statt „{2}“ den Branch „{0}“ des Git-Repositorys „{1}“ enthält? AI Studio entfernt die Dateien, die auf „{0}“ fehlen, aus dem Index und bereitet die neuen und geänderten Dateien vor. Bei einem Einbettungsanbieter in der Cloud kostet das Geld. Wenn Sie später „{2}“ wieder auschecken, enthält der Index weiterhin „{0}“, bis Sie sich anders entscheiden."
+
+-- Do you want the index to hold the branch '{0}' of the Git repository '{1}' instead of '{2}'? AI Studio removes the files missing on '{0}' from the index and prepares the new and changed ones. With a cloud embedding provider, this costs money. Should you check out '{2}' again later, the index keeps holding '{0}' until you choose otherwise.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1034185357::INFORMAL"] = "Möchtest du, dass der Index statt „{2}“ den Branch „{0}“ des Git-Repositorys „{1}“ enthält? AI Studio entfernt die Dateien, die auf „{0}“ fehlen, aus dem Index und bereitet die neuen und geänderten Dateien vor. Bei einem Einbettungsanbieter in der Cloud kostet das Geld. Wenn du später „{2}“ wieder auscheckst, enthält der Index weiterhin „{0}“, bis du dich anders entscheidest."
+
+-- Index the checked-out branch instead
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1037996426"] = "Stattdessen den ausgecheckten Branch indexieren"
+
+-- None yet
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1093783801"] = "Noch keiner"
+
+-- When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on "Keep Git repositories on their indexed branch?" in the settings of this data source.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1178476806"] = "Wenn Sie in einem dieser Git-Repositorys einen anderen Branch auschecken, entfernt AI Studio die Dateien, die auf diesem Branch fehlen, aus dem Index und bereitet die neuen und geänderten Dateien vor. Beim Zurückwechseln geschieht dasselbe noch einmal. Das kostet Zeit und bei einem Einbettungsanbieter in der Cloud auch Geld. Damit die Dateien unverändert im Index bleiben, während ein anderer Branch ausgecheckt ist, schalten Sie in den Einstellungen dieser Datenquelle „Git-Repositorys auf ihrem indexierten Branch halten?“ ein."
+
+-- When you check out another branch in one of these Git repositories, AI Studio removes the files missing on that branch from the index and prepares the new and changed ones. Switching back does the same again. This takes time and, with a cloud embedding provider, costs money. To keep the files in the index as they are while another branch is checked out, switch on "Keep Git repositories on their indexed branch?" in the settings of this data source.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1178476806::INFORMAL"] = "Wenn du in einem dieser Git-Repositorys einen anderen Branch auscheckst, entfernt AI Studio die Dateien, die auf diesem Branch fehlen, aus dem Index und bereitet die neuen und geänderten Dateien vor. Beim Zurückwechseln geschieht dasselbe noch einmal. Das kostet Zeit und bei einem Einbettungsanbieter in der Cloud auch Geld. Damit die Dateien unverändert im Index bleiben, während ein anderer Branch ausgecheckt ist, schalte in den Einstellungen dieser Datenquelle „Git-Repositorys auf ihrem indexierten Branch halten?“ ein."
+
+-- Git repositories
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1201359693"] = "Git-Repositorys"
+
+-- Not bound to a branch yet
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1600694310"] = "Noch an keinen Branch gebunden"
+
+-- AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1837426578"] = "AI Studio hält jedes Git-Repository dieser Datenquelle auf dem Branch, den der Index enthält. Wenn Sie einen anderen Branch auschecken oder solange Git gerade arbeitet, bleiben die Dateien dieses Repositorys unverändert im Index, sodass Sie sie weiterhin durchsuchen können, und AI Studio aktualisiert sie wieder, sobald der indexierte Branch zurück ist. Soll der Index stattdessen den ausgecheckten Branch enthalten, verwenden Sie die Schaltfläche neben dem Repository."
+
+-- AI Studio keeps each Git repository of this data source on the branch the index holds. When you check out another branch, or while Git is at work, the files of that repository stay in the index as they are, so you can still search them, and AI Studio updates them again once the indexed branch is back. To let the index hold the checked-out branch instead, use the button next to the repository.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T1837426578::INFORMAL"] = "AI Studio hält jedes Git-Repository dieser Datenquelle auf dem Branch, den der Index enthält. Wenn du einen anderen Branch auscheckst oder solange Git gerade arbeitet, bleiben die Dateien dieses Repositorys unverändert im Index, sodass du sie weiterhin durchsuchen kannst, und AI Studio aktualisiert sie wieder, sobald der indexierte Branch zurück ist. Soll der Index stattdessen den ausgecheckten Branch enthalten, verwende die Schaltfläche neben dem Repository."
+
+-- Index the Checked-Out Branch
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T202573056"] = "Ausgecheckten Branch indexieren"
+
+-- Up to date
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2070757503"] = "Aktuell"
+
+-- Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2180630774"] = "Ihre Auswahl konnte nicht gespeichert werden: Entweder hält AI Studio dieses Repository nicht mehr auf seinem Branch oder der Index ist nicht erreichbar. Bitte versuchen Sie es erneut, sobald die Datenquelle aktualisiert wurde."
+
+-- Your choice could not be recorded: either AI Studio no longer keeps this repository on its branch, or the index cannot be reached. Please try again once the data source was updated.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2180630774::INFORMAL"] = "Deine Auswahl konnte nicht gespeichert werden: Entweder hält AI Studio dieses Repository nicht mehr auf seinem Branch oder der Index ist nicht erreichbar. Bitte versuche es erneut, sobald die Datenquelle aktualisiert wurde."
+
+-- Kept as indexed
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2686888394"] = "Unverändert im Index"
+
+-- Git is at work
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2810575063"] = "Git arbeitet gerade"
+
+-- Indexed
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T2906901514"] = "Indexiert"
+
+-- No branch (detached HEAD)
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3490164281"] = "Kein Branch (detached HEAD)"
+
+-- Actions
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3865031940"] = "Aktionen"
+
+-- Repository
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T3882076341"] = "Repository"
+
+-- State
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T502047894"] = "Status"
+
+-- Checked out
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T532230022"] = "Ausgecheckt"
+
+-- Edit this data source
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T878700886"] = "Diese Datenquelle bearbeiten"
+
+-- Kept while Git is at work
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEGITREPOSITORIES::T97156734"] = "Unverändert, solange Git arbeitet"
+
 -- AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T1006756723"] = "AI Studio sichert gerade die Indexe Ihrer Datenquellen oder stellt sie wieder her. Bitte versuchen Sie es erneut, sobald der Vorgang abgeschlossen ist."
 
@@ -9809,6 +9941,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T1652430727"] = "Ex
 
 -- Delete Data Source
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T1849107431"] = "Datenquelle löschen"
+
+-- Resume updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T190030524"] = "Aktualisierungen fortsetzen"
 
 -- Are you sure you want to delete the mailbox '{0}'? Your mails stay on the server as they are. AI Studio only deletes its index of them and the stored password.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T2067030738"] = "Möchten Sie das Postfach „{0}“ wirklich löschen? Ihre E-Mails bleiben unverändert auf dem Server. AI Studio löscht lediglich den dazugehörigen Index und das gespeicherte Passwort."
@@ -9914,6 +10049,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4027572258"] = "F�
 
 -- This ERI data source has an access token configured. Do you want to include the encrypted access token in the export? Note: The recipient will need the same encryption secret to use the access token.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4027572258::INFORMAL"] = "Für diese ERI-Datenquelle ist ein Zugangstoken konfiguriert. Möchtest du das verschlüsselte Zugangstoken in den Export aufnehmen? Hinweis: Der Empfänger benötigt dasselbe Geheimnis für die Verschlüsselung, um das Zugangstoken verwenden zu können."
+
+-- Pause updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4099633551"] = "Aktualisierungen pausieren"
 
 -- Waiting for indexing status
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEMANAGEMENT::T4108252513"] = "Warten auf Indexierungsstatus"
@@ -10130,6 +10268,27 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T4047623216"] = "
 
 -- The index of this data source cannot be read anymore. Open your data source settings with the gear icon above, then use the repair action there.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T4047623216::INFORMAL"] = "Der Index dieser Datenquelle kann nicht mehr gelesen werden. Öffne die Einstellungen deiner Datenquelle über das Zahnradsymbol oben und führe dort die Reparaturaktion aus."
+
+-- This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T624894309"] = "Diese Datenquelle wartet darauf, erneut indexiert zu werden, aber ihre Aktualisierungen sind pausiert. Öffnen Sie die Einstellungen Ihrer Datenquelle über das Zahnradsymbol oben und setzen Sie die Aktualisierungen dort fort. Bis dahin kann die Datenquelle nicht durchsucht werden."
+
+-- This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCESELECTIONROW::T624894309::INFORMAL"] = "Diese Datenquelle wartet darauf, erneut indexiert zu werden, aber ihre Aktualisierungen sind pausiert. Öffne die Einstellungen deiner Datenquelle über das Zahnradsymbol oben und setze die Aktualisierungen dort fort. Bis dahin kann die Datenquelle nicht durchsucht werden."
+
+-- Updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T1211135397"] = "Aktualisierungen"
+
+-- No, keep the index up to date
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T3102714214"] = "Nein, den Index aktuell halten"
+
+-- Pause the updates?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T349805121"] = "Aktualisierungen pausieren?"
+
+-- Yes, keep the index as it is until you resume the updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T4174771884"] = "Ja, den Index unverändert lassen, bis Sie die Aktualisierungen fortsetzen"
+
+-- Yes, keep the index as it is until you resume the updates
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATASOURCEUPDATESPAUSESWITCH::T4174771884::INFORMAL"] = "Ja, den Index unverändert lassen, bis du die Aktualisierungen fortsetzt"
 
 -- Settings of chat compression
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DIALOGTITLEWITHCHATCOMPRESSIONSETTINGS::T1424138911"] = "Einstellungen zum Komprimieren von Chats"
@@ -10505,6 +10664,36 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNHELP::T967949655"] = "Alle Dok
 
 -- Pattern help and examples
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNSELECTION::T1369669520"] = "Hilfe und Beispiele zu Dateimustern"
+
+-- Select a folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T1258911254"] = "Ordner auswählen"
+
+-- Folders
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T1412427146"] = "Ordner"
+
+-- The folder '{0}' is in the list already.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T2021360096"] = "Der Ordner „{0}“ steht bereits in der Liste."
+
+-- AI Studio cannot add the folder '{0}', because its path contains a semicolon or a line break, which separate the folders of this list.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3303901210"] = "AI Studio kann den Ordner „{0}“ nicht hinzufügen, weil sein Pfad ein Semikolon oder einen Zeilenumbruch enthält, die in dieser Liste die Ordner trennen."
+
+-- The list holds no folder.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3658514211"] = "Die Liste enthält keinen Ordner."
+
+-- Add folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T3732126600"] = "Ordner hinzufügen"
+
+-- Your home folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T409529319"] = "Ihr Benutzerordner"
+
+-- Your home folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T409529319::INFORMAL"] = "Dein Benutzerordner"
+
+-- Remove folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T4233159539"] = "Ordner entfernen"
+
+-- Restore default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T913168756"] = "Standard wiederherstellen"
 
 -- LLMs can make mistakes. Check important information.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::HALLUZINATIONREMINDER::T3528806904"] = "LLMs können Fehler machen. Überprüfen Sie wichtige Informationen."
@@ -12309,20 +12498,32 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOKENIZERHINT::T924854143::INFORMAL"] = "
 -- Decline
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T1491791673"] = "Ablehnen"
 
+-- The AI wants to use the tool '{0}'
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2301377558"] = "Die KI möchte das Werkzeug „{0}“ verwenden"
+
 -- Run
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2371348074"] = "Ausführen"
+
+-- Select the folder for this tool call
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2705022285"] = "Ordner für diesen Werkzeugaufruf auswählen"
+
+-- The folder of this tool call could not be changed.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2724056208"] = "Der Ordner dieses Werkzeugaufrufs konnte nicht geändert werden."
 
 -- Always allow in this chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T2877127686"] = "In diesem Chat immer erlauben"
 
+-- Change folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3135774387"] = "Ordner ändern"
+
 -- This tool always asks before it runs, regardless of the settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3360556519"] = "Dieses Werkzeug fragt immer nach, bevor es ausgeführt wird, unabhängig von den Einstellungen."
 
--- The AI wants to use the tool '{0}'. Do you want to allow it?
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3746709998"] = "Die KI möchte das Werkzeug „{0}“ verwenden. Möchten Sie das erlauben?"
+-- Do you want to allow this request?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLDESCRIPTIONVIEW::T1736328519"] = "Möchten Sie diese Anfrage erlauben?"
 
--- The AI wants to use the tool '{0}'. Do you want to allow it?
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3746709998::INFORMAL"] = "Die KI möchte das Werkzeug „{0}“ verwenden. Möchtest du das erlauben?"
+-- Do you want to allow this request?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLDESCRIPTIONVIEW::T1736328519::INFORMAL"] = "Möchtest du diese Anfrage erlauben?"
 
 -- Tool selection is hidden
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLDEFAULTSCONFIGURATION::T2096103917"] = "Werkzeugauswahl ist ausgeblendet"
@@ -14181,6 +14382,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEERI_V1INFODIALOG::T951463987"] = "
 -- Folder
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T104168189"] = "Ordner"
 
+-- When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1046847036"] = "Wenn Sie in einem Git-Repository dieses Ordners einen anderen Branch auschecken, behält AI Studio die Dateien des indexierten Branches im Index. Andernfalls würde es die Dateien, die auf dem anderen Branch fehlen, entfernen und nach dem Zurückwechseln erneut vorbereiten. Das kostet Zeit und womöglich Geld. Der Rest des Ordners bleibt aktuell. Die Seite „Einbettungen im Hintergrund“ listet solche Repositorys auf, und Sie können dort stattdessen den ausgecheckten Branch indexieren lassen."
+
+-- When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1046847036::INFORMAL"] = "Wenn du in einem Git-Repository dieses Ordners einen anderen Branch auscheckst, behält AI Studio die Dateien des indexierten Branches im Index. Andernfalls würde es die Dateien, die auf dem anderen Branch fehlen, entfernen und nach dem Zurückwechseln erneut vorbereiten. Das kostet Zeit und womöglich Geld. Der Rest des Ordners bleibt aktuell. Die Seite „Einbettungen im Hintergrund“ listet solche Repositorys auf, und du kannst dort stattdessen den ausgecheckten Branch indexieren lassen."
+
 -- Hide Expert Settings
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1108876344"] = "Experten-Einstellungen ausblenden"
 
@@ -14244,6 +14451,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1827669611:
 -- Update
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1847791252"] = "Aktualisieren"
 
+-- Yes, keep each repository on the branch the index holds
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1888666781"] = "Ja, jedes Repository auf dem Branch halten, den der Index enthält"
+
 -- Hidden files and folders
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T1902969218"] = "Versteckte Dateien und Ordner"
 
@@ -14270,6 +14480,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2406580478:
 
 -- Search results
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2499087427"] = "Suchergebnisse"
+
+-- While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2501631121"] = "Solange die Aktualisierungen pausiert sind, beobachtet AI Studio diesen Ordner nicht und indexiert keine Änderungen darin. Die Datenquelle bleibt mit dem durchsuchbar, was ihr Index enthält. Pausieren Sie die Aktualisierungen z. B., bevor Sie einen alten Branch eines Git-Repositorys auschecken: Andernfalls entfernt AI Studio die Dateien, die auf diesem Branch fehlen, aus dem Index und bereitet sie nach dem Zurückwechseln erneut vor. Wenn Sie die Aktualisierungen fortsetzen, indexiert AI Studio nur, was sich in der Zwischenzeit geändert hat."
+
+-- While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2501631121::INFORMAL"] = "Solange die Aktualisierungen pausiert sind, beobachtet AI Studio diesen Ordner nicht und indexiert keine Änderungen darin. Die Datenquelle bleibt mit dem durchsuchbar, was ihr Index enthält. Pausiere die Aktualisierungen z. B., bevor du einen alten Branch eines Git-Repositorys auscheckst: Andernfalls entfernt AI Studio die Dateien, die auf diesem Branch fehlen, aus dem Index und bereitet sie nach dem Zurückwechseln erneut vor. Wenn du die Aktualisierungen fortsetzt, indexiert AI Studio nur, was sich in der Zwischenzeit geändert hat."
 
 -- Data sharing
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T2623330465"] = "Weitergabe der Daten"
@@ -14313,6 +14529,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3119708878"
 -- Audio and video files which this data source selects are skipped until you choose a transcription provider in the settings.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3119708878::INFORMAL"] = "Audio- und Videodateien, die diese Datenquelle auswählt, werden übersprungen, bis du in den Einstellungen einen Transkriptionsanbieter auswählst."
 
+-- Keep Git repositories on their indexed branch?
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3189067937"] = "Git-Repositorys auf ihrem indexierten Branch halten?"
+
 -- File size limit
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3225743883"] = "Maximale Dateigröße"
 
@@ -14321,6 +14540,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3242265813"
 
 -- Please enter 0 or a positive overlap length.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3242265813::INFORMAL"] = "Bitte gib 0 oder eine positive Überlappungslänge ein."
+
+-- No, index whichever branch is checked out
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3303624398"] = "Nein, den jeweils ausgecheckten Branch indexieren"
 
 -- Ignore files larger than
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALDIRECTORYDIALOG::T3353866230"] = "Dateien ignorieren, die größer sind als"
@@ -14639,6 +14861,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T787118522"] = "D
 
 -- Data Source Name
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T813773421"] = "Name der Datenquelle"
+
+-- While the updates are paused, AI Studio neither watches this file nor indexes any change to it, and the data source stays searchable with what its index holds. When you resume the updates, AI Studio indexes the file again only if it changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T82273155"] = "Solange die Aktualisierungen pausiert sind, beobachtet AI Studio diese Datei nicht und indexiert keine Änderungen daran. Die Datenquelle bleibt mit dem durchsuchbar, was ihr Index enthält. Wenn Sie die Aktualisierungen fortsetzen, indexiert AI Studio die Datei nur dann erneut, wenn sie sich in der Zwischenzeit geändert hat."
+
+-- While the updates are paused, AI Studio neither watches this file nor indexes any change to it, and the data source stays searchable with what its index holds. When you resume the updates, AI Studio indexes the file again only if it changed in the meantime.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T82273155::INFORMAL"] = "Solange die Aktualisierungen pausiert sind, beobachtet AI Studio diese Datei nicht und indexiert keine Änderungen daran. Die Datenquelle bleibt mit dem durchsuchbar, was ihr Index enthält. Wenn du die Aktualisierungen fortsetzt, indexiert AI Studio die Datei nur dann erneut, wenn sie sich in der Zwischenzeit geändert hat."
 
 -- Cancel
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCELOCALFILEDIALOG::T900713019"] = "Abbrechen"
@@ -14991,6 +15219,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T529871858::INFORMA
 -- Where a chat may send data after reading mails
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T591689002"] = "Wohin ein Chat Daten senden darf, nachdem er E-Mails gelesen hat"
 
+-- While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T676827166"] = "Solange die Aktualisierungen pausiert sind, synchronisiert AI Studio dieses Postfach nicht, und die E-Mails, die bereits in seinem Index sind, bleiben durchsuchbar. Wenn Sie die Aktualisierungen fortsetzen, synchronisiert AI Studio das Postfach sofort."
+
+-- While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T676827166::INFORMAL"] = "Solange die Aktualisierungen pausiert sind, synchronisiert AI Studio dieses Postfach nicht, und die E-Mails, die bereits in seinem Index sind, bleiben durchsuchbar. Wenn du die Aktualisierungen fortsetzt, synchronisiert AI Studio das Postfach sofort."
+
 -- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. Without a folder, AI Studio indexes the whole mailbox, apart from the trash and the junk folder.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T692644454"] = "Wählen Sie den Ordner aus, den AI Studio einschließlich seiner Unterordner indexiert. Die KI liest nur aus diesem Ordner und, wenn Sie sie unten einbeziehen, aus Ihren gesendeten E-Mails und Entwürfen. Wenn Sie keinen Ordner auswählen, indexiert AI Studio das gesamte Postfach – mit Ausnahme des Papierkorbs und des Spam-Ordners."
 
@@ -15260,6 +15494,21 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T5849365
 
 -- Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read templates of up to {1} MB.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T90192969"] = "Ohne ihre Bilder belegt diese Vorlage {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio Vorlagen mit bis zu {1} MB lesen."
+
+-- AI Studio checks whether the embedding provider computes the same digital fingerprints (vectors) as those stored for your data sources. Where it does, everything prepared for them stays, and nothing has to be prepared again. For this, some of their stored texts go to the embedding provider.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T1795977747"] = "AI Studio prüft, ob der Einbettungsanbieter dieselben digitalen Fingerabdrücke (Vektoren) berechnet, die für Ihre Datenquellen gespeichert sind. Wo das zutrifft, bleibt alles erhalten, was für sie vorbereitet wurde, und nichts muss erneut vorbereitet werden. Dazu gehen einige ihrer gespeicherten Texte an den Einbettungsanbieter."
+
+-- AI Studio checks whether the embedding provider computes the same digital fingerprints (vectors) as those stored for your data sources. Where it does, everything prepared for them stays, and nothing has to be prepared again. For this, some of their stored texts go to the embedding provider.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T1795977747::INFORMAL"] = "AI Studio prüft, ob der Einbettungsanbieter dieselben digitalen Fingerabdrücke (Vektoren) berechnet, die für deine Datenquellen gespeichert sind. Wo das zutrifft, bleibt alles erhalten, was für sie vorbereitet wurde, und nichts muss erneut vorbereitet werden. Dazu gehen einige ihrer gespeicherten Texte an den Einbettungsanbieter."
+
+-- Comparing '{0}' ({1} of {2})...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T3921485242"] = "„{0}“ wird verglichen ({1} von {2}) …"
+
+-- Preparing the comparison...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T4070699905"] = "Vergleich wird vorbereitet …"
+
+-- Skip the comparison
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T772629494"] = "Vergleich überspringen"
 
 -- Embedding Name
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGMETHODDIALOG::T1427271797"] = "Name der Einbettung"
@@ -18810,11 +19059,20 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4219288380"] 
 -- Your organization decides whether this tool requires confirmation.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4219288380::INFORMAL"] = "Deine Organisation legt fest, ob dieses Werkzeug bestätigungspflichtig ist."
 
+-- Default ({0})
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T4271800371"] = "Standard ({0})"
+
 -- Your organization suggests this choice. You can change it.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T451748803"] = "Ihre Organisation schlägt diese Auswahl vor. Sie können sie ändern."
 
 -- Your organization suggests this choice. You can change it.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T451748803::INFORMAL"] = "Deine Organisation schlägt diese Auswahl vor. Du kannst sie ändern."
+
+-- Please correct the excluded files and folders before saving.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T484788618"] = "Bitte korrigieren Sie die ausgeschlossenen Dateien und Ordner vor dem Speichern."
+
+-- Please correct the excluded files and folders before saving.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T484788618::INFORMAL"] = "Bitte korrigiere die ausgeschlossenen Dateien und Ordner vor dem Speichern."
 
 -- Cancel
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SETTINGS::TOOLSETTINGSDIALOG::T900713019"] = "Abbrechen"
@@ -19653,6 +19911,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::CHAT::T733672375::INFORMAL"] = "Arbeitsbereich
 -- Mail {0} of {1} is being indexed.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1030874026"] = "E-Mail {0} von {1} wird indexiert."
 
+-- Updates paused while another branch is checked out in the Git repository of this data source than the index holds. The data source stays searchable with the files of the indexed branch, and its updates go on once that branch is back.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1068056776"] = "Aktualisierungen pausiert, solange im Git-Repository dieser Datenquelle ein anderer Branch ausgecheckt ist, als der Index enthält. Die Datenquelle bleibt mit den Dateien des indexierten Branches durchsuchbar, und ihre Aktualisierungen gehen weiter, sobald dieser Branch zurück ist."
+
 -- Last complete sync: {0}
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1080362549"] = "Letzte vollständige Synchronisierung: {0}"
 
@@ -19725,11 +19986,11 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1811387825::INFORMAL"] = "Diese A
 -- Tried again during the next run
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T1946414905"] = "Beim nächsten Durchlauf erneut versucht"
 
--- Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2052110352"] = "Ihre Zustimmung konnte nicht gespeichert werden: Entweder hat sich die Anzahl der zu entfernenden E-Mails inzwischen geändert oder der Index ist nicht erreichbar. AI Studio fragt Sie nach der nächsten Synchronisierung erneut."
+-- Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2049436001"] = "Ihre Zustimmung konnte nicht gespeichert werden: Entweder hat sich die Anzahl der zu entfernenden Dokumente inzwischen geändert oder der Index ist nicht erreichbar. AI Studio fragt Sie bei der nächsten Aktualisierung dieser Datenquelle erneut."
 
--- Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2052110352::INFORMAL"] = "Deine Zustimmung konnte nicht gespeichert werden: Entweder hat sich die Anzahl der zu entfernenden E-Mails inzwischen geändert oder der Index ist nicht erreichbar. AI Studio fragt dich nach der nächsten Synchronisierung erneut."
+-- Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2049436001::INFORMAL"] = "Deine Zustimmung konnte nicht gespeichert werden: Entweder hat sich die Anzahl der zu entfernenden Dokumente inzwischen geändert oder der Index ist nicht erreichbar. AI Studio fragt dich bei der nächsten Aktualisierung dieser Datenquelle erneut."
 
 -- Manage your data sources
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2149927097"] = "Ihre Datenquellen verwalten"
@@ -19794,8 +20055,14 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3483179115"] = "E-Mail {0} von {1
 -- Skipped mails: {0}.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3488200549"] = "Übersprungene E-Mails: {0}."
 
+-- Remove {0} files from the index
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3529128451"] = "{0} Dateien aus dem Index entfernen"
+
 -- Manage the data sources
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T357393405"] = "Datenquellen verwalten"
+
+-- Updates paused since {0}. The data source stays searchable, but its index lacks what changed since then.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T357415301"] = "Aktualisierungen seit {0} pausiert. Die Datenquelle bleibt durchsuchbar, aber in ihrem Index fehlt, was sich seitdem geändert hat."
 
 -- {0} files ({1})
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3628102488"] = "{0} Dateien ({1})"
@@ -19821,14 +20088,23 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3865031940"] = "Aktionen"
 -- These file types and folders were found in the folder of the data source, but its file patterns or its list of excluded files and folders leave them out. They are intentionally excluded and do not affect the indexing status. Excluded folders are not searched at all.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4007318423"] = "Diese Dateitypen und Ordner wurden im Ordner der Datenquelle gefunden, aber ihre Dateimuster oder ihre Liste ausgeschlossener Dateien und Ordner lassen sie aus. Diese fehlen absichtlich und wirken sich nicht auf den Indexierungsstatus aus. Ausgeschlossene Ordner werden gar nicht durchsucht."
 
+-- Remove {0} mails from the index
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4036352790"] = "{0} E-Mails aus dem Index entfernen"
+
+-- Pause the updates of this data source
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4053251882"] = "Aktualisierungen dieser Datenquelle pausieren"
+
+-- Pause updates instead
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4108484633"] = "Stattdessen Aktualisierungen pausieren"
+
 -- Between two steps, AI Studio pauses for {0} to {1} seconds, to spare an embedding server which many people share.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4167794090"] = "Zwischen zwei Etappen pausiert AI Studio {0} bis {1} Sekunden, um einen Einbettungsserver zu entlasten, den sich viele Nutzer teilen."
 
--- Remove them from the index
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T419343388"] = "Aus dem Index entfernen"
-
 -- Not synced completely yet. AI Studio works through the mailbox piece by piece, the newest mails first, and older mails are still missing.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4205079539"] = "Noch nicht vollständig synchronisiert. AI Studio synchronisiert das Postfach nach und nach, beginnend mit den neuesten E-Mails. Ältere E-Mails fehlen noch."
+
+-- Resume the updates of this data source
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T4209312001"] = "Aktualisierungen dieser Datenquelle fortsetzen"
 
 -- These image files match the data source patterns, but images cannot currently be added to the index.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T422032787"] = "Diese Bilddateien entsprechen den Mustern der Datenquelle, können derzeit jedoch nicht zum Index hinzugefügt werden."
@@ -19850,6 +20126,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T542386347"] = "Übersprungen, bis
 
 -- File {0} of {1} is being indexed: block {2}.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T615458954"] = "Datei {0} von {1} wird indexiert: Block {2}."
+
+-- Updates paused while Git is at work in the repository of this data source, e.g., to check out another branch. AI Studio looks at the repository again once Git is done.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T67170557"] = "Aktualisierungen pausiert, solange Git im Repository dieser Datenquelle arbeitet, z. B. um einen anderen Branch auszuchecken. AI Studio sieht sich das Repository wieder an, sobald Git fertig ist."
 
 -- File
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T723007075"] = "Datei"
@@ -20489,6 +20768,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3563271893"] = "Motivation"
 
 -- not available
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3574465749"] = "nicht verfügbar"
+
+-- The unicode-normalization crate composes decomposed letters, such as those in file names from macOS, before AI Studio scans a text for prompt injections. This way, an instruction cannot slip past the catalog of phrases just because its letters were written in another form.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3644999142"] = "Das Crate „unicode-normalization“ setzt zerlegte Buchstaben zusammen, wie sie etwa in Dateinamen von macOS vorkommen, bevor AI Studio einen Text auf Prompt-Injections prüft. So schlüpft eine Anweisung nicht am Katalog der Phrasen vorbei, nur weil ihre Buchstaben in einer anderen Form geschrieben sind."
 
 -- active
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3648362799"] = "aktiv"
@@ -21681,6 +21963,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSION
 -- This chat holds content from a mailbox which has been removed since, read while its setting 'Where a chat may send data after reading mails' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2474328188"] = "Dieser Chat enthält Inhalte aus einem inzwischen entfernten Postfach, die gelesen wurden, als dessen Einstellung „Wohin ein Chat Daten senden darf, nachdem er E-Mails gelesen hat“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
 
+-- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2573077055"] = "Dieser Chat enthält die Namen von Dateien auf Ihrem Computer, die gefunden wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem das Werkzeug Dateien gefunden hat“ des Werkzeugs „Dateien finden“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
+
+-- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2573077055::INFORMAL"] = "Dieser Chat enthält die Namen von Dateien auf deinem Computer, die gefunden wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem das Werkzeug Dateien gefunden hat“ des Werkzeugs „Dateien finden“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
+
 -- This chat holds content from an internal web page on '{0}', read while the setting 'Where a chat may send data after reading internal pages' of the tool 'Read Web Page' was '{1}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T3062480014"] = "Dieser Chat enthält Inhalte einer internen Webseite auf „{0}“, die gelesen wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem er interne Seiten gelesen hat“ des Werkzeugs „Webseite lesen“ auf „{1}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
 
@@ -22293,17 +22581,32 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1555760974"] = "Jed
 -- Every other file goes to your embedding provider once more, which takes a while with many files. Files missing at the new location are removed from the index, while your files on disk stay as they are.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1555760974::INFORMAL"] = "Jede andere Datei wird erneut an deinen Einbettungsanbieter gesendet, was bei vielen Dateien eine Weile dauert. Dateien, die am neuen Speicherort fehlen, werden aus dem Index entfernt, während deine Dateien selbst unverändert bleiben."
 
+-- Comparing the Embedding Provider
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1797615122"] = "Einbettungsanbieter wird verglichen"
+
+-- AI Studio compares again before it prepares their documents next time. If the embedding provider computes the same digital fingerprints (vectors) as those stored, everything prepared for them stays. Otherwise, it is thrown away, and every one of their documents goes to your embedding provider once more. Until the comparison succeeds, these data sources cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1827509974"] = "AI Studio vergleicht erneut, bevor es ihre Dokumente das nächste Mal vorbereitet. Berechnet der Einbettungsanbieter dieselben digitalen Fingerabdrücke (Vektoren) wie die gespeicherten, bleibt alles erhalten, was für sie vorbereitet wurde. Andernfalls wird es verworfen, und jedes ihrer Dokumente wird erneut an Ihren Einbettungsanbieter gesendet. Bis der Vergleich gelingt, können diese Datenquellen nicht durchsucht werden."
+
+-- AI Studio compares again before it prepares their documents next time. If the embedding provider computes the same digital fingerprints (vectors) as those stored, everything prepared for them stays. Otherwise, it is thrown away, and every one of their documents goes to your embedding provider once more. Until the comparison succeeds, these data sources cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1827509974::INFORMAL"] = "AI Studio vergleicht erneut, bevor es ihre Dokumente das nächste Mal vorbereitet. Berechnet der Einbettungsanbieter dieselben digitalen Fingerabdrücke (Vektoren) wie die gespeicherten, bleibt alles erhalten, was für sie vorbereitet wurde. Andernfalls wird es verworfen, und jedes ihrer Dokumente wird erneut an deinen Einbettungsanbieter gesendet. Bis der Vergleich gelingt, können diese Datenquellen nicht durchsucht werden."
+
+-- Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1945384784"] = "Sind die Aktualisierungen einer Datenquelle pausiert, werden ihre Dokumente erst erneut vorbereitet, wenn Sie die Aktualisierungen fortsetzen. Bis dahin kann diese Datenquelle nicht durchsucht werden."
+
+-- Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1945384784::INFORMAL"] = "Sind die Aktualisierungen einer Datenquelle pausiert, werden ihre Dokumente erst erneut vorbereitet, wenn du die Aktualisierungen fortsetzt. Bis dahin kann diese Datenquelle nicht durchsucht werden."
+
 -- AI Studio keeps what it has already prepared for every file it finds unchanged at the new location, that is, of the same type and with the same size and modification time. In a folder, such a file also has to keep its name and the subfolder it is in.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2205693550"] = "Was AI Studio bereits vorbereitet hat, bleibt für jede Datei erhalten, die es am neuen Speicherort unverändert findet, also mit demselben Dateityp, derselben Größe und demselben Änderungsdatum. In einem Ordner muss eine solche Datei außerdem ihren Namen behalten und im selben Unterordner liegen."
 
--- They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. The ones which are already prepared stay tied to this provider as well, so you cannot simply move them to another one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2343773457"] = "Diese Datenquellen beantworten weiterhin Stichwortsuchen, aber die Suche nach Bedeutung funktioniert nicht mehr, und es können keine weiteren Dokumente für sie vorbereitet werden. Bereits vorbereitete Datenquellen bleiben zudem an diesen Anbieter gebunden, sodass Sie sie nicht einfach auf einen anderen umstellen können."
-
--- They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. The ones which are already prepared stay tied to this provider as well, so you cannot simply move them to another one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2343773457::INFORMAL"] = "Diese Datenquellen beantworten weiterhin Stichwortsuchen, aber die Suche nach Bedeutung funktioniert nicht mehr, und es können keine weiteren Dokumente für sie vorbereitet werden. Bereits vorbereitete Datenquellen bleiben zudem an diesen Anbieter gebunden, sodass du sie nicht einfach auf einen anderen umstellen kannst."
+-- Documents May Be Prepared Again
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2361412286"] = "Dokumente werden möglicherweise erneut vorbereitet"
 
 -- and {0} more.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2519847121"] = "und {0} weitere."
+
+-- AI Studio could not compare the embedding provider with what is stored for the following data sources ({0}):
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2615995086"] = "Für die folgenden Datenquellen konnte AI Studio den Einbettungsanbieter nicht mit dem Gespeicherten vergleichen ({0}):"
 
 -- Your embedding provider runs in the cloud, so preparing files again costs money.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2635623258"] = "Ihr Einbettungsanbieter läuft in der Cloud, daher kostet es Geld, Dateien erneut vorzubereiten."
@@ -22323,6 +22626,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3419411838::INFORMA
 -- New Location for This Data Source
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3462449568"] = "Neuer Speicherort für diese Datenquelle"
 
+-- They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. Should you set them up with another embedding provider later, the documents already prepared stay only when it runs the same model and computes the same digital fingerprints (vectors). Otherwise, everything is prepared again.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T401938751"] = "Diese Datenquellen beantworten weiterhin Stichwortsuchen, aber die Suche nach Bedeutung funktioniert nicht mehr, und es können keine weiteren Dokumente für sie vorbereitet werden. Richten Sie sie später mit einem anderen Einbettungsanbieter ein, bleiben die bereits vorbereiteten Dokumente nur erhalten, wenn er dasselbe Modell betreibt und dieselben digitalen Fingerabdrücke (Vektoren) berechnet. Andernfalls wird alles erneut vorbereitet."
+
+-- They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. Should you set them up with another embedding provider later, the documents already prepared stay only when it runs the same model and computes the same digital fingerprints (vectors). Otherwise, everything is prepared again.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T401938751::INFORMAL"] = "Diese Datenquellen beantworten weiterhin Stichwortsuchen, aber die Suche nach Bedeutung funktioniert nicht mehr, und es können keine weiteren Dokumente für sie vorbereitet werden. Richtest du sie später mit einem anderen Einbettungsanbieter ein, bleiben die bereits vorbereiteten Dokumente nur erhalten, wenn er dasselbe Modell betreibt und dieselben digitalen Fingerabdrücke (Vektoren) berechnet. Andernfalls wird alles erneut vorbereitet."
+
 -- Documents Will Be Prepared Again
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T737291513"] = "Dokumente werden erneut vorbereitet"
 
@@ -22332,6 +22641,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T774305382"] = "Ihr 
 -- Your embedding provider runs in the cloud, so preparing everything again costs money.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T774305382::INFORMAL"] = "Dein Einbettungsanbieter läuft in der Cloud, daher kostet es Geld, alles erneut vorzubereiten."
 
+-- For {0} of them, AI Studio compared the embedding provider with what is stored. It computes other digital fingerprints (vectors), so their prepared documents cannot be kept.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T819574284"] = "Bei {0} davon hat AI Studio den Einbettungsanbieter mit dem Gespeicherten verglichen. Er berechnet andere digitale Fingerabdrücke (Vektoren), daher können ihre vorbereiteten Dokumente nicht erhalten bleiben."
+
 -- These data sources are set up with this embedding provider ({0}):
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T858000918"] = "Diese Datenquellen sind mit diesem Einbettungsanbieter eingerichtet ({0}):"
 
@@ -22340,6 +22652,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T874850580"] = "Alle
 
 -- Everything prepared for them is thrown away, and every one of their documents goes to your embedding provider once more. With a large data source, this takes a while.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T874850580::INFORMAL"] = "Alles, was für sie vorbereitet wurde, wird verworfen, und jedes ihrer Dokumente wird erneut an deinen Einbettungsanbieter gesendet. Bei einer großen Datenquelle dauert dies eine Weile."
+
+-- The updates of this data source are paused, so all of this happens only once you resume them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T935678546"] = "Die Aktualisierungen dieser Datenquelle sind pausiert, daher geschieht all dies erst, wenn Sie sie fortsetzen."
+
+-- The updates of this data source are paused, so all of this happens only once you resume them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T935678546::INFORMAL"] = "Die Aktualisierungen dieser Datenquelle sind pausiert, daher geschieht all dies erst, wenn du sie fortsetzt."
 
 -- AI Studio is backing up or restoring the indexes of your data sources right now. Please try again once that is done.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREPAIR::T1006756723"] = "AI Studio sichert gerade die Indexe Ihrer Datenquellen oder stellt sie wieder her. Bitte versuchen Sie es erneut, sobald der Vorgang abgeschlossen ist."
@@ -22949,6 +23267,42 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILENAMEPATTERNS::T495100949"] = "Bitte verwen
 
 -- Please use only single asterisks as wildcards, e.g., *.txt or report-*.md.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILENAMEPATTERNS::T495100949::INFORMAL"] = "Bitte verwende als Platzhalter nur einzelne Sternchen, z. B. *.txt oder report-*.md."
+
+-- The folder '{0}' could not be found.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T1394828415"] = "Der Ordner „{0}“ wurde nicht gefunden."
+
+-- The AI may now search these folders in this chat: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T2246325964"] = "Die KI darf in diesem Chat jetzt diese Ordner durchsuchen: {0}"
+
+-- The AI may now search the folder '{0}' in this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T2788597053"] = "Die KI darf in diesem Chat jetzt den Ordner „{0}“ durchsuchen."
+
+-- The exclusion list in the settings of Find Files leaves out these folders, so the AI cannot search them: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T497513030"] = "Die Ausschlussliste in den Einstellungen von „Dateien finden“ schließt diese Ordner aus, daher kann die KI sie nicht durchsuchen: {0}"
+
+-- The exclusion list in the settings of Find Files leaves out the folder '{0}', so the AI cannot search it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T580860590"] = "Die Ausschlussliste in den Einstellungen von „Dateien finden“ schließt den Ordner „{0}“ aus, daher kann die KI ihn nicht durchsuchen."
+
+-- These folders could not be found: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T676640470"] = "Diese Ordner wurden nicht gefunden: {0}"
+
+-- AI Studio cannot use this entry, because the system names no home folder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T2609049027"] = "AI Studio kann diesen Eintrag nicht verwenden, weil das System keinen Benutzerordner nennt."
+
+-- '{0}' names no folder by its full path, such as C:\Data or /Users/Shared, and starts with no placeholder, such as ~ or %USERPROFILE%.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T2934792117"] = "„{0}“ nennt keinen Ordner mit seinem vollständigen Pfad, z. B. C:\\Data oder /Users/Shared, und beginnt auch nicht mit einem Platzhalter wie ~ oder %USERPROFILE%."
+
+-- This folder does not exist on this computer right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3091503686"] = "Dieser Ordner existiert auf diesem Computer derzeit nicht."
+
+-- AI Studio cannot use this entry, because it is a path of another operating system.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3154237156"] = "AI Studio kann diesen Eintrag nicht verwenden, weil er ein Pfad eines anderen Betriebssystems ist."
+
+-- AI Studio cannot use this entry, because the variable {0} is not set on this computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3856349591"] = "AI Studio kann diesen Eintrag nicht verwenden, weil die Variable {0} auf diesem Computer nicht gesetzt ist."
+
+-- This entry names no folder by its full path.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T702174891"] = "Dieser Eintrag nennt keinen Ordner mit seinem vollständigen Pfad."
 
 -- The chosen encoding cannot carry your username or your password to this server: it lacks one of their characters, or the server accepts no other encoding than UTF-8. AI Studio did not try to sign in, so that your account is not locked. Choose another encoding in the server details of the mailbox, or ask your IT department which one the server expects.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILBOXCONNECTIONFAILUREEXTENSIONS::T1203063005"] = "Die ausgewählte Zeichenkodierung kann Ihren Benutzernamen oder Ihr Passwort nicht an diesen Server übertragen: Sie unterstützt mindestens eines der darin enthaltenen Zeichen nicht, oder der Server akzeptiert ausschließlich UTF-8. AI Studio hat deshalb keinen Anmeldeversuch unternommen, damit Ihr Konto nicht gesperrt wird. Wählen Sie in den Servereinstellungen des Postfachs eine andere Zeichenkodierung aus, oder fragen Sie Ihre IT-Abteilung, welche Zeichenkodierung der Server erwartet."
@@ -25113,6 +25467,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS:
 -- Tool result
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T2695263140"] = "Werkzeugergebnis"
 
+-- File names
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T324738739"] = "Dateinamen"
+
 -- Retrieved context
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T3347144620"] = "Abgerufener Kontext"
 
@@ -25401,6 +25758,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T8319007
 -- The index of the data source '{0}' cannot be read anymore. The data source stays out of your chats until its index was built anew. Use the repair action to start that.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T831900720::INFORMAL"] = "Der Index der Datenquelle „{0}“ kann nicht mehr gelesen werden. Die Datenquelle wird in deinen Chats nicht verwendet, bis ihr Index neu erstellt wurde. Verwende die Aktion „Reparieren“, um dies zu starten."
 
+-- AI Studio could not compare the embedding provider '{0}' with the stored index of this data source, so the index stays as it is. Until the comparison succeeds, the data source stays out of your chats. The next indexing tries again. The provider reported: {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T851679280"] = "AI Studio konnte den Einbettungsanbieter „{0}“ nicht mit dem gespeicherten Index dieser Datenquelle vergleichen, daher bleibt der Index, wie er ist. Bis der Vergleich gelingt, bleibt die Datenquelle von Ihren Chats ausgeschlossen. Beim nächsten Indexieren versucht AI Studio es erneut. Der Anbieter meldete: {1}"
+
+-- AI Studio could not compare the embedding provider '{0}' with the stored index of this data source, so the index stays as it is. Until the comparison succeeds, the data source stays out of your chats. The next indexing tries again. The provider reported: {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T851679280::INFORMAL"] = "AI Studio konnte den Einbettungsanbieter „{0}“ nicht mit dem gespeicherten Index dieser Datenquelle vergleichen, daher bleibt der Index, wie er ist. Bis der Vergleich gelingt, bleibt die Datenquelle von deinen Chats ausgeschlossen. Beim nächsten Indexieren versucht AI Studio es erneut. Der Anbieter meldete: {1}"
+
 -- Running
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T1160324588"] = "Wird ausgeführt"
 
@@ -25409,6 +25772,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T11687750
 
 -- Needs attention
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T1566837660"] = "Benötigt Aufmerksamkeit"
+
+-- Updates paused
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T2385161153"] = "Aktualisierungen pausiert"
 
 -- Queued
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T2655222900"] = "In der Warteschlange"
@@ -25497,6 +25863,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::DOCUMENTRUNPROGRESS::T2967
 -- The mail '{0}' could not be indexed. AI Studio tries again during the next sync.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::DOCUMENTRUNPROGRESS::T804280374"] = "Die E-Mail „{0}“ konnte nicht indexiert werden. AI Studio versucht es bei der nächsten Synchronisierung erneut."
 
+-- The embedding provider answered with {0} vectors for {1} texts.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T1363559893"] = "Der Einbettungsanbieter hat {0} Vektoren für {1} Texte zurückgegeben."
+
+-- The embedding provider answered with an empty vector or an invalid number. Please select another embedding model or provider.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T3860539799"] = "Der Einbettungsanbieter hat einen leeren Vektor oder eine ungültige Zahl zurückgegeben. Bitte wählen Sie ein anderes Einbettungsmodell oder einen anderen Anbieter aus."
+
+-- The embedding provider answered with an empty vector or an invalid number. Please select another embedding model or provider.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T3860539799::INFORMAL"] = "Der Einbettungsanbieter hat einen leeren Vektor oder eine ungültige Zahl zurückgegeben. Bitte wähle ein anderes Einbettungsmodell oder einen anderen Anbieter aus."
+
 -- The folder '{0}' could not be opened. Please check whether you are allowed to read it. Nothing was removed from the index.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T1214987337"] = "Der Ordner „{0}“ konnte nicht geöffnet werden. Bitte prüfen Sie, ob Sie die erforderlichen Leserechte haben. Aus dem Index wurde nichts entfernt."
 
@@ -25523,6 +25898,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T299927
 
 -- The folder '{0}' currently appears empty. AI Studio kept the index of this data source, because the folder of a drive that is not connected can look empty. Connect the drive and refresh this data source. If you emptied the folder on purpose, remove this data source.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T2999277901::INFORMAL"] = "Der Ordner „{0}“ scheint derzeit leer zu sein. AI Studio hat den Index dieser Datenquelle beibehalten, da ein Ordner auf einem nicht verbundenen Laufwerk leer erscheinen kann. Verbinde das Laufwerk und aktualisiere diese Datenquelle. Wenn du den Ordner absichtlich geleert hast, entferne diese Datenquelle."
+
+-- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3127659975"] = "{0} Dateien dieser Datenquelle sind auf einmal von der Festplatte verschwunden. Deshalb fragt AI Studio Sie, bevor es sie aus dem Index entfernt. Das passiert z. B., wenn Sie in einem Git-Repository einen anderen Branch auschecken oder einen Unterordner an einen anderen Ort verschieben. Bis Sie sich entscheiden, bleibt der Index unverändert. Dateien, die nach dem Entfernen zurückkehren, müssen erneut eingebettet werden. Das kostet Zeit und bei einem Cloud-Anbieter auch Geld."
+
+-- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3127659975::INFORMAL"] = "{0} Dateien dieser Datenquelle sind auf einmal von der Festplatte verschwunden. Deshalb fragt AI Studio dich, bevor es sie aus dem Index entfernt. Das passiert z. B., wenn du in einem Git-Repository einen anderen Branch auscheckst oder einen Unterordner an einen anderen Ort verschiebst. Bis du dich entscheidest, bleibt der Index unverändert. Dateien, die nach dem Entfernen zurückkehren, müssen erneut eingebettet werden. Das kostet Zeit und bei einem Cloud-Anbieter auch Geld."
 
 -- The folder '{0}' could not be opened. Please check whether you are allowed to read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3230000698"] = "Der Ordner „{0}“ konnte nicht geöffnet werden. Bitte prüfen Sie, ob Sie ihn lesen dürfen."
@@ -25631,6 +26012,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T1842169943
 
 -- The data source '{0}' was left out of the answer: its embedding provider '{1}' did not return a vector to search with.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2103139465"] = "Die Datenquelle „{0}“ wurde bei der Antwort nicht berücksichtigt, weil ihr Einbettungsanbieter „{1}“ keinen Vektor für die Suche zurückgegeben hat."
+
+-- The data source '{0}' was left out of the answer: it has to be indexed again, which starts only once you resume its updates.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2119404262"] = "Die Datenquelle „{0}“ wurde bei der Antwort nicht berücksichtigt, weil sie erneut indexiert werden muss. Das beginnt erst, wenn Sie ihre Aktualisierungen fortsetzen."
+
+-- The data source '{0}' was left out of the answer: it has to be indexed again, which starts only once you resume its updates.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2119404262::INFORMAL"] = "Die Datenquelle „{0}“ wurde bei der Antwort nicht berücksichtigt, weil sie erneut indexiert werden muss. Das beginnt erst, wenn du ihre Aktualisierungen fortsetzt."
 
 -- The data source '{0}' was left out of the answer: its local index is not available.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T2962514474"] = "Die Datenquelle „{0}“ wurde bei der Antwort nicht berücksichtigt, weil ihr lokaler Index nicht verfügbar ist."
@@ -26706,6 +27093,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTE
 -- (Optional) Overall timeout in seconds for reading the results right away, at most {0}. A result which is not read by then counts as failed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1004195615"] = "(Optional) Gesamtzeitlimit in Sekunden für das sofortige Lesen der Ergebnisse, höchstens {0}. Ein Ergebnis, das bis dahin nicht gelesen wurde, gilt als fehlgeschlagen."
 
+-- The AI wants to search the Confluence wiki '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1319070747"] = "Die KI möchte im Confluence-Wiki „{0}“ nach „{1}“ suchen."
+
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1391527409"] = "Die Einstellung „{0}“ muss kleiner oder gleich {1} sein."
 
@@ -26724,6 +27114,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Confluence asked for a sign-in instead of showing search results. AI Studio signs in with your operating system account only when your wiki has a private or VPN address, and either the wiki did not accept that sign-in or its address is public. Open the wiki in your browser to check your access.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2220129199::INFORMAL"] = "Confluence hat eine Anmeldung verlangt, statt Suchergebnisse anzuzeigen. AI Studio meldet sich nur dann über dein Betriebssystem an, wenn dein Wiki eine private oder VPN-Adresse hat. Entweder hat das Wiki diese Anmeldung nicht akzeptiert, oder seine Adresse ist öffentlich. Öffne das Wiki in deinem Browser, um deinen Zugang zu prüfen."
 
+-- The search covers only the space '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2272043005"] = "Die Suche umfasst nur den Bereich „{0}“."
+
 -- Find pages in your company's Confluence wiki.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T2450314571"] = "Finden Sie Seiten im Confluence-Wiki Ihres Unternehmens."
 
@@ -26741,6 +27134,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Confluence Base URL
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3278636117"] = "Confluence-Basis-URL"
+
+-- The AI wants to search the Confluence wiki for '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3310015300"] = "Die KI möchte im Confluence-Wiki nach „{0}“ suchen."
 
 -- Enter a valid HTTPS Confluence base URL without a query or fragment.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3364049139"] = "Geben Sie eine gültige HTTPS-Basis-URL von Confluence ohne Abfrageparameter oder Fragment ein."
@@ -26784,8 +27180,116 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Searching your company's wiki requires a High-confidence provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T882060522::INFORMAL"] = "Für die Suche im Wiki deines Unternehmens ist ein Anbieter mit dem Vertrauensniveau „Hoch“ erforderlich."
 
+-- (Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1101917792"] = "(Optional) Welche Ordner die KI durchsuchen darf. Standardmäßig durchsucht sie die festen Ordner unten – sofern Sie sie nicht ändern, ist das Ihr Benutzerordner – zusammen mit den Ordnern, die Sie im Chat auswählen, z. B. einem Laufwerk außerhalb Ihres Benutzerordners. Sie können die Suche auch auf die Ordner beschränken, die Sie im Chat auswählen. In beiden Fällen bestätigen Sie jede Suche, bevor sie läuft."
+
+-- (Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1101917792::INFORMAL"] = "(Optional) Welche Ordner die KI durchsuchen darf. Standardmäßig durchsucht sie die festen Ordner unten – sofern du sie nicht änderst, ist das dein Benutzerordner – zusammen mit den Ordnern, die du im Chat auswählst, z. B. einem Laufwerk außerhalb deines Benutzerordners. Du kannst die Suche auch auf die Ordner beschränken, die du im Chat auswählst. In beiden Fällen bestätigst du jede Suche, bevor sie läuft."
+
+-- The fixed folder '{0}' is not searched. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1393876891"] = "Der feste Ordner „{0}“ wird nicht durchsucht. {1}"
+
+-- The AI wants to search the folder '{0}' for files named {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1788977239"] = "Die KI möchte den Ordner „{0}“ nach Dateien namens {1} durchsuchen."
+
+-- Lets the AI find files on your computer by their names, without reading them. You confirm every search.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1792223646"] = "Ermöglicht der KI, Dateien auf Ihrem Computer anhand ihrer Namen zu finden, ohne sie zu lesen. Sie bestätigen jede Suche."
+
+-- Lets the AI find files on your computer by their names, without reading them. You confirm every search.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1792223646::INFORMAL"] = "Ermöglicht der KI, Dateien auf deinem Computer anhand ihrer Namen zu finden, ohne sie zu lesen. Du bestätigst jede Suche."
+
+-- None of the folders chosen in this chat can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1961208603"] = "Keiner der in diesem Chat ausgewählten Ordner kann derzeit durchsucht werden."
+
+-- The AI wants to search for files named {0}, but none of the folders can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2240704639"] = "Die KI möchte nach Dateien namens {0} suchen, aber derzeit kann keiner der Ordner durchsucht werden."
+
+-- Folders to Search
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2283670949"] = "Zu durchsuchende Ordner"
+
+-- The AI wants to search the folders {0} for files named {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2411714954"] = "Die KI möchte die Ordner {0} nach Dateien namens {1} durchsuchen."
+
+-- The AI asks for page {0} of the results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2490094446"] = "Die KI fordert Seite {0} der Ergebnisse an."
+
+-- (Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T259240910"] = "(Optional) Dateien und Ordner, welche die KI nie findet, auch nicht in einem Ordner, den Sie im Chat auswählen. Zum Beispiel lässt *finanzen* jede Datei weg, deren Name „finanzen“ enthält, und *finanzen*/ jeden solchen Ordner samt allem, was darin liegt. Versteckte Dateien und Ordner werden ebenfalls nie durchsucht."
+
+-- (Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T259240910::INFORMAL"] = "(Optional) Dateien und Ordner, welche die KI nie findet, auch nicht in einem Ordner, den du im Chat auswählst. Zum Beispiel lässt *finanzen* jede Datei weg, deren Name „finanzen“ enthält, und *finanzen*/ jeden solchen Ordner samt allem, was darin liegt. Versteckte Dateien und Ordner werden ebenfalls nie durchsucht."
+
+-- The files changed last come first.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2786542429"] = "Die zuletzt geänderten Dateien kommen zuerst."
+
+-- Excluded Files and Folders
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3101538148"] = "Ausgeschlossene Dateien und Ordner"
+
+-- The fixed folder '{0}' is not searched, because the excluded files and folders of this tool leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3242947859"] = "Der feste Ordner „{0}“ wird nicht durchsucht, weil die ausgeschlossenen Dateien und Ordner dieses Werkzeugs ihn auslassen."
+
+-- Only files changed before {0} count.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3265718796"] = "Nur Dateien, die vor dem {0} geändert wurden, zählen."
+
+-- Only files changed on {0} or later count.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3495392817"] = "Nur Dateien, die ab dem {0} geändert wurden, zählen."
+
+-- When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3623261912"] = "Wenn Sie AI Studio als Flatpak verwenden, kann es einen Ordner außerhalb Ihres Benutzerordners nur lesen, wenn Sie ihn über den Dialog zur Ordnerauswahl hinzufügen."
+
+-- When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3623261912::INFORMAL"] = "Wenn du AI Studio als Flatpak verwendest, kann es einen Ordner außerhalb deines Benutzerordners nur lesen, wenn du ihn über den Dialog zur Ordnerauswahl hinzufügst."
+
+-- Fixed Folders
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3743497892"] = "Feste Ordner"
+
+-- macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T65260401"] = "macOS fragt einmal nach dem Zugriff auf Ihre Ordner „Schreibtisch“, „Dokumente“ und „Downloads“, wenn die KI sie zum ersten Mal durchsucht."
+
+-- macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T65260401::INFORMAL"] = "macOS fragt einmal nach dem Zugriff auf deine Ordner „Schreibtisch“, „Dokumente“ und „Downloads“, wenn die KI sie zum ersten Mal durchsucht."
+
+-- Find Files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T666313505"] = "Dateien finden"
+
+-- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T68683294"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wählen Sie einen der angebotenen Werte aus."
+
+-- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T68683294::INFORMAL"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wähle einen der angebotenen Werte aus."
+
+-- (Optional) The folders the AI may search in every chat, next to the folders you choose there. By default, this is your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. Remove it when it holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead, through the folder dialog or by dropping them here. Your organization may name folders by variables of your system, such as %USERPROFILE%\Documents; below such an entry, AI Studio shows which folder it stands for on this computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T924357838"] = "(Optional) Die Ordner, die die KI in jedem Chat durchsuchen darf, zusätzlich zu den Ordnern, die Sie dort auswählen. Standardmäßig ist das Ihr Benutzerordner, der Ordner Ihres Benutzerkontos, z. B. /Users/<Name> auf einem Mac, C:\\Users\\<Name> unter Windows oder /home/<Name> unter Linux. Entfernen Sie ihn, wenn er nichts enthält, was die KI durchsuchen soll, z. B. weil er mit einem Server synchronisiert wird, und fügen Sie stattdessen die Ordner hinzu, in denen Ihre Dateien liegen, über den Dialog zur Ordnerauswahl oder indem Sie sie hierher ziehen. Ihre Organisation kann Ordner auch über Variablen Ihres Systems angeben, z. B. %USERPROFILE%\\Documents; unter einem solchen Eintrag zeigt AI Studio, für welchen Ordner er auf diesem Computer steht."
+
+-- (Optional) The folders the AI may search in every chat, next to the folders you choose there. By default, this is your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. Remove it when it holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead, through the folder dialog or by dropping them here. Your organization may name folders by variables of your system, such as %USERPROFILE%\Documents; below such an entry, AI Studio shows which folder it stands for on this computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T924357838::INFORMAL"] = "(Optional) Die Ordner, die die KI in jedem Chat durchsuchen darf, zusätzlich zu den Ordnern, die du dort auswählst. Standardmäßig ist das dein Benutzerordner, der Ordner deines Benutzerkontos, z. B. /Users/<Name> auf einem Mac, C:\\Users\\<Name> unter Windows oder /home/<Name> unter Linux. Entferne ihn, wenn er nichts enthält, was die KI durchsuchen soll, z. B. weil er mit einem Server synchronisiert wird, und füge stattdessen die Ordner hinzu, in denen deine Dateien liegen, über den Dialog zur Ordnerauswahl oder indem du sie hierher ziehst. Deine Organisation kann Ordner auch über Variablen deines Systems angeben, z. B. %USERPROFILE%\\Documents; unter einem solchen Eintrag zeigt AI Studio, für welchen Ordner er auf diesem Computer steht."
+
+-- Where a chat may send data after this tool found files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T96840263"] = "Wohin ein Chat Daten senden darf, nachdem das Werkzeug Dateien gefunden hat"
+
+-- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T994935347"] = "(Optional) Die Namen Ihrer Dateien können viel verraten, z. B. über Ihre Kunden, Ihre Projekte oder Ihre Gesundheit. Sobald die KI Dateien gefunden hat, könnten eine Websuche oder eine Webadresse, die die KI selbst wählt, deren Namen an Dritte weitertragen. Diese Einstellung legt fest, was der Chat danach noch verwenden darf. Mit „{0}“, dem Standard, sucht der Chat nicht im Web, liest aber weiterhin Webseiten, deren Adressen im Chat stehen. Mit „{1}“ nutzt er nur die in AI Studio konfigurierten Dienste, z. B. Ihr Confluence-Wiki. Mit „{2}“ bleibt jedes Werkzeug verfügbar. Eine Änderung gilt für Suchen, die später laufen; ein Chat behält die Stufe, die galt, als die KI Dateien gefunden hat."
+
+-- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T994935347::INFORMAL"] = "(Optional) Die Namen deiner Dateien können viel verraten, z. B. über deine Kunden, deine Projekte oder deine Gesundheit. Sobald die KI Dateien gefunden hat, könnten eine Websuche oder eine Webadresse, die die KI selbst wählt, deren Namen an Dritte weitertragen. Diese Einstellung legt fest, was der Chat danach noch verwenden darf. Mit „{0}“, dem Standard, sucht der Chat nicht im Web, liest aber weiterhin Webseiten, deren Adressen im Chat stehen. Mit „{1}“ nutzt er nur die in AI Studio konfigurierten Dienste, z. B. dein Confluence-Wiki. Mit „{2}“ bleibt jedes Werkzeug verfügbar. Eine Änderung gilt für Suchen, die später laufen; ein Chat behält die Stufe, die galt, als die KI Dateien gefunden hat."
+
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "In diesem Chat können derzeit in keinem Postfach E-Mails gezählt werden."
+
+-- The AI wants to count mails, but no mailbox of this chat can be counted right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T1422691573"] = "Die KI möchte E-Mails zählen, aber derzeit kann in keinem Postfach dieses Chats gezählt werden."
+
+-- The AI wants the number of each mailbox broken down by folders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T1461169000"] = "Die KI möchte die Anzahl für jedes Postfach nach Ordnern aufgeschlüsselt erhalten."
+
+-- The AI wants the number of each mailbox broken down by senders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T1919317781"] = "Die KI möchte die Anzahl für jedes Postfach nach Absendern aufgeschlüsselt erhalten."
+
+-- The AI wants to count the mails in the mailboxes {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T2921966278"] = "Die KI möchte die E-Mails in den Postfächern {0} zählen."
+
+-- The AI wants to count the mails in the mailbox '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T3467991342"] = "Die KI möchte die E-Mails im Postfach „{0}“ zählen."
 
 -- Count Mails
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T4202164560"] = "E-Mails zählen"
@@ -26802,8 +27306,68 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI search, read, and count the mails in your mailboxes, including their attachments.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1374500312::INFORMAL"] = "Ermöglicht der KI, die E-Mails in deinen Postfächern einschließlich ihrer Anhänge zu durchsuchen, zu lesen und zu zählen."
 
+-- Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1589202194"] = "Jedes Postfach legt in seinen Einstellungen fest, welches Vertrauensniveau der Chat-Anbieter und der Einbettungsanbieter benötigen, um es zu lesen. Ohne Vertrauensniveau liest es niemand. Ein hier gewähltes Vertrauensniveau gilt zusätzlich für alle Postfächer."
+
+-- Per mailbox
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2052634228"] = "Pro Postfach"
+
 -- Mailboxes
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2067506811"] = "Postfächer"
+
+-- The mails have to be received before {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1397712114"] = "Die E-Mails müssen vor dem {0} eingegangen sein."
+
+-- The mails have to have attachments.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1506953113"] = "Die E-Mails müssen Anhänge haben."
+
+-- The mails have to lie in the folder of the sent mails.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1530831069"] = "Die E-Mails müssen im Ordner für gesendete E-Mails liegen."
+
+-- The mails have to be unread.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1556234291"] = "Die E-Mails müssen ungelesen sein."
+
+-- The mails must not be flagged.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1594235111"] = "Die E-Mails dürfen nicht gekennzeichnet sein."
+
+-- The mails have to be received on {0} or later.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1614849757"] = "Die E-Mails müssen ab dem {0} eingegangen sein."
+
+-- The mails must not have any attachments.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1646295596"] = "Die E-Mails dürfen keine Anhänge haben."
+
+-- The mails have to be of normal importance.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1708015356"] = "Die E-Mails müssen von normaler Wichtigkeit sein."
+
+-- The sender has to have marked the mails as of high importance.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1869826782"] = "Der Absender muss die E-Mails mit hoher Wichtigkeit versehen haben."
+
+-- The mails have to be encrypted.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T2055758146"] = "Die E-Mails müssen verschlüsselt sein."
+
+-- The address or the name of a recipient has to contain '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T2980266225"] = "Die Adresse oder der Name eines Empfängers muss „{0}“ enthalten."
+
+-- The mails have to lie in the folder '{0}', not in one of its subfolders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3024147117"] = "Die E-Mails müssen im Ordner „{0}“ liegen, nicht in einem seiner Unterordner."
+
+-- The mails have to lie in the folder of the drafts.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3120304011"] = "Die E-Mails müssen im Ordner für Entwürfe liegen."
+
+-- The mails have to be flagged.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3411162424"] = "Die E-Mails müssen gekennzeichnet sein."
+
+-- The sender has to have marked the mails as of low importance.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3607966248"] = "Der Absender muss die E-Mails mit niedriger Wichtigkeit versehen haben."
+
+-- The address or the name of the sender has to contain '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T3823267073"] = "Die Adresse oder der Name des Absenders muss „{0}“ enthalten."
+
+-- The mails have to be read already.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T691807962"] = "Die E-Mails müssen bereits gelesen sein."
+
+-- The mails must not be encrypted.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T921909489"] = "Die E-Mails dürfen nicht verschlüsselt sein."
 
 -- To use this tool, add a mailbox to your data sources first.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILTOOLCONFIGURATION::T1547505353"] = "Um dieses Werkzeug zu verwenden, fügen Sie zuerst ein Postfach zu Ihren Datenquellen hinzu."
@@ -26829,6 +27393,18 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Attachments
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILTOOLRESULTS::T498946337"] = "Anhänge"
 
+-- Instead of the text of the mail, the AI wants to read its attachment '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T1107607467"] = "Statt des Textes der E-Mail möchte die KI ihren Anhang „{0}“ lesen."
+
+-- The AI wants to read a mail without a subject in the mailbox '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T1435008655"] = "Die KI möchte eine E-Mail ohne Betreff im Postfach „{0}“ lesen."
+
+-- The AI wants to read a mail which AI Studio cannot find in the mailboxes of this chat, so the tool will refuse the call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2041330940"] = "Die KI möchte eine E-Mail lesen, die AI Studio in den Postfächern dieses Chats nicht finden kann, daher wird das Werkzeug den Aufruf ablehnen."
+
+-- The mail was received on {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2189561014"] = "Die E-Mail ist am {0} eingegangen."
+
 -- Read Mail
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2299936968"] = "E-Mails lesen"
 
@@ -26838,14 +27414,47 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI read the mails it found in your mailboxes, including their attachments.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2518816505::INFORMAL"] = "Ermöglicht der KI, die in deinen Postfächern gefundenen E-Mails einschließlich ihrer Anhänge zu lesen."
 
+-- The AI wants to read the mail '{0}' in the mailbox '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2824990315"] = "Die KI möchte die E-Mail „{0}“ im Postfach „{1}“ lesen."
+
+-- The AI asks for page {0} of the text.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T301086369"] = "Die KI fordert Seite {0} des Textes an."
+
+-- Instead of the text of the mail, the AI wants to read its attachment number {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3718757006"] = "Statt des Textes der E-Mail möchte die KI ihren Anhang Nr. {0} lesen."
+
 -- No mailbox can be read in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3744431780"] = "In diesem Chat kann derzeit kein Postfach gelesen werden."
+
+-- The mail is from {0} and was received on {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3802315520"] = "Die E-Mail stammt von {0} und ist am {1} eingegangen."
+
+-- The AI also wants to read the complete header block of the mail.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T3975053556"] = "Die KI möchte außerdem alle Kopfzeilen der E-Mail lesen."
 
 -- Search Mails
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T1496011861"] = "E-Mails durchsuchen"
 
+-- The AI wants to list the mails of the mailbox '{0}', the most recently received first.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2125217718"] = "Die KI möchte die E-Mails des Postfachs „{0}“ auflisten, die zuletzt eingegangenen zuerst."
+
+-- The AI wants to search mails, but no mailbox of this chat can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2232725145"] = "Die KI möchte E-Mails durchsuchen, aber derzeit kann kein Postfach dieses Chats durchsucht werden."
+
+-- The AI wants to list the mails of the mailboxes {0}, the most recently received first.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2483716926"] = "Die KI möchte die E-Mails der Postfächer {0} auflisten, die zuletzt eingegangenen zuerst."
+
+-- The AI asks for page {0} of the results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2490094446"] = "Die KI fordert Seite {0} der Ergebnisse an."
+
 -- No mailbox can be searched in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T3567307073"] = "In diesem Chat kann derzeit kein Postfach durchsucht werden."
+
+-- The AI wants to search the mailbox '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T4003476677"] = "Die KI möchte im Postfach „{0}“ nach „{1}“ suchen."
+
+-- The AI wants to search the mailboxes {0} for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T476970957"] = "Die KI möchte in den Postfächern {0} nach „{1}“ suchen."
 
 -- Lets the AI search your mailboxes, list mails by sender, date, or flags, and quote what they say.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T553285901"] = "Ermöglicht der KI, Ihre Postfächer zu durchsuchen, E-Mails nach Absender, Datum oder Status wie ungelesen oder gekennzeichnet aufzulisten und daraus zu zitieren."
@@ -26859,8 +27468,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI calculate exactly instead of guessing digits, e.g., fractions, roots, or integrals, and check an equation. Everything is computed on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::CALCULATETOOL::T1801415227::INFORMAL"] = "Ermöglicht der KI, etwa Brüche, Wurzeln oder Integrale exakt zu berechnen, statt Ziffern zu raten, und Gleichungen zu prüfen. Alle Berechnungen laufen auf deinem Rechner."
 
+-- The AI wants to calculate '{0}' to {1} significant digits.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::CALCULATETOOL::T2100252101"] = "Die KI möchte „{0}“ auf {1} signifikante Stellen genau berechnen."
+
 -- Calculate
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::CALCULATETOOL::T3960340175"] = "Berechnen"
+
+-- The AI wants the limit of '{0}' as its only variable approaches '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1004346421"] = "Die KI möchte den Grenzwert von „{0}“ bestimmen, wenn die einzige darin vorkommende Variable gegen „{1}“ strebt."
+
+-- The AI wants the limit of '{0}' as '{1}' approaches '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1107562459"] = "Die KI möchte den Grenzwert von „{0}“ bestimmen, wenn „{1}“ gegen „{2}“ strebt."
 
 -- Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, and solve equations. Every result is checked numerically where possible, right on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1552482768"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu berechnen und Gleichungen zu lösen. Jedes Ergebnis wird, wo möglich, numerisch geprüft, direkt auf Ihrem Rechner."
@@ -26868,8 +27486,50 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, and solve equations. Every result is checked numerically where possible, right on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1552482768::INFORMAL"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu berechnen und Gleichungen zu lösen. Jedes Ergebnis wird, wo möglich, numerisch geprüft, direkt auf deinem Rechner."
 
+-- The AI wants to solve '{0}' for its only variable.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1576459286"] = "Die KI möchte „{0}“ nach der einzigen darin vorkommenden Variablen auflösen."
+
+-- The AI wants to solve '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1646172297"] = "Die KI möchte „{0}“ nach „{1}“ auflösen."
+
+-- The variable is to approach the point from the left, from smaller values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T1904595286"] = "Die Variable soll sich dem Punkt von links nähern, also von kleineren Werten her."
+
+-- The variable is to approach the point from the right, from larger values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T2561012266"] = "Die Variable soll sich dem Punkt von rechts nähern, also von größeren Werten her."
+
+-- The AI wants to expand '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T2673810330"] = "Die KI möchte „{0}“ ausmultiplizieren."
+
+-- The integral is to run from '{0}' to '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T2964048296"] = "Das Integral soll von „{0}“ bis „{1}“ reichen."
+
+-- The AI wants to integrate '{0}' with respect to '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3252952865"] = "Die KI möchte „{0}“ nach „{1}“ integrieren."
+
+-- The AI wants to integrate '{0}' with respect to its only variable.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3503042270"] = "Die KI möchte „{0}“ nach der einzigen darin vorkommenden Variablen integrieren."
+
+-- The AI wants to differentiate '{0}' with respect to its only variable.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3523443723"] = "Die KI möchte „{0}“ nach der einzigen darin vorkommenden Variablen ableiten."
+
+-- The AI wants an antiderivative, without bounds.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T361570338"] = "Die KI möchte eine Stammfunktion, also ein Integral ohne Grenzen."
+
+-- The AI wants to factor '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3617116191"] = "Die KI möchte „{0}“ faktorisieren."
+
 -- Compute Symbolically
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T3797998120"] = "Symbolisch berechnen"
+
+-- The AI wants to simplify '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T45532951"] = "Die KI möchte „{0}“ vereinfachen."
+
+-- The AI wants to differentiate '{0}' with respect to '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T505986036"] = "Die KI möchte „{0}“ nach „{1}“ ableiten."
+
+-- The AI wants the derivative of order {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T810949088"] = "Die KI möchte die {0}. Ableitung."
 
 -- Mathematics
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T3403411261"] = "Mathematik"
@@ -26900,6 +27560,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- This page lies on an allowed private host, but it or one of its redirects leads to a public address. This chat read internal content, so it may not follow such an address.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1492035627"] = "Diese Seite liegt auf einem zulässigen privaten Host, aber sie oder eine ihrer Weiterleitungen führt zu einer öffentlichen Adresse. Dieser Chat hat interne Inhalte gelesen und darf einer solchen Adresse deshalb nicht folgen."
+
+-- The AI wants to read the web page '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T161711026"] = "Die KI möchte die Webseite „{0}“ lesen."
 
 -- The wiki redirected this page to an address outside of it. This chat holds internal content, so it may not follow such a redirect.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T1662103425"] = "Das Wiki hat diese Seite auf eine Adresse außerhalb des Wikis weitergeleitet. Dieser Chat enthält interne Inhalte und darf einer solchen Weiterleitung deshalb nicht folgen."
@@ -26939,6 +27602,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Read Documents
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2233190715"] = "Dokumente lesen"
+
+-- To do so, AI Studio contacts the server '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2340823106"] = "Dazu ruft AI Studio den Server „{0}“ auf."
 
 -- (Optional) HTTP timeout for loading a web page in seconds. For a document, it is the longest pause while downloading, so a large document may take longer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T2470270848"] = "(Optional) HTTP-Zeitlimit zum Laden einer Webseite in Sekunden. Bei einem Dokument ist es die längste Pause beim Herunterladen, sodass ein großes Dokument länger dauern kann."
@@ -27006,8 +27672,26 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI search the data sources of your chat itself, whenever a question calls for it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T1093293142::INFORMAL"] = "Ermöglicht der KI, die Datenquellen deines Chats selbst zu durchsuchen, wann immer eine Frage es erfordert."
 
+-- Per data source
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T1505058537"] = "Pro Datenquelle"
+
+-- The AI asks for page {0} of the results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2490094446"] = "Die KI fordert Seite {0} der Ergebnisse an."
+
+-- The AI wants to search the data source '{0}' for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2671925958"] = "Die KI möchte in der Datenquelle „{0}“ nach „{1}“ suchen."
+
 -- None of the data sources of this chat can be searched right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2761160878"] = "Keine der Datenquellen dieses Chats kann derzeit durchsucht werden."
+
+-- The AI wants to search the data sources {0} for '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2980387057"] = "Die KI möchte in den Datenquellen {0} nach „{1}“ suchen."
+
+-- Each data source decides which providers may see its content: a local one by the confidence level in its settings, an external one by the rules of its server. A level chosen here applies to all data sources in addition. With a provider below it, AI Studio searches the data sources with every message instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T4078881542"] = "Jede Datenquelle entscheidet, welche Anbieter ihren Inhalt sehen dürfen: eine lokale anhand des Vertrauensniveaus in ihren Einstellungen, eine externe anhand der Regeln ihres Servers. Ein hier gewähltes Vertrauensniveau gilt zusätzlich für alle Datenquellen. Liegt ein Anbieter darunter, durchsucht AI Studio die Datenquellen stattdessen bei jeder Nachricht."
+
+-- The AI wants to search the data sources of this chat for '{0}', but none of them can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T632903289"] = "Die KI möchte in den Datenquellen dieses Chats nach „{0}“ suchen, aber derzeit kann keine davon durchsucht werden."
 
 -- Semantic Search
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T853993291"] = "Semantische Suche"
@@ -27135,11 +27819,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1391527409"] = "Die Einstellung „{0}“ muss kleiner oder gleich {1} sein."
 
+-- The AI wants to read the content of at most {0} of the pages found.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1625782203"] = "Die KI möchte die Inhalte von höchstens {0} der gefundenen Seiten lesen."
+
 -- All Pages Retrieval Timeout Seconds
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1633427398"] = "Zeitlimit für den Abruf aller Seiten in Sekunden"
 
 -- Optional minimum character budget reserved for each successfully retrieved website.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1671995661"] = "Optionales Mindestzeichenbudget für jede erfolgreich abgerufene Website."
+
+-- The AI wants to read the content of only the first page found.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1723989391"] = "Die KI möchte nur den Inhalt der ersten gefundenen Seite lesen."
 
 -- Please choose the preferred search service, or let the services be used one after another.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T1970207093"] = "Wählen Sie Ihren bevorzugten Suchdienst aus oder nutzen Sie die Suchdienste nacheinander."
@@ -27165,6 +27855,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The preferred search service {0} is not configured. Please configure it, or choose one of the services you did configure.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T2823904666::INFORMAL"] = "Der bevorzugte Suchdienst „{0}“ ist nicht konfiguriert. Bitte konfiguriere ihn oder wähle einen der Dienste aus, die du bereits konfiguriert hast."
 
+-- The AI wants to run a web search with the query '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T2879229519"] = "Die KI möchte eine Websuche mit der Anfrage „{0}“ durchführen."
+
 -- None of the configured search services can filter explicit results, but a safe search policy is configured. Please configure a search service that can filter, or set the safe search policy to off.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T2949616452"] = "Keiner der konfigurierten Suchdienste kann explizite Inhalte filtern, obwohl eine SafeSearch-Richtlinie konfiguriert ist. Konfigurieren Sie einen Suchdienst, der diese Inhalte filtern kann, oder deaktivieren Sie die SafeSearch-Richtlinie."
 
@@ -27173,6 +27866,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The configured web search content budget is not valid.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T299004879"] = "Das konfigurierte Budget für Web-Suchinhalte ist ungültig."
+
+-- The results should come from the last 12 months.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T300082026"] = "Die Treffer sollen aus den letzten zwölf Monaten stammen."
 
 -- Optional HTTP timeout for the search request in seconds.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3078115445"] = "Optionales Zeitlimit für die HTTP-Suchanfrage in Sekunden."
@@ -27188,6 +27884,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Optional default maximum number of results returned to the model when the model does not provide a limit.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3603838271"] = "Optionale Standardhöchstzahl der an das Modell zurückgegebenen Ergebnisse, wenn das Modell kein Limit angibt."
+
+-- The results should come from the last 7 days.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T361080336"] = "Die Treffer sollen aus den letzten sieben Tagen stammen."
 
 -- Maximum Total Content Characters
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T366488298"] = "Maximale Gesamtanzahl Zeichen"
@@ -27216,8 +27915,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Please configure at least one search service for the web search.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3938842968::INFORMAL"] = "Bitte konfiguriere mindestens einen Suchdienst für die Websuche."
 
--- Optional safe search policy sent to the search service when configured.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T3945713075"] = "Optionale SafeSearch-Richtlinie, die bei entsprechender Konfiguration an den Suchdienst gesendet wird."
+-- The search looks for results in all languages.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4018727378"] = "Gesucht wird nach Treffern in allen Sprachen."
+
+-- The results should come from the last 24 hours.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4114045795"] = "Die Treffer sollen aus den letzten 24 Stunden stammen."
+
+-- The search looks for results in the language '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4118671597"] = "Gesucht wird nach Treffern in der Sprache „{0}“."
+
+-- Optional safe search policy sent to the search services. When this is not set, AI Studio sends none, and each search service applies its own.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T416060311"] = "Optionale SafeSearch-Richtlinie, die an die Suchdienste gesendet wird. Ist sie nicht festgelegt, sendet AI Studio keine, und jeder Suchdienst wendet seine eigene an."
 
 -- Which search service to ask first, and the only one asked when you chose to use just the preferred one. When this is not set, the services are asked in a fixed order.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4182311694"] = "Der Suchdienst, der zuerst abgefragt wird – und der einzige, der abgefragt wird, wenn Sie sich dafür entscheiden, nur den bevorzugten Dienst zu verwenden. Wenn dies nicht festgelegt ist, werden die Dienste in einer festen Reihenfolge abgefragt."
@@ -27230,6 +27938,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Minimum Content Characters Budget Per Website
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T4200431837"] = "Mindestanzahl an Zeichen pro Website"
+
+-- The AI asks for page {0} of the search results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T492701298"] = "Die KI fordert Seite {0} der Suchergebnisse an."
+
+-- The results should come from the last 30 days.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T497174226"] = "Die Treffer sollen aus den letzten 30 Tagen stammen."
 
 -- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T68683294"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wählen Sie einen der angebotenen Werte aus."
@@ -27245,6 +27959,18 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T935060005::INFORMAL"] = "Wie die von dir konfigurierten Suchdienste verwendet werden sollen. Wenn sie nacheinander abgefragt werden, wird zum nächsten Dienst gewechselt, sobald der vorherige keine Ergebnisse gefunden hat. Das ist für die meisten Menschen die sinnvollste Wahl. Wenn alle gleichzeitig abgefragt werden, werden ihre Ergebnisse kombiniert und für jede Suche eine Anfrage an jeden Dienst gesendet. Dadurch werden zwar mehr Ergebnisse gefunden, aber deine kostenlosen Anfragen werden um ein Vielfaches schneller aufgebraucht. Wenn nichts festgelegt ist, werden die Dienste nacheinander abgefragt."
+
+-- The AI sent the following:
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1604243462"] = "Die KI hat Folgendes gesendet:"
+
+-- The AI wants to call the tool with the following details:
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1754762609"] = "Die KI möchte das Werkzeug mit den folgenden Angaben aufrufen:"
+
+-- The tool cannot read the details which the AI sent, so it will refuse the call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1881266042"] = "Das Werkzeug kann die Angaben, die die KI gesendet hat, nicht lesen und wird den Aufruf daher ablehnen."
+
+-- The AI wants to call the tool without any details.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T2717826817"] = "Die KI möchte das Werkzeug ohne weitere Angaben aufrufen."
 
 -- This tool is no longer available, so AI Studio did not run it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T494528326"] = "Dieses Werkzeug ist nicht mehr verfügbar, daher hat AI Studio es nicht ausgeführt."
@@ -27309,6 +28035,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNTIMESTATUS::T6123710
 -- Only the preferred one
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T1404354313"] = "Nur der bevorzugte"
 
+-- Fixed folders and the folders chosen in the chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T146370297"] = "Feste Ordner und die im Chat ausgewählten Ordner"
+
 -- Moderate
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T177463328"] = "Mäßig"
 
@@ -27333,6 +28062,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 -- Only documents from public addresses
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3169922088"] = "Nur Dokumente von öffentlichen Adressen"
 
+-- Only the folders chosen in the chat
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3835385927"] = "Nur die im Chat ausgewählten Ordner"
+
 -- One after another, until one answers
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T4261738929"] = "Nacheinander, bis einer antwortet"
 
@@ -27353,6 +28085,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T20932
 
 -- Cannot export encrypted tool secrets: No enterprise encryption secret is configured.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3174877792"] = "Verschlüsselte Geheimnisse des Werkzeugs können nicht exportiert werden: Es ist kein Geheimnis für die Verschlüsselung konfiguriert."
+
+-- The setting '{0}' is no valid list of folders. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3831770064"] = "Die Einstellung „{0}“ ist keine gültige Liste von Ordnern. {1}"
+
+-- The setting '{0}' is no valid list of excluded files and folders. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T3976701040"] = "Die Einstellung „{0}“ ist keine gültige Liste ausgeschlossener Dateien und Ordner. {1}"
 
 -- The tool secrets could not be encrypted. Nothing was exported.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T403101133"] = "Die Geheimnisse des Werkzeugs konnten nicht verschlüsselt werden. Es wurde nichts exportiert."

@@ -32,4 +32,15 @@ public interface IIndexedDataSource : IDataSourceBase
     /// Optional number of tokens to overlap between consecutive chunks.
     /// </summary>
     public int ChunkOverlapTokenLength { get; set; }
+
+    /// <summary>
+    /// Since when the user paused the updates of this data source, or null while they run.
+    /// </summary>
+    /// <remarks>
+    /// While the updates are paused, AI Studio neither watches nor syncs the data source, and it
+    /// starts no run for it. Its index stays as it is and can still be searched, even though it may
+    /// be outdated. The value is part of neither signature: pausing and resuming change nothing the
+    /// vectors or the selection of documents depend on.
+    /// </remarks>
+    public DateTimeOffset? UpdatesPausedSinceUtc { get; set; }
 }

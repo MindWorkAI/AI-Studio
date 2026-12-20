@@ -341,6 +341,21 @@ mod tests {
         }
     }
 
+    /// The scans compose decomposed text before they look for phrases, see `readable_view`. A phrase
+    /// stored decomposed would match neither that view nor the text of most documents, which are composed.
+    #[test]
+    fn every_phrase_is_composed() {
+        use unicode_normalization::UnicodeNormalization as _;
+
+        let parsed: PhraseFile = toml::from_str(PHRASES_TOML).expect("the phrase list must be valid TOML");
+        for rule in parsed.rule {
+            for phrase in rule.phrases {
+                let composed: String = phrase.nfc().collect();
+                assert_eq!(phrase, composed, "the phrase of {} is not composed", rule.id);
+            }
+        }
+    }
+
     /// The ids of the structural rules matching a text.
     fn matching_rule_ids(text: &str) -> Vec<&'static str> {
         STRUCTURAL

@@ -37,8 +37,15 @@ public partial class DataSourceSelectionRow : MSGComponentBase
 
     private bool IsBlocked => this.BlockReason is not DataSourceBlockReason.NONE;
 
+    /// <remarks>
+    /// Such a data source waits for the user rather than for the indexing, e.g., after its embedding
+    /// changed while its updates were paused.
+    /// </remarks>
+    private bool AreUpdatesPaused => this.DataSource is IIndexedDataSource indexedDataSource && indexedDataSource.AreUpdatesPaused;
+
     private string GetBlockedTooltip() => this.BlockReason switch
     {
+        DataSourceBlockReason.AWAITING_REINDEX when this.AreUpdatesPaused => TA("This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched."),
         DataSourceBlockReason.AWAITING_REINDEX => T("This data source is waiting to be indexed again. Until that is finished, it cannot be searched."),
         DataSourceBlockReason.NEEDS_REPAIR => TA("The index of this data source cannot be read anymore. Open your data source settings with the gear icon above, then use the repair action there."),
         _ => string.Empty,

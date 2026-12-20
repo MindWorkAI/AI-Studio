@@ -152,6 +152,10 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
     // Only the configured wiki gets the query, and a redirect out of it is refused:
     public ToolOutboundData OutboundData => ToolOutboundData.CONFIGURED_SERVICE;
 
+    //
+    // What somebody searches the internal wiki for can be internal itself, and the trace stays with the chat. The
+    // confirmation shows the query all the same, see DescribeCallAsync: the user decides on what goes to the wiki.
+    //
     public IReadOnlySet<string> SensitiveTraceArgumentNames => new HashSet<string>(StringComparer.Ordinal) { QUERY_ARGUMENT };
 
     public string GetDisplayName() => TB("Search Confluence");
@@ -224,6 +228,28 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
     /// <returns>The requirement the chat takes on with the search result.</returns>
     internal static OutboundDataRequirement GetOutboundDataRequirement(OutboundDataRestriction internalPageRestriction) => new(internalPageRestriction, OutboundDataOrigin.CONFLUENCE_WIKI, string.Empty);
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Shows the query, although the trace masks it: the request of a confirmation is never stored, and nobody can
+    /// decide on a search without knowing what it looks for.
+    /// </remarks>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var query = ReadQuery(arguments);
+        var spaceKey = ReadSpaceKey(arguments);
+        List<ToolCallSentence> sentences =
+        [
+            TryParseBaseUrl(context.SettingsValues.GetValueOrDefault(BASE_URL_SETTING), out var baseUrl)
+                ? new(TB("The AI wants to search the Confluence wiki '{0}' for '{1}'."), [ToolCallValue.Of(baseUrl.Host), ToolCallValue.Of(query)])
+                : new(TB("The AI wants to search the Confluence wiki for '{0}'."), [ToolCallValue.Of(query)])
+        ];
+
+        if (!string.IsNullOrWhiteSpace(spaceKey))
+            sentences.Add(new(TB("The search covers only the space '{0}'."), [ToolCallValue.Of(spaceKey)]));
+
+        return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription(sentences));
+    }
+
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         //
@@ -237,24 +263,8 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
         if (!TryParseBaseUrl(context.SettingsValues.GetValueOrDefault(BASE_URL_SETTING), out var baseUrl))
             throw new InvalidOperationException(TB("The Confluence base URL is not configured correctly."));
 
-        if (!arguments.TryGetProperty(QUERY_ARGUMENT, out var queryValue) || queryValue.ValueKind is not JsonValueKind.String)
-            throw new ArgumentException("Missing required argument 'query'.");
-
-        var query = queryValue.GetString()?.Trim() ?? string.Empty;
-        if (query.Length is 0 or > MAX_QUERY_CHARACTERS || query.Any(char.IsControl))
-            throw new ArgumentException($"Argument 'query' must contain 1 to {MAX_QUERY_CHARACTERS} characters without control characters.");
-
-        string? spaceKey = null;
-        if (arguments.TryGetProperty(SPACE_KEY_ARGUMENT, out var spaceValue) && spaceValue.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
-        {
-            if (spaceValue.ValueKind is not JsonValueKind.String)
-                throw new ArgumentException("Argument 'spaceKey' must be a string.");
-
-            spaceKey = spaceValue.GetString()?.Trim();
-            if (spaceKey?.Length > MAX_SPACE_KEY_CHARACTERS || spaceKey?.Any(char.IsControl) is true)
-                throw new ArgumentException($"Argument 'spaceKey' must not exceed {MAX_SPACE_KEY_CHARACTERS} characters or contain control characters.");
-        }
-
+        var query = ReadQuery(arguments);
+        var spaceKey = ReadSpaceKey(arguments);
         var timeoutSeconds = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, TIMEOUT_SECONDS_SETTING) ?? DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS);
         var searchUrl = BuildSearchUrl(baseUrl, query, spaceKey);
         RetrievedWebPage retrievedPage;
@@ -490,6 +500,41 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
 
         baseUrl = new Uri(uri.AbsoluteUri.TrimEnd('/') + '/');
         return true;
+    }
+
+    /// <summary>
+    /// Reads what to search the wiki for.
+    /// </summary>
+    /// <exception cref="ArgumentException">The query is missing, empty, too long, or holds control characters.</exception>
+    internal static string ReadQuery(JsonElement arguments)
+    {
+        if (!arguments.TryGetProperty(QUERY_ARGUMENT, out var queryValue) || queryValue.ValueKind is not JsonValueKind.String)
+            throw new ArgumentException("Missing required argument 'query'.");
+
+        var query = queryValue.GetString()?.Trim() ?? string.Empty;
+        if (query.Length is 0 or > MAX_QUERY_CHARACTERS || query.Any(char.IsControl))
+            throw new ArgumentException($"Argument 'query' must contain 1 to {MAX_QUERY_CHARACTERS} characters without control characters.");
+
+        return query;
+    }
+
+    /// <summary>
+    /// Reads the key of the space to restrict the search to, or null to search the whole wiki.
+    /// </summary>
+    /// <exception cref="ArgumentException">The key is no text, too long, or holds control characters.</exception>
+    internal static string? ReadSpaceKey(JsonElement arguments)
+    {
+        if (!arguments.TryGetProperty(SPACE_KEY_ARGUMENT, out var spaceValue) || spaceValue.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+            return null;
+
+        if (spaceValue.ValueKind is not JsonValueKind.String)
+            throw new ArgumentException("Argument 'spaceKey' must be a string.");
+
+        var spaceKey = spaceValue.GetString()?.Trim();
+        if (spaceKey?.Length > MAX_SPACE_KEY_CHARACTERS || spaceKey?.Any(char.IsControl) is true)
+            throw new ArgumentException($"Argument 'spaceKey' must not exceed {MAX_SPACE_KEY_CHARACTERS} characters or contain control characters.");
+
+        return spaceKey;
     }
 
     internal static Uri BuildSearchUrl(Uri baseUrl, string query, string? spaceKey)

@@ -32,6 +32,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private readonly ConcurrentQueue<string> readFiles = new();
     private readonly ConcurrentQueue<string> filteredTexts = new();
     private readonly ConcurrentQueue<IReadOnlyList<string>> filteredBatches = new();
+    private readonly ConcurrentQueue<string> filteredKinds = new();
     private readonly ConcurrentQueue<string> requestedSecrets = new();
     private readonly ConcurrentQueue<string> changedSecrets = new();
 
@@ -68,6 +69,11 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     public IReadOnlyList<IReadOnlyList<string>> FilteredBatches => [..this.filteredBatches];
 
     /// <summary>
+    /// The kinds of text the app named for each request to filter, in order, as the runtime spells them.
+    /// </summary>
+    public IReadOnlyList<string> FilteredKinds => [..this.filteredKinds];
+
+    /// <summary>
     /// How long reading a file takes before its text arrives, for a test of a timeout.
     /// </summary>
     public TimeSpan ReadDelay { get; set; } = TimeSpan.Zero;
@@ -91,6 +97,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                 {
                     var text = body.RootElement.GetProperty("text").GetString() ?? string.Empty;
                     this.filteredTexts.Enqueue(text);
+                    this.filteredKinds.Enqueue(body.RootElement.GetProperty("kind").GetString() ?? string.Empty);
 
                     var filtered = this.Filter(text);
                     return Answer(JsonSerializer.Serialize(ToResponse(filtered)), "application/json");
@@ -101,6 +108,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                 {
                     var texts = body.RootElement.GetProperty("texts").EnumerateArray().Select(text => text.GetString() ?? string.Empty).ToList();
                     this.filteredBatches.Enqueue(texts);
+                    this.filteredKinds.Enqueue(body.RootElement.GetProperty("kind").GetString() ?? string.Empty);
                     foreach (var text in texts)
                         this.filteredTexts.Enqueue(text);
 

@@ -6,20 +6,46 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// <remarks>
 /// The tool calling loop puts it on the assistant message, see ContentText.PendingToolApproval, and
 /// waits for the answer; the component ToolCallApproval shows it and passes on what the user clicked. Never
-/// stored: after a restart, the request it belongs to is gone as well.
+/// stored: after a restart, the request it belongs to is gone as well.<br/><br/>
+/// Before answering, the user may change the call where its tool allows it, see AdjustAsync. The answer
+/// then counts for the call as changed, and the loop runs it so.
 /// </remarks>
 public sealed class ToolApprovalRequest
 {
     private readonly TaskCompletionSource<ToolApprovalDecision> decision = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private ProposedToolCall call = null!;
 
     public required string ToolName { get; init; }
 
     public required string ToolIcon { get; init; }
 
     /// <summary>
-    /// The arguments of the call as the trace shows them, with sensitive ones masked.
+    /// The call as it runs once the user confirms it: as the model sent it, or as the user changed it.
     /// </summary>
-    public required IReadOnlyDictionary<string, string> Arguments { get; init; }
+    public required ProposedToolCall Call
+    {
+        get => this.call;
+        init => this.call = value;
+    }
+
+    /// <summary>
+    /// What the call is about to do, in sentences, see ToolExecutor.DescribeCallAsync.
+    /// </summary>
+    public ToolCallDescription Description => this.Call.Description;
+
+    /// <summary>
+    /// Prepares the changed arguments of the call for the confirmation, with a new description; null when the call cannot change.
+    /// </summary>
+    /// <remarks>
+    /// The loop sets it, since only it knows the tool, the chat, and the token of the request, see
+    /// ToolCallingLoopContext.ApproveToolCallAsync.
+    /// </remarks>
+    public Func<string, Task<ProposedToolCall>>? ProposeChangedCallAsync { private get; init; }
+
+    /// <summary>
+    /// Whether the user changed the call before answering.
+    /// </summary>
+    public bool WasAdjusted { get; private set; }
 
     /// <summary>
     /// Whether the user may allow the tool for the rest of the chat, see ToolApprovalRules.MayApproveForWholeChat.
@@ -38,6 +64,37 @@ public sealed class ToolApprovalRequest
     /// Whether the user answered already.
     /// </summary>
     public bool IsAnswered => this.decision.Task.IsCompleted;
+
+    /// <summary>
+    /// Changes the call as the user chose, such as another folder to search, see Call.Adjustment.
+    /// </summary>
+    /// <remarks>
+    /// The call changes only once the tool accepted the choice and described the changed call. An answer
+    /// given meanwhile counts for the call as the user saw it, so the change is dropped then. Throws an
+    /// OperationCanceledException when the request is stopped meanwhile.
+    /// </remarks>
+    /// <param name="choice">What the user chose, such as the full path of a folder.</param>
+    /// <returns>Why the call could not change, for the user, or null when it changed or nothing was to change.</returns>
+    public async Task<string?> AdjustAsync(string choice)
+    {
+        if (this.IsAnswered || this.Call.Adjustment is not { } adjustment || this.ProposeChangedCallAsync is null)
+            return null;
+
+        var result = await adjustment.ApplyAsync(choice);
+        if (result.RefusalMessage is { } refusalMessage)
+            return refusalMessage;
+
+        if (result.ArgumentsJson is not { } argumentsJson)
+            return null;
+
+        var changedCall = await this.ProposeChangedCallAsync(argumentsJson);
+        if (this.IsAnswered)
+            return null;
+
+        this.call = changedCall;
+        this.WasAdjusted = true;
+        return null;
+    }
 
     /// <summary>
     /// Passes on what the user decided. Only the first answer counts.
