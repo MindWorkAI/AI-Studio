@@ -15496,13 +15496,13 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T5849365
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTTEMPLATEPLACEHOLDERSDIALOG::T90192969"] = "Ohne ihre Bilder belegt diese Vorlage {0} MB. Mit dem Arbeitsspeicher dieses Computers kann AI Studio Vorlagen mit bis zu {1} MB lesen."
 
 -- AI Studio checks whether the embedding provider computes the vectors your data sources have stored. Where it does, everything prepared for them stays, and nothing has to be prepared again. For this, some of their stored texts go to the embedding provider.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T1716390113"] = "AI Studio prüft, ob der Einbettungsanbieter die Vektoren berechnet, die Ihre Datenquellen gespeichert haben. Wo dies der Fall ist, bleibt alles, was für sie vorbereitet wurde, erhalten, und nichts muss neu vorbereitet werden. Hierfür werden einige ihrer gespeicherten Texte an den Einbettungsanbieter gesendet."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T1716390113"] = "AI Studio prüft, ob der Einbettungsanbieter die Vektoren berechnet, die für Ihre Datenquellen gespeichert sind. Wo das zutrifft, bleibt alles erhalten, was für sie vorbereitet wurde, und nichts muss erneut vorbereitet werden. Dazu gehen einige ihrer gespeicherten Texte an den Einbettungsanbieter."
 
 -- AI Studio checks whether the embedding provider computes the vectors your data sources have stored. Where it does, everything prepared for them stays, and nothing has to be prepared again. For this, some of their stored texts go to the embedding provider.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T1716390113::INFORMAL"] = "AI Studio prüft, ob der Einbettungsanbieter die Vektoren berechnet, die deine Datenquellen gespeichert haben. Wo dies der Fall ist, bleibt alles, was für sie vorbereitet wurde, erhalten, und nichts muss neu vorbereitet werden. Hierfür werden einige deiner gespeicherten Texte an den Einbettungsanbieter gesendet."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T1716390113::INFORMAL"] = "AI Studio prüft, ob der Einbettungsanbieter die Vektoren berechnet, die für deine Datenquellen gespeichert sind. Wo das zutrifft, bleibt alles erhalten, was für sie vorbereitet wurde, und nichts muss erneut vorbereitet werden. Dazu gehen einige ihrer gespeicherten Texte an den Einbettungsanbieter."
 
 -- Comparing '{0}' ({1} of {2})...
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T3921485242"] = "Vergleich von '{0}' ({1} von {2})..."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T3921485242"] = "„{0}“ wird verglichen ({1} von {2}) …"
 
 -- Preparing the comparison...
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::EMBEDDINGCOMPARISONDIALOG::T4070699905"] = "Vergleich wird vorbereitet …"
@@ -22582,7 +22582,7 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1555760974"] = "Jed
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1555760974::INFORMAL"] = "Jede andere Datei wird erneut an deinen Einbettungsanbieter gesendet, was bei vielen Dateien eine Weile dauert. Dateien, die am neuen Speicherort fehlen, werden aus dem Index entfernt, während deine Dateien selbst unverändert bleiben."
 
 -- Comparing the Embedding Provider
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1797615122"] = "Vergleich des Embedding-Anbieters"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1797615122"] = "Einbettungsanbieter wird verglichen"
 
 -- Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1945384784"] = "Sind die Aktualisierungen einer Datenquelle pausiert, werden ihre Dokumente erst erneut vorbereitet, wenn Sie die Aktualisierungen fortsetzen. Bis dahin kann diese Datenquelle nicht durchsucht werden."
@@ -22594,13 +22594,13 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T1945384784::INFORMA
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2205693550"] = "Was AI Studio bereits vorbereitet hat, bleibt für jede Datei erhalten, die es am neuen Speicherort unverändert findet, also mit demselben Dateityp, derselben Größe und demselben Änderungsdatum. In einem Ordner muss eine solche Datei außerdem ihren Namen behalten und im selben Unterordner liegen."
 
 -- Documents May Be Prepared Again
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2361412286"] = "Dokumente können erneut erstellt werden"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2361412286"] = "Dokumente werden möglicherweise erneut vorbereitet"
 
 -- and {0} more.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2519847121"] = "und {0} weitere."
 
 -- AI Studio could not compare the embedding provider with what is stored for the following data sources ({0}):
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2615995086"] = "AI Studio konnte den Einbettungsanbieter nicht mit den für die folgenden Datenquellen gespeicherten Daten vergleichen ({0}):"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2615995086"] = "Für die folgenden Datenquellen konnte AI Studio den Einbettungsanbieter nicht mit dem Gespeicherten vergleichen ({0}):"
 
 -- Your embedding provider runs in the cloud, so preparing files again costs money.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2635623258"] = "Ihr Einbettungsanbieter läuft in der Cloud, daher kostet es Geld, Dateien erneut vorzubereiten."
@@ -22609,7 +22609,7 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2635623258"] = "Ihr
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T2635623258::INFORMAL"] = "Dein Einbettungsanbieter läuft in der Cloud, daher kostet es Geld, Dateien erneut vorzubereiten."
 
 -- For {0} of them, AI Studio compared the embedding provider with what is stored. It computes other vectors, so their prepared documents cannot be kept.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3135039992"] = "Bei {0} davon hat AI Studio den Embedding-Provider mit dem Gespeicherten verglichen. Er berechnet andere Vektoren, daher können die vorbereiteten Dokumente nicht beibehalten werden."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3135039992"] = "Bei {0} davon hat AI Studio den Einbettungsanbieter mit dem Gespeicherten verglichen. Er berechnet andere Vektoren, daher können ihre vorbereiteten Dokumente nicht erhalten bleiben."
 
 -- This change makes the prepared documents of the following data sources unusable ({0}):
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3337378891"] = "Durch diese Änderung werden die vorbereiteten Dokumente der folgenden Datenquellen unbrauchbar ({0}):"
@@ -22624,16 +22624,16 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3419411838::INFORMA
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3462449568"] = "Neuer Speicherort für diese Datenquelle"
 
 -- They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. Should you set them up with another embedding provider later, the documents already prepared stay only when it runs the same model and computes the same vectors. Otherwise, everything is prepared again.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3991020635"] = "Sie beantworten weiterhin Schlüsselwortsuchen, aber die Suche nach ihrer Bedeutung funktioniert nicht mehr, und es können keine weiteren Dokumente für sie aufbereitet werden. Wenn Sie sie später mit einem anderen Embedding-Anbieter einrichten, bleiben die bereits aufbereiteten Dokumente nur dann erhalten, wenn dieser dasselbe Modell verwendet und dieselben Vektoren berechnet. Andernfalls wird alles neu aufbereitet."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3991020635"] = "Diese Datenquellen beantworten weiterhin Stichwortsuchen, aber die Suche nach Bedeutung funktioniert nicht mehr, und es können keine weiteren Dokumente für sie vorbereitet werden. Richten Sie sie später mit einem anderen Einbettungsanbieter ein, bleiben die bereits vorbereiteten Dokumente nur erhalten, wenn er dasselbe Modell betreibt und dieselben Vektoren berechnet. Andernfalls wird alles erneut vorbereitet."
 
 -- They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. Should you set them up with another embedding provider later, the documents already prepared stay only when it runs the same model and computes the same vectors. Otherwise, everything is prepared again.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3991020635::INFORMAL"] = "Sie beantworten weiterhin Schlüsselwortsuchen, aber die Suche nach ihrer Bedeutung funktioniert nicht mehr, und es können keine weiteren Dokumente für sie aufbereitet werden. Wenn du sie später mit einem anderen Embedding-Anbieter einrichtest, bleiben die bereits aufbereiteten Dokumente nur dann erhalten, wenn dieser dasselbe Modell verwendet und dieselben Vektoren berechnet. Andernfalls wird alles neu aufbereitet."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T3991020635::INFORMAL"] = "Diese Datenquellen beantworten weiterhin Stichwortsuchen, aber die Suche nach Bedeutung funktioniert nicht mehr, und es können keine weiteren Dokumente für sie vorbereitet werden. Richtest du sie später mit einem anderen Einbettungsanbieter ein, bleiben die bereits vorbereiteten Dokumente nur erhalten, wenn er dasselbe Modell betreibt und dieselben Vektoren berechnet. Andernfalls wird alles erneut vorbereitet."
 
 -- AI Studio compares again before it prepares their documents next time. If the embedding provider computes the vectors which are stored, everything prepared for them stays. Otherwise, it is thrown away, and every one of their documents goes to your embedding provider once more. Until the comparison succeeds, these data sources cannot be searched.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T522408752"] = "AI Studio nimmt beim nächsten Mal erneut einen Vergleich vor, bevor es ihre Dokumente aufarbeitet. Wenn der Einbettungsanbieter die gespeicherten Vektoren berechnet, bleibt alles, was für sie vorbereitet wurde, erhalten. Andernfalls wird es verworfen, und jedes ihrer Dokumente wird erneut an Ihren Einbettungsanbieter gesendet. Solange der Vergleich nicht erfolgreich ist, können diese Datenquellen nicht durchsucht werden."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T522408752"] = "AI Studio vergleicht erneut, bevor es ihre Dokumente das nächste Mal vorbereitet. Berechnet der Einbettungsanbieter die gespeicherten Vektoren, bleibt alles erhalten, was für sie vorbereitet wurde. Andernfalls wird es verworfen, und jedes ihrer Dokumente wird erneut an Ihren Einbettungsanbieter gesendet. Bis der Vergleich gelingt, können diese Datenquellen nicht durchsucht werden."
 
 -- AI Studio compares again before it prepares their documents next time. If the embedding provider computes the vectors which are stored, everything prepared for them stays. Otherwise, it is thrown away, and every one of their documents goes to your embedding provider once more. Until the comparison succeeds, these data sources cannot be searched.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T522408752::INFORMAL"] = "AI Studio nimmt beim nächsten Mal erneut einen Vergleich vor, bevor es deine Dokumente aufarbeitet. Wenn der Einbettungsanbieter die gespeicherten Vektoren berechnet, bleibt alles, was für dich vorbereitet wurde, erhalten. Andernfalls wird es verworfen, und jedes deiner Dokumente wird erneut an deinen Einbettungsanbieter gesendet. Solange der Vergleich nicht erfolgreich ist, können diese Datenquellen nicht durchsucht werden."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T522408752::INFORMAL"] = "AI Studio vergleicht erneut, bevor es ihre Dokumente das nächste Mal vorbereitet. Berechnet der Einbettungsanbieter die gespeicherten Vektoren, bleibt alles erhalten, was für sie vorbereitet wurde. Andernfalls wird es verworfen, und jedes ihrer Dokumente wird erneut an deinen Einbettungsanbieter gesendet. Bis der Vergleich gelingt, können diese Datenquellen nicht durchsucht werden."
 
 -- Documents Will Be Prepared Again
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATASOURCEREINDEXWARNING::T737291513"] = "Dokumente werden erneut vorbereitet"
@@ -25759,10 +25759,10 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T8319007
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T831900720::INFORMAL"] = "Der Index der Datenquelle „{0}“ kann nicht mehr gelesen werden. Die Datenquelle wird in deinen Chats nicht verwendet, bis ihr Index neu erstellt wurde. Verwende die Aktion „Reparieren“, um dies zu starten."
 
 -- AI Studio could not compare the embedding provider '{0}' with the stored index of this data source, so the index stays as it is. Until the comparison succeeds, the data source stays out of your chats. The next indexing tries again. The provider reported: {1}
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T851679280"] = "AI Studio konnte den Embedding-Anbieter „{0}\" nicht mit dem gespeicherten Index dieser Datenquelle abgleichen, daher bleibt der Index unverändert. Solange der Abgleich nicht erfolgreich ist, bleibt die Datenquelle von Ihren Chats ausgeschlossen. Beim nächsten Indexieren wird der Vorgang erneut versucht. Der Anbieter meldete: {1}"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T851679280"] = "AI Studio konnte den Einbettungsanbieter „{0}“ nicht mit dem gespeicherten Index dieser Datenquelle vergleichen, daher bleibt der Index, wie er ist. Bis der Vergleich gelingt, bleibt die Datenquelle von Ihren Chats ausgeschlossen. Beim nächsten Indexieren versucht AI Studio es erneut. Der Anbieter meldete: {1}"
 
 -- AI Studio could not compare the embedding provider '{0}' with the stored index of this data source, so the index stays as it is. Until the comparison succeeds, the data source stays out of your chats. The next indexing tries again. The provider reported: {1}
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T851679280::INFORMAL"] = "AI Studio konnte den Embedding-Anbieter „{0}\" nicht mit dem gespeicherten Index dieser Datenquelle abgleichen, daher bleibt der Index unverändert. Solange der Abgleich nicht erfolgreich ist, bleibt die Datenquelle von deinen Chats ausgeschlossen. Beim nächsten Indexieren wird der Vorgang erneut versucht. Der Anbieter meldete: {1}"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSERVICE::T851679280::INFORMAL"] = "AI Studio konnte den Einbettungsanbieter „{0}“ nicht mit dem gespeicherten Index dieser Datenquelle vergleichen, daher bleibt der Index, wie er ist. Bis der Vergleich gelingt, bleibt die Datenquelle von deinen Chats ausgeschlossen. Beim nächsten Indexieren versucht AI Studio es erneut. Der Anbieter meldete: {1}"
 
 -- Running
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::DATASOURCEEMBEDDINGSTATUS::T1160324588"] = "Wird ausgeführt"
@@ -25864,13 +25864,13 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::DOCUMENTRUNPROGRESS::T2967
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::DOCUMENTRUNPROGRESS::T804280374"] = "Die E-Mail „{0}“ konnte nicht indexiert werden. AI Studio versucht es bei der nächsten Synchronisierung erneut."
 
 -- The embedding provider answered with {0} vectors for {1} texts.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T1363559893"] = "Der Embedding-Anbieter hat mit {0} Vektoren für {1} Texte geantwortet."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T1363559893"] = "Der Einbettungsanbieter hat {0} Vektoren für {1} Texte zurückgegeben."
 
 -- The embedding provider answered with an empty vector or an invalid number. Please select another embedding model or provider.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T3860539799"] = "Der Embedding-Provider hat mit einem leeren Vektor oder einer ungültigen Zahl geantwortet. Bitte wählen Sie ein anderes Embedding-Modell oder einen anderen Embedding-Provider aus."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T3860539799"] = "Der Einbettungsanbieter hat einen leeren Vektor oder eine ungültige Zahl zurückgegeben. Bitte wählen Sie ein anderes Einbettungsmodell oder einen anderen Anbieter aus."
 
 -- The embedding provider answered with an empty vector or an invalid number. Please select another embedding model or provider.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T3860539799::INFORMAL"] = "Der Embedding-Provider hat mit einem leeren Vektor oder einer ungültigen Zahl geantwortet. Bitte wähle ein anderes Embedding-Modell oder einen anderen Embedding-Provider aus."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::EMBEDDINGEQUIVALENCECHECK::T3860539799::INFORMAL"] = "Der Einbettungsanbieter hat einen leeren Vektor oder eine ungültige Zahl zurückgegeben. Bitte wähle ein anderes Einbettungsmodell oder einen anderen Anbieter aus."
 
 -- The folder '{0}' could not be opened. Please check whether you are allowed to read it. Nothing was removed from the index.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T1214987337"] = "Der Ordner „{0}“ konnte nicht geöffnet werden. Bitte prüfen Sie, ob Sie die erforderlichen Leserechte haben. Aus dem Index wurde nichts entfernt."
