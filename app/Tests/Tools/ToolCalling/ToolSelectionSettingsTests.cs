@@ -40,7 +40,6 @@ public sealed class ToolSelectionSettingsTests : ToolRegistryTestBase
     private static readonly ToolComponents[] VISIBLE_BY_DEFAULT =
     [
         ToolComponents.META_ASSISTANT,
-        ToolComponents.SYNONYMS_ASSISTANT,
         ToolComponents.EMAIL_ASSISTANT,
         ToolComponents.SWOT_ANALYSIS_ASSISTANT,
         ToolComponents.MY_TASKS_ASSISTANT,
@@ -56,6 +55,7 @@ public sealed class ToolSelectionSettingsTests : ToolRegistryTestBase
         ToolComponents.TEXT_SUMMARIZER_ASSISTANT,
         ToolComponents.GRAMMAR_SPELLING_ASSISTANT,
         ToolComponents.REWRITE_ASSISTANT,
+        ToolComponents.SYNONYMS_ASSISTANT,
         ToolComponents.BIAS_DAY_ASSISTANT,
         ToolComponents.I18N_ASSISTANT,
     ];

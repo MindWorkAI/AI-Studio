@@ -2357,8 +2357,8 @@ CONFIG["SETTINGS"] = {}
 --
 -- ShowToolSelection decides whether an assistant shows its tool selection. Where it is hidden,
 -- the assistant uses no tools at all, not even preselected ones. By default, the selection is
--- visible in the Assistant Builder, Synonyms, E-Mail, SWOT Analysis, My Tasks, Agenda, Job
--- Posting, Legal Check, and Icon Finder assistants, and hidden in the others. The chat, the
+-- visible in the Assistant Builder, E-Mail, SWOT Analysis, My Tasks, Agenda, Job Posting, Legal
+-- Check, and Icon Finder assistants, and hidden in the others. The chat, the
 -- Coding assistant, and the Slide Assistant always show their tools, and the Batch Processing
 -- assistant chooses them in a field of its own, so they have no such setting.
 --

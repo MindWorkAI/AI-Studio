@@ -52,7 +52,7 @@ public sealed class SettingsMigrationV8Tests
         {
             Assert.That(settings.Version, Is.EqualTo(Version.V8));
             Assert.That(settings.Translation.ShowToolSelection, Is.True, "Hidden out of the box, but the user showed it.");
-            Assert.That(settings.Synonyms.ShowToolSelection, Is.True);
+            Assert.That(settings.Synonyms.ShowToolSelection, Is.True, "Hidden out of the box, but the user showed it.");
         }
     }
 
