@@ -100,8 +100,8 @@ internal static class DirectoryFileTraversal
                 // so telling hidden files apart costs no extra call per file on Windows:
                 //
                 var currentDirectory = new DirectoryInfo(currentPath);
-                files = currentDirectory.GetFiles();
-                subdirectories = includeSubdirectories ? currentDirectory.GetDirectories() : [];
+                files = WithUsableNames(currentDirectory.GetFiles(), static path => new FileInfo(path));
+                subdirectories = includeSubdirectories ? WithUsableNames(currentDirectory.GetDirectories(), static path => new DirectoryInfo(path)) : [];
             }
             catch (Exception exception)
             {
@@ -120,26 +120,19 @@ internal static class DirectoryFileTraversal
             Array.Sort(subdirectories, CompareNames);
             foreach (var file in files)
             {
-                if (CutAtNullCharacter(file.FullName) is not { } filePath)
+                if (FileExclusions.IsAlwaysExcludedFile(file.Name))
                     continue;
 
-                if (FileExclusions.IsAlwaysExcludedFile(Path.GetFileName(filePath)))
+                if (!includeHiddenFilesAndFolders && IsHiddenFileLeftOut(file, includeHiddenFile))
                     continue;
 
-                if (!includeHiddenFilesAndFolders && IsHiddenFileLeftOut(file, filePath, includeHiddenFile))
-                    continue;
-
-                // A name cut at its null character needs an entry of its own, cf. CutAtNullCharacter:
-                yield return filePath.Length == file.FullName.Length ? file : new FileInfo(filePath);
+                yield return file;
             }
 
             var enteredSubdirectories = new List<string>(subdirectories.Length);
             foreach (var subdirectory in subdirectories)
             {
-                if (CutAtNullCharacter(subdirectory.FullName) is not { } subdirectoryPath)
-                    continue;
-
-                if (FileExclusions.IsAlwaysExcludedFolder(Path.GetFileName(subdirectoryPath)))
+                if (FileExclusions.IsAlwaysExcludedFolder(subdirectory.Name))
                     continue;
 
                 try
@@ -152,7 +145,7 @@ internal static class DirectoryFileTraversal
                 }
                 catch (Exception exception)
                 {
-                    reportInaccessibleDirectory?.Invoke(subdirectoryPath, exception);
+                    reportInaccessibleDirectory?.Invoke(subdirectory.FullName, exception);
                     continue;
                 }
 
@@ -160,10 +153,10 @@ internal static class DirectoryFileTraversal
                 // Asked last, so that the caller hears only about folders which would have been
                 // entered otherwise, e.g., to tell the user which folders a list left out:
                 //
-                if (includeDirectory is not null && !includeDirectory(subdirectoryPath))
+                if (includeDirectory is not null && !includeDirectory(subdirectory.FullName))
                     continue;
 
-                enteredSubdirectories.Add(subdirectoryPath);
+                enteredSubdirectories.Add(subdirectory.FullName);
             }
 
             //
@@ -193,6 +186,37 @@ internal static class DirectoryFileTraversal
 
         var usablePath = path[..nullIndex];
         return Path.GetFileName(usablePath) is "" or "." or ".." ? null : usablePath;
+    }
+
+    /// <summary>
+    /// Replaces the entries of a folder whose names hold a null character with entries of their
+    /// usable paths, and leaves out those which lead back to the folder, cf. CutAtNullCharacter.
+    /// </summary>
+    /// <remarks>
+    /// Done once, right where a folder is read, so that everything after it sees usable names: the
+    /// order, the Git work trees, the exclusions, the callbacks, and the entries which the caller
+    /// gets. A replaced entry knows nothing of what the enumeration read, so its attributes, its size,
+    /// and its time cost one more call each. Only the entries of such a network file system pay that;
+    /// for all others, the array stays as it is.
+    /// </remarks>
+    /// <param name="entries">The entries as the enumeration read them.</param>
+    /// <param name="createEntry">Creates the entry of a usable path.</param>
+    /// <returns>The entries with usable names.</returns>
+    private static TEntry[] WithUsableNames<TEntry>(TEntry[] entries, Func<string, TEntry> createEntry) where TEntry : FileSystemInfo
+    {
+        if (!Array.Exists(entries, entry => entry.FullName.Contains('\0')))
+            return entries;
+
+        var usableEntries = new List<TEntry>(entries.Length);
+        foreach (var entry in entries)
+        {
+            if (CutAtNullCharacter(entry.FullName) is not { } usablePath)
+                continue;
+
+            usableEntries.Add(usablePath.Length == entry.FullName.Length ? entry : createEntry(usablePath));
+        }
+
+        return [..usableEntries];
     }
 
     /// <summary>
@@ -250,7 +274,7 @@ internal static class DirectoryFileTraversal
             : Directory.Exists(Path.Combine(directoryPath, GitWorkTree.MARKER_NAME));
     }
 
-    private static bool IsHiddenFileLeftOut(FileInfo file, string filePath, Func<string, bool>? includeHiddenFile)
+    private static bool IsHiddenFileLeftOut(FileInfo file, Func<string, bool>? includeHiddenFile)
     {
         try
         {
@@ -263,6 +287,6 @@ internal static class DirectoryFileTraversal
             return false;
         }
 
-        return includeHiddenFile?.Invoke(filePath) is not true;
+        return includeHiddenFile?.Invoke(file.FullName) is not true;
     }
 }
