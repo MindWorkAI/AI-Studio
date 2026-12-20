@@ -15,7 +15,7 @@ use base64::{engine::general_purpose, Engine as _};
 use calamine::{open_workbook_auto, Data, DataRef, Error as CalamineError, Reader, Sheets, Xlsb, Xlsx, XlsxError};
 use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
 use docx_to_md::{DocumentContainer, Error as DocumentError, ImageHandlingMode as DocumentImageHandlingMode, Metadata as DocumentMetadata, ParserConfig as DocumentParserConfig};
-use encoding_rs::{CoderResult, Decoder, Encoding};
+use encoding_rs::{CoderResult, Decoder, Encoding, UTF_8};
 use file_format::{FileFormat, Kind};
 use futures::{Stream, StreamExt};
 use onenote_parser::Parser as OneNoteParser;
@@ -1287,6 +1287,20 @@ fn detect_text_encoding<R: std::io::Read + std::io::Seek>(reader: &mut R) -> std
     }
 
     //
+    // Most text files are UTF-8, and for those the detector below needs no guess: it takes a file
+    // for UTF-8 exactly when all of it is valid UTF-8. The check of the standard library comes to
+    // the same answer at the speed of the disk, while the detector reads about 20 MiB per second,
+    // and 1.4 MiB in a development build: a CSV of measurements with 1 GB took 49 seconds, or 12
+    // minutes, just to find out its encoding.
+    //
+    if is_utf8_for_the_detector(reader, first_block).map_err(|error| unreadable_file_error(&error))? {
+        reader.rewind().map_err(|error| unreadable_file_error(&error))?;
+        return Ok(TextEncoding { encoding: UTF_8, by_byte_order_mark: false });
+    }
+
+    reader.seek(std::io::SeekFrom::Start(length as u64)).map_err(|error| unreadable_file_error(&error))?;
+
+    //
     // Both options are about untrusted web content which may run scripts, which is not what we
     // read here: these are local files the user picked, so allowing both guesses gives the better
     // detection.
@@ -1308,6 +1322,51 @@ fn detect_text_encoding<R: std::io::Read + std::io::Seek>(reader: &mut R) -> std
     detector.feed(&[], true);
     reader.rewind().map_err(|error| unreadable_file_error(&error))?;
     Ok(TextEncoding { encoding: detector.guess(None, Utf8Detection::Allow), by_byte_order_mark: false })
+}
+
+/// The byte which starts an escape sequence, such as those of ISO-2022-JP.
+const ESCAPE: u8 = 0x1B;
+
+/// Whether the encoding detector would take a text for UTF-8, which it does exactly when all of
+/// the text is valid UTF-8; reads the text on from its first block, which was read already.
+///
+/// The one exception is a text of ASCII only with escape sequences, which the detector may take
+/// for ISO-2022-JP. Such a text counts as not UTF-8 here, so that the detector decides.
+fn is_utf8_for_the_detector<R: std::io::Read>(reader: &mut R, first_block: &[u8]) -> std::io::Result<bool> {
+    // A block may end in the middle of a character, whose at most three bytes go to the next one:
+    let mut buffer = vec![0; TEXT_READ_BLOCK_SIZE + 3];
+    buffer[..first_block.len()].copy_from_slice(first_block);
+
+    let mut filled = first_block.len();
+    let mut has_non_ascii = false;
+    let mut has_escape = false;
+    loop {
+        let bytes = &buffer[..filled];
+        let valid_length = match std::str::from_utf8(bytes) {
+            Ok(_) => filled,
+
+            // The block ends in the middle of a character:
+            Err(error) if error.error_len().is_none() => error.valid_up_to(),
+
+            Err(_) => return Ok(false),
+        };
+
+        if !has_non_ascii {
+            has_non_ascii = !bytes[..valid_length].is_ascii();
+            has_escape |= bytes[..valid_length].contains(&ESCAPE);
+        }
+
+        let unfinished = filled - valid_length;
+        buffer.copy_within(valid_length..filled, 0);
+
+        let read = read_once(reader, &mut buffer[unfinished..])?;
+        if read == 0 {
+            // A file which ends in the middle of a character is not valid UTF-8:
+            return Ok(unfinished == 0 && (has_non_ascii || !has_escape));
+        }
+
+        filled = unfinished + read;
+    }
 }
 
 /// Decodes a text block by block, so that only one block of it is in memory at a time.
@@ -3284,7 +3343,7 @@ mod tests {
         let texts = ["", "\n", "a", "a\n", "a\r\n", "a\r", "a\rb", "\r\n\r\n", "x\n\ny", "Grüße aus Köln 😀\r\n日本 한\nende"];
         for text in texts {
             for block_size in BLOCK_SIZES {
-                let (lines, had_replacements) = lines_read_in_blocks_of(text.as_bytes(), encoding_rs::UTF_8, block_size);
+                let (lines, had_replacements) = lines_read_in_blocks_of(text.as_bytes(), UTF_8, block_size);
                 assert_eq!(lines, lines_as_the_app_received_them(text), "{text:?} read in blocks of {block_size} byte(s)");
                 assert!(!had_replacements, "{text:?} read in blocks of {block_size} byte(s) replaced a character");
             }
@@ -3296,7 +3355,7 @@ mod tests {
     fn a_character_which_spans_two_blocks_arrives_whole() {
         let text = "1 € = 1 €, 😀 ä ß ł ж";
         for block_size in 1..=5 {
-            let (lines, had_replacements) = lines_read_in_blocks_of(text.as_bytes(), encoding_rs::UTF_8, block_size);
+            let (lines, had_replacements) = lines_read_in_blocks_of(text.as_bytes(), UTF_8, block_size);
             assert_eq!(lines, vec![TextLine { line_number: 1, text: text.to_string() }], "read in blocks of {block_size} byte(s)");
             assert!(!had_replacements, "read in blocks of {block_size} byte(s)");
         }
@@ -3308,7 +3367,7 @@ mod tests {
     fn a_long_line_comes_in_pieces_of_one_segment() {
         let text = "a".repeat(250_000);
         for block_size in [7, TEXT_READ_BLOCK_SIZE] {
-            let (lines, _) = lines_read_in_blocks_of(text.as_bytes(), encoding_rs::UTF_8, block_size);
+            let (lines, _) = lines_read_in_blocks_of(text.as_bytes(), UTF_8, block_size);
             let lengths: Vec<(usize, usize)> = lines.iter().map(|line| (line.line_number, line.text.len())).collect();
             assert_eq!(lengths, vec![(1, 100_000), (1, 100_000), (1, 50_000)], "read in blocks of {block_size} byte(s)");
         }
@@ -3335,7 +3394,7 @@ mod tests {
         for text in &texts {
             let expected = lines_as_the_app_received_them(text);
             for block_size in BLOCK_SIZES {
-                let (lines, _) = lines_read_in_blocks_of(text.as_bytes(), encoding_rs::UTF_8, block_size);
+                let (lines, _) = lines_read_in_blocks_of(text.as_bytes(), UTF_8, block_size);
                 assert_eq!(summary(&lines), summary(&expected), "read in blocks of {block_size} byte(s)");
                 assert!(lines.iter().zip(&expected).all(|(line, expected_line)| line == expected_line), "read in blocks of {block_size} byte(s)");
             }
@@ -3355,6 +3414,52 @@ mod tests {
 
         let extracted = extract_text_file_of_bytes("notes.txt", &encoded).await;
         assert_eq!(extracted.lines.last().map(String::as_str), Some(last_line));
+    }
+
+    /// What the encoding detector alone guesses for a whole text, as the reader did before it
+    /// checked for UTF-8 itself.
+    fn guess_of_the_detector(bytes: &[u8]) -> &'static Encoding {
+        let mut detector = EncodingDetector::new(Iso2022JpDetection::Allow);
+        detector.feed(bytes, true);
+        detector.guess(None, Utf8Detection::Allow)
+    }
+
+    /// The check for UTF-8 only saves the time of the detector: every text gets the encoding the
+    /// detector would have guessed, also when a character spans two blocks, the text ends in the
+    /// middle of one, or the first invalid byte comes after the first block.
+    #[test]
+    fn the_check_for_utf_8_chooses_the_encoding_the_detector_would_guess() {
+        let ascii_block = "a".repeat(TEXT_READ_BLOCK_SIZE);
+        let windows_1252 = |text: &str| encoding_rs::WINDOWS_1252.encode(text).0.into_owned();
+        let texts: Vec<(&str, Vec<u8>)> = vec![
+            ("an empty text", Vec::new()),
+            ("ASCII", b"name,value\nalpha,1\n".to_vec()),
+            ("UTF-8 of several scripts", "Grüße aus Köln: ä ß € é ø ş ł ж 日本 한 😀".as_bytes().to_vec()),
+            ("a decomposed umlaut", "a\u{308}".as_bytes().to_vec()),
+            ("ISO-2022-JP", b"\x1B$B$3$s$K$A$O\x1B(B".to_vec()),
+            ("ASCII with a color code", b"\x1B[31mred\x1B[0m".to_vec()),
+            ("UTF-8 with an escape byte", "\x1B$B Grüße".as_bytes().to_vec()),
+            ("Windows-1252", windows_1252("Grüße aus Köln")),
+            ("an invalid byte", b"ab\xFFcd".to_vec()),
+            ("an unfinished character at the end", b"abc\xC3".to_vec()),
+            ("an umlaut across two blocks", format!("{}ä", &ascii_block[1..]).into_bytes()),
+            ("an emoji across two blocks", format!("{}😀 end", &ascii_block[2..]).into_bytes()),
+            ("an unfinished character after the first block", format!("{ascii_block}abc\u{FFFD}").into_bytes()[..TEXT_READ_BLOCK_SIZE + 5].to_vec()),
+            ("Windows-1252 after the first block", [ascii_block.as_bytes(), &windows_1252("Grüße")].concat()),
+            ("UTF-8, then Windows-1252", [ascii_block.as_bytes(), "Grüße ".as_bytes(), &ascii_block.as_bytes()[..100], &windows_1252("Köln")].concat()),
+        ];
+
+        for (description, bytes) in &texts {
+            let mut reader = std::io::Cursor::new(bytes.as_slice());
+            let detected = match detect_text_encoding(&mut reader) {
+                Ok(encoding) => encoding,
+                Err(error) => panic!("{description}: the encoding must be detected, but {:?}", error.code),
+            };
+
+            assert_eq!(detected.encoding.name(), guess_of_the_detector(bytes).name(), "{description}");
+            assert!(!detected.by_byte_order_mark, "{description}");
+            assert_eq!(reader.position(), 0, "{description}: the reader must be back at the start");
+        }
     }
 
     #[tokio::test]
