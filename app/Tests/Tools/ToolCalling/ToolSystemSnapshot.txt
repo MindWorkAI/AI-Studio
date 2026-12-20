@@ -74,7 +74,7 @@ schema version: 1
 implementation key: find_files
 collection: find_files
 activation: SELECTION
-minimum provider confidence: VERY_LOW
+minimum provider confidence: MEDIUM
 visible in: chat=True, assistants=True, allowed=[CHAT], denied=[]
 function: find_files, strict=True
 function description: Find files on the computer of the user by their names, and optionally by when they were changed last. The tool never reads what a file holds. Returns the path of each file found, starting with the label of its folder, together with its size and the time of its last change.
@@ -320,7 +320,7 @@ description for the LLM: Find files on the computer of the user by their names, 
 tools: find_files
 configured: True, missing=[], message=
 switch-off reason: NONE
-minimum provider confidence: VERY_LOW
+minimum provider confidence: MEDIUM
 approval need: NOT_REQUIRED, source=DEFAULT, may require approval: True, asks in every mode: True
 
 ### mailboxes

@@ -125,8 +125,13 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
             AllowedComponents = [Components.CHAT],
         },
 
-        // The names of files and folders say a lot about the user, so the model needs some trust:
-        MinimumProviderConfidence = ConfidenceLevel.VERY_LOW,
+        //
+        // The names of files and folders say a lot about the user, e.g., about customers, projects, or
+        // health, and no folder carries a level of its own, as a data source or a mailbox does. Hence the
+        // level which the default scheme gives every cloud provider: a scheme which trusts a provider less
+        // keeps the names from it.
+        //
+        MinimumProviderConfidence = ConfidenceLevel.MEDIUM,
         SettingsSchema = ToolSettingsSchemaBuilder.Create()
             .OptionalChoice(SEARCH_SCOPE_SETTING, ToolSettingsOptionSources.FILE_SEARCH_SCOPE)
             .OptionalFolderList(FIXED_FOLDERS_SETTING)
