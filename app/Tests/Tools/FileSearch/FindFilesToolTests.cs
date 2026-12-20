@@ -506,6 +506,30 @@ public sealed class FindFilesToolTests
     }
 
     [Test]
+    public void ByDefaultTheToolAsksForAProviderOfMediumConfidence() =>
+        Assert.That(Tool().GetDefinition().MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "The default scheme gives every cloud provider this level; a scheme which trusts a provider less keeps the names of the files from it.");
+
+    [Test]
+    public async Task FilesFoundRaiseTheChatToTheMinimumOfTheTool()
+    {
+        await WriteFileAsync(Path.Combine(this.projects, "Befund Ärztin ø ş ł ж 日本 한.pdf"), DateTime.UtcNow, 10);
+
+        var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH);
+
+        Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH), "A provider below the minimum must not read the names later in the chat, e.g., after a switch.");
+    }
+
+    [Test]
+    public async Task ASearchWhichFindsNothingRaisesNoConfidence()
+    {
+        await WriteFileAsync(Path.Combine(this.projects, "notes.txt"), DateTime.UtcNow, 10);
+
+        var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH);
+
+        Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.NONE), "No name of a file reached the model.");
+    }
+
+    [Test]
     public async Task AMisspelledRestrictionCountsAsTheStrictestAndKeepsTheToolFromRunning()
     {
         var settingsValues = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -694,7 +718,7 @@ public sealed class FindFilesToolTests
     private static IEnumerable<string> FolderLabelsOffered(ToolFunctionDefinition function) =>
         function.Parameters.GetProperty("properties").GetProperty("folder").GetProperty("enum").EnumerateArray().Select(label => label.GetString()!);
 
-    private async Task<ToolExecutionResult> SearchProjectsAsync(string json, IReadOnlyDictionary<string, string> settingsValues)
+    private async Task<ToolExecutionResult> SearchProjectsAsync(string json, IReadOnlyDictionary<string, string> settingsValues, ConfidenceLevel minimumProviderConfidence = ConfidenceLevel.MEDIUM)
     {
         using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
         using var rustService = new RustService(runtime);
@@ -708,6 +732,7 @@ public sealed class FindFilesToolTests
             Provider = new NoProvider(),
             SettingsManager = null!,
             SettingsValues = settingsValues,
+            MinimumProviderConfidence = minimumProviderConfidence,
         };
 
         return await tool.ExecuteAsync(arguments.RootElement, context);

@@ -480,9 +480,24 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
         {
             JsonContent = DescribeResult(request, result, paths, roots, timeZone),
             Sources = BuildSources(result.Hits, paths),
+            RequiredProviderConfidence = GetRequiredProviderConfidence(paths.Count, context.MinimumProviderConfidence),
             RequiredOutboundDataRestriction = GetOutboundDataRequirement(paths.Count, ReadOutboundDataRestriction(context.SettingsValues.GetValueOrDefault(OUTBOUND_DATA_RESTRICTION_SETTING))),
         };
     }
+
+    /// <summary>
+    /// The provider confidence a chat needs from now on, once the model read the names of the files found.
+    /// </summary>
+    /// <remarks>
+    /// A folder has no level of its own, as a data source or a mailbox has, so the names are as sensitive as the
+    /// minimum of the tool says. Without this, a chat which found files with a trusted provider would send their
+    /// names to a less trusted one after a switch. A search which found nothing demands nothing.
+    /// </remarks>
+    /// <param name="fileCount">How many files the model reads in the result.</param>
+    /// <param name="minimumProviderConfidence">The minimum of the tool as the user or the organization chose it, see ToolExecutionContext.MinimumProviderConfidence.</param>
+    internal static ConfidenceLevel GetRequiredProviderConfidence(int fileCount, ConfidenceLevel minimumProviderConfidence) => fileCount > 0
+        ? minimumProviderConfidence
+        : ConfidenceLevel.NONE;
 
     /// <summary>
     /// The files found, as sources of the answer, so that the user can open them, copy their paths, or find them in

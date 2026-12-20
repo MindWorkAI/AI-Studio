@@ -13,7 +13,7 @@ using AIStudio.Tools.Web;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
-public sealed class ToolExecutor(ToolSettingsService toolSettingsService, PromptInjectionGuardService promptInjectionGuardService, ILogger<ToolExecutor> logger)
+public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRegistry toolRegistry, PromptInjectionGuardService promptInjectionGuardService, ILogger<ToolExecutor> logger)
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ToolExecutor).Namespace, nameof(ToolExecutor));
 
@@ -364,6 +364,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, Prompt
                 SettingsManager = settingsManager,
                 SettingsValues = settingsValues,
                 ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
+                MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
             }, token);
             isToolRunning = false;
 
