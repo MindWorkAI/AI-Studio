@@ -285,6 +285,12 @@ public partial class Embeddings : MSGComponentBase
         ? T("Updates paused while Git is at work in the repository of this data source, e.g., to check out another branch. AI Studio looks at the repository again once Git is done.")
         : T("Updates paused while another branch is checked out in the Git repository of this data source than the index holds. The data source stays searchable with the files of the indexed branch, and its updates go on once that branch is back.");
 
+    /// <remarks>
+    /// E.g., a SharePoint site opened in Windows Explorer, whose file system reports no changes. No
+    /// setting of AI Studio can change that, so the note names the reason and what still works.
+    /// </remarks>
+    private bool CannotWatch(DataSourceEmbeddingStatus status) => this.DataSourceEmbeddingService.CannotWatch(status.DataSourceId);
+
     private string FormatNumber(int value) => value.ToString("N0", this.currentCulture);
 
     /// <remarks>
@@ -496,16 +502,17 @@ public partial class Embeddings : MSGComponentBase
     }
 
     /// <remarks>
+    /// Offered whenever a run may start, not only after a failure: a folder whose file system reports
+    /// no changes, and every data source while the automatic refresh is off, notice changes only
+    /// through it. A run reads no unchanged file again, so offering it costs little.
+    ///
     /// An unreadable index is left to the repair button below: another attempt would open the same
     /// store and fail the same way, so offering both would be offering one that does nothing.
     /// </remarks>
     private bool CanRefresh(DataSourceEmbeddingStatus status)
     {
         return this.DataSourceEmbeddingService.CanRefreshDataSource(status.DataSourceId) &&
-               status is { VectorStoreUnreadable: false, State: not DataSourceEmbeddingState.RUNNING and not DataSourceEmbeddingState.QUEUED and not DataSourceEmbeddingState.PAUSED } &&
-               (status.State is DataSourceEmbeddingState.FAILED
-                || status.FailedDocuments > 0
-                || status.NeedsTranscriptionProvider);
+               status is { VectorStoreUnreadable: false, State: not DataSourceEmbeddingState.RUNNING and not DataSourceEmbeddingState.QUEUED and not DataSourceEmbeddingState.PAUSED };
     }
 
     /// <remarks>

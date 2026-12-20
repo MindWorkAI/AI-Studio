@@ -21,7 +21,7 @@ internal sealed partial class FileSourceIndexer
     /// </remarks>
     /// <param name="dataSourceId">The id of the data source.</param>
     /// <param name="workTrees">The work trees the run saw, or null when the data source keeps no branches.</param>
-    private void WatchGitBranches(string dataSourceId, IReadOnlyCollection<GitWorkTreeState>? workTrees)
+    internal void WatchGitBranches(string dataSourceId, IReadOnlyCollection<GitWorkTreeState>? workTrees)
     {
         GitBranchWatchRegistration? replacedRegistration;
         lock (this.gitBranchWatchLock)
@@ -40,9 +40,13 @@ internal sealed partial class FileSourceIndexer
                     return;
                 }
 
+                //
+                // A Git folder which cannot be watched stays among the directories, so that the next run
+                // with the same Git folders does not ask it again:
+                //
                 var directoryWatchers = directories
                     .Select(directory => this.CreateGitDirectoryWatcher(dataSourceId, directory))
-                    .OfType<FileSystemWatcher>()
+                    .OfType<GuardedWatcher>()
                     .ToList();
 
                 this.gitBranchWatches.Remove(dataSourceId, out replacedRegistration);
@@ -114,42 +118,77 @@ internal sealed partial class FileSourceIndexer
             return this.gitBranchWatches.GetValueOrDefault(dataSourceId)?.Directories ?? [];
     }
 
-    private FileSystemWatcher? CreateGitDirectoryWatcher(string dataSourceId, string gitDirectory)
+    /// <returns>The watcher, or null when the Git folder cannot be watched.</returns>
+    private GuardedWatcher? CreateGitDirectoryWatcher(string dataSourceId, string gitDirectory)
     {
+        FileSystemWatcher? fileSystemWatcher = null;
+        Exception? failure;
         try
         {
             //
             // HEAD and index.lock lie directly in the Git folder. Its subfolders, such as objects or
             // logs, change with every fetch and commit, and none of their changes switches a branch:
             //
-            var watcher = new FileSystemWatcher(gitDirectory)
+            fileSystemWatcher = new FileSystemWatcher(gitDirectory)
             {
                 Filter = "*",
                 IncludeSubdirectories = false,
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.Size,
             };
 
-            watcher.Changed += (_, args) => this.OnGitDirectoryChanged(dataSourceId, args);
-            watcher.Deleted += (_, args) => this.OnGitDirectoryChanged(dataSourceId, args);
-            watcher.Created += (_, args) => this.OnGitDirectoryChanged(dataSourceId, args);
-            watcher.Renamed += (_, args) => this.OnGitDirectoryChanged(dataSourceId, args);
-            watcher.Error += (_, args) =>
-            {
-                logger.LogWarning(args.GetException(), "The watcher of the Git folder '{GitDirectory}' of data source '{DataSourceId}' failed. The next run creates it anew.", gitDirectory, dataSourceId);
-                this.ForgetGitBranchWatch(dataSourceId);
-                this.ScheduleWatchedDataSourceRefresh(dataSourceId);
-            };
-            watcher.EnableRaisingEvents = true;
-            return watcher;
+            fileSystemWatcher.Changed += (_, args) => this.OnGitDirectoryChanged(dataSourceId, args);
+            fileSystemWatcher.Deleted += (_, args) => this.OnGitDirectoryChanged(dataSourceId, args);
+            fileSystemWatcher.Created += (_, args) => this.OnGitDirectoryChanged(dataSourceId, args);
+            fileSystemWatcher.Renamed += (_, args) => this.OnGitDirectoryChanged(dataSourceId, args);
+            var watcher = new GuardedWatcher(fileSystemWatcher);
+            failure = watcher.Start(this.StartWatcher, overflow => this.OnGitDirectoryWatcherOverflowed(dataSourceId, gitDirectory, watcher, overflow), exception => this.OnGitDirectoryWatcherFailed(dataSourceId, gitDirectory, watcher, exception));
+            if (failure is null)
+                return watcher;
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Failed to watch the Git folder '{GitDirectory}' of data source '{DataSourceId}'. A switch of its branch shows once a file of the data source changes.", gitDirectory, dataSourceId);
-            return null;
+            failure = exception;
         }
+
+        fileSystemWatcher?.Dispose();
+        logger.LogWarning(failure, "Failed to watch the Git folder '{GitDirectory}' of data source '{DataSourceId}'. A switch of its branch shows once a file of the data source changes.", gitDirectory, dataSourceId);
+        return null;
     }
 
     private void OnGitDirectoryChanged(string dataSourceId, FileSystemEventArgs args) => this.OnDataSourceChanged(dataSourceId, args, this.IsGitBranchEvent(dataSourceId, args));
+
+    /// <summary>
+    /// Lets a run find a switch of the branch which a working watcher of a Git folder may have lost.
+    /// </summary>
+    /// <remarks>
+    /// The watcher stays, as the one of the folder of a data source does. While it still starts, its
+    /// registration is not stored yet, so the run is asked for without checking whether the watcher
+    /// still belongs to the data source.
+    /// </remarks>
+    private void OnGitDirectoryWatcherOverflowed(string dataSourceId, string gitDirectory, GuardedWatcher watcher, InternalBufferOverflowException exception)
+    {
+        if (watcher.IsOverflowLogDue())
+            logger.LogWarning(exception, "The watcher of the Git folder '{GitDirectory}' of data source '{DataSourceId}' lost some changes because too many arrived at once. A run will find a switch of the branch. Further losses within {Seconds} s are not logged.", gitDirectory, dataSourceId, WATCHER_SUMMARY_SECONDS);
+
+        this.ScheduleWatchedDataSourceRefresh(dataSourceId);
+    }
+
+    private void OnGitDirectoryWatcherFailed(string dataSourceId, string gitDirectory, GuardedWatcher watcher, Exception exception)
+    {
+        // Somebody stopped or replaced this watcher already:
+        if (!this.IsGitDirectoryWatcherInUse(dataSourceId, watcher))
+            return;
+
+        logger.LogWarning(exception, "The watcher of the Git folder '{GitDirectory}' of data source '{DataSourceId}' failed. The next run watches the Git folders of the data source anew.", gitDirectory, dataSourceId);
+        this.ForgetGitBranchWatch(dataSourceId);
+        this.ScheduleWatchedDataSourceRefresh(dataSourceId);
+    }
+
+    private bool IsGitDirectoryWatcherInUse(string dataSourceId, GuardedWatcher watcher)
+    {
+        lock (this.gitBranchWatchLock)
+            return this.gitBranchWatches.GetValueOrDefault(dataSourceId)?.Watchers.Contains(watcher) is true;
+    }
 
     private static void DisposeWatchers(GitBranchWatchRegistration? registration)
     {
@@ -160,5 +199,8 @@ internal sealed partial class FileSourceIndexer
             watcher.Dispose();
     }
 
-    private sealed record GitBranchWatchRegistration(GitBranchWatch Watch, IReadOnlyList<string> Directories, IReadOnlyList<FileSystemWatcher> Watchers);
+    /// <param name="Watch">What the watchers listen for.</param>
+    /// <param name="Directories">The Git folders outside the folder of the data source, also those which cannot be watched.</param>
+    /// <param name="Watchers">The watchers of the Git folders which can be watched.</param>
+    private sealed record GitBranchWatchRegistration(GitBranchWatch Watch, IReadOnlyList<string> Directories, IReadOnlyList<GuardedWatcher> Watchers);
 }

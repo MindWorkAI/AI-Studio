@@ -157,6 +157,17 @@ Rules which are easy to break:
   folder of a repository which the last run saw, never `logs/HEAD`, and `index.lock` only for a repository which
   the last run held because Git was at work. Every run reports the Git folders it saw (`WatchGitBranches`), and
   those outside the watched folder get a flat watcher of their own.
+- **Never create a watcher from within the failure of another one.** A folder which cannot be watched, such as a
+  SharePoint site opened through WebDAV, raises `FileSystemWatcher.Error` while the watcher still starts, on the same
+  stack. A handler which creates the next watcher right away nests one start into the other until the stack overflows,
+  and that ends the process. Every watcher of `FileSourceIndexer`, that of the folder of a data source as well as that
+  of a Git folder, is therefore a `GuardedWatcher`, which keeps such a failure until the start is over. The indexer asks
+  such a folder no more until tracking starts anew, its configuration changes, or the user refreshes the data source
+  (`IIndexedSourceIndexer.CannotWatch`, `DataSourceEmbeddingService.RetryRefusedWatcher`), and such a Git folder no
+  more until the Git folders a run reports change. A watcher of a data source which failed later is created anew after a growing
+  delay, whether its retry or a queued data source starts it; one of a Git folder by the next run. An
+  `InternalBufferOverflowException` is no failure: the watcher lost some changes but goes on working, so it stays, and
+  a run finds what it lost.
 - **A pause stores the source hash only when a partial index may be searched.** A stored source hash tells the
   data source selection that a run got through the whole data source (`IsIndexAwaitingRebuild`). Files pass
   `null` to `PauseRunAsync`, so a folder stays out of the selection until its first indexing or its rebuild is

@@ -100,8 +100,8 @@ internal static class DirectoryFileTraversal
                 // so telling hidden files apart costs no extra call per file on Windows:
                 //
                 var currentDirectory = new DirectoryInfo(currentPath);
-                files = currentDirectory.GetFiles();
-                subdirectories = includeSubdirectories ? currentDirectory.GetDirectories() : [];
+                files = WithUsableNames(currentDirectory.GetFiles(), static path => new FileInfo(path));
+                subdirectories = includeSubdirectories ? WithUsableNames(currentDirectory.GetDirectories(), static path => new DirectoryInfo(path)) : [];
             }
             catch (Exception exception)
             {
@@ -166,6 +166,57 @@ internal static class DirectoryFileTraversal
             for (var index = enteredSubdirectories.Count - 1; index >= 0; index--)
                 pendingDirectories.Push(enteredSubdirectories[index]);
         }
+    }
+
+    /// <summary>
+    /// Ends the path of an enumerated file or folder where its name ends.
+    /// </summary>
+    /// <remarks>
+    /// Some network file systems, e.g., a SharePoint site opened through WebDAV on Windows, hand the
+    /// null character which terminates a name over as part of it. No file system allows that
+    /// character in a name, and the Path APIs throw for a path which holds one.
+    /// </remarks>
+    /// <param name="path">The full path as the enumeration reported it.</param>
+    /// <returns>The path without the null character, or null when it names the folder itself, its parent, or nothing: entering one of these would never end.</returns>
+    internal static string? CutAtNullCharacter(string path)
+    {
+        var nullIndex = path.IndexOf('\0');
+        if (nullIndex < 0)
+            return path;
+
+        var usablePath = path[..nullIndex];
+        return Path.GetFileName(usablePath) is "" or "." or ".." ? null : usablePath;
+    }
+
+    /// <summary>
+    /// Replaces the entries of a folder whose names hold a null character with entries of their
+    /// usable paths, and leaves out those which lead back to the folder, cf. CutAtNullCharacter.
+    /// </summary>
+    /// <remarks>
+    /// Done once, right where a folder is read, so that everything after it sees usable names: the
+    /// order, the Git work trees, the exclusions, the callbacks, and the entries which the caller
+    /// gets. A replaced entry knows nothing of what the enumeration read, so its attributes, its size,
+    /// and its time cost one more call each. Only the entries of such a network file system pay that;
+    /// for all others, the array stays as it is.
+    /// </remarks>
+    /// <param name="entries">The entries as the enumeration read them.</param>
+    /// <param name="createEntry">Creates the entry of a usable path.</param>
+    /// <returns>The entries with usable names.</returns>
+    private static TEntry[] WithUsableNames<TEntry>(TEntry[] entries, Func<string, TEntry> createEntry) where TEntry : FileSystemInfo
+    {
+        if (!Array.Exists(entries, entry => entry.FullName.Contains('\0')))
+            return entries;
+
+        var usableEntries = new List<TEntry>(entries.Length);
+        foreach (var entry in entries)
+        {
+            if (CutAtNullCharacter(entry.FullName) is not { } usablePath)
+                continue;
+
+            usableEntries.Add(usablePath.Length == entry.FullName.Length ? entry : createEntry(usablePath));
+        }
+
+        return [..usableEntries];
     }
 
     /// <summary>

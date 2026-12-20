@@ -20034,6 +20034,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3013971506"] = "Not added to the 
 -- Failed files: {0}
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T309404893"] = "Failed files: {0}"
 
+-- AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309"] = "AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source."
+
+-- AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3152807309::INFORMAL"] = "AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source."
+
 -- Show this file in the file browser of your system
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T3273105305"] = "Show this file in the file browser of your system"
 
@@ -25899,6 +25905,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T299927
 -- The folder '{0}' currently appears empty. AI Studio kept the index of this data source, because the folder of a drive that is not connected can look empty. Connect the drive and refresh this data source. If you emptied the folder on purpose, remove this data source.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T2999277901::INFORMAL"] = "The folder '{0}' currently appears empty. AI Studio kept the index of this data source, because the folder of a drive that is not connected can look empty. Connect the drive and refresh this data source. If you emptied the folder on purpose, remove this data source."
 
+-- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Once the folder is back, refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3020854399"] = "The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Once the folder is back, refresh this data source."
+
+-- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Once the folder is back, refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3020854399::INFORMAL"] = "The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Once the folder is back, refresh this data source."
+
 -- {0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3127659975"] = "{0} files of this data source are gone from the disk at once, so AI Studio asks you before it removes them from the index. This happens, e.g., when you check out another branch of a Git repository or move a subfolder elsewhere. Until you decide, the index stays as it is. Files which come back after their removal have to be embedded anew, which takes time and, with a cloud provider, money."
 
@@ -25910,6 +25922,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T323000
 
 -- The folder '{0}' could not be opened. Please check whether you are allowed to read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3230000698::INFORMAL"] = "The folder '{0}' could not be opened. Please check whether you are allowed to read it."
+
+-- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Nothing was removed from the index. Once the folder is back, refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3844153530"] = "The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Nothing was removed from the index. Once the folder is back, refresh this data source."
+
+-- The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Nothing was removed from the index. Once the folder is back, refresh this data source.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3844153530::INFORMAL"] = "The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Nothing was removed from the index. Once the folder is back, refresh this data source."
 
 -- The file '{0}' could not be read. Please check whether you are allowed to read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::INDEXING::FILESOURCEINDEXER::T3924882233"] = "The file '{0}' could not be read. Please check whether you are allowed to read it."

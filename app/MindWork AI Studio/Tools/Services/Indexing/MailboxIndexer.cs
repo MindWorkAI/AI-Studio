@@ -204,6 +204,9 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     public void StopTrackingAll() => this.syncRequester.StopAll();
 
     /// <inheritdoc />
+    public bool CannotWatch(string dataSourceId) => false;
+
+    /// <inheritdoc />
     public void Dispose() => this.syncRequester.Dispose();
 
     #endregion

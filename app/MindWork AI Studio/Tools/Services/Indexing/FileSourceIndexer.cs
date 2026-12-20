@@ -995,10 +995,6 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
 
             case DataSourceLocalDirectory localDirectory when RelocatedFilePaths.IsLocalAbsolute(localDirectory.Path) && Directory.Exists(localDirectory.Path):
                 this.EnumerateAccessibleFiles(localDirectory, manifest, mediaTranscriptionAvailability, gitBranches, result);
-                if (result.UnreadableDirectories.Any(directory => string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)),
-                        Path.TrimEndingDirectorySeparator(Path.GetFullPath(localDirectory.Path)), PathTools.COMPARISON)))
-                    result.UnreachableRootReason = string.Format(TA("The folder '{0}' could not be opened. Please check whether you are allowed to read it. Nothing was removed from the index."), localDirectory.Path);
-
                 return result;
         }
 
@@ -1019,6 +1015,31 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
         return result;
     }
 
+    /// <summary>
+    /// Tells the user why a folder could not be opened, as far as the file system said.
+    /// </summary>
+    /// <remarks>
+    /// Only a refusal is about the right to read the folder. Anything else, e.g., "The network path
+    /// was not found." from a network drive whose server cannot be reached, says nothing about that
+    /// right, and a text about it would send the user looking in the wrong place.
+    /// </remarks>
+    /// <param name="folder">The folder which could not be opened.</param>
+    /// <param name="failure">What the file system reported.</param>
+    /// <param name="isFolderOfDataSource">Whether it is the folder of the data source itself, whose index then stays as it is.</param>
+    /// <returns>The reason to show the user.</returns>
+    internal static string DescribeUnopenedFolder(string folder, Exception failure, bool isFolderOfDataSource)
+    {
+        var reason = failure is UnauthorizedAccessException
+            ? isFolderOfDataSource
+                ? TA("The folder '{0}' could not be opened. Please check whether you are allowed to read it. Nothing was removed from the index.")
+                : TA("The folder '{0}' could not be opened. Please check whether you are allowed to read it.")
+            : isFolderOfDataSource
+                ? TA("The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Nothing was removed from the index. Once the folder is back, refresh this data source.")
+                : TA("The folder '{0}' could not be opened. Perhaps it lies on a network drive which cannot be reached right now. Once the folder is back, refresh this data source.");
+
+        return string.Format(reason, folder);
+    }
+
     private void EnumerateAccessibleFiles(DataSourceLocalDirectory dataSource, DataSourceEmbeddingManifest? manifest, Lazy<MediaTranscriptionAvailability> mediaTranscription, GitBranchBinding? gitBranches, FileEnumerationResult result)
     {
         var selection = FolderFileSelection.Of(dataSource);
@@ -1037,7 +1058,9 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                      reportInaccessibleDirectory: (directoryPath, exception) =>
                      {
                          logger.LogWarning(exception, "Cannot access directory '{DirectoryPath}' while indexing.", directoryPath);
-                         result.AddUnreadableDirectory(directoryPath, string.Format(TA("The folder '{0}' could not be opened. Please check whether you are allowed to read it."), directoryPath));
+                         result.AddUnreadableDirectory(directoryPath, DescribeUnopenedFolder(directoryPath, exception, false));
+                         if (string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directoryPath)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataSource.Path)), PathTools.COMPARISON))
+                             result.UnreachableRootReason = DescribeUnopenedFolder(dataSource.Path, exception, true);
                      },
                      includeWorkTree: gitBranches is null ? null : gitBranches.Includes))
         {
