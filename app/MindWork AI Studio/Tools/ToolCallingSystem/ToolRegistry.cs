@@ -771,10 +771,15 @@ public sealed class ToolRegistry
     }
 
     /// <summary>
-    /// The collections preselected in a component, as the user chose them in the settings.
+    /// The collections preselected in a component, as its settings hold them.
     /// </summary>
-    public HashSet<string> GetDefaultToolIds(Components component) => this.settingsManager.ConfigurationData.Tools.DefaultToolIdsByComponent.TryGetValue(component.ToString(), out var toolIds)
-        ? this.NormalizeSelection(toolIds)
+    /// <remarks>
+    /// The user chooses them in the settings of the component, and a configuration plugin presets
+    /// or locks them there, see ComponentsExtensions.GetToolSelection. Whatever of them cannot run
+    /// is left out when a message is sent.
+    /// </remarks>
+    public HashSet<string> GetDefaultToolIds(Components component) => component.GetToolSelection(this.settingsManager.ConfigurationData).Preselection is { } preselection
+        ? NormalizeSelection(this.currentSnapshot, preselection.PreselectedToolIds)
         : [];
 
     /// <summary>

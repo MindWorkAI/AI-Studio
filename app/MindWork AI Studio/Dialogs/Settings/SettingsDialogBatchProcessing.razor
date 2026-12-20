@@ -64,7 +64,7 @@
             }
             else
             {
-                <ToolDefaultsConfiguration Component="Components.BATCH_PROCESSING_ASSISTANT" IncludeVisibilityToggle="@false" />
+                <ToolDefaultsConfiguration Component="Components.BATCH_PROCESSING_ASSISTANT" AreToolsLocked="() => ManagedConfiguration.TryGet(x => x.BatchProcessing, x => x.PreselectedToolIds, out var meta) && meta.IsLocked" />
             }
 
             <MudText Typo="Typo.h6" Class="mb-3 mt-6">@T("Output")</MudText>

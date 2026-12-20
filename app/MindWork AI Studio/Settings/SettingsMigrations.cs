@@ -26,7 +26,8 @@ public static class SettingsMigrations
                 var configV14 = MigrateV3ToV4(logger, configV1);
                 var configV15 = MigrateV4ToV5(logger, configV14);
                 var configV16 = MigrateV5ToV6(logger, configV15);
-                return MigrateV6ToV7(logger, configV16);
+                var configV17 = MigrateV6ToV7(logger, configV16);
+                return MigrateV7ToV8(logger, configV17);
 
             case Version.V2:
                 var configV2 = JsonSerializer.Deserialize<DataV1V3>(configData, jsonOptions);
@@ -40,7 +41,8 @@ public static class SettingsMigrations
                 var configV24 = MigrateV3ToV4(logger, configV2);
                 var configV25 = MigrateV4ToV5(logger, configV24);
                 var configV26 = MigrateV5ToV6(logger, configV25);
-                return MigrateV6ToV7(logger, configV26);
+                var configV27 = MigrateV6ToV7(logger, configV26);
+                return MigrateV7ToV8(logger, configV27);
 
             case Version.V3:
                 var configV3 = JsonSerializer.Deserialize<DataV1V3>(configData, jsonOptions);
@@ -53,7 +55,8 @@ public static class SettingsMigrations
                 var configV34 = MigrateV3ToV4(logger, configV3);
                 var configV35 = MigrateV4ToV5(logger, configV34);
                 var configV36 = MigrateV5ToV6(logger, configV35);
-                return MigrateV6ToV7(logger, configV36);
+                var configV37 = MigrateV6ToV7(logger, configV36);
+                return MigrateV7ToV8(logger, configV37);
 
             case Version.V4:
                 var configV4 = JsonSerializer.Deserialize<DataV4>(configData, jsonOptions);
@@ -65,7 +68,8 @@ public static class SettingsMigrations
 
                 var configV45 = MigrateV4ToV5(logger, configV4);
                 var configV46 = MigrateV5ToV6(logger, configV45);
-                return MigrateV6ToV7(logger, configV46);
+                var configV47 = MigrateV6ToV7(logger, configV46);
+                return MigrateV7ToV8(logger, configV47);
 
             case Version.V5:
                 var configV5 = JsonSerializer.Deserialize<DataV5>(configData, jsonOptions);
@@ -76,7 +80,8 @@ public static class SettingsMigrations
                 }
 
                 var configV56 = MigrateV5ToV6(logger, configV5);
-                return MigrateV6ToV7(logger, configV56);
+                var configV57 = MigrateV6ToV7(logger, configV56);
+                return MigrateV7ToV8(logger, configV57);
 
             case Version.V6:
                 var configV6 = JsonSerializer.Deserialize<DataV6>(configData, jsonOptions);
@@ -86,18 +91,29 @@ public static class SettingsMigrations
                     return new();
                 }
 
-                return MigrateV6ToV7(logger, configV6);
+                var configV67 = MigrateV6ToV7(logger, configV6);
+                return MigrateV7ToV8(logger, configV67);
 
-            default:
-                logger.LogInformation("No configuration migration is needed.");
-                var configV7 = JsonSerializer.Deserialize<Data>(configData, jsonOptions);
+            case Version.V7:
+                var configV7 = JsonSerializer.Deserialize<DataV7>(configData, jsonOptions);
                 if (configV7 is null)
                 {
                     logger.LogError("Failed to parse the v7 configuration. Using default values.");
                     return new();
                 }
 
-                return configV7;
+                return MigrateV7ToV8(logger, configV7);
+
+            default:
+                logger.LogInformation("No configuration migration is needed.");
+                var configV8 = JsonSerializer.Deserialize<Data>(configData, jsonOptions);
+                if (configV8 is null)
+                {
+                    logger.LogError("Failed to parse the v8 configuration. Using default values.");
+                    return new();
+                }
+
+                return configV8;
         }
     }
 
@@ -357,7 +373,7 @@ public static class SettingsMigrations
         ["DataAssistantPluginAudit.PreselectedAgentProvider"] = "DataAssistantPluginAudit.PreselectedProvider",
     };
 
-    private static Data MigrateV6ToV7(ILogger<SettingsManager> logger, DataV6 previousConfig)
+    private static DataV7 MigrateV6ToV7(ILogger<SettingsManager> logger, DataV6 previousConfig)
     {
         //
         // Summary:
@@ -630,5 +646,127 @@ public static class SettingsMigrations
         }
 
         return documentTemplate.Id;
+    }
+
+    private static Data MigrateV7ToV8(ILogger<SettingsManager> logger, DataV7 previousConfig)
+    {
+        //
+        // Summary:
+        // The tool selection of each component moved from the settings of the tools into the settings
+        // of the component, so that configuration plugins manage it like every other setting of an
+        // assistant. A component the user had switched the selection on for keeps showing it. A component
+        // which hid it takes the new default of its settings: some assistants show it out of the box now,
+        // and version V7 cannot tell a hidden selection the user chose from one nobody ever touched.
+        //
+
+        logger.LogInformation("Migrating from v7 to v8...");
+        var previousTools = previousConfig.Tools;
+        var newConfig = new Data
+        {
+            Version = Version.V8,
+            Providers = previousConfig.Providers,
+            Confidence = previousConfig.Confidence,
+            DataSourceSecurity = previousConfig.DataSourceSecurity,
+            EmbeddingProviders = previousConfig.EmbeddingProviders,
+            TranscriptionProviders = previousConfig.TranscriptionProviders,
+            DataSources = previousConfig.DataSources,
+            Mailboxes = previousConfig.Mailboxes,
+            MailboxSettings = previousConfig.MailboxSettings,
+            Profiles = previousConfig.Profiles,
+            ChatTemplates = previousConfig.ChatTemplates,
+            DocumentTemplates = previousConfig.DocumentTemplates,
+            EnabledPlugins = previousConfig.EnabledPlugins,
+            ManagedEditableDefaults = previousConfig.ManagedEditableDefaults,
+            ManagedLockedConfigurations = previousConfig.ManagedLockedConfigurations,
+            ManagedUserValueSnapshots = previousConfig.ManagedUserValueSnapshots,
+            AssistantPluginAudits = previousConfig.AssistantPluginAudits,
+            AppliedEnterpriseAssistantActivations = previousConfig.AppliedEnterpriseAssistantActivations,
+            StoredDataPathsAreRelative = previousConfig.StoredDataPathsAreRelative,
+            NextProviderNum = previousConfig.NextProviderNum,
+            NextEmbeddingNum = previousConfig.NextEmbeddingNum,
+            NextTranscriptionNum = previousConfig.NextTranscriptionNum,
+            NextDataSourceNum = previousConfig.NextDataSourceNum,
+            NextProfileNum = previousConfig.NextProfileNum,
+            NextChatTemplateNum = previousConfig.NextChatTemplateNum,
+            NextDocumentTemplateNum = previousConfig.NextDocumentTemplateNum,
+            NextDocumentAnalysisPolicyNum = previousConfig.NextDocumentAnalysisPolicyNum,
+            App = previousConfig.App,
+            Chat = previousConfig.Chat,
+            AssistantsPage = previousConfig.AssistantsPage,
+            Workspace = previousConfig.Workspace,
+            IconFinder = previousConfig.IconFinder,
+            Translation = previousConfig.Translation,
+            Coding = previousConfig.Coding,
+            ERI = previousConfig.ERI,
+            DocumentAnalysis = previousConfig.DocumentAnalysis,
+            BatchProcessing = previousConfig.BatchProcessing,
+            MandatoryInformation = previousConfig.MandatoryInformation,
+            TextSummarizer = previousConfig.TextSummarizer,
+            SWOTAnalysis = previousConfig.SWOTAnalysis,
+            TextContentCleaner = previousConfig.TextContentCleaner,
+            DataSourceSelection = previousConfig.DataSourceSelection,
+            RetrievalContextValidation = previousConfig.RetrievalContextValidation,
+            AssistantPluginAudit = previousConfig.AssistantPluginAudit,
+            ChatCompression = previousConfig.ChatCompression,
+            DocumentStructureAnalysis = previousConfig.DocumentStructureAnalysis,
+            DocumentTemplateFilling = previousConfig.DocumentTemplateFilling,
+            Agenda = previousConfig.Agenda,
+            GrammarSpelling = previousConfig.GrammarSpelling,
+            RewriteImprove = previousConfig.RewriteImprove,
+            PromptOptimizer = previousConfig.PromptOptimizer,
+            EMail = previousConfig.EMail,
+            SlideBuilder = previousConfig.SlideBuilder,
+            AssistantBuilder = previousConfig.AssistantBuilder,
+            VisualBriefing = previousConfig.VisualBriefing,
+            BeyondFactsLab = previousConfig.BeyondFactsLab,
+            ModelComparison = previousConfig.ModelComparison,
+            LegalCheck = previousConfig.LegalCheck,
+            Synonyms = previousConfig.Synonyms,
+            MyTasks = previousConfig.MyTasks,
+            JobPostings = previousConfig.JobPostings,
+            BiasOfTheDay = previousConfig.BiasOfTheDay,
+            I18N = previousConfig.I18N,
+            Tools = new(x => x.Tools)
+            {
+                Settings = previousTools.Settings,
+                EnableTools = previousTools.EnableTools,
+                ToolApprovalMode = previousTools.ToolApprovalMode,
+                ToolApprovalByToolId = previousTools.ToolApprovalByToolId,
+                UserToolApprovalByToolId = previousTools.UserToolApprovalByToolId,
+                AllowApprovingToolsForWholeChat = previousTools.AllowApprovingToolsForWholeChat,
+                DisabledToolIds = previousTools.DisabledToolIds,
+                UserDisabledToolIds = previousTools.UserDisabledToolIds,
+                MinimumProviderConfidenceByToolId = previousTools.MinimumProviderConfidenceByToolId,
+                LockedToolSettings = previousTools.LockedToolSettings,
+                DefaultToolSettings = previousTools.DefaultToolSettings,
+            },
+        };
+
+        foreach (var (componentName, toolIds) in previousTools.DefaultToolIdsByComponent)
+        {
+            if (Enum.TryParse<AIStudio.Tools.Components>(componentName, out var component) && component.GetToolSelection(newConfig).Preselection is { } preselection)
+                preselection.PreselectedToolIds = toolIds;
+            else
+                logger.LogWarning("Dropped the preselected tools of '{ComponentName}', which has no tool selection.", componentName);
+        }
+
+        foreach (var componentName in previousTools.VisibleToolSelectionComponents)
+        {
+            if (!Enum.TryParse<AIStudio.Tools.Components>(componentName, out var component))
+            {
+                logger.LogWarning("Dropped the visible tool selection of the unknown component '{ComponentName}'.", componentName);
+                continue;
+            }
+
+            //
+            // Version V7 offered the switch only to components which now hold ShowToolSelection. For any other
+            // component, the entry never meant anything, e.g., for the chat, which always shows its tools, or for the
+            // batch processing, which chooses them in a field of its own. Dropping it changes nothing:
+            //
+            if (component.GetToolSelection(newConfig).Visibility is { } visibility)
+                visibility.ShowToolSelection = true;
+        }
+
+        return newConfig;
     }
 }

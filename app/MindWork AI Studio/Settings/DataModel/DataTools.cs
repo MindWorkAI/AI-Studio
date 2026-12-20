@@ -13,13 +13,6 @@ public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection
     /// </summary>
     public Dictionary<string, Dictionary<string, string>> Settings { get; set; } = [];
 
-    /// <summary>
-    /// The tool collections preselected per component, see DisabledToolIds for the IDs.
-    /// </summary>
-    public Dictionary<string, HashSet<string>> DefaultToolIdsByComponent { get; set; } = [];
-
-    public HashSet<string> VisibleToolSelectionComponents { get; set; } = [];
-
     public bool EnableTools { get; set; } = ManagedConfiguration.Register(
         configSelection,
         x => x.EnableTools,

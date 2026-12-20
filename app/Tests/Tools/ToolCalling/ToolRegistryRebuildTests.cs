@@ -52,7 +52,7 @@ public sealed class ToolRegistryRebuildTests : ToolRegistryTestBase
         var pluginSource = new ChangeableToolSource { Contribution = ContributionOf(new TestTool(Definition(PLUGIN_TOOL_ID))) };
         var registry = this.CreateRegistry([new CodeToolSource([new TestTool(Definition())], []), pluginSource]);
         var tools = this.SettingsManager.ConfigurationData.Tools;
-        tools.DefaultToolIdsByComponent[nameof(AIStudio.Tools.Components.CHAT)] = [PLUGIN_TOOL_ID, TOOL_ID];
+        this.SettingsManager.ConfigurationData.Chat.PreselectedToolIds = [PLUGIN_TOOL_ID, TOOL_ID];
         registry.SetSwitchedOffByUser(PLUGIN_TOOL_ID, true);
 
         pluginSource.Contribution = ToolSourceContribution.NONE;

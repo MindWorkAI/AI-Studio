@@ -2,7 +2,7 @@ using System.Linq.Expressions;
 
 namespace AIStudio.Settings.DataModel;
 
-public sealed class DataChat(Expression<Func<Data, DataChat>>? configSelection = null)
+public sealed class DataChat(Expression<Func<Data, DataChat>>? configSelection = null) : IToolPreselection
 {
     /// <summary>
     /// The default constructor for the JSON deserializer.
@@ -132,4 +132,7 @@ public sealed class DataChat(Expression<Func<Data, DataChat>>? configSelection =
     /// FileAttachment.ProvenanceId. A file which is gone keeps its text either way.
     /// </remarks>
     public bool ReadChangedAttachmentsAgain { get; set; } = ManagedConfiguration.Register(configSelection, n => n.ReadChangedAttachmentsAgain, false);
+
+    /// <inheritdoc/>
+    public HashSet<string> PreselectedToolIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedToolIds, []);
 }

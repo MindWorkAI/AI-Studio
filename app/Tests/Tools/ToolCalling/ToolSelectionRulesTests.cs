@@ -150,7 +150,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
     public void TheDefaultsNameTheCollection()
     {
         var registry = this.CreateAppRegistry();
-        this.SettingsManager.ConfigurationData.Tools.DefaultToolIdsByComponent[nameof(AIStudio.Tools.Components.CHAT)] = [SEARCH_MAILS, SEMANTIC_SEARCH];
+        this.SettingsManager.ConfigurationData.Chat.PreselectedToolIds = [SEARCH_MAILS, SEMANTIC_SEARCH];
 
         Assert.That(registry.GetDefaultToolIds(AIStudio.Tools.Components.CHAT), Is.EquivalentTo(new[] { MAILBOXES }), "Defaults stored before the collection existed preselect it.");
     }
