@@ -82,6 +82,31 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task TheToolLearnsTheMinimumProviderConfidenceAsChosen()
+    {
+        ConfidenceLevel? seenMinimum = null;
+        var tool = new TestTool(Definition(minimumConfidence: ConfidenceLevel.MEDIUM), execute: context =>
+        {
+            seenMinimum = context.MinimumProviderConfidence;
+            return new ToolExecutionResult();
+        });
+        var registry = this.CreateRegistry(tool);
+        var executor = this.CreateToolExecutor(registry: registry);
+
+        await executor.ExecuteAsync("call-1", TOOL_ID, "{}", [(tool.GetDefinition(), tool)], new NoProvider(), new ChatThread(), order: 1);
+        var defaultMinimum = seenMinimum;
+
+        registry.SetMinimumProviderConfidence(TOOL_ID, ConfidenceLevel.HIGH);
+        await executor.ExecuteAsync("call-2", TOOL_ID, "{}", [(tool.GetDefinition(), tool)], new NoProvider(), new ChatThread(), order: 2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(defaultMinimum, Is.EqualTo(ConfidenceLevel.MEDIUM), "Without a choice, the minimum of the definition counts.");
+            Assert.That(seenMinimum, Is.EqualTo(ConfidenceLevel.HIGH), "Find Files raises the chat to the level the user chose, not to the one it declares.");
+        }
+    }
+
+    [Test]
     public async Task ABlockedCallDemandsNothing()
     {
         var tool = new TestTool(Definition(), execute: _ => throw new ToolExecutionBlockedException("The data source is not available to this provider."));

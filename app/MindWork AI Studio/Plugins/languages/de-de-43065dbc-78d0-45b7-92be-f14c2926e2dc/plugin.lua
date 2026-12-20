@@ -27306,6 +27306,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI search, read, and count the mails in your mailboxes, including their attachments.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1374500312::INFORMAL"] = "Ermöglicht der KI, die E-Mails in deinen Postfächern einschließlich ihrer Anhänge zu durchsuchen, zu lesen und zu zählen."
 
+-- Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1589202194"] = "Jedes Postfach legt in seinen Einstellungen fest, welches Vertrauensniveau der Chat-Anbieter und der Einbettungsanbieter benötigen, um es zu lesen. Ohne Vertrauensniveau liest es niemand. Ein hier gewähltes Vertrauensniveau gilt zusätzlich für alle Postfächer."
+
+-- Per mailbox
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2052634228"] = "Pro Postfach"
+
 -- Mailboxes
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2067506811"] = "Postfächer"
 
@@ -27666,6 +27672,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI search the data sources of your chat itself, whenever a question calls for it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T1093293142::INFORMAL"] = "Ermöglicht der KI, die Datenquellen deines Chats selbst zu durchsuchen, wann immer eine Frage es erfordert."
 
+-- Per data source
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T1505058537"] = "Pro Datenquelle"
+
 -- The AI asks for page {0} of the results.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2490094446"] = "Die KI fordert Seite {0} der Ergebnisse an."
 
@@ -27677,6 +27686,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The AI wants to search the data sources {0} for '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T2980387057"] = "Die KI möchte in den Datenquellen {0} nach „{1}“ suchen."
+
+-- Each data source decides which providers may see its content: a local one by the confidence level in its settings, an external one by the rules of its server. A level chosen here applies to all data sources in addition. With a provider below it, AI Studio searches the data sources with every message instead.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T4078881542"] = "Jede Datenquelle entscheidet, welche Anbieter ihren Inhalt sehen dürfen: eine lokale anhand des Vertrauensniveaus in ihren Einstellungen, eine externe anhand der Regeln ihres Servers. Ein hier gewähltes Vertrauensniveau gilt zusätzlich für alle Datenquellen. Liegt ein Anbieter darunter, durchsucht AI Studio die Datenquellen stattdessen bei jeder Nachricht."
 
 -- The AI wants to search the data sources of this chat for '{0}', but none of them can be searched right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T632903289"] = "Die KI möchte in den Datenquellen dieses Chats nach „{0}“ suchen, aber derzeit kann keine davon durchsucht werden."

@@ -49,4 +49,14 @@ public sealed class ToolExecutionContext
     public required IReadOnlyDictionary<string, string> SettingsValues { get; init; }
 
     public ConfidenceLevel ProviderConfidence { get; init; } = ConfidenceLevel.UNKNOWN;
+
+    /// <summary>
+    /// The provider confidence the collection of the tool needs right now, see ToolRegistry.GetMinimumProviderConfidence.
+    /// </summary>
+    /// <remarks>
+    /// Unlike the minimum of the definition, this is what the user or the organization chose. A tool whose
+    /// content has no level of its own, as a data source or a mailbox has, raises the chat to this level once
+    /// it brought content in. Otherwise, a less trusted provider would read that content later in the chat.
+    /// </remarks>
+    public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
 }

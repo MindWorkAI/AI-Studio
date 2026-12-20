@@ -1345,9 +1345,12 @@ CONFIG["SETTINGS"] = {}
 -- collections.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search, find_files
 -- Collection IDs include: mailboxes, mathematics
--- Allowed values are: NONE, UNTRUSTED, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
--- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE, find_files = VERY_LOW
+-- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE, find_files = MEDIUM
+-- find_files shows the model the names of the user's files, which can tell a lot, e.g., about
+-- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
+-- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
 -- mathematics computes locally and sees nothing but what the model writes into its arguments,
 -- so it needs no minimum of its own.
 -- search_confluence always searches with a HIGH-confidence provider only, whatever value is
@@ -1362,7 +1365,7 @@ CONFIG["SETTINGS"] = {}
 --     ["semantic_search"] = "NONE",
 --     ["mailboxes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE",
---     ["find_files"] = "VERY_LOW"
+--     ["find_files"] = "MEDIUM"
 -- }
 
 -- Configure which tools or tool collections require confirmation. This counts while

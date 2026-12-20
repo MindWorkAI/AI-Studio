@@ -36,14 +36,24 @@
             </MudTd>
             @* Keeps the label of the button on one line, so the description gives way when the other columns grow: *@
             <MudTd Style="white-space: nowrap;">
-                <MudMenu StartIcon="@AppIcons.PROVIDER_CONFIDENCE" EndIcon="@AppIcons.DROPDOWN_MENU" Label="@this.GetCurrentConfidenceLevelName(context)" Variant="Variant.Filled" Style="@this.SetCurrentConfidenceLevelColorStyle(context)" Disabled="@this.IsToolConfidenceManaged()">
-                    @foreach (var confidenceLevel in this.GetSelectableConfidenceLevels())
-                    {
-                        <MudMenuItem OnClick="@(async () => await this.ChangeMinimumProviderConfidence(context, confidenceLevel))">
-                            @this.GetConfidenceLevelName(confidenceLevel)
-                        </MudMenuItem>
-                    }
-                </MudMenu>
+                @* MudTooltip.RootStyle is set as a workaround for issue -> https://github.com/MudBlazor/MudBlazor/issues/10882 *@
+                <MudTooltip Text="@context.PerSourceConfidence?.Explanation" Disabled="@(!context.IsConfidenceSetPerSource)" RootStyle="display:inline-flex;">
+                    <MudMenu StartIcon="@AppIcons.PROVIDER_CONFIDENCE" EndIcon="@AppIcons.DROPDOWN_MENU" Label="@this.GetCurrentConfidenceLevelName(context)" Variant="Variant.Filled" Style="@this.SetCurrentConfidenceLevelColorStyle(context)" Disabled="@this.IsToolConfidenceManaged()">
+                        @if (context.PerSourceConfidence is { } perSourceConfidence)
+                        {
+                            <MudMenuItem OnClick="@(async () => await this.ChangeMinimumProviderConfidence(context, context.DefaultMinimumProviderConfidence))">
+                                @perSourceConfidence.Name
+                            </MudMenuItem>
+                        }
+
+                        @foreach (var confidenceLevel in GetSelectableConfidenceLevels(context))
+                        {
+                            <MudMenuItem OnClick="@(async () => await this.ChangeMinimumProviderConfidence(context, confidenceLevel))">
+                                @this.GetConfidenceLevelName(confidenceLevel)
+                            </MudMenuItem>
+                        }
+                    </MudMenu>
+                </MudTooltip>
             </MudTd>
             <MudTd>
                 @if (IsSwitchedOffByUser(context))
