@@ -238,6 +238,14 @@ impl Sanitizer {
         self.unscanned_bytes + incoming_bytes >= SCAN_BATCH_BYTES
     }
 
+    /// Whether the chunks held back carry readable text, i.e., a character other than whitespace.
+    ///
+    /// `extract_data` asks once it stopped at the character limit of the app: what is held back
+    /// then never reaches the app, and only readable text makes that worth telling.
+    pub fn holds_readable_text(&self) -> bool {
+        self.pending.iter().any(|part| part.text.chars().any(|character| !character.is_whitespace()))
+    }
+
     /// Releases every chunk still held back.
     ///
     /// Only now is the end of the buffered text the end of the document, so matches reaching

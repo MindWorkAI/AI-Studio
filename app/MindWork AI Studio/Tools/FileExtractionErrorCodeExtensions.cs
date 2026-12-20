@@ -39,6 +39,7 @@ internal static class FileExtractionErrorCodeExtensions
             FileExtractionErrorCode.FORMAT_DETECTION_FAILED => true,
             FileExtractionErrorCode.EXECUTABLE_REJECTED => true,
             FileExtractionErrorCode.PACKAGE_TOO_LARGE => true,
+            FileExtractionErrorCode.FILE_TOO_LARGE => true,
             FileExtractionErrorCode.UNSUPPORTED => true,
             FileExtractionErrorCode.MEDIA_PROCESSING_FAILED => true,
 
@@ -74,6 +75,7 @@ internal static class FileExtractionErrorCodeExtensions
             FileExtractionErrorCode.FORMAT_DETECTION_FAILED => TB("Unknown file type"),
             FileExtractionErrorCode.EXECUTABLE_REJECTED => TB("Executable program"),
             FileExtractionErrorCode.PACKAGE_TOO_LARGE => TB("Too large to unpack"),
+            FileExtractionErrorCode.FILE_TOO_LARGE => TB("Too large to read"),
             FileExtractionErrorCode.UNSUPPORTED => TB("Unsupported file type"),
             FileExtractionErrorCode.MEDIA_PROCESSING_FAILED => TB("Media file could not be processed"),
             FileExtractionErrorCode.PAGE_EXTRACTION_FAILED => TB("Pages without readable text"),
@@ -127,6 +129,7 @@ internal static class FileExtractionErrorCodeExtensions
         FileExtractionErrorCode.FORMAT_DETECTION_FAILED => TB("The file type of '{0}' could not be determined, so the file was not indexed. AI Studio reads it again as soon as the file changes."),
         FileExtractionErrorCode.EXECUTABLE_REJECTED => TB("The file '{0}' is an executable program and was not indexed, regardless of its file extension."),
         FileExtractionErrorCode.PACKAGE_TOO_LARGE => TB("The file '{0}' would take up too much memory when unpacked, so it was not indexed. AI Studio reads it again as soon as the file changes."),
+        FileExtractionErrorCode.FILE_TOO_LARGE => TB("The file '{0}' is too large to be read at once, so it was not indexed. AI Studio reads it again as soon as the file changes."),
         FileExtractionErrorCode.UNSUPPORTED => TB("The file type of '{0}' is not supported, so the file was not indexed. AI Studio reads it again as soon as the file changes."),
         FileExtractionErrorCode.MEDIA_PROCESSING_FAILED => TB("The media file '{0}' could not be processed, so it was not indexed. AI Studio reads it again as soon as the file changes."),
         FileExtractionErrorCode.PAGE_EXTRACTION_FAILED => TB("Pages of the file '{0}' could not be read, so it was not indexed. They might contain images only. AI Studio reads it again as soon as the file changes."),

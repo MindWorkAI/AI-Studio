@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Runtime.CompilerServices;
@@ -45,9 +46,9 @@ public sealed partial class RustService
     /// <param name="reportingScope">The action the file is read for, or null when it is read for none.</param>
     /// <param name="maxCharacters">
     /// How many characters of the content to keep at most. The content beyond is left out, and the result says so
-    /// with IsShortened. The runtime still reads the whole file, because it tells what its filter removed only at the
-    /// end, and the user has to hear of it even when the passage lies behind the limit; the content left out never
-    /// reaches memory, though.
+    /// with IsShortened. The runtime stops reading once it sent that many characters, so the beginning of a file of
+    /// several gigabytes takes no longer than a small file. What its filter removed is reported for the content it
+    /// sent, which is all the AI ever receives.
     /// </param>
     public async Task<FileExtractionResult> ReadArbitraryFileData(string path, int maxChunks, bool extractImages = false, bool reportPromptInjections = true, PromptInjectionSource? reportAs = null, PromptInjectionReportingScope? reportingScope = null, int maxCharacters = int.MaxValue, CancellationToken token = default)
     {
@@ -62,6 +63,8 @@ public sealed partial class RustService
 
         var streamId = Guid.NewGuid().ToString();
         var requestUri = $"/retrieval/fs/extract?path={Uri.EscapeDataString(path)}&stream_id={streamId}&extract_images={extractImages}&include_token_count=false";
+        if (maxCharacters < int.MaxValue)
+            requestUri += $"&max_characters={maxCharacters.ToString(CultureInfo.InvariantCulture)}";
 
         //
         // Both reasons to stop end the same read, so we combine them: our own timeout bounds the
@@ -77,6 +80,7 @@ public sealed partial class RustService
         var promptInjectionRedactedCount = 0;
         var hasPartialFailure = false;
         var isShortened = false;
+        var runtimeLeftContentOut = false;
         var failureCode = FileExtractionErrorCode.NONE;
         string? failureMessage = null;
         string? detectedFormat = null;
@@ -142,6 +146,14 @@ public sealed partial class RustService
                                 error.ParsedCode,
                                 error.DetectedFormat,
                                 error.Message);
+
+                            //
+                            // The runtime stopped at our limit, and the file holds more. This does not end
+                            // what we take: a reader which keeps the last page or slide back until the end
+                            // still has it to hand over, see ContentStreamSseHandler.Clear.
+                            //
+                            if (error.ParsedCode is FileExtractionErrorCode.CONTENT_SHORTENED)
+                                runtimeLeftContentOut = true;
 
                             detectedFormat ??= error.DetectedFormat;
                             chunkCount++;
@@ -252,7 +264,7 @@ public sealed partial class RustService
 
         var result = (hasPartialFailure
             ? FileExtractionResult.Partial(content, failedPages, detectedFormat)
-            : FileExtractionResult.Success(content, detectedFormat)) with { IsShortened = isShortened };
+            : FileExtractionResult.Success(content, detectedFormat)) with { IsShortened = isShortened || runtimeLeftContentOut };
 
         if (promptInjectionRedactedCount is 0)
             return result;
