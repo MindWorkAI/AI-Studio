@@ -828,7 +828,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedTemplateSlideUses.AllowUserOverride"] = true
 
 -- Configure further defaults for the Slide Assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Configure the preselected profile for the Slide Assistant.
 -- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
@@ -875,7 +875,7 @@ CONFIG["SETTINGS"] = {}
 -- Preselect any other occasion?
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedOtherOccasion"] = ""
 --
--- Preselect any important aspects that the Slide Builder should take into account?
+-- Preselect any important aspects that the Slide Assistant should take into account?
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedImportantAspects"] = ""
 --
 -- Configure the minimum provider confidence required for the Slide Assistant.
@@ -1281,7 +1281,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataPromptOptimizer.PreselectedProvider.AllowUserOverride"] = true
 
 -- Configure defaults for the Translation assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Configure how long the live translation waits after the last keystroke, in milliseconds.
 -- Allowed values are 500 to 3000.
@@ -1330,7 +1330,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataTranslation.DebounceIntervalMilliseconds.AllowUserOverride"] = true
 
 -- Configure defaults for the Text Summarizer assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Preselect the options of the Text Summarizer assistant? The other settings named Preselect... take
 -- effect only while this is enabled.
@@ -1378,7 +1378,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectOptions.AllowUserOverride"] = true
 
 -- Configure defaults for the Grammar & Spelling assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Whether the grammar & spelling checker asks on start to check a document or a text, or starts
 -- with one of them right away.
@@ -1411,7 +1411,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataGrammarSpelling.StartMode.AllowUserOverride"] = true
 
 -- Configure defaults for the Rewrite & Improve assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Whether the rewrite & improve assistant asks on start to improve a document or a text, or starts
 -- with one of them right away.
@@ -1453,7 +1453,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataRewriteImprove.StartMode.AllowUserOverride"] = true
 
 -- Configure defaults for the Synonyms assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Preselect the options of the Synonyms assistant? The other settings named Preselect... take
 -- effect only while this is enabled.
@@ -1481,7 +1481,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataSynonyms.PreselectOptions.AllowUserOverride"] = true
 
 -- Configure defaults for the Agenda assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Preselect the options of the Agenda assistant? The other settings named Preselect... take
 -- effect only while this is enabled.
@@ -1564,7 +1564,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataAgenda.PreselectOptions.AllowUserOverride"] = true
 
 -- Configure defaults for the E-Mail assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Preselect the options of the E-Mail assistant? The other settings named Preselect... take
 -- effect only while this is enabled.
@@ -1607,7 +1607,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataEMail.PreselectOptions.AllowUserOverride"] = true
 
 -- Configure defaults for the Legal Check assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Preselect the options of the Legal Check assistant? The other settings named Preselect... take
 -- effect only while this is enabled.
@@ -1641,7 +1641,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataLegalCheck.PreselectOptions.AllowUserOverride"] = true
 
 -- Configure defaults for the Job Posting assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Preselect the options of the Job Posting assistant? The other settings named Preselect... take
 -- effect only while this is enabled.
@@ -1690,7 +1690,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataJobPostings.PreselectOptions.AllowUserOverride"] = true
 
 -- Configure defaults for the SWOT Analysis assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Preselect the options of the SWOT Analysis assistant? The other settings named Preselect... take
 -- effect only while this is enabled.
@@ -1730,7 +1730,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectOptions.AllowUserOverride"] = true
 
 -- Configure defaults for the My Tasks assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Preselect the options of the My Tasks assistant? The other settings named Preselect... take
 -- effect only while this is enabled.
@@ -1763,7 +1763,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataMyTasks.PreselectOptions.AllowUserOverride"] = true
 
 -- Configure defaults for the Icon Finder assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Preselect the options of the Icon Finder assistant? The other settings named Preselect... take
 -- effect only while this is enabled.
@@ -1788,7 +1788,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataIconFinder.PreselectOptions.AllowUserOverride"] = true
 
 -- Configure defaults for the Coding assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Preselect the options of the Coding assistant? The other settings named Preselect... take
 -- effect only while this is enabled.
@@ -1816,7 +1816,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataCoding.PreselectOptions.AllowUserOverride"] = true
 
 -- Configure defaults for the Bias of the Day assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Restrict to one bias per day?
 -- CONFIG["SETTINGS"]["DataBiasOfTheDay.RestrictOneBiasPerDay"] = true
@@ -1852,7 +1852,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataBiasOfTheDay.RestrictOneBiasPerDay.AllowUserOverride"] = true
 
 -- Configure defaults for the Localization assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Preselect the options of the Localization assistant? The other settings named Preselect... take
 -- effect only while this is enabled.
@@ -2319,7 +2319,7 @@ CONFIG["SETTINGS"] = {}
 -- }
 
 -- Configure the tool selection of each assistant.
--- These settings need AI Studio v26.11.2 or newer; older versions ignore them.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- ShowToolSelection decides whether an assistant shows its tool selection. Where it is hidden,
 -- the assistant uses no tools at all, not even preselected ones. By default, the selection is

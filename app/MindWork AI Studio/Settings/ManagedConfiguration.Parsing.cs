@@ -761,8 +761,9 @@ public static partial class ManagedConfiguration
     /// </summary>
     /// <remarks>
     /// When the configuration is successfully processed, it updates the configuration metadata with the configured value.
-    /// Furthermore, it locks the managed state of the configuration metadata to the provided configuration plugin ID.
-    /// The setting's value is set to the configured value.
+    /// Without allowEditableDefault, it locks the managed state of the configuration metadata to the provided
+    /// configuration plugin ID, and the setting's value is set to the configured value. With allowEditableDefault and
+    /// AllowUserOverride = true, the configured value is an organization default instead, which the user may change.
     /// </remarks>
     /// <param name="configPluginId">The ID of the related configuration plugin.</param>
     /// <param name="settings">The Lua table containing the settings to process.</param>
