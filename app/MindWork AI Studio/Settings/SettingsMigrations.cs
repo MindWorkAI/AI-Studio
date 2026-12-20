@@ -752,10 +752,19 @@ public static class SettingsMigrations
 
         foreach (var componentName in previousTools.VisibleToolSelectionComponents)
         {
-            if (Enum.TryParse<AIStudio.Tools.Components>(componentName, out var component) && component.GetToolSelection(newConfig).Visibility is { } visibility)
+            if (!Enum.TryParse<AIStudio.Tools.Components>(componentName, out var component))
+            {
+                logger.LogWarning("Dropped the visible tool selection of the unknown component '{ComponentName}'.", componentName);
+                continue;
+            }
+
+            //
+            // Version V7 offered the switch only to components which now hold ShowToolSelection. For any other
+            // component, the entry never meant anything, e.g., for the chat, which always shows its tools, or for the
+            // batch processing, which chooses them in a field of its own. Dropping it changes nothing:
+            //
+            if (component.GetToolSelection(newConfig).Visibility is { } visibility)
                 visibility.ShowToolSelection = true;
-            else
-                logger.LogWarning("Dropped the visible tool selection of '{ComponentName}', which cannot hide its tool selection.", componentName);
         }
 
         return newConfig;

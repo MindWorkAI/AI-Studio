@@ -109,6 +109,10 @@ public sealed class SettingsMigrationV8Tests
     /// A component which has no such setting loses what version V7 kept for it, and the migration goes on with the
     /// others.
     /// </summary>
+    /// <remarks>
+    /// A visible selection of the chat or the batch processing never meant anything, since neither could hide its
+    /// tools in version V7, so the migration drops it without a warning. Only an unknown component gets one.
+    /// </remarks>
     [Test]
     public void ASelectionWithoutASettingOfItsComponentIsDropped()
     {
