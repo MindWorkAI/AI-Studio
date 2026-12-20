@@ -1,6 +1,7 @@
 ﻿use std::cmp::min;
 use std::collections::VecDeque;
 use std::convert::Infallible;
+use std::ops::ControlFlow;
 use crate::pandoc::PandocProcessBuilder;
 use crate::pdfium::{with_pdfium_access, PdfiumInit};
 use crate::prompt_injection::{Finding as PromptInjectionFinding, Sanitizer};
@@ -9,7 +10,7 @@ use axum::extract::Query;
 use axum::extract::rejection::QueryRejection;
 use axum::response::sse::{Event, Sse};
 use base64::{engine::general_purpose, Engine as _};
-use calamine::{open_workbook_auto, Error as CalamineError, Reader};
+use calamine::{open_workbook_auto, Data, DataRef, Error as CalamineError, Reader, Sheets, Xlsb, Xlsx, XlsxError};
 use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
 use docx_to_md::{DocumentContainer, Error as DocumentError, ImageHandlingMode as DocumentImageHandlingMode, Metadata as DocumentMetadata, ParserConfig as DocumentParserConfig};
 use encoding_rs::{CoderResult, Decoder, Encoding};
@@ -1662,6 +1663,270 @@ fn classify_presentation_error(error: &PresentationError) -> ExtractionErrorCode
     }
 }
 
+/// Sends the rows of one sheet as lines of CSV, inside a Markdown fence, and counts their readable
+/// characters.
+struct SheetSender<'a> {
+    tx: &'a mpsc::Sender<Result<Chunk>>,
+    sheet_name: &'a str,
+    number_of_characters: usize,
+
+    /// The number of the last row sent, 0 before the first one.
+    last_row_number: usize,
+}
+
+impl<'a> SheetSender<'a> {
+    fn new(tx: &'a mpsc::Sender<Result<Chunk>>, sheet_name: &'a str) -> Self {
+        Self { tx, sheet_name, number_of_characters: 0, last_row_number: 0 }
+    }
+
+    /// Sends a chunk of the sheet, and returns `false` once nobody listens anymore.
+    fn send(&self, content: String, row_number: usize) -> bool {
+        self.tx.blocking_send(Ok(Chunk::new(content, Metadata::Spreadsheet {
+            sheet_name: self.sheet_name.to_string(),
+            row_number,
+        }))).is_ok()
+    }
+
+    /// Row 0 is the fence in front of the first row.
+    fn open_fence(&self) -> bool {
+        self.send("```csv".to_string(), 0)
+    }
+
+    fn close_fence(&self) -> bool {
+        self.send("```".to_string(), self.last_row_number)
+    }
+
+    /// Sends the row of the given index, counted from 0 as calamine counts.
+    fn send_row(&mut self, row_index: u32, cells: &[String]) -> bool {
+        //
+        // The cells are counted one by one, before they are joined: a row of empty cells joins
+        // into a line of commas, and those would pass for content although the row holds nothing.
+        // The fences around each sheet are left out for the same reason.
+        //
+        self.number_of_characters += cells.iter().map(|cell| readable_character_count(cell)).sum::<usize>();
+
+        //
+        // Rows are numbered as the spreadsheet program numbers them, so a passage can be found
+        // there again. A sheet starts at its first cell with content, which need not be in the
+        // first row.
+        //
+        self.last_row_number = row_index as usize + 1;
+        self.send(cells.join(","), self.last_row_number)
+    }
+}
+
+/// What became of a sheet.
+enum SheetOutcome {
+    Sent,
+    NobodyListens,
+
+    /// The sheet could not be read. Either nothing of it was sent, or its fence was closed.
+    Failed(CalamineError),
+}
+
+/// Takes the position of a cell, as row and column counted from 0, and its value. Breaks to stop.
+type CellVisitor<'a> = dyn FnMut((u32, u32), &DataRef<'_>) -> ControlFlow<()> + 'a;
+
+/// A workbook whose sheets can be read cell by cell, without holding all cells of a sheet.
+trait CellByCellWorkbook {
+    /// Hands each cell of a sheet to `visit`, in the order the file stores them, until `visit` breaks.
+    fn visit_cells(&mut self, sheet_name: &str, visit: &mut CellVisitor<'_>) -> std::result::Result<(), CalamineError>;
+}
+
+impl<RS: std::io::Read + std::io::Seek> CellByCellWorkbook for Xlsx<RS> {
+    fn visit_cells(&mut self, sheet_name: &str, visit: &mut CellVisitor<'_>) -> std::result::Result<(), CalamineError> {
+        let mut cells = match self.worksheet_cells_reader(sheet_name) {
+            Ok(cells) => cells,
+
+            // A chart sheet holds no cells. calamine reads it as an empty sheet as well:
+            Err(XlsxError::NotAWorksheet(_)) => return Ok(()),
+
+            Err(error) => return Err(CalamineError::Xlsx(error)),
+        };
+
+        while let Some(cell) = cells.next_cell().map_err(CalamineError::Xlsx)? {
+            if visit(cell.get_position(), cell.get_value()).is_break() {
+                break;
+            }
+        }
+
+        Ok(())
+    }
+}
+
+impl<RS: std::io::Read + std::io::Seek> CellByCellWorkbook for Xlsb<RS> {
+    fn visit_cells(&mut self, sheet_name: &str, visit: &mut CellVisitor<'_>) -> std::result::Result<(), CalamineError> {
+        let mut cells = self.worksheet_cells_reader(sheet_name).map_err(CalamineError::Xlsb)?;
+        while let Some(cell) = cells.next_cell().map_err(CalamineError::Xlsb)? {
+            if visit(cell.get_position(), cell.get_value()).is_break() {
+                break;
+            }
+        }
+
+        Ok(())
+    }
+}
+
+/// The workbook as one which can be read cell by cell, if its format allows that.
+///
+/// calamine reads all sheets of an XLS or ODS file as soon as it opens the file, so there would be
+/// nothing to spare. XLS holds 65,536 rows at most, and `office_package` limits how far an ODS file
+/// may grow when it is unpacked.
+fn cell_by_cell<RS: std::io::Read + std::io::Seek>(workbook: &mut Sheets<RS>) -> Option<&mut dyn CellByCellWorkbook> {
+    match workbook {
+        Sheets::Xlsx(xlsx) => Some(xlsx),
+        Sheets::Xlsb(xlsb) => Some(xlsb),
+        Sheets::Xls(_) | Sheets::Ods(_) => None,
+    }
+}
+
+/// Where the cells with content of a sheet lie, and whether the file stores them row by row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct SheetLayout {
+    first_row: u32,
+    last_row: u32,
+    first_column: u32,
+    last_column: u32,
+    in_order: bool,
+}
+
+/// Finds the bounds of a sheet as `worksheet_range` of calamine does, `None` for a sheet without
+/// any cell with content.
+fn sheet_layout(workbook: &mut dyn CellByCellWorkbook, sheet_name: &str) -> std::result::Result<Option<SheetLayout>, CalamineError> {
+    let mut layout: Option<SheetLayout> = None;
+    let mut previous_position = None;
+
+    workbook.visit_cells(sheet_name, &mut |position, value| {
+        // calamine leaves empty cells out, so they do not widen the sheet either:
+        if matches!(value, DataRef::Empty) {
+            return ControlFlow::Continue(());
+        }
+
+        // A cell at the same position twice counts as out of order, too: calamine keeps the later one.
+        let in_order = previous_position.is_none_or(|previous| position > previous);
+        previous_position = Some(position);
+
+        let (row, column) = position;
+        layout = Some(match layout {
+            None => SheetLayout { first_row: row, last_row: row, first_column: column, last_column: column, in_order },
+            Some(layout) => SheetLayout {
+                first_row: layout.first_row.min(row),
+                last_row: layout.last_row.max(row),
+                first_column: layout.first_column.min(column),
+                last_column: layout.last_column.max(column),
+                in_order: layout.in_order && in_order,
+            },
+        });
+
+        ControlFlow::Continue(())
+    })?;
+
+    Ok(layout)
+}
+
+/// Sends the rows of a sheet whose cells the file stores row by row, one row at a time.
+///
+/// Every row spans all columns of the sheet, and the empty rows in between are sent as well, exactly
+/// as `Range::rows` of calamine yields them. Returns `false` once nobody listens anymore.
+fn send_rows_in_order(workbook: &mut dyn CellByCellWorkbook, layout: SheetLayout, sheet: &mut SheetSender<'_>) -> std::result::Result<bool, CalamineError> {
+    let width = (layout.last_column - layout.first_column) as usize + 1;
+    let mut row = vec![String::new(); width];
+    let mut row_index = layout.first_row;
+    let mut listening = true;
+
+    let sheet_name = sheet.sheet_name;
+    workbook.visit_cells(sheet_name, &mut |(cell_row, cell_column), value| {
+        if matches!(value, DataRef::Empty) {
+            return ControlFlow::Continue(());
+        }
+
+        // The rows in front of this cell are complete:
+        while row_index < cell_row {
+            if !sheet.send_row(row_index, &row) {
+                listening = false;
+                return ControlFlow::Break(());
+            }
+
+            row.iter_mut().for_each(String::clear);
+            row_index += 1;
+        }
+
+        //
+        // A cell outside the bounds found before means that the file changed in between. calamine
+        // leaves such a cell out as well, instead of failing.
+        //
+        if let Some(cell) = cell_column.checked_sub(layout.first_column).and_then(|column| row.get_mut(column as usize)) {
+            *cell = Data::from(value.clone()).to_string();
+        }
+
+        ControlFlow::Continue(())
+    })?;
+
+    // The last row, which no further cell completed:
+    while listening && row_index <= layout.last_row {
+        listening = sheet.send_row(row_index, &row);
+        row.iter_mut().for_each(String::clear);
+        row_index += 1;
+    }
+
+    Ok(listening)
+}
+
+/// Sends a sheet row by row, reading its cells twice: first for its bounds, since every row spans
+/// all columns, then for its rows.
+///
+/// Returns `None` when the sheet has to be read as a whole instead: its file stores the cells out of
+/// order, which calamine allows for, or it holds no cell with content, which costs nothing either.
+fn send_sheet_row_by_row(workbook: &mut dyn CellByCellWorkbook, sheet: &mut SheetSender<'_>) -> Option<SheetOutcome> {
+    let layout = match sheet_layout(workbook, sheet.sheet_name) {
+        Ok(Some(layout)) if layout.in_order => layout,
+        Ok(Some(_)) => {
+            debug!("The file stores the cells of the sheet '{name}' out of order, so the sheet is read as a whole.", name = sheet.sheet_name);
+            return None;
+        },
+
+        Ok(None) => return None,
+        Err(e) => return Some(SheetOutcome::Failed(e)),
+    };
+
+    if !sheet.open_fence() {
+        return Some(SheetOutcome::NobodyListens);
+    }
+
+    let rows = send_rows_in_order(workbook, layout, sheet);
+    Some(match rows {
+        Ok(false) => SheetOutcome::NobodyListens,
+        Ok(true) if sheet.close_fence() => SheetOutcome::Sent,
+        Ok(true) => SheetOutcome::NobodyListens,
+
+        // Some rows may have been sent already, which the fence has to enclose:
+        Err(e) if sheet.close_fence() => SheetOutcome::Failed(e),
+        Err(_) => SheetOutcome::NobodyListens,
+    })
+}
+
+/// Sends a sheet which calamine reads as a whole.
+fn send_whole_sheet<RS: std::io::Read + std::io::Seek>(workbook: &mut Sheets<RS>, sheet: &mut SheetSender<'_>) -> SheetOutcome {
+    let range = match workbook.worksheet_range(sheet.sheet_name) {
+        Ok(range) => range,
+        Err(e) => return SheetOutcome::Failed(e),
+    };
+
+    if !sheet.open_fence() {
+        return SheetOutcome::NobodyListens;
+    }
+
+    let first_row = range.start().map_or(0, |(row, _)| row);
+    for (offset, row) in range.rows().enumerate() {
+        let cells = row.iter().map(|cell| cell.to_string()).collect::<Vec<_>>();
+        if !sheet.send_row(first_row + offset as u32, &cells) {
+            return SheetOutcome::NobodyListens;
+        }
+    }
+
+    if sheet.close_fence() { SheetOutcome::Sent } else { SheetOutcome::NobodyListens }
+}
+
 async fn stream_spreadsheet_as_csv(file_path: &str) -> Result<ChunkStream> {
     let path = file_path.to_owned();
     let (tx, rx) = mpsc::channel(10);
@@ -1682,9 +1947,24 @@ async fn stream_spreadsheet_as_csv(file_path: &str) -> Result<ChunkStream> {
         let mut number_of_characters = 0;
 
         for sheet_name in workbook.sheet_names() {
-            let range = match workbook.worksheet_range(&sheet_name) {
-                Ok(r) => r,
-                Err(e) => {
+            let mut sheet = SheetSender::new(&tx, &sheet_name);
+
+            //
+            // XLSX and XLSB sheets are read row by row. calamine would gather all cells of a sheet
+            // first and then spread them over a grid of all its rows and columns, which takes
+            // gigabytes for a sheet of measurements.
+            //
+            let row_by_row = cell_by_cell(&mut workbook).and_then(|workbook| send_sheet_row_by_row(workbook, &mut sheet));
+            let outcome = match row_by_row {
+                Some(outcome) => outcome,
+                None => send_whole_sheet(&mut workbook, &mut sheet),
+            };
+
+            number_of_characters += sheet.number_of_characters;
+            match outcome {
+                SheetOutcome::Sent => number_of_sheets += 1,
+                SheetOutcome::NobodyListens => return,
+                SheetOutcome::Failed(e) => {
                     //
                     // One unreadable sheet must not end the workbook: we report it as a non-fatal
                     // error chunk and continue with the next sheet. Sending it as an `Err` would
@@ -1698,58 +1978,8 @@ async fn stream_spreadsheet_as_csv(file_path: &str) -> Result<ChunkStream> {
                     )))).is_err() {
                         return;
                     }
-
-                    continue;
-                }
-            };
-
-            number_of_sheets += 1;
-
-            //
-            // Rows are numbered as the spreadsheet program numbers them, so a passage can be found
-            // there again. The range of a sheet starts at its first cell with content, which need
-            // not be in the first row. Row 0 is the fence in front of the first row.
-            //
-            let rows_before_range = range.start().map_or(0, |(row, _)| row as usize);
-            let mut row_idx = 0;
-            tx.blocking_send(Ok(Chunk::new(
-                "```csv".to_string(),
-                Metadata::Spreadsheet {
-                    sheet_name: sheet_name.clone(),
-                    row_number: row_idx,
-                }
-            ))).ok();
-
-            for row in range.rows() {
-                row_idx += 1;
-                let cells = row.iter().map(|cell| cell.to_string()).collect::<Vec<_>>();
-
-                //
-                // The cells are counted one by one, before they are joined: a row of empty cells
-                // joins into a line of commas, and those would pass for content although the row
-                // holds nothing. The fences around each sheet are left out for the same reason.
-                //
-                number_of_characters += cells.iter().map(|cell| readable_character_count(cell)).sum::<usize>();
-                let content = cells.join(",");
-
-                if tx.blocking_send(Ok(Chunk::new(
-                    content,
-                    Metadata::Spreadsheet {
-                        sheet_name: sheet_name.clone(),
-                        row_number: rows_before_range + row_idx,
-                    }
-                ))).is_err() {
-                    return;
-                }
+                },
             }
-
-            tx.blocking_send(Ok(Chunk::new(
-                "```".to_string(),
-                Metadata::Spreadsheet {
-                    sheet_name: sheet_name.clone(),
-                    row_number: rows_before_range + row_idx,
-                }
-            ))).ok();
         }
 
         debug!("Extracted {number_of_characters} readable character(s) from {number_of_sheets} sheet(s) of '{path}'.");
@@ -2931,6 +3161,154 @@ mod tests {
     async fn a_csv_file_arrives_inside_a_csv_fence() {
         let extracted = extract_text_file_of_bytes("values.csv", b"name,value\nalpha,1\n").await;
         assert_eq!(extracted.lines, vec!["```csv", "name,value", "alpha,1", "```\n"]);
+    }
+
+    /// Writes a minimal XLSX file of the given sheets, each with its name and the XML of its rows.
+    /// The shared strings hold "Grüße" at index 0.
+    fn write_workbook(path: &Path, sheets: &[(&str, &str)]) {
+        use zip::CompressionMethod::Deflated;
+
+        let sheet_entries: String = sheets.iter().enumerate()
+            .map(|(index, (name, _))| format!(r#"<sheet name="{name}" sheetId="{id}" r:id="rId{id}"/>"#, id = index + 1))
+            .collect();
+
+        let sheet_relationships: String = (1..=sheets.len())
+            .map(|id| format!(r#"<Relationship Id="rId{id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{id}.xml"/>"#))
+            .collect();
+
+        let content_types = r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>"#;
+        let package_relationships = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#;
+        let workbook = format!(r#"<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>{sheet_entries}</sheets></workbook>"#);
+        let workbook_relationships = format!(r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{sheet_relationships}</Relationships>"#);
+        let shared_strings = r#"<?xml version="1.0" encoding="UTF-8"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1"><si><t>Grüße</t></si></sst>"#;
+
+        let sheet_names: Vec<String> = (1..=sheets.len()).map(|id| format!("xl/worksheets/sheet{id}.xml")).collect();
+        let sheet_parts: Vec<String> = sheets.iter()
+            .map(|(_, rows)| format!(r#"<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{rows}</sheetData></worksheet>"#))
+            .collect();
+
+        let mut parts: Vec<(&str, &[u8], zip::CompressionMethod)> = vec![
+            ("[Content_Types].xml", content_types.as_bytes(), Deflated),
+            ("_rels/.rels", package_relationships.as_bytes(), Deflated),
+            ("xl/workbook.xml", workbook.as_bytes(), Deflated),
+            ("xl/_rels/workbook.xml.rels", workbook_relationships.as_bytes(), Deflated),
+            ("xl/sharedStrings.xml", shared_strings.as_bytes(), Deflated),
+        ];
+
+        parts.extend(sheet_names.iter().zip(&sheet_parts).map(|(name, part)| (name.as_str(), part.as_bytes(), Deflated)));
+        crate::office_package::tests::write_package(path, &parts);
+    }
+
+    /// A sheet which starts at C3, with a gap of a whole row, cells of every kind, and an empty cell
+    /// which must not widen the sheet.
+    const SHEET_WITH_GAPS: &str = concat!(
+        r#"<row r="3"><c r="C3" t="s"><v>0</v></c><c r="D3"><v>1.5</v></c><c r="H3"/></row>"#,
+        r#"<row r="5"><c r="D5" t="b"><v>1</v></c><c r="E5" t="d"><v>2026-12-20T08:30:00</v></c></row>"#,
+        r#"<row r="6"><c r="C6" t="inlineStr"><is><t>Köln</t></is></c><c r="F6" t="e"><v>#DIV/0!</v></c></row>"#,
+    );
+
+    /// A sheet whose file stores its cells out of order, which calamine allows for.
+    const SHEET_OUT_OF_ORDER: &str = concat!(
+        r#"<row r="2"><c r="B2"><v>2</v></c><c r="A2"><v>1</v></c></row>"#,
+        r#"<row r="1"><c r="A1" t="s"><v>0</v></c></row>"#,
+    );
+
+    /// A chunk of a sheet as the app receives it: the name of the sheet, the number of the row, and
+    /// its text.
+    type SheetChunk = (String, usize, String);
+
+    /// Sends the sheets of a workbook as the reader does, or each as a whole, and collects what arrives.
+    fn chunks_of_sheets(path: &Path, row_by_row: bool) -> Vec<SheetChunk> {
+        let mut workbook = open_workbook_auto(path).expect("the workbook must open");
+        let (tx, mut rx) = mpsc::channel(1_000);
+        for sheet_name in workbook.sheet_names() {
+            let mut sheet = SheetSender::new(&tx, &sheet_name);
+            let read_row_by_row = if row_by_row {
+                cell_by_cell(&mut workbook).and_then(|cells| send_sheet_row_by_row(cells, &mut sheet))
+            } else {
+                None
+            };
+
+            let outcome = match read_row_by_row {
+                Some(outcome) => outcome,
+                None => send_whole_sheet(&mut workbook, &mut sheet),
+            };
+
+            assert!(matches!(outcome, SheetOutcome::Sent), "the sheet '{sheet_name}' was not sent");
+        }
+
+        drop(tx);
+        let mut chunks = Vec::new();
+        while let Ok(chunk) = rx.try_recv() {
+            let chunk = chunk.expect("a sheet must not fail");
+            let Metadata::Spreadsheet { sheet_name, row_number } = chunk.metadata else {
+                panic!("a sheet must send nothing but its rows: {chunk:?}");
+            };
+
+            chunks.push((sheet_name, row_number, chunk.content));
+        }
+
+        chunks
+    }
+
+    /// Reading row by row must send exactly what calamine's grid of the whole sheet gave: the same
+    /// rows, under the same numbers, with the same text.
+    #[test]
+    fn a_sheet_read_row_by_row_arrives_as_calamine_reads_it_whole() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("measurements.xlsx");
+        write_workbook(&path, &[("Data", SHEET_WITH_GAPS), ("Second", r#"<row r="1"><c r="A1"><v>42</v></c></row>"#), ("Empty", "")]);
+
+        // The sheet really is read row by row, and its empty cell at H3 does not widen it:
+        let mut workbook = open_workbook_auto(&path).expect("the workbook must open");
+        let cells = cell_by_cell(&mut workbook).expect("an XLSX file must be readable cell by cell");
+        let layout = sheet_layout(cells, "Data").expect("the sheet must be readable");
+        assert_eq!(layout, Some(SheetLayout { first_row: 2, last_row: 5, first_column: 2, last_column: 5, in_order: true }));
+
+        let row_by_row = chunks_of_sheets(&path, true);
+        assert_eq!(row_by_row, chunks_of_sheets(&path, false));
+
+        let data: Vec<(usize, &str)> = row_by_row.iter().filter(|(sheet, _, _)| sheet == "Data").map(|(_, row, text)| (*row, text.as_str())).collect();
+        assert_eq!(data.iter().map(|(row, _)| *row).collect::<Vec<_>>(), vec![0, 3, 4, 5, 6, 6], "the rows must keep their numbers, the gap included");
+        assert_eq!(data[1].1.split(',').next(), Some("Grüße"));
+        assert_eq!(data[2].1, ",,,", "the empty row must span the four columns from C to F");
+    }
+
+    #[test]
+    fn a_sheet_stored_out_of_order_is_read_whole() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("measurements.xlsx");
+        write_workbook(&path, &[("Data", SHEET_OUT_OF_ORDER)]);
+
+        let mut workbook = open_workbook_auto(&path).expect("the workbook must open");
+        let (tx, _rx) = mpsc::channel(1_000);
+        let mut sheet = SheetSender::new(&tx, "Data");
+        let cells = cell_by_cell(&mut workbook).expect("an XLSX file must be readable cell by cell");
+        assert!(send_sheet_row_by_row(cells, &mut sheet).is_none(), "cells out of order must leave the sheet to calamine");
+    }
+
+    /// Both kinds of sheet arrive through `extract_data` as calamine reads them whole.
+    #[tokio::test]
+    async fn the_sheets_of_an_xlsx_file_reach_the_app_as_calamine_reads_them() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("measurements.xlsx");
+        write_workbook(&path, &[("Data", SHEET_WITH_GAPS), ("Unordered", SHEET_OUT_OF_ORDER)]);
+
+        let whole_path = path.clone();
+        let expected = tokio::task::spawn_blocking(move || chunks_of_sheets(&whole_path, false)).await.expect("reading the sheets must not panic");
+        let received: Vec<SheetChunk> = extracted_events(&path, false).await.iter()
+            .map(|event| {
+                let sheet = &event["metadata"]["Spreadsheet"];
+                assert!(sheet.is_object(), "unexpected event for a workbook: {event}");
+                (
+                    sheet["sheet_name"].as_str().expect("a row must name its sheet").to_string(),
+                    sheet["row_number"].as_u64().expect("a row must carry its number") as usize,
+                    event["content"].as_str().expect("a row must carry its text").to_string(),
+                )
+            })
+            .collect();
+
+        assert_eq!(received, expected);
     }
 
     /// The metadata comment in front of the first page keeps what tells the AI about the document,
