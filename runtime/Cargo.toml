@@ -219,3 +219,13 @@ opt-level = 3
 
 [profile.dev.package.image-webp]
 opt-level = 3
+
+# Guessing the encoding of a text file which is not UTF-8, such as a CSV written on Windows, takes
+# all of the file: `chardetng` reads about 20 MiB per second in a release build, 18 MiB in a
+# development build with this, and 2 MiB without: a CSV of 1 GB in Windows-1252 took about 8
+# minutes then. `encoding_rs` decodes the text, and the guess of `chardetng` as well.
+[profile.dev.package.chardetng]
+opt-level = 3
+
+[profile.dev.package.encoding_rs]
+opt-level = 3
