@@ -12,7 +12,7 @@ use base64::{engine::general_purpose, Engine as _};
 use calamine::{open_workbook_auto, Error as CalamineError, Reader};
 use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
 use docx_to_md::{DocumentContainer, Error as DocumentError, ImageHandlingMode as DocumentImageHandlingMode, Metadata as DocumentMetadata, ParserConfig as DocumentParserConfig};
-use encoding_rs::Encoding;
+use encoding_rs::{CoderResult, Decoder, Encoding};
 use file_format::{FileFormat, Kind};
 use futures::{Stream, StreamExt};
 use onenote_parser::Parser as OneNoteParser;
@@ -1016,25 +1016,74 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str) -> 
 /// binary.
 const BINARY_PROBE_SIZE: usize = 8_192;
 
-/// Reads a text file and decodes it, no matter which encoding it uses.
+/// How many bytes the text reader takes from a file at a time.
+///
+/// A text file is never read whole: a CSV of measurements easily takes several gigabytes, and AI
+/// Studio runs on computers with little memory as well. The text of one block, plus the line it
+/// ends in the middle of, is all the reader keeps.
+const TEXT_READ_BLOCK_SIZE: usize = 64 * 1024;
+
+// The probe for binary data looks into the first block only:
+const _: () = assert!(TEXT_READ_BLOCK_SIZE >= BINARY_PROBE_SIZE);
+
+/// The encoding a text file is read with.
+#[derive(Clone, Copy)]
+struct TextEncoding {
+    encoding: &'static Encoding,
+
+    /// Whether a byte order mark chose the encoding, rather than a guess from the content.
+    by_byte_order_mark: bool,
+}
+
+/// The error the app sees when the bytes of a file could not be read.
+fn unreadable_file_error(error: &std::io::Error) -> ExtractionError {
+    ExtractionError::new(classify_io_error(error), format!("The file could not be read: {error}"))
+}
+
+/// Reads from the reader once, trying again when a signal interrupted the read.
+fn read_once(reader: &mut impl std::io::Read, buffer: &mut [u8]) -> std::io::Result<usize> {
+    loop {
+        match reader.read(buffer) {
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            result => return result,
+        }
+    }
+}
+
+/// Fills the buffer as far as the reader goes, and returns how many bytes it read.
+///
+/// A single read may return fewer bytes than asked for although more follow, e.g. from a network
+/// share, and the probe for binary data would then look at less than it should.
+fn read_up_to(reader: &mut impl std::io::Read, buffer: &mut [u8]) -> std::io::Result<usize> {
+    let mut filled = 0;
+    while filled < buffer.len() {
+        match read_once(reader, &mut buffer[filled..])? {
+            0 => break,
+            read => filled += read,
+        }
+    }
+
+    Ok(filled)
+}
+
+/// Finds out which encoding a text file uses, no matter which one it is, and leaves the reader at
+/// the start of the file again.
 ///
 /// Insisting on UTF-8 is not enough in practice: text files written on Windows are frequently
 /// encoded in Windows-1252, where umlauts are single bytes which UTF-8 rejects. Such a file used
 /// to look like it was not text at all.
-async fn read_text_file(file_path: &str) -> Result<String> {
-    let bytes = tokio::fs::read(file_path).await.map_err(|error| ExtractionError::new(
-        classify_io_error(&error),
-        format!("The file could not be read: {error}"),
-    ))?;
+fn detect_text_encoding<R: std::io::Read + std::io::Seek>(reader: &mut R) -> std::result::Result<TextEncoding, ExtractionError> {
+    let mut block = vec![0; TEXT_READ_BLOCK_SIZE];
+    let length = read_up_to(reader, &mut block).map_err(|error| unreadable_file_error(&error))?;
+    let first_block = &block[..length];
 
     //
     // A byte order mark is authoritative and also covers UTF-16, which the detector below does not
-    // recognize. We therefore check it first and let `decode` act on it.
+    // recognize. We therefore check it first; the decoder acts on it by itself.
     //
-    if let Some((encoding, _)) = Encoding::for_bom(&bytes) {
-        let (text, _, _) = encoding.decode(&bytes);
-        debug!("Decoded '{file_path}' as {name}, chosen by its byte order mark.", name = encoding.name());
-        return Ok(text.into_owned());
+    if let Some((encoding, _)) = Encoding::for_bom(first_block) {
+        reader.rewind().map_err(|error| unreadable_file_error(&error))?;
+        return Ok(TextEncoding { encoding, by_byte_order_mark: true });
     }
 
     //
@@ -1042,12 +1091,12 @@ async fn read_text_file(file_path: &str) -> Result<String> {
     // no longer tell us that a file is binary. NUL bytes do: they do not occur in text, and after
     // the check above no UTF-16 file can reach this point.
     //
-    let probe_length = min(bytes.len(), BINARY_PROBE_SIZE);
-    if bytes[..probe_length].contains(&0) {
+    let probe_length = min(first_block.len(), BINARY_PROBE_SIZE);
+    if first_block[..probe_length].contains(&0) {
         return Err(ExtractionError::new(
             ExtractionErrorCode::NotTextContent,
             "The file contains binary data and is not a text file.",
-        ).into());
+        ));
     }
 
     //
@@ -1055,71 +1104,327 @@ async fn read_text_file(file_path: &str) -> Result<String> {
     // read here: these are local files the user picked, so allowing both guesses gives the better
     // detection.
     //
+    // The detector sees the whole file, block by block, which leads to the very same guess as
+    // seeing it at once. A file whose first umlaut comes late would be taken for UTF-8 otherwise.
+    //
     let mut detector = EncodingDetector::new(Iso2022JpDetection::Allow);
-    detector.feed(&bytes, true);
+    detector.feed(first_block, false);
+    loop {
+        let length = read_once(reader, &mut block).map_err(|error| unreadable_file_error(&error))?;
+        if length == 0 {
+            break;
+        }
 
-    let (text, encoding, had_errors) = detector.guess(None, Utf8Detection::Allow).decode(&bytes);
-    if had_errors {
-        warn!("Decoding '{file_path}' as {name} replaced malformed sequences.", name = encoding.name());
-    } else {
-        debug!("Decoded '{file_path}' as {name}.", name = encoding.name());
+        detector.feed(&block[..length], false);
     }
 
-    Ok(text.into_owned())
+    detector.feed(&[], true);
+    reader.rewind().map_err(|error| unreadable_file_error(&error))?;
+    Ok(TextEncoding { encoding: detector.guess(None, Utf8Detection::Allow), by_byte_order_mark: false })
 }
 
-async fn stream_text_file(file_path: &str, use_md_fences: bool, fence_language: Option<String>) -> Result<ChunkStream> {
-    let text = read_text_file(file_path).await?;
+/// Decodes a text block by block, so that only one block of it is in memory at a time.
+struct DecodedText<R> {
+    reader: R,
+    decoder: Decoder,
+    block: Vec<u8>,
+    is_over: bool,
+    had_replacements: bool,
+}
+
+impl<R: std::io::Read> DecodedText<R> {
+    fn new(reader: R, encoding: &'static Encoding, block_size: usize) -> Self {
+        Self {
+            reader,
+            decoder: encoding.new_decoder(),
+            block: vec![0; block_size],
+            is_over: false,
+            had_replacements: false,
+        }
+    }
+
+    /// Appends the text of the next block to `text`, and returns whether more text may follow.
+    ///
+    /// The last call still appends what the decoder held back, e.g. a sequence the file ends in the
+    /// middle of, which comes out as a replacement character.
+    fn decode_next(&mut self, text: &mut String) -> std::io::Result<bool> {
+        if self.is_over {
+            return Ok(false);
+        }
+
+        let length = read_once(&mut self.reader, &mut self.block)?;
+        self.is_over = length == 0;
+
+        let mut source = &self.block[..length];
+        loop {
+            text.reserve(self.decoder.max_utf8_buffer_length(source.len()).unwrap_or(source.len()));
+            let (result, read, replaced) = self.decoder.decode_to_string(source, text, self.is_over);
+            self.had_replacements |= replaced;
+            source = &source[read..];
+
+            if matches!(result, CoderResult::InputEmpty) {
+                return Ok(!self.is_over);
+            }
+        }
+    }
+}
+
+/// Checks whether a text holds anything readable, decoding no further than its first readable
+/// character.
+///
+/// Returns how many characters the text holds when none of them carries text, for the log line
+/// which says so, and `None` as soon as it found one which does.
+fn count_characters_of_blank_text<R: std::io::Read>(text: &mut DecodedText<R>) -> std::io::Result<Option<usize>> {
+    let mut piece = String::new();
+    let mut number_of_characters = 0;
+    loop {
+        piece.clear();
+        let more_text = text.decode_next(&mut piece)?;
+        if readable_character_count(&piece) > 0 {
+            return Ok(None);
+        }
+
+        number_of_characters += piece.chars().count();
+        if !more_text {
+            return Ok(Some(number_of_characters));
+        }
+    }
+}
+
+/// Where a text longer than one segment is cut: behind its first `MAX_TEXT_SEGMENT_LENGTH_IN_CHARS`
+/// characters. `None` when the text fits into one segment.
+fn character_boundary_after_one_segment(text: &str) -> Option<usize> {
+    text.char_indices().nth(MAX_TEXT_SEGMENT_LENGTH_IN_CHARS).map(|(index, _)| index)
+}
+
+/// One line of a text, or a piece of a line too long for a single segment.
+#[derive(Debug, PartialEq)]
+struct TextLine {
+    line_number: usize,
+    text: String,
+}
+
+/// Splits a text into its lines while decoding it, the way `str::lines` does.
+///
+/// A line ends at `\n` or `\r\n`; a `\r` anywhere else belongs to the line. A line longer than
+/// `MAX_TEXT_SEGMENT_LENGTH_IN_CHARS` comes in pieces of that many characters, all under its line
+/// number, the last piece with the rest: a minified JSON or a log without line breaks would sit in
+/// memory whole otherwise. `into_bounded_text_segments` cut such a line at the same places.
+struct TextLines<R> {
+    text: DecodedText<R>,
+    more_text: bool,
+
+    /// Decoded text, of which everything in front of `start` was handed out already.
+    pending: String,
+    start: usize,
+
+    /// The text from `start` up to here holds no line break, and this many characters.
+    scanned_to: usize,
+    scanned_characters: usize,
+
+    line_number: usize,
+
+    /// Whether the last piece handed out ended in the middle of its line.
+    continues_line: bool,
+}
+
+impl<R: std::io::Read> TextLines<R> {
+    fn new(text: DecodedText<R>) -> Self {
+        Self {
+            text,
+            more_text: true,
+            pending: String::new(),
+            start: 0,
+            scanned_to: 0,
+            scanned_characters: 0,
+            line_number: 0,
+            continues_line: false,
+        }
+    }
+
+    /// Whether decoding the text replaced malformed sequences.
+    fn had_replacements(&self) -> bool {
+        self.text.had_replacements
+    }
+
+    /// Returns the next line, or the next piece of a long one.
+    fn next_line(&mut self) -> std::io::Result<Option<TextLine>> {
+        loop {
+            if let Some(offset) = self.pending[self.scanned_to..].find('\n') {
+                let line_break = self.scanned_to + offset;
+                let line = &self.pending[self.start..line_break];
+                let line = line.strip_suffix('\r').unwrap_or(line);
+                let line_end = self.start + line.len();
+                let cut = character_boundary_after_one_segment(line);
+
+                if let Some(cut) = cut {
+                    return Ok(Some(self.hand_out(self.start + cut, false)));
+                }
+
+                let line = self.hand_out(line_end, true);
+                self.start = line_break + 1;
+                self.scanned_to = self.start;
+                return Ok(Some(line));
+            }
+
+            self.scanned_characters += self.pending[self.scanned_to..].chars().count();
+            self.scanned_to = self.pending.len();
+
+            //
+            // A `\r` at the end of what is decoded so far may still turn out to be the first half of a
+            // line break. Cutting the line in front of it would leave a line of its own behind,
+            // which is why it does not count until the next block tells.
+            //
+            let tail = &self.pending[self.start..];
+            let undecided_carriage_return = usize::from(self.more_text && tail.ends_with('\r'));
+            let tail_is_empty = tail.is_empty();
+            let cut = if self.scanned_characters - undecided_carriage_return > MAX_TEXT_SEGMENT_LENGTH_IN_CHARS {
+                character_boundary_after_one_segment(tail)
+            } else {
+                None
+            };
+
+            if let Some(cut) = cut {
+                return Ok(Some(self.hand_out(self.start + cut, false)));
+            }
+
+            if !self.more_text {
+                if tail_is_empty {
+                    return Ok(None);
+                }
+
+                // The last line, which ends without a line break:
+                let end = self.pending.len();
+                return Ok(Some(self.hand_out(end, true)));
+            }
+
+            //
+            // Everything in front of `start` was handed out, so the next block takes its place
+            // instead of adding to it:
+            //
+            if self.start > 0 {
+                self.pending.drain(..self.start);
+                self.scanned_to -= self.start;
+                self.start = 0;
+            }
+
+            self.more_text = self.text.decode_next(&mut self.pending)?;
+        }
+    }
+
+    /// Hands out the text from `start` up to `end`, which either ends its line or is a piece of it.
+    fn hand_out(&mut self, end: usize, ends_line: bool) -> TextLine {
+        if !self.continues_line {
+            self.line_number += 1;
+        }
+
+        let text = self.pending[self.start..end].to_string();
+        self.scanned_characters = if ends_line { 0 } else { self.scanned_characters.saturating_sub(MAX_TEXT_SEGMENT_LENGTH_IN_CHARS) };
+        self.start = end;
+        self.scanned_to = self.scanned_to.max(end);
+        self.continues_line = !ends_line;
+
+        TextLine { line_number: self.line_number, text }
+    }
+}
+
+/// Opens a text file and finds out how to read it, before anything of it is sent.
+fn open_text_file(file_path: &str) -> std::result::Result<(std::fs::File, TextEncoding), ExtractionError> {
+    let mut file = std::fs::File::open(file_path).map_err(|error| unreadable_file_error(&error))?;
+    let encoding = detect_text_encoding(&mut file)?;
 
     //
     // An empty file, or one holding nothing but blank lines, decodes without a complaint. Reported
     // as content, it would arrive as a document the AI is asked to work with, and the Markdown
-    // fences below would even make it look like one. The whole file is in hand here and nothing was
-    // sent yet, so this refuses the extraction instead of marking it afterwards.
+    // fences would even make it look like one. Nothing was sent yet, so this refuses the
+    // extraction instead of marking it afterwards. Usually, the first block settles the question.
     //
-    if readable_character_count(&text) == 0 {
-        warn!("No readable text could be extracted from '{file_path}': the file holds {length} character(s), none of which carry text.", length = text.chars().count());
+    let blank_text = {
+        let mut text = DecodedText::new(&mut file, encoding.encoding, TEXT_READ_BLOCK_SIZE);
+        count_characters_of_blank_text(&mut text).map_err(|error| unreadable_file_error(&error))?
+    };
+
+    if let Some(number_of_characters) = blank_text {
+        warn!("No readable text could be extracted from '{file_path}': the file holds {number_of_characters} character(s), none of which carry text.");
 
         return Err(ExtractionError::new(
             ExtractionErrorCode::NoTextExtracted,
             "The file holds no readable text.",
-        ).into());
+        ));
     }
 
-    let mut line_number = 0;
+    std::io::Seek::rewind(&mut file).map_err(|error| unreadable_file_error(&error))?;
+    Ok((file, encoding))
+}
 
-    let stream = stream! {
+/// Reads a text file line by line, whatever its size and encoding.
+async fn stream_text_file(file_path: &str, use_md_fences: bool, fence_language: Option<String>) -> Result<ChunkStream> {
+    let path = file_path.to_owned();
+    let (file, encoding) = tokio::task::spawn_blocking(move || open_text_file(&path)).await.map_err(|e| ExtractionError::new(
+        ExtractionErrorCode::Internal,
+        format!("The text reader task failed: {e}"),
+    ))??;
 
+    let how_chosen = if encoding.by_byte_order_mark { ", chosen by its byte order mark" } else { "" };
+    debug!("Reading '{file_path}' as {name}{how_chosen}.", name = encoding.encoding.name());
+
+    let path = file_path.to_owned();
+    let (tx, rx) = mpsc::channel(32);
+    let worker_error_tx = tx.clone();
+
+    // Reading and decoding are synchronous file work, so the producer stays off Tokio's workers:
+    let worker = tokio::task::spawn_blocking(move || {
         if use_md_fences {
-            match fence_language {
-                Some(lang) if lang.trim().is_empty() => {
-                    yield Ok(Chunk::new("```".to_string(), Metadata::Text { line_number }));
-                },
-
-                Some(lang) => {
-                    yield Ok(Chunk::new(format!("```{}", lang.trim()), Metadata::Text { line_number }));
-                },
-
-                None => {
-                    yield Ok(Chunk::new("```".to_string(), Metadata::Text { line_number }));
-                }
+            let opening_fence = match fence_language.as_deref().map(str::trim) {
+                Some(language) if !language.is_empty() => format!("```{language}"),
+                _ => "```".to_string(),
             };
+
+            if tx.blocking_send(Ok(Chunk::new(opening_fence, Metadata::Text { line_number: 0 }))).is_err() {
+                return;
+            }
         }
 
-        for line in text.lines() {
-            line_number += 1;
-            yield Ok(Chunk::new(
-                line.to_string(),
-                Metadata::Text { line_number }
-            ));
+        let mut lines = TextLines::new(DecodedText::new(file, encoding.encoding, TEXT_READ_BLOCK_SIZE));
+        let mut line_number = 0;
+        loop {
+            match lines.next_line() {
+                Ok(Some(line)) => {
+                    line_number = line.line_number;
+                    if tx.blocking_send(Ok(Chunk::new(line.text, Metadata::Text { line_number }))).is_err() {
+                        debug!("The consumer stopped reading the text of '{path}' at line {line_number}.");
+                        return;
+                    }
+                },
+
+                Ok(None) => break,
+
+                Err(error) => {
+                    let _ = tx.blocking_send(Err(unreadable_file_error(&error).into()));
+                    return;
+                },
+            }
+        }
+
+        if lines.had_replacements() {
+            warn!("Decoding '{path}' as {name} replaced malformed sequences.", name = encoding.encoding.name());
         }
 
         if use_md_fences {
-            yield Ok(Chunk::new("```\n".to_string(), Metadata::Text { line_number }));
+            let _ = tx.blocking_send(Ok(Chunk::new("```\n".to_string(), Metadata::Text { line_number })));
         }
-    };
+    });
 
-    Ok(Box::pin(stream))
+    tokio::spawn(async move {
+        if let Err(e) = worker.await {
+            let _ = worker_error_tx.send(Err(ExtractionError::new(
+                ExtractionErrorCode::Internal,
+                format!("The text reader task failed: {e}"),
+            ).into())).await;
+        }
+    });
+
+    Ok(Box::pin(ReceiverStream::new(rx)))
 }
 
 /// Verifies the file really is a PDF before handing it to PDFium. Without this check, a file
@@ -2417,9 +2722,15 @@ mod tests {
     /// Reads a text file through `extract_data`, the route the app calls, and collects the events
     /// it sends.
     async fn extract_text_file(content: &str) -> ExtractedTextFile {
+        extract_text_file_of_bytes("notes.txt", content.as_bytes()).await
+    }
+
+    /// Reads a text file of the given name and bytes through `extract_data`, and collects the events
+    /// it sends.
+    async fn extract_text_file_of_bytes(file_name: &str, bytes: &[u8]) -> ExtractedTextFile {
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
-        let path = directory.path().join("notes.txt");
-        std::fs::write(&path, content).expect("the text file must be writable");
+        let path = directory.path().join(file_name);
+        std::fs::write(&path, bytes).expect("the text file must be writable");
 
         let mut extracted = ExtractedTextFile { lines: Vec::new(), redacted_count: 0, rule_ids: Vec::new() };
         for event in extracted_events(&path, false).await {
@@ -2491,6 +2802,135 @@ mod tests {
         let extracted = extract_text_file(content).await;
         assert_eq!(extracted.redacted_count, 0, "nothing should be filtered here: {:?}", extracted.rule_ids);
         assert_eq!(extracted.lines, content.lines().collect::<Vec<_>>());
+    }
+
+    /// Reads a text in blocks of the given size, as the text reader reads a file.
+    fn lines_read_in_blocks_of(text: &[u8], encoding: &'static Encoding, block_size: usize) -> (Vec<TextLine>, bool) {
+        let mut lines = TextLines::new(DecodedText::new(text, encoding, block_size));
+        let mut read = Vec::new();
+        while let Some(line) = lines.next_line().expect("reading from memory cannot fail") {
+            read.push(line);
+        }
+
+        (read, lines.had_replacements())
+    }
+
+    /// The lines and pieces the app received before the text reader was streaming: the lines of
+    /// `str::lines`, each cut into segments by `into_bounded_text_segments`.
+    fn lines_as_the_app_received_them(text: &str) -> Vec<TextLine> {
+        text.lines()
+            .enumerate()
+            .flat_map(|(index, line)| bounded_text_segment_ranges(line)
+                .into_iter()
+                .map(move |(start, end)| TextLine { line_number: index + 1, text: line[start..end].to_string() }))
+            .collect()
+    }
+
+    const BLOCK_SIZES: [usize; 5] = [1, 2, 3, 7, TEXT_READ_BLOCK_SIZE];
+
+    #[test]
+    fn the_text_reader_splits_lines_as_str_lines_does_whatever_the_size_of_its_blocks() {
+        let texts = ["", "\n", "a", "a\n", "a\r\n", "a\r", "a\rb", "\r\n\r\n", "x\n\ny", "Grüße aus Köln 😀\r\n日本 한\nende"];
+        for text in texts {
+            for block_size in BLOCK_SIZES {
+                let (lines, had_replacements) = lines_read_in_blocks_of(text.as_bytes(), encoding_rs::UTF_8, block_size);
+                assert_eq!(lines, lines_as_the_app_received_them(text), "{text:?} read in blocks of {block_size} byte(s)");
+                assert!(!had_replacements, "{text:?} read in blocks of {block_size} byte(s) replaced a character");
+            }
+        }
+    }
+
+    /// A block may end in the middle of a character, which must still arrive whole.
+    #[test]
+    fn a_character_which_spans_two_blocks_arrives_whole() {
+        let text = "1 € = 1 €, 😀 ä ß ł ж";
+        for block_size in 1..=5 {
+            let (lines, had_replacements) = lines_read_in_blocks_of(text.as_bytes(), encoding_rs::UTF_8, block_size);
+            assert_eq!(lines, vec![TextLine { line_number: 1, text: text.to_string() }], "read in blocks of {block_size} byte(s)");
+            assert!(!had_replacements, "read in blocks of {block_size} byte(s)");
+        }
+    }
+
+    /// A minified JSON or a log without line breaks comes in pieces, not as one chunk of the
+    /// whole file, and under the number of its line.
+    #[test]
+    fn a_long_line_comes_in_pieces_of_one_segment() {
+        let text = "a".repeat(250_000);
+        for block_size in [7, TEXT_READ_BLOCK_SIZE] {
+            let (lines, _) = lines_read_in_blocks_of(text.as_bytes(), encoding_rs::UTF_8, block_size);
+            let lengths: Vec<(usize, usize)> = lines.iter().map(|line| (line.line_number, line.text.len())).collect();
+            assert_eq!(lengths, vec![(1, 100_000), (1, 100_000), (1, 50_000)], "read in blocks of {block_size} byte(s)");
+        }
+    }
+
+    /// The pieces of a long line are those the app used to cut, also when a line ends right at the
+    /// limit, crosses it by a `\r` only, or is cut between multibyte characters.
+    #[test]
+    fn the_pieces_of_a_long_line_are_those_the_app_used_to_cut() {
+        let full_line = "a".repeat(MAX_TEXT_SEGMENT_LENGTH_IN_CHARS);
+        let texts = [
+            format!("{full_line}\r\nb"),
+            format!("{full_line}\nb\n"),
+            format!("{full_line}\r"),
+            format!("{full_line}a\r\n{full_line}{full_line}xyz\nend"),
+            format!("{}\n", "ä".repeat(MAX_TEXT_SEGMENT_LENGTH_IN_CHARS + 1)),
+        ];
+
+        // Lines this long would flood the output of a failure, so a summary tells the difference:
+        let summary = |lines: &[TextLine]| lines.iter()
+            .map(|line| (line.line_number, line.text.chars().count(), line.text.chars().next(), line.text.chars().last()))
+            .collect::<Vec<_>>();
+
+        for text in &texts {
+            let expected = lines_as_the_app_received_them(text);
+            for block_size in BLOCK_SIZES {
+                let (lines, _) = lines_read_in_blocks_of(text.as_bytes(), encoding_rs::UTF_8, block_size);
+                assert_eq!(summary(&lines), summary(&expected), "read in blocks of {block_size} byte(s)");
+                assert!(lines.iter().zip(&expected).all(|(line, expected_line)| line == expected_line), "read in blocks of {block_size} byte(s)");
+            }
+        }
+    }
+
+    /// The encoding is guessed from the whole file, not from its first block: a CSV written on
+    /// Windows often has its first umlaut far down.
+    #[tokio::test]
+    async fn the_encoding_of_a_text_file_is_guessed_from_all_of_it() {
+        let ascii_lines = "Ordinary line of measurements, 1.0, 2.0, 3.0\n".repeat(2 * TEXT_READ_BLOCK_SIZE / 40);
+        let last_line = "Grüße aus Köln, schöne Straße";
+        let text = format!("{ascii_lines}{last_line}");
+        let (encoded, _, had_errors) = encoding_rs::WINDOWS_1252.encode(&text);
+        assert!(!had_errors);
+        assert!(encoded[..TEXT_READ_BLOCK_SIZE].is_ascii(), "the first block must hold no umlaut");
+
+        let extracted = extract_text_file_of_bytes("notes.txt", &encoded).await;
+        assert_eq!(extracted.lines.last().map(String::as_str), Some(last_line));
+    }
+
+    #[tokio::test]
+    async fn a_text_file_in_utf_16_with_a_byte_order_mark_is_read() {
+        let text = "Grüße\r\naus Köln";
+        let mut bytes = vec![0xFF, 0xFE];
+        bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+
+        let extracted = extract_text_file_of_bytes("notes.txt", &bytes).await;
+        assert_eq!(extracted.lines, vec!["Grüße", "aus Köln"]);
+    }
+
+    #[tokio::test]
+    async fn a_text_file_with_binary_data_is_refused() {
+        assert_eq!(error_codes_of("notes.txt", b"Header\n\x00\x01\x02 binary").await, vec!["NOT_TEXT_CONTENT"]);
+    }
+
+    #[tokio::test]
+    async fn a_text_file_without_readable_text_is_refused() {
+        assert_eq!(error_codes_of("notes.txt", b"").await, vec!["NO_TEXT_EXTRACTED"]);
+        assert_eq!(error_codes_of("notes.txt", b" \n\t\r\n  \n").await, vec!["NO_TEXT_EXTRACTED"]);
+    }
+
+    #[tokio::test]
+    async fn a_csv_file_arrives_inside_a_csv_fence() {
+        let extracted = extract_text_file_of_bytes("values.csv", b"name,value\nalpha,1\n").await;
+        assert_eq!(extracted.lines, vec!["```csv", "name,value", "alpha,1", "```\n"]);
     }
 
     /// The metadata comment in front of the first page keeps what tells the AI about the document,
