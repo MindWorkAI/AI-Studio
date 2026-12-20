@@ -51,6 +51,12 @@ public enum FileExtractionErrorCode
     EXTENSION_MISMATCH,
 
     /// <summary>
+    /// The runtime stopped reading at the character limit of the app, and the file holds more content. This is a
+    /// notice, not a failure: the content up to the limit is complete.
+    /// </summary>
+    CONTENT_SHORTENED,
+
+    /// <summary>
     /// The file was read as text, but its bytes are not text.
     /// </summary>
     NOT_TEXT_CONTENT,

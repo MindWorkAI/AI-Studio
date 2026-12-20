@@ -51,5 +51,5 @@ public sealed class ContentStreamErrorDetails
     /// was read completely. It must therefore never degrade the outcome of an extraction.
     /// </remarks>
     [JsonIgnore]
-    public bool IsNotice => this.ParsedCode is FileExtractionErrorCode.EXTENSION_MISMATCH;
+    public bool IsNotice => this.ParsedCode is FileExtractionErrorCode.EXTENSION_MISMATCH or FileExtractionErrorCode.CONTENT_SHORTENED;
 }
