@@ -5,6 +5,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.Services.Indexing;
 
 namespace AIStudio.Tools;
 
@@ -24,6 +25,12 @@ namespace AIStudio.Tools;
 /// a stored index: the signature stays, but every file which is not found unchanged at the new
 /// location is prepared again. When the signature changes as well, only its question is asked,
 /// since everything is prepared again anyway.
+///
+/// A new signature which only names another place for the same model keeps the stored index, when
+/// the new embedding provider computes the stored vectors, cf. EmbeddingEquivalenceCheck. So before
+/// asking, the data sources for which that is possible are compared with it, and those it keeps are
+/// not named. One which could not be compared, e.g. because the server did not answer, is named on
+/// its own: the next run compares it again. Deciding stays with that run, after the edit is saved.
 /// </remarks>
 public static class DataSourceReindexWarning
 {
@@ -44,10 +51,11 @@ public static class DataSourceReindexWarning
     /// <param name="embeddingService">The service which knows what the index holds.</param>
     /// <param name="before">The embedding provider as it is stored.</param>
     /// <param name="after">The embedding provider as it would be stored.</param>
+    /// <param name="apiKeyProvisional">The API key the user is entering, for comparing the edited provider with the stored indexes; empty for none.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>True when the edit may be saved.</returns>
     public static async Task<bool> ConfirmEmbeddingProviderChangeAsync(IDialogService dialogService, SettingsManager settingsManager, DataSourceEmbeddingService embeddingService,
-        EmbeddingProvider before, EmbeddingProvider after, CancellationToken token = default)
+        EmbeddingProvider before, EmbeddingProvider after, string apiKeyProvisional, CancellationToken token = default)
     {
         // Nothing was stored under this id, so no data source can point at it:
         if (before == EmbeddingProvider.NONE)
@@ -62,7 +70,11 @@ public static class DataSourceReindexWarning
             return true;
 
         var affected = await embeddingService.GetDataSourcesWithStoredIndexAsync(candidates, token);
-        return await ConfirmAsync(dialogService, affected, !after.IsSelfHosted);
+        if (affected.Count == 0)
+            return true;
+
+        var verdicts = await CompareAsync(dialogService, embeddingService, affected, after, apiKeyProvisional, token);
+        return await ConfirmAsync(dialogService, Sort(affected, verdicts), !after.IsSelfHosted);
     }
 
     /// <summary>
@@ -95,7 +107,15 @@ public static class DataSourceReindexWarning
         if (EmbeddingChangeImpact.AffectsStoredIndex(before, beforeProvider, after, afterProvider))
         {
             var affected = await embeddingService.GetDataSourcesWithStoredIndexAsync([after], token);
-            return await ConfirmAsync(dialogService, affected, !afterProvider.IsSelfHosted);
+            if (affected.Count == 0)
+                return true;
+
+            //
+            // Compared with the stored index alone, so this works for a provider which was deleted
+            // as well: the same model at another place keeps what is stored.
+            //
+            var verdicts = await CompareAsync(dialogService, embeddingService, affected, afterProvider, null, token);
+            return await ConfirmAsync(dialogService, Sort(affected, verdicts), !afterProvider.IsSelfHosted);
         }
 
         if (!HasLocationChanged(before, after))
@@ -186,7 +206,7 @@ public static class DataSourceReindexWarning
         body.AppendLineLF();
         body.AppendLineLF(FormatDataSourceNames(affected));
         body.AppendLineLF();
-        body.AppendLineLF(TA("They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. The ones which are already prepared stay tied to this provider as well, so you cannot simply move them to another one."));
+        body.AppendLineLF(TA("They keep answering keyword searches, but searching them by meaning stops working, and no further documents can be prepared for them. Should you set them up with another embedding provider later, the documents already prepared stay only when it runs the same model and computes the same digital fingerprints (vectors). Otherwise, everything is prepared again."));
 
         return body.ToString();
     }
@@ -223,19 +243,125 @@ public static class DataSourceReindexWarning
         return string.Join('\n', lines);
     }
 
-    private static async Task<bool> ConfirmAsync(IDialogService dialogService, IReadOnlyList<IDataSourceBase> affected, bool usesCloudEmbedding)
+    /// <summary>
+    /// Compares the stored indexes of data sources with the embedding provider they would use, while the user waits.
+    /// </summary>
+    /// <remarks>
+    /// Shows a dialog only when a data source can be compared at all, cf.
+    /// DataSourceEmbeddingService.GetComparableDataSourcesAsync. A dialog which closes without an
+    /// answer leaves every one of them as not compared.
+    /// </remarks>
+    /// <param name="dialogService">The dialog service to show the progress with.</param>
+    /// <param name="embeddingService">The service which compares.</param>
+    /// <param name="affected">The data sources with a stored index which the edit concerns.</param>
+    /// <param name="embeddingProvider">The embedding provider they would use.</param>
+    /// <param name="apiKeyProvisional">The API key the user is entering, or null for the stored one.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The verdict for every data source which was a candidate for the comparison, by id.</returns>
+    private static async Task<IReadOnlyDictionary<string, EmbeddingEquivalenceVerdict>> CompareAsync(IDialogService dialogService, DataSourceEmbeddingService embeddingService,
+        IReadOnlyList<IDataSourceBase> affected, EmbeddingProvider embeddingProvider, string? apiKeyProvisional, CancellationToken token)
     {
-        if (affected.Count == 0)
-            return true;
+        var comparable = await embeddingService.GetComparableDataSourcesAsync(affected, embeddingProvider, token);
+        if (comparable.Count == 0)
+            return new Dictionary<string, EmbeddingEquivalenceVerdict>();
 
+        var dialogParameters = new DialogParameters<EmbeddingComparisonDialog>
+        {
+            { x => x.DataSources, comparable },
+            { x => x.EmbeddingProvider, embeddingProvider },
+            { x => x.APIKeyProvisional, apiKeyProvisional },
+        };
+
+        var dialogReference = await dialogService.ShowAsync<EmbeddingComparisonDialog>(TB("Comparing the Embedding Provider"), dialogParameters, Dialogs.DialogOptions.BLOCKING_FULLSCREEN);
+        var dialogResult = await dialogReference.Result;
+        if (dialogResult?.Data is IReadOnlyDictionary<string, EmbeddingEquivalenceVerdict> verdicts)
+            return verdicts;
+
+        return comparable.ToDictionary(dataSource => dataSource.Id, _ => EmbeddingEquivalenceVerdict.UNAVAILABLE, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Sorts the data sources an edit concerns by what becomes of their stored index.
+    /// </summary>
+    /// <remarks>
+    /// A data source whose stored vectors the new embedding provider computes is left out: nothing is
+    /// lost, and nothing is asked. One which could not be compared is named on its own, since the next
+    /// run compares it again and may keep everything. Every other one loses its prepared documents,
+    /// whether a comparison found other vectors or none was possible, e.g. because the chunks would be
+    /// cut differently.
+    /// </remarks>
+    /// <param name="affected">The data sources with a stored index which the edit concerns.</param>
+    /// <param name="verdicts">The verdicts of the comparison by id, for the data sources which were candidates for it.</param>
+    /// <returns>What becomes of their stored indexes.</returns>
+    internal static StoredIndexOutlook Sort(IReadOnlyList<IDataSourceBase> affected, IReadOnlyDictionary<string, EmbeddingEquivalenceVerdict> verdicts)
+    {
+        var lost = new List<IDataSourceBase>(affected.Count);
+        var uncompared = new List<IDataSourceBase>();
+        var lostAfterComparison = 0;
+        foreach (var dataSource in affected)
+        {
+            if (!verdicts.TryGetValue(dataSource.Id, out var verdict))
+            {
+                lost.Add(dataSource);
+                continue;
+            }
+
+            switch (verdict)
+            {
+                case EmbeddingEquivalenceVerdict.EQUIVALENT:
+                    break;
+
+                case EmbeddingEquivalenceVerdict.DIFFERENT:
+                    lost.Add(dataSource);
+                    lostAfterComparison++;
+                    break;
+
+                case EmbeddingEquivalenceVerdict.UNAVAILABLE:
+                default:
+                    uncompared.Add(dataSource);
+                    break;
+            }
+        }
+
+        return new StoredIndexOutlook(lost, uncompared, lostAfterComparison);
+    }
+
+    /// <summary>
+    /// Writes the question before an edit which costs or may cost prepared documents.
+    /// </summary>
+    /// <param name="outlook">What becomes of the stored indexes, cf. Sort.</param>
+    /// <param name="usesCloudEmbedding">Whether preparing documents again costs money.</param>
+    /// <returns>The Markdown text of the question.</returns>
+    internal static string BuildQuestion(StoredIndexOutlook outlook, bool usesCloudEmbedding)
+    {
         var body = new StringBuilder();
+        if (outlook.Lost.Count > 0)
+        {
+            // Counted rather than put into a plural form: the I18N has no mechanism for one.
+            body.AppendLineLF(string.Format(TB("This change makes the prepared documents of the following data sources unusable ({0}):"), outlook.Lost.Count.CompactCount()));
+            body.AppendLineLF();
+            body.AppendLineLF(FormatDataSourceNames(outlook.Lost));
+            body.AppendLineLF();
+            body.AppendLineLF(TA("Everything prepared for them is thrown away, and every one of their documents goes to your embedding provider once more. With a large data source, this takes a while."));
 
-        // Counted rather than put into a plural form: the I18N has no mechanism for one.
-        body.AppendLineLF(string.Format(TB("This change makes the prepared documents of the following data sources unusable ({0}):"), affected.Count.CompactCount()));
-        body.AppendLineLF();
-        body.AppendLineLF(FormatDataSourceNames(affected));
-        body.AppendLineLF();
-        body.AppendLineLF(TA("Everything prepared for them is thrown away, and every one of their documents goes to your embedding provider once more. With a large data source, this takes a while."));
+            if (outlook.LostAfterComparison > 0)
+            {
+                body.AppendLineLF();
+                body.AppendLineLF(string.Format(TB("For {0} of them, AI Studio compared the embedding provider with what is stored. It computes other digital fingerprints (vectors), so their prepared documents cannot be kept."), outlook.LostAfterComparison.CompactCount()));
+            }
+        }
+
+        if (outlook.Uncompared.Count > 0)
+        {
+            if (body.Length > 0)
+                body.AppendLineLF();
+
+            body.AppendLineLF(string.Format(TB("AI Studio could not compare the embedding provider with what is stored for the following data sources ({0}):"), outlook.Uncompared.Count.CompactCount()));
+            body.AppendLineLF();
+            body.AppendLineLF(FormatDataSourceNames(outlook.Uncompared));
+            body.AppendLineLF();
+            body.AppendLineLF(TA("AI Studio compares again before it prepares their documents next time. If the embedding provider computes the same digital fingerprints (vectors) as those stored, everything prepared for them stays. Otherwise, it is thrown away, and every one of their documents goes to your embedding provider once more. Until the comparison succeeds, these data sources cannot be searched."));
+        }
 
         if (usesCloudEmbedding)
         {
@@ -248,7 +374,7 @@ public static class DataSourceReindexWarning
         // what its index holds no longer matches its embedding, and nothing rebuilds it before the
         // user resumes the updates.
         //
-        if (affected.OfType<IIndexedDataSource>().Any(dataSource => dataSource.AreUpdatesPaused))
+        if (outlook.Lost.Concat(outlook.Uncompared).OfType<IIndexedDataSource>().Any(dataSource => dataSource.AreUpdatesPaused))
         {
             body.AppendLineLF();
             body.AppendLineLF(TA("Where the updates of a data source are paused, its documents are prepared again only once you resume them. Until then, that data source cannot be searched."));
@@ -256,13 +382,21 @@ public static class DataSourceReindexWarning
 
         body.AppendLineLF();
         body.AppendLineLF(TA("Do you want to apply this change anyway?"));
+        return body.ToString();
+    }
+
+    private static async Task<bool> ConfirmAsync(IDialogService dialogService, StoredIndexOutlook outlook, bool usesCloudEmbedding)
+    {
+        if (outlook.AsksNothing)
+            return true;
 
         var dialogParameters = new DialogParameters<ConfirmDialog>
         {
-            { x => x.MarkdownBody, body.ToString() },
+            { x => x.MarkdownBody, BuildQuestion(outlook, usesCloudEmbedding) },
         };
 
-        var dialogReference = await dialogService.ShowAsync<ConfirmDialog>(TB("Documents Will Be Prepared Again"), dialogParameters, Dialogs.DialogOptions.FULLSCREEN);
+        var title = outlook.Lost.Count > 0 ? TB("Documents Will Be Prepared Again") : TB("Documents May Be Prepared Again");
+        var dialogReference = await dialogService.ShowAsync<ConfirmDialog>(title, dialogParameters, Dialogs.DialogOptions.FULLSCREEN);
         var dialogResult = await dialogReference.Result;
         return dialogResult is not null && !dialogResult.Canceled;
     }

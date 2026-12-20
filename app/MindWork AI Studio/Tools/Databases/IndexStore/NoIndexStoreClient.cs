@@ -48,6 +48,8 @@ public sealed partial class NoIndexStoreClient(string name, string? unavailableR
 
     public override Task UpdateVectorSizeAsync(string dataSourceId, int vectorSize, CancellationToken token) => Task.CompletedTask;
 
+    public override Task UpdateChunkingSignatureAsync(string dataSourceId, string chunkingSignature, CancellationToken token) => Task.CompletedTask;
+
     public override Task UpdateDataSourceHashAsync(string dataSourceId, string sourceHash, CancellationToken token) => Task.CompletedTask;
 
     public override Task UpsertFileAsync(string dataSourceId, EmbeddingStateFile file, CancellationToken token) => Task.CompletedTask;
@@ -64,6 +66,8 @@ public sealed partial class NoIndexStoreClient(string name, string? unavailableR
     public override Task UpsertChunksAsync(string dataSourceId, IReadOnlyList<EmbeddingStateChunk> chunks, CancellationToken token) => Task.CompletedTask;
 
     public override Task<IReadOnlyList<StoredChunk>> GetStoredChunksAsync(string dataSourceId, string filePath, CancellationToken token) => Task.FromResult<IReadOnlyList<StoredChunk>>([]);
+
+    public override Task<IReadOnlyList<ProbeChunk>> GetProbeChunksAsync(string dataSourceId, int longestCount, int spreadCount, CancellationToken token) => Task.FromResult<IReadOnlyList<ProbeChunk>>([]);
 
     public override Task<IReadOnlyList<string>> GetChunkIdsAsync(string dataSourceId, string filePath, IReadOnlyCollection<int> generations, CancellationToken token) => Task.FromResult<IReadOnlyList<string>>([]);
 

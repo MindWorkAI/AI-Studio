@@ -3,10 +3,12 @@ using System.Text.RegularExpressions;
 
 using AIStudio.Provider;
 using AIStudio.Provider.Anthropic;
+using AIStudio.Provider.Google;
 using AIStudio.Provider.Helmholtz;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Provider.SelfHosted;
 using AIStudio.Settings;
+using AIStudio.Tests.Tools;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -33,6 +35,11 @@ namespace AIStudio.Tests.Provider;
 /// network: a key which cannot be sent is refused before any request. Building a provider reads the
 /// settings, so they are reached through Program.SERVICE_PROVIDER, as in the app.
 /// </para>
+/// <para>
+/// An embedding request takes a key the user is entering as well, when a dialog compares an
+/// embedding provider with a stored index before the user saved it. That key goes through the same
+/// check as a stored one, so it is encrypted first, as the keyring would hand it over.
+/// </para>
 /// </remarks>
 [TestFixture]
 [NonParallelizable]
@@ -44,6 +51,8 @@ public sealed partial class APIKeyHeaderTests
     /// A key as Fireworks issues them, which its transcription gets without the scheme 'Bearer'.
     /// </summary>
     private const string BARE_KEY = "fw_3ZAbC123xyz";
+
+    private static readonly AIStudio.Provider.Model EMBEDDING_MODEL = new("embedding-small", "embedding-small");
 
     private ServiceProvider serviceProvider = null!;
     private IServiceProvider previousServiceProvider = null!;
@@ -115,6 +124,42 @@ public sealed partial class APIKeyHeaderTests
 
         // Anthropic adds the models it knows anyway, so only the reason tells:
         Assert.That(result.FailureReason, Is.EqualTo(ModelLoadFailureReason.INVALID_API_KEY_CHARACTERS));
+    }
+
+    private static IEnumerable<TestCaseData> ProvidersWhichEmbed()
+    {
+        yield return new TestCaseData(() => new ProviderOpenAI()).SetArgDisplayNames("OpenAI");
+        yield return new TestCaseData(() => new ProviderGoogle()).SetArgDisplayNames("Google");
+        yield return new TestCaseData(() => new ProviderSelfHosted(Host.VLLM, "http://localhost:8000")).SetArgDisplayNames("vLLM");
+    }
+
+    [TestCaseSource(nameof(ProvidersWhichEmbed))]
+    public async Task AKeyBeingEnteredWhichCannotBeSentEmbedsNothing(Func<BaseProvider> createProvider)
+    {
+        var previousEncryption = Program.ENCRYPTION;
+        Program.ENCRYPTION = await EncryptionTests.CreateEncryptionAsync();
+        try
+        {
+            var provider = createProvider();
+            var settingsManager = this.serviceProvider.GetRequiredService<SettingsManager>();
+            var exception = await Assert.ThrowsAsync<ProviderRequestException>(() => provider.EmbedTextAsync(EMBEDDING_MODEL, settingsManager, $"sk-proj{ZERO_WIDTH_SPACE}AbC123", CancellationToken.None, "A text"));
+
+            Assert.That(exception?.FailureReason, Is.EqualTo(ProviderRequestFailureReason.INVALID_API_KEY_CHARACTERS), "A key the user is entering is checked like a stored one, before any request.");
+        }
+        finally
+        {
+            Program.ENCRYPTION = previousEncryption;
+        }
+    }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    public async Task AnEmptyKeyBeingEnteredIsNoKey(string apiKeyProvisional)
+    {
+        var settingsManager = this.serviceProvider.GetRequiredService<SettingsManager>();
+        var exception = await Assert.ThrowsAsync<ProviderRequestException>(() => new ProviderOpenAI().EmbedTextAsync(EMBEDDING_MODEL, settingsManager, apiKeyProvisional, CancellationToken.None, "A text"));
+
+        Assert.That(exception?.FailureReason, Is.EqualTo(ProviderRequestFailureReason.INVALID_OR_MISSING_API_KEY));
     }
 
     [Test]

@@ -23,6 +23,10 @@ partial class IndexStoreDbContextModelSnapshot : ModelSnapshot
                 .HasColumnType("TEXT")
                 .HasColumnName("data_source_id");
 
+            entity.Property<string>("ChunkingSignature")
+                .HasColumnType("TEXT")
+                .HasColumnName("chunking_signature");
+
             entity.Property<string>("DataSourceType")
                 .IsRequired()
                 .HasColumnType("TEXT")

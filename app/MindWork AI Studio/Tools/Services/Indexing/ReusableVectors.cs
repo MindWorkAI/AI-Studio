@@ -9,7 +9,8 @@ namespace AIStudio.Tools.Services.Indexing;
 /// </summary>
 /// <remarks>
 /// A vector depends on nothing but its text and the embedding signature, and all vectors of one
-/// store share that signature: another one drops the store. So a chunk whose text is byte for byte
+/// store belong to that signature: another one drops the store, unless the embedding provider of the
+/// new one computes the stored vectors, cf. EmbeddingEquivalenceCheck. So a chunk whose text is byte for byte
 /// the text of a chunk the document had stored may take over that vector, instead of going to the
 /// embedding provider again. That spares a file which was only saved again, or changed near its
 /// end, almost every request.<br/><br/>

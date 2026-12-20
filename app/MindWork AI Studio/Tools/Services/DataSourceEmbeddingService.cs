@@ -374,8 +374,12 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
         if (indexState is null)
             return true;
 
-        // The stored vectors belong to another embedding configuration. They will be thrown away
-        // as soon as the next run starts, and they are of no use before that either.
+        //
+        // The stored vectors belong to another embedding configuration. The next run throws them
+        // away, unless the current embedding provider computes the same vectors, cf.
+        // EmbeddingEquivalenceCheck. Until a run checked that, a question would get its vector from
+        // a provider nobody compared with the index yet, so they are of no use before either.
+        //
         if (!string.Equals(indexState.EmbeddingSignature, currentEmbeddingSignature, StringComparison.Ordinal))
             return true;
 
@@ -964,8 +968,11 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             token.ThrowIfCancellationRequested();
         }
 
-        var manifest = await this.EnsureCompatibleManifestAsync(dataSource, embeddingProvider, embeddingSignature, collectionName, vectorStore, indexStore, token);
+        var provider = embeddingProvider.CreateProvider();
+        var manifest = await this.EnsureCompatibleManifestAsync(dataSource, embeddingProvider, provider, embeddingSignature, collectionName, vectorStore, indexStore, token);
         token.ThrowIfCancellationRequested();
+        if (manifest is null)
+            return null;
 
         //
         // Only now, with the run signature recorded and checked, and with whatever an outdated
@@ -982,7 +989,7 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
                 pass.FailedDocumentCount,
                 refreshMode);
 
-        return new IndexedRunContext(dataSource, embeddingProvider, embeddingProvider.CreateProvider(), vectorStore, indexStore, manifest, share, pass, promptInjectionScope, settingsManager, this.UpsertStatus, logger);
+        return new IndexedRunContext(dataSource, embeddingProvider, provider, vectorStore, indexStore, manifest, share, pass, promptInjectionScope, settingsManager, this.UpsertStatus, logger);
     }
 
     private async Task ProcessDataSourceAsync(IIndexedDataSource dataSource, DataSourceEmbeddingRefreshMode refreshMode, DataSourceRunControl runControl, CancellationToken token)
@@ -1293,9 +1300,33 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
     private bool TryResolveEmbeddingProvider(IDataSourceBase dataSource, [NotNullWhen(true)] out EmbeddingProvider? embeddingProvider)
         => DataSourceEmbeddingProviders.TryResolve(settingsManager, dataSource, out embeddingProvider);
 
-    private async Task<DataSourceEmbeddingManifest> EnsureCompatibleManifestAsync(
+    /// <summary>
+    /// Makes the stored index of a data source fit the embedding settings of a run.
+    /// </summary>
+    /// <remarks>
+    /// An index whose embedding signature changed is thrown away, unless only the place of the model
+    /// changed and the embedding provider computes the stored vectors, cf. EmbeddingEquivalenceCheck.
+    /// Then it stays with every document, and the current settings are stored with it. When the check
+    /// cannot ask the embedding provider, the index stays as it is and the run ends here: the data
+    /// source shows the failure, stays out of every search because of the other signature, and the
+    /// next run checks again.
+    ///
+    /// The provider passed the confidence check of the data source before this, so the chunk texts
+    /// the check sends may go to it.
+    /// </remarks>
+    /// <param name="dataSource">The data source of the run.</param>
+    /// <param name="embeddingProvider">The embedding provider of the run.</param>
+    /// <param name="provider">The provider which reaches the embedding provider.</param>
+    /// <param name="embeddingSignature">The embedding signature of the run.</param>
+    /// <param name="collectionName">The name of the vector store of the data source.</param>
+    /// <param name="vectorStore">The vector store.</param>
+    /// <param name="indexStore">The index store.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The manifest to index with, or null when the run ends without touching the index.</returns>
+    private async Task<DataSourceEmbeddingManifest?> EnsureCompatibleManifestAsync(
         IIndexedDataSource dataSource,
         EmbeddingProvider embeddingProvider,
+        IProvider provider,
         string embeddingSignature,
         string collectionName,
         VectorStoreClient vectorStore,
@@ -1314,21 +1345,59 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             ShortHash(manifest.EmbeddingSignature),
             ShortHash(embeddingSignature));
 
-        if (!string.Equals(manifest.EmbeddingSignature, embeddingSignature, StringComparison.Ordinal))
+        var chunkingSignature = BuildChunkingSignature(dataSource, embeddingProvider);
+        EmbeddingEquivalenceResult? equivalence = null;
+        if (EmbeddingEquivalenceCheck.IsCandidate(manifest.EmbeddingSignature, manifest.ChunkingSignature, manifest.VectorSize, embeddingSignature, chunkingSignature))
         {
             logger.LogInformation(
-                "Embedding configuration changed for data source '{DataSourceName}' ({DataSourceId}). Resetting persisted embedding state and collection '{CollectionName}'.",
+                "Only the place of the embedding model changed for data source '{DataSourceName}' ({DataSourceId}). Checking whether embedding provider '{EmbeddingProviderId}' computes the stored vectors before discarding them.",
                 dataSource.Name,
                 dataSource.Id,
-                collectionName);
-            logger.LogDebug(
-                "Embedding signature mismatch for data source '{DataSourceName}' ({DataSourceId}). StoredSignature='{StoredEmbeddingSignature}', CurrentSignature='{CurrentEmbeddingSignature}'.",
-                dataSource.Name,
-                dataSource.Id,
-                manifest.EmbeddingSignature,
-                embeddingSignature);
-            await this.ResetPersistedStateAsync(dataSource.Id, vectorStore, indexStore, token);
-            manifest = await indexStore.GetManifestAsync(dataSource.Id, token);
+                embeddingProvider.Id);
+
+            equivalence = await EmbeddingEquivalenceCheck.RunAsync(dataSource, embeddingProvider, provider, indexStore, vectorStore, settingsManager, null, logger, token);
+        }
+
+        switch (EmbeddingEquivalenceCheck.Decide(manifest.EmbeddingSignature, embeddingSignature, equivalence?.Verdict))
+        {
+            case StoredIndexDecision.HOLD:
+                logger.LogWarning(
+                    "Keeping the index of data source '{DataSourceName}' ({DataSourceId}) and ending the run, since embedding provider '{EmbeddingProviderId}' could not be compared with it.",
+                    dataSource.Name,
+                    dataSource.Id,
+                    embeddingProvider.Id);
+
+                token.ThrowIfCancellationRequested();
+                this.UpsertStatus(this.GetFallbackStatus(dataSource, string.Format(TA("AI Studio could not compare the embedding provider '{0}' with the stored index of this data source, so the index stays as it is. Until the comparison succeeds, the data source stays out of your chats. The next indexing tries again. The provider reported: {1}"), embeddingProvider.Name, equivalence?.Failure?.Message ?? string.Empty)));
+                return null;
+
+            case StoredIndexDecision.ADOPT:
+                logger.LogInformation(
+                    "Embedding provider '{EmbeddingProviderId}' computes the stored vectors of data source '{DataSourceName}' ({DataSourceId}). Keeping the index with its {StoredFiles} documents and storing the new embedding settings.",
+                    embeddingProvider.Id,
+                    dataSource.Name,
+                    dataSource.Id,
+                    manifest.Files.Count);
+                break;
+
+            case StoredIndexDecision.RESET:
+                logger.LogInformation(
+                    "Embedding configuration changed for data source '{DataSourceName}' ({DataSourceId}). Resetting persisted embedding state and collection '{CollectionName}'.",
+                    dataSource.Name,
+                    dataSource.Id,
+                    collectionName);
+                logger.LogDebug(
+                    "Embedding signature mismatch for data source '{DataSourceName}' ({DataSourceId}). StoredSignature='{StoredEmbeddingSignature}', CurrentSignature='{CurrentEmbeddingSignature}'.",
+                    dataSource.Name,
+                    dataSource.Id,
+                    manifest.EmbeddingSignature,
+                    embeddingSignature);
+                await this.ResetPersistedStateAsync(dataSource.Id, vectorStore, indexStore, token);
+                manifest = await indexStore.GetManifestAsync(dataSource.Id, token);
+                break;
+
+            case StoredIndexDecision.KEEP:
+                break;
         }
 
         if (!string.Equals(manifest.EmbeddingProviderId, embeddingProvider.Id, StringComparison.OrdinalIgnoreCase) ||
@@ -1346,6 +1415,16 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             manifest.SourceHash,
             manifest.VectorSize,
             token);
+
+        //
+        // Written right after the embedding signature it belongs to, so that both describe the same
+        // stored chunks. A data source indexed before v26.12.2 gains it with its first run here.
+        //
+        if (!string.Equals(manifest.ChunkingSignature, chunkingSignature, StringComparison.Ordinal))
+        {
+            await indexStore.UpdateChunkingSignatureAsync(dataSource.Id, chunkingSignature, token);
+            manifest.ChunkingSignature = chunkingSignature;
+        }
 
         return manifest;
     }

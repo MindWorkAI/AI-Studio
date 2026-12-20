@@ -4,6 +4,8 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Services;
 
+using Host = AIStudio.Provider.SelfHosted.Host;
+
 namespace AIStudio.Tests.Tools;
 
 /// <summary>
@@ -195,6 +197,85 @@ public sealed class EmbeddingSignatureTests
                 "A limit which reads nothing threw the index away for nothing.");
         }
     }
+
+    [Test]
+    public void TheChunkingSignatureOfAKnownConfigurationIsPinned()
+    {
+        var mailbox = new DataSourceMailbox
+        {
+            EmbeddingId = "b0a4c4d2-1f3e-4f0a-8c9d-5a6b7c8d9e01",
+            MaxChunkTokenLength = 512,
+            ChunkOverlapTokenLength = 100,
+        };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                ChunkingSignature(DataSource(ConfidenceLevel.LOW)),
+                Is.EqualTo("2||8192|512|100"),
+                "Every stored chunking signature is compared against this format. Changing it makes every index look as if it was cut differently, so no index could stay with an equivalent embedding provider anymore.");
+            Assert.That(
+                DataSourceEmbeddingService.BuildChunkingSignature(mailbox, EmbeddingProviderFor("text-embedding-3-small")),
+                Is.EqualTo("2||8192|512|100|mail:2|attachments:10"),
+                "The text of a mail is part of how a mailbox is cut, just as in the embedding signature.");
+        }
+    }
+
+    [Test]
+    public void WhereTheModelRunsLeavesTheChunkingSignatureAlone()
+    {
+        var dataSource = DataSource(ConfidenceLevel.LOW);
+        var stored = EmbeddingProviderFor("text-embedding-3-small");
+        EmbeddingProvider[] elsewhere =
+        [
+            stored with { Id = "e3b8d6a2-4c1f-4b7e-9a0d-8f2c6e1b5a39" },
+            stored with { UsedLLMProvider = LLMProviders.SELF_HOSTED },
+            stored with { Model = new("embedding-small", "An alias of a gateway") },
+            stored with { Host = Host.VLLM },
+            stored with { Hostname = "http://localhost:4000" },
+            stored with { HFInferenceProvider = HFInferenceProvider.GROQ },
+        ];
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var embeddingProvider in elsewhere)
+            {
+                Assert.That(Signature(dataSource, embeddingProvider), Is.Not.EqualTo(Signature(dataSource, stored)), "Another place for the model is another embedding signature.");
+                Assert.That(ChunkingSignature(dataSource, embeddingProvider), Is.EqualTo(ChunkingSignature(dataSource, stored)), "The chunks stay the same, wherever the model runs.");
+            }
+        }
+    }
+
+    [Test]
+    public void HowTheTextIsCutChangesTheChunkingSignature()
+    {
+        var dataSource = DataSource(ConfidenceLevel.LOW);
+        var stored = EmbeddingProviderFor("text-embedding-3-small");
+        var mailbox = new DataSourceMailbox { EmbeddingId = stored.Id, MaxAttachmentSizeMegabytes = 10 };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ChunkingSignature(dataSource, stored with { TokenizerFingerprint = "BBBB" }), Is.Not.EqualTo(ChunkingSignature(dataSource, stored)), "Another tokenizer cuts the text at other places.");
+            Assert.That(ChunkingSignature(dataSource, stored with { TokenLimit = 256 }), Is.Not.EqualTo(ChunkingSignature(dataSource, stored)), "A token limit below the chunk size cuts smaller chunks.");
+            Assert.That(ChunkingSignature(dataSource with { MaxChunkTokenLength = 1024 }), Is.Not.EqualTo(ChunkingSignature(dataSource)), "Another chunk size cuts other chunks.");
+            Assert.That(ChunkingSignature(dataSource with { ChunkOverlapTokenLength = 50 }), Is.Not.EqualTo(ChunkingSignature(dataSource)), "Another overlap cuts other chunks.");
+            Assert.That(
+                DataSourceEmbeddingService.BuildChunkingSignature(mailbox with { MaxAttachmentSizeMegabytes = 20 }, stored),
+                Is.Not.EqualTo(DataSourceEmbeddingService.BuildChunkingSignature(mailbox, stored)),
+                "Larger attachments make another text of a mail.");
+        }
+    }
+
+    /// <summary>
+    /// Builds the chunking signature the way an indexing run does, working the chunking out along the way.
+    /// </summary>
+    /// <param name="dataSource">The data source to build the signature for.</param>
+    /// <param name="embeddingProvider">The embedding provider, or the test default.</param>
+    /// <returns>The chunking signature of that pairing.</returns>
+    private static string ChunkingSignature(DataSourceLocalDirectory dataSource, EmbeddingProvider? embeddingProvider = null) =>
+        DataSourceEmbeddingService.BuildChunkingSignature(
+            dataSource,
+            embeddingProvider ?? EmbeddingProviderFor("text-embedding-3-small"));
 
     /// <summary>
     /// Builds the signature the way an indexing run does, working the chunking out along the way.
