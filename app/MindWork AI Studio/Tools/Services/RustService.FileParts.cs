@@ -98,7 +98,7 @@ public sealed partial class RustService
                         break;
 
                     case ContentStreamPartEndMetadata { PartEnd: { } sentEnd }:
-                        end = new(sentEnd.IsComplete, sentEnd.ResumeUnit, sentEnd.MoreFollows, sentEnd.LastUnit);
+                        end = new(sentEnd.IsComplete, sentEnd.ResumeUnit, sentEnd.ResumeSheet, sentEnd.MoreFollows, sentEnd.LastUnit);
                         break;
 
                     case ContentStreamErrorMetadata { Error: { } error }:
@@ -380,11 +380,12 @@ public sealed partial class RustService
             return request with { WithFirstLine = false };
 
         //
-        // A workbook read without a sheet goes on in the sheet where it stopped: each sheet numbers its rows from 1, so
-        // the unit alone would not tell where. The runtime reads only that sheet then, so the sheets behind it, which
-        // the facts name in order, need parts of their own.
+        // A workbook read without a sheet goes on in the sheet the runtime names: each sheet numbers its rows from 1, so
+        // the unit alone would not tell where. That is the next sheet when the part stopped right at the end of one. The
+        // runtime reads only that sheet then, so the sheets behind it, which the facts name in order, need parts of their
+        // own:
         //
-        var sheet = request.Sheet ?? segments.LastOrDefault()?.SheetName;
+        var sheet = request.Sheet ?? end.ResumeSheet;
         var receivedOfUnit = segments.Where(segment => segment.Unit == resumeUnit && segment.SheetName == sheet).Sum(segment => segment.Content.Length);
         var skippedBefore = resumeUnit == (request.From ?? 1) && sheet == request.Sheet ? request.SkipCharacters : 0;
         return request with { From = resumeUnit, Sheet = sheet, SkipCharacters = skippedBefore + receivedOfUnit };

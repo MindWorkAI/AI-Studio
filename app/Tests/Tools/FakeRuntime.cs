@@ -79,6 +79,12 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     public string? PageBreak { get; set; }
 
     /// <summary>
+    /// Reads each file as a workbook when set: a line which starts with this text starts a sheet, named by the rest of
+    /// the line, and the lines below it are the rows of that sheet. Null reads a text file, or pages, see PageBreak.
+    /// </summary>
+    public string? SheetHeading { get; set; }
+
+    /// <summary>
     /// Whether a part of a file goes beyond the character limit of the app, as a broken runtime would send it.
     /// </summary>
     public bool IgnoresCharacterLimit { get; set; }
@@ -121,6 +127,9 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                     return Answer(this.StreamFile(query["stream_id"] ?? string.Empty, content, maxCharacters), "text/event-stream");
 
                 this.requestedParts.Enqueue(query);
+                if (this.SheetHeading is { } sheetHeading)
+                    return Answer(this.StreamWorkbookPart(query["stream_id"] ?? string.Empty, SheetsOf(content, sheetHeading), query), "text/event-stream");
+
                 return Answer(this.StreamPart(query["stream_id"] ?? string.Empty, content, query), "text/event-stream");
 
             case "/retrieval/fs/outline":
@@ -251,7 +260,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
         if (from > units.Length)
         {
             AppendEvent(string.Empty, new { Error = new { code = "RANGE_OUT_OF_BOUNDS", message = "The part starts behind the end of the file.", page_number = (int?)null, detected_format = (string?)null } });
-            AppendEvent(string.Empty, new { PartEnd = new { is_complete = true, resume_unit = (int?)null, more_follows = false, last_unit = (int?)units.Length } });
+            AppendEvent(string.Empty, new { PartEnd = new { is_complete = true, resume_unit = (int?)null, resume_sheet = (string?)null, more_follows = false, last_unit = (int?)units.Length } });
             return events.ToString();
         }
 
@@ -273,7 +282,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
             AppendEvent(string.Empty, new { PromptInjection = new { findings, redacted_count = findings.Count } });
 
         var readToTheEnd = resumeUnit is null && to == units.Length;
-        AppendEvent(string.Empty, new { PartEnd = new { is_complete = resumeUnit is null, resume_unit = resumeUnit, more_follows = resumeUnit is not null || to < units.Length, last_unit = this.PageBreak is not null || readToTheEnd ? units.Length : (int?)null } });
+        AppendEvent(string.Empty, new { PartEnd = new { is_complete = resumeUnit is null, resume_unit = resumeUnit, resume_sheet = (string?)null, more_follows = resumeUnit is not null || to < units.Length, last_unit = this.PageBreak is not null || readToTheEnd ? units.Length : (int?)null } });
         return events.ToString();
 
         void SendUnit(int number, string text)
@@ -289,6 +298,135 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
         }
 
         void AppendEvent(string eventContent, object metadata) => events.Append("data: ").Append(JsonSerializer.Serialize(new { content = eventContent, stream_id = streamId, metadata })).Append("\n\n");
+    }
+
+    /// <summary>
+    /// The events the runtime sends for a part of a workbook, see SheetHeading: the facts with the names of the sheets,
+    /// the rows of the part, what the filter removed, and the end of the part.
+    /// </summary>
+    /// <remarks>
+    /// Like the runtime, it reads every sheet in order without a sheet, refuses a range of rows without a sheet when the
+    /// workbook has several, finds a sheet by its name in either Unicode normalization, and sends the first row of the
+    /// sheet along when asked. It stops at the character limit as StreamPart does, and a part which stops right at the
+    /// end of a sheet goes on at the first row of the next one, which its end names.
+    /// </remarks>
+    private string StreamWorkbookPart(string streamId, IReadOnlyList<FakeSheet> sheets, NameValueCollection query)
+    {
+        var from = NumberOf(query["from"]);
+        var to = NumberOf(query["to"]);
+        var skip = NumberOf(query["skip_characters"]) ?? 0;
+        var limit = this.IgnoresCharacterLimit ? int.MaxValue : NumberOf(query["max_characters"]) ?? int.MaxValue;
+        var events = new StringBuilder();
+        var findings = new List<object>();
+        var spent = 0;
+        int? resumeUnit = null;
+        string? resumeSheet = null;
+
+        var names = sheets.Select(sheet => this.Filter(sheet.Name)).ToList();
+        findings.AddRange(names.SelectMany(name => name.Findings));
+        AppendEvent(string.Empty, new { Facts = new { format = "xlsx", unit = "row", unit_count = (int?)null, sheet_names = names.Select(name => name.Text).ToArray() } });
+
+        var chosen = Enumerable.Range(0, sheets.Count).ToList();
+        if (query["sheet"] is { } sheetName)
+        {
+            chosen = [..chosen.Where(index => names[index].Text.Normalize() == sheetName.Normalize()).Take(1)];
+            if (chosen.Count == 0)
+                return Refuse("SHEET_NOT_FOUND", $"The workbook has no sheet '{sheetName}'. Its sheets are: {string.Join(", ", names.Select(name => $"'{name.Text}'"))}.");
+        }
+        else if ((from is not null || to is not null) && sheets.Count > 1)
+            return Refuse("INVALID_REQUEST", $"The workbook has {sheets.Count} sheets, so a range of rows needs the name of a sheet.");
+
+        if (chosen.Count == 1 && from > sheets[chosen[0]].Rows.Length)
+        {
+            AppendEvent(string.Empty, new { Error = new { code = "RANGE_OUT_OF_BOUNDS", message = $"The part starts at {from}, behind the end of the file.", page_number = (int?)null, detected_format = (string?)null } });
+            AppendEvent(string.Empty, new { PartEnd = new { is_complete = true, resume_unit = (int?)null, resume_sheet = (string?)null, more_follows = false, last_unit = (int?)sheets[chosen[0]].Rows.Length } });
+            return events.ToString();
+        }
+
+        var lastRead = chosen[^1];
+        foreach (var index in chosen)
+        {
+            var rows = sheets[index].Rows;
+            var first = from ?? 1;
+            var last = Math.Min(to ?? rows.Length, rows.Length);
+            if (query["with_first_line"] == "true" && first > 1)
+            {
+                var head = this.Filter(rows[0]);
+                findings.AddRange(head.Findings);
+                SendRow(index, 1, head.Text);
+            }
+
+            for (var number = first; number <= last && resumeUnit is null; number++)
+            {
+                var filtered = this.Filter(rows[number - 1]);
+                findings.AddRange(filtered.Findings);
+                SendRow(index, number, index == chosen[0] && number == first ? filtered.Text[Math.Min(skip, filtered.Text.Length)..] : filtered.Text);
+            }
+
+            if (resumeUnit is not null)
+                break;
+        }
+
+        if (findings.Count > 0)
+            AppendEvent(string.Empty, new { PromptInjection = new { findings, redacted_count = findings.Count } });
+
+        var rowsOfLastRead = sheets[lastRead].Rows.Length;
+        var readToTheEnd = resumeUnit is null && (to is null || to >= rowsOfLastRead);
+        AppendEvent(string.Empty, new { PartEnd = new { is_complete = resumeUnit is null, resume_unit = resumeUnit, resume_sheet = resumeSheet, more_follows = !readToTheEnd, last_unit = readToTheEnd ? rowsOfLastRead : (int?)null } });
+        return events.ToString();
+
+        void SendRow(int sheetIndex, int number, string text)
+        {
+            var room = Math.Max(limit - spent, 0);
+            var sent = text.Length > room ? text[..room] : text;
+            if (sent.Length > 0)
+                AppendEvent(sent, new { Spreadsheet = new { sheet_name = names[sheetIndex].Text, row_number = number } });
+
+            spent += sent.Length;
+            if (sent.Length >= text.Length)
+                return;
+
+            resumeUnit = number;
+            resumeSheet = names[sheetIndex].Text;
+        }
+
+        string Refuse(string code, string message)
+        {
+            AppendEvent(string.Empty, new { Error = new { code, message, page_number = (int?)null, detected_format = (string?)null } });
+            AppendEvent(string.Empty, new { PartEnd = new { is_complete = true, resume_unit = (int?)null, resume_sheet = (string?)null, more_follows = false, last_unit = (int?)null } });
+            return events.ToString();
+        }
+
+        void AppendEvent(string eventContent, object metadata) => events.Append("data: ").Append(JsonSerializer.Serialize(new { content = eventContent, stream_id = streamId, metadata })).Append("\n\n");
+    }
+
+    /// <summary>
+    /// The sheets of a workbook written as text, see SheetHeading.
+    /// </summary>
+    private static List<FakeSheet> SheetsOf(string content, string sheetHeading)
+    {
+        var sheets = new List<FakeSheet>();
+        var rows = new List<string>();
+        string? name = null;
+        foreach (var line in LinesOf(content))
+        {
+            if (!line.StartsWith(sheetHeading, StringComparison.Ordinal))
+            {
+                rows.Add(line);
+                continue;
+            }
+
+            if (name is not null)
+                sheets.Add(new FakeSheet(name, [..rows]));
+
+            name = line[sheetHeading.Length..];
+            rows.Clear();
+        }
+
+        if (name is not null)
+            sheets.Add(new FakeSheet(name, [..rows]));
+
+        return sheets;
     }
 
     /// <summary>
@@ -368,4 +506,9 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// A text after the filter, with one finding per removed passage in the wire format of the runtime.
     /// </summary>
     private sealed record FilteredText(string Text, object[] Findings);
+
+    /// <summary>
+    /// A sheet of a workbook written as text, see SheetHeading.
+    /// </summary>
+    private sealed record FakeSheet(string Name, string[] Rows);
 }

@@ -85,7 +85,7 @@ public sealed class FilePartReadingTests
             Assert.That(part.Facts?.UnitCount, Is.Null, "The runtime knows how many lines a text holds only once it read all of them.");
             Assert.That(part.Segments.Select(segment => segment.Unit), Is.EqualTo(new int?[] { 3, 4, 5 }));
             Assert.That(part.Segments.Select(segment => segment.Content), Is.EqualTo(new[] { NumberedLine(3), NumberedLine(4), NumberedLine(5) }));
-            Assert.That(part.End, Is.EqualTo(new FilePartEnd(IsComplete: true, ResumeUnit: null, MoreFollows: true, LastUnit: null)));
+            Assert.That(part.End, Is.EqualTo(new FilePartEnd(IsComplete: true, ResumeUnit: null, ResumeSheet: null, MoreFollows: true, LastUnit: null)));
             Assert.That(part.RestOfPart, Is.Null, "A part which arrived whole has no rest.");
         }
 
@@ -120,7 +120,7 @@ public sealed class FilePartReadingTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(part.Segments.Select(segment => segment.Content), Is.EqualTo(new[] { lines[0], lines[1], new string('c', 50) }));
-            Assert.That(part.End, Is.EqualTo(new FilePartEnd(IsComplete: false, ResumeUnit: 3, MoreFollows: true, LastUnit: null)));
+            Assert.That(part.End, Is.EqualTo(new FilePartEnd(IsComplete: false, ResumeUnit: 3, ResumeSheet: null, MoreFollows: true, LastUnit: null)));
             Assert.That(part.RestOfPart, Is.EqualTo(new FilePartRequest(From: 3, SkipCharacters: 50)), "The rest of the part has to start where the first one stopped, inside the third line.");
         }
 
@@ -128,9 +128,27 @@ public sealed class FilePartReadingTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(rest.Segments.Select(segment => segment.Content), Is.EqualTo(new[] { new string('c', 50), lines[3] }));
-            Assert.That(rest.End, Is.EqualTo(new FilePartEnd(IsComplete: true, ResumeUnit: null, MoreFollows: false, LastUnit: 4)));
+            Assert.That(rest.End, Is.EqualTo(new FilePartEnd(IsComplete: true, ResumeUnit: null, ResumeSheet: null, MoreFollows: false, LastUnit: 4)));
             Assert.That(rest.RestOfPart, Is.Null);
         }
+    }
+
+    [Test]
+    public async Task APartWhichStopsAtTheEndOfASheetGoesOnInTheNextSheet()
+    {
+        this.runtime.SheetHeading = "# Sheet ";
+        var path = await this.WriteFileAsync($"# Sheet Daten\nName,Stadt\nAda,Köln\n# Sheet {TEXT_IN_SEVERAL_SCRIPTS}\nGrace,Zürich\nHedy,서울");
+
+        var part = await this.rustService.ReadFilePartAsync(path, new(), "Name,Stadt".Length + "Ada,Köln".Length, null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(part.Segments.Select(segment => segment.SheetName), Is.EqualTo(new[] { "Daten", "Daten" }));
+            Assert.That(part.End, Is.EqualTo(new FilePartEnd(IsComplete: false, ResumeUnit: 1, ResumeSheet: TEXT_IN_SEVERAL_SCRIPTS, MoreFollows: true, LastUnit: null)));
+            Assert.That(part.RestOfPart, Is.EqualTo(new FilePartRequest(From: 1, Sheet: TEXT_IN_SEVERAL_SCRIPTS)), "The rest has to start at the first row of the next sheet, not at the first row of the sheet which was read.");
+        }
+
+        var rest = await this.rustService.ReadFilePartAsync(path, part.RestOfPart!, 10_000, null);
+        Assert.That(rest.Segments.Select(segment => segment.Content), Is.EqualTo(new[] { "Grace,Zürich", "Hedy,서울" }));
     }
 
     [Test]
@@ -206,7 +224,7 @@ public sealed class FilePartReadingTests
             Assert.That(part.Facts?.UnitCount, Is.EqualTo(3));
             Assert.That(part.Segments.Select(segment => segment.Unit), Is.EqualTo(new int?[] { 2, 3 }));
             Assert.That(part.Segments[0].Content, Is.EqualTo(TEXT_IN_SEVERAL_SCRIPTS));
-            Assert.That(part.End, Is.EqualTo(new FilePartEnd(IsComplete: true, ResumeUnit: null, MoreFollows: false, LastUnit: 3)));
+            Assert.That(part.End, Is.EqualTo(new FilePartEnd(IsComplete: true, ResumeUnit: null, ResumeSheet: null, MoreFollows: false, LastUnit: 3)));
         }
     }
 

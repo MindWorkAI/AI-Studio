@@ -206,6 +206,11 @@ pub enum Metadata {
         /// behind the characters the app received.
         resume_unit: Option<usize>,
 
+        /// The sheet of a workbook in which the part goes on, by the name the facts give it, or
+        /// `None` for any other file. Each sheet numbers its rows from 1, so the unit alone does not
+        /// tell where a part which stopped at the end of one sheet goes on.
+        resume_sheet: Option<String>,
+
         /// Whether the file holds more content behind what the app received, inside the part or
         /// behind it.
         more_follows: bool,
@@ -653,6 +658,28 @@ fn unit_of(chunk: &Chunk) -> Option<usize> {
     }
 }
 
+/// Where a part goes on which the app did not receive whole, see `Metadata::PartEnd`.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct ResumePoint {
+    /// The unit of the chunk, see `unit_of`.
+    unit: Option<usize>,
+
+    /// The sheet of a row, as the facts name it, or `None` for any other chunk.
+    sheet: Option<String>,
+}
+
+impl ResumePoint {
+    /// The point at which a chunk lies.
+    fn of(chunk: &Chunk) -> Self {
+        let sheet = match &chunk.metadata {
+            Metadata::Spreadsheet { sheet_name, .. } => Some(sheet_name.clone()),
+            _ => None,
+        };
+
+        Self { unit: unit_of(chunk), sheet }
+    }
+}
+
 /// The byte index in a text behind its first `units` UTF-16 code units. A count which ends inside a
 /// character takes the whole character.
 fn byte_index_after_utf16_units(text: &str, units: usize) -> usize {
@@ -982,13 +1009,13 @@ struct CharacterBudget {
     /// Whether a chunk with content found no room, see `carries_content`.
     left_out_content: bool,
 
-    /// The unit of the first chunk with content which found no room, see `unit_of`.
-    first_left_out_unit: Option<usize>,
+    /// Where the first chunk with content which found no room lies.
+    first_left_out: ResumePoint,
 }
 
 impl CharacterBudget {
     fn new(limit: Option<NonZeroUsize>, keeps_to_limit: bool) -> Self {
-        Self { limit, keeps_to_limit, spent: 0, left_out_content: false, first_left_out_unit: None }
+        Self { limit, keeps_to_limit, spent: 0, left_out_content: false, first_left_out: ResumePoint::default() }
     }
 
     /// Whether the app has all it takes. Never without a limit.
@@ -1044,7 +1071,7 @@ impl CharacterBudget {
             self.spent = limit.get();
             if contains_readable_text(&rest) && !self.left_out_content {
                 self.left_out_content = true;
-                self.first_left_out_unit = unit_of(&chunk);
+                self.first_left_out = ResumePoint::of(&chunk);
             }
 
             if !chunk.content.is_empty() {
@@ -1059,7 +1086,7 @@ impl CharacterBudget {
     fn note_left_out(&mut self, chunk: &Chunk) {
         if carries_content(chunk) && !self.left_out_content {
             self.left_out_content = true;
-            self.first_left_out_unit = unit_of(chunk);
+            self.first_left_out = ResumePoint::of(chunk);
         }
     }
 }
@@ -1116,8 +1143,8 @@ fn carries_content(chunk: &Chunk) -> bool {
 
 /// What the source yields next, once the app has all it takes.
 enum NextContent {
-    /// Content inside the part, of the given unit.
-    Inside(Option<usize>),
+    /// Content inside the part, at the given point.
+    Inside(ResumePoint),
 
     /// Content behind the part.
     Behind,
@@ -1143,7 +1170,7 @@ async fn next_content(source: &mut ChunkStream, tracker: &mut RangeTracker) -> N
         }
 
         match placement {
-            Placement::Inside => return NextContent::Inside(unit_of(&chunk)),
+            Placement::Inside => return NextContent::Inside(ResumePoint::of(&chunk)),
             Placement::After => return NextContent::Behind,
             Placement::Before | Placement::Header => {},
         }
@@ -1358,7 +1385,7 @@ fn filtered_events(
 
         // Whether the app misses content of the part, and the unit where the part goes on:
         let mut is_shortened = false;
-        let mut resume_unit = None;
+        let mut resume = ResumePoint::default();
 
         if budget.is_spent() {
             //
@@ -1367,22 +1394,22 @@ fn filtered_events(
             // check text the app never receives. The app learns whether more than blank lines
             // were left out, so it can tell the user that it received a part of the file only.
             //
-            let held_unit = sanitizer.as_ref()
+            let held_point = sanitizer.as_ref()
                 .and_then(Sanitizer::first_readable_held_id)
                 .and_then(|id| held.iter().find(|(held_id, _, _)| *held_id == id))
-                .map(|(_, chunk, _)| unit_of(chunk));
+                .map(|(_, chunk, _)| ResumePoint::of(chunk));
 
             if budget.left_out_content {
                 is_shortened = true;
-                resume_unit = budget.first_left_out_unit;
-            } else if let Some(unit) = held_unit {
+                resume = budget.first_left_out.clone();
+            } else if let Some(point) = held_point {
                 is_shortened = true;
-                resume_unit = unit;
+                resume = point;
             } else if !stopped_behind_part {
                 match next_content(&mut source, &mut tracker).await {
-                    NextContent::Inside(unit) => {
+                    NextContent::Inside(point) => {
                         is_shortened = true;
-                        resume_unit = unit;
+                        resume = point;
                     },
 
                     NextContent::Behind => content_follows_part = true,
@@ -1412,7 +1439,7 @@ fn filtered_events(
             // The text released last may fill the budget as well:
             if budget.left_out_content {
                 is_shortened = true;
-                resume_unit = budget.first_left_out_unit;
+                resume = budget.first_left_out.clone();
                 yield error_event(&content_shortened_notice(), Some(id_ref));
             }
         }
@@ -1445,7 +1472,8 @@ fn filtered_events(
             //
             let mut part_end = Chunk::new(String::new(), Metadata::PartEnd {
                 is_complete: !is_shortened,
-                resume_unit,
+                resume_unit: resume.unit,
+                resume_sheet: resume.sheet,
                 more_follows: is_shortened || content_follows_part || tracker.has_units_behind_the_part(),
                 last_unit: tracker.last_unit_of_file(source_ended && !content_follows_part),
             });
@@ -5786,15 +5814,15 @@ mod tests {
         assert_eq!(admitted.iter().map(|chunk| chunk.content.encode_utf16().count()).sum::<usize>(), 15 + 3 + 12);
         assert!(budget.is_spent(), "nothing may follow the cut");
         assert!(budget.left_out_content);
-        assert_eq!(budget.first_left_out_unit, Some(3), "the part goes on inside the page which was cut");
+        assert_eq!(budget.first_left_out.unit, Some(3), "the part goes on inside the page which was cut");
 
         assert!(budget.admit(vec![page(4, "d")]).is_empty());
-        assert_eq!(budget.first_left_out_unit, Some(3));
+        assert_eq!(budget.first_left_out.unit, Some(3));
 
         // A chunk which fits exactly is no cut, and the next one goes on at its own unit:
         let mut budget = CharacterBudget::new(NonZeroUsize::new(4), true);
         assert_eq!(contents_of(&budget.admit(vec![page(1, "abcd"), page(2, "e")])), vec!["abcd"]);
-        assert_eq!(budget.first_left_out_unit, Some(2));
+        assert_eq!(budget.first_left_out.unit, Some(2));
 
         // Whitespace left out of a cut is no content:
         let mut budget = CharacterBudget::new(NonZeroUsize::new(4), true);
@@ -6030,6 +6058,37 @@ mod tests {
         }).await;
 
         assert_eq!(summary_of(&events), vec!["Facts xlsx row null", "Error RANGE_OUT_OF_BOUNDS", "PartEnd complete=true resume=null more=false last=6"]);
+    }
+
+    /// A part of a workbook which stops right at the end of a sheet goes on in the next sheet, and
+    /// its end names that sheet: each sheet numbers its rows from 1, so the row alone would send the
+    /// app back to the start of the sheet it read.
+    #[tokio::test]
+    async fn a_part_which_stops_at_the_end_of_a_sheet_names_the_sheet_where_it_goes_on() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("people.xlsx");
+        write_people_workbook(&path);
+
+        let whole = events_of_part(&path, |_| {}).await;
+        let first_sheet: usize = whole.iter()
+            .filter(|event| event["metadata"]["Spreadsheet"]["sheet_name"] == "Daten")
+            .map(|event| event["content"].as_str().expect("a row must carry text").encode_utf16().count())
+            .sum();
+
+        let events = events_of_part(&path, |query| query.max_characters = NonZeroUsize::new(first_sheet)).await;
+        let end = &events.last().expect("the part must end")["metadata"]["PartEnd"];
+        assert_eq!(end["is_complete"], false, "got: {events:?}");
+        assert_eq!(end["resume_unit"], 1, "got: {events:?}");
+        assert_eq!(end["resume_sheet"], SHEET_IN_SEVERAL_SCRIPTS, "got: {events:?}");
+        assert!(events.iter().all(|event| event["metadata"]["Spreadsheet"]["sheet_name"] != SHEET_IN_SEVERAL_SCRIPTS), "got: {events:?}");
+
+        // Any other file names no sheet:
+        let path = directory.path().join("notes.txt");
+        std::fs::write(&path, numbered_lines(10)).expect("the file must be writable");
+        let events = events_of_part(&path, |query| query.max_characters = NonZeroUsize::new(25)).await;
+        let end = &events.last().expect("the part must end")["metadata"]["PartEnd"];
+        assert_eq!(end["resume_unit"], 3, "got: {events:?}");
+        assert!(end["resume_sheet"].is_null(), "got: {events:?}");
     }
 
     /// The app may name a sheet in another Unicode normalization than the file, as macOS passes on

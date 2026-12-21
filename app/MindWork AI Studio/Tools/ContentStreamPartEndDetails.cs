@@ -19,6 +19,12 @@ public sealed class ContentStreamPartEndDetails
     public int? ResumeUnit { get; set; }
 
     /// <summary>
+    /// The sheet of a workbook in which an incomplete part goes on, by the name the facts give it, or null for any other file.
+    /// </summary>
+    [JsonPropertyName("resume_sheet")]
+    public string? ResumeSheet { get; set; }
+
+    /// <summary>
     /// Whether the file holds more content behind what the app received.
     /// </summary>
     [JsonPropertyName("more_follows")]
