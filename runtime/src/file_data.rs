@@ -499,7 +499,9 @@ pub struct ExtractDataQuery {
     skip_characters: usize,
 
     /// Whether the first line of the file comes along when the part starts later. The first line of
-    /// a CSV file usually names the columns.
+    /// a CSV file usually names the columns. Only a line or a row of a sheet comes along so: a page or
+    /// a slide heads nothing which follows it, and a reader which reads ahead of a part for the
+    /// prompt-injection filter would otherwise send that unit.
     #[serde(default, deserialize_with = "deserialize_bool_case_insensitive")]
     with_first_line: bool,
 
@@ -658,6 +660,12 @@ fn unit_of(chunk: &Chunk) -> Option<usize> {
     }
 }
 
+/// Whether a chunk is a line of a text or a row of a sheet, the only units which can head a part,
+/// see `ExtractDataQuery::with_first_line`.
+fn is_line_or_row(chunk: &Chunk) -> bool {
+    matches!(chunk.metadata, Metadata::Text { .. } | Metadata::Spreadsheet { .. })
+}
+
 /// Where a part goes on which the app did not receive whole, see `Metadata::PartEnd`.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct ResumePoint {
@@ -763,7 +771,7 @@ impl RangeTracker {
         };
 
         let placement = if self.range.is_before(unit) {
-            if self.range.with_first_line && is_first_unit { Placement::Header } else { Placement::Before }
+            if self.range.with_first_line && is_first_unit && is_line_or_row(chunk) { Placement::Header } else { Placement::Before }
         } else if self.range.is_behind(unit) {
             Placement::After
         } else {
@@ -5364,6 +5372,25 @@ mod tests {
 
         let events = events_of_part(&path, |query| query.from = unit(6)).await;
         assert_eq!(summary_of(&events), vec!["Facts pptx slide 4", "Error RANGE_OUT_OF_BOUNDS", "PartEnd complete=true resume=null more=false last=4"]);
+    }
+
+    /// Only a line or a row heads what follows it: a part of a presentation which asks for the
+    /// first line gets no slide in front of its own, neither the first one nor the one the filter
+    /// reads ahead of the part.
+    #[tokio::test]
+    async fn a_range_of_slides_brings_no_first_line_along() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("deck.pptx");
+        write_presentation(&path, "Quartalsbericht", &["Ärger ß €", "é ø ş ł", "ж 日本 한", "a\u{0308}"]);
+
+        let events = events_of_part(&path, |query| {
+            query.from = unit(3);
+            query.to = unit(3);
+            query.with_first_line = true;
+        }).await;
+
+        assert_eq!(summary_of(&events), vec!["Facts pptx slide 4", "Slide 3", "PartEnd complete=true resume=null more=true last=4"]);
+        assert!(unit_texts_of(&events)[0].contains("ж 日本 한"), "got: {events:?}");
     }
 
     /// The phrase which the filter removes, cut in two at the end of the given unit, such as a line:
