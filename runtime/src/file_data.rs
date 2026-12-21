@@ -29,7 +29,6 @@ use std::path::Path;
 use std::pin::Pin;
 use std::fmt;
 use log::{debug, error, warn};
-use tokio::io::AsyncReadExt;
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 use tokenizers::tokenizer::Tokenizer;
@@ -2472,19 +2471,21 @@ async fn stream_text_file(file_path: &str, format: TextFormat, range: &ReadRange
 /// The signature is searched for rather than expected at the beginning, because the format
 /// allows it anywhere within the first bytes of the file. Insisting on offset zero would turn
 /// documents which every PDF viewer opens into unreadable ones.
-async fn ensure_pdf_header(file_path: &str) -> Result<()> {
-    let file = tokio::fs::File::open(file_path).await.map_err(|error| ExtractionError::new(
+fn check_pdf_header(file_path: &str) -> std::result::Result<(), ExtractionError> {
+    use std::io::Read;
+
+    let file = std::fs::File::open(file_path).map_err(|error| ExtractionError::new(
         classify_io_error(&error),
         format!("The file could not be opened: {error}"),
     ))?;
 
-    let file_size = file.metadata().await.map_err(|error| ExtractionError::new(
+    let file_size = file.metadata().map_err(|error| ExtractionError::new(
         classify_io_error(&error),
         format!("The file size could not be read: {error}"),
     ))?.len();
 
     let mut header = Vec::with_capacity(PDF_HEADER_SEARCH_SIZE as usize);
-    file.take(PDF_HEADER_SEARCH_SIZE).read_to_end(&mut header).await.map_err(|error| ExtractionError::new(
+    file.take(PDF_HEADER_SEARCH_SIZE).read_to_end(&mut header).map_err(|error| ExtractionError::new(
         classify_io_error(&error),
         format!("The first bytes of the file could not be read: {error}"),
     ))?;
@@ -2509,9 +2510,17 @@ async fn ensure_pdf_header(file_path: &str) -> Result<()> {
             Err(ExtractionError::new(
                 ExtractionErrorCode::NotAValidPdf,
                 format!("The file carries no PDF signature within its first {PDF_HEADER_SEARCH_SIZE} bytes. Size: {file_size} bytes, first bytes: [{header_hex}]."),
-            ).into())
+            ))
         },
     }
+}
+
+/// The PDFium library, loaded once for all documents.
+fn init_pdfium() -> std::result::Result<&'static Pdfium, ExtractionError> {
+    Pdfium::ai_studio_init().map_err(|e| ExtractionError::new(
+        ExtractionErrorCode::PdfiumUnavailable,
+        format!("The PDF engine could not be initialized: {e}"),
+    ))
 }
 
 /// Classifies why PDFium refused to open a document, so the cause reaches the user instead of
@@ -2542,20 +2551,18 @@ fn pages_of_part(range: &ReadRange, page_count: usize) -> std::ops::RangeInclusi
 }
 
 async fn stream_pdf(file_path: &str, range: &ReadRange) -> Result<ChunkStream> {
-    ensure_pdf_header(file_path).await?;
+    let path = file_path.to_owned();
+    tokio::task::spawn_blocking(move || check_pdf_header(&path)).await??;
 
     let path = file_path.to_owned();
     let range = range.clone();
     let (tx, rx) = mpsc::channel(10);
 
     tokio::task::spawn_blocking(move || {
-        let pdfium = match Pdfium::ai_studio_init() {
+        let pdfium = match init_pdfium() {
             Ok(pdfium) => pdfium,
             Err(e) => {
-                let _ = tx.blocking_send(Err(ExtractionError::new(
-                    ExtractionErrorCode::PdfiumUnavailable,
-                    format!("The PDF engine could not be initialized: {e}"),
-                ).into()));
+                let _ = tx.blocking_send(Err(e.into()));
                 return;
             }
         };
@@ -3627,6 +3634,19 @@ enum OpenPresentation {
     Odp(PresentationContainer),
 }
 
+/// Opens a presentation, whose slides the reader reads one after another.
+fn open_presentation(path: &Path, format: PresentationFormat, parser_config: ParserConfig) -> std::result::Result<OpenPresentation, ExtractionError> {
+    let presentation = match format {
+        PresentationFormat::Pptx => PptxContainer::open(path, parser_config).map(OpenPresentation::Pptx),
+        _ => PresentationContainer::open_as(path, parser_config, format).map(OpenPresentation::Odp),
+    };
+
+    presentation.map_err(|e| ExtractionError::new(
+        classify_presentation_error(&e),
+        format!("The presentation could not be read: {e}"),
+    ))
+}
+
 impl OpenPresentation {
     fn metadata(&self) -> &PresentationMetadata {
         match self {
@@ -3693,17 +3713,7 @@ async fn stream_presentation(file_path: &str, extract_images: bool, format: Pres
         render_unsupported_comments: true,
     };
 
-    let mut streamer = tokio::task::spawn_blocking(move || {
-        let presentation = match format {
-            PresentationFormat::Pptx => PptxContainer::open(&path, parser_config).map(OpenPresentation::Pptx),
-            _ => PresentationContainer::open_as(&path, parser_config, format).map(OpenPresentation::Odp),
-        };
-
-        presentation.map_err(|e| Box::new(ExtractionError::new(
-            classify_presentation_error(&e),
-            format!("The presentation could not be read: {e}"),
-        )) as Box<dyn std::error::Error + Send + Sync>)
-    }).await??;
+    let mut streamer = tokio::task::spawn_blocking(move || open_presentation(&path, format, parser_config)).await??;
 
     let (tx, rx) = mpsc::channel(32);
     let worker_error_tx = tx.clone();
@@ -3938,6 +3948,44 @@ fn onenote_context_page(page: &onenote_parser::page::Page, page_number: usize) -
     Chunk::new(onenote_markdown::page_to_markdown(page), Metadata::Document { page_number: Some(page_number), page_is_exact: true, image: None })
 }
 
+/// Opens a section of a OneNote notebook, whose pages the parser reads on demand.
+fn open_onenote_section(path: &str) -> std::result::Result<onenote_parser::section::Section, ExtractionError> {
+    //
+    // The parser keeps the cause of a failure to itself: its error tells only what went wrong as
+    // text. Opening the file first is what still tells a file out of reach, e.g., one another
+    // program holds open, apart from a broken section, which fails the same way on every run.
+    //
+    if let Err(e) = std::fs::File::open(path) {
+        return Err(ExtractionError::new(
+            classify_io_error(&e),
+            format!("The file could not be read: {e}"),
+        ));
+    }
+
+    //
+    // The path comes from this system, so it follows its rules. Letting the parser guess them
+    // would read a Windows path such as C:\Notes\Work.one as a Unix path.
+    //
+    let path_type = if cfg!(windows) { PathType::Windows } else { PathType::Unix };
+    let section = OneNoteParser::new().parse_section(TypedPath::new(path, path_type)).map_err(|e| ExtractionError::new(
+        //
+        // A section protected with a password fails here as well: the parser cannot decrypt it,
+        // and reports it like a damaged file.
+        //
+        ExtractionErrorCode::NotAValidDocument,
+        format!("The OneNote section could not be read. It may be damaged or protected with a password: {e}"),
+    ))?;
+
+    for warning in section.report().warnings() {
+        match warning.page() {
+            Some((_, page_title)) => warn!("OneNote section '{path}', page '{page_title}': {message}", message = warning.message()),
+            None => warn!("OneNote section '{path}': {message}", message = warning.message()),
+        }
+    }
+
+    Ok(section)
+}
+
 /// Reads a section of a OneNote notebook, one chunk per page, followed by the images of the page.
 ///
 /// A page is numbered by its place in the page list of the section, subpages included, which is
@@ -3953,46 +4001,13 @@ async fn stream_onenote_section(file_path: &str, extract_images: bool, stream_id
     // Parsing reads the file and resolves its objects synchronously, so the complete producer must
     // stay outside Tokio's asynchronous workers.
     let worker = tokio::task::spawn_blocking(move || {
-        //
-        // The parser keeps the cause of a failure to itself: its error tells only what went wrong as
-        // text. Opening the file first is what still tells a file out of reach, e.g., one another
-        // program holds open, apart from a broken section, which fails the same way on every run.
-        //
-        if let Err(e) = std::fs::File::open(&path) {
-            let _ = tx.blocking_send(Err(ExtractionError::new(
-                classify_io_error(&e),
-                format!("The file could not be read: {e}"),
-            ).into()));
-            return;
-        }
-
-        //
-        // The path comes from this system, so it follows its rules. Letting the parser guess them
-        // would read a Windows path such as C:\Notes\Work.one as a Unix path.
-        //
-        let path_type = if cfg!(windows) { PathType::Windows } else { PathType::Unix };
-        let section = match OneNoteParser::new().parse_section(TypedPath::new(path.as_str(), path_type)) {
+        let section = match open_onenote_section(&path) {
             Ok(section) => section,
-
-            //
-            // A section protected with a password fails here as well: the parser cannot decrypt
-            // it, and reports it like a damaged file.
-            //
             Err(e) => {
-                let _ = tx.blocking_send(Err(ExtractionError::new(
-                    ExtractionErrorCode::NotAValidDocument,
-                    format!("The OneNote section could not be read. It may be damaged or protected with a password: {e}"),
-                ).into()));
+                let _ = tx.blocking_send(Err(e.into()));
                 return;
             },
         };
-
-        for warning in section.report().warnings() {
-            match warning.page() {
-                Some((_, page_title)) => warn!("OneNote section '{path}', page '{page_title}': {message}", message = warning.message()),
-                None => warn!("OneNote section '{path}': {message}", message = warning.message()),
-            }
-        }
 
         //
         // The parser read the whole section, so the number of its pages is known, and a part reads
@@ -5139,6 +5154,20 @@ mod tests {
 
     /// Writes a minimal PowerPoint file with the given title and slides, each with one text box.
     fn write_presentation(path: &Path, title: &str, slides: &[&str]) {
+        let slides: Vec<String> = slides.iter().map(|text| slide_shape(2, text, false)).collect();
+        write_presentation_of_shapes(path, title, &slides);
+    }
+
+    /// A shape of a slide with the given ID and text, see `write_presentation_of_shapes`: a text
+    /// box, or the title of the slide.
+    pub(crate) fn slide_shape(id: usize, text: &str, is_title: bool) -> String {
+        let (kind, placeholder) = if is_title { ("", r#"<p:ph type="title"/>"#) } else { (r#" txBox="1""#, "") };
+        format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="Shape {id}"/><p:cNvSpPr{kind}/><p:nvPr>{placeholder}</p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="{y}"/><a:ext cx="100" cy="100"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:t>{text}</a:t></a:r></a:p></p:txBody></p:sp>"#, y = id * 200)
+    }
+
+    /// Writes a minimal PowerPoint file with the given title and slides, each holding the given
+    /// shapes, see `slide_shape`.
+    pub(crate) fn write_presentation_of_shapes(path: &Path, title: &str, slides: &[String]) {
         use zip::CompressionMethod::Deflated;
 
         let slide_types: String = (1..=slides.len())
@@ -5158,7 +5187,7 @@ mod tests {
 
         let slide_names: Vec<String> = (1..=slides.len()).map(|number| format!("ppt/slides/slide{number}.xml")).collect();
         let slide_parts: Vec<String> = slides.iter()
-            .map(|text| format!(r#"<?xml version="1.0" encoding="UTF-8"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Text"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="100" cy="100"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:t>{text}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#))
+            .map(|shapes| format!(r#"<?xml version="1.0" encoding="UTF-8"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>{shapes}</p:spTree></p:cSld></p:sld>"#))
             .collect();
 
         let mut parts: Vec<(&str, &[u8], zip::CompressionMethod)> = vec![
@@ -5444,10 +5473,24 @@ mod tests {
 
     /// Writes a minimal OpenDocument presentation with the given slides, each with one text box.
     fn write_open_document_presentation(path: &Path, slides: &[&str]) {
+        let slides: Vec<String> = slides.iter().map(|text| slide_frame(text, false)).collect();
+        write_open_document_presentation_of_frames(path, &slides);
+    }
+
+    /// A frame of a slide of an OpenDocument presentation with the given text, see
+    /// `write_open_document_presentation_of_frames`: a text box, or the title of the slide.
+    pub(crate) fn slide_frame(text: &str, is_title: bool) -> String {
+        let (class, y) = if is_title { (r#" presentation:class="title""#, 1) } else { ("", 4) };
+        format!(r#"<draw:frame{class} svg:x="1cm" svg:y="{y}cm" svg:width="10cm" svg:height="2cm"><draw:text-box><text:p>{text}</text:p></draw:text-box></draw:frame>"#)
+    }
+
+    /// Writes a minimal OpenDocument presentation with the given slides, each holding the given
+    /// frames, see `slide_frame`.
+    pub(crate) fn write_open_document_presentation_of_frames(path: &Path, slides: &[String]) {
         use zip::CompressionMethod::{Deflated, Stored};
 
         let pages: String = slides.iter().enumerate()
-            .map(|(index, text)| format!(r#"<draw:page draw:name="page{number}"><draw:frame svg:x="1cm" svg:y="1cm" svg:width="10cm" svg:height="2cm"><draw:text-box><text:p>{text}</text:p></draw:text-box></draw:frame></draw:page>"#, number = index + 1))
+            .map(|(index, frames)| format!(r#"<draw:page draw:name="page{number}">{frames}</draw:page>"#, number = index + 1))
             .collect();
 
         let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" office:version="1.3"><office:body><office:presentation>{pages}</office:presentation></office:body></office:document-content>"#);
@@ -5941,7 +5984,7 @@ mod tests {
 
     /// A section from Microsoft's test suites for the Office protocols, which are licensed under the
     /// MIT license, cf. the LICENSE next to them.
-    fn onenote_fixture(name: &str) -> std::path::PathBuf {
+    pub(crate) fn onenote_fixture(name: &str) -> std::path::PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/onenote").join(name)
     }
 
