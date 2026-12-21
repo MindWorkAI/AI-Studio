@@ -536,6 +536,14 @@ impl ReadRange {
         self.from.is_some() || self.to.is_some() || self.sheet.is_some() || self.skip_characters > 0
     }
 
+    /// Whether the app puts the units it receives into a form of its own, so that the readers send
+    /// no fences around them: for a part of a file, and whenever the app asks for the facts. A
+    /// fence which closes a sheet carries the number of its last row, and the app would take it for
+    /// a piece of that row.
+    fn leaves_form_to_app(&self) -> bool {
+        self.is_part() || self.with_facts
+    }
+
     /// The first unit the app asks for.
     fn first_unit(&self) -> usize {
         self.from.map_or(1, NonZeroUsize::get)
@@ -2389,7 +2397,7 @@ async fn stream_text_file(file_path: &str, format: TextFormat, range: &ReadRange
     debug!("Reading '{file_path}' as {name}{how_chosen}.", name = encoding.encoding.name());
 
     let path = file_path.to_owned();
-    let use_md_fences = format == TextFormat::Csv && !range.is_part();
+    let use_md_fences = format == TextFormat::Csv && !range.leaves_form_to_app();
     let first_line = range.first_unit();
     let with_first_line = range.with_first_line;
     let (tx, rx) = mpsc::channel(32);
@@ -2846,11 +2854,11 @@ impl<'a> SheetSender<'a> {
 
     /// Row 0 is the fence in front of the first row.
     fn open_fence(&self) -> bool {
-        self.range.is_part() || self.send("```csv".to_string(), 0)
+        self.range.leaves_form_to_app() || self.send("```csv".to_string(), 0)
     }
 
     fn close_fence(&self) -> bool {
-        self.range.is_part() || self.send("```".to_string(), self.last_row_number)
+        self.range.leaves_form_to_app() || self.send("```".to_string(), self.last_row_number)
     }
 
     /// Sends the row of the given index, counted from 0 as calamine counts, behind the rows kept in
@@ -4979,15 +4987,15 @@ mod tests {
         assert_eq!(summary.last().map(String::as_str), Some("PartEnd complete=true resume=null more=false last=11"));
     }
 
+    /// The app puts the lines into a form of its own, so they come without the fences of a plain
+    /// read, see `ReadRange::leaves_form_to_app`.
     #[tokio::test]
     async fn a_whole_file_arrives_with_the_facts_when_the_app_asks_for_them() {
         let summary = summary_of_part("measurements.csv", "name,value\nalpha,1\n", |_| {}).await;
         assert_eq!(summary, vec![
             "Facts csv line null",
-            "Text 0 ```csv",
             "Text 1 name,value",
             "Text 2 alpha,1",
-            "Text 2 ```\n",
             "PartEnd complete=true resume=null more=false last=2",
         ]);
     }
@@ -5107,6 +5115,21 @@ mod tests {
             .filter(|event| ["Document", "Presentation", "Pdf"].iter().any(|kind| event["metadata"].get(kind).is_some()))
             .map(|event| event["content"].as_str().expect("a unit must carry text").to_string())
             .collect()
+    }
+
+    /// A workbook read whole with its facts comes without the fences of a plain read: the app puts
+    /// the rows into a form of its own, and the fence which closes a sheet would carry the number of
+    /// its last row.
+    #[tokio::test]
+    async fn a_workbook_read_whole_with_its_facts_comes_without_fences() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("people.xlsx");
+        write_people_workbook(&path);
+
+        let events = events_of_part(&path, |_| {}).await;
+        let contents: Vec<&str> = events.iter().filter_map(|event| event["content"].as_str()).filter(|content| !content.is_empty()).collect();
+        assert!(contents.iter().all(|content| !content.contains("```")), "got: {contents:?}");
+        assert!(contents.iter().any(|content| content.contains("Köln")), "got: {contents:?}");
     }
 
     /// Reads a part of a file through `extract_data`, with the facts about it. `ask` sets the part
