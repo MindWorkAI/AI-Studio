@@ -230,6 +230,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, ComputeSymbolicallyTool>();
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, FindFilesTool>();
+        builder.Services.AddSingleton<IToolImplementation, GetFileOutlineTool>();
         builder.Services.AddSingleton<IToolImplementation, ReadFileTool>();
         builder.Services.AddSingleton<IToolCollection, FilesToolCollection>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();

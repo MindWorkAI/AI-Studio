@@ -2276,11 +2276,12 @@ CONFIG["SETTINGS"] = {}
 -- Where a chat may send data after a search is set by read_web_page.internalPageOutboundDataRestriction.
 --
 -- Field names of the Files tools, which share them under the name files. Find Files, find_files,
--- searches the computer of the user for files by their names, and Read File, read_file, reads a
--- file in parts, such as some pages of a PDF file or some rows of a sheet. The tools ask the user
--- before every call, whatever DataTools.ToolApprovalMode says; only an allowance for
--- the rest of a chat spares further questions, where you permit such allowances. Requires AI Studio
--- v26.12.2 or newer; older versions ignore these fields.
+-- searches the computer of the user for files by their names. File Outline, get_file_outline, shows
+-- what a file holds and where, such as the bookmarks of a PDF file or the sheets of a workbook, and
+-- Read File, read_file, reads a file in parts, such as some pages of a PDF file or some rows of a
+-- sheet. The tools ask the user before every call, whatever DataTools.ToolApprovalMode says; only an
+-- allowance for the rest of a chat spares further questions, where you permit such allowances.
+-- Requires AI Studio v26.12.2 or newer; older versions ignore these fields.
 --   searchScope   In which folders the AI may find and read files. Allowed values are:
 --                   FIXED_FOLDERS_AND_CHAT_FOLDERS -> the folders of fixedFolders, together with
 --                                                     the folders the user chooses in a chat. This

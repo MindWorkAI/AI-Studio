@@ -1,11 +1,8 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using AIStudio.Settings;
-using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.PluginSystem;
@@ -36,16 +33,11 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
 
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(ReadFileTool).Namespace, nameof(ReadFileTool));
 
-    private const string PATH_ARGUMENT = "path";
+    private const string PATH_ARGUMENT = FilesToolReading.PATH_ARGUMENT;
     private const string SHEET_ARGUMENT = "sheet";
     private const string FROM_ARGUMENT = "from";
     private const string TO_ARGUMENT = "to";
     private const string SKIP_CHARACTERS_ARGUMENT = "skip_characters";
-
-    /// <summary>
-    /// How long the path of a file may be, label included.
-    /// </summary>
-    private const int MAX_PATH_CHARACTERS = 2_000;
 
     /// <summary>
     /// How long the name of a sheet may be. A spreadsheet program allows far less, but the facts name a sheet as the
@@ -99,7 +91,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         var webSearchRule = endsWebSearch ? WebSearchFirstRule.Build("Reading files makes", "read files") : string.Empty;
         return $"""
                 Use `read_file` to read a file on the computer of the user, e.g., one which `find_files` found or one the user named, when a request of the user calls for what it holds.
-                - A call reads one part of the file. Read only the parts a request needs: pass `from` and `to` to read a range of lines, pages, slides, or rows, e.g., the pages which a table of contents names.
+                - A call reads one part of the file. Read only the parts a request needs: pass `from` and `to` to read a range of lines, pages, slides, or rows, e.g., the pages which an entry of `get_file_outline` or a table of contents names.
                 - The result tells what the file holds in all where that is known, such as `page_count`, `slide_count`, or the names of its `sheets`. To read a range of rows of a workbook with several sheets, pass the name of a sheet in `sheet`.
                 - When `has_more` is true, `next` holds the arguments which read on where the part ends. Pass them unchanged, and read on only as far as the request of the user needs it.
                 - In the content, each line or row starts with its number and a colon, which are not part of the file. The pages of a Word file are estimated and may differ from those a word processor shows.
@@ -134,47 +126,15 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         }
     };
 
-    /// <summary>
-    /// Describes the folders whose files this chat may read.
-    /// </summary>
-    /// <remarks>
-    /// Without a folder, the tool stays out of the request, as Find Files does: the model should not learn about a tool
-    /// which can only fail.
-    /// </remarks>
-    public async ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default)
-    {
-        var settingsValues = await toolSettingsService.GetSettingsAsync(definition);
-        var roots = FilesRoots.Resolve(settingsValues, context.ChatThread, FolderList.HomeFolder);
-        return roots.Roots.Count == 0 ? null : DescribeFolders(definition.Function, roots.Roots);
-    }
+    /// <inheritdoc />
+    public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) => FilesToolReading.ResolveFunctionAsync(toolSettingsService, definition, context);
 
     /// <inheritdoc />
-    public async ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default)
-    {
-        var settingsValues = await toolSettingsService.GetSettingsAsync(definition);
-        return BuildSystemPromptInstructions(endsWebSearch: FilesToolSettings.ReadOutboundDataRestriction(settingsValues.GetValueOrDefault(FilesToolSettings.OUTBOUND_DATA_RESTRICTION_SETTING)) is not OutboundDataRestriction.UNRESTRICTED && WebSearchFirstRule.AppliesTo(context));
-    }
-
-    /// <summary>
-    /// Lists the folders whose files the model may read in the description of the function, by their labels.
-    /// </summary>
-    /// <param name="function">The function as registered.</param>
-    /// <param name="roots">The folders the tools reach, in the order to list them.</param>
-    /// <returns>The function to offer in this request.</returns>
-    internal static ToolFunctionDefinition DescribeFolders(ToolFunctionDefinition function, IReadOnlyList<FileSearchRoot> roots)
-    {
-        var description = new StringBuilder(DESCRIPTION);
-        description.AppendLineLF();
-        description.AppendLineLF();
-        description.AppendLineLF($"The folders whose files you may read, by the label which the {PATH_ARGUMENT} of a file begins with. Each includes its subfolders:");
-        foreach (var root in roots)
-            description.AppendLineLF(root.IsHomeFolder ? $"- {root.Label} (the home folder of the user)" : $"- {root.Label}");
-
-        return function with { DescriptionForLLM = description.ToString().TrimEnd() };
-    }
+    public async ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
+        BuildSystemPromptInstructions(endsWebSearch: await FilesToolReading.EndsWebSearchAsync(toolSettingsService, definition, context));
 
     private static JsonElement BuildParameters() => ToolParameterSchemaBuilder.Create()
-        .RequiredString(PATH_ARGUMENT, "The path of the file: the label of its folder, a slash, and the path inside the folder, with / between the names, as find_files writes it, e.g., ~/Documents/Offer.pdf.")
+        .RequiredString(PATH_ARGUMENT, FilesToolReading.PATH_DESCRIPTION)
         .OptionalInteger(FROM_ARGUMENT, $"Optional first unit to read, counted from 1: a line, a page, a slide, or a row of the sheet named in {SHEET_ARGUMENT}. Leave it out to start at the beginning.")
         .OptionalInteger(TO_ARGUMENT, $"Optional last unit to read, counted as {FROM_ARGUMENT}. Leave it out to read on as far as one part reaches.")
         .OptionalString(SHEET_ARGUMENT, $"Optional name of a sheet of a workbook, as the sheets of an earlier result list it. A workbook with several sheets needs it for {FROM_ARGUMENT} and {TO_ARGUMENT}. Leave it out to read every sheet from the first on.")
@@ -287,21 +247,8 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        //
-        // The folders are found again, the same way as when the tool was offered: the user may have changed the folders
-        // of the chat or the settings meanwhile, or a folder may be gone:
-        //
-        var roots = FilesRoots.Resolve(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
-        if (roots.Roots.Count == 0)
-            throw new ToolExecutionBlockedException(TB("None of the folders chosen in this chat can be reached right now, so AI Studio did not read the file."));
-
-        var request = ReadRequest(arguments, roots.Roots, FilesToolSettings.ReadExclusions(context.SettingsValues));
-
-        // A file in a local data source is as sensitive as that data source says, see LocalFileRequirements:
-        var dataSourceSecurity = context.SettingsManager.ConfigurationData.DataSourceSecurity;
-        var dataSources = LocalFileRequirements.Create(context.SettingsManager.ConfigurationData.DataSources, dataSourceSecurity.MinimumOutboundDataRestriction).Of(request.File.FullPath);
-        if (!context.ProviderConfidence.AllowsDataSourceConfidenceLevel(dataSources.Confidence))
-            throw new ToolExecutionBlockedException(TB("The file lies in a data source which the current AI model may not see, so AI Studio did not read it."));
+        var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
 
         //
         // The runtime reads no more than the room can take at the most characters a token holds, so that a part never
@@ -312,7 +259,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         if (room.Tokens is { } roomTokens)
         {
             if (roomTokens < LEAST_ROOM_TOKENS)
-                throw new ToolExecutionBlockedException(NoRoomMessage());
+                throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
 
             maxCharacters = (int)Math.Min(maxCharacters, (long)roomTokens * MOST_CHARACTERS_PER_TOKEN);
         }
@@ -323,7 +270,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         var firstLineDidNotFit = false;
         await using (var reportingScope = guardService.BeginAction())
         {
-            shownPath = (await guardService.SanitizeAsync([new PromptInjectionText(request.File.DisplayPath, PromptInjectionSource.FileNames(request.File.Root.Label))], reportingScope))[0];
+            shownPath = await FilesToolReading.ShownPathAsync(guardService, request.File, reportingScope);
             part = await rustService.ReadFilePartAsync(request.File.FullPath, partRequest, maxCharacters, reportingScope, token);
 
             //
@@ -350,19 +297,12 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         var next = kept.Rest ?? part.RestOfPart ?? FollowingPart(facts, end, partRequest);
         logger.LogInformation("A part of a file was read. ToolCallId={ToolCallId}, Format={Format}, Unit={Unit}, CharacterCount={CharacterCount}, WasCutToTheRoom={WasCutToTheRoom}, HasMore={HasMore}, RoomTokens={RoomTokens}", context.ToolCallId, facts.Format, facts.Unit, content.Length, kept.Rest is not null, next is not null, room.Tokens);
 
-        //
-        // The path alone tells something about the user, so even a part without content restricts the chat as the names
-        // of files found do, see FindFilesTool.GetOutboundDataRequirement:
-        //
-        var restriction = FilesToolSettings.ReadOutboundDataRestriction(context.SettingsValues.GetValueOrDefault(FilesToolSettings.OUTBOUND_DATA_RESTRICTION_SETTING));
         return new ToolExecutionResult
         {
             JsonContent = DescribeResult(shownPath, facts, ranges, content, next, DescribeIssues(part, facts, firstLineDidNotFit || kept.LeftOutFirstLine)),
             Sources = [BuildSource(shownPath, request.File.FullPath, facts, ranges)],
-            RequiredProviderConfidence = dataSources.Confidence > context.MinimumProviderConfidence ? dataSources.Confidence : context.MinimumProviderConfidence,
-
-            // Of two equally strict levels, the data source is named, since it restricts the chat whatever the settings of the tools say:
-            RequiredOutboundDataRestriction = dataSources.OutboundData.StricterOf(FindFilesTool.GetOutboundDataRequirement(fileCount: 1, restriction))
+            RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(dataSources, context),
+            RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(dataSources, context)
         };
     }
 
@@ -380,14 +320,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
     /// <exception cref="ArgumentException">An argument is missing or invalid, or the path names no file the tools may read.</exception>
     internal static ReadFileRequest ReadRequest(JsonElement arguments, IReadOnlyList<FileSearchRoot> roots, IReadOnlyList<string> exclusions)
     {
-        var path = ToolArgumentReader.ReadRequiredString(arguments, PATH_ARGUMENT);
-        if (path.Length > MAX_PATH_CHARACTERS)
-            throw new ArgumentException($"Argument '{PATH_ARGUMENT}' must be at most {MAX_PATH_CHARACTERS} characters long, but had {path.Length}.");
-
-        if (path.Any(char.IsControl))
-            throw new ArgumentException($"Argument '{PATH_ARGUMENT}' must not contain control characters such as line breaks.");
-
-        var file = ResolveFile(roots, path, exclusions);
+        var file = FilesToolReading.ReadFile(arguments, roots, exclusions);
         var sheet = ToolArgumentReader.ReadOptionalLine(arguments, SHEET_ARGUMENT, MAX_SHEET_CHARACTERS, "to read every sheet from the first on");
         var from = ToolArgumentReader.ReadOptionalPositiveInt(arguments, FROM_ARGUMENT, "to start at the beginning");
         var to = ToolArgumentReader.ReadOptionalPositiveInt(arguments, TO_ARGUMENT, "to read on as far as one part reaches");
@@ -398,28 +331,6 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         var start = from ?? (to is null ? null : 1);
         var withFirstLine = start > 1 && FileTypes.IsAllowedPath(file.FullPath, FileTypes.TABULAR, FileTypes.SPREADSHEET);
         return new ReadFileRequest(file, new FilePartRequest(start, to, sheet, skipCharacters, withFirstLine));
-    }
-
-    /// <summary>
-    /// Finds the file a path names, or says why it names none the tools may read.
-    /// </summary>
-    /// <exception cref="ArgumentException">The path names no file the tools may read.</exception>
-    private static FileSearchFile ResolveFile(IReadOnlyList<FileSearchRoot> roots, string path, IReadOnlyList<string> exclusions)
-    {
-        if (FileSearchRoots.TryResolveFile(roots, path, exclusions, out var file, out var issue) && file is not null)
-            return file;
-
-        throw new ArgumentException(issue switch
-        {
-            FileSearchFileIssue.UNKNOWN_FOLDER => $"Argument '{PATH_ARGUMENT}' must begin with the label of one of the listed folders and a slash, but '{path}' begins with none of {string.Join(", ", roots.Select(root => $"'{root.Label}'"))}.",
-            FileSearchFileIssue.INVALID_PATH => $"Argument '{PATH_ARGUMENT}' holds '{path}', whose part behind the label is no path inside the folder: it is absolute, holds a '..', or begins with '~'.",
-            FileSearchFileIssue.LEADS_OUTSIDE => $"The path '{path}' leads outside of its folder through a link, which the tool does not follow.",
-            FileSearchFileIssue.NOT_FOUND => $"No file exists at '{path}'. find_files finds a file by its name.",
-            FileSearchFileIssue.NOT_A_FILE => $"The path '{path}' names a folder, not a file. find_files lists the files inside it.",
-            FileSearchFileIssue.LEFT_OUT => $"The file '{path}' is hidden, or excluded in the settings of the tools, so it stays out of reach.",
-            FileSearchFileIssue.NONE => throw new UnreachableException($"The path '{path}' names a file, but the file was not returned."),
-            _ => throw new UnreachableException($"The path '{path}' names no file, but for no known reason ({issue}).")
-        });
     }
 
     /// <summary>
@@ -449,18 +360,16 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
             var fitting = tokens is { } counted ? content.Length * (long)roomTokens * FITTING_PERCENT / (100L * counted) : roomTokens;
             var target = (int)Math.Min(fitting, content.Length - 1L);
             if (target < LEAST_CHARACTERS_OF_A_PART)
-                throw new ToolExecutionBlockedException(NoRoomMessage());
+                throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
 
             kept = FilePartText.KeepWithin(facts, segments, request, target);
             if (!FilePartText.HoldsBody(kept.Segments, request))
-                throw new ToolExecutionBlockedException(NoRoomMessage());
+                throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
         }
 
         logger.LogWarning("A part of a file did not fit into the context window after {Attempts} attempts to cut it. ToolCallId={ToolCallId}, RoomTokens={RoomTokens}", MAX_FITTING_ATTEMPTS, context.ToolCallId, roomTokens);
-        throw new ToolExecutionBlockedException(NoRoomMessage());
+        throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
     }
-
-    private static string NoRoomMessage() => TB("The context window of the current AI model is nearly full, so AI Studio did not read the file. A new chat has room for it.");
 
     /// <summary>
     /// The part which follows a part that arrived whole, or null when the file ends with it.
@@ -522,7 +431,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         {
             [PATH_ARGUMENT] = shownPath,
             ["format"] = facts.Format,
-            ["unit"] = facts.Unit.ToString().ToLowerInvariant()
+            ["unit"] = FilesToolReading.UnitIdOf(facts.Unit)
         };
 
         // The number of pages or slides is a fact of the document, and only what its reader knows exactly is told:
@@ -630,38 +539,10 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
     /// Why a part could not be read, for the model.
     /// </summary>
     /// <remarks>
-    /// A failure which the arguments caused, such as a range behind the end of the file, becomes an ArgumentException,
-    /// whose text names what would have worked. A failure of the file, such as a damaged one, says what is wrong with it.
-    /// The texts of the runtime go to the model only where they concern the arguments; the others may name the full path.
+    /// A range behind the end of the file names the last unit there is, where the runtime knows it.
     /// </remarks>
     /// <param name="part">The part which failed.</param>
-    private static Exception FailureOf(FilePart part) => part.FailureCode switch
-    {
-        FileExtractionErrorCode.CANCELLED => new OperationCanceledException(),
-        FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS when part.End?.LastUnit is { } lastUnit => new ArgumentException($"Argument '{FROM_ARGUMENT}' lies behind the end of the file, whose last {UnitNameOf(part.Facts?.Unit)} is {lastUnit}."),
-        FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS or FileExtractionErrorCode.RANGE_NOT_SUPPORTED or FileExtractionErrorCode.SHEET_NOT_FOUND or FileExtractionErrorCode.INVALID_REQUEST => new ArgumentException(part.FailureMessage ?? "The arguments do not fit this file."),
-        FileExtractionErrorCode.PDF_ENCRYPTED => new FileUnreadableException("The file is protected by a password, so it cannot be read."),
-        FileExtractionErrorCode.NOT_A_VALID_PDF or FileExtractionErrorCode.NOT_A_VALID_SPREADSHEET or FileExtractionErrorCode.NOT_A_VALID_DOCUMENT or FileExtractionErrorCode.FORMAT_DETECTION_FAILED or FileExtractionErrorCode.EXTENSION_MISMATCH => new FileUnreadableException("The file is damaged, or its content does not match its type, so it cannot be read."),
-        FileExtractionErrorCode.EXECUTABLE_REJECTED => new FileUnreadableException("The file is a program, which the tool does not read."),
-        FileExtractionErrorCode.UNSUPPORTED or FileExtractionErrorCode.NOT_TEXT_CONTENT => new FileUnreadableException("The tool cannot read files of this kind as text."),
-        FileExtractionErrorCode.FILE_TOO_LARGE or FileExtractionErrorCode.PACKAGE_TOO_LARGE => new FileUnreadableException("The file is too large to be read."),
-        FileExtractionErrorCode.FILE_LOCKED => new FileUnreadableException("Another program locks the file, so it cannot be read right now."),
-        FileExtractionErrorCode.FILE_NOT_FOUND => new FileUnreadableException("The file was gone by the time it was to be read."),
-        FileExtractionErrorCode.FILE_NOT_READABLE => new FileUnreadableException("The file cannot be read, e.g., for lack of permission."),
-        FileExtractionErrorCode.NO_TEXT_EXTRACTED or FileExtractionErrorCode.NO_CONTENT or FileExtractionErrorCode.PAGE_EXTRACTION_FAILED => new FileUnreadableException("The file holds no text which the tool can read, e.g., because its pages are scanned images."),
-        FileExtractionErrorCode.PDFIUM_UNAVAILABLE or FileExtractionErrorCode.PANDOC_UNAVAILABLE => new FileUnreadableException("A component which reading files of this kind needs is missing on this computer."),
-        FileExtractionErrorCode.TIMEOUT => new FileUnreadableException("Reading the part of the file took too long."),
-        _ => new FileUnreadableException("The file could not be read.")
-    };
-
-    /// <summary>
-    /// The name of a unit in a text for the model.
-    /// </summary>
-    private static string UnitNameOf(FileReadUnit? unit) => unit switch
-    {
-        FileReadUnit.PAGE or FileReadUnit.ESTIMATED_PAGE => "page",
-        FileReadUnit.SLIDE => "slide",
-        FileReadUnit.ROW => "row",
-        _ => "line"
-    };
+    private static Exception FailureOf(FilePart part) => part is { FailureCode: FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS, End.LastUnit: { } lastUnit }
+        ? new ArgumentException($"Argument '{FROM_ARGUMENT}' lies behind the end of the file, whose last {FilesToolReading.UnitNameOf(part.Facts?.Unit)} is {lastUnit}.")
+        : FilesToolReading.FailureOf(part.FailureCode, part.FailureMessage);
 }

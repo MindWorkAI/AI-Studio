@@ -19,6 +19,7 @@ public static class ToolSelectionRules
     public const string COMPUTE_SYMBOLICALLY_TOOL_ID = "compute_symbolically";
     public const string MATHEMATICS_COLLECTION_ID = "mathematics";
     public const string FIND_FILES_TOOL_ID = "find_files";
+    public const string GET_FILE_OUTLINE_TOOL_ID = "get_file_outline";
     public const string READ_FILE_TOOL_ID = "read_file";
     public const string FILES_COLLECTION_ID = "files";
 

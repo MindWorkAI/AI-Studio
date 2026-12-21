@@ -518,6 +518,9 @@ public static class AppIcons
     /// <summary>Reports that a file, or a part of it, could not be found, such as after it was deleted, renamed, or moved.</summary>
     public const string FILE_NOT_FOUND = LucideIcons.FILE_QUESTION_MARK;
 
+    /// <summary>Stands for the tool that shows what a file on the computer of the user holds and where, such as its headings.</summary>
+    public const string FILE_OUTLINE = LucideIcons.TABLE_OF_CONTENTS;
+
     /// <summary>Marks the size of files, such as a file size, the total size of matching files, or the size limit of a data source.</summary>
     public const string FILE_SIZE = LucideIcons.RULER_DIMENSION_LINE;
 

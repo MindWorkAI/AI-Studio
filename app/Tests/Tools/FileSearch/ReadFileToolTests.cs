@@ -382,7 +382,7 @@ public sealed class ReadFileToolTests
     {
         var roots = FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, this.testRoot);
 
-        var function = ReadFileTool.DescribeFolders(this.tool.GetDefinition().Function, roots.Roots);
+        var function = FilesToolReading.DescribeFolders(this.tool.GetDefinition().Function, roots.Roots);
 
         using (Assert.EnterMultipleScope())
         {
