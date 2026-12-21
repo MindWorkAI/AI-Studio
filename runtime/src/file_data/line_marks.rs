@@ -19,8 +19,14 @@ const _: () = assert!(LINE_MARK_SPACING as usize >= 4 * CONTEXT_BYTES);
 /// that the marks of a file of any size take at most 256 KiB.
 const MAX_LINE_MARKS: usize = 16_384;
 
-/// How many files the runtime keeps the marks of. The file read least recently goes first.
-const REMEMBERED_LINE_MARK_FILES: usize = 16;
+/// How many files the runtime keeps the marks of, enough for several agents which read files at
+/// the same time. Only a file larger than `LINE_MARK_SPACING` has marks. The file read least
+/// recently goes first.
+const REMEMBERED_LINE_MARK_FILES: usize = 128;
+
+/// How many bytes the marks of all files take at most, enough for about 128 files of 256 MiB or 32
+/// files of 1 GiB and more. Beyond, the file read least recently goes first.
+const MAX_LINE_MARK_BYTES: usize = 8 * 1024 * 1024;
 
 /// Where a line of a text file starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,10 +77,19 @@ impl LineMarks {
         }
 
         self.marks.insert(index, mark);
-        while self.marks.len() > max_marks {
-            self.spacing *= 2;
-            self.thin_out();
+        if self.marks.len() > max_marks {
+            while self.marks.len() > max_marks {
+                self.spacing *= 2;
+                self.thin_out();
+            }
+
+            self.marks.shrink_to(max_marks);
         }
+    }
+
+    /// How many bytes the marks take, see `MAX_LINE_MARK_BYTES`.
+    fn bytes(&self) -> usize {
+        self.marks.capacity() * size_of::<LineMark>()
     }
 
     /// Keeps only marks which lie at least `spacing` apart, counted from the start of the file.
@@ -93,9 +108,20 @@ impl LineMarks {
 }
 
 /// The marks of the text files read last.
-#[derive(Default)]
 struct LineMarkMemory {
     entries: VecDeque<(TextFileVersion, LineMarks)>,
+
+    /// See `REMEMBERED_LINE_MARK_FILES`.
+    max_files: usize,
+
+    /// See `MAX_LINE_MARK_BYTES`.
+    max_bytes: usize,
+}
+
+impl Default for LineMarkMemory {
+    fn default() -> Self {
+        Self { entries: VecDeque::new(), max_files: REMEMBERED_LINE_MARK_FILES, max_bytes: MAX_LINE_MARK_BYTES }
+    }
 }
 
 impl LineMarkMemory {
@@ -122,11 +148,15 @@ impl LineMarkMemory {
             marks.add(mark, MAX_LINE_MARKS);
         }
 
-        if self.entries.len() >= REMEMBERED_LINE_MARK_FILES {
+        // The file just read stays, even when its marks alone take more than the bytes allowed:
+        self.entries.push_back((version, marks));
+        while self.entries.len() > self.max_files || (self.entries.len() > 1 && self.bytes() > self.max_bytes) {
             self.entries.pop_front();
         }
+    }
 
-        self.entries.push_back((version, marks));
+    fn bytes(&self) -> usize {
+        self.entries.iter().map(|(_, marks)| marks.bytes()).sum()
     }
 
     fn forget(&mut self, version: &TextFileVersion) {
@@ -452,5 +482,36 @@ pub(super) mod tests {
         memory.learn(version(REMEMBERED_LINE_MARK_FILES), vec![LineMark { line: 2, byte: LINE_MARK_SPACING }]);
         assert!(memory.recall(&version(0)).is_some(), "the file read last stays");
         assert!(memory.recall(&version(1)).is_none(), "the file read least recently goes");
+    }
+
+    #[test]
+    fn the_memory_lets_files_go_once_their_marks_take_too_many_bytes() {
+        let version = |number: usize| TextFileVersion { path: PathBuf::from(format!("/line-marks-test/large {number}.txt")), size: 1, modified: SystemTime::UNIX_EPOCH };
+        let marks = || (1..=100).map(|index| LineMark { line: index * 10, byte: index as u64 * LINE_MARK_SPACING });
+        let mut memory = LineMarkMemory { max_bytes: usize::MAX, ..LineMarkMemory::default() };
+        memory.learn(version(0), marks());
+        let bytes_of_one_file = memory.bytes();
+        assert!(bytes_of_one_file >= 100 * size_of::<LineMark>(), "got {bytes_of_one_file} bytes");
+
+        memory.max_bytes = 2 * bytes_of_one_file;
+        memory.learn(version(1), marks());
+        memory.learn(version(2), marks());
+        assert!(memory.recall(&version(0)).is_none(), "the file read least recently goes");
+        assert!(memory.recall(&version(1)).is_some() && memory.recall(&version(2)).is_some());
+
+        memory.max_bytes = 1;
+        memory.learn(version(3), marks());
+        assert_eq!(memory.entries.len(), 1, "only the file read last stays");
+        assert!(memory.recall(&version(3)).is_some(), "the file read last stays, however many bytes its marks take");
+    }
+
+    #[test]
+    fn the_marks_of_a_file_of_any_size_take_at_most_256_kib() {
+        let mut marks = LineMarks::default();
+        for index in 1..=3 * MAX_LINE_MARKS as u64 {
+            marks.add(LineMark { line: index as usize * 10, byte: index * LINE_MARK_SPACING }, MAX_LINE_MARKS);
+        }
+
+        assert!(marks.bytes() <= 256 * 1024, "got {} bytes", marks.bytes());
     }
 }
