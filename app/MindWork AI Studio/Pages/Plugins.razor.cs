@@ -189,6 +189,16 @@ public partial class Plugins : MSGComponentBase
     /// </remarks>
     private bool IsPluginWorking(IPluginMetadata pluginMeta) => this.SettingsManager.IsPluginEnabled(pluginMeta) && !this.IsDisabledByItsCategories(pluginMeta);
 
+    /// <summary>
+    /// Whether this page lists a plugin, cf. PluginTypeExtensions.IsShownOnPluginPage.
+    /// </summary>
+    /// <remarks>
+    /// The table filters instead of getting a filtered list, so that it keeps the list it has and,
+    /// with it, which of its groups are open. The page renders again when the preview features
+    /// change, since they arrive with CONFIGURATION_CHANGED.
+    /// </remarks>
+    private bool IsShownOnThisPage(IPluginMetadata pluginMeta) => pluginMeta.Type.IsShownOnPluginPage(this.SettingsManager);
+
     private bool IsActivationSwitchDisabled(IPluginMetadata pluginMeta, bool isEnabled)
     {
         // An assistant plugin your organization requires to stay enabled, or disabled through its

@@ -9,4 +9,5 @@ public enum PluginType
     CONFIGURATION,
     THEME,
     MODEL,
+    TOOL,
 }

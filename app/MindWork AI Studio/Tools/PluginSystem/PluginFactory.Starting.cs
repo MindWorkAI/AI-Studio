@@ -112,7 +112,11 @@ public static partial class PluginFactory
                 // somebody has to enable first would leave half the installations answering
                 // differently from the other half for no reason anyone could see.
                 //
-                if (availablePlugin.IsInternal || SettingsManagerAccess.IsPluginEnabled(availablePlugin) || availablePlugin.Type is PluginType.CONFIGURATION or PluginType.ASSISTANT or PluginType.MODEL)
+                // A tool plugin starts whether it is switched on or not. Whether its tools may be
+                // used is decided each time they are offered, so that switching the plugin or its
+                // preview on or off takes effect without a restart.
+                //
+                if (availablePlugin.IsInternal || SettingsManagerAccess.IsPluginEnabled(availablePlugin) || availablePlugin.Type is PluginType.CONFIGURATION or PluginType.ASSISTANT or PluginType.MODEL or PluginType.TOOL)
                     if(await StartWithTimeout(availablePlugin, cancellationToken) is { IsValid: true } plugin)
                     {
                         if (plugin is PluginConfiguration configPlugin)
@@ -136,6 +140,13 @@ public static partial class PluginFactory
         // would be the answer everybody gets until the next reload.
         //
         ModelRegistry.Shared.Declare(GetModelDeclarations());
+
+        //
+        // The same holds for the tools: the registry asks its sources for them only while it
+        // rebuilds, and the tools of a tool plugin come and go with the plugin. A component which
+        // lists the tools as soon as it hears about the reload would otherwise list the old ones:
+        //
+        ToolRegistryAccess.Rebuild();
 
         // Inform all components that the plugins have been reloaded or started:
         await MessageBus.INSTANCE.SendMessage<bool>(null, Event.PLUGINS_RELOADED);

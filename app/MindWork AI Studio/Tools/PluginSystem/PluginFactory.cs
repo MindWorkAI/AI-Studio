@@ -1,6 +1,7 @@
 using AIStudio.Models.Plugins;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tools.PluginSystem;
 
@@ -8,6 +9,7 @@ public static partial class PluginFactory
 {
     private static readonly ILogger LOG = Program.LOGGER_FACTORY.CreateLogger(nameof(PluginFactory));
     private static SettingsManager SettingsManagerAccess => Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>();
+    private static ToolRegistry ToolRegistryAccess => Program.SERVICE_PROVIDER.GetRequiredService<ToolRegistry>();
 
     private static string DATA_DIR = string.Empty;
     private static string PLUGINS_ROOT = string.Empty;

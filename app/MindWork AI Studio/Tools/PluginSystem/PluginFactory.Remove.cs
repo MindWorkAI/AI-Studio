@@ -1,4 +1,5 @@
 using AIStudio.Models.Registry;
+using AIStudio.Tools.PluginSystem.ToolPlugins;
 
 namespace AIStudio.Tools.PluginSystem;
 
@@ -69,6 +70,7 @@ public static partial class PluginFactory
         // several plugins:
         //
         var unloadedAModelPlugin = false;
+        var unloadedAToolPlugin = false;
         foreach (var plugin in AVAILABLE_PLUGINS.Where(plugin => IsPathInside(configurationDirectory, plugin.LocalPath)).ToList())
         {
             AVAILABLE_PLUGINS.Remove(plugin);
@@ -77,6 +79,7 @@ public static partial class PluginFactory
             {
                 RUNNING_PLUGINS.Remove(runningPluginToRemove);
                 unloadedAModelPlugin |= runningPluginToRemove is PluginModels;
+                unloadedAToolPlugin |= runningPluginToRemove is PluginTools;
 
                 // The plugin is unloaded, so its Lua runtime is of no use anymore:
                 runningPluginToRemove.Dispose();
@@ -89,10 +92,13 @@ public static partial class PluginFactory
         // This clean-up runs after the plugins were started, and nothing starts them again
         // afterwards. A model plugin whose configuration is gone would otherwise go on describing
         // models until the next restart, which is the one thing withdrawing a configuration has to
-        // stop:
+        // stop. The same holds for the tools of a tool plugin:
         //
         if (unloadedAModelPlugin)
             ModelRegistry.Shared.Declare(GetModelDeclarations());
+
+        if (unloadedAToolPlugin)
+            ToolRegistryAccess.Rebuild();
 
         if (!Directory.Exists(configurationDirectory))
             return;

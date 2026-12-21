@@ -4,6 +4,7 @@ using System.Text;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem.Assistants;
+using AIStudio.Tools.PluginSystem.ToolPlugins;
 using Lua;
 using Lua.Platforms;
 using Lua.Standard;
@@ -548,6 +549,9 @@ public static partial class PluginFactory
                 var modelPlugin = new PluginModels(isInternal, state, type);
                 modelPlugin.TryLoad();
                 return modelPlugin;
+
+            case PluginType.TOOL:
+                return new PluginTools(isInternal, state, type);
 
             default:
                 return new NoPlugin("This plugin type is not supported yet. Please try again with a future version of AI Studio.");
