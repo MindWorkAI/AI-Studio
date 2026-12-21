@@ -38,6 +38,7 @@ use crate::onenote_markdown;
 use crate::office_package;
 
 pub mod outline;
+pub mod phrases;
 mod line_marks;
 
 #[derive(Debug, Serialize)]

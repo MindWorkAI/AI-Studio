@@ -30,7 +30,7 @@
 pub mod api;
 
 mod decode;
-mod normalize;
+pub(crate) mod normalize;
 mod rules;
 
 use normalize::MappedText;
