@@ -137,6 +137,13 @@ public partial class AttachDocuments : MSGComponentBase
     private const Placement TOOLBAR_TOOLTIP_PLACEMENT = Placement.Top;
     private static readonly string DROP_FILES_HERE_TEXT = TB("Drop files here to attach them.");
 
+    /// <summary>
+    /// What the field says while a path hovers over it: it names folders as well when somebody takes them, see FoldersDropped.
+    /// </summary>
+    private string DropFieldText => this.FoldersDropped.HasDelegate
+        ? T("Drop files here to attach them, or folders for the Files tools.")
+        : DROP_FILES_HERE_TEXT;
+
     private bool isFileDialogOpen;
     private ImportOwner EffectiveImportOwner => this.OwnerChat is not null
         ? Tools.Imports.ImportOwner.ForChat(this.OwnerChat.ChatId)

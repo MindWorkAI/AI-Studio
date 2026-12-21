@@ -7,7 +7,7 @@
     as well, and marks itself while a path hovers over it.
 *@
 <PathDropZone IdPrefix="chat-search-folders" Frameless="@true" Disabled="@this.CannotAddFolders" OnPathsDropped="@this.PathsDroppedAsync" Context="isDropTarget">
-    <div class="border-dashed border rounded-lg pa-2 ml-2 mt-1" style="@(isDropTarget ? PathDropZone.FIELD_HIGHLIGHT_STYLE : string.Empty)">
+    <div class="border-dashed border rounded-lg pa-2 @this.Class" style="@(isDropTarget ? PathDropZone.FIELD_HIGHLIGHT_STYLE : string.Empty)">
         <MudJustifiedText Typo="Typo.caption" HtmlTag="div" Class="mb-1">@this.Explanation</MudJustifiedText>
         @foreach (var folder in this.Folders)
         {

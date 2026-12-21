@@ -29,6 +29,12 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
     [Parameter]
     public bool Disabled { get; set; }
 
+    /// <summary>
+    /// The margins of the frame: by default those for its place below the row of the Files tools in the tool selection.
+    /// </summary>
+    [Parameter]
+    public string Class { get; set; } = "ml-2 mt-1";
+
     [Inject]
     private ToolRegistry ToolRegistry { get; init; } = null!;
 

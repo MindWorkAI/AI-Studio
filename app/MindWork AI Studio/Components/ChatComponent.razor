@@ -120,6 +120,11 @@
             </MudTooltip>
             
             <AttachDocuments Name="File Attachments" DocumentPaths="@this.ComposerState.FileAttachments" DocumentPathsChanged="@this.ComposerAttachmentsChanged" CatchAllDocuments="true" UseSmallForm="true" ShowMediaStatus="false" Provider="@this.Provider" OwnerChat="@this.ChatThread" EnsureOwnerChatAsync="@this.EnsureMediaImportChatAsync" KeepPreviewedText="@this.KeepPreviewedTextAsync" FoldersDropped="@this.FoldersDroppedCallback" FoldersRefusedHint="@this.DroppedFoldersHint" Disabled="@(!this.CanAttachFiles)"/>
+
+            @if (this.TakesDroppedFolders)
+            {
+                <ChatSearchFoldersButton Folders="@this.CurrentSearchFolders" FoldersChanged="@this.SearchFoldersChanged" Disabled="@this.IsCurrentChatStreaming"/>
+            }
             
             <MudTooltip Text="@T("Show all files attached to this chat")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
                 <MudIconButton Icon="@AppIcons.ATTACHED_FILES" Disabled="@(!this.HasSentFileAttachments)" OnClick="@this.ShowSentFileAttachments"/>
