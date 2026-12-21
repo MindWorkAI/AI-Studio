@@ -8920,7 +8920,7 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T143112277"] = "Dateien 
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1543974632"] = "Die Mediendatei konnte nicht transkribiert werden."
 
 -- Drop files here to attach them, or folders for the Files tools.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1707474501"] = "Ziehen Sie Dateien hierher, um sie anzuhängen, oder Ordner für die Datei-Tools."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1707474501"] = "Dateien hier ablegen, um sie anzuhängen, oder Ordner für die Datei-Werkzeuge."
 
 -- Click here to attach files.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1875575968"] = "Klicken Sie hier, um Dateien anzuhängen."
@@ -9175,10 +9175,10 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T831965343::INFORMAL"] = "
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T857715435"] = "ca. {0} Token"
 
 -- The AI may find and read files in the folder '{0}' in this chat. Click here to see or change the folders.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1108492214"] = "Die KI darf in diesem Chat Dateien im Ordner '{0}' finden und lesen. Klicken Sie hier, um die Ordner anzuzeigen oder zu ändern."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1108492214"] = "Die KI darf in diesem Chat Dateien im Ordner „{0}“ finden und lesen. Klicken Sie hier, um die Ordner anzuzeigen oder zu ändern."
 
 -- The AI may find and read files in the folder '{0}' in this chat. Click here to see or change the folders.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1108492214::INFORMAL"] = "Die KI darf in diesem Chat Dateien im Ordner '{0}' finden und lesen. Klicke hier, um die Ordner anzuzeigen oder zu ändern."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1108492214::INFORMAL"] = "Die KI darf in diesem Chat Dateien im Ordner „{0}“ finden und lesen. Klicke hier, um die Ordner anzuzeigen oder zu ändern."
 
 -- The AI may find and read files in {0} folders in this chat. Click here to see or change them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T2054062400"] = "Die KI darf in diesem Chat Dateien in {0} Ordnern finden und lesen. Klicken Sie hier, um sie anzuzeigen oder zu ändern."
