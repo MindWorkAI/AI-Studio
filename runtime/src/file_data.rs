@@ -32,6 +32,7 @@ use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 use tokenizers::tokenizer::Tokenizer;
 use typed_path::{PathType, TypedPath};
+use unicode_normalization::UnicodeNormalization;
 use crate::onenote_markdown;
 use crate::office_package;
 
@@ -229,6 +230,9 @@ pub enum ReadUnit {
     /// The slides of a presentation.
     Slide,
 
+    /// The rows of a sheet of a workbook, numbered as the spreadsheet program numbers them.
+    Row,
+
     /// A file without units, such as a web page, where a part can only start behind a number of
     /// characters, see `ExtractDataQuery::skip_characters`.
     Character,
@@ -290,6 +294,9 @@ pub enum ExtractionErrorCode {
     /// The part the app asked for starts behind the end of the file. `Metadata::PartEnd` tells
     /// where the file ends.
     RangeOutOfBounds,
+
+    /// The workbook has no sheet of the name the app asked for. `Metadata::Facts` names its sheets.
+    SheetNotFound,
 
     Unsupported,
 
@@ -472,6 +479,11 @@ pub struct ExtractDataQuery {
     #[serde(default)]
     to: Option<NonZeroUsize>,
 
+    /// The sheet of a workbook to read, by the name `Metadata::Facts` gives it, i.e., as the
+    /// prompt-injection filter left it. Without it, every sheet is read, from the first on.
+    #[serde(default)]
+    sheet: Option<String>,
+
     /// How many characters at the start of the part the app received already, counted in UTF-16
     /// code units as .NET counts, of the content as the prompt-injection filter released it. The app
     /// passes what it received of the unit where the last part stopped, see `Metadata::PartEnd`.
@@ -494,6 +506,7 @@ pub struct ExtractDataQuery {
 struct ReadRange {
     from: Option<NonZeroUsize>,
     to: Option<NonZeroUsize>,
+    sheet: Option<String>,
     skip_characters: usize,
     with_first_line: bool,
     with_facts: bool,
@@ -508,6 +521,7 @@ impl ReadRange {
         Ok(Self {
             from: query.from,
             to: query.to,
+            sheet: query.sheet.clone(),
             skip_characters: query.skip_characters,
             with_first_line: query.with_first_line,
             with_facts: query.with_facts,
@@ -516,7 +530,7 @@ impl ReadRange {
 
     /// Whether the app asks for a part of the file rather than for all of it.
     fn is_part(&self) -> bool {
-        self.from.is_some() || self.to.is_some() || self.skip_characters > 0
+        self.from.is_some() || self.to.is_some() || self.sheet.is_some() || self.skip_characters > 0
     }
 
     /// The first unit the app asks for.
@@ -1040,8 +1054,9 @@ fn filtered_events(
         let mut budget = CharacterBudget::new(max_characters);
         let mut tracker = RangeTracker::new(range);
 
-        // Whether the source came to its end, which tells how far the file goes:
+        // Whether the source came to its end, which tells how far the file goes, unless it failed:
         let mut source_ended = false;
+        let mut source_failed = false;
 
         // Whether reading stopped at a chunk behind the part, and whether content follows the part:
         let mut stopped_behind_part = false;
@@ -1146,6 +1161,7 @@ fn filtered_events(
                 },
 
                 Err(e) => {
+                    source_failed = true;
                     let extraction_error = ExtractionError::from_boxed(e.as_ref());
                     error!("Extraction failed for '{path_ref}': {extraction_error}");
 
@@ -1235,7 +1251,7 @@ fn filtered_events(
         // A blank line behind the part says nothing about whether content follows it, so the app
         // which asked for the facts learns what comes after it:
         //
-        if with_facts && sanitizer.is_some() && !is_shortened && !content_follows_part && !source_ended {
+        if with_facts && sanitizer.is_some() && !is_shortened && !content_follows_part && !source_ended && !source_failed {
             match next_content(&mut source, &mut tracker).await {
                 NextContent::Inside(_) | NextContent::Behind => content_follows_part = true,
                 NextContent::Nothing => source_ended = true,
@@ -1244,7 +1260,7 @@ fn filtered_events(
 
         drop(source);
 
-        if source_ended && tracker.starts_behind_the_end() {
+        if source_ended && !source_failed && tracker.starts_behind_the_end() {
             yield error_event(&ExtractionError::new(
                 ExtractionErrorCode::RangeOutOfBounds,
                 format!("The part starts at {from}, behind the end of the file.", from = tracker.range.first_unit()),
@@ -1464,11 +1480,11 @@ impl ExtractionRoute {
             | ExtractionRoute::PresentationPptx
             | ExtractionRoute::PresentationOdp
             | ExtractionRoute::OneNote
+            | ExtractionRoute::Spreadsheet
             | ExtractionRoute::Csv
             | ExtractionRoute::Text => true,
 
-            ExtractionRoute::Spreadsheet
-            | ExtractionRoute::Image
+            ExtractionRoute::Image
             | ExtractionRoute::Executable
             | ExtractionRoute::Unsupported => false,
         }
@@ -1661,6 +1677,14 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, ran
             ).into());
         },
 
+        _ if range.sheet.is_some() && route != ExtractionRoute::Spreadsheet => {
+            return Err(ExtractionError::with_detected_format(
+                ExtractionErrorCode::RangeNotSupported,
+                format!("The format '{name}' has no sheets.", name = fmt.name()),
+                &fmt,
+            ).into());
+        },
+
         ExtractionRoute::PandocHtml if range.has_units() => {
             return Err(ExtractionError::with_detected_format(
                 ExtractionErrorCode::RangeNotSupported,
@@ -1700,7 +1724,7 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, ran
         ExtractionRoute::PresentationPptx => stream_presentation(file_path, extract_images, PresentationFormat::Pptx, stream_id, range).await?,
         ExtractionRoute::PresentationOdp => stream_presentation(file_path, extract_images, PresentationFormat::Odp, stream_id, range).await?,
         ExtractionRoute::OneNote => stream_onenote_section(file_path, extract_images, stream_id, range).await?,
-        ExtractionRoute::Spreadsheet => stream_spreadsheet_as_csv(file_path).await?,
+        ExtractionRoute::Spreadsheet => stream_spreadsheet_as_csv(file_path, range).await?,
         ExtractionRoute::Csv => stream_text_file(file_path, TextFormat::Csv, range).await?,
         ExtractionRoute::Text => stream_text_file(file_path, TextFormat::Text, range).await?,
         ExtractionRoute::Image => chunk_image(file_path).await?,
@@ -2503,6 +2527,9 @@ fn classify_presentation_error(error: &PresentationError) -> ExtractionErrorCode
 
 /// Sends the rows of one sheet as lines of CSV, inside a Markdown fence, and counts their readable
 /// characters.
+///
+/// For a part of the workbook, see `ReadRange`, the rows in front of it are left out unsent, and
+/// neither are the fences: the app puts the rows of a part into a form of its own.
 struct SheetSender<'a> {
     tx: &'a mpsc::Sender<Result<Chunk>>,
 
@@ -2512,15 +2539,35 @@ struct SheetSender<'a> {
     /// The name the app receives, which the prompt-injection filter checked, see `filtered_sheet_name`.
     shown_name: &'a str,
 
+    /// The part of the workbook the app asks for.
+    range: &'a ReadRange,
+
     number_of_characters: usize,
+
+    /// The number of rows sent.
+    number_of_rows: usize,
 
     /// The number of the last row sent, 0 before the first one.
     last_row_number: usize,
 }
 
 impl<'a> SheetSender<'a> {
-    fn new(tx: &'a mpsc::Sender<Result<Chunk>>, sheet_name: &'a str, shown_name: &'a str) -> Self {
-        Self { tx, sheet_name, shown_name, number_of_characters: 0, last_row_number: 0 }
+    fn new(tx: &'a mpsc::Sender<Result<Chunk>>, sheet_name: &'a str, shown_name: &'a str, range: &'a ReadRange) -> Self {
+        Self { tx, sheet_name, shown_name, range, number_of_characters: 0, number_of_rows: 0, last_row_number: 0 }
+    }
+
+    /// Whether the app takes the row of the given index, counted from 0 as calamine counts: a row
+    /// of the part, or the first row of the sheet, which usually names the columns, when the app
+    /// asks for it. A row which the app does not take is not even converted.
+    fn takes_row(&self, row_index: u32, first_row_index: u32) -> bool {
+        !self.range.is_before(row_index as usize + 1) || (self.range.with_first_line && row_index == first_row_index)
+    }
+
+    /// Tells the app where a sheet ends whose rows all lie in front of the part, so that the app
+    /// learns where it ends. The row goes without its content, which the app did not ask for.
+    /// Returns `false` once nobody listens anymore.
+    fn mark_end(&self, last_row_index: u32, first_row_index: u32) -> bool {
+        self.takes_row(last_row_index, first_row_index) || self.send(String::new(), last_row_index as usize + 1)
     }
 
     /// Sends a chunk of the sheet, and returns `false` once nobody listens anymore.
@@ -2533,11 +2580,11 @@ impl<'a> SheetSender<'a> {
 
     /// Row 0 is the fence in front of the first row.
     fn open_fence(&self) -> bool {
-        self.send("```csv".to_string(), 0)
+        self.range.is_part() || self.send("```csv".to_string(), 0)
     }
 
     fn close_fence(&self) -> bool {
-        self.send("```".to_string(), self.last_row_number)
+        self.range.is_part() || self.send("```".to_string(), self.last_row_number)
     }
 
     /// Sends the row of the given index, counted from 0 as calamine counts.
@@ -2548,6 +2595,7 @@ impl<'a> SheetSender<'a> {
         // The fences around each sheet are left out for the same reason.
         //
         self.number_of_characters += cells.iter().map(|cell| readable_character_count(cell)).sum::<usize>();
+        self.number_of_rows += 1;
 
         //
         // Rows are numbered as the spreadsheet program numbers them, so a passage can be found
@@ -2686,7 +2734,7 @@ fn send_rows_in_order(workbook: &mut dyn CellByCellWorkbook, layout: SheetLayout
 
         // The rows in front of this cell are complete:
         while row_index < cell_row {
-            if !sheet.send_row(row_index, &row) {
+            if sheet.takes_row(row_index, layout.first_row) && !sheet.send_row(row_index, &row) {
                 listening = false;
                 return ControlFlow::Break(());
             }
@@ -2699,7 +2747,9 @@ fn send_rows_in_order(workbook: &mut dyn CellByCellWorkbook, layout: SheetLayout
         // A cell outside the bounds found before means that the file changed in between. calamine
         // leaves such a cell out as well, instead of failing.
         //
-        if let Some(cell) = cell_column.checked_sub(layout.first_column).and_then(|column| row.get_mut(column as usize)) {
+        if sheet.takes_row(cell_row, layout.first_row)
+            && let Some(cell) = cell_column.checked_sub(layout.first_column).and_then(|column| row.get_mut(column as usize))
+        {
             *cell = Data::from(value.clone()).to_string();
         }
 
@@ -2708,12 +2758,15 @@ fn send_rows_in_order(workbook: &mut dyn CellByCellWorkbook, layout: SheetLayout
 
     // The last row, which no further cell completed:
     while listening && row_index <= layout.last_row {
-        listening = sheet.send_row(row_index, &row);
+        if sheet.takes_row(row_index, layout.first_row) {
+            listening = sheet.send_row(row_index, &row);
+        }
+
         row.iter_mut().for_each(String::clear);
         row_index += 1;
     }
 
-    Ok(listening)
+    Ok(listening && sheet.mark_end(layout.last_row, layout.first_row))
 }
 
 /// Sends a sheet row by row, reading its cells twice: first for its bounds, since every row spans
@@ -2762,10 +2815,19 @@ fn send_whole_sheet<RS: std::io::Read + std::io::Seek>(workbook: &mut Sheets<RS>
 
     let first_row = range.start().map_or(0, |(row, _)| row);
     for (offset, row) in range.rows().enumerate() {
+        let row_index = first_row + offset as u32;
+        if !sheet.takes_row(row_index, first_row) {
+            continue;
+        }
+
         let cells = row.iter().map(|cell| cell.to_string()).collect::<Vec<_>>();
-        if !sheet.send_row(first_row + offset as u32, &cells) {
+        if !sheet.send_row(row_index, &cells) {
             return SheetOutcome::NobodyListens;
         }
+    }
+
+    if let Some((last_row, _)) = range.end() && !sheet.mark_end(last_row, first_row) {
+        return SheetOutcome::NobodyListens;
     }
 
     if sheet.close_fence() { SheetOutcome::Sent } else { SheetOutcome::NobodyListens }
@@ -2789,8 +2851,48 @@ fn filtered_sheet_name(sheet_name: &str, tx: &mpsc::Sender<Result<Chunk>>) -> Op
     Some(shown_name)
 }
 
-async fn stream_spreadsheet_as_csv(file_path: &str) -> Result<ChunkStream> {
+/// The name of the format of a workbook, as `Metadata::Facts` gives it.
+fn workbook_format<RS>(workbook: &Sheets<RS>) -> &'static str {
+    match workbook {
+        Sheets::Xlsx(_) => "xlsx",
+        Sheets::Xlsb(_) => "xlsb",
+        Sheets::Xls(_) => "xls",
+        Sheets::Ods(_) => "ods",
+    }
+}
+
+/// The sheets of a workbook which the app asks for, by their index, or the failure which tells the
+/// app why there are none.
+///
+/// The app names a sheet as `Metadata::Facts` gave it to the app, i.e., as the prompt-injection
+/// filter left it, and possibly in another Unicode normalization than the file, e.g., as macOS
+/// passes on what the user typed.
+fn sheets_of_part(range: &ReadRange, shown_names: &[String]) -> std::result::Result<Vec<usize>, ExtractionError> {
+    match &range.sheet {
+        Some(requested) => shown_names.iter()
+            .position(|shown_name| shown_name.nfc().eq(requested.nfc()))
+            .map(|index| vec![index])
+            .ok_or_else(|| ExtractionError::new(
+                ExtractionErrorCode::SheetNotFound,
+                format!("The workbook has no sheet of that name. Its sheets are: {names}.", names = shown_names.iter().map(|name| format!("'{name}'")).collect::<Vec<_>>().join(", ")),
+            )),
+
+        //
+        // Each sheet numbers its rows from 1, so a range of rows across several sheets would mean
+        // nothing:
+        //
+        None if range.has_units() && shown_names.len() > 1 => Err(ExtractionError::new(
+            ExtractionErrorCode::InvalidRequest,
+            format!("The workbook has {count} sheets, so a range of rows needs the name of a sheet.", count = shown_names.len()),
+        )),
+
+        None => Ok((0..shown_names.len()).collect()),
+    }
+}
+
+async fn stream_spreadsheet_as_csv(file_path: &str, range: &ReadRange) -> Result<ChunkStream> {
     let path = file_path.to_owned();
+    let range = range.clone();
     let (tx, rx) = mpsc::channel(10);
 
     tokio::task::spawn_blocking(move || {
@@ -2805,15 +2907,47 @@ async fn stream_spreadsheet_as_csv(file_path: &str) -> Result<ChunkStream> {
             }
         };
 
-        let mut number_of_sheets = 0;
-        let mut number_of_characters = 0;
-
-        for sheet_name in workbook.sheet_names() {
-            let Some(shown_name) = filtered_sheet_name(&sheet_name, &tx) else {
+        //
+        // The names of all sheets pass the filter up front: the facts about the workbook name them
+        // all, ahead of its content.
+        //
+        let sheet_names = workbook.sheet_names();
+        let mut shown_names = Vec::with_capacity(sheet_names.len());
+        for sheet_name in &sheet_names {
+            let Some(shown_name) = filtered_sheet_name(sheet_name, &tx) else {
                 return;
             };
 
-            let mut sheet = SheetSender::new(&tx, &sheet_name, &shown_name);
+            shown_names.push(shown_name);
+        }
+
+        let facts = Metadata::Facts {
+            format: workbook_format(&workbook).to_string(),
+            unit: ReadUnit::Row,
+            unit_count: None,
+            sheet_names: Some(shown_names.clone()),
+        };
+
+        if tx.blocking_send(Ok(Chunk::new(String::new(), facts))).is_err() {
+            return;
+        }
+
+        let sheets = match sheets_of_part(&range, &shown_names) {
+            Ok(sheets) => sheets,
+            Err(e) => {
+                let _ = tx.blocking_send(Err(e.into()));
+                return;
+            },
+        };
+
+        let mut number_of_sheets = 0;
+        let mut number_of_rows = 0;
+        let mut number_of_characters = 0;
+
+        for index in sheets {
+            let sheet_name = &sheet_names[index];
+            let shown_name = &shown_names[index];
+            let mut sheet = SheetSender::new(&tx, sheet_name, shown_name, &range);
 
             //
             // XLSX and XLSB sheets are read row by row. calamine would gather all cells of a sheet
@@ -2827,6 +2961,7 @@ async fn stream_spreadsheet_as_csv(file_path: &str) -> Result<ChunkStream> {
             };
 
             number_of_characters += sheet.number_of_characters;
+            number_of_rows += sheet.number_of_rows;
             match outcome {
                 SheetOutcome::Sent => number_of_sheets += 1,
                 SheetOutcome::NobodyListens => return,
@@ -2854,7 +2989,7 @@ async fn stream_spreadsheet_as_csv(file_path: &str) -> Result<ChunkStream> {
         // Without this marker, an empty workbook arrives as a handful of Markdown fences with
         // nothing between them, and the AI would answer as if that were the content of the file.
         //
-        if number_of_characters == 0 {
+        if range.reports_missing_text(number_of_rows, number_of_characters) {
             warn!("No text could be extracted from '{path}': {number_of_sheets} sheet(s), all of them without any cell content.");
 
             let _ = tx.blocking_send(Ok(Chunk::from_error(&ExtractionError::new(
@@ -4312,8 +4447,9 @@ mod tests {
         assert_eq!(extracted.lines, vec!["```csv", "name,value", "alpha,1", "```\n"]);
     }
 
-    /// The events of an extraction, in short: `Text <line> <content>`, `Page <number>`,
-    /// `Slide <number>`, `Error <code>`, `PromptInjection <passages>`, `Facts …`, or `PartEnd …`.
+    /// The events of an extraction, in short: `Text <line> <content>`, `Row <sheet> <row> <content>`,
+    /// `Page <number>`, `Slide <number>`, `Error <code>`, `PromptInjection <passages>`, `Facts …`,
+    /// or `PartEnd …`.
     fn summary_of(events: &[serde_json::Value]) -> Vec<String> {
         events.iter()
             .map(|event| {
@@ -4334,6 +4470,8 @@ mod tests {
                     format!("Page {}", page["page_number"])
                 } else if let Some(slide) = metadata.get("Presentation") {
                     format!("Slide {}", slide["slide_number"])
+                } else if let Some(row) = metadata.get("Spreadsheet") {
+                    format!("Row {} {} {}", row["sheet_name"].as_str().expect("a row must name its sheet"), row["row_number"], event["content"].as_str().expect("a row must carry text"))
                 } else {
                     panic!("unexpected event: {event}");
                 }
@@ -4935,8 +5073,9 @@ mod tests {
     fn chunks_of_sheets(path: &Path, row_by_row: bool) -> Vec<SheetChunk> {
         let mut workbook = open_workbook_auto(path).expect("the workbook must open");
         let (tx, mut rx) = mpsc::channel(1_000);
+        let whole_workbook = ReadRange::default();
         for sheet_name in workbook.sheet_names() {
-            let mut sheet = SheetSender::new(&tx, &sheet_name, &sheet_name);
+            let mut sheet = SheetSender::new(&tx, &sheet_name, &sheet_name, &whole_workbook);
             let read_row_by_row = if row_by_row {
                 cell_by_cell(&mut workbook).and_then(|cells| send_sheet_row_by_row(cells, &mut sheet))
             } else {
@@ -4996,7 +5135,8 @@ mod tests {
 
         let mut workbook = open_workbook_auto(&path).expect("the workbook must open");
         let (tx, _rx) = mpsc::channel(1_000);
-        let mut sheet = SheetSender::new(&tx, "Data", "Data");
+        let whole_workbook = ReadRange::default();
+        let mut sheet = SheetSender::new(&tx, "Data", "Data", &whole_workbook);
         let cells = cell_by_cell(&mut workbook).expect("an XLSX file must be readable cell by cell");
         assert!(send_sheet_row_by_row(cells, &mut sheet).is_none(), "cells out of order must leave the sheet to calamine");
     }
@@ -5023,6 +5163,121 @@ mod tests {
             .collect();
 
         assert_eq!(received, expected);
+    }
+
+    /// The XML of a row of inline strings, for `write_workbook`.
+    fn row_of_strings(number: usize, cells: &[&str]) -> String {
+        let cells: String = cells.iter().zip('A'..)
+            .map(|(text, column)| format!(r#"<c r="{column}{number}" t="inlineStr"><is><t>{text}</t></is></c>"#))
+            .collect();
+
+        format!(r#"<row r="{number}">{cells}</row>"#)
+    }
+
+    /// The name of a sheet in several scripts, as the file stores it: composed (NFC).
+    const SHEET_IN_SEVERAL_SCRIPTS: &str = "Ärger ß € é ø ş ł ж 日本 한";
+
+    /// Writes a workbook of a sheet "Daten" with a header and five rows of people, and a sheet named
+    /// in several scripts with a single row.
+    fn write_people_workbook(path: &Path) {
+        let people = [
+            row_of_strings(1, &["Name", "Stadt"]),
+            row_of_strings(2, &["Ada", "Köln"]),
+            row_of_strings(3, &["Grace", "Zürich"]),
+            row_of_strings(4, &["Katherine", "Łódź"]),
+            row_of_strings(5, &["Margaret", "東京"]),
+            row_of_strings(6, &["Hedy", "서울"]),
+        ].concat();
+
+        write_workbook(path, &[("Daten", &people), (SHEET_IN_SEVERAL_SCRIPTS, &row_of_strings(1, &["7"]))]);
+    }
+
+    /// A range of rows reads one sheet, without the fences of a whole workbook, and its first row
+    /// comes along, since it usually names the columns. The facts name every sheet.
+    #[tokio::test]
+    async fn a_range_of_rows_reads_one_sheet_with_its_first_row() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("people.xlsx");
+        write_people_workbook(&path);
+
+        let events = events_of_part(&path, |query| {
+            query.sheet = Some("Daten".to_string());
+            query.from = unit(3);
+            query.to = unit(4);
+            query.with_first_line = true;
+        }).await;
+
+        assert_eq!(summary_of(&events), vec![
+            "Facts xlsx row null",
+            "Row Daten 1 Name,Stadt",
+            "Row Daten 3 Grace,Zürich",
+            "Row Daten 4 Katherine,Łódź",
+            "PartEnd complete=true resume=null more=true last=null",
+        ]);
+
+        assert_eq!(events[0]["metadata"]["Facts"]["sheet_names"], serde_json::json!(["Daten", SHEET_IN_SEVERAL_SCRIPTS]));
+
+        let events = events_of_part(&path, |query| {
+            query.sheet = Some("Daten".to_string());
+            query.from = unit(20);
+        }).await;
+
+        assert_eq!(summary_of(&events), vec!["Facts xlsx row null", "Error RANGE_OUT_OF_BOUNDS", "PartEnd complete=true resume=null more=false last=6"]);
+    }
+
+    /// The app may name a sheet in another Unicode normalization than the file, as macOS passes on
+    /// what the user typed.
+    #[tokio::test]
+    async fn a_sheet_is_found_by_its_name_in_either_normalization() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("people.xlsx");
+        write_people_workbook(&path);
+
+        let decomposed: String = SHEET_IN_SEVERAL_SCRIPTS.nfd().collect();
+        assert_ne!(decomposed, SHEET_IN_SEVERAL_SCRIPTS);
+
+        let events = events_of_part(&path, |query| query.sheet = Some(decomposed)).await;
+        assert_eq!(summary_of(&events), vec![
+            "Facts xlsx row null",
+            &format!("Row {SHEET_IN_SEVERAL_SCRIPTS} 1 7"),
+            "PartEnd complete=true resume=null more=false last=1",
+        ]);
+    }
+
+    #[tokio::test]
+    async fn an_unknown_sheet_and_a_range_of_rows_without_a_sheet_are_refused() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("people.xlsx");
+        write_people_workbook(&path);
+
+        let events = events_of_part(&path, |query| query.sheet = Some("Personen".to_string())).await;
+        assert_eq!(summary_of(&events), vec!["Facts xlsx row null", "Error SHEET_NOT_FOUND", "PartEnd complete=true resume=null more=false last=null"]);
+
+        // Each sheet numbers its rows from 1, so a range of rows needs its sheet:
+        let events = events_of_part(&path, |query| query.from = unit(2)).await;
+        assert_eq!(summary_of(&events), vec!["Facts xlsx row null", "Error INVALID_REQUEST", "PartEnd complete=true resume=null more=false last=null"]);
+
+        let summary = summary_of_part("notes.txt", &numbered_lines(3), |query| query.sheet = Some("Daten".to_string())).await;
+        assert_eq!(summary, vec!["Error RANGE_NOT_SUPPORTED"]);
+    }
+
+    /// A sheet which calamine reads as a whole, as every sheet of an XLS or ODS file, answers a range
+    /// of rows the same way. A workbook of a single sheet needs no name for it.
+    #[tokio::test]
+    async fn a_range_of_rows_of_a_sheet_read_whole_reads_the_same() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("measurements.xlsx");
+        write_workbook(&path, &[("Data", SHEET_OUT_OF_ORDER)]);
+
+        let events = events_of_part(&path, |query| {
+            query.from = unit(2);
+            query.with_first_line = true;
+        }).await;
+
+        assert_eq!(summary_of(&events), vec!["Facts xlsx row null", "Row Data 1 Grüße,", "Row Data 2 1,2", "PartEnd complete=true resume=null more=false last=2"]);
+
+        let events = events_of_part(&path, |query| query.from = unit(5)).await;
+        assert_eq!(summary_of(&events), vec!["Facts xlsx row null", "Error RANGE_OUT_OF_BOUNDS", "PartEnd complete=true resume=null more=false last=2"]);
     }
 
     /// A sheet name reaches the AI as the heading of its sheet, so it passes the filter as well, and
