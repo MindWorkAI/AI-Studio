@@ -55,8 +55,11 @@ public partial class VisualBriefingBuildProgress : MSGComponentBase
 
     protected override async Task OnInitializedAsync()
     {
+        // Taken before the first await: Blazor may dispose the component meanwhile, see "Loops of a component" in app/AGENTS.md:
+        var durationMonitorToken = this.durationMonitorCancellation.Token;
         await base.OnInitializedAsync();
-        this.MonitorBuildDurationAsync(this.durationMonitorCancellation.Token).Observe($"{nameof(VisualBriefingBuildProgress)}: monitoring the build duration");
+        if (!durationMonitorToken.IsCancellationRequested)
+            this.MonitorBuildDurationAsync(durationMonitorToken).Observe($"{nameof(VisualBriefingBuildProgress)}: monitoring the build duration");
     }
 
     protected override void OnParametersSet()

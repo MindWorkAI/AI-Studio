@@ -141,7 +141,7 @@ public sealed class ListContentBlockExtensionsTests
     }
 
     [Test]
-    public async Task TheAnswerBeingWrittenGetsNoNote()
+    public async Task TheAnswerBeingWrittenIsNotSent()
     {
         var answer = new ContentText
         {
@@ -150,10 +150,19 @@ public sealed class ListContentBlockExtensionsTests
             ToolInvocations = [new ToolInvocationTrace { Order = 1, ToolId = "read_web_page", Status = ToolInvocationTraceStatus.SUCCESS, WasExecuted = true, Arguments = new() { ["url"] = "https://example.org/travel" }, ArgumentsJson = """{"url":"https://example.org/travel"}""" }],
         };
 
-        var blocks = new List<ContentBlock> { new() { Role = ChatRole.AI, ContentType = ContentType.TEXT, Content = answer } };
+        var blocks = new List<ContentBlock>
+        {
+            new() { Role = ChatRole.USER, ContentType = ContentType.TEXT, Content = new ContentText { Text = "What are the travel rules?" } },
+            new() { Role = ChatRole.AI, ContentType = ContentType.TEXT, Content = answer },
+        };
+
         var messages = (await blocks.BuildMessagesAsync(TextOnlyProvider(), role => role.ToString(), Text, Picture)).Cast<TextMessage>().ToList();
 
-        Assert.That(messages.Single().Content, Does.Not.Contain(ToolCallHistoryNote.START_TAG), "Its tool calls travel in the tool conversation already.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(messages, Has.Count.EqualTo(1), "Its text and its tool calls travel in the tool conversation of its request.");
+            Assert.That(messages.Single().Content.TrimEnd(), Is.EqualTo("What are the travel rules?"));
+        }
     }
 
     [Test]

@@ -104,7 +104,7 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
         return await context.DataSources
             .AsNoTracking()
             .Where(source => source.DataSourceId == dataSourceId)
-            .Select(source => new DataSourceIndexState(source.EmbeddingProviderId, source.EmbeddingSignature, source.SourceHash, source.VectorSize))
+            .Select(source => new DataSourceIndexState(source.EmbeddingProviderId, source.EmbeddingSignature, source.SourceHash, source.VectorSize, source.ChunkingSignature))
             .FirstOrDefaultAsync(token);
     }
 
@@ -122,6 +122,7 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
 
         manifest.EmbeddingProviderId = dataSource.EmbeddingProviderId;
         manifest.EmbeddingSignature = dataSource.EmbeddingSignature;
+        manifest.ChunkingSignature = dataSource.ChunkingSignature;
         manifest.SourceHash = dataSource.SourceHash;
         manifest.VectorSize = dataSource.VectorSize;
 
@@ -203,6 +204,18 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
             return;
 
         dataSource.VectorSize = vectorSize;
+        dataSource.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await context.SaveChangesAsync(token);
+    }
+
+    public override async Task UpdateChunkingSignatureAsync(string dataSourceId, string chunkingSignature, CancellationToken token)
+    {
+        await using var context = this.CreateContext();
+        var dataSource = await context.DataSources.FirstOrDefaultAsync(source => source.DataSourceId == dataSourceId, token);
+        if (dataSource is null)
+            return;
+
+        dataSource.ChunkingSignature = chunkingSignature;
         dataSource.UpdatedAtUtc = DateTimeOffset.UtcNow;
         await context.SaveChangesAsync(token);
     }
@@ -336,6 +349,42 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
 
         await transaction.CommitAsync(token);
     }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// On a thread of its own: ordering by length reads the text of every chunk of the data source,
+    /// and the dialogs ask for these chunks while the user waits.
+    /// </remarks>
+    public override Task<IReadOnlyList<ProbeChunk>> GetProbeChunksAsync(string dataSourceId, int longestCount, int spreadCount, CancellationToken token) => Task.Run<IReadOnlyList<ProbeChunk>>(async () =>
+    {
+        await using var context = this.CreateContext();
+        var searchableChunks = context.EmbeddingChunks
+            .AsNoTracking()
+            .Join(
+                context.EmbeddedFiles.AsNoTracking(),
+                chunk => chunk.ParentFileId,
+                file => file.ParentFileId,
+                (chunk, file) => new { Chunk = chunk, File = file })
+            .Where(pair => pair.File.DataSourceId == dataSourceId && pair.File.ChunkCount > 0 && pair.Chunk.Generation == pair.File.Generation)
+            .Select(pair => pair.Chunk);
+
+        var longest = await searchableChunks
+            .OrderByDescending(chunk => chunk.ChunkText.Length)
+            .ThenBy(chunk => chunk.ChunkId)
+            .Take(longestCount)
+            .Select(chunk => new ProbeChunk(chunk.ChunkId, chunk.ChunkText))
+            .ToListAsync(token);
+
+        var longestIds = longest.Select(chunk => chunk.ChunkId).ToList();
+        var spread = await searchableChunks
+            .Where(chunk => !longestIds.Contains(chunk.ChunkId))
+            .OrderBy(chunk => chunk.ChunkId)
+            .Take(spreadCount)
+            .Select(chunk => new ProbeChunk(chunk.ChunkId, chunk.ChunkText))
+            .ToListAsync(token);
+
+        return [..longest, ..spread];
+    }, token);
 
     public override async Task<IReadOnlyList<StoredChunk>> GetStoredChunksAsync(string dataSourceId, string filePath, CancellationToken token)
     {

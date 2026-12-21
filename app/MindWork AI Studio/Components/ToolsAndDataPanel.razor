@@ -127,6 +127,14 @@
                                 </MudButton>
                             }
 
+                            @* The folders Find Files searches in this chat, which the chat keeps, see ChatThread.SearchFolders: *@
+                            @if (shownTool.Id == ToolSelectionRules.FIND_FILES_TOOL_ID && this.SearchFolders is not null)
+                            {
+                                <div class="mb-3">
+                                    <ChatSearchFolderSelection Folders="@this.SearchFolders" FoldersChanged="@this.SearchFoldersChanged" Disabled="@this.ReadOnly"/>
+                                </div>
+                            }
+
                             @* The mailboxes the mail tools read, as the data sources are listed on their page: *@
                             @if (shownTool.Id == ToolSelectionRules.MAILBOXES_COLLECTION_ID)
                             {

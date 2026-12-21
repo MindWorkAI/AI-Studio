@@ -82,7 +82,7 @@ public sealed class SemanticSearchOutboundDataRestrictionTests : ToolRegistryTes
             return new ToolExecutionResult { TextContent = "Results about the budget." };
         }) { OutboundData = ToolOutboundData.THIRD_PARTY_QUERIES };
 
-        var executor = new ToolExecutor(this.CreateToolSettingsService(), NullLogger<ToolExecutor>.Instance);
+        var executor = this.CreateToolExecutor();
         var outcome = await executor.ExecuteAsync("call-1", TOOL_ID, "{}", [(webSearch.GetDefinition(), webSearch)], new NoProvider(), ChatAfterASearch(PROJECT_FILES), order: 1);
 
         using (Assert.EnterMultipleScope())

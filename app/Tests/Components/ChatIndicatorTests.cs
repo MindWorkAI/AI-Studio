@@ -1,4 +1,5 @@
 using AIStudio.Components;
+using AIStudio.Tools;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.Media;
 
@@ -50,6 +51,21 @@ public sealed class ChatIndicatorTests
         {
             Assert.That(indicators, Has.Count.EqualTo(1));
             Assert.That(indicators[0].IsPulsing, Is.True);
+        }
+    }
+
+    [Test]
+    public void AnAnswerWhichWaitsForTheUserShowsTheOrangeTriangle([Values] bool isAnswerOutcomeSeen)
+    {
+        var indicator = ChatIndicator.Of(transcriptState: null, AIJobStatus.WAITING_FOR_APPROVAL, isAnswerOutcomeSeen);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(indicator, Is.EqualTo(ChatIndicator.WAITING_FOR_CONFIRMATION));
+            Assert.That(indicator.IsPulsing, Is.False, "Nothing goes on until the user decides.");
+            Assert.That(indicator.Color, Is.EqualTo(Color.Warning), "Orange means that a chat waits for the user.");
+            Assert.That(indicator.Icon, Is.EqualTo(AppIcons.TOOL_CALL_AWAITS_CONFIRMATION), "The list shows the sign the confirmation shows everywhere else.");
+            Assert.That(indicator.Icon, Is.Not.EqualTo(ChatIndicator.ANSWER_FAILED.Icon), "Without color, its shape alone has to tell it from a failed answer.");
         }
     }
 

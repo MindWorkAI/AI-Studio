@@ -39,4 +39,9 @@ public sealed class MailboxToolCollection : IToolCollection
         TB("How many unread mails are in my inbox?"),
         TB("Summarize the latest mail from the IT service desk"),
     ];
+
+    // The level of the collection is only the lowest a mailbox may ask for, see the remarks above:
+    public PerSourceConfidence GetPerSourceConfidence() => new(
+        TB("Per mailbox"),
+        TB("Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition."));
 }

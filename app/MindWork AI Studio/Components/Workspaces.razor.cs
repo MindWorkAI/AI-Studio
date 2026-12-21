@@ -5,6 +5,7 @@ using AIStudio.Chat;
 using AIStudio.Dialogs;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.AIJobs;
+using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.Services;
 
@@ -1258,7 +1259,7 @@ public partial class Workspaces : MSGComponentBase
             return;
 
         this.ChatsInMemory.Discard(chatInMemory);
-        this.MediaTranscriptionService.ClearOwnerState(MediaImportOwner.ForChat(chatInMemory.ChatId));
+        this.MediaTranscriptionService.ClearOwnerState(ImportOwner.ForChat(chatInMemory.ChatId));
         await this.LoadTreeItemsAsync(startPrefetch: false);
 
         if (this.CurrentChatThread?.ChatId == chatInMemory.ChatId)
@@ -1294,7 +1295,7 @@ public partial class Workspaces : MSGComponentBase
     /// Whether an answer is being written for the given chat, or a transcript is being made for it.
     /// </summary>
     /// <param name="chatId">The chat to check.</param>
-    private bool IsChatBusy(Guid chatId) => this.AIJobService.IsChatGenerationActive(chatId) || this.MediaTranscriptionService.IsBusy(MediaImportOwner.ForChat(chatId));
+    private bool IsChatBusy(Guid chatId) => this.AIJobService.IsChatGenerationActive(chatId) || this.MediaTranscriptionService.IsBusy(ImportOwner.ForChat(chatId));
 
     /// <summary>
     /// The icon of a chat, which also tells what is going on in it: a transcript, an answer being
@@ -1304,7 +1305,7 @@ public partial class Workspaces : MSGComponentBase
     {
         var answer = this.AIJobService.TryGetChatSnapshot(chatId);
         return ChatIndicator.Of(
-            this.MediaTranscriptionService.GetSnapshot(MediaImportOwner.ForChat(chatId))?.Status,
+            this.MediaTranscriptionService.GetSnapshot(ImportOwner.ForChat(chatId))?.Status,
             answer?.Status,
             answer?.IsOutcomeSeen ?? true);
     }
@@ -1314,11 +1315,11 @@ public partial class Workspaces : MSGComponentBase
     /// </summary>
     /// <remarks>
     /// A collapsed workspace hides the icons of its chats, so its folder shows a dot when one of them
-    /// holds an answer or a transcript the user has not seen yet, and takes the color of that chat's
-    /// icon, as a chat's bubble does. The color takes the place of the primary color which marks the
-    /// workspace of the open chat; its row keeps that mark. A failure comes before an unread result,
-    /// since it needs the user more. An expanded workspace shows the chats' icons themselves and needs
-    /// no dot.
+    /// waits for the user or holds an answer or a transcript the user has not seen yet, and takes the
+    /// color of that chat's icon. The color takes the place of the primary color which marks the
+    /// workspace of the open chat; its row keeps that mark. A chat which waits for the user to confirm a
+    /// tool call comes first, since its answer stops until the user decides, then a failure, then an
+    /// unread result. An expanded workspace shows the chats' icons themselves and needs no dot.
     /// </remarks>
     private Color? GetWorkspaceMarkColor(WorkspaceTreeWorkspace workspace, bool isExpanded)
     {
@@ -1326,6 +1327,9 @@ public partial class Workspaces : MSGComponentBase
             return null;
 
         var indicators = workspace.Chats.Select(chat => this.GetChatIndicator(chat.ChatId)).ToHashSet();
+        if (indicators.Contains(ChatIndicator.WAITING_FOR_CONFIRMATION))
+            return ChatIndicator.WAITING_FOR_CONFIRMATION.Color;
+
         if (indicators.Contains(ChatIndicator.ANSWER_FAILED))
             return ChatIndicator.ANSWER_FAILED.Color;
 
@@ -1344,9 +1348,9 @@ public partial class Workspaces : MSGComponentBase
     /// </remarks>
     private string? GetChatIconStyle(WorkspaceTreeChat chat, ChatIndicator indicator) => indicator.IsStatus || this.IsCurrentChat(chat) ? null : "opacity: 0.6;";
 
-    private void OnMediaImportStateChanged(MediaImportOwner owner)
+    private void OnMediaImportStateChanged(ImportOwner owner)
     {
-        if (owner.Kind is MediaImportOwnerKind.CHAT)
+        if (owner.Kind is ImportOwnerKind.CHAT)
             this.SafeStateHasChanged().Observe($"{nameof(Workspaces)}: rendering a media import change");
     }
 
@@ -1574,6 +1578,24 @@ public partial class Workspaces : MSGComponentBase
         return copy;
     }
 
+    /// <summary>
+    /// Copies the given chat under the given name, changes the copy before it is stored, and shows the copy in the tree.
+    /// </summary>
+    /// <remarks>
+    /// For a caller which already knows the name, such as compressing a chat. Like
+    /// CopyChatAsync(ChatThread), it neither asks about unsaved changes nor opens the copy.
+    /// </remarks>
+    /// <param name="sourceChat">The chat to copy, as it stands in memory.</param>
+    /// <param name="name">The name of the copy.</param>
+    /// <param name="reshape">Changes the copy before it is stored, see WorkspaceBehaviour.CopyChatAsync.</param>
+    /// <returns>The persisted copy.</returns>
+    public async Task<ChatThread> CopyChatAsync(ChatThread sourceChat, string name, Action<ChatThread> reshape)
+    {
+        var copy = await WorkspaceBehaviour.CopyChatAsync(sourceChat, name, reshape);
+        await this.LoadTreeItemsAsync(startPrefetch: false);
+        return copy;
+    }
+
     private async Task<ChatThread?> LoadChatAsync(string? chatPath, bool switchToChat)
     {
         if (string.IsNullOrWhiteSpace(chatPath))
@@ -1630,7 +1652,7 @@ public partial class Workspaces : MSGComponentBase
         // Deleting a chat while it is being worked on would pull the ground from under that work.
         // We check before asking: nobody should confirm something that cannot happen anyway.
         //
-        var mediaOwner = MediaImportOwner.ForChat(chat.ChatId);
+        var mediaOwner = ImportOwner.ForChat(chat.ChatId);
         if (this.AIJobService.IsChatGenerationActive(chat.ChatId) || this.MediaTranscriptionService.IsBusy(mediaOwner))
             return false;
 
@@ -1690,7 +1712,7 @@ public partial class Workspaces : MSGComponentBase
         if (chat is null)
             return;
 
-        var mediaOwner = MediaImportOwner.ForChat(chat.ChatId);
+        var mediaOwner = ImportOwner.ForChat(chat.ChatId);
         if (this.AIJobService.IsChatGenerationActive(chat.ChatId) || this.MediaTranscriptionService.IsBusy(mediaOwner))
             return;
 
@@ -1859,7 +1881,7 @@ public partial class Workspaces : MSGComponentBase
         }
 
         foreach (var chatId in chatIds)
-            this.MediaTranscriptionService.ClearOwnerState(MediaImportOwner.ForChat(chatId));
+            this.MediaTranscriptionService.ClearOwnerState(ImportOwner.ForChat(chatId));
 
         // So did its new chat, also when it lived in memory only:
         this.ChatsInMemory.ForgetPlace(workspaceId);

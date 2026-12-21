@@ -8,51 +8,29 @@ using AnthropicResponseStreamLine = AIStudio.Provider.Anthropic.ResponseStreamLi
 namespace AIStudio.Tests.Provider;
 
 /// <summary>
-/// Checks that the thoughts a model streams next to a plain answer arrive apart from its text.
+/// Checks that the lines of a stream say where a model thinks, also where they carry no thought to read.
 /// </summary>
 /// <remarks>
-/// The text is what gets copied, exported, and sent with the next request, so a thought must never end
-/// up in it. And a line which carries nothing but a thought must still get through, or the answer
-/// would never know that the model thought.
+/// A line which carries nothing but the mark of thinking must still get through, or the answer would never
+/// know that, and how long, the model thought. Which lines carry thoughts as text is what ReasoningSignalTests
+/// check.
 /// </remarks>
 [TestFixture]
 public sealed class StreamedReasoningTests
 {
-    [TestCase("""{"reasoning_content":"Weighing it."}""", "Weighing it.", Description = "The name vLLM and DeepSeek use.")]
-    [TestCase("""{"reasoning":"Weighing it."}""", "Weighing it.", Description = "The name Ollama, OpenRouter, and Groq use.")]
-    [TestCase("""{"reasoning_content":"Weighing it.","reasoning":"Weighing it."}""", "Weighing it.", Description = "A server which sends both names is read once.")]
-    [TestCase("""{"reasoning":{"effort":"high"}}""", "", Description = "Anything but a text is no thought.")]
-    [TestCase("""{"content":[{"type":"thinking","thinking":[{"type":"text","text":"Weighing it."}]}]}""", "Weighing it.", Description = "Mistral sends thinking parts within the content.")]
-    [TestCase("""{"content":"Hi"}""", "", Description = "A line of the answer carries no thought.")]
-    public void AChatCompletionLineCarriesItsThoughtApart(string delta, string expected)
+    [TestCase("""{"reasoning_content":"\n\n"}""", Description = "The name vLLM and DeepSeek use.")]
+    [TestCase("""{"reasoning":"\n\n"}""", Description = "The name Ollama, OpenRouter, and Groq use.")]
+    public void BlankThoughtsAreNoReasoning(string delta)
     {
+        //
+        // A server whose model has its thinking switched off may still send the blank lines of an empty
+        // thought. The model does not think, so the answer must not say so:
+        //
         var line = JsonSerializer.Deserialize<ChatCompletionDeltaStreamLine>(
             $$"""{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{{delta}}}]}""",
             ProviderJsonOptions.OPTIONS);
 
-        var chunk = line!.GetContent();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(line.ContainsContent(), Is.True, "A line with a choice gets through.");
-            Assert.That(chunk.Reasoning, Is.EqualTo(expected));
-            Assert.That(chunk.Content, Does.Not.Contain("Weighing"), "The thought never becomes text.");
-        }
-    }
-
-    [Test]
-    public void AnAnthropicThinkingLineGetsThroughWithoutText()
-    {
-        var line = JsonSerializer.Deserialize<AnthropicResponseStreamLine>(
-            """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me consider this."}}""",
-            ProviderJsonOptions.OPTIONS);
-
-        var chunk = line.GetContent();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(line.ContainsContent(), Is.True, "A line with nothing but a thought gets through.");
-            Assert.That(chunk.Reasoning, Is.EqualTo("Let me consider this."));
-            Assert.That(chunk.Content, Is.Empty, "The thought never becomes text.");
-        }
+        Assert.That(line!.GetContent().IsReasoning, Is.False);
     }
 
     [TestCase("""{"type":"response.output_item.added","output_index":0,"item":{"type":"reasoning","id":"rs_1","summary":[]}}""", true, Description = "OpenAI's reasoning starts, without a summary.")]
@@ -80,7 +58,7 @@ public sealed class StreamedReasoningTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(parts.All(part => part.IsThinking), Is.True, "Both the start and the end mark the thinking.");
+            Assert.That(parts.All(part => part.IsReasoning), Is.True, "Both the start and the end mark the thinking.");
             Assert.That(parts.Any(part => part.HasContent), Is.False, "Nothing of it becomes text.");
             Assert.That(accumulator.Build()?.Output.Count, Is.EqualTo(1), "The completed reasoning item is kept for the next round.");
         }
@@ -97,7 +75,7 @@ public sealed class StreamedReasoningTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(line.ContainsContent(), Is.True, "The line gets through, so that the answer knows the model thinks.");
-            Assert.That(chunk.IsThinking, Is.True);
+            Assert.That(chunk.IsReasoning, Is.True);
             Assert.That(chunk.Content, Is.Empty, "Nothing of it becomes text.");
         }
     }
@@ -111,25 +89,10 @@ public sealed class StreamedReasoningTests
         //
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(new ContentStreamChunk(string.Empty, []) { Reasoning = "Hmm." }.IsOnlyThinking, Is.True, "A piece of a thought.");
-            Assert.That(new ContentStreamChunk(string.Empty, []) { IsThinking = true }.IsOnlyThinking, Is.True, "A mark of thinking without text.");
-            Assert.That(new ContentStreamChunk("The answer.", []) { Reasoning = "Hmm." }.IsOnlyThinking, Is.False, "Text always goes out.");
+            Assert.That(new ContentStreamChunk(string.Empty, []) { IsReasoning = true }.IsOnlyThinking, Is.True, "A mark of thinking without text.");
+            Assert.That(new ContentStreamChunk("The answer.", []) { IsReasoning = true }.IsOnlyThinking, Is.False, "Text always goes out.");
+            Assert.That(new ContentStreamChunk(string.Empty, [], TokenUsage.Of(42)) { IsReasoning = true }.IsOnlyThinking, Is.False, "So does what the request cost.");
             Assert.That(new ContentStreamChunk(string.Empty, []).IsOnlyThinking, Is.False, "An empty chunk goes out as it always did.");
-        }
-    }
-
-    [Test]
-    public void AnAnthropicTextLineCarriesNoThought()
-    {
-        var line = JsonSerializer.Deserialize<AnthropicResponseStreamLine>(
-            """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"The answer."}}""",
-            ProviderJsonOptions.OPTIONS);
-
-        var chunk = line.GetContent();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(chunk.Content, Is.EqualTo("The answer."));
-            Assert.That(chunk.Reasoning, Is.Empty);
         }
     }
 }

@@ -28,6 +28,20 @@ public sealed class ToolExecutionContext
     /// </remarks>
     public required IProvider Provider { get; init; }
 
+    /// <summary>
+    /// The settings of the provider and model the call came from, see IProvider.CreateSettingsProvider.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which measures its result against the context window of the model, see ContextWindowRoom.
+    /// Settings.Provider.NONE when the caller does not know them, and the window then counts as unknown.
+    /// </remarks>
+    public AIStudio.Settings.Provider ProviderSettings { get; init; } = AIStudio.Settings.Provider.NONE;
+
+    /// <summary>
+    /// The tools offered in the request of the call, whose schemas take their share of the context window.
+    /// </summary>
+    public IReadOnlyList<ToolDefinition> OfferedToolDefinitions { get; init; } = [];
+
     public string ToolCallId { get; init; } = string.Empty;
 
     public required SettingsManager SettingsManager { get; init; }
@@ -35,4 +49,14 @@ public sealed class ToolExecutionContext
     public required IReadOnlyDictionary<string, string> SettingsValues { get; init; }
 
     public ConfidenceLevel ProviderConfidence { get; init; } = ConfidenceLevel.UNKNOWN;
+
+    /// <summary>
+    /// The provider confidence the collection of the tool needs right now, see ToolRegistry.GetMinimumProviderConfidence.
+    /// </summary>
+    /// <remarks>
+    /// Unlike the minimum of the definition, this is what the user or the organization chose. A tool whose
+    /// content has no level of its own, as a data source or a mailbox has, raises the chat to this level once
+    /// it brought content in. Otherwise, a less trusted provider would read that content later in the chat.
+    /// </remarks>
+    public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
 }

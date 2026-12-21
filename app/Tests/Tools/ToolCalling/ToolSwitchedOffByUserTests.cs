@@ -3,8 +3,6 @@ using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 
-using Microsoft.Extensions.Logging.Abstractions;
-
 namespace AIStudio.Tests.Tools.ToolCalling;
 
 /// <summary>
@@ -85,7 +83,7 @@ public sealed class ToolSwitchedOffByUserTests : ToolRegistryTestBase
         var runnableTools = await registry.GetRunnableToolsAsync(this.ContextFor(ToolCapableProvider()), [TOOL_ID], mayRunTools: true);
 
         // A model which calls the tool anyway, e.g., because an earlier answer in the chat named it:
-        var executor = new ToolExecutor(this.CreateToolSettingsService(), NullLogger<ToolExecutor>.Instance);
+        var executor = this.CreateToolExecutor();
         var outcome = await executor.ExecuteAsync("call-1", TOOL_ID, "{}", runnableTools, new NoProvider(), new ChatThread(), order: 1);
 
         using (Assert.EnterMultipleScope())

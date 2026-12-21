@@ -10,4 +10,7 @@ public enum PromptInjectionSourceKind
     DATA_SOURCE_DESCRIPTION,
     MAIL_CONTENT,
     MODEL_ANSWER,
+    TOOL_RESULT,
+    TOOL_DEFINITION,
+    FILE_NAMES,
 }

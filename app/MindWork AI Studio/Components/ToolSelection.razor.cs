@@ -16,6 +16,17 @@ public partial class ToolSelection : MSGComponentBase
     public required AIStudio.Settings.Provider LLMProvider { get; set; }
 
     /// <summary>
+    /// Further models which work with the same tools, e.g., the second model of a comparison series.
+    /// </summary>
+    /// <remarks>
+    /// The selection then offers only what every model may use: tools only when each of them can call tools, and each
+    /// tool by the lowest confidence among them, see SharedSelectionRules. Without further models, it offers what
+    /// LLMProvider alone may use.
+    /// </remarks>
+    [Parameter]
+    public IReadOnlyList<AIStudio.Settings.Provider> AdditionalProviders { get; set; } = [];
+
+    /// <summary>
     /// Where the chat of this selection may still send data, because of the mailboxes it read from.
     /// </summary>
     /// <remarks>
@@ -34,6 +45,19 @@ public partial class ToolSelection : MSGComponentBase
 
     [Parameter]
     public bool Disabled { get; set; }
+
+    /// <summary>
+    /// The folders Find Files searches in this chat, or null where the host keeps no folders, such as an assistant.
+    /// </summary>
+    /// <remarks>
+    /// With folders, the selection shows them below the row of Find Files while the tool is selected,
+    /// see ChatSearchFolderSelection.
+    /// </remarks>
+    [Parameter]
+    public IReadOnlyList<string>? SearchFolders { get; set; }
+
+    [Parameter]
+    public EventCallback<List<string>> SearchFoldersChanged { get; set; }
 
     [Parameter]
     public string PopoverButtonClasses { get; set; } = string.Empty;
@@ -60,7 +84,12 @@ public partial class ToolSelection : MSGComponentBase
         await base.OnInitializedAsync();
     }
 
-    private ToolCallingAvailability ToolCallingAvailability => this.LLMProvider.GetToolCallingAvailability();
+    /// <summary>
+    /// Every model which works with the selected tools.
+    /// </summary>
+    private IEnumerable<AIStudio.Settings.Provider> AllProviders => [this.LLMProvider, .. this.AdditionalProviders];
+
+    private ToolCallingAvailability ToolCallingAvailability => SharedSelectionRules.ToolCallingOfAll(this.AllProviders.Select(provider => provider.GetToolCallingAvailability()));
 
     private bool SupportsTools => this.ToolCallingAvailability.IsAvailable;
 
@@ -70,9 +99,12 @@ public partial class ToolSelection : MSGComponentBase
 
     private string UnsupportedToolsMessage => this.ToolCallingAvailability.Message;
 
-    private ConfidenceLevel ProviderConfidence => this.LLMProvider == AIStudio.Settings.Provider.NONE
+    /// <summary>
+    /// The confidence which counts for the tools: the lowest of all models, see SharedSelectionRules.LowestConfidence.
+    /// </summary>
+    private ConfidenceLevel ProviderConfidence => SharedSelectionRules.LowestConfidence(this.AllProviders.Select(provider => provider == AIStudio.Settings.Provider.NONE
         ? ConfidenceLevel.NONE
-        : this.LLMProvider.UsedLLMProvider.GetConfidence(this.SettingsManager).Level;
+        : provider.UsedLLMProvider.GetConfidence(this.SettingsManager).Level));
 
     private async Task ToggleSelection()
     {
@@ -143,6 +175,18 @@ public partial class ToolSelection : MSGComponentBase
     /// </remarks>
     private bool IsRowDisabled(ToolCatalogItem item) => !this.IsSelectable(item) || this.Disabled || !this.SupportsTools;
 
+    /// <summary>
+    /// The folders of Find Files, as far as they show, see ShowsSearchFolders.
+    /// </summary>
+    private IReadOnlyList<string> ShownSearchFolders => this.SearchFolders ?? [];
+
+    /// <summary>
+    /// Whether the folders of Find Files show below this row.
+    /// </summary>
+    private bool ShowsSearchFolders(ToolCatalogItem item) => this.SearchFolders is not null
+        && string.Equals(item.Id, ToolSelectionRules.FIND_FILES_TOOL_ID, StringComparison.Ordinal)
+        && this.SelectedToolIds.Contains(item.Id);
+
     private bool IsSelectable(ToolCatalogItem item) => ToolSelectionRules.IsSelectable(item, this.ProviderConfidence, this.RequiredOutboundDataRestriction.Restriction);
 
     /// <summary>
@@ -183,7 +227,7 @@ public partial class ToolSelection : MSGComponentBase
     /// <remarks>
     /// The panel of tools and data sources in the chat gives the same reasons, so both ask the entry.
     /// </remarks>
-    private string GetWarningText(ToolCatalogItem item) => item.GetUnavailableText(this.ProviderConfidence, this.RequiredOutboundDataRestriction, this.SettingsManager.ConfigurationData);
+    private string GetWarningText(ToolCatalogItem item) => item.GetUnavailableText(this.ProviderConfidence, this.RequiredOutboundDataRestriction, this.SettingsManager.ConfigurationData, hasSeveralProviders: this.AdditionalProviders.Count > 0);
 
     private async Task OpenSettings(ToolCatalogItem item)
     {

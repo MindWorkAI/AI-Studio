@@ -51,14 +51,31 @@ public enum FileExtractionErrorCode
     EXTENSION_MISMATCH,
 
     /// <summary>
+    /// The runtime stopped reading at the character limit of the app, and the file holds more content. This is a
+    /// notice, not a failure: the content up to the limit is complete.
+    /// </summary>
+    CONTENT_SHORTENED,
+
+    /// <summary>
     /// The file was read as text, but its bytes are not text.
     /// </summary>
     NOT_TEXT_CONTENT,
 
     /// <summary>
-    /// The file is an executable, no matter what its extension claims.
+    /// The file is a program, an installer, or an app package, no matter what its extension claims.
     /// </summary>
     EXECUTABLE_REJECTED,
+
+    /// <summary>
+    /// The package of an Office document has too many parts, or would take up too much memory when
+    /// unpacked.
+    /// </summary>
+    PACKAGE_TOO_LARGE,
+
+    /// <summary>
+    /// The file is too large for a reader which holds it in memory whole, such as Pandoc for an HTML file.
+    /// </summary>
+    FILE_TOO_LARGE,
     UNSUPPORTED,
     INTERNAL,
 

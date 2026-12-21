@@ -7,11 +7,12 @@ namespace AIStudio.Tools.ToolCallingSystem.Harness;
 /// </summary>
 /// <remarks>
 /// Text arrives while the round is still running, its outcome only at the end. A round which ends
-/// without a ROUND_COMPLETED event has failed: that is how a failed request or a stream which broke
-/// off with an error is told apart from a round which simply had nothing to say. The stream reader
-/// has already told the user what went wrong in that case, so the loop ends without a message of
-/// its own. A stream which merely stopped early still completes its round, with an end which says
-/// so, cf. ToolCallingRound.End.
+/// without a ROUND_COMPLETED event has failed: that is how a failed request, or a stream which a
+/// timeout or a broken connection cut off, is told apart from a round which simply had nothing to
+/// say. The stream reader has already told the user what went wrong in that case, so the loop ends
+/// without a message of its own. A stream which merely stopped early still completes its round,
+/// with an end which says so, cf. ToolCallingRound.End; so does one which the user stopped, and the
+/// loop, which sees the stop on its token, ends without a word then as well.
 /// </remarks>
 /// <param name="Kind">What this event carries.</param>
 /// <param name="Delta">The piece of text, set for TEXT_DELTA events only.</param>

@@ -4,10 +4,12 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
@@ -62,9 +64,19 @@ public abstract class ToolRegistryTestBase
 
     protected ToolRegistry CreateRegistry(params TestTool[] tools) => this.CreateRegistry([], tools);
 
-    protected ToolRegistry CreateRegistry(IReadOnlyList<IToolCollection> collections, params TestTool[] tools) => new(tools, [new CodeToolDefinitionSource(tools)], collections, this.SettingsManager, this.CreateToolSettingsService(), NullLogger<ToolRegistry>.Instance);
+    protected ToolRegistry CreateRegistry(IReadOnlyList<IToolCollection> collections, params TestTool[] tools) => this.CreateRegistry([new CodeToolSource(tools, collections)]);
+
+    protected ToolRegistry CreateRegistry(IEnumerable<IToolSource> sources) => new(sources, this.SettingsManager, this.CreateToolSettingsService(), NullLogger<ToolRegistry>.Instance);
 
     protected ToolSettingsService CreateToolSettingsService() => new(this.SettingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance);
+
+    /// <summary>
+    /// A tool executor around the settings of this test.
+    /// </summary>
+    /// <param name="runtime">What filters a result for prompt injections; when left out, a runtime which cannot be reached.</param>
+    /// <param name="logger">What the executor writes to; when left out, nowhere.</param>
+    /// <param name="registry">Where the executor reads the minimum provider confidence of a tool; when left out, a registry without tools.</param>
+    protected ToolExecutor CreateToolExecutor(RustService? runtime = null, ILogger<ToolExecutor>? logger = null, ToolRegistry? registry = null) => new(this.CreateToolSettingsService(), registry ?? this.CreateRegistry(), new PromptInjectionGuardService(runtime ?? this.rustService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), logger ?? NullLogger<ToolExecutor>.Instance);
 
     protected ToolResolutionContext ContextFor(AIStudio.Settings.Provider provider) => new()
     {
@@ -122,6 +134,34 @@ public abstract class ToolRegistryTestBase
         public bool EnforcesOutboundDataRestriction { get; init; }
 
         /// <summary>
+        /// Who filters what the tool returns; when left out, nobody, as for every tool which says nothing.
+        /// </summary>
+        public ToolResultFiltering ResultFiltering { get; init; } = ToolResultFiltering.NONE;
+
+        /// <summary>
+        /// How long a call may take; when left out, as long as it takes.
+        /// </summary>
+        public TimeSpan? ExecutionTimeout { get; init; }
+
+        /// <summary>
+        /// What a call does instead of what the constructor says, for a call which has to take its time; when left out, nothing.
+        /// </summary>
+        public Func<CancellationToken, Task<ToolExecutionResult>>? ExecuteSlowly { get; init; }
+
+        /// <summary>
+        /// How firmly the tool insists on confirmation; when left out, as the mode says, as for most tools.
+        /// </summary>
+        public ToolApprovalRequirement ApprovalRequirement { get; init; } = ToolApprovalRequirement.BY_MODE;
+
+        /// <summary>
+        /// Whether the tool exempts every call from confirmation, as Read Web Page does for an address the model
+        /// was given; when left out, none, as for most tools.
+        /// </summary>
+        public bool ExemptsEveryCallFromApproval { get; init; }
+
+        public bool IsCallExemptFromApproval(JsonElement arguments, ChatThread chatThread) => this.ExemptsEveryCallFromApproval;
+
+        /// <summary>
         /// Whether the tool exists right now. Settable, so a test can switch its preview off and on again.
         /// </summary>
         public bool IsAvailable { get; set; } = true;
@@ -139,6 +179,13 @@ public abstract class ToolRegistryTestBase
         public IReadOnlyList<string> TryRequests { get; init; } = [];
 
         public IReadOnlyList<string> GetTryRequests() => this.TryRequests;
+
+        /// <summary>
+        /// The defaults of the settings fields, by field name; when left out, none, as for a tool which names no default.
+        /// </summary>
+        public IReadOnlyDictionary<string, string> SettingsFieldDefaults { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => this.SettingsFieldDefaults.GetValueOrDefault(fieldName);
 
         public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition registeredDefinition, ToolResolutionContext context, CancellationToken token = default)
         {
@@ -162,7 +209,29 @@ public abstract class ToolRegistryTestBase
         /// </summary>
         public IReadOnlySet<string> SensitiveTraceArgumentNames { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
-        public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default) => Task.FromResult(execute is null ? new ToolExecutionResult() : execute(context));
+        /// <summary>
+        /// How the tool describes a call for its confirmation; when left out, not at all, as a tool which says nothing.
+        /// </summary>
+        public Func<JsonElement, ToolCallDescriptionContext, ToolCallDescription?>? Describe { get; init; }
+
+        public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+            ValueTask.FromResult(this.Describe?.Invoke(arguments, context));
+
+        /// <summary>
+        /// What the user may change about a call before confirming it; when left out, nothing, as for most tools.
+        /// </summary>
+        public Func<JsonElement, ToolCallDescriptionContext, ToolCallAdjustment?>? Adjust { get; init; }
+
+        public ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+            ValueTask.FromResult(this.Adjust?.Invoke(arguments, context));
+
+        public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
+        {
+            if (this.ExecuteSlowly is not null)
+                return this.ExecuteSlowly(token);
+
+            return Task.FromResult(execute is null ? new ToolExecutionResult() : execute(context));
+        }
     }
 
     /// <summary>
@@ -173,11 +242,22 @@ public abstract class ToolRegistryTestBase
     /// <param name="toolIds">The IDs of its tools.</param>
     protected sealed class TestCollection(string id, ConfidenceLevel minimumConfidence, params string[] toolIds) : IToolCollection
     {
+        /// <summary>
+        /// What the collection adds to the system prompt; when left out, nothing.
+        /// </summary>
+        public string SystemPromptInstructions { get; init; } = string.Empty;
+
+        /// <summary>
+        /// Whether each source sets its own level; when left out, no, as for most collections.
+        /// </summary>
+        public PerSourceConfidence? PerSourceConfidence { get; init; }
+
         public ToolCollectionDefinition GetDefinition() => new()
         {
             Id = id,
             ToolIds = toolIds,
             MinimumProviderConfidence = minimumConfidence,
+            SystemPromptInstructions = this.SystemPromptInstructions,
         };
 
         public string Icon => string.Empty;
@@ -192,5 +272,7 @@ public abstract class ToolRegistryTestBase
         public IReadOnlyList<string> TryRequests { get; init; } = [];
 
         public IReadOnlyList<string> GetTryRequests() => this.TryRequests;
+
+        public PerSourceConfidence? GetPerSourceConfidence() => this.PerSourceConfidence;
     }
 }

@@ -4,7 +4,10 @@ using System.Text.RegularExpressions;
 using AIStudio.Components;
 using AIStudio.Dialogs;
 using AIStudio.Provider;
+using AIStudio.Settings;
+using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
@@ -109,6 +112,17 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Parameter]
     public Func<IContent, Task>? RemoveBlockFunc { get; set; }
+
+    /// <summary>
+    /// Takes the given attachments away from the message, after the user removed them in its attachments dialog.
+    /// </summary>
+    /// <remarks>
+    /// Removing needs whoever keeps the message: the chat stores itself without the attachments, or else they would
+    /// come back when the chat is opened again, and only then deletes the files of its managed attachments. Without
+    /// it, the dialog only shows the attachments.
+    /// </remarks>
+    [Parameter]
+    public Func<IContent, IReadOnlyList<FileAttachment>, Task>? RemoveAttachmentsFunc { get; set; }
     
     [Parameter]
     public Func<IContent, Task>? RegenerateFunc { get; set; }
@@ -204,6 +218,18 @@ public partial class ContentBlockComponent : MSGComponentBase
     [Parameter]
     public IReadOnlyList<Tools.Components> SendToDestinations { get; set; } = [];
 
+    /// <summary>
+    /// Tells where the content of this block comes from, so that an export into a Word template lets the AI task fill
+    /// the template, see DocumentExportSource.
+    /// </summary>
+    /// <remarks>
+    /// Asked at the time of the export, since the restrictions of a chat grow with it. Null for a block whose source
+    /// nobody knows: its export writes the content in place of the sample text of the template, without sending it
+    /// anywhere.
+    /// </remarks>
+    [Parameter]
+    public Func<DocumentExportSource>? ExportSourceFunc { get; set; }
+
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
 
@@ -224,6 +250,12 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Inject]
     private ToolRegistry ToolRegistry { get; init; } = null!;
+
+    [Inject]
+    private DocumentTemplateFillingService DocumentTemplateFilling { get; init; } = null!;
+
+    [Inject]
+    private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
     private bool HideContent { get; set; }
     private bool hasRenderHash;
@@ -735,12 +767,16 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.End);
                 hash.Add(text.Presentation?.Kind);
                 hash.Add(text.Presentation?.GetDataHashCode() ?? 0);
+                hash.Add(text.IsThinking);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
-                hash.Add(text.IsThinking);
                 hash.Add(text.ThinkingSteps.Count);
                 hash.Add(text.IsToolRunning);
                 hash.Add(text.ToolCallTextLengths.Count);
+
+                // The instance, not only whether there is one: a call may wait right after the one before.
+                hash.Add(text.PendingToolApproval);
+                hash.Add(text.PendingToolApproval?.IsAnswered);
                 hash.Add(this.expandedToolInvocations.Count);
                 foreach (var expandedInvocation in this.expandedToolInvocations.Order())
                     hash.Add(expandedInvocation);
@@ -749,6 +785,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                     hash.Add(invocation.Order);
                     hash.Add(invocation.ToolId);
                     hash.Add(invocation.Status);
+                    hash.Add(invocation.Approval);
                     hash.Add(invocation.StatusMessage);
                     hash.Add(invocation.Result);
                     hash.Add(invocation.JsonResult is not null);
@@ -773,13 +810,14 @@ public partial class ContentBlockComponent : MSGComponentBase
     #endregion
     
     /// <summary>
-    /// The class of the status a tool call row shows: only a call which failed or was blocked has one, since
-    /// every other call simply ran.
+    /// The class of the status a tool call row shows: only a call which failed, was blocked, or was declined
+    /// by the user has one, since every other call simply ran.
     /// </summary>
     private static string TraceStatusClass(ToolInvocationTraceStatus status) => status switch
     {
         ToolInvocationTraceStatus.ERROR => "mud-error-text",
         ToolInvocationTraceStatus.BLOCKED => "mud-warning-text",
+        ToolInvocationTraceStatus.DECLINED => "mud-error-text",
         _ => string.Empty,
     };
 
@@ -788,6 +826,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         ToolInvocationTraceStatus.SUCCESS => this.T("Executed"),
         ToolInvocationTraceStatus.ERROR => this.T("Failed"),
         ToolInvocationTraceStatus.BLOCKED => this.T("Blocked"),
+        ToolInvocationTraceStatus.DECLINED => this.T("Declined"),
         _ => this.T("Unknown"),
     };
 
@@ -968,8 +1007,9 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <summary>
     /// A part of the text as it streams in: without the think tags at the start of the answer, without the
     /// notes of AI Studio a model may write itself, which the complete answer drops as well, see
-    /// ContentText.CompleteText, and without the runs of blank lines a model often writes after thinking or
-    /// between its rounds. Empty for a part with nothing but blank space, which then shows nothing.
+    /// StringExtensions.RemoveTextNotMeantForUser and ContentText.CompleteText, and without the runs of blank
+    /// lines a model often writes after thinking or between its rounds. Empty for a part with nothing but
+    /// blank space, which then shows nothing.
     /// </summary>
     private string StreamedText(int start, int end)
     {
@@ -982,11 +1022,10 @@ public partial class ContentBlockComponent : MSGComponentBase
         if (start >= end)
             return string.Empty;
 
+        // The think tags stand at the start of the answer only:
         var part = content[start..end];
-        if (start is 0)
-            part = part.RemoveThinkTags();
-
-        return ManyLineBreaks().Replace(ToolCallHistoryNote.RemoveNotesWrittenByModel(part).Trim(), "\n\n");
+        part = start is 0 ? part.RemoveTextNotMeantForUser() : ToolCallHistoryNote.RemoveNotesWrittenByModel(part);
+        return ManyLineBreaks().Replace(part.Trim(), "\n\n");
     }
 
     /// <summary>
@@ -1215,7 +1254,9 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <summary>
     /// Exports the entire message, ending with the notice that AI generated it when that is switched on.
     /// </summary>
-    private async Task ExportDocument(FileExportFormat format)
+    /// <param name="format">The format to write.</param>
+    /// <param name="documentTemplate">The template to export into; null to write the document without one.</param>
+    private async Task ExportDocument(FileExportFormat format, DocumentTemplate? documentTemplate = null)
     {
         try
         {
@@ -1225,7 +1266,12 @@ public partial class ContentBlockComponent : MSGComponentBase
             //
             var disclosureService = this.GetsAIGeneratedContentDisclosure ? this.DisclosureService : null;
             if (format.UsesPandoc)
-                await PandocExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName);
+            {
+                // Only what a model wrote passes the prompt injection filter:
+                var source = this.ExportSourceFunc?.Invoke() is { } host ? host with { IsWrittenByModel = this.Role is ChatRole.AI } : null;
+                var filling = DocumentExportFilling.Of(source, this.DocumentTemplateFilling, this.PromptInjectionGuard, this.SettingsManager);
+                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName, documentTemplate, filling);
+            }
             else if (this.Content.TryGetExportMarkdown(out var markdown))
                 await PlainFileExport.ToFile(this.RustService, this.EffectiveExportTitle, format, disclosureService?.AddDisclosureToMarkdown(markdown) ?? markdown, this.ExportFileName);
         }
@@ -1322,8 +1368,13 @@ public partial class ContentBlockComponent : MSGComponentBase
     
     private async Task OpenAttachmentsDialog()
     {
-        var result = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.Content.FileAttachments.ToHashSet());
-        this.Content.FileAttachments = [.. result];
+        // Like every other change to a message, not while an answer is being written into the chat:
+        var canRemove = this.RemoveAttachmentsFunc is not null && this.BlockActionsEnabled();
+        var attachments = this.Content.FileAttachments.ToList();
+        var keptAttachments = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, attachments.ToHashSet(), canRemove: canRemove);
+        var removedAttachments = attachments.Where(attachment => !keptAttachments.Contains(attachment)).ToList();
+        if (removedAttachments.Count > 0 && this.RemoveAttachmentsFunc is not null)
+            await this.RemoveAttachmentsFunc(this.Content, removedAttachments);
     }
 
     protected override async ValueTask DisposeResourcesAsync()

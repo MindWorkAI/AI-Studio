@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Models.Live;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Settings;
 using AIStudio.Tools.Rust;
@@ -105,10 +106,12 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
                 RunnableTools = runnableTools,
                 ToolExecutor = toolExecutor,
                 Provider = this,
+                ProviderSettings = this.CreateSettingsProvider(chatModel),
                 CurrentAssistantContent = currentAssistantContent,
                 ProviderInstanceName = this.InstanceName,
                 ProviderType = this.Provider,
                 ModelId = chatModel.Id,
+                ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
             };
 
             await foreach (var content in loop.RunAsync(adapter, loopContext, token))
@@ -139,7 +142,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
             var request = new HttpRequestMessage(HttpMethod.Post, "messages");
 
             // Set the authorization header:
-            request.Headers.Add("x-api-key", await requestedSecret.Secret.Decrypt(Program.ENCRYPTION));
+            request.Headers.Add("x-api-key", await this.DecryptAPIKey(requestedSecret));
 
             // Set the Anthropic version:
             request.Headers.Add("anthropic-version", "2023-06-01");
@@ -166,7 +169,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
         async Task<HttpRequestMessage> RequestBuilder()
         {
             var request = new HttpRequestMessage(HttpMethod.Post, "messages");
-            request.Headers.Add("x-api-key", await requestedSecret.Secret.Decrypt(Program.ENCRYPTION));
+            request.Headers.Add("x-api-key", await this.DecryptAPIKey(requestedSecret));
             request.Headers.Add("anthropic-version", "2023-06-01");
             request.Content = new StringContent(JsonSerializer.Serialize(requestDto, JSON_SERIALIZER_OPTIONS), Encoding.UTF8, "application/json");
             return request;
@@ -190,7 +193,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
     }
     
     /// <inheritdoc />
-    public override Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts)
+    public override Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, string? apiKeyProvisional, CancellationToken token = default, params List<string> texts)
     {
         throw this.CreateEmbeddingsNotSupportedException();
     }
@@ -243,10 +246,10 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
 
     private Task<ModelLoadResult> LoadModels(SecretStoreType storeType, string? apiKeyProvisional, CancellationToken token)
     {
-        return this.LoadModelsResponse<ModelsResponse>(
+        return this.LoadModelsResponse<AnthropicModelsResponse>(
             storeType,
             "models?limit=100",
-            modelResponse => modelResponse.Data,
+            modelResponse => modelResponse.Data.Select(model => new Model(model.Id, model.DisplayName)),
             apiKeyProvisional,
             failureReasonSelector: (response, _) => response.StatusCode switch
             {
@@ -260,6 +263,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
                 request.Headers.Add("x-api-key", secretKey);
                 request.Headers.Add("anthropic-version", "2023-06-01");
             },
+            listingFactory: modelResponse => modelResponse.Data.Select(model => ModelListing.For(model.Id, model.ContextWindowTokens)),
             jsonSerializerOptions: JSON_SERIALIZER_OPTIONS, token: token);
     }
 }

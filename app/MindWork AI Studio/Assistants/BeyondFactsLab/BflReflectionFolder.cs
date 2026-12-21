@@ -6,7 +6,7 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 
 /// <summary>
 /// Puts the reflection folder of a preparation together: all confirmed work states, the open questions, the material,
-/// and, if the person likes, the conversations of the steps.
+/// the stories from other perspectives, and, if the person likes, the conversations of the steps.
 /// </summary>
 /// <remarks>
 /// No model takes part. The person confirmed every work state word for word, so the folder repeats them word for word
@@ -40,6 +40,7 @@ public static class BflReflectionFolder
 
         AppendOpenPoints(text, input);
         AppendMaterials(text, input);
+        AppendStories(text, input);
         if (input.Conversations.Count > 0)
             AppendConversations(text, input);
 
@@ -145,6 +146,58 @@ public static class BflReflectionFolder
         foreach (var material in input.Materials.OrderBy(material => material.AddedAtUtc))
             text.Append("- ").Append(Markdown.EscapeInlineText(material.Name)).Append(" (").Append(Markdown.EscapeInlineText(KindName(material.Kind))).AppendLineLF(")");
     }
+
+    /// <summary>
+    /// Appends the stories of the window "Another reality" in the order the person read them, unless there are none.
+    /// Without personal disclosures, only how many of each kind the person read goes into the folder.
+    /// </summary>
+    /// <remarks>
+    /// The perspectives the person chose may tell something about the person, and so may the stories written for them.
+    /// The links, the search queries, and the pages the search opened stay out, since they may name the event.
+    /// </remarks>
+    /// <param name="text">The folder so far.</param>
+    /// <param name="input">What the folder is put together from.</param>
+    private static void AppendStories(StringBuilder text, BflReflectionFolderInput input)
+    {
+        if (input.Stories is { Stories.Count: 0 })
+            return;
+
+        text.AppendLineLF().Append("## ").AppendLineLF(Markdown.EscapeInlineText(TB("Stories from other perspectives"))).AppendLineLF();
+        if (input.Stories is not { } stories)
+        {
+            text.Append('_').Append(Markdown.EscapeInlineText(TB("AI Studio could not read the stories."))).AppendLineLF("_");
+            return;
+        }
+
+        var summaries = stories.Stories.Count(story => story.Kind is BflStoryKind.LITERATURE);
+        AppendItem(text, TB("Summaries of published texts"), summaries.ToString(input.Culture));
+        AppendItem(text, TB("Fictional, AI-generated scenes"), (stories.Stories.Count - summaries).ToString(input.Culture));
+        if (!input.IncludePersonalDisclosures)
+        {
+            text.AppendLineLF().Append('_').Append(Markdown.EscapeInlineText(TB("The stories themselves are left out, as they may contain personal disclosures."))).AppendLineLF("_");
+            return;
+        }
+
+        foreach (var story in stories.Stories.OrderBy(story => story.CreatedAtUtc))
+        {
+            text.AppendLineLF().Append("### ").AppendLineLF(Markdown.EscapeInlineText(story.Kind.Label)).AppendLineLF();
+            AppendItem(text, TB("Perspective"), story.Perspective);
+            if (story.Kind is BflStoryKind.LITERATURE)
+                AppendItem(text, TB("Source"), $"{story.Author.Trim()}: {story.Work.Trim()}");
+            else if (story.SearchOutcome is BflStorySearchOutcome.NO_VERIFIED_SOURCE)
+                AppendItem(text, TB("Web search"), TB("found no text from this perspective whose source the lab could check"));
+
+            text.AppendLineLF().AppendLineLF(WithLineBreaks(story.Text));
+        }
+    }
+
+    /// <summary>
+    /// Appends a line of a list with a label in bold.
+    /// </summary>
+    /// <param name="text">The folder so far.</param>
+    /// <param name="label">The label.</param>
+    /// <param name="value">The value, in one line.</param>
+    private static void AppendItem(StringBuilder text, string label, string value) => text.Append("- **").Append(Markdown.EscapeInlineText(label)).Append(":** ").AppendLineLF(Markdown.EscapeInlineText(value.Trim().ReplaceLineEndings(" ")));
 
     /// <summary>
     /// Appends the conversations of the steps as an appendix.

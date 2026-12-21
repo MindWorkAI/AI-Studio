@@ -65,8 +65,8 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
         await foreach (var serverSentEvent in streamRequestAsync(request, token))
         {
             var part = accumulator.Process(serverSentEvent);
-            if (part.HasContent || part.ThinkingDelta.Length > 0 || part.IsThinking || part.Usage.IsKnown)
-                yield return ToolCallingStreamEvent.TextDelta(new ContentStreamChunk(part.TextDelta, [], Usage: part.Usage) { Reasoning = part.ThinkingDelta, IsThinking = part.IsThinking });
+            if (part.HasContent || part.IsReasoning || part.Usage.IsKnown)
+                yield return ToolCallingStreamEvent.TextDelta(new ContentStreamChunk(part.TextDelta, [], Usage: part.Usage) { IsReasoning = part.IsReasoning });
         }
 
         //

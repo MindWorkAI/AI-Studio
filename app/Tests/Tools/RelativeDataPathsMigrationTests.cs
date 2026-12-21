@@ -72,7 +72,7 @@ public sealed class RelativeDataPathsMigrationTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(json, Does.Not.Contain(JsonEncodedText.Encode(this.testDirectory).ToString()), "Not a single path may name the data directory of this computer anymore.");
-                Assert.That(stored.Draft.MediaTranscripts.Single().FilePath, Is.EqualTo(chat.TranscriptPath), "The draft still finds its transcript.");
+                Assert.That(stored.Draft.ManagedAttachments.Single().FilePath, Is.EqualTo(chat.TranscriptPath), "The draft still finds its transcript.");
                 Assert.That(((ContentText)stored.Blocks.Single().Content!).FileAttachments.Single().FilePath, Is.EqualTo(chat.TranscriptPath), "The sent message still finds its transcript.");
                 Assert.That(File.GetLastWriteTimeUtc(chat.ThreadPath), Is.EqualTo(LAST_EDIT_TIME), "Writing the chat once more is no change of the chat.");
             }

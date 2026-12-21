@@ -23,7 +23,7 @@ public sealed class ChatDraftTests
     private static readonly FileAttachment MINUTES = new(FileAttachmentType.DOCUMENT, "minutes.pdf", "/documents/minutes.pdf", 2048);
     private static readonly FileAttachmentImage CHART = new("chart.png", "/documents/chart.png", 4096);
     private static readonly ManagedTranscriptAttachment TRANSCRIPT = new("meeting-transcript-0001.md", "/data/tempChats/meeting-transcript-0001.md", 512, "meeting.mp4", false);
-    private static readonly ManagedTranscriptAttachment STAGED_TRANSCRIPT = new("4f1c.md", "/data/media-staging/4f1c.md", 256, "kickoff.mp4", true);
+    private static readonly ManagedTranscriptAttachment STAGED_TRANSCRIPT = new("4f1c.md", "/data/tmp/0123456789abcdef0123456789abcdef/4f1c.md", 256, "kickoff.mp4", true);
     private static readonly ChatRestrictions FROM_MAILBOX = new(ConfidenceLevel.HIGH, DataSourceSecurity.SELF_HOSTED, new(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES, OutboundDataOrigin.MAILBOX, "5c9e2a7b-3f1d-4e8a-b6c4-2d7f9a1e3b5c"), []);
 
     [Test]
@@ -80,7 +80,7 @@ public sealed class ChatDraftTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(draft.FileAttachments.Select(attachment => attachment.FilePath), Is.EqualTo(new[] { "/moved/documents/agenda.pdf", "/moved/data/tempChats/meeting-transcript-0001.md" }));
-            Assert.That(draft.MediaTranscripts, Has.Count.EqualTo(1), "A transcript stays a transcript, so removing it from the composer still deletes its file.");
+            Assert.That(draft.ManagedAttachments, Has.Count.EqualTo(1), "A transcript stays a transcript, so removing it from the composer still deletes its file.");
         }
     }
 
@@ -212,7 +212,7 @@ public sealed class ChatDraftTests
         {
             Assert.That(loaded.Draft.Text, Is.EqualTo("Summarize the meeting"));
             Assert.That(loaded.Draft.FileAttachments, Is.EqualTo(new[] { AGENDA, CHART, STAGED_TRANSCRIPT }), "A transcript loaded as a plain document would no longer be managed, and its file would never be deleted.");
-            Assert.That(loaded.Draft.MediaTranscripts.Single().IsStaged, Is.True, "A staged transcript has to move into the chat directory once the chat is stored.");
+            Assert.That(loaded.Draft.ManagedAttachments.Single().IsStaged, Is.True, "A staged transcript has to move into the chat directory once the chat is stored.");
         }
     }
 

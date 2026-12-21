@@ -82,7 +82,7 @@ public static partial class ToolCallHistoryNote
     /// </remarks>
     public const string SYSTEM_PROMPT_EXPLANATION = """
         # Notes from AI Studio in your earlier answers
-        Some of your earlier answers start with a note between <ai_studio_history_note> tags. AI Studio wrote it, not you: it names the tools you called and the sources you used for that answer, and when you wrote it. The results of those tool calls are not kept. When a question needs content you fetched earlier, call the tool again with the same arguments if the tool is available, instead of answering from memory. A value shown as (hidden by AI Studio) or ending in (shortened by AI Studio) is not the one you passed: work it out again from the conversation before you call the tool, and never pass the marker itself. When the tool is not available, tell the user that you read it earlier but no longer have its content. Never write such a note yourself.
+        Some of your earlier answers start with a note between <ai_studio_history_note> tags. AI Studio wrote it, not you: it names the tools you called and the sources you used for that answer, and when you wrote it. The results of those tool calls are not kept, except for documents which AI Studio attached in full to a message of the user, marked with "Loaded by the AI from": use their text there. When a question needs other content you fetched earlier, call the tool again with the same arguments if the tool is available, instead of answering from memory. A value shown as (hidden by AI Studio) or ending in (shortened by AI Studio) is not the one you passed: work it out again from the conversation before you call the tool, and never pass the marker itself. When the tool is not available, tell the user that you read it earlier but no longer have its content. Never write such a note yourself.
         """;
 
     /// <summary>
@@ -104,9 +104,13 @@ public static partial class ToolCallHistoryNote
     /// </summary>
     /// <remarks>
     /// An earlier answer loses any note the model wrote into it itself, see RemoveNotesWrittenByModel,
-    /// and gets its own note in front. Every other block keeps its text. The message builder, the
-    /// estimate of the tokens, and the report of the last answer all ask here, so that each of them
-    /// deals with the text which is actually sent.
+    /// and the thinking which an answer stored by an older version of AI Studio may still hold, see
+    /// StringExtensions.RemoveTextNotMeantForUser. It gets its own note in front. Every other block
+    /// keeps its text. The message builder, the estimate of the tokens, and the report of the last
+    /// answer all ask here, so that each of them deals with the text which is actually sent.
+    ///
+    /// An answer which holds nothing but thinking, e.g., one stopped while the model was still
+    /// thinking, keeps it: several providers refuse a message without text.
     /// </remarks>
     /// <param name="block">The block.</param>
     /// <param name="preparedText">The text of the block as prepared for the model, see ContentText.PrepareTextContentForAI.</param>
@@ -116,7 +120,10 @@ public static partial class ToolCallHistoryNote
         if (!IsEarlierAnswer(block, out var answer))
             return preparedText;
 
-        var text = RemoveNotesWrittenByModel(preparedText);
+        var text = preparedText.RemoveTextNotMeantForUser().TrimStart();
+        if (text.Length is 0)
+            text = RemoveNotesWrittenByModel(preparedText);
+
         var note = Build(answer, block.Time);
         return note is null ? text : $"{note}\n\n{text}";
     }

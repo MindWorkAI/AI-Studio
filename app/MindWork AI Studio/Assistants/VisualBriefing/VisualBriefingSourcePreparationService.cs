@@ -21,9 +21,8 @@ internal sealed class VisualBriefingSourcePreparationService(VisualBriefingStore
     /// <returns>The prepared sources.</returns>
     public async Task<VisualBriefingPreparedSources> PrepareAsync(VisualBriefingManifest manifest, Guid operationId, Guid buildId, CancellationToken token)
     {
-        var temporaryDirectory = Path.Combine(Path.GetTempPath(), $"mwai-visual-briefing-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(temporaryDirectory);
-        
+        var temporaryDirectory = TemporaryFiles.CreateDirectory();
+
         try
         {
             List<FileAttachment> attachments = [];

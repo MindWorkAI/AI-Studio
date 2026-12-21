@@ -26,22 +26,29 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     public IReadOnlyList<SourcePassage> Passages { get; init; } = [];
 
     /// <summary>
-    /// What the model thought on the way to its answer, as far as the provider streams it.
+    /// Whether the model was reasoning when this chunk arrived, also without any text of it: where a
+    /// block of thoughts opens or closes, or where the provider keeps the thoughts to itself.
     /// </summary>
     /// <remarks>
-    /// Apart from the content on purpose: the thoughts never become part of the text of the answer, which
-    /// is what gets copied, exported, and sent with the next request. For now, they only tell that and
-    /// when the model thinks, see ContentText.ThinkingSteps; nothing of them is shown or kept. A provider
-    /// which keeps the thoughts to continue a tool call keeps its own copy for that, unchanged.
+    /// The reasoning itself never travels with the chunk, on purpose: it never becomes part of the text
+    /// of the answer, which is what gets copied, exported, and sent with the next request, and nothing
+    /// shows it. The chunk only says that and when it happens, so that the answer can show that, and
+    /// how long, the model thought, see ContentText.ThinkingSteps. A provider which keeps the thoughts
+    /// to continue a tool call keeps its own copy for that, unchanged. A model whose server leaves its
+    /// thinking in the answer, between markers, gets the flag from InlineThinkingSeparator, which takes
+    /// that text out of the content.
     /// </remarks>
-    public string Reasoning { get; init; } = string.Empty;
+    public bool IsReasoning { get; init; }
 
     /// <summary>
-    /// Whether this part of the stream belongs to the thinking of the model, also without any text of
-    /// it: where a block of thoughts opens or closes, or where the provider keeps the thoughts to
-    /// itself. The answer can then still show that, and how long, the model thought.
+    /// Tells whether the model ended its turn without an answer, so that the content of the chunk is a notice of the
+    /// app rather than a word of the model.
     /// </summary>
-    public bool IsThinking { get; init; }
+    /// <remarks>
+    /// The tool calling loop says so when the model stays silent after its tools, cf. ToolCallingLoop. Whoever uses
+    /// the answer as a result, such as an agent which stores it, asks this instead of reading the text.
+    /// </remarks>
+    public bool EndsWithoutAnswer { get; init; }
 
     /// <summary>
     /// How the answer ended, on the last chunk of an answer which stopped before the model finished it.
@@ -54,19 +61,20 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     public ToolCallingRoundEnd End { get; init; } = ToolCallingRoundEnd.COMPLETE;
 
     /// <summary>
-    /// Whether this chunk says nothing but that the model thinks: no text, no sources, no usage, no early end.
+    /// Whether this chunk says nothing but that the model reasons: no text, no sources, no usage, no end.
     /// </summary>
     /// <remarks>
     /// Of a run of such chunks, only the first one needs to go out: the answer takes from it when the
     /// thinking began, and its end from whatever comes next, see ContentText.ThinkingSteps. Most servers
     /// send the thoughts one token at a time, and passing each on would render the chat once per token.
     /// </remarks>
-    public bool IsOnlyThinking => this.Content.Length is 0
+    public bool IsOnlyThinking => this.IsReasoning
+                                  && this.Content.Length is 0
                                   && this.Sources.Count is 0
                                   && this.Passages.Count is 0
                                   && !this.Usage.IsKnown
-                                  && this.End is ToolCallingRoundEnd.COMPLETE
-                                  && (!string.IsNullOrWhiteSpace(this.Reasoning) || this.IsThinking);
+                                  && !this.EndsWithoutAnswer
+                                  && this.End is ToolCallingRoundEnd.COMPLETE;
 
     /// <summary>
     /// Implicit conversion to string.

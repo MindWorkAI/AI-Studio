@@ -1,0 +1,60 @@
+@inherits MSGComponentBase
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudJustifiedText Typo="Typo.body1">
+                @TA("This assistant works in the background: it sends its requests to the AI without showing them to you, and it may call the following tools many times. Since confirming each call individually would interrupt you constantly, you decide once before the work starts.")
+            </MudJustifiedText>
+
+            <MudStack Spacing="1" Class="ml-3">
+                @foreach (var tool in this.Tools)
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudIcon Icon="@tool.Icon" Color="Color.Info" />
+                        <MudText Typo="Typo.body1">@tool.DisplayName</MudText>
+                    </MudStack>
+                }
+            </MudStack>
+
+            <MudJustifiedText Typo="Typo.body1">
+                @TA("The AI decides by itself what it sends to these tools, such as the queries of a web search. You do not see these calls before they run.")
+            </MudJustifiedText>
+
+            @if (!string.IsNullOrWhiteSpace(this.Explanation))
+            {
+                <MudJustifiedText Typo="Typo.body1">
+                    @this.Explanation
+                </MudJustifiedText>
+            }
+
+            <MudJustifiedText Typo="Typo.body1">
+                @if (this.MayRunWithoutTools)
+                {
+                    @TA("If you run the assistant without these tools, it still works, but calls which need your confirmation do not run.")
+                }
+                else
+                {
+                    @T("This work needs these tools, so it cannot start without them.")
+                }
+            </MudJustifiedText>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        @if (this.MayCancel)
+        {
+            <MudButton OnClick="@this.Cancel" Variant="Variant.Filled">
+                @T("Cancel")
+            </MudButton>
+        }
+        @if (this.MayRunWithoutTools)
+        {
+            <MudButton OnClick="@this.RunWithoutTools" Variant="Variant.Filled">
+                @T("Run without these tools")
+            </MudButton>
+        }
+        <MudButton OnClick="@this.Allow" Variant="Variant.Filled" Color="Color.Primary">
+            @T("Allow these tools")
+        </MudButton>
+    </DialogActions>
+</MudDialog>

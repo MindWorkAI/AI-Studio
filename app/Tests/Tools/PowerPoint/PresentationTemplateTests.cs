@@ -1,4 +1,9 @@
+using AIStudio.Tests.Tools.OpenXml;
+using AIStudio.Tools.DocumentSegments;
+using AIStudio.Tools.OpenXml;
 using AIStudio.Tools.PowerPoint;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 using P = DocumentFormat.OpenXml.Presentation;
 
@@ -34,6 +39,74 @@ public sealed class PresentationTemplateTests
             Assert.That(template.Families.Select(family => family.Name), Is.EqualTo(new[] { "Title 1", "Content 1" }), "The model reads the name the variants share, without the word which tells them apart.");
             Assert.That(template.Families[1].Variants.Select(variant => variant.Label), Is.EqualTo(new[] { "A", "B", "C" }));
             Assert.That(template.VariantLabels, Is.EqualTo(new[] { "A", "B", "C" }));
+        }
+    }
+
+    [Test]
+    public void ATemplateFileIsReadThroughItsSkeleton()
+    {
+        var folder = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), "mindwork-ai-studio-tests", Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var path = Path.Join(folder, "template.pptx");
+            using (var file = TestTemplate.Create(
+                       new TestTemplateOptions(Slides: [new TestSlide(1, (TestPlaceholder.Title(), "News"), (TestPlaceholder.Text(1, FULL_TEXT), "A point"))]),
+                       new TestLayout("Title", TestPlaceholder.Title(), TestPlaceholder.Subtitle(SUBTITLE)),
+                       new TestLayout("Content", TestPlaceholder.Title(), TestPlaceholder.Text(1, FULL_TEXT))))
+                File.WriteAllBytes(path, file.ToArray());
+
+            TestTemplate.AddVideo(path, 1, TestTemplate.VideoOf(1024 * 1024));
+            var stagedBefore = StagingFolder.Files();
+
+            var fromFile = PresentationTemplate.ReadFile(path, NullLogger.Instance);
+            PresentationTemplate fromStream;
+            using (var stream = File.OpenRead(path))
+                fromStream = PresentationTemplate.Read(stream);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(fromFile.ToCatalogPrompt(), Is.EqualTo(fromStream.ToCatalogPrompt()), "The skeleton holds every layout.");
+                Assert.That(fromFile.Slides.Select(slide => slide.Title), Is.EqualTo(new[] { "News" }), "The skeleton holds every slide.");
+                Assert.That(StagingFolder.Files().Except(stagedBefore), Is.Empty, "The skeleton is gone once the template is read.");
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Test]
+    public void ATemplateWhoseXmlIsTooLargeForTheMemoryIsNotRead()
+    {
+        var folder = Directory.CreateDirectory(Path.Join(Path.GetTempPath(), "mindwork-ai-studio-tests", Guid.NewGuid().ToString("N"))).FullName;
+        try
+        {
+            var path = Path.Join(folder, "template.pptx");
+            using (var file = TestTemplate.Create(
+                       new TestTemplateOptions(Slides: [new TestSlide(1, (TestPlaceholder.Title(), "News"), (TestPlaceholder.Text(1, FULL_TEXT), "A point"))]),
+                       new TestLayout("Title", TestPlaceholder.Title(), TestPlaceholder.Subtitle(SUBTITLE)),
+                       new TestLayout("Content", TestPlaceholder.Title(), TestPlaceholder.Text(1, FULL_TEXT))))
+                File.WriteAllBytes(path, file.ToArray());
+
+            TestTemplate.AddVideo(path, 1, TestTemplate.VideoOf(1024 * 1024));
+            var xmlSize = PackageSkeleton.XmlSizeOf(path);
+            var stagedBefore = StagingFolder.Files();
+
+            var error = Assert.Throws<DocumentTooLargeException>(() => PresentationTemplate.ReadFile(path, xmlSize - 1, NullLogger.Instance));
+            var template = PresentationTemplate.ReadFile(path, xmlSize, NullLogger.Instance);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(error?.TextSize, Is.EqualTo(xmlSize), "The message names the size of the XML, which comes into memory, not the one of the file with its video.");
+                Assert.That(error?.MaxTextSize, Is.EqualTo(xmlSize - 1));
+                Assert.That(template.Families, Is.Not.Empty, "A template whose XML fits is read.");
+                Assert.That(StagingFolder.Files().Except(stagedBefore), Is.Empty, "A refused template leaves no skeleton behind.");
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
         }
     }
 

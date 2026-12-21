@@ -122,15 +122,8 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
                 if (!this.updatePolicy.AllowsInstallations)
                     return;
 
-                try
-                {
-                    await this.messageBus.SendMessage<bool>(null, Event.INSTALL_UPDATE);
-                    await this.rust.InstallUpdate();
-                }
-                catch (Exception)
-                {
-                    await this.messageBus.SendError(new(AppIcons.ERROR, TA("Failed to install update automatically. Please try again manually.")));
-                }
+                // The main layout installs the update, since it hides the app meanwhile and reports a failure:
+                await this.messageBus.SendMessage<bool>(null, Event.INSTALL_UPDATE);
             }
             else
                 await this.messageBus.SendMessage(null, Event.UPDATE_AVAILABLE, response);

@@ -37,30 +37,25 @@
             }
 
             @{
-                var currentFolder = string.Empty;
+                string? currentGroup = null;
                 var pathsWithSeveralVersions = this.PathsWithSeveralVersions;
                 foreach (var fileAttachment in this.OrderedAttachments)
                 {
                     var versionLabel = this.VersionLabel(fileAttachment, pathsWithSeveralVersions);
-                    var folderPath = Path.GetDirectoryName(fileAttachment.FilePath);
-                    if (folderPath != currentFolder)
+                    var group = GroupOf(fileAttachment);
+                    if (group != currentGroup)
                     {
-                        currentFolder = folderPath;
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Class="mt-6 mb-3">
-                            <MudIcon Icon="@AppIcons.FOLDER" Class="mr-2" />
-                            <MudText Typo="Typo.h6">
-                                @folderPath:
-                            </MudText>
-                        </MudStack>
+                        currentGroup = group;
+                        <AttachmentFolderHeading FilePath="@fileAttachment.FilePath"/>
                     }
 
                     @if (fileAttachment.Exists)
                     {
                         <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="ms-3 mb-2">
                             <div style="min-width: 0; flex: 1; overflow: hidden;">
-                                <MudTooltip Text="@TA("Your attached file.")" Placement="Placement.Bottom">
+                                <MudTooltip Text="@this.Origin(fileAttachment)" Placement="Placement.Bottom">
                                     <span class="d-inline-flex align-items-center" style="overflow: hidden; width: 100%;">
-                                        <MudIcon Icon="@AppIcons.ATTACH_FILE" Class="mr-2" Style="flex-shrink: 0;"/>
+                                        <MudIcon Icon="@IconOf(fileAttachment)" Class="mr-2" Style="flex-shrink: 0;"/>
                                         <MudText Style="white-space: nowrap;">
                                             @fileAttachment.FileName
                                         </MudText>

@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 
 using AIStudio.Chat;
+using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.AspNetCore.Components;
 
@@ -12,11 +14,13 @@ namespace AIStudio.Tools.AssistantSessions;
 /// <param name="messageBus">The message bus used to publish assistant session changes.</param>
 public sealed class AssistantSessionService(MessageBus messageBus)
 {
+    private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(AssistantSessionService).Namespace, nameof(AssistantSessionService));
+
     /// <summary>
-    /// Mutable runtime state owned exclusively by <see cref="AssistantSessionService"/>.
+    /// Mutable runtime state owned exclusively by AssistantSessionService.
     /// </summary>
     /// <remarks>
-    /// This type intentionally exists in addition to <see cref="AssistantSessionSnapshot"/>.
+    /// This type intentionally exists in addition to AssistantSessionSnapshot.
     /// It holds runtime-only data such as the cancellation token source and lock, while
     /// snapshots are copied DTOs for UI components and message bus payloads.
     /// </remarks>
@@ -78,6 +82,11 @@ public sealed class AssistantSessionService(MessageBus messageBus)
         public Dictionary<string, IAssistantSessionSnapshotField> State { get; set; } = new(StringComparer.Ordinal);
 
         /// <summary>
+        /// Whether the answer of the session waits for the user to confirm a tool call.
+        /// </summary>
+        public bool IsWaitingForToolApproval { get; set; }
+
+        /// <summary>
         /// Guards mutable fields while snapshots are created or updates are applied.
         /// </summary>
         public readonly Lock SyncRoot = new();
@@ -89,9 +98,101 @@ public sealed class AssistantSessionService(MessageBus messageBus)
     private readonly ConcurrentDictionary<AssistantSessionKey, AssistantSessionState> sessions = new();
 
     /// <summary>
+    /// Stores one draft per session key, see SaveDraft.
+    /// </summary>
+    private readonly ConcurrentDictionary<AssistantSessionKey, AssistantSessionSnapshot> drafts = new();
+
+    /// <summary>
     /// Gets whether at least one assistant session is still active.
     /// </summary>
     public bool HasActiveSessions => this.sessions.Values.Any(session => session.Status is AssistantSessionStatus.RUNNING or AssistantSessionStatus.CANCELING);
+
+    /// <summary>
+    /// Gets whether at least one assistant session waits for the user to confirm a tool call.
+    /// </summary>
+    public bool IsAnySessionWaitingForToolApproval => this.sessions.Values.Any(session => session.IsWaitingForToolApproval);
+
+    /// <summary>
+    /// How many components show each assistant right now, see SetShown.
+    /// </summary>
+    private readonly ConcurrentDictionary<AssistantSessionKey, int> shownAssistants = new();
+
+    /// <summary>
+    /// Says that a component shows an assistant, or no longer does.
+    /// </summary>
+    /// <remarks>
+    /// A session runs on when the user leaves its assistant, and only then does a tool call which
+    /// waits for confirmation need a notification: on the page of the assistant, the user sees it
+    /// anyway. Counted rather than flagged, because the next page may show the same assistant
+    /// before the previous one is disposed.
+    /// </remarks>
+    /// <param name="key">The assistant session key the component shows.</param>
+    /// <param name="isShown">True when the component appears, false when it goes.</param>
+    public void SetShown(AssistantSessionKey key, bool isShown)
+    {
+        if (isShown)
+        {
+            this.shownAssistants.AddOrUpdate(key, 1, (_, count) => count + 1);
+
+            // The user comes back to an assistant which waits, and the request stands in front of them again:
+            if (this.sessions.TryGetValue(key, out var shownSession) && shownSession.IsWaitingForToolApproval)
+                messageBus.HideNotification(ToolApprovalNotifications.ForAssistant(key)).Observe($"{nameof(AssistantSessionService)}: hiding a notification the user no longer needs");
+
+            return;
+        }
+
+        var remaining = this.shownAssistants.AddOrUpdate(key, 0, (_, count) => Math.Max(0, count - 1));
+
+        // The user leaves an assistant which waits for a confirmation, so the request is out of sight from now on:
+        if (remaining is 0 && this.sessions.TryGetValue(key, out var session) && session.IsWaitingForToolApproval)
+            this.NotifyWaitingForToolApprovalAsync(key, session.Title).Observe($"{nameof(AssistantSessionService)}: notifying about a confirmation the user left");
+    }
+
+    /// <summary>
+    /// Tells the user that an assistant which is out of sight waits for a confirmation.
+    /// </summary>
+    /// <remarks>
+    /// Sent when the confirmation begins while nobody shows the assistant, and when the user leaves
+    /// an assistant which waits: in both cases, only the notification tells them. It stays until the
+    /// user closes it or nothing waits anymore: the user answered, came back to the assistant, or
+    /// the run ended. One per assistant, see ToolApprovalNotifications.
+    /// </remarks>
+    private Task NotifyWaitingForToolApprovalAsync(AssistantSessionKey key, string title) => ToolApprovalNotifications.ShowAsync(messageBus, ToolApprovalNotifications.ForAssistant(key), TA("The assistant '{0}' is waiting for you to confirm a tool call."), title);
+
+    /// <summary>
+    /// Says that the answer of an assistant waits for the user to confirm a tool call, or no longer does.
+    /// </summary>
+    /// <remarks>
+    /// The counterpart to AIJobService.SetWaitingForToolApprovalAsync for the assistants. The tool
+    /// calling loop only knows the thread it runs for, so the session is found by its thread. A
+    /// thread no session holds is not an error: chats run the same loop, and so do the threads an
+    /// assistant runs out of sight.
+    /// </remarks>
+    /// <param name="chatId">The ID of the thread whose answer waits.</param>
+    /// <param name="isWaiting">True when a call waits for confirmation, false when the user answered.</param>
+    public async Task SetWaitingForToolApprovalAsync(Guid chatId, bool isWaiting)
+    {
+        var session = this.sessions.Values.FirstOrDefault(session => session.ChatThread?.ChatId == chatId && session.Status is AssistantSessionStatus.RUNNING);
+        if (session is null)
+            return;
+
+        string title;
+        lock (session.SyncRoot)
+        {
+            if (session.IsWaitingForToolApproval == isWaiting)
+                return;
+
+            session.IsWaitingForToolApproval = isWaiting;
+            session.UpdatedAt = DateTimeOffset.Now;
+            title = session.Title;
+        }
+
+        await this.NotifyChangedAsync(session);
+        if (!isWaiting)
+            await messageBus.HideNotification(ToolApprovalNotifications.ForAssistant(session.Key));
+        else if (this.shownAssistants.GetValueOrDefault(session.Key) is 0)
+            await this.NotifyWaitingForToolApprovalAsync(session.Key, title);
+    }
 
     /// <summary>
     /// Gets copied snapshots for all known assistant sessions.
@@ -141,6 +242,47 @@ public sealed class AssistantSessionService(MessageBus messageBus)
 
         return ((ICollection<KeyValuePair<AssistantSessionKey, AssistantSessionState>>)this.sessions).Remove(new(key, session)) ? snapshot : null;
     }
+
+    /// <summary>
+    /// Stores what an assistant holds when the user leaves it, so that it is there again when the user comes back.
+    /// </summary>
+    /// <remarks>
+    /// A draft is not a run: neither GetSnapshots nor HasActiveSessions sees it, so
+    /// the assistant overview shows no status for it, and AI Studio may close without asking. It lives in
+    /// memory only, until AI Studio closes, the user resets the assistant, or a text is sent to it. A newer
+    /// draft replaces the older one. A draft holds everything its assistant captures, such as the chat
+    /// thread, attached files, or the results of a batch, so there is at most one per assistant.
+    /// </remarks>
+    /// <param name="key">The assistant session key.</param>
+    /// <param name="title">The user-visible assistant title.</param>
+    /// <param name="chatThread">The assistant chat thread, if one exists.</param>
+    /// <param name="state">The assistant component state.</param>
+    public void SaveDraft(AssistantSessionKey key, string title, ChatThread? chatThread, Dictionary<string, IAssistantSessionSnapshotField> state)
+    {
+        var now = DateTimeOffset.Now;
+        this.drafts[key] = new()
+        {
+            SessionId = Guid.NewGuid(),
+            Key = key,
+            Title = title,
+            Status = AssistantSessionStatus.NONE,
+            StartedAt = now,
+            UpdatedAt = now,
+            ChatThread = chatThread,
+            State = new Dictionary<string, IAssistantSessionSnapshotField>(state, StringComparer.Ordinal),
+        };
+    }
+
+    /// <summary>
+    /// Tries to get and remove the draft of an assistant.
+    /// </summary>
+    /// <remarks>
+    /// The assistant takes its draft once it opens and keeps it until the user leaves it again, which
+    /// stores a new draft. So a draft never lives in two places.
+    /// </remarks>
+    /// <param name="key">The assistant session key to look up and remove.</param>
+    /// <returns>The removed draft, or <c>null</c> when there is none.</returns>
+    public AssistantSessionSnapshot? TryTakeDraft(AssistantSessionKey key) => this.drafts.TryRemove(key, out var draft) ? draft : null;
 
     /// <summary>
     /// Starts a new assistant session when no active session exists for the key.
@@ -258,6 +400,7 @@ public sealed class AssistantSessionService(MessageBus messageBus)
                 return;
 
             session.Status = status;
+            session.IsWaitingForToolApproval = false;
             session.ErrorMessage = errorMessage;
             session.ChatThread = chatThread;
             session.State = state;
@@ -265,6 +408,8 @@ public sealed class AssistantSessionService(MessageBus messageBus)
             session.FinishedAt = session.UpdatedAt;
         }
 
+        // A confirmation the run still waited for, e.g., when the user stopped it, waits no more:
+        await messageBus.HideNotification(ToolApprovalNotifications.ForAssistant(key));
         await this.NotifyChangedAsync(session, sendingComponent);
         await messageBus.SendMessage(sendingComponent, Event.ASSISTANT_SESSION_FINISHED, CreateSnapshot(session));
 
@@ -279,11 +424,12 @@ public sealed class AssistantSessionService(MessageBus messageBus)
     }
 
     /// <summary>
-    /// Clears an inactive assistant session.
+    /// Clears an inactive assistant session and the draft of the assistant.
     /// </summary>
     /// <param name="key">The assistant session key to clear.</param>
     public async Task ClearAsync(AssistantSessionKey key)
     {
+        this.drafts.TryRemove(key, out _);
         if (!this.sessions.TryGetValue(key, out var session))
             return;
 
@@ -304,11 +450,14 @@ public sealed class AssistantSessionService(MessageBus messageBus)
     }
 
     /// <summary>
-    /// Clears all inactive sessions for a component.
+    /// Clears all inactive sessions and all drafts for a component.
     /// </summary>
-    /// <param name="component">The component whose inactive sessions should be cleared.</param>
+    /// <param name="component">The component whose inactive sessions and drafts should be cleared.</param>
     public async Task ClearInactiveSessionsForComponentAsync(Components component)
     {
+        foreach (var draftKey in this.drafts.Keys.Where(key => key.Component == component))
+            this.drafts.TryRemove(draftKey, out _);
+
         var matchingKeys = this.sessions
             .Where(pair => pair.Key.Component == component && pair.Value.Status is not AssistantSessionStatus.RUNNING and not AssistantSessionStatus.CANCELING)
             .Select(pair => pair.Key)
@@ -358,6 +507,7 @@ public sealed class AssistantSessionService(MessageBus messageBus)
             UpdatedAt = session.UpdatedAt,
             FinishedAt = session.FinishedAt,
             ErrorMessage = session.ErrorMessage,
+            IsWaitingForToolApproval = session.IsWaitingForToolApproval,
             ChatThread = session.ChatThread,
             State = new Dictionary<string, IAssistantSessionSnapshotField>(session.State, StringComparer.Ordinal),
         };

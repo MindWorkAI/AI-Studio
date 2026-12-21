@@ -30,19 +30,26 @@ public sealed record ChatCompletionStreamDelta
     public string? ReasoningContent { get; set; }
 
     /// <summary>
-    /// The reasoning under the other name some servers use, read only to show it, see ChatCompletionReasoning.
+    /// The reasoning text as other providers name it, such as Hetzner and OpenRouter.
     /// </summary>
     [JsonPropertyName("reasoning")]
     public JsonElement? RawReasoning { get; set; }
 
     /// <summary>
-    /// The reasoning to show, whichever way it arrived, see ContentStreamChunk.Reasoning.
-    /// What goes back with the next round is ReasoningContent alone, as it always was.
+    /// The reasoning text of this fragment, whichever of the two fields carried it.
     /// </summary>
     [JsonIgnore]
-    public string Reasoning => string.IsNullOrEmpty(this.ReasoningContent)
-        ? ChatCompletionReasoning.GetText(null, this.RawReasoning, this.RawContent)
-        : this.ReasoningContent;
+    public string? ReasoningText => ChatCompletionReasoning.GetText(this.ReasoningContent, this.RawReasoning);
+
+    /// <summary>
+    /// Whether the model is reasoning in this fragment, in a field of its own or in a part of the content.
+    /// </summary>
+    /// <remarks>
+    /// Only words count. A server whose model has its thinking switched off may still send the blank
+    /// lines of an empty thought, and those must not show the model as thinking.
+    /// </remarks>
+    [JsonIgnore]
+    public bool IsReasoning => !string.IsNullOrWhiteSpace(this.ReasoningText) || ChatCompletionContent.HasThinking(this.RawContent);
 
     /// <summary>
     /// The fragments of the tool calls the model is asking for.

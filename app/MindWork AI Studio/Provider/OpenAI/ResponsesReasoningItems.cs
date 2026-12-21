@@ -9,7 +9,7 @@ namespace AIStudio.Provider.OpenAI;
 /// OpenAI never shows the thoughts themselves, but every answer of a reasoning model holds a reasoning
 /// item: added to the output when the model starts to think and done when it ends, even when no summary
 /// was asked for. That is enough to show that, and how long, the model thought, see
-/// ContentStreamChunk.IsThinking.
+/// ContentStreamChunk.IsReasoning.
 /// </remarks>
 public static class ResponsesReasoningItems
 {

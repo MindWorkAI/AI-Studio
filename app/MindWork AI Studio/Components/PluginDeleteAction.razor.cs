@@ -1,5 +1,5 @@
 using AIStudio.Dialogs;
-using AIStudio.Tools.Media;
+using AIStudio.Tools.Imports;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
 
@@ -22,6 +22,13 @@ public partial class PluginDeleteAction : MSGComponentBase
 {
     [Parameter, EditorRequired]
     public IAvailablePlugin Plugin { get; set; } = null!;
+
+    /// <summary>
+    /// Shows the action as a small button. A tile of the assistants page needs it: next to a button
+    /// of the usual size, its start button would sit higher than on the other tiles.
+    /// </summary>
+    [Parameter]
+    public bool Compact { get; set; }
 
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
@@ -161,9 +168,9 @@ public partial class PluginDeleteAction : MSGComponentBase
         return await dialog.Result is { Canceled: false };
     }
 
-    private void OnMediaTranscriptionStateChanged(MediaImportOwner owner)
+    private void OnMediaTranscriptionStateChanged(ImportOwner owner)
     {
-        if (owner.Kind is MediaImportOwnerKind.ASSISTANT && owner.Id.EndsWith($":{this.Plugin.Id}", StringComparison.Ordinal))
+        if (owner.Kind is ImportOwnerKind.ASSISTANT && owner.Id.EndsWith($":{this.Plugin.Id}", StringComparison.Ordinal))
             this.InvokeAsync(this.StateHasChanged).Observe($"{nameof(PluginDeleteAction)}: rendering a transcription state change");
     }
 }

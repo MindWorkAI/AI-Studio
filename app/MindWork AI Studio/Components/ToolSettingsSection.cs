@@ -3,10 +3,10 @@ using AIStudio.Tools.ToolCallingSystem;
 namespace AIStudio.Components;
 
 /// <summary>
-/// The settings of one tool in a <see cref="ToolSettingsForm"/>, as they are being edited.
+/// The settings of the tools which share one settings owner in a <see cref="ToolSettingsForm"/>, shown and saved together.
 /// </summary>
-/// <param name="Definition">The tool.</param>
-/// <param name="Implementation">The implementation of the tool, which labels and checks its fields.</param>
-/// <param name="Values">The values as they are being edited.</param>
-/// <param name="FieldGroups">The groups of its fields, in the order the tool declared them.</param>
-internal sealed record ToolSettingsSection(ToolDefinition Definition, IToolImplementation Implementation, Dictionary<string, string> Values, IReadOnlyList<ToolSettingsFieldGroup> FieldGroups);
+/// <param name="Tools">The tools, in the order of the collection.</param>
+/// <param name="Values">The values as they are being edited, shared by all of these tools.</param>
+/// <param name="LoadedValues">The values as they were loaded when the form opened, to tell which secrets the user changed.</param>
+/// <param name="FieldGroups">The groups of their fields, in the order the tools declared them.</param>
+internal sealed record ToolSettingsSection(IReadOnlyList<ToolSettingsSectionTool> Tools, Dictionary<string, string> Values, IReadOnlyDictionary<string, string> LoadedValues, IReadOnlyList<ToolSettingsFieldGroup> FieldGroups);

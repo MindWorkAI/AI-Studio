@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -43,6 +44,17 @@ public sealed class ContentText : IContent
     /// <inheritdoc />
     [JsonIgnore]
     public bool IsStreaming { get; set; }
+
+    /// <summary>
+    /// Tells whether the model ended its turn without an answer, so that the text holds a notice of the app rather
+    /// than a word of the model, see ContentStreamChunk.EndsWithoutAnswer.
+    /// </summary>
+    /// <remarks>
+    /// Only for whoever uses the answer right away, such as an agent which stores it as a result. A stored chat no
+    /// longer knows it, and shows the notice like any other text.
+    /// </remarks>
+    [JsonIgnore]
+    public bool EndedWithoutAnswer { get; set; }
 
     /// <inheritdoc />
     [JsonIgnore]
@@ -125,6 +137,11 @@ public sealed class ContentText : IContent
     /// Whether the model is thinking right now: the latest part of the stream belonged to its thinking,
     /// and neither text nor a tool call followed it yet.
     /// </summary>
+    /// <remarks>
+    /// Only while the answer streams, so that it holds however the stream ends: in this class, in the job
+    /// service of the chat, or without any stream at all. Decided once per chunk, see ApplyThinking, and not
+    /// with every render of the answer.
+    /// </remarks>
     [JsonIgnore]
     public bool IsThinking
     {
@@ -139,18 +156,6 @@ public sealed class ContentText : IContent
     /// Whether the latest part of the stream belonged to the thinking, see IsThinking.
     /// </summary>
     private bool isThinking;
-
-    /// <summary>
-    /// Whether the stream marked the thinking apart from the text, which leaves think tags in the text
-    /// alone, see ApplyThinking.
-    /// </summary>
-    private bool hasStreamedThinking;
-
-    /// <summary>
-    /// Whether the think tags at the start of the text closed, so that everything after them is the
-    /// answer, see FollowThinkTags.
-    /// </summary>
-    private bool hasClosedThinkTag;
 
     /// <summary>
     /// The web addresses the tools returned while this answer came about and which a later message
@@ -260,7 +265,7 @@ public sealed class ContentText : IContent
     {
         try
         {
-            // Most answers, those of the agents among them, received nothing to store, and need no database:
+            // Most answers, those of the AI operations among them, received nothing to store, and need no database:
             if (!this.SourcePassages.Any(passage => passage.HoldsTextsToStore))
                 return;
 
@@ -376,6 +381,12 @@ public sealed class ContentText : IContent
     public bool IsToolRunning => this.ToolRuntimeStatus.IsRunning && this.ToolInvocations.Count == this.toolCallsWhenToolsStarted;
 
     /// <summary>
+    /// The tool call which waits for the user to confirm it, or null when none does.
+    /// </summary>
+    [JsonIgnore]
+    public ToolApprovalRequest? PendingToolApproval { get; set; }
+
+    /// <summary>
     /// What the tool conversation of the running request adds to it, as far as it has got.
     /// </summary>
     /// <remarks>
@@ -396,6 +407,51 @@ public sealed class ContentText : IContent
     public IReadOnlyList<string> PendingToolConversation { get; set; } = [];
 
     /// <summary>
+    /// The attachments the tools of the running request handed over, see ToolExecutionResult.Attachments.
+    /// </summary>
+    private readonly ConcurrentQueue<ManagedAttachment> attachmentsFromTools = new();
+
+    /// <summary>
+    /// The sources and passages the tools of the running request contributed so far, see KeepWhatTheToolsContributed.
+    /// </summary>
+    private ContentStreamChunk? contributionOfTools;
+
+    /// <summary>
+    /// Keeps the sources and passages the tools of the running request contributed so far, until the answer ends.
+    /// </summary>
+    /// <remarks>
+    /// They go out with the last chunk of the request, see ToolCallingLoop. That chunk never arrives when the provider
+    /// fails, and the job service refuses it once the user stopped the answer, see AIJobService. EndToolRun adds them
+    /// therefore, however the answer ended; what the last chunk brought already is not added twice. Replaced as a whole,
+    /// since the thread which runs the tools writes it and the one which ends the answer takes it.
+    /// </remarks>
+    /// <param name="contribution">The chunk which would go out last, with all sources and passages so far.</param>
+    public void KeepWhatTheToolsContributed(ContentStreamChunk contribution) => Volatile.Write(ref this.contributionOfTools, contribution);
+
+    /// <summary>
+    /// Keeps attachments a tool handed over, until the answer ends and its question gets them.
+    /// </summary>
+    /// <param name="attachments">The attachments.</param>
+    public void KeepAttachmentsFromTools(IEnumerable<ManagedAttachment> attachments)
+    {
+        foreach (var attachment in attachments)
+            this.attachmentsFromTools.Enqueue(attachment);
+    }
+
+    /// <summary>
+    /// Takes the attachments the tools handed over, which the question of the answer gets, see ChatThread.AttachToQuestion.
+    /// </summary>
+    /// <returns>The attachments, in the order the tools handed them over. Each is taken once.</returns>
+    public IReadOnlyList<ManagedAttachment> TakeAttachmentsFromTools()
+    {
+        var taken = new List<ManagedAttachment>();
+        while (this.attachmentsFromTools.TryDequeue(out var attachment))
+            taken.Add(attachment);
+
+        return taken;
+    }
+
+    /// <summary>
     /// Clears what the previous run of the tools left behind.
     /// </summary>
     /// <remarks>
@@ -405,6 +461,7 @@ public sealed class ContentText : IContent
     /// </remarks>
     public void BeginToolRun()
     {
+        this.contributionOfTools = null;
         this.ToolInvocations.Clear();
         this.WebAddressesFromTools = new(StringComparer.Ordinal);
         this.PendingWebAddressesFromTools = new(StringComparer.Ordinal);
@@ -425,6 +482,13 @@ public sealed class ContentText : IContent
     /// </remarks>
     public void EndToolRun()
     {
+        //
+        // Taken once, so that a second call adds nothing to passages which were stored meanwhile. Before the web
+        // addresses, which look at the sources:
+        //
+        if (Interlocked.Exchange(ref this.contributionOfTools, null) is { } contribution)
+            this.AddSources(contribution.Sources, contribution.Passages);
+
         this.PendingToolConversation = [];
 
         var shownLater = this.FindRequestKeysShownLater();
@@ -506,6 +570,10 @@ public sealed class ContentText : IContent
         this.RecordToolCallTextLengths();
         this.Text += chunk;
         this.ApplyThinking(chunk, DateTimeOffset.Now);
+
+        if (chunk.EndsWithoutAnswer)
+            this.EndedWithoutAnswer = true;
+
         if (chunk.Sources.Count > 0 || chunk.Passages.Count > 0)
             this.AddSources(chunk.Sources, chunk.Passages);
 
@@ -520,30 +588,16 @@ public sealed class ContentText : IContent
     /// Adds what one chunk of the stream says about the thinking of the model, see ThinkingSteps.
     /// </summary>
     /// <remarks>
-    /// Most providers mark the thinking apart from the text, see ContentStreamChunk.Reasoning and
-    /// ContentStreamChunk.IsThinking. Some models write their thoughts into the text instead, between
-    /// think tags at its start, which leave the text once the answer is complete, see RemoveThinkTags.
-    /// Those count as well, as long as the stream marked no thinking of its own. The text itself stays
-    /// as it was in either case.
+    /// The stream marks the thinking apart from the text, see ContentStreamChunk.IsReasoning, also of a
+    /// model which writes its thoughts into the text, cf. InlineThinkingSeparator. The thinking lasts
+    /// until the first text after it.
     /// </remarks>
     /// <param name="chunk">The chunk of the stream.</param>
     /// <param name="now">When the chunk arrived.</param>
     private void ApplyThinking(ContentStreamChunk chunk, DateTimeOffset now)
     {
-        //
-        // Only words count as thoughts. A server whose model has its thinking switched off may still send
-        // the blank lines of an empty thought, and those must not show the model as thinking:
-        //
-        if (!string.IsNullOrWhiteSpace(chunk.Reasoning) || chunk.IsThinking)
-        {
-            this.hasStreamedThinking = true;
+        if (chunk.IsReasoning)
             this.ContinueThinking(now, this.Text.Length);
-        }
-        else if (!this.hasStreamedThinking && !this.hasClosedThinkTag && this.Text.StartsWith(StringExtensions.THINK_OPEN_TAG, StringComparison.Ordinal))
-        {
-            this.FollowThinkTags(now);
-            return;
-        }
 
         if (string.IsNullOrWhiteSpace(chunk.Content))
             return;
@@ -585,32 +639,26 @@ public sealed class ContentText : IContent
 
     /// <summary>
     /// Completes the text once the answer is complete: without what is no part of the answer, see
-    /// WithoutWhatIsNoAnswer, and without the blank space around it. The places of the tool calls and of
-    /// the steps of thinking in the text move along with it.
+    /// RemoveTextNotMeantForUser, and without the blank space around it. The places of the tool calls and
+    /// of the steps of thinking in the text move along with it.
     /// </summary>
+    /// <remarks>
+    /// The one place where the text of an answer is cleaned, for every path which completes one: cleaned
+    /// before, the text would no longer tell where these places move to. A note of AI Studio which a
+    /// model wrote itself would show as a code block of HTML at the start of an answer, see
+    /// MarkdownRenderPlanner. Removed here, it neither shows nor leaves the app with a copy.
+    /// </remarks>
     public void CompleteText()
     {
         this.EndThinking(DateTimeOffset.Now);
         this.RecordToolCallTextLengths();
 
         var text = this.Text;
-        var completedText = WithoutWhatIsNoAnswer(text).Trim();
+        var completedText = text.RemoveTextNotMeantForUser().Trim();
         this.ToolCallTextLengths = [..this.ToolCallTextLengths.Select(length => PlaceInCompletedText(text, length, completedText.Length))];
         this.ThinkingSteps = [..this.ThinkingSteps.Select(step => step with { TextLength = PlaceInCompletedText(text, step.TextLength, completedText.Length) })];
         this.Text = completedText;
     }
-
-    /// <summary>
-    /// The text without what the model wrote that is no part of its answer: the think tags at its start,
-    /// see RemoveThinkTags, and every note of AI Studio it wrote itself, see
-    /// ToolCallHistoryNote.RemoveNotesWrittenByModel.
-    /// </summary>
-    /// <remarks>
-    /// A model which sees the notes in front of its earlier answers may write one of its own. The chat
-    /// would show it, and an answer which starts with one would show as a code block of HTML, see
-    /// MarkdownRenderPlanner. Removed here, it neither shows nor leaves the app with a copy.
-    /// </remarks>
-    private static string WithoutWhatIsNoAnswer(string text) => ToolCallHistoryNote.RemoveNotesWrittenByModel(text.RemoveThinkTags());
 
     /// <summary>
     /// Where a place in the text lies once the text is complete, see CompleteText: everything removed
@@ -621,7 +669,7 @@ public sealed class ContentText : IContent
     /// <param name="completedLength">The length of the completed text.</param>
     /// <returns>The place in the completed text.</returns>
     private static int PlaceInCompletedText(string text, int place, int completedLength) =>
-        Math.Min(WithoutWhatIsNoAnswer(text[..Math.Clamp(place, 0, text.Length)]).TrimStart().Length, completedLength);
+        Math.Min(text[..Math.Clamp(place, 0, text.Length)].RemoveTextNotMeantForUser().TrimStart().Length, completedLength);
 
     /// <summary>
     /// Lets the step the model thinks in last until now, or starts a new one once text or a tool call
@@ -638,48 +686,6 @@ public sealed class ContentText : IContent
             this.ThinkingSteps = [..steps, new ThinkingStep { StartedAt = now, EndedAt = now, ToolCallsBefore = toolCalls, TextLength = textLength }];
 
         this.isThinking = true;
-    }
-
-    /// <summary>
-    /// Follows the think tags at the start of the text: the model thinks once words stand between them,
-    /// and until the closing tag arrives. An empty pair of tags, which a model with its thinking switched
-    /// off may write, is no thinking.
-    /// </summary>
-    /// <param name="now">When the latest chunk arrived.</param>
-    private void FollowThinkTags(DateTimeOffset now)
-    {
-        var text = this.Text;
-        var openTagLength = StringExtensions.THINK_OPEN_TAG.Length;
-        var closeIndex = text.IndexOf(StringExtensions.THINK_CLOSE_TAG, openTagLength, StringComparison.Ordinal);
-        var thought = closeIndex < 0
-            ? WithoutArrivingCloseTag(text[openTagLength..])
-            : text[openTagLength..closeIndex];
-
-        // The thought between the tags stands at the very start of the answer, before all of its text:
-        if (!string.IsNullOrWhiteSpace(thought))
-            this.ContinueThinking(now, 0);
-
-        if (closeIndex < 0)
-            return;
-
-        this.EndThinking(now);
-        this.hasClosedThinkTag = true;
-    }
-
-    /// <summary>
-    /// Leaves out the start of a closing think tag at the end of a thought, which the next chunk completes,
-    /// so that an empty pair of tags never looks like a thought while its closing tag arrives.
-    /// </summary>
-    /// <param name="thought">The thought as far as it has arrived.</param>
-    /// <returns>The thought without the start of a closing tag.</returns>
-    private static string WithoutArrivingCloseTag(string thought)
-    {
-        const string CLOSE_TAG = StringExtensions.THINK_CLOSE_TAG;
-        for (var length = Math.Min(CLOSE_TAG.Length - 1, thought.Length); length > 0; length--)
-            if (thought.EndsWith(CLOSE_TAG[..length], StringComparison.Ordinal))
-                return thought[..^length];
-
-        return thought;
     }
 
     /// <inheritdoc />
@@ -876,7 +882,7 @@ public sealed class ContentText : IContent
             var modelLoadResult = await provider.GetTextModels(token: token);
             if (!modelLoadResult.Success)
             {
-                var userMessage = modelLoadResult.FailureReason.ToUserMessage(provider.InstanceName);
+                var userMessage = modelLoadResult.FailureReason.ToUserMessage(provider.NameForUser);
                 if (!string.IsNullOrWhiteSpace(userMessage))
                     await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, userMessage));
 
@@ -901,7 +907,7 @@ public sealed class ContentText : IContent
         {
             var emptyModelsMessage = string.Format(
                 TB("We could load models from '{0}', but the provider did not return any usable text models."),
-                provider.InstanceName);
+                provider.NameForUser);
 
             await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, emptyModelsMessage));
             LOGGER.LogWarning("Skipping AI request because there are no models available from '{ProviderInstanceName}' (provider={ProviderType}).", provider.InstanceName, provider.Provider);
@@ -913,9 +919,9 @@ public sealed class ContentText : IContent
         
         var message = string.Format(
             TA("The selected model '{0}' is no longer available from '{1}' (provider={2}). Please adapt your provider settings."),
-            chatModel.Id,
-            provider.InstanceName,
-            provider.Provider);
+            provider.ModelNameForUser(chatModel),
+            provider.NameForUser,
+            provider.TypeForUser);
         
         await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, message));
         LOGGER.LogWarning("Skipping AI request because model '{ModelId}' is not available from '{ProviderInstanceName}' (provider={ProviderType}).", chatModel.Id, provider.InstanceName, provider.Provider);
@@ -934,6 +940,7 @@ public sealed class ContentText : IContent
         Text = this.Text,
         InitialRemoteWait = this.InitialRemoteWait,
         IsStreaming = this.IsStreaming,
+        EndedWithoutAnswer = this.EndedWithoutAnswer,
         Sources = [..this.Sources],
         SourcePassages = [..this.SourcePassages],
         FileAttachments = [..this.FileAttachments],
@@ -1252,7 +1259,7 @@ public sealed class ContentText : IContent
 
                     documentBlocks.AppendLineLF();
                     documentBlocks.AppendLineLF("---------------------------------------");
-                    documentBlocks.AppendLineLF($"File path: {document.FilePath}");
+                    documentBlocks.AppendLineLF(document.DescribeForAI());
                     documentBlocks.AppendLineLF("File content:");
                     documentBlocks.AppendLineLF("````");
                     documentBlocks.AppendLineLF(content);

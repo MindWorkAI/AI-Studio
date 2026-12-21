@@ -67,7 +67,8 @@ public static class ContentExtensions
                 return false;
             }
 
-            markdown = AppendSources(Markdown.CollapseBlankLines(text.Text.Trim()), text.Sources.ToExportMarkdown(keepPageAnchors));
+            // An answer stored before AI Studio removed them may still hold the thinking of the model or a note which the model wrote itself. What leaves is what the chat shows, see StringExtensions.RemoveTextNotMeantForUser:
+            markdown = AppendSources(Markdown.CollapseBlankLines(text.Text.RemoveTextNotMeantForUser().Trim()), text.Sources.ToExportMarkdown(keepPageAnchors));
             return true;
         }
 
@@ -89,7 +90,8 @@ public static class ContentExtensions
         ///
         /// Apart from that, the file is what the model wrote, scripts of a web page included. Saving it
         /// is what the user chose to do; the chat still never renders it. Code only gets what its tools
-        /// expect of a file, see ToSourceCodeFile.
+        /// expect of a file, see ToSourceCodeFile, and a table the guard against formulas, see
+        /// PlainFileExport.ExtractFiles.
         /// </remarks>
         /// <param name="file">The file, as PlainFileExport.ExtractFiles read it out of this content.</param>
         /// <returns>The content of the file to write.</returns>

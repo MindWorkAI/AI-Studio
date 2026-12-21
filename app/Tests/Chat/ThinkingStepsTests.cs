@@ -21,7 +21,7 @@ public sealed class ThinkingStepsTests
     public void ThinkingBeforeTheTextIsOneStep()
     {
         var answer = new ContentText();
-        Apply(answer, Thought("Let me "), Thought("see."));
+        Apply(answer, Thought(), Thought());
         var isThinkingBeforeTheText = answer.IsThinking;
         Apply(answer, Text("The answer."));
 
@@ -35,21 +35,12 @@ public sealed class ThinkingStepsTests
     }
 
     [Test]
-    public void ThinkingWhichTheProviderKeepsToItselfIsAStepAsWell()
-    {
-        var answer = new ContentText();
-        Apply(answer, HiddenThinking(), HiddenThinking(), Text("The answer."));
-
-        Assert.That(answer.ThinkingSteps, Has.Count.EqualTo(1), "A provider which shares no thoughts still says that the model thinks.");
-    }
-
-    [Test]
     public void AToolCallBetweenThinkingStartsAnotherStep()
     {
         var answer = new ContentText();
-        Apply(answer, Thought("Which tool?"));
+        Apply(answer, Thought());
         answer.ToolInvocations.Add(new ToolInvocationTrace { Order = 1, ToolId = "web_search" });
-        Apply(answer, Thought("The result says it."), Text("The answer."));
+        Apply(answer, Thought(), Text("The answer."));
 
         Assert.That(answer.ThinkingSteps.Select(step => step.ToolCallsBefore), Is.EqualTo(new[] { 0, 1 }), "Each step knows its place among the calls.");
     }
@@ -58,75 +49,16 @@ public sealed class ThinkingStepsTests
     public void TextBetweenThinkingStartsAnotherStep()
     {
         var answer = new ContentText();
-        Apply(answer, Thought("First."), Text("Let me look that up."), Thought("Second."));
+        Apply(answer, Thought(), Text("Let me look that up."), Thought());
 
         Assert.That(answer.ThinkingSteps, Has.Count.EqualTo(2));
-    }
-
-    [Test]
-    public void ThinkTagsAtTheStartAreAStep()
-    {
-        //
-        // Some models write their thoughts into the text. The text keeps them until the answer is
-        // complete, as it always did, see RemoveThinkTags; the step follows the tags meanwhile:
-        //
-        var answer = new ContentText();
-        Apply(answer, Text("<think>Weigh"), Text("ing it.</th"));
-        var isThinkingWhileTheTagCloses = answer.IsThinking;
-        Apply(answer, Text("ink>\n\nThe answer."));
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(isThinkingWhileTheTagCloses, Is.True, "Until the tag is closed, the model is thinking.");
-            Assert.That(answer.ThinkingSteps, Has.Count.EqualTo(1));
-            Assert.That(answer.IsThinking, Is.False, "Once the tag is closed, the model writes.");
-            Assert.That(answer.Text, Is.EqualTo("<think>Weighing it.</think>\n\nThe answer."), "The text stays as it arrived.");
-            Assert.That(answer.Text.RemoveThinkTags().Trim(), Is.EqualTo("The answer."), "And loses the thought once the answer is complete, as it always did.");
-        }
-    }
-
-    [Test]
-    public void BlankThoughtsAreNoThinking()
-    {
-        //
-        // A server whose model has its thinking switched off may still send the blank lines of an empty
-        // thought. The model does not think, so the answer must not say so:
-        //
-        var answer = new ContentText();
-        Apply(answer, Thought("\n\n"), Text("The answer."));
-
-        Assert.That(answer.ThinkingSteps, Is.Empty);
-    }
-
-    [Test]
-    public void AnEmptyPairOfThinkTagsIsNoThinking()
-    {
-        var answer = new ContentText();
-        Apply(answer, Text("<think>\n"), Text("\n</th"));
-        var isThinkingWhileTheTagCloses = answer.IsThinking;
-        Apply(answer, Text("ink>\n\nThe answer."));
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(isThinkingWhileTheTagCloses, Is.False, "Blank lines between the tags are no thought.");
-            Assert.That(answer.ThinkingSteps, Is.Empty, "Neither is the pair of tags itself.");
-        }
-    }
-
-    [Test]
-    public void ThinkTagsWithinTheTextAreNoStep()
-    {
-        var answer = new ContentText();
-        Apply(answer, Text("Models such as Qwen write "), Text("<think> before their thoughts."));
-
-        Assert.That(answer.ThinkingSteps, Is.Empty, "Only tags at the start of the text hold thoughts.");
     }
 
     [Test]
     public void ACopiedAnswerKeepsItsSteps()
     {
         var answer = new ContentText();
-        Apply(answer, Thought("Let me see."), Text("The answer."));
+        Apply(answer, Thought(), Text("The answer."));
 
         var copy = (ContentText)answer.DeepClone();
         using (Assert.EnterMultipleScope())
@@ -143,7 +75,7 @@ public sealed class ThinkingStepsTests
         var answer = new ContentText();
         Apply(answer, Text(BEFORE_THE_THOUGHT));
         answer.ToolInvocations.Add(new ToolInvocationTrace { Order = 1, ToolId = "web_search" });
-        Apply(answer, Thought("The wiki says it."), Text("\n\nThe answer."));
+        Apply(answer, Thought(), Text("\n\nThe answer."));
 
         Assert.That(answer.ThinkingSteps.Select(step => (step.ToolCallsBefore, step.TextLength)), Is.EqualTo(new[] { (1, BEFORE_THE_THOUGHT.Length) }), "The step stands after the call and after the text before it.");
     }
@@ -152,7 +84,7 @@ public sealed class ThinkingStepsTests
     public void AToolWhichStartsEndsTheThinking()
     {
         var answer = new ContentText();
-        Apply(answer, Thought("Which tool?"));
+        Apply(answer, Thought());
         answer.ToolRuntimeStatus = new ToolRuntimeStatus { IsRunning = true, ToolNames = ["Web search"] };
         var isToolRunningBeforeItsCall = answer.IsToolRunning;
         answer.ToolInvocations.Add(new ToolInvocationTrace { Order = 1, ToolId = "web_search" });
@@ -185,14 +117,14 @@ public sealed class ThinkingStepsTests
     public void CompletingTheTextMovesTheNotedLengthsAlong()
     {
         var answer = new ContentText();
-        Apply(answer, Text("<think>Hmm.</think>\n\nLet me check."));
+        Apply(answer, Thought(), Text("\n\nLet me check."));
         answer.ToolInvocations.Add(new ToolInvocationTrace { Order = 1, ToolId = "web_search" });
-        Apply(answer, Thought("The wiki says it."), Text("\n\nThe answer.  "));
+        Apply(answer, Thought(), Text("\n\nThe answer.  "));
         answer.CompleteText();
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(answer.Text, Is.EqualTo("Let me check.\n\nThe answer."), "The think tags and the blank space around the text go, as they always did.");
+            Assert.That(answer.Text, Is.EqualTo("Let me check.\n\nThe answer."), "The blank space around the text goes, as it always did.");
             Assert.That(answer.ToolCallTextLengths, Is.EqualTo(new[] { "Let me check.".Length }), "The noted length still ends where the model called the tool.");
             Assert.That(answer.ThinkingSteps.Select(step => step.TextLength), Is.EqualTo(new[] { 0, "Let me check.".Length }), "The steps of thinking keep their places in the text as well.");
         }
@@ -205,7 +137,7 @@ public sealed class ThinkingStepsTests
         var answer = new ContentText();
         Apply(answer, Text($"{note}\n\nLet me check."));
         answer.ToolInvocations.Add(new ToolInvocationTrace { Order = 1, ToolId = "web_search" });
-        Apply(answer, Text($"\n\n{note}\n\nThe answer."), Thought("Anything else?"), Text($"\n\n{ToolCallHistoryNote.START_TAG}\nTool calls:"));
+        Apply(answer, Text($"\n\n{note}\n\nThe answer."), Thought(), Text($"\n\n{ToolCallHistoryNote.START_TAG}\nTool calls:"));
         answer.CompleteText();
 
         using (Assert.EnterMultipleScope())
@@ -224,9 +156,10 @@ public sealed class ThinkingStepsTests
             answer.ApplyStreamChunk(chunk, MODEL_ID, 1);
     }
 
-    private static ContentStreamChunk Thought(string thought) => new(string.Empty, []) { Reasoning = thought };
-
-    private static ContentStreamChunk HiddenThinking() => new(string.Empty, []) { IsThinking = true };
+    /// <summary>
+    /// A chunk which says that the model thinks. What it thought never travels with it, see ContentStreamChunk.IsReasoning.
+    /// </summary>
+    private static ContentStreamChunk Thought() => new(string.Empty, []) { IsReasoning = true };
 
     private static ContentStreamChunk Text(string text) => new(text, []);
 }

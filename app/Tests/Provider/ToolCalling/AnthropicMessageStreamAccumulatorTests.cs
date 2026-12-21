@@ -58,12 +58,19 @@ public sealed class AnthropicMessageStreamAccumulatorTests
         var parts = Lines(
                 """{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}""",
                 """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me "}}""",
-                """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"consider this."}}""")
+                """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"consider this."}}""",
+                """{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}""",
+                """{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"The answer."}}""")
             .Select(accumulator.Process)
             .ToList();
 
-        Assert.That(parts.Any(part => part.HasContent), Is.False, "What the model thinks never reaches the text of the answer.");
-        Assert.That(string.Concat(parts.Select(part => part.ThinkingDelta)), Is.EqualTo("Let me consider this."), "Each piece of thinking goes out as it arrives, apart from the text.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(parts.Take(3).Any(part => part.HasContent), Is.False, "What the model thinks never reaches the text of the answer.");
+            Assert.That(parts.Take(3).All(part => part.IsReasoning), Is.True, "Each piece of thinking tells the user why no text arrives yet.");
+            Assert.That(parts[4].IsReasoning, Is.False, "Text is the answer, not reasoning.");
+            Assert.That(parts[4].TextDelta, Is.EqualTo("The answer."));
+        }
     }
     
     [Test]
@@ -82,8 +89,8 @@ public sealed class AnthropicMessageStreamAccumulatorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(parts.All(part => part.IsThinking), Is.True, "Both the start and the end mark the thinking.");
-            Assert.That(parts.Any(part => part.HasContent || part.ThinkingDelta.Length > 0), Is.False, "Nothing of it is shown.");
+            Assert.That(parts.All(part => part.IsReasoning), Is.True, "Both the start and the end mark the thinking.");
+            Assert.That(parts.Any(part => part.HasContent), Is.False, "Nothing of it is shown.");
         }
     }
 

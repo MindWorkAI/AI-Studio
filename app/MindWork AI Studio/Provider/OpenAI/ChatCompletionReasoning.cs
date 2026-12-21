@@ -3,30 +3,28 @@ using System.Text.Json;
 namespace AIStudio.Provider.OpenAI;
 
 /// <summary>
-/// Reads the reasoning which OpenAI-compatible servers stream next to the content of an answer.
+/// Reads the reasoning which a streamed Chat Completions answer carries next to its text.
 /// </summary>
 /// <remarks>
-/// The servers do not agree on its name: vLLM and DeepSeek send reasoning_content, Ollama, OpenRouter,
-/// and Groq send reasoning, and Mistral sends thinking parts within the content. Only a text counts;
-/// anything else, such as an object of details, stays unread rather than unreadable.
+/// No standard names the field. DeepSeek introduced "reasoning_content", which many servers took
+/// over; others, Hetzner and OpenRouter among them, send "reasoning" instead. Both are read here:
+/// "reasoning_content" first, since that is the field AI Studio sends back, and "reasoning" where
+/// the first one is empty. Only a string counts. A server which puts anything else into
+/// "reasoning" must not break reading the line, which is why that field arrives as raw JSON.
 /// </remarks>
-public static class ChatCompletionReasoning
+internal static class ChatCompletionReasoning
 {
     /// <summary>
-    /// The text of the reasoning of one line, whichever of the names it arrived under.
+    /// Gives the reasoning of one fragment, whichever of the two fields carried it.
     /// </summary>
-    /// <param name="reasoningContent">The value under reasoning_content, if any.</param>
-    /// <param name="reasoning">The value under reasoning, if any.</param>
-    /// <param name="content">The content, whose thinking parts count as well, if any.</param>
-    /// <returns>The text, or an empty string when the line carries none.</returns>
-    public static string GetText(JsonElement? reasoningContent, JsonElement? reasoning, JsonElement? content = null)
+    /// <param name="reasoningContent">The field "reasoning_content".</param>
+    /// <param name="reasoning">The field "reasoning", as it arrived.</param>
+    /// <returns>The reasoning text, or null when the fragment carries none.</returns>
+    public static string? GetText(string? reasoningContent, JsonElement? reasoning)
     {
-        if (reasoningContent is { ValueKind: JsonValueKind.String } contentValue && contentValue.GetString() is { Length: > 0 } contentText)
-            return contentText;
+        if (!string.IsNullOrEmpty(reasoningContent))
+            return reasoningContent;
 
-        if (reasoning is { ValueKind: JsonValueKind.String } other && other.GetString() is { Length: > 0 } otherText)
-            return otherText;
-
-        return ChatCompletionContent.GetThinking(content);
+        return reasoning is { ValueKind: JsonValueKind.String } text ? text.GetString() : null;
     }
 }

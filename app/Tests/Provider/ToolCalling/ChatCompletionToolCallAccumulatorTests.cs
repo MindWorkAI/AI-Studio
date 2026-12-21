@@ -137,8 +137,7 @@ public sealed class ChatCompletionToolCallAccumulatorTests
     {
         //
         // vLLM and DeepSeek name it reasoning_content, Ollama, OpenRouter, and Groq reasoning. Either
-        // way it goes out apart from the answer, to tell that the model thinks, while what goes back
-        // with the next round stays as it always was.
+        // way it tells that the model thinks, apart from the answer, and goes back with the next round.
         //
         var accumulator = new ChatCompletionToolCallAccumulator();
         var parts = Lines(
@@ -151,10 +150,82 @@ public sealed class ChatCompletionToolCallAccumulatorTests
         var message = accumulator.Build();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(string.Concat(parts.Select(part => part.ReasoningDelta)), Is.EqualTo("Thinking further."), "Each piece of reasoning goes out as it arrives, under either name.");
+            Assert.That(parts.Take(2).All(part => part.IsReasoning), Is.True, "Each piece of reasoning tells the user why no text arrives yet, under either name.");
             Assert.That(parts.Take(2).Any(part => part.HasContent), Is.False, "Reasoning alone is no text of the answer.");
+            Assert.That(parts[2].IsReasoning, Is.False, "Text is the answer, not reasoning.");
             Assert.That(message!.Content, Is.EqualTo("The answer."), "The answer holds its text alone.");
-            Assert.That(message.ReasoningContent, Is.EqualTo("Thinking "), "What goes back with the next round stays as it was.");
+            Assert.That(message.ReasoningContent, Is.EqualTo("Thinking further."), "What goes back with the next round is all of the reasoning, under either name.");
+        }
+    }
+
+    [Test]
+    public void ReasoningUnderTheShorterNameTravelsSeparatelyAsWell()
+    {
+        //
+        // Hetzner and OpenRouter, among others, send the reasoning as "reasoning". It is the same
+        // reasoning, so it goes back the same way, as "reasoning_content".
+        //
+        var message = Read(
+            """{"choices":[{"index":0,"delta":{"reasoning":"Thinking about it."}}]}""",
+            """{"choices":[{"index":0,"delta":{"content":"The answer."}}]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(message!.ReasoningContent, Is.EqualTo("Thinking about it."));
+            Assert.That(message.Content, Is.EqualTo("The answer."));
+        }
+    }
+
+    [Test]
+    public void ReasoningSentUnderBothNamesIsKeptOnce()
+    {
+        var message = Read("""{"choices":[{"index":0,"delta":{"reasoning_content":"Thinking about it.","reasoning":"Thinking about it."}}]}""");
+
+        Assert.That(message!.ReasoningContent, Is.EqualTo("Thinking about it."), "A server which fills both fields says the same thing twice, not two things.");
+    }
+
+    [Test]
+    public void ThinkingOfMistralSaysThatTheModelReasons()
+    {
+        var accumulator = new ChatCompletionToolCallAccumulator();
+        var parts = Lines(
+                """{"choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"Let me consider this."}]}]}}]}""",
+                """{"choices":[{"index":0,"delta":{"content":[{"type":"text","text":"The answer."}]}}]}""")
+            .Select(accumulator.Process)
+            .ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(parts[0].IsReasoning, Is.True, "Mistral's API sends the thinking as a part of the content, which tells the user why no text arrives yet.");
+            Assert.That(parts[0].HasContent, Is.False, "The thinking itself still does not show.");
+            Assert.That(parts[1].IsReasoning, Is.False, "Text is the answer, not reasoning.");
+        }
+    }
+
+    [Test]
+    public void ThinkingOfMistralStaysOutOfTheAnswer()
+    {
+        var message = Read(
+            """{"choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"Let me consider this."}]}]}}]}""",
+            """{"choices":[{"index":0,"delta":{"content":[{"type":"text","text":"The answer."}]}}]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(message!.Content, Is.EqualTo("The answer."), "The thinking is no part of what the model answered.");
+            Assert.That(message.ReasoningContent, Is.Null, "Nor does it go back as reasoning, which Mistral's API never sends in a field of its own.");
+        }
+    }
+
+    [Test]
+    public void ReasoningWhichIsNoTextBreaksNothing()
+    {
+        var accumulator = new ChatCompletionToolCallAccumulator();
+        var part = accumulator.Process(Event("""{"choices":[{"index":0,"delta":{"reasoning":{"summary":"Thinking about it."},"content":"The answer."}}]}"""));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(part.IsReasoning, Is.False, "Only text counts as reasoning.");
+            Assert.That(part.HasContent, Is.True, "And the answer on the same line still arrives.");
         }
     }
 

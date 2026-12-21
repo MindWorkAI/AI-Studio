@@ -22,6 +22,17 @@ public sealed class ToolInvocationTrace
 
     public string StatusMessage { get; set; } = string.Empty;
 
+    /// <summary>
+    /// What the user decided about this call, see ToolApprovalRules.
+    /// </summary>
+    /// <remarks>
+    /// Stored with the answer, so the answer keeps saying what the user allowed or declined.
+    /// RUN_ALWAYS_IN_THIS_CHAT also for a call which ran without asking, because the user allowed
+    /// its tool for the chat before. NONE for a call which needed no confirmation, and for a
+    /// DECLINED call nobody could confirm.
+    /// </remarks>
+    public ToolApprovalDecision Approval { get; set; } = ToolApprovalDecision.NONE;
+
     public Dictionary<string, string> Arguments { get; set; } = [];
 
     /// <summary>
@@ -81,7 +92,7 @@ public sealed class ToolInvocationTrace
         var texts = new List<string>();
         using var keptArguments = this.ReadKeptArguments();
         if (keptArguments is not null)
-            ToolExecutor.CollectStrings(keptArguments.RootElement, texts);
+            JsonStringValues.Collect(keptArguments.RootElement, texts);
 
         return texts;
     }

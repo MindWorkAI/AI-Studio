@@ -15,7 +15,13 @@ public static class BflToolStatus
     /// <summary>
     /// Tells the model that the lab never researches an event which is not public, and where the person says so.
     /// </summary>
-    private const string NOT_PUBLIC = "Ist die Veranstaltung nicht öffentlich, recherchiert das Lab nie im Web, weil auch ihre Angaben nicht öffentlich sind; das gibt die Person in ihren Angaben zu den Rahmendaten an.";
+    private const string NOT_PUBLIC = "Ist die Veranstaltung nicht öffentlich, recherchiert das Lab sie nie im Web, weil auch ihre Angaben nicht öffentlich sind; das gibt die Person in ihren Angaben zu den Rahmendaten an.";
+
+    /// <summary>
+    /// Tells the model what the search for a story in the window "Another reality" receives, see
+    /// BflPromptComposer.StorySearchTopicOf.
+    /// </summary>
+    private const string STORY_SEARCH = "Die Suche nach einer Geschichte im Fenster „Eine andere Lebenswirklichkeit“ im Schritt „Werte und Perspektiven“ erhält nur die Perspektive, die die Person dort einträgt, und bei einer öffentlichen Veranstaltung deren Thema.";
 
     /// <summary>
     /// Describes what the chat of a step can do on the web.
@@ -31,7 +37,7 @@ public static class BflToolStatus
         return $"""
                 {readWebPage}
 
-                Im Web suchen kannst du in diesem Gespräch nie. Es kennt die ganze Vorbereitung, auch Unveröffentlichtes. Deshalb sucht nur die Recherche des Labs im Web: eigene Recherche-Agenten, die ausschließlich die öffentlichen Angaben zur Veranstaltung erhalten ({PublicFields()}). Alle anderen Angaben, das Material, die Arbeitsstände und die Gespräche erreichen sie nie. Die Person startet die Recherche im Schritt „Strategie“. {NOT_PUBLIC} {ResearchStatus(availability)}
+                Im Web suchen kannst du in diesem Gespräch nie. Es kennt die ganze Vorbereitung, auch Unveröffentlichtes. Deshalb suchen nur eigene Agenten des Labs im Web. Die Recherche erhält ausschließlich die öffentlichen Angaben zur Veranstaltung ({PublicFields()}); die Person startet sie im Schritt „Strategie“. {STORY_SEARCH} Alle anderen Angaben, das Material, die Arbeitsstände und die Gespräche erreichen keine Suche. {NOT_PUBLIC} {ResearchStatus(availability)}
 
                 Erfinde keine aktuellen Positionen, Aussagen oder Zitate von Personen und keine fehlenden Angaben zur Veranstaltung. Was weder die Angaben, das Material, die Recherche noch eine gelesene Seite belegt, halte als offenen Punkt fest, den die Person prüfen kann.
                 """;
@@ -45,8 +51,8 @@ public static class BflToolStatus
     public static string ForOnboarding(BflResearchAvailability availability)
     {
         var research = availability.CanResearch
-            ? $"Mit der aktuellen Einrichtung und dem hier gewählten Anbieter kann das Lab im Web recherchieren. Im Schritt „Strategie“ recherchieren eigene Recherche-Agenten die Veranstaltung, ihre Teilnehmenden sowie die öffentliche Debatte und das Framing zum Thema. Sie erhalten ausschließlich die öffentlichen Angaben zur Veranstaltung ({PublicFields()}). Alle anderen Angaben, das Material, die Arbeitsstände und die Gespräche bleiben in der Vorbereitung und erreichen keine Suche. {NOT_PUBLIC}"
-            : $"Mit der aktuellen Einrichtung und dem hier gewählten Anbieter kann das Lab nicht im Web recherchieren. {ReasonFor(availability.WebSearch)} Gibt es die Recherche, erhält sie ausschließlich die öffentlichen Angaben zur Veranstaltung ({PublicFields()}); alle anderen Angaben bleiben in der Vorbereitung.";
+            ? $"Mit der aktuellen Einrichtung und dem hier gewählten Anbieter kann das Lab im Web recherchieren. Im Schritt „Strategie“ recherchieren eigene Recherche-Agenten die Veranstaltung, die Liste ihrer Teilnehmenden sowie die öffentliche Debatte und das Framing zum Thema, und auf Wunsch der Person einzelne Teilnehmende genauer. Sie erhalten ausschließlich die öffentlichen Angaben zur Veranstaltung ({PublicFields()}). Im Fenster „Eine andere Lebenswirklichkeit“ sucht ein eigener Agent nach einem veröffentlichten Text aus einer Perspektive, die die Person wählt. {STORY_SEARCH} Alle anderen Angaben, das Material, die Arbeitsstände und die Gespräche bleiben in der Vorbereitung und erreichen keine Suche. {NOT_PUBLIC}"
+            : $"Mit der aktuellen Einrichtung und dem hier gewählten Anbieter kann das Lab nicht im Web recherchieren. {ReasonFor(availability.WebSearch)} Ohne Websuche schreibt das Fenster „Eine andere Lebenswirklichkeit“ eine fiktive Szene. Gibt es die Recherche, erhält sie ausschließlich die öffentlichen Angaben zur Veranstaltung ({PublicFields()}). {STORY_SEARCH} Alle anderen Angaben bleiben in der Vorbereitung.";
 
         var readWebPage = availability.ReadWebPage is ToolOfferBlockReason.NONE
             ? "Die Gespräche der Schritte können außerdem Webseiten lesen, deren Adressen die Person angibt, etwa den Link zur Veranstaltung. Selbst im Web suchen sie nie, weil sie die ganze Vorbereitung kennen."

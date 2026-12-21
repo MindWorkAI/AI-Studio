@@ -2,7 +2,7 @@ using System.Linq.Expressions;
 
 namespace AIStudio.Settings.DataModel;
 
-public sealed class DataChat(Expression<Func<Data, DataChat>>? configSelection = null)
+public sealed class DataChat(Expression<Func<Data, DataChat>>? configSelection = null) : IToolPreselection
 {
     /// <summary>
     /// The default constructor for the JSON deserializer.
@@ -106,6 +106,24 @@ public sealed class DataChat(Expression<Func<Data, DataChat>>? configSelection =
     public bool ShowLatestMessageAfterLoading { get; set; } = true;
 
     /// <summary>
+    /// What the chat page shows when the user returns to it without asking for a particular chat.
+    /// </summary>
+    /// <remarks>
+    /// Sending something to the chat, a direct chat launcher, and loading a chat, e.g., from the
+    /// bias of the day, always take precedence. See LastOpenChatService.
+    /// </remarks>
+    public ChatPageReturnBehavior ReturnBehavior { get; set; } = ManagedConfiguration.Register(configSelection, n => n.ReturnBehavior, ChatPageReturnBehavior.REOPEN_LAST_CHAT);
+
+    /// <summary>
+    /// Where the chat is stored which was open on the chat page last, so that it opens again after a restart.
+    /// </summary>
+    /// <remarks>
+    /// Kept only while ReturnBehavior is REOPEN_LAST_CHAT_AFTER_RESTART, see LastOpenChatService.NoteOpenChat.
+    /// No configuration plugin manages it: it belongs to the user and changes with every chat they open.
+    /// </remarks>
+    public LoadChat? LastOpenChatLocation { get; set; }
+
+    /// <summary>
     /// Whether a chat reads an attached file again when the file changed since it was sent.
     /// </summary>
     /// <remarks>
@@ -114,4 +132,7 @@ public sealed class DataChat(Expression<Func<Data, DataChat>>? configSelection =
     /// FileAttachment.ProvenanceId. A file which is gone keeps its text either way.
     /// </remarks>
     public bool ReadChangedAttachmentsAgain { get; set; } = ManagedConfiguration.Register(configSelection, n => n.ReadChangedAttachmentsAgain, false);
+
+    /// <inheritdoc/>
+    public HashSet<string> PreselectedToolIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedToolIds, []);
 }

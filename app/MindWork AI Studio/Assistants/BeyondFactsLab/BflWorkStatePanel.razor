@@ -94,22 +94,10 @@ else
         @(workState.Draft is null && workState.Confirmed is null ? T("Create work state") : T("Create anew"))
     </MudButton>
 
-    @if (this.VisibleSuggestions.Count > 0)
+    @if (this.HasSuggestions)
     {
-        <MudText Typo="Typo.h6" Class="mt-6 mb-1">@TA("Suggestions for your details")</MudText>
-        <MudText Typo="Typo.body2" Class="mb-3">@TA("The lab found values for empty fields of your details. Take over what fits; your details stay as they are until then.")</MudText>
-        <MudStack Spacing="2">
-            @foreach (var (field, value) in this.VisibleSuggestions)
-            {
-                <MudPaper @key="field.Id" Outlined="true" Class="pa-3">
-                    <MudText Typo="Typo.subtitle2">@field.Label</MudText>
-                    <MudText Typo="Typo.body2" Style="white-space: pre-wrap;">@TextOf(field, value)</MudText>
-                    <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap" Class="mt-2">
-                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AppIcons.CONFIRM" OnClick="@(() => this.TakeOverSuggestionAsync(field, value))" Disabled="@this.IsBusy">@T("Take over")</MudButton>
-                        <MudButton Size="Size.Small" StartIcon="@AppIcons.CLOSE" OnClick="@(() => this.DismissSuggestionAsync(field))" Disabled="@this.IsBusy">@T("Dismiss")</MudButton>
-                    </MudStack>
-                </MudPaper>
-            }
-        </MudStack>
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mt-3">
+            <MudJustifiedText Typo="Typo.body2">@TA("The lab suggests values for empty fields of your details. You find the suggestions below the form 'Your details', where you take them over.")</MudJustifiedText>
+        </MudAlert>
     }
 }

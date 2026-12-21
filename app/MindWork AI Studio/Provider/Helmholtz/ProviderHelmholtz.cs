@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Models.Live;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Settings;
 
@@ -70,9 +71,9 @@ public sealed class ProviderHelmholtz() : BaseProvider(LLMProviders.HELMHOLTZ, n
     }
     
     /// <inheritdoc />
-    public override async Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts)
+    public override async Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, string? apiKeyProvisional, CancellationToken token = default, params List<string> texts)
     {
-        var requestedSecret = await Program.RUST_SERVICE.GetAPIKey(this, SecretStoreType.EMBEDDING_PROVIDER);
+        var requestedSecret = await this.GetEmbeddingSecret(apiKeyProvisional);
         return await this.PerformStandardTextEmbeddingRequest(requestedSecret, embeddingModel, token: token, texts: texts);
     }
 
@@ -126,13 +127,16 @@ public sealed class ProviderHelmholtz() : BaseProvider(LLMProviders.HELMHOLTZ, n
     private async Task<ModelLoadResult> LoadModels(SecretStoreType storeType, string? apiKeyProvisional, CancellationToken token)
     {
         var secretKey = await this.GetModelLoadingSecretKey(storeType, apiKeyProvisional);
-        if (string.IsNullOrWhiteSpace(secretKey))
+        if (secretKey.IsUnusable)
+            return UnusableAPIKeyModelLoadResult();
+
+        if (string.IsNullOrWhiteSpace(secretKey.Key))
             return FailedModelLoadResult(ModelLoadFailureReason.INVALID_OR_MISSING_API_KEY, "No API key available for model loading.");
 
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, "models");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secretKey);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secretKey.Key);
 
             using var response = await this.HttpClient.SendAsync(request, token);
             var body = await response.Content.ReadAsStringAsync(token);
@@ -141,8 +145,14 @@ public sealed class ProviderHelmholtz() : BaseProvider(LLMProviders.HELMHOLTZ, n
 
             try
             {
-                var modelResponse = JsonSerializer.Deserialize<ModelsResponse>(body, JSON_SERIALIZER_OPTIONS);
-                return SuccessfulModelLoadResult(modelResponse.Data);
+                var modelResponse = JsonSerializer.Deserialize<HelmholtzModelsResponse>(body, JSON_SERIALIZER_OPTIONS);
+
+                //
+                // The windows of the whole list, before the callers sort out the kind they asked
+                // for: what is reported replaces everything this instance said before.
+                //
+                ListedModels.Shared.Report(this.ConfiguredProviderId, modelResponse.Data.Select(model => ModelListing.For(model.Id, model.ContextWindowTokens)));
+                return SuccessfulModelLoadResult(modelResponse.Data.Select(model => new Model(model.Id, null)));
             }
             catch (JsonException e)
             {
@@ -160,7 +170,7 @@ public sealed class ProviderHelmholtz() : BaseProvider(LLMProviders.HELMHOLTZ, n
         }
         catch (Exception e) when (this.IsTimeoutException(e, token))
         {
-            await this.SendTimeoutError("loading the available models");
+            await this.SendModelLoadTimeoutError();
             LOGGER.LogError(e, "Timed out while loading models from Helmholtz provider '{ProviderInstanceName}'.", this.InstanceName);
             return FailedModelLoadResult(ModelLoadFailureReason.PROVIDER_UNAVAILABLE, e.Message);
         }

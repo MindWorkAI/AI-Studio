@@ -1,8 +1,24 @@
 @inherits MSGComponentBase
 
 <MudStack Row="@true" AlignItems="@AlignItems.Center" Spacing="3">
-    <MudProgressCircular Size="Size.Small" Indeterminate="@true" Color="Color.Primary"/>
-    <div>
-        @string.Format(T("Saving '{0}'..."), this.FileName)
-    </div>
+    @* Without flex-shrink-0, the long text squeezes the spinner into a box narrower than high, around whose center it then wobbles: *@
+    <MudProgressCircular Size="Size.Small" Indeterminate="@true" Color="Color.Primary" Class="flex-shrink-0"/>
+    <MudStack Spacing="1" Class="flex-grow-1">
+        <div>
+            @string.Format(T("Saving '{0}'..."), this.FileName)
+        </div>
+        @if (this.Progress is { Step.Length: > 0 } progress)
+        {
+            <MudJustifiedText Typo="Typo.caption">
+                @progress.Step
+            </MudJustifiedText>
+        }
+        @if (this.Progress is { CanCancel: true })
+        {
+            @* On a line of its own, as the text leaves no room for the button beside it: *@
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Inherit" Class="align-self-end" OnClick="@this.Cancel">
+                @T("Cancel")
+            </MudButton>
+        }
+    </MudStack>
 </MudStack>

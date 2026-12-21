@@ -7,7 +7,6 @@ using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.Indexing;
 
-using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools;
@@ -522,25 +521,5 @@ public sealed class DocumentRunProgressTests
     {
         await Task.CompletedTask;
         yield break;
-    }
-
-    /// <summary>
-    /// Counts the error messages with one text, out of whatever other tests send meanwhile.
-    /// </summary>
-    private sealed class ErrorCollector(string message) : IMessageBusReceiver
-    {
-        private int count;
-
-        public int Count => Volatile.Read(ref this.count);
-
-        public Task ProcessMessage<T>(ComponentBase? sendingComponent, Event triggeredEvent, T? data)
-        {
-            if (triggeredEvent is Event.SHOW_ERROR && data is DataErrorMessage error && error.Message == message)
-                Interlocked.Increment(ref this.count);
-
-            return Task.CompletedTask;
-        }
-
-        public Task<MessageBusAnswer<TResult>> ProcessMessageWithResult<TPayload, TResult>(ComponentBase? sendingComponent, Event triggeredEvent, TPayload? data) => Task.FromResult(MessageBusAnswer<TResult>.NONE);
     }
 }

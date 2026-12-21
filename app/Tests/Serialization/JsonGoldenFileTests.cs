@@ -37,6 +37,8 @@ public sealed class JsonGoldenFileTests
         yield return new("settings-v1.json", typeof(DataV1V3), SettingsManager.JSON_OPTIONS);
         yield return new("settings-v4.json", typeof(DataV4), SettingsManager.JSON_OPTIONS);
         yield return new("settings-v5.json", typeof(DataV5), SettingsManager.JSON_OPTIONS);
+        yield return new("settings-v6.json", typeof(DataV6), SettingsManager.JSON_OPTIONS);
+        yield return new("settings-v7.json", typeof(DataV7), SettingsManager.JSON_OPTIONS);
         yield return new("chat.json", typeof(ChatThread), WorkspaceBehaviour.JSON_OPTIONS);
         yield return new("swot-analysis.json", typeof(SwotAnalysisResult), SwotAnalysisContentPresentation.JSON_OPTIONS);
         yield return new("data-backup-manifest.json", typeof(DataBackupManifest), DataBackupFormat.JSON_OPTIONS);
@@ -78,6 +80,8 @@ public sealed class JsonGoldenFileTests
     [TestCase("settings-v1.json", Version.V1)]
     [TestCase("settings-v4.json", Version.V4)]
     [TestCase("settings-v5.json", Version.V5)]
+    [TestCase("settings-v6.json", Version.V6)]
+    [TestCase("settings-v7.json", Version.V7)]
     public void OldSettingsMigrateAsWithReflection(string fileName, Version version)
     {
         var json = ReadFixture(fileName);
@@ -87,6 +91,28 @@ public sealed class JsonGoldenFileTests
         var migratedByReflection = SettingsMigrations.Migrate(NullLogger<SettingsManager>.Instance, version, json, baseline);
 
         Assert.That(JsonSerializer.Serialize(migrated, SettingsManager.JSON_OPTIONS), Is.EqualTo(JsonSerializer.Serialize(migratedByReflection, baseline)));
+    }
+
+    /// <summary>
+    /// The fixture of the current settings is the one of version V6 with the names of version V7, and without the
+    /// tool selection of each component in the settings of the tools, which version V8 moved into the settings of
+    /// the component. Its workspace sidebar has the default width, which version V8 gives it in place of the position
+    /// of the splitter. The migration has to turn the former fixtures into it without losing a value.
+    /// </summary>
+    /// <remarks>
+    /// The former fixtures name made-up components in the tool selection, which the migration drops, so the
+    /// moved tool selection is checked by SettingsMigrationV8Tests instead.
+    /// </remarks>
+    [TestCase("settings-v6.json", Version.V6)]
+    [TestCase("settings-v7.json", Version.V7)]
+    public void FormerSettingsMigrateIntoTheCurrentFixture(string fileName, Version version)
+    {
+        var migrated = SettingsMigrations.Migrate(NullLogger<SettingsManager>.Instance, version, ReadFixture(fileName), SettingsManager.JSON_OPTIONS);
+
+        var expected = JsonNode.Parse(ReadFixture("settings.json"));
+        var actual = JsonSerializer.SerializeToNode(migrated, SettingsManager.JSON_OPTIONS);
+
+        Assert.That(JsonContainment.FindMissing(expected, actual), Is.Empty, "The migration lost or misplaced these values of the settings.");
     }
 
     /// <summary>

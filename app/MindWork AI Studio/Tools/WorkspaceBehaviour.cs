@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -1128,9 +1129,8 @@ public static partial class WorkspaceBehaviour
 
             Directory.CreateDirectory(chatDirectory);
 
-            FinalizeStagedTranscripts(chat, chatDirectory);
-            var chatNamePath = Path.Join(chatDirectory, "name");
-            await File.WriteAllTextAsync(chatNamePath, chat.Name);
+            FinalizeStagedAttachments(chat, chatDirectory);
+            await StoreChatFilesAsync(chat, chatDirectory);
 
             var newChatMarkerPath = Path.Join(chatDirectory, NEW_CHAT_MARKER_FILE);
             if (chat.IsNewChat)
@@ -1138,10 +1138,7 @@ public static partial class WorkspaceBehaviour
             else if (File.Exists(newChatMarkerPath))
                 File.Delete(newChatMarkerPath);
 
-            var chatPath = Path.Join(chatDirectory, "thread.json");
-            await File.WriteAllTextAsync(chatPath, JsonSerializer.Serialize(chat, JSON_OPTIONS), Encoding.UTF8);
-
-            var lastEditTime = File.GetLastWriteTimeUtc(chatPath);
+            var lastEditTime = File.GetLastWriteTimeUtc(Path.Join(chatDirectory, "thread.json"));
             await UpdateCacheAfterChatStored(chat.WorkspaceId, chat.ChatId, chatDirectory, chat.Name, lastEditTime, chat.IsNewChat);
             return true;
         }
@@ -1152,7 +1149,7 @@ public static partial class WorkspaceBehaviour
     }
 
     /// <summary>
-    /// Copies a chat into a new chat of the same workspace, including its managed transcript files,
+    /// Copies a chat into a new chat of the same workspace, including the files of its managed attachments,
     /// after asking the user for the name of the copy.
     /// </summary>
     /// <param name="dialogService">Used to ask for the name.</param>
@@ -1186,40 +1183,56 @@ public static partial class WorkspaceBehaviour
         if (dialogResult is null || dialogResult.Canceled)
             return null;
 
-        return await CopyChatAsync(sourceChat, (dialogResult.Data as string)!, lastContent);
+        return await CopyChatAsync(sourceChat, (dialogResult.Data as string)!, lastContent is null ? null : copy => KeepMessagesUpTo(copy, sourceChat, lastContent));
+    }
+
+    /// <summary>
+    /// Copies a chat in memory, as it would be stored and read back, so that the copy shares nothing with the original.
+    /// </summary>
+    /// <remarks>
+    /// Keeps the ID and the name; only what is stored with a chat comes along, as when it is loaded.
+    /// Files stay where they are: the copy refers to the same ones.
+    /// </remarks>
+    /// <param name="chat">The chat to copy. It stays untouched.</param>
+    /// <returns>The copy.</returns>
+    internal static ChatThread CloneChat(ChatThread chat)
+    {
+        var serializedChat = JsonSerializer.Serialize(chat, JSON_OPTIONS);
+        return JsonSerializer.Deserialize<ChatThread>(serializedChat, JSON_OPTIONS) ?? throw new InvalidOperationException("The chat could not be copied.");
     }
 
     /// <summary>
     /// Copies a chat into a new chat of the same workspace, including its managed transcript files.
     /// </summary>
+    /// <remarks>
+    /// A caller which wants the copy to differ from the original, such as compressing a chat, see
+    /// ChatCompression.TurnIntoContinuation, or continuing it from an earlier message, see
+    /// KeepMessagesUpTo, changes it before anything of it is written: only the
+    /// transcripts the changed copy still refers to are copied, and the copy reaches the disk only
+    /// once, as it is meant to be. When the change fails, nothing of the copy stays behind.
+    /// </remarks>
     /// <param name="sourceChat">The chat to copy. Its own files and state stay untouched.</param>
     /// <param name="name">The name of the copy.</param>
-    /// <param name="lastContent">The message of the chat with which the copy ends, or null to copy the whole chat.</param>
+    /// <param name="reshape">Changes the copy before it is stored, or null to keep it as the original is.</param>
     /// <returns>The persisted copy.</returns>
-    internal static async Task<ChatThread> CopyChatAsync(ChatThread sourceChat, string name, IContent? lastContent = null)
+    internal static async Task<ChatThread> CopyChatAsync(ChatThread sourceChat, string name, Action<ChatThread>? reshape = null)
     {
-        var serializedChat = JsonSerializer.Serialize(sourceChat, JSON_OPTIONS);
-        var copiedChat = JsonSerializer.Deserialize<ChatThread>(serializedChat, JSON_OPTIONS)
-                         ?? throw new InvalidOperationException("The chat could not be copied.");
-        copiedChat = copiedChat with
+        var copiedChat = CloneChat(sourceChat) with
         {
             ChatId = Guid.NewGuid(),
             Name = name,
         };
 
-        // Cut before the files are copied, so that the copy gets the files of its own messages only:
-        if (lastContent is not null)
-            KeepMessagesUpTo(copiedChat, sourceChat, lastContent);
-
         var targetDirectory = GetChatDirectory(copiedChat.WorkspaceId, copiedChat.ChatId);
         try
         {
-            CopyManagedTranscriptAttachments(copiedChat, targetDirectory);
+            reshape?.Invoke(copiedChat);
+            CopyManagedAttachments(copiedChat, targetDirectory);
 
             //
             // Storing is skipped instead of failing when the chat lock cannot be taken. For a copy
             // that must not pass as success: the caller would open a chat which is not on disk,
-            // while the transcript files copied above would stay behind as orphans.
+            // while the attachment files copied above would stay behind as orphans.
             //
             if (!await StoreChatAsync(copiedChat))
                 throw new IOException($"The copied chat could not be stored: '{targetDirectory}'.");
@@ -1275,21 +1288,27 @@ public static partial class WorkspaceBehaviour
         copiedChat.AISelectedDataSources = [];
     }
 
-    private static void CopyManagedTranscriptAttachments(ChatThread chat, string targetChatDirectory)
+    private static void CopyManagedAttachments(ChatThread chat, string targetChatDirectory)
     {
-        var targetTranscriptDirectory = ManagedTranscriptAttachment.GetTranscriptDirectory(targetChatDirectory);
-        var copiedPaths = new Dictionary<string, ManagedTranscriptAttachment>(PathTools.COMPARER);
-
-        chat.ReplaceAttachments(attachment => attachment is ManagedTranscriptAttachment transcript
-            ? CopyManagedTranscriptAttachment(chat, transcript, targetTranscriptDirectory, copiedPaths)
+        var copiedPaths = new Dictionary<string, ManagedAttachment>(PathTools.COMPARER);
+        chat.ReplaceAttachments(attachment => attachment is ManagedAttachment managed
+            ? CopyManagedAttachment(chat, managed, targetChatDirectory, copiedPaths)
             : attachment);
     }
 
-    internal static ManagedTranscriptAttachment CopyManagedTranscriptAttachment(
+    /// <summary>
+    /// Gives a chat its own copy of the file of a managed attachment, in the folder of its kind.
+    /// </summary>
+    /// <param name="chat">The chat which gets the copy, and which names the file.</param>
+    /// <param name="source">The attachment to copy.</param>
+    /// <param name="targetChatDirectory">The directory of the chat.</param>
+    /// <param name="copiedPaths">The copies made so far, by the full path of their source, so that a file named twice is copied once.</param>
+    /// <returns>The attachment of the copy, or the source itself when its path is no path at all.</returns>
+    internal static ManagedAttachment CopyManagedAttachment(
         ChatThread chat,
-        ManagedTranscriptAttachment source,
-        string targetTranscriptDirectory,
-        Dictionary<string, ManagedTranscriptAttachment> copiedPaths)
+        ManagedAttachment source,
+        string targetChatDirectory,
+        Dictionary<string, ManagedAttachment> copiedPaths)
     {
         //
         // A thread which was edited outside the app may name a path which is not a path at all.
@@ -1303,28 +1322,21 @@ public static partial class WorkspaceBehaviour
         }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            LOG.LogWarning(e, "Could not resolve the transcript path '{FilePath}' while copying chat '{ChatId}'. The attachment is kept as it is.", source.FilePath, chat.ChatId);
+            LOG.LogWarning(e, "Could not resolve the attachment path '{FilePath}' while copying chat '{ChatId}'. The attachment is kept as it is.", source.FilePath, chat.ChatId);
             return source;
         }
 
         if (copiedPaths.TryGetValue(sourcePath, out var existingCopy))
             return existingCopy;
 
-        Directory.CreateDirectory(targetTranscriptDirectory);
-        var targetPath = NextTranscriptPath(chat, targetTranscriptDirectory, source.OriginalFileName);
+        var targetDirectory = source.GetDirectoryIn(targetChatDirectory);
+        Directory.CreateDirectory(targetDirectory);
+        var targetPath = NextManagedPath(chat, source, targetDirectory);
         if (File.Exists(sourcePath))
             File.Copy(sourcePath, targetPath);
 
-        // The copy of the file holds the same transcript, so it keeps the entry of the text it was sent with:
-        var copiedAttachment = new ManagedTranscriptAttachment(
-            Path.GetFileName(targetPath),
-            targetPath,
-            File.Exists(targetPath) ? new FileInfo(targetPath).Length : source.FileSizeBytes,
-            source.OriginalFileName,
-            false)
-        {
-            ProvenanceId = source.ProvenanceId,
-        };
+        // The copy of the file holds the same text, so it keeps the entry of the text it was sent with:
+        var copiedAttachment = source.KeptAt(targetPath);
         copiedPaths[sourcePath] = copiedAttachment;
         return copiedAttachment;
     }
@@ -1413,8 +1425,8 @@ public static partial class WorkspaceBehaviour
             UpdateAttachmentPathsAfterMove(movedChat, sourceDirectory, targetDirectory);
             movedChat.WorkspaceId = targetWorkspaceId;
             
-            FinalizeStagedTranscripts(movedChat, targetDirectory);
-            await StoreMovedChatFilesAsync(movedChat, targetDirectory);
+            FinalizeStagedAttachments(movedChat, targetDirectory);
+            await StoreChatFilesAsync(movedChat, targetDirectory);
 
             var lastEditTime = File.GetLastWriteTimeUtc(Path.Join(targetDirectory, "thread.json"));
             await UpdateCacheAfterChatMoved(sourceWorkspaceId, targetWorkspaceId, chat.ChatId, targetDirectory, movedChat.Name, lastEditTime);
@@ -1442,7 +1454,7 @@ public static partial class WorkspaceBehaviour
                         Directory.Move(targetDirectory, sourceDirectory);
 
                     if (movedChat is not null && Directory.Exists(sourceDirectory))
-                        await StoreMovedChatFilesAsync(movedChat, sourceDirectory);
+                        await StoreChatFilesAsync(movedChat, sourceDirectory);
                 }
                 catch (Exception rollbackError)
                 {
@@ -1469,23 +1481,17 @@ public static partial class WorkspaceBehaviour
         return JsonSerializer.Deserialize<ChatThread>(chatData, JSON_OPTIONS) ?? throw new InvalidDataException($"The stored chat could not be read: '{chatDirectory}'.");
     }
 
-    /// <summary>Atomically stores the name and thread after a directory move.</summary>
-    private static async Task StoreMovedChatFilesAsync(ChatThread chat, string chatDirectory)
+    /// <summary>Stores the name and the thread of a chat into its directory.</summary>
+    /// <remarks>
+    /// Both files are written atomically: a crash of AI Studio while storing leaves each of them as it was before,
+    /// never half written. The thread keeps its UTF-8 byte order mark, the name has none, as before.
+    /// </remarks>
+    /// <param name="chat">The chat to store.</param>
+    /// <param name="chatDirectory">The directory of the chat, which has to exist.</param>
+    private static async Task StoreChatFilesAsync(ChatThread chat, string chatDirectory)
     {
-        await File.WriteAllTextAsync(Path.Join(chatDirectory, "name"), chat.Name);
-        var chatPath = Path.Join(chatDirectory, "thread.json");
-        var temporaryPath = Path.Join(chatDirectory, $".thread-{Guid.NewGuid():N}.tmp");
-        
-        try
-        {
-            await File.WriteAllTextAsync(temporaryPath, JsonSerializer.Serialize(chat, JSON_OPTIONS), Encoding.UTF8);
-            File.Move(temporaryPath, chatPath, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporaryPath))
-                File.Delete(temporaryPath);
-        }
+        await AtomicFile.WriteTextAsync(Path.Join(chatDirectory, "name"), chat.Name, new UTF8Encoding(false), CancellationToken.None, logger: LOG);
+        await AtomicFile.WriteTextAsync(Path.Join(chatDirectory, "thread.json"), JsonSerializer.Serialize(chat, JSON_OPTIONS), Encoding.UTF8, CancellationToken.None, logger: LOG);
     }
 
     /// <summary>Rewrites absolute file paths after moving the complete chat directory.</summary>
@@ -1532,40 +1538,37 @@ public static partial class WorkspaceBehaviour
     }
 
     /// <summary>
-    /// Moves the transcripts of a chat which still wait in the staging area into the chat directory.
+    /// Moves the managed attachments of a chat which still wait in the staging area into the chat directory.
     /// </summary>
     /// <remarks>
-    /// A transcript waits there when its chat was not stored yet when the transcript was made. The draft
+    /// An attachment waits there when its chat was not stored yet when the attachment was made. The draft
     /// counts as well: leaving a new chat stores it along with the message the user started in it, and
-    /// the next start of AI Studio empties the staging area. A transcript of the draft left behind there
+    /// the next start of AI Studio empties the staging area. An attachment of the draft left behind there
     /// would be gone, while the stored draft still pointed at it.
     /// </remarks>
-    private static void FinalizeStagedTranscripts(ChatThread chat, string chatDirectory)
+    private static void FinalizeStagedAttachments(ChatThread chat, string chatDirectory)
     {
-        var transcriptDirectory = ManagedTranscriptAttachment.GetTranscriptDirectory(chatDirectory);
-        ReconcileTranscriptCounter(chat, transcriptDirectory);
-        chat.ReplaceAttachments(attachment => attachment is ManagedTranscriptAttachment { IsStaged: true } staged && File.Exists(staged.FilePath)
-            ? FinalizeStagedTranscript(chat, staged, transcriptDirectory)
+        ReconcileTranscriptCounter(chat, ManagedTranscriptAttachment.GetTranscriptDirectory(chatDirectory));
+        ReconcileWebDocumentCounter(chat, ManagedWebDocumentAttachment.GetWebDocumentDirectory(chatDirectory));
+        chat.ReplaceAttachments(attachment => attachment is ManagedAttachment { IsStaged: true } staged && File.Exists(staged.FilePath)
+            ? FinalizeStagedAttachment(chat, staged, chatDirectory)
             : attachment);
     }
 
-    /// <summary>Moves one staged transcript into the transcript directory of its chat.</summary>
-    private static ManagedTranscriptAttachment FinalizeStagedTranscript(ChatThread chat, ManagedTranscriptAttachment staged, string transcriptDirectory)
+    /// <summary>Moves one staged attachment into the folder of its kind in the directory of its chat.</summary>
+    private static ManagedAttachment FinalizeStagedAttachment(ChatThread chat, ManagedAttachment staged, string chatDirectory)
     {
-        Directory.CreateDirectory(transcriptDirectory);
-        var targetPath = NextTranscriptPath(chat, transcriptDirectory, staged.OriginalFileName);
+        var targetDirectory = staged.GetDirectoryIn(chatDirectory);
+        Directory.CreateDirectory(targetDirectory);
+        var targetPath = NextManagedPath(chat, staged, targetDirectory);
 
         File.Move(staged.FilePath, targetPath);
         var sourceDirectory = Path.GetDirectoryName(staged.FilePath);
         if (sourceDirectory is not null && Directory.Exists(sourceDirectory) && !Directory.EnumerateFileSystemEntries(sourceDirectory).Any())
             Directory.Delete(sourceDirectory);
 
-        return new ManagedTranscriptAttachment(
-            Path.GetFileName(targetPath),
-            targetPath,
-            new FileInfo(targetPath).Length,
-            staged.OriginalFileName,
-            false);
+        // The file holds the same text as before, so it keeps the entry of the text it was sent with:
+        return staged.KeptAt(targetPath);
     }
 
     /// <summary>Raises the persisted counter to the highest transcript suffix found chat-wide.</summary>
@@ -1587,6 +1590,14 @@ public static partial class WorkspaceBehaviour
         chat.LastMediaTranscriptNumber = Math.Max(chat.LastMediaTranscriptNumber, highest);
     }
 
+    /// <summary>Allocates the next path for the file of a managed attachment in one chat, as its kind names its files.</summary>
+    private static string NextManagedPath(ChatThread chat, ManagedAttachment attachment, string directory) => attachment switch
+    {
+        ManagedTranscriptAttachment transcript => NextTranscriptPath(chat, directory, transcript.OriginalFileName),
+        ManagedWebDocumentAttachment webDocument => NextWebDocumentPath(chat, directory, webDocument.Title, Path.GetExtension(webDocument.FilePath)),
+        _ => throw new NotSupportedException($"AI Studio cannot name the file of a managed attachment of the kind '{attachment.GetType().Name}'."),
+    };
+
     /// <summary>Allocates the next globally monotonic transcript path for one chat.</summary>
     private static string NextTranscriptPath(ChatThread chat, string transcriptDirectory, string originalFileName)
     {
@@ -1598,6 +1609,43 @@ public static partial class WorkspaceBehaviour
             targetPath = Path.Combine(transcriptDirectory, $"{stem}-transcript-{chat.LastMediaTranscriptNumber:D4}.md");
         } while (File.Exists(targetPath));
         
+        return targetPath;
+    }
+
+    /// <summary>Raises the persisted counter to the highest number of a document the AI loaded from the web, found chat-wide.</summary>
+    private static void ReconcileWebDocumentCounter(ChatThread chat, string webDocumentDirectory)
+    {
+        if (!Directory.Exists(webDocumentDirectory))
+            return;
+
+        ulong highest = 0;
+        foreach (var path in Directory.EnumerateFiles(webDocumentDirectory, "*-*", SearchOption.TopDirectoryOnly))
+        {
+            var name = Path.GetFileNameWithoutExtension(path);
+            var marker = name.LastIndexOf('-');
+
+            if (marker >= 0 && ulong.TryParse(name[(marker + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+                highest = Math.Max(highest, number);
+        }
+
+        chat.LastWebDocumentNumber = Math.Max(chat.LastWebDocumentNumber, highest);
+    }
+
+    /// <summary>Allocates the next globally monotonic path for a document the AI loaded from the web, in one chat.</summary>
+    /// <param name="chat">The chat, which counts the documents.</param>
+    /// <param name="webDocumentDirectory">The directory of the documents in the chat.</param>
+    /// <param name="title">The title of the document, which names the file.</param>
+    /// <param name="extension">The extension of the file, with its dot, which tells the type of the document.</param>
+    private static string NextWebDocumentPath(ChatThread chat, string webDocumentDirectory, string title, string extension)
+    {
+        var stem = ManagedWebDocumentAttachment.NormalizeTitleStem(title, extension);
+        string targetPath;
+        do
+        {
+            chat.LastWebDocumentNumber++;
+            targetPath = Path.Combine(webDocumentDirectory, $"{stem}-{chat.LastWebDocumentNumber:D4}{extension}");
+        } while (File.Exists(targetPath));
+
         return targetPath;
     }
 

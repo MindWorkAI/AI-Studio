@@ -351,6 +351,16 @@ CONFIG["DATA_SOURCES"] = {}
 --   UsernameHint       Optional text telling users what to enter as their username.
 --   HelpUrl            Optional http or https address of your instructions, e.g., on how to
 --                      enable IMAP for a mailbox.
+--   PasswordEncoding   Optional name of the encoding your mail server expects for usernames and
+--                      passwords with characters beyond ASCII, such as umlauts, accents, Turkish,
+--                      Cyrillic, or Asian characters. Most servers expect utf-8, the default.
+--                      Depending on its configuration, a server may expect another one, e.g.,
+--                      Microsoft Exchange the code page of its Windows system: windows-1252 in
+--                      Western Europe, windows-1250 in Central Europe, windows-1251 for Cyrillic,
+--                      windows-1254 in Turkey, or shift_jis in Japan. Any encoding .NET knows by
+--                      name works, as long as it keeps ASCII as it is; utf-16 does not. Every
+--                      mailbox on this server signs in with this encoding, also one added
+--                      before you set it, and users cannot change it.
 -- An entry with an invalid field is left out as a whole, and the log names the field.
 -- To allow mailboxes on these mail servers only, see DataMailboxes.AllowOnlyOrganizationMailServers.
 CONFIG["MAILBOX_PROVIDERS"] = {}
@@ -364,6 +374,7 @@ CONFIG["MAILBOX_PROVIDERS"] = {}
 --     ["Port"] = 993,
 --     ["UsernameHint"] = "Your account as DOMAIN\\username",
 --     ["HelpUrl"] = "https://intranet.example.org/mail/imap",
+--     ["PasswordEncoding"] = "windows-1252",
 -- }
 
 CONFIG["SETTINGS"] = {}
@@ -519,6 +530,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportChatTemplate"] = false
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportERIDataSource"] = false
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToImportDocumentAnalysisPolicy"] = false
+-- CONFIG["SETTINGS"]["DataApp.AllowUserToImportDocumentTemplate"] = false
 
 -- Configure the user permission to import plugin archives from disk.
 -- When set to false, the import button on the plugins page stays visible but is disabled.
@@ -646,15 +658,15 @@ CONFIG["SETTINGS"] = {}
 -- call tools, neither the tools nor semantic_search may be switched off, and the provider has
 -- to meet a minimum confidence you set for semantic_search, see DataTools. Otherwise, AI Studio
 -- searches with every message instead.
--- With SEMANTIC_SEARCH, no agent takes part: DataChat.PreselectedDataSourcesAutomaticSelection
+-- With SEMANTIC_SEARCH, no AI task takes part: DataChat.PreselectedDataSourcesAutomaticSelection
 -- then lets the AI itself choose among all data sources it may use, and
 -- DataChat.PreselectedDataSourcesAutomaticValidation has no effect.
 -- CONFIG["SETTINGS"]["DataChat.PreselectedDataSourcesRetrievalMode"] = "EVERY_MESSAGE"
 
--- Controls whether AI Studio asks an agent to choose data sources:
+-- Controls whether an AI task chooses the data sources:
 -- CONFIG["SETTINGS"]["DataChat.PreselectedDataSourcesAutomaticSelection"] = true
 
--- Controls whether retrieved data is validated by an agent:
+-- Controls whether an AI task validates the retrieved data:
 -- CONFIG["SETTINGS"]["DataChat.PreselectedDataSourcesAutomaticValidation"] = true
 
 -- Must contain IDs from CONFIG["DATA_SOURCES"] or user-configured data sources.
@@ -680,6 +692,15 @@ CONFIG["SETTINGS"] = {}
 -- Allowed values are: true, false
 -- CONFIG["SETTINGS"]["DataChat.ReadChangedAttachmentsAgain"] = true
 --
+-- Configure what the chat page shows when users return to it, e.g., from an assistant or the settings.
+-- START_NEW_CHAT shows a new, empty chat. REOPEN_LAST_CHAT, the default, shows the chat which was open
+-- when they left the page; a chat which is not saved is kept until AI Studio closes.
+-- REOPEN_LAST_CHAT_AFTER_RESTART does the same and, after a restart, shows the saved chat which was open
+-- last. Whatever an assistant sends to the chat, and a direct chat launcher tile, always show their own
+-- chat instead.
+-- Allowed values are: START_NEW_CHAT, REOPEN_LAST_CHAT, REOPEN_LAST_CHAT_AFTER_RESTART
+-- CONFIG["SETTINGS"]["DataChat.ReturnBehavior"] = "START_NEW_CHAT"
+--
 -- Allow users to change any configured chat default locally.
 -- Allowed values are: true, false
 -- CONFIG["SETTINGS"]["DataChat.PreselectOptions.AllowUserOverride"] = true
@@ -693,6 +714,7 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataChat.PreselectedDataSourceIds.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChat.SendToChatDataSourceBehavior.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataChat.ReadChangedAttachmentsAgain.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataChat.ReturnBehavior.AllowUserOverride"] = true
 
 -- Configure defaults for the Slide Assistant.
 -- Preselection must be enabled for the template, the picture library, and the other defaults
@@ -705,17 +727,18 @@ CONFIG["SETTINGS"] = {}
 -- can create a PowerPoint file from the result. Without a template, the assistant plans an
 -- outline only.
 --
--- The simplest way is to ship the template with this plugin: put the file next to this
--- plugin.lua, or into a folder below it, and give its path relative to this plugin.lua. The
--- path must stay inside the plugin directory, i.e., no '..' segments and no links pointing
--- out of it. When the file is missing or the path is rejected, AI Studio logs a warning, and
--- this plugin does not manage the template: users keep the one they chose, or have none.
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "Corporate.potx"
+-- Users choose the template from the PowerPoint templates among their document templates, see
+-- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
+-- give its Id here. This is always a default which users can change, in the settings as well as
+-- in the assistant, so this setting cannot be locked and needs no AllowUserOverride. An Id which
+-- names no PowerPoint template counts as no template. Requires AI Studio v26.12.1 or newer.
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedDocumentTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
--- An absolute path works as well. It must be readable on every machine, e.g., on a network
--- share or in a folder your software distribution fills; for Flatpak installations, it must
--- be readable inside the sandbox.
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "C:\\Templates\\Corporate.potx"
+-- AI Studio v26.10.1 and v26.11.1 took the path of the file instead, and ignore the Id above.
+-- Until May 2027, AI Studio still reads this path when the Id above is not set: it then uses the
+-- document template of this plugin with the same file, or adds one named after the file. Set both
+-- while your devices run different versions, then the Id only:
+-- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath"] = "Corporate.potx"
 --
 -- Configure the footer text for every slide whose layout has a footer, e.g., the name of
 -- the organization. Leave it empty for no footer.
@@ -795,15 +818,74 @@ CONFIG["SETTINGS"] = {}
 --     [4] = "EDIT",
 -- }
 --
--- Allow users to choose another template or change the defaults locally.
+-- Allow users to change the defaults locally.
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectOptions.AllowUserOverride"] = true
--- CONFIG["SETTINGS"]["DataSlideBuilder.TemplatePath.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedFooterText.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedMaxBulletPointsPerSlide.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedKeepEmptyPicturePlaceholders.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedPictureLibraryPath.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedLayouts.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedTemplateSlideUses.AllowUserOverride"] = true
+
+-- Configure further defaults for the Slide Assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Configure the preselected profile for the Slide Assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected provider for the Slide Assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedOtherLanguage"] = ""
+--
+-- Preselect the audience profile?
+-- Allowed values are: UNSPECIFIED, STUDENTS, SCIENTISTS, LAWYERS, INVESTORS, ENGINEERS,
+-- SOFTWARE_DEVELOPERS, JOURNALISTS, HEALTHCARE_PROFESSIONALS, PUBLIC_OFFICIALS,
+-- BUSINESS_PROFESSIONALS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceProfile"] = "UNSPECIFIED"
+--
+-- Preselect the audience age group?
+-- Allowed values are: UNSPECIFIED, CHILDREN, TEENAGERS, ADULTS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceAgeGroup"] = "UNSPECIFIED"
+--
+-- Preselect the audience organizational level?
+-- Allowed values are: UNSPECIFIED, TRAINEES, INDIVIDUAL_CONTRIBUTORS, TEAM_LEADS, MANAGERS,
+-- EXECUTIVES, BOARD_MEMBERS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceOrganizationalLevel"] = "UNSPECIFIED"
+--
+-- Preselect the audience expertise?
+-- Allowed values are: UNSPECIFIED, NON_EXPERTS, BASIC, INTERMEDIATE, EXPERTS
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedAudienceExpertise"] = "UNSPECIFIED"
+--
+-- Preselect the occasion of the presentation?
+-- Allowed values are: UNSPECIFIED, TALK, KEYNOTE, CONFERENCE_TALK, LECTURE, TRAINING, WORKSHOP,
+-- MULTI_DAY_WORKSHOP, THESIS_DEFENSE, RESEARCH_RESULTS, PROJECT_REPORT, MANAGEMENT_REPORT, PITCH,
+-- PRODUCT_PRESENTATION, KICK_OFF, TEAM_MEETING, OTHER
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedOccasion"] = "UNSPECIFIED"
+--
+-- Preselect any other occasion?
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedOtherOccasion"] = ""
+--
+-- Preselect any important aspects that the Slide Assistant should take into account?
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedImportantAspects"] = ""
+--
+-- Configure the minimum provider confidence required for the Slide Assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataSlideBuilder.MinimumProviderConfidence"] = "NONE"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedProfile.AllowUserOverride"] = true
 
 -- Configure defaults for the Batch Processing Assistant.
 -- Preselection must be enabled for the remaining batch settings to take effect.
@@ -846,10 +928,21 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataBatchProcessing.OutputMode"] = "INDIVIDUAL_FILES"
 --
 -- Configure the file format of the individual result files. Used only when the output
--- mode is INDIVIDUAL_FILES. Everything except MARKDOWN is converted by Pandoc, which
--- AI Studio installs on demand.
+-- mode is INDIVIDUAL_FILES. Pandoc, which AI Studio installs on demand, writes every format
+-- except MARKDOWN, and MICROSOFT_WORD only when no Word template is configured, see below.
 -- Allowed values are: MICROSOFT_WORD, OPEN_DOCUMENT_TEXT, LATEX, MARKDOWN, HTML
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultFileFormat"] = "MARKDOWN"
+--
+-- Configure the Word template (.docx, .dotx) the result files are written into, when their
+-- format is MICROSOFT_WORD. The result files then keep the styles, the page layout, the headers
+-- and footers, and the logos of the template, and AI Studio writes them without Pandoc. Leave it
+-- empty for no template. Requires AI Studio v26.12.1 or newer; older versions ignore it.
+--
+-- Users choose the template from the Word templates among their document templates, see
+-- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
+-- give its Id here. This is always a default which users can change, so this setting cannot be
+-- locked and needs no AllowUserOverride. An Id which names no Word template counts as no template.
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultDocumentTemplate"] = "00000000-0000-0000-0000-000000000000"
 --
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvFileName"] = "batch-results.csv"
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultColumnHeader"] = "Result"
@@ -858,10 +951,14 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvSeparator"] = "SEMICOLON"
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CustomCsvSeparator"] = "^"
 --
--- Enforce the lower end of the random pause between files for the organization.
--- The value must be between 6 and 300 seconds. Users can configure only the upper
--- end of the interval while this setting is managed by a configuration plugin.
+-- Configure the random pause between two files. Before the next file starts, AI Studio waits
+-- for a random number of whole seconds between the lower and the upper bound, both included.
+-- This spares your AI servers. Both values must be between 6 and 300 seconds; the defaults are
+-- 6 and 10 seconds. You may set one bound or both. A bound you set wins, and AI Studio adjusts
+-- the other one to it. Should the upper bound be below the lower bound, the lower bound wins.
+-- The upper bound requires AI Studio v26.12.1 or newer; older versions ignore it.
 -- CONFIG["SETTINGS"]["DataBatchProcessing.MinimumDelaySeconds"] = 12
+-- CONFIG["SETTINGS"]["DataBatchProcessing.MaximumDelaySeconds"] = 30
 --
 -- Configure the minimum provider confidence and the default provider.
 -- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
@@ -888,6 +985,8 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataBatchProcessing.ResultColumnHeader.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CsvSeparator.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.CustomCsvSeparator.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataBatchProcessing.MinimumDelaySeconds.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataBatchProcessing.MaximumDelaySeconds.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.MinimumProviderConfidence.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataBatchProcessing.PreselectedProvider.AllowUserOverride"] = true
 
@@ -920,14 +1019,70 @@ CONFIG["SETTINGS"] = {}
 --   LEGAL_CHECK_ASSISTANT, SYNONYMS_ASSISTANT, MY_TASKS_ASSISTANT,
 --   JOB_POSTING_ASSISTANT, BIAS_DAY_ASSISTANT, ERI_ASSISTANT,
 --   DOCUMENT_ANALYSIS_ASSISTANT, BATCH_PROCESSING_ASSISTANT, SLIDE_BUILDER_ASSISTANT,
---   VISUAL_BRIEFING_ASSISTANT, BEYOND_FACTS_LAB_ASSISTANT, I18N_ASSISTANT,
---   LOG_VIEWER_ASSISTANT
+--   VISUAL_BRIEFING_ASSISTANT, BEYOND_FACTS_LAB_ASSISTANT, MODEL_COMPARISON_ASSISTANT,
+--   I18N_ASSISTANT, LOG_VIEWER_ASSISTANT
 --
 -- Replaces, does not merge: a configuration with a higher priority replaces this list
 -- completely. This is what lets a department show an assistant again that the base
 -- configuration hides. The department configuration must then list every other
 -- assistant that is supposed to stay hidden, otherwise those become visible too.
 -- CONFIG["SETTINGS"]["DataApp.HiddenAssistants"] = { "ERI_ASSISTANT", "I18N_ASSISTANT" }
+
+-- Configure which categories of assistants are disabled. Requires AI Studio v26.12.1 or newer.
+-- Unlike DataApp.HiddenAssistants above, this also covers assistant plugins, e.g., plugins users
+-- imported from the internet. An assistant of a disabled category disappears everywhere: from the
+-- assistants page, from the "Send to" menu, from links, from direct chat launchers, and from the
+-- category selection of the Assistant Builder. Users cannot show it again.
+--
+-- An assistant plugin with several categories stays available while one of its categories is not
+-- disabled. Assistant plugins your organization deployed itself are never disabled by their
+-- categories: a plugin stored below the directory of a configuration plugin, or a plugin which
+-- declares DEPLOYED_USING_CONFIG_SERVER = true and whose code you approved in
+-- CONFIG["SETTINGS"]["DataAssistantPluginAudit.EnterpriseApprovedPlugins"].
+--
+-- Allowed values are:
+--   COMMON, BUSINESS, EDUCATION, SOFTWARE_DEVELOPMENT, AI_STUDIO_DEVELOPMENT, INDUSTRY,
+--   UTILITY, GAMING, ENTERTAINMENT, SOCIAL, SHOPPING, TRAVEL, HEALTH, FITNESS, FOOD, PARTY,
+--   SPORTS, NEWS, WEATHER, MUSIC, POLITICAL, SCIENCE, TECHNOLOGY, ART, FICTION, WRITING,
+--   CONTENT_CREATION, CUSTOM
+--
+-- COMMON is the category "General"; disabling it disables CORE as well, because both share that
+-- heading. CUSTOM disables every custom category of a plugin. To disable single custom
+-- categories, list their names in DataApp.DisabledCustomAssistantCategories instead; the names
+-- are compared without regard to case.
+--
+-- Replaces, does not merge: a configuration with a higher priority replaces these lists
+-- completely, just like DataApp.HiddenAssistants.
+-- CONFIG["SETTINGS"]["DataApp.DisabledAssistantCategories"] = { "ENTERTAINMENT", "GAMING" }
+-- CONFIG["SETTINGS"]["DataApp.DisabledCustomAssistantCategories"] = { "Fun & Games" }
+
+-- Users may collapse categories on the assistants page, and hide categories they do not need.
+-- Both are their own choices, which your organization cannot preset. You can preset, though,
+-- what happens to the assistants of such categories outside of the assistants page, e.g., in
+-- the "Send to ..." menu. Requires AI Studio v26.12.1 or newer. Allowed values are:
+--   KEEP_OFFERING: AI Studio keeps offering the assistants.
+--   TREAT_AS_ABSENT: AI Studio treats the assistants as if they did not exist.
+--
+-- For collapsed categories; the default is KEEP_OFFERING:
+-- CONFIG["SETTINGS"]["DataAssistantsPage.CollapsedCategoryAssistants"] = "TREAT_AS_ABSENT"
+--
+-- For hidden categories; the default is TREAT_AS_ABSENT:
+-- CONFIG["SETTINGS"]["DataAssistantsPage.HiddenCategoryAssistants"] = "TREAT_AS_ABSENT"
+--
+-- Allow users to change these options even though your organization set them above:
+-- CONFIG["SETTINGS"]["DataAssistantsPage.CollapsedCategoryAssistants.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataAssistantsPage.HiddenCategoryAssistants.AllowUserOverride"] = true
+
+-- When users switch to the chat or to another assistant and come back, assistants still show
+-- their inputs, their options, and their last result. Assistants keep them in memory only,
+-- until users reset the assistant or quit AI Studio. You can preset whether assistants do so.
+-- Requires AI Studio v26.12.1 or newer. Allowed values are:
+--   KEEP_INPUTS: assistants keep the inputs. This is the default.
+--   DISCARD_INPUTS: assistants start anew whenever users open them again.
+-- CONFIG["SETTINGS"]["DataAssistantsPage.InputsWhenLeaving"] = "DISCARD_INPUTS"
+--
+-- Allow users to change this option even though your organization set it above:
+-- CONFIG["SETTINGS"]["DataAssistantsPage.InputsWhenLeaving.AllowUserOverride"] = true
 
 -- Configure organization defaults for the Visual Briefing Assistant.
 -- The assistant turns documents, images, audio, and video into a self-contained interactive
@@ -1009,6 +1164,34 @@ CONFIG["SETTINGS"] = {}
 -- and the lab shows a banner while one of them replaces a prompt. Set it to false and lock it to keep
 -- users with the prompts which come with AI Studio.
 -- CONFIG["SETTINGS"]["DataBeyondFactsLab.AllowPromptOverrides"] = false
+--
+-- Configure the notes of your organization for public appearances, e.g., to contact the press office
+-- before every public event. The lab shows them word for word in a panel of their own, and the chats of
+-- the steps receive them along with the first message, as information from the organization. They do not
+-- replace the rules of the lab: where they contradict them, the rules of the lab apply, and the chat
+-- points out the contradiction. The material "Open points and next steps" ends with them as well. Markdown
+-- is allowed, with at most 2000 characters; the lab ignores longer notes. The options of the lab offer no
+-- field for them, so only a configuration plugin sets them.
+-- CONFIG["SETTINGS"]["DataBeyondFactsLab.OrganizationRules"] = [[
+-- - Before every public event, contact the press office: press@example.org
+-- - Speak on behalf of the institute only after consulting your head of department.
+-- ]]
+
+-- Configure defaults for the Model Comparison assistant.
+-- Preselection must be enabled for the remaining Model Comparison settings to take effect.
+-- CONFIG["SETTINGS"]["DataModelComparison.PreselectOptions"] = true
+--
+-- Configure the minimum provider confidence which every compared model and every judge needs.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataModelComparison.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the model which new presets and comparison series start with as their first model,
+-- and the judge which they start with. A preselected judge also switches the judge on.
+-- Use one of the provider IDs defined in CONFIG["LLM_PROVIDERS"], an empty text for the
+-- app-wide default provider, or "00000000-0000-0000-0000-000000000000" for no model at all,
+-- which is also the default.
+-- CONFIG["SETTINGS"]["DataModelComparison.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+-- CONFIG["SETTINGS"]["DataModelComparison.PreselectedJudgeProvider"] = "00000000-0000-0000-0000-000000000000"
 
 -- Configure defaults for the Assistant Builder.
 -- Preselection must be enabled for the remaining Assistant Builder settings to take effect.
@@ -1097,6 +1280,637 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataPromptOptimizer.MinimumProviderConfidence.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataPromptOptimizer.PreselectedProvider.AllowUserOverride"] = true
 
+-- Configure defaults for the Translation assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Configure how long the live translation waits after the last keystroke, in milliseconds.
+-- Allowed values are 500 to 3000.
+-- CONFIG["SETTINGS"]["DataTranslation.DebounceIntervalMilliseconds"] = 1500
+--
+-- Whether the translator asks on start to translate a document or a text, or starts with one of
+-- them right away.
+-- Allowed values are: ASK_EVERY_TIME, DOCUMENT, TEXT, LAST_CHOICE
+-- CONFIG["SETTINGS"]["DataTranslation.StartMode"] = "ASK_EVERY_TIME"
+--
+-- Preselect the options of the Translation assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectOptions"] = true
+--
+-- Preselect the live translation?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectLiveTranslation"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataTranslation.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectContentCleaner"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectedTargetLanguage"] = "EN_US"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Translation assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataTranslation.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Translation assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataTranslation.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataTranslation.DebounceIntervalMilliseconds.AllowUserOverride"] = true
+
+-- Configure defaults for the Text Summarizer assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Text Summarizer assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectOptions"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectContentCleaner"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedOtherLanguage"] = ""
+--
+-- Preselect the complexity?
+-- Allowed values are: NO_CHANGE, SIMPLE_LANGUAGE, TEEN_LANGUAGE, EVERYDAY_LANGUAGE,
+-- POPULAR_SCIENCE_LANGUAGE, SCIENTIFIC_LANGUAGE_FIELD_EXPERTS, SCIENTIFIC_LANGUAGE_OTHER_EXPERTS
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedComplexity"] = "NO_CHANGE"
+--
+-- Preselect any expertise in a field?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedExpertInField"] = ""
+--
+-- Preselect any important aspects that the summarizer should take into account?
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedImportantAspects"] = ""
+--
+-- Configure the minimum provider confidence required for the Text Summarizer assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataTextSummarizer.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Text Summarizer assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataTextSummarizer.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Grammar & Spelling assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Whether the grammar & spelling checker asks on start to check a document or a text, or starts
+-- with one of them right away.
+-- Allowed values are: ASK_EVERY_TIME, DOCUMENT, TEXT, LAST_CHOICE
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.StartMode"] = "ASK_EVERY_TIME"
+--
+-- Preselect the options of the Grammar & Spelling assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Grammar & Spelling assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Grammar & Spelling assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataGrammarSpelling.StartMode.AllowUserOverride"] = true
+
+-- Configure defaults for the Rewrite & Improve assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Whether the rewrite & improve assistant asks on start to improve a document or a text, or starts
+-- with one of them right away.
+-- Allowed values are: ASK_EVERY_TIME, DOCUMENT, TEXT, LAST_CHOICE
+-- CONFIG["SETTINGS"]["DataRewriteImprove.StartMode"] = "ASK_EVERY_TIME"
+--
+-- Preselect the options of the Rewrite & Improve assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedOtherLanguage"] = ""
+--
+-- Preselect any writing style?
+-- Allowed values are: NOT_SPECIFIED, EVERYDAY, BUSINESS, SCIENTIFIC, JOURNALISTIC, LITERARY,
+-- TECHNICAL, MARKETING, ACADEMIC, LEGAL, CHANGELOG
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedWritingStyle"] = "NOT_SPECIFIED"
+--
+-- Preselect any voice style?
+-- Allowed values are: NOT_SPECIFIED, ACTIVE, PASSIVE
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedSentenceStructure"] = "NOT_SPECIFIED"
+--
+-- Configure the minimum provider confidence required for the Rewrite & Improve assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataRewriteImprove.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Rewrite & Improve assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataRewriteImprove.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataRewriteImprove.StartMode.AllowUserOverride"] = true
+
+-- Configure defaults for the Synonyms assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Synonyms assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectOptions"] = true
+--
+-- Preselect the language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectedLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Synonyms assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataSynonyms.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Synonyms assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataSynonyms.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Agenda assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Agenda assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectOptions"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectName"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectTopic"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectObjective"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectModerator"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectDuration"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectStartTime"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectIntroduceParticipants"] = true
+--
+-- Preselect any agenda options?
+-- Allowed values are: NOT_SPECIFIED, PEER_TO_PEER, SMALL_GROUP, LARGE_GROUP,
+-- MULTIPLE_SMALL_GROUPS, MULTIPLE_LARGE_GROUPS, SYMPOSIUM, CONFERENCE, CONGRESS, LARGE_EVENT
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectNumberParticipants"] = "NOT_SPECIFIED"
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectActiveParticipation"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectIsMeetingVirtual"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectLocation"] = ""
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectJointDinner"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectSocialActivity"] = true
+--
+-- Preselect any agenda options?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectArriveAndDepart"] = true
+--
+-- Preselect the approximate lunch time, in minutes. Allowed values are 0 to 120.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectLunchTime"] = 0
+--
+-- Preselect the approximate break time, in minutes. Allowed values are 0 to 60.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectBreakTime"] = 0
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Agenda assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataAgenda.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Agenda assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the Agenda assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataAgenda.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the E-Mail assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the E-Mail assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataEMail.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataEMail.PreselectOtherLanguage"] = ""
+--
+-- Preselect any writing style?
+-- Allowed values are: NONE, BUSINESS_FORMAL, BUSINESS_INFORMAL, ACADEMIC, PERSONAL
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedWritingStyle"] = "NONE"
+--
+-- Preselect a greeting phrase?
+-- CONFIG["SETTINGS"]["DataEMail.Greeting"] = ""
+--
+-- Preselect the sender name for the closing salutation?
+-- CONFIG["SETTINGS"]["DataEMail.SenderName"] = ""
+--
+-- Configure the minimum provider confidence required for the E-Mail assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataEMail.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the E-Mail assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the E-Mail assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataEMail.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataEMail.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Legal Check assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Legal Check assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectOptions"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataLegalCheck.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectContentCleaner"] = true
+--
+-- Configure the minimum provider confidence required for the Legal Check assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataLegalCheck.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Legal Check assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the Legal Check assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Job Posting assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Job Posting assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectOptions"] = true
+--
+-- The mandatory information for the job posting.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedMandatoryInformation"] = ""
+--
+-- The job description.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedJobDescription"] = ""
+--
+-- The qualifications required for the job.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedQualifications"] = ""
+--
+-- What are the responsibilities of the job?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedResponsibilities"] = ""
+--
+-- Which company name should be preselected?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedCompanyName"] = ""
+--
+-- Where should the work be done?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedWorkLocation"] = ""
+--
+-- The preselected country legal framework.
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedCountryLegalFramework"] = ""
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedTargetLanguage"] = "EN_US"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Job Posting assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataJobPostings.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Job Posting assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataJobPostings.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the SWOT Analysis assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the SWOT Analysis assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectOptions"] = true
+--
+-- Hide the web content reader?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.HideWebContentReader"] = true
+--
+-- Preselect the web content reader?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectWebContentReader"] = true
+--
+-- Preselect the text content cleaner?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectContentCleaner"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect another target language?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedOtherLanguage"] = ""
+--
+-- Preselect any aspects that the SWOT analysis should focus on?
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedImportantAspects"] = ""
+--
+-- Configure the minimum provider confidence required for the SWOT Analysis assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the SWOT Analysis assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataSWOTAnalysis.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the My Tasks assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the My Tasks assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectOptions"] = true
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the My Tasks assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataMyTasks.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the My Tasks assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the My Tasks assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataMyTasks.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Icon Finder assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Icon Finder assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectOptions"] = true
+--
+-- The preselected icon source.
+-- Allowed values are: GENERIC, ICONS8, FLAT_ICON, FONT_AWESOME, MATERIAL_ICONS, FEATHER_ICONS,
+-- BOOTSTRAP_ICONS
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectedSource"] = "GENERIC"
+--
+-- Configure the minimum provider confidence required for the Icon Finder assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataIconFinder.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Icon Finder assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataIconFinder.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Coding assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Coding assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataCoding.PreselectOptions"] = true
+--
+-- Preselect the compiler messages?
+-- CONFIG["SETTINGS"]["DataCoding.PreselectCompilerMessages"] = true
+--
+-- Configure the minimum provider confidence required for the Coding assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataCoding.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the Coding assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataCoding.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the Coding assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataCoding.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataCoding.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the ERI Server assistant, a preview feature.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the ERI Server assistant? The other settings named Preselect... take
+-- effect only while this is enabled. The assistant saves the inputs of the users only while this
+-- is enabled.
+-- CONFIG["SETTINGS"]["DataERI.PreselectOptions"] = true
+--
+-- Should the ERI Server assistant save the inputs of the users automatically? This sets its switch
+-- for saving; locked, users cannot change the switch.
+-- CONFIG["SETTINGS"]["DataERI.AutoSaveChanges"] = true
+--
+-- Configure the minimum provider confidence required for the ERI Server assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataERI.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected provider for the ERI Server assistant. Unless locked, the assistant
+-- replaces it with the provider used last whenever it saves the inputs.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataERI.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected profile for the ERI Server assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataERI.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- The ERI servers the users describe in the assistant stay theirs, so no configuration plugin
+-- presets them.
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataERI.PreselectOptions.AllowUserOverride"] = true
+
+-- Configure defaults for the Bias of the Day assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Restrict to one bias per day?
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.RestrictOneBiasPerDay"] = true
+--
+-- Preselect the options of the Bias of the Day assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectOptions"] = true
+--
+-- Preselect the language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedTargetLanguage"] = "AS_IS"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedOtherLanguage"] = ""
+--
+-- Configure the minimum provider confidence required for the Bias of the Day assistant.
+-- Providers below this level cannot be selected there. This minimum applies only while
+-- preselection is enabled; the app-wide minimum confidence applies in any case.
+-- Allowed values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure the preselected profile for the Bias of the Day assistant.
+-- It must be one of the profile IDs defined in CONFIG["PROFILES"]. An empty string ("") means the
+-- app default profile, and "00000000-0000-0000-0000-000000000000" means no profile.
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedProfile"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the preselected provider for the Bias of the Day assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataBiasOfTheDay.RestrictOneBiasPerDay.AllowUserOverride"] = true
+
+-- Configure defaults for the Localization assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Preselect the options of the Localization assistant? The other settings named Preselect... take
+-- effect only while this is enabled.
+-- CONFIG["SETTINGS"]["DataI18N.PreselectOptions"] = true
+--
+-- Preselect the language plugin whose translations the new texts are compared to, by the ID of
+-- that plugin.
+-- CONFIG["SETTINGS"]["DataI18N.PreselectedLanguagePluginId"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Preselect the target language?
+-- Allowed values are: AS_IS, EN_US, EN_GB, ZH_CN, HI_IN, ES_ES, FR_FR, DE_DE, DE_CH, DE_AT, JA_JP,
+-- RU_RU, OTHER
+-- CONFIG["SETTINGS"]["DataI18N.PreselectedTargetLanguage"] = "EN_GB"
+--
+-- Preselect any other language?
+-- CONFIG["SETTINGS"]["DataI18N.PreselectOtherLanguage"] = ""
+--
+-- Configure the preselected provider for the Localization assistant.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
+-- CONFIG["SETTINGS"]["DataI18N.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Append .AllowUserOverride = true to any of these keys to let users change the value locally:
+-- CONFIG["SETTINGS"]["DataI18N.PreselectOptions.AllowUserOverride"] = true
+
 -- Configure enterprise approvals for assistant plugins.
 -- Each approval is matched only by the current SHA-256 hash over all Lua files
 -- in the assistant plugin folder, in canonical sorted order.
@@ -1165,6 +1979,36 @@ CONFIG["SETTINGS"] = {}
 -- but the global tool settings remain available to administrators.
 -- CONFIG["SETTINGS"]["DataTools.EnableTools"] = false
 
+-- Configure which tool calls the user confirms before they run.
+-- Allowed values are: ASK_FOR_TOOLS_REQUIRING_APPROVAL, ASK_FOR_EVERY_TOOL, NEVER_ASK
+-- ASK_FOR_TOOLS_REQUIRING_APPROVAL, the default, asks for the tools which require confirmation,
+-- see DataTools.ToolApprovalByToolId below. By default, these are the tools which send data the AI
+-- wrote to third parties, such as the web search, or which open web addresses the AI chose itself,
+-- while tools which stay within your organization, such as the Confluence search or the data
+-- sources, run without asking. ASK_FOR_EVERY_TOOL asks for every call of every tool. NEVER_ASK asks
+-- for none. In every mode, a chat which holds internal content keeps tools from running whose data
+-- would go too far.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalMode"] = "ASK_FOR_EVERY_TOOL"
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured mode becomes the organization default,
+-- but users can still choose another mode in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalMode.AllowUserOverride"] = true
+
+-- Confirming a call may also allow the tool for the rest of the chat, and assistants which work in
+-- the background, such as the batch processing or the SWOT analysis, ask once before they start
+-- whether their tools may run. Set this to false when every single call has to be confirmed. Such
+-- assistants then run without these tools, or do not start when they need them, since nobody could
+-- confirm a call there. The default is true.
+-- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat"] = false
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured value becomes the organization default,
+-- but users can still switch it on or off in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat.AllowUserOverride"] = true
+
 -- Tools and tool collections:
 -- Some tools only make sense together, e.g., searching, reading, and counting mails. They form a
 -- tool collection: users select it as one, it needs one minimum provider confidence, and you
@@ -1190,11 +2034,14 @@ CONFIG["SETTINGS"] = {}
 
 -- Configure the minimum provider confidence level required for individual tools or tool
 -- collections.
--- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search, find_files
 -- Collection IDs include: mailboxes, mathematics
--- Allowed values are: NONE, UNTRUSTED, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
--- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE
+-- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE, find_files = MEDIUM
+-- find_files shows the model the names of the user's files, which can tell a lot, e.g., about
+-- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
+-- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
 -- mathematics computes locally and sees nothing but what the model writes into its arguments,
 -- so it needs no minimum of its own.
 -- search_confluence always searches with a HIGH-confidence provider only, whatever value is
@@ -1208,8 +2055,35 @@ CONFIG["SETTINGS"] = {}
 --     ["search_confluence"] = "HIGH",
 --     ["semantic_search"] = "NONE",
 --     ["mailboxes"] = "VERY_LOW",
---     ["mathematics"] = "NONE"
+--     ["mathematics"] = "NONE",
+--     ["find_files"] = "MEDIUM"
 -- }
+
+-- Configure which tools or tool collections require confirmation. This counts while
+-- DataTools.ToolApprovalMode is ASK_FOR_TOOLS_REQUIRING_APPROVAL, the default. Whether a tool is
+-- worth protecting depends on where its data goes: when your mails live with a provider in the
+-- cloud, a search of the mailboxes sends queries there, while it stays on your own servers when
+-- you run them yourself.
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search, find_files
+-- Collection IDs include: mailboxes, mathematics
+-- Allowed values are: REQUIRED, NOT_REQUIRED
+-- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, every other tool = NOT_REQUIRED
+-- read_web_page never asks for a web address which stands in the chat, such as one the user wrote
+-- or one a search returned, since such an address carries nothing the AI chose.
+-- Tools which delete or change something may ask for every call, whatever is set here, and
+-- find_files asks before every search of the computer of the user, whatever is set here.
+-- You decide only the tools you name: users decide the others themselves, in the settings of
+-- each tool. Without AllowUserOverride, users cannot change the tools you name.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId"] = {
+--     ["mailboxes"] = "REQUIRED",
+--     ["web_search"] = "NOT_REQUIRED"
+-- }
+--
+-- Allow users to change these settings locally.
+-- Allowed values are: true, false
+-- When set to true, the tools you name get your value as a default, but users can still change
+-- it in the settings of each tool.
+-- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId.AllowUserOverride"] = true
 
 -- Configure the settings of individual tools. Keys are "<tool ID>.<field name>", values are
 -- always strings. This works for every tool, including tools added by plugins, because nothing
@@ -1273,8 +2147,11 @@ CONFIG["SETTINGS"] = {}
 --   minContentCharactersPerResult    Per-result content allocation.
 --
 -- Field names of the Read Web Page tool:
---   timeoutSeconds        Page-loading timeout in seconds.
---   maxContentCharacters  Content-character limit.
+--   timeoutSeconds        Page-loading timeout in seconds. For a document, it covers the wait for
+--                         the server's answer and then the longest pause while downloading, so a
+--                         large document from a slow server may take longer. Reading the text of a
+--                         document has the same timeout once more.
+--   maxContentCharacters  Content-character limit, at most 100000. Default: 80000.
 --   freeAddressChoice     Whether the AI may read web addresses it chose itself. Allowed values are:
 --                           OFF -> the AI reads only addresses which appear in the chat, such as in
 --                                  a message, an attached document, or a data source, or which a
@@ -1310,6 +2187,62 @@ CONFIG["SETTINGS"] = {}
 --                           UNRESTRICTED             -> no restriction beyond the ones of each tool.
 --                         Lock it to ONLY_CONFIGURED_SERVICES when the AI must not even choose which
 --                         of the given links to follow.
+--   documentAccess        From where the AI reads documents such as PDF, Word, PowerPoint, Excel,
+--                         or OpenDocument files. AI Studio recognizes the format by the content,
+--                         filters the text for prompt injections, and cuts it at
+--                         maxContentCharacters, unless it attaches the whole document to the chat,
+--                         see attachDocuments. Documents from a private or VPN address or from the
+--                         Confluence wiki require a provider with HIGH confidence and raise the
+--                         chat to HIGH. The values besides OFF carry the names of
+--                         internalPageOutboundDataRestriction, whose configured services are the
+--                         same: the Confluence wiki and the allowed private hosts. Allowed values are:
+--                           OFF                      -> no documents, only web pages and text formats.
+--                           ONLY_CONFIGURED_SERVICES -> only documents of the services configured in
+--                                                       AI Studio. This is the default.
+--                           ONLY_LINKS_FROM_CHAT     -> documents of the configured services, and
+--                                                       documents whose address stands in the chat,
+--                                                       written by the user or returned by a tool,
+--                                                       exactly as it stands there. These are the
+--                                                       same addresses ONLY_LINKS_FROM_CHAT of
+--                                                       internalPageOutboundDataRestriction lets a
+--                                                       chat read as pages. While freeAddressChoice
+--                                                       is OFF, the tool reads such addresses only,
+--                                                       so this level then reads the same documents
+--                                                       as UNRESTRICTED.
+--                           UNRESTRICTED             -> documents from every address the tool may read.
+--                         The results which web_search and search_confluence read follow this
+--                         setting and maxDocumentMegabytes as well, while read_web_page is switched
+--                         on. A result of web_search lies on a public address, so web_search reads
+--                         its document with UNRESTRICTED, and with ONLY_LINKS_FROM_CHAT when its
+--                         address stood in the chat already.
+--                         Requires AI Studio v26.12.1 or newer; older versions ignore it.
+--   maxDocumentMegabytes  The largest document the AI may download, in megabytes, as an integer
+--                         string, at most 200. Default: 50. The document lands in a temporary file
+--                         while its text is read and is deleted right after, unless AI Studio
+--                         attaches it to the chat, see attachDocuments. Requires AI Studio v26.12.1
+--                         or newer; older versions ignore it.
+--   attachDocuments       Whether AI Studio attaches a document which read_web_page reads to the
+--                         chat, in a chat only, not in an assistant. When the whole text fits the
+--                         room left in the context window of the model, up to the share from which
+--                         AI Studio asks before sending, the AI gets the whole text instead of the
+--                         first maxContentCharacters characters, and AI Studio attaches the file to
+--                         the latest message of the user once the answer ends. Later requests send
+--                         its text along, and the AI does not load the same address again. The chat
+--                         folder keeps a copy of the file. A document which does not fit, or whose
+--                         model has no known context window, is cut as before. For a model which
+--                         AI Studio does not know, state the window through CONTEXT_WINDOW in the
+--                         CapabilityOverrides of its provider, see above; the log names why a
+--                         document was not attached. Allowed values are:
+--                           OFF                   -> the AI reads documents for the current answer
+--                                                    only, cut at maxContentCharacters.
+--                           ONLY_PUBLIC_DOCUMENTS -> only documents from public addresses; internal
+--                                                    ones, as documentAccess defines them, stay out
+--                                                    of the chat folders.
+--                           ALL_DOCUMENTS         -> all documents, internal ones included. This is
+--                                                    the default.
+--                         An unknown value counts as OFF. Documents which web_search and
+--                         search_confluence read are never attached. Requires AI Studio v26.12.1 or
+--                         newer; older versions ignore it.
 --
 -- Field names of the Search Confluence tool, which supports Confluence Data Center. Confluence
 -- Cloud is not supported yet.
@@ -1319,10 +2252,79 @@ CONFIG["SETTINGS"] = {}
 --                    read_web_page and uses the current user's operating-system sign-in when the
 --                    wiki has a private or VPN address. Redirects outside this URL are refused. A
 --                    provider must have HIGH confidence to receive search results.
---   timeoutSeconds   Search request timeout in seconds, at most 120. Default: 30.
+--   timeoutSeconds   Search request timeout in seconds, at most 120. Default: 30. Each result
+--                    read right away gets the same timeout.
+--   readTopHits      How many of the best results the search reads right away, wiki pages and
+--                    attachments alike, as an integer string from 0 to 10. Default: 5, as many as
+--                    web_search reads. 0 switches this off, and so does switching read_web_page
+--                    off, since these are the pages it would read. Only results within the wiki
+--                    are read, and documents follow read_web_page.documentAccess and
+--                    read_web_page.maxDocumentMegabytes. Requires AI Studio v26.12.1 or newer;
+--                    older versions ignore it.
+--   maxTotalContentCharacters
+--                    Total character budget shared by the results read right away, at most 200000.
+--                    Default: 100000, the same name and values as for web_search. A result which
+--                    fails or is short leaves the rest to the others. Requires AI Studio v26.12.1
+--                    or newer; older versions ignore it.
+--   allPagesRetrievalTimeoutSeconds
+--                    Overall timeout in seconds for reading the results right away, at most 120.
+--                    Default: 60, the same name and values as for web_search. A result which is
+--                    not read by then counts as failed. Requires AI Studio v26.12.1 or newer;
+--                    older versions ignore it.
 -- Selecting search_confluence also selects read_web_page, which opens the pages found. If your
 -- wiki has a private or VPN address, add its host to read_web_page.allowedPrivateHosts as well.
 -- Where a chat may send data after a search is set by read_web_page.internalPageOutboundDataRestriction.
+--
+-- Field names of the Find Files tool, find_files, which searches the computer of the user for files
+-- by their names, never by what they hold. It asks the user before every search, whatever
+-- DataTools.ToolApprovalMode says; only an allowance for the rest of a chat spares further
+-- questions, where you permit such allowances. Requires AI Studio v26.12.2 or newer; older versions
+-- ignore these fields.
+--   searchScope   Which folders the AI may search. Allowed values are:
+--                   FIXED_FOLDERS_AND_CHAT_FOLDERS -> the folders of fixedFolders, together with
+--                                                     the folders the user chooses in a chat. This
+--                                                     is the default.
+--                   CHAT_FOLDERS_ONLY              -> only the folders the user chooses in a chat.
+--                                                     Without any, the tool is not offered.
+--                 A misspelled value keeps the tool from running.
+--   fixedFolders  The folders the AI may search in every chat while searchScope is
+--                 FIXED_FOLDERS_AND_CHAT_FOLDERS, separated by semicolons. Write each one as a
+--                 full path, e.g., C:\_Data, or start it with a placeholder, which AI Studio
+--                 resolves on each computer for the user who runs it: ~ is the home folder of
+--                 the user, and ~/Documents a folder inside it; %NAME% is the value of the
+--                 environment variable NAME, e.g., %USERPROFILE%\Documents, written so on macOS
+--                 and Linux as well. The default is ~. Replace it when the profile folders of
+--                 your organization hold nothing to search, e.g., because a server synchronizes
+--                 them or they lie on a network drive. A full path of another system, such as
+--                 C:\_Data on a Mac, or a variable which is not set names no folder there, so one
+--                 list serves all your computers; the settings of the tool warn about it. A fixed
+--                 folder is left out when the exclusions name it, as a folder of a chat is. An
+--                 empty string searches no fixed folder. An entry which is neither a full path
+--                 nor starts with a placeholder, such as Documents, keeps the tool from running.
+--   exclusions    Files and folders the AI never finds, in the syntax of the exclusion lists of
+--                 the local data sources: file name patterns such as *finances*, and folder
+--                 names ending with a slash such as *finances*/, which leave out the folder with
+--                 everything inside it, separated by semicolons or line breaks and ignoring case.
+--                 A folder the user chooses in a chat is left out as well when the list names it,
+--                 or a folder between the home folder and it. The default is the list the local
+--                 data sources start with. An empty string excludes nothing beyond what is always
+--                 left out: hidden files and folders, and what operating systems leave in folders.
+--                 A list which is no valid exclusion list keeps the tool from running.
+--   outboundDataRestriction
+--                 Where a chat may send data once the AI found files: their names can tell a lot,
+--                 e.g., about customers or projects, and a web search or an address the AI writes
+--                 could carry them to third parties. A search which finds nothing restricts
+--                 nothing, and a chat keeps the level it had when the AI found files. Allowed
+--                 values are:
+--                   ONLY_CONFIGURED_SERVICES -> the chat uses only the services configured in
+--                                               AI Studio, and no web search runs.
+--                   ONLY_LINKS_FROM_CHAT     -> the chat also reads pages whose addresses stand
+--                                               in the chat, written by the user or returned by
+--                                               a tool, exactly as they stand there. No web
+--                                               search runs. This is the default, as for
+--                                               read_web_page.internalPageOutboundDataRestriction.
+--                   UNRESTRICTED             -> no restriction beyond the ones of each tool.
+--                 A misspelled value keeps the tool from running.
 --
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
@@ -1332,7 +2334,12 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.freeAddressChoice"] = "OFF",
 --     ["read_web_page.allowedPrivateHosts"] = "example.org, *.example.org",
 --     ["read_web_page.internalPageOutboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
---     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/"
+--     ["read_web_page.documentAccess"] = "ONLY_CONFIGURED_SERVICES",
+--     ["read_web_page.attachDocuments"] = "ONLY_PUBLIC_DOCUMENTS",
+--     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/",
+--     ["find_files.searchScope"] = "CHAT_FOLDERS_ONLY",
+--     ["find_files.exclusions"] = "*finances*/; *salary*; *.kdbx",
+--     ["find_files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT"
 -- }
 --
 -- CONFIG["SETTINGS"]["DataTools.DefaultToolSettings"] = {
@@ -1340,8 +2347,42 @@ CONFIG["SETTINGS"] = {}
 --     ["web_search.defaultSafeSearch"] = "MODERATE",
 --     ["web_search.tavily.searchDepth"] = "basic",
 --     ["read_web_page.timeoutSeconds"] = "30",
---     ["search_confluence.timeoutSeconds"] = "30"
+--     ["read_web_page.maxDocumentMegabytes"] = "50",
+--     ["search_confluence.timeoutSeconds"] = "30",
+--     ["find_files.fixedFolders"] = "C:\\_Data; %USERPROFILE%\\Documents"
 -- }
+
+-- Configure the tool selection of each assistant.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- ShowToolSelection decides whether an assistant shows its tool selection. Where it is hidden,
+-- the assistant uses no tools at all, not even preselected ones. By default, the selection is
+-- visible in the Assistant Builder, E-Mail, SWOT Analysis, My Tasks, Agenda, Job Posting, Legal
+-- Check, and Icon Finder assistants, and hidden in the others. The chat, the
+-- Coding assistant, and the Slide Assistant always show their tools, and the Batch Processing
+-- assistant chooses them in a field of its own, so they have no such setting.
+--
+-- PreselectedToolIds names the tools or tool collections which are switched on when the
+-- assistant starts. Use the IDs listed above for DataTools.MinimumProviderConfidenceByToolId.
+-- AI Studio preselects no tool by default. Users can still switch a tool off or on for a single
+-- run. A tool you disable in DataTools.DisabledToolIds stays off even when you preselect it, and
+-- so does one the provider is not trusted enough for.
+--
+-- Without AllowUserOverride, users cannot change the setting. With AllowUserOverride = true, your
+-- value becomes the organization default, but users can still change it in the settings of the
+-- assistant.
+--
+-- The keys are named after the settings of each assistant:
+--   DataAssistantBuilder, DataAgenda, DataBiasOfTheDay, DataEMail, DataGrammarSpelling, DataI18N,
+--   DataIconFinder, DataJobPostings, DataLegalCheck, DataMyTasks, DataRewriteImprove,
+--   DataSWOTAnalysis, DataSynonyms, DataTextSummarizer, DataTranslation
+-- PreselectedToolIds only, for the chat and the assistants without such a setting:
+--   DataChat, DataCoding, DataSlideBuilder, DataBatchProcessing
+--
+-- CONFIG["SETTINGS"]["DataLegalCheck.ShowToolSelection"] = true
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedToolIds"] = { "web_search", "read_web_page" }
+-- CONFIG["SETTINGS"]["DataLegalCheck.PreselectedToolIds.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataCoding.PreselectedToolIds"] = { "web_search" }
 
 -- Configure the HTTP timeout for external requests, in seconds.
 -- The default is 3600 (1 hour).
@@ -1532,27 +2573,62 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataDataSourceIndexing.MinimumPauseBetweenStepsSeconds.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataDataSourceIndexing.MaximumPauseBetweenStepsSeconds.AllowUserOverride"] = true
 
--- Configure the data source selection agent.
--- This agent is used when chat data source options enable AI-based data source selection.
--- The provider must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
--- CONFIG["SETTINGS"]["DataAgentDataSourceSelection.PreselectAgentOptions"] = true
--- CONFIG["SETTINGS"]["DataAgentDataSourceSelection.PreselectedAgentProvider"] = "00000000-0000-0000-0000-000000000000"
--- CONFIG["SETTINGS"]["DataAgentDataSourceSelection.PreselectAgentOptions.AllowUserOverride"] = true
--- CONFIG["SETTINGS"]["DataAgentDataSourceSelection.PreselectedAgentProvider.AllowUserOverride"] = true
+-- Before v26.12.1, seven of the following settings had "Agent" in their names, such as
+-- "DataAgentDataSourceSelection.PreselectedAgentProvider" for "DataDataSourceSelection.PreselectedProvider".
+-- AI Studio reads these former names until May 2027 and names the new one in its log. Devices with
+-- v26.11.1 read only the former names: set both until every device runs v26.12.1 or newer. When a
+-- plugin sets both, v26.12.1 and newer take the new name.
 
--- Configure the retrieval context validation agent.
--- This agent is used when retrieval context validation is enabled globally and chat data source options enable AI-based validation.
--- The provider must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
--- CONFIG["SETTINGS"]["DataAgentRetrievalContextValidation.EnableRetrievalContextValidation"] = true
--- CONFIG["SETTINGS"]["DataAgentRetrievalContextValidation.PreselectAgentOptions"] = true
--- CONFIG["SETTINGS"]["DataAgentRetrievalContextValidation.PreselectedAgentProvider"] = "00000000-0000-0000-0000-000000000000"
--- CONFIG["SETTINGS"]["DataAgentRetrievalContextValidation.NumParallelValidations"] = 3
--- CONFIG["SETTINGS"]["DataAgentRetrievalContextValidation.EnableRetrievalContextValidation.AllowUserOverride"] = true
--- CONFIG["SETTINGS"]["DataAgentRetrievalContextValidation.PreselectAgentOptions.AllowUserOverride"] = true
--- CONFIG["SETTINGS"]["DataAgentRetrievalContextValidation.PreselectedAgentProvider.AllowUserOverride"] = true
--- CONFIG["SETTINGS"]["DataAgentRetrievalContextValidation.NumParallelValidations.AllowUserOverride"] = true
+-- Configure the text content cleaner, an AI task.
+-- It removes navigation, advertisements, and other clutter from web pages which an assistant reads.
+-- The provider must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
+-- cleaner uses the provider of the assistant, and otherwise the app-wide default provider.
+-- The minimum confidence applies to every provider the cleaner uses, the provider of the assistant
+-- and the app-wide default included. The provider and the minimum confidence apply only while
+-- PreselectOptions is true.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataTextContentCleaner.PreselectOptions"] = true
+-- CONFIG["SETTINGS"]["DataTextContentCleaner.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+-- CONFIG["SETTINGS"]["DataTextContentCleaner.MinimumProviderConfidence"] = "NONE"
+-- CONFIG["SETTINGS"]["DataTextContentCleaner.PreselectOptions.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataTextContentCleaner.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataTextContentCleaner.MinimumProviderConfidence.AllowUserOverride"] = true
 
--- Configure assistant plugin security audits.
+-- Configure the data source selection, an AI task.
+-- It runs when chat data source options enable AI-based data source selection.
+-- The provider must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
+-- AI task uses the provider of the chat, and otherwise the app-wide default provider.
+-- The minimum confidence applies to every provider the AI task uses, the provider of the chat and the
+-- app-wide default included. The provider and the minimum confidence apply only while
+-- PreselectOptions is true.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataDataSourceSelection.PreselectOptions"] = true
+-- CONFIG["SETTINGS"]["DataDataSourceSelection.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+-- CONFIG["SETTINGS"]["DataDataSourceSelection.MinimumProviderConfidence"] = "NONE"
+-- CONFIG["SETTINGS"]["DataDataSourceSelection.PreselectOptions.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDataSourceSelection.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDataSourceSelection.MinimumProviderConfidence.AllowUserOverride"] = true
+
+-- Configure the retrieval context validation, an AI task.
+-- It runs when retrieval context validation is enabled globally and chat data source options enable AI-based validation.
+-- The provider must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
+-- AI task uses the provider of the chat, and otherwise the app-wide default provider.
+-- The minimum confidence applies to every provider the AI task uses, the provider of the chat and the
+-- app-wide default included. The provider and the minimum confidence apply only while
+-- PreselectOptions is true.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataRetrievalContextValidation.EnableRetrievalContextValidation"] = true
+-- CONFIG["SETTINGS"]["DataRetrievalContextValidation.PreselectOptions"] = true
+-- CONFIG["SETTINGS"]["DataRetrievalContextValidation.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+-- CONFIG["SETTINGS"]["DataRetrievalContextValidation.MinimumProviderConfidence"] = "NONE"
+-- CONFIG["SETTINGS"]["DataRetrievalContextValidation.NumParallelValidations"] = 3
+-- CONFIG["SETTINGS"]["DataRetrievalContextValidation.EnableRetrievalContextValidation.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataRetrievalContextValidation.PreselectOptions.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataRetrievalContextValidation.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataRetrievalContextValidation.MinimumProviderConfidence.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataRetrievalContextValidation.NumParallelValidations.AllowUserOverride"] = true
+
+-- Configure the security audit of assistant plugins, an AI task.
 --
 -- Configure whether assistant plugins must be audited before users can activate them.
 -- CONFIG["SETTINGS"]["DataAssistantPluginAudit.RequireAuditBeforeActivation"] = true
@@ -1560,7 +2636,12 @@ CONFIG["SETTINGS"] = {}
 -- Configure a dedicated provider for assistant plugin audits.
 -- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"].
 -- Without a selected audit provider, AI Studio uses the app-wide default provider.
--- CONFIG["SETTINGS"]["DataAssistantPluginAudit.PreselectedAgentProvider"] = "00000000-0000-0000-0000-000000000000"
+-- CONFIG["SETTINGS"]["DataAssistantPluginAudit.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of the provider which audits a plugin. It applies to every
+-- provider an audit uses, the app-wide default and the one picked in the audit dialog included.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataAssistantPluginAudit.MinimumProviderConfidence"] = "NONE"
 --
 -- Configure the minimum audit level assistant plugins must meet.
 -- Allowed values are: UNKNOWN, DANGEROUS, CAUTION, SAFE
@@ -1570,14 +2651,118 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataAssistantPluginAudit.BlockActivationBelowMinimum"] = true
 --
 -- Configure whether new or changed assistant plugins are audited automatically in the background.
+-- Automatic audits need a provider: the dedicated audit provider or the app-wide default. Without
+-- one, AI Studio skips them and tells the user once.
 -- CONFIG["SETTINGS"]["DataAssistantPluginAudit.AutomaticallyAuditAssistants"] = false
 --
 -- Configure whether users can change assistant plugin audit settings locally.
 -- CONFIG["SETTINGS"]["DataAssistantPluginAudit.RequireAuditBeforeActivation.AllowUserOverride"] = false
--- CONFIG["SETTINGS"]["DataAssistantPluginAudit.PreselectedAgentProvider.AllowUserOverride"] = false
+-- CONFIG["SETTINGS"]["DataAssistantPluginAudit.PreselectedProvider.AllowUserOverride"] = false
+-- CONFIG["SETTINGS"]["DataAssistantPluginAudit.MinimumProviderConfidence.AllowUserOverride"] = false
 -- CONFIG["SETTINGS"]["DataAssistantPluginAudit.MinimumLevel.AllowUserOverride"] = false
 -- CONFIG["SETTINGS"]["DataAssistantPluginAudit.BlockActivationBelowMinimum.AllowUserOverride"] = false
 -- CONFIG["SETTINGS"]["DataAssistantPluginAudit.AutomaticallyAuditAssistants.AllowUserOverride"] = false
+
+-- Configure compressing a chat, whose summary an AI task writes.
+--
+-- Configure a dedicated provider which writes the summary.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the model
+-- of the chat writes the summary. AI Studio falls back to the model of the chat as well when the
+-- dedicated provider must not see what the chat holds, when its confidence is below the minimum
+-- below, or when its context window is too small.
+-- CONFIG["SETTINGS"]["DataChatCompression.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of the dedicated provider. It does not apply to the model of
+-- the chat, which saw everything the summary reads anyway.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataChatCompression.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure what the summary should pay particular attention to. Users find it filled in when
+-- they compress a chat.
+-- CONFIG["SETTINGS"]["DataChatCompression.PreselectedFocus"] = "Keep every figure and every decision."
+--
+-- Configure the share of the context window, in percent, from which AI Studio acts before sending
+-- a message. Allowed values are between 50 and 95.
+-- CONFIG["SETTINGS"]["DataChatCompression.ContextWindowThresholdPercent"] = 95
+--
+-- Configure the most tokens a summary should take. Allowed values are between 1024 and 32768.
+-- A summary never takes more than a quarter of the context window of a model.
+-- CONFIG["SETTINGS"]["DataChatCompression.MaxSummaryTokens"] = 8192
+--
+-- Configure what AI Studio does when a message would fill the context window of the model:
+-- ASK asks the user, COMPRESS_INTO_NEW_CHAT compresses the chat and continues in a new one,
+-- COMPRESS_AND_REPLACE compresses the chat and replaces its messages with the summary, and
+-- SEND_WITHOUT_ASKING sends the message anyway, which the provider may refuse. Assistants cannot
+-- compress their requests, so both ways to compress ask there.
+-- CONFIG["SETTINGS"]["DataChatCompression.ContextWindowFullBehavior"] = "ASK"
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataChatCompression.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataChatCompression.MinimumProviderConfidence.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataChatCompression.PreselectedFocus.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataChatCompression.ContextWindowThresholdPercent.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataChatCompression.MaxSummaryTokens.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataChatCompression.ContextWindowFullBehavior.AllowUserOverride"] = true
+
+-- Configure the AI task which analyzes Word templates before an export fills them. It runs once
+-- per template file and finds out what the fields and parts of the template mean, e.g., which
+-- field takes the date of a letter and where its text goes. AI Studio keeps the result until the
+-- file changes, until no export used it for 90 days, or until an update of AI Studio reads
+-- templates in a new way. Placeholders which tell where the content goes, such as {{content}},
+-- make the analysis unnecessary.
+--
+-- Configure a dedicated provider which analyzes the templates.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
+-- provider selected in the chat or assistant of the content to export analyzes the template, or
+-- else the app-wide default.
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of every provider which analyzes a template, also of those
+-- AI Studio falls back to. Templates may be confidential themselves.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentStructureAnalysis.MinimumProviderConfidence.AllowUserOverride"] = true
+
+-- Configure the AI task which fills a Word template when users export content into it, e.g.,
+-- the answer of a chat. It fills the fields of the template, such as the date or the subject of
+-- a letter, and puts the content where the template expects it.
+--
+-- Configure whether an export fills the fields of a Word template. When false, an export only
+-- replaces the sample text of the body of the template with the content.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.IsEnabled"] = true
+--
+-- Configure a dedicated provider which fills the templates.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"]. Without one, the
+-- provider selected in the chat or assistant of the content fills the template, or else the
+-- app-wide default. A provider
+-- which must not see the content never fills the template.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of every provider which fills a template, also of those
+-- AI Studio falls back to.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure what an export does with a field of the template which the AI did not fill:
+-- CLEAR empties it, KEEP_SAMPLE keeps the sample text of the template, and HIGHLIGHT_SAMPLE keeps
+-- the sample text, marked in yellow.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields"] = "HIGHLIGHT_SAMPLE"
+--
+-- Configure whether the AI may write parts of the content anew so that they fit the template,
+-- e.g., split a table into the fields of the template or turn a bold line into a heading. It
+-- changes only the form and keeps every statement. When false, the AI takes the content over
+-- word for word.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent"] = true
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.IsEnabled.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.MinimumProviderConfidence.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent.AllowUserOverride"] = true
 
 -- Example chat templates for this configuration:
 CONFIG["CHAT_TEMPLATES"] = {}
@@ -1671,16 +2856,16 @@ CONFIG["CHAT_TEMPLATES"] = {}
 --         -- How the data sources are searched, with the same values and the same fallback
 --         -- as DataChat.PreselectedDataSourcesRetrievalMode: SEMANTIC_SEARCH lets the AI
 --         -- search them itself whenever a question calls for it, EVERY_MESSAGE lets AI Studio
---         -- search them with every message. With SEMANTIC_SEARCH, no agent takes part:
+--         -- search them with every message. With SEMANTIC_SEARCH, no AI task takes part:
 --         -- AutomaticDataSourceSelection then lets the AI itself choose among all data
 --         -- sources it may use, and AutomaticValidation has no effect.
 --         ["RetrievalMode"] = "EVERY_MESSAGE",
 --
---         -- Let an agent choose the fitting data sources for each question. When true,
+--         -- Let an AI task choose the fitting data sources for each question. When true,
 --         -- PreselectedDataSourceIds is not used.
 --         ["AutomaticDataSourceSelection"] = false,
 --
---         -- Let an agent check whether the retrieved data fits the question.
+--         -- Let an AI task check whether the retrieved data fits the question.
 --         ["AutomaticValidation"] = true,
 --
 --         -- Must contain IDs from CONFIG["DATA_SOURCES"] or user-configured data sources.
@@ -1852,3 +3037,58 @@ CONFIG["PROFILES"] = {}
 --     ["NeedToKnow"] = "I like to cook in my free time. My favorite meal is ...",
 --     ["Actions"] = "Please always ensure the portion size is ..."
 -- }
+
+-- Document templates for this configuration, which users can choose for the documents they create.
+-- A document template is a Word document or template (.docx, .dotx), which users can choose when they
+-- export to Word, or a PowerPoint presentation or template (.pptx, .potx), which users can choose in
+-- the Slide Assistant. Users see these templates in the settings, but cannot change or delete them.
+--
+-- When users export an answer into a Word template, AI Studio keeps the styles, the page layout,
+-- the headers and footers, and the logos of the template. The AI tasks DataDocumentStructureAnalysis
+-- and DataDocumentTemplateFilling, see above, fill its fields and put the answer where the template
+-- expects it; without them, the answer replaces the sample text of the template. The answer takes
+-- the styles Word knows by their built-in names, such as "heading 1", "List Paragraph", "Quote", or
+-- "Hyperlink", and tables take the style the template sets for new tables. A style the template
+-- lacks gets a plain definition.
+--
+-- To preselect one of these PowerPoint templates in the Slide Assistant, set
+-- CONFIG["SETTINGS"]["DataSlideBuilder.PreselectedDocumentTemplate"] to its Id, see above. To do so
+-- with one of these Word templates for the result files of the Batch Processing Assistant, set
+-- CONFIG["SETTINGS"]["DataBatchProcessing.ResultDocumentTemplate"] to its Id, see above as well.
+--
+-- The simplest way is to ship the template with this plugin: put the file next to this
+-- plugin.lua, or into a folder below it, and give its path relative to this plugin.lua. The
+-- path must stay inside the plugin directory, i.e., no '..' segments and no links pointing
+-- out of it. When the file is missing or the path is rejected, AI Studio logs a warning and
+-- leaves the document template out.
+--
+-- An absolute path works as well. It must be readable on every machine, e.g., on a network
+-- share or in a folder your software distribution fills; for Flatpak installations, it must
+-- be readable inside the sandbox. AI Studio does not check such a file when it reads this
+-- plugin; the settings show a warning to users who cannot reach it.
+--
+-- A path is absolute only on the systems which read it so. macOS and Linux read a path of
+-- Windows such as "S:\\Templates\\Letter.dotx" as one relative to this plugin, which does not
+-- hold such a file, and Windows takes a path such as "/Volumes/Templates/Letter.dotx", which
+-- names no drive, for one outside of this plugin. Either way, AI Studio leaves the document
+-- template out. When the computers of your organization run different systems, ship the
+-- template with this plugin, or give each system a configuration of its own.
+CONFIG["DOCUMENT_TEMPLATES"] = {}
+
+-- A document template shipped with this plugin:
+-- CONFIG["DOCUMENT_TEMPLATES"][#CONFIG["DOCUMENT_TEMPLATES"]+1] = {
+--     ["Id"] = "00000000-0000-0000-0000-000000000000",
+--     ["Name"] = "<user-friendly name of the document template>",
+--     ["FilePath"] = "templates/Report.dotx"
+-- }
+
+-- A document template at an absolute path, here on Windows:
+-- CONFIG["DOCUMENT_TEMPLATES"][#CONFIG["DOCUMENT_TEMPLATES"]+1] = {
+--     ["Id"] = "00000000-0000-0000-0000-000000000000",
+--     ["Name"] = "<user-friendly name of the document template>",
+--     ["FilePath"] = "S:\\Templates\\Letter.dotx"
+-- }
+--
+-- The same on macOS, e.g., on a mounted network share, or on Linux:
+--     ["FilePath"] = "/Volumes/Templates/Letter.dotx"
+--     ["FilePath"] = "/mnt/templates/Letter.dotx"

@@ -160,10 +160,10 @@ public sealed class WorkspaceNewChatStoreTests
         var newChat = new ChatThread { WorkspaceId = workspaceId, ChatId = Guid.NewGuid(), Name = "Transcription: kickoff.mp4", IsNewChat = true };
         newChat.Draft.AddAttachments([await ManagedTranscriptAttachment.CreateStagedAsync("/media/kickoff.mp4", "We start on Monday.")]);
         await WorkspaceBehaviour.StoreChatAsync(newChat);
-        var storedTranscript = newChat.Draft.MediaTranscripts.Single();
+        var storedTranscript = newChat.Draft.ManagedAttachments.OfType<ManagedTranscriptAttachment>().Single();
 
         var isOffTheDisk = await WorkspaceBehaviour.TakeChatOffDiskAsync(newChat);
-        var transcript = newChat.Draft.MediaTranscripts.Single();
+        var transcript = newChat.Draft.ManagedAttachments.OfType<ManagedTranscriptAttachment>().Single();
 
         using (Assert.EnterMultipleScope())
         {

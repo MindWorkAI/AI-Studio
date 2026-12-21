@@ -15,9 +15,9 @@ Key structure:
 - **Chat/** - Chat functionality and message handling
 - **Assistants/** - Pre-configured assistants (translation, summarization, coding, etc.)
   - `AssistantBase.razor` - Base component for all assistants
-- **Agents/** - contains all agents, e.g., for data source selection, context validation, etc.
-  - `AgentDataSourceSelection.cs` - Selects appropriate data sources for queries
-  - `AgentRetrievalContextValidation.cs` - Validates retrieved context relevance
+- **AIOperations/** - tasks which AI Studio hands to a model on its own, one request in and one result out,
+  e.g., the data source selection and the retrieval context validation of the classic RAG process; see the
+  area guide `AIOperations/AGENTS.md`
 - **Tools/PluginSystem/** - Lua-based plugin system
 - **Tools/Services/** - Core background services (settings, message bus, data sources, updates)
 - **Tools/Rust/** - .NET wrapper for Rust API calls
@@ -30,19 +30,23 @@ Key structure:
 - **Naming conventions** - Constants, enum members, and `static readonly` fields use `UPPER_SNAKE_CASE` such as `MY_CONSTANT`.
 - **Extension members** - Declare extension methods in an `extension` block of their static class, one block per receiver, never with a `this` parameter: MWAIS0016 refuses the classic form. The `<param>` of the receiver, and of a generic block its `<typeparam>`, belongs on the block, not on its members. A member which only looks something up about its receiver, such as a name, an icon, a flag, a prompt, or an address, is an extension property, named without `Get` or `To`: `format.FileExtension`, `host.IsChatSupported`. It stays a method when it takes parameters, builds something new such as a list or a model profile, parses, scans a collection, or converts into another type, as `GetModelProfile`, `CompactCount`, and `ToSources` do. Check first that the receiver has no instance member of the same name, which would hide the extension. A helper which belongs to the type rather than to one of its values is a static member of the block and is reached through the type: `RID.Current`, `FileExportFormat.TryFromCodeFenceLanguage`. Never name one `Parse` or `TryParse`: C# finds those of `Enum` first.
 - **Line breaks** - Every text AI Studio builds ends its lines with LF, on every system: use `AppendLineLF` of `SharedTools.Text` instead of `StringBuilder.AppendLine`, and `'\n'` instead of `Environment.NewLine`. Both of them write CR LF on Windows, where no pipeline runs the tests; MWAIS0018 refuses them, and its code fix offers the replacement. Where a format needs CR LF, write it on purpose, as `CsvWriter.ROW_END` does. A raw string literal and a file which comes with the app keep the line endings of the checkout, CR LF on Windows with `core.autocrlf`: a test which compares such a text with what the app built normalizes it first, e.g. with `ReplaceLineEndings("\n")`.
+- **Bursts in the log** - Never log one line per item of something which arrives in bursts, such as the changes a file system watcher reports, the files of a run, or the mails of a folder: a build or a sync tool changes thousands of files within seconds. Log the first item and then a summary with counts, as `FileSourceIndexer` does with `WatcherChangeTally`, or one summary per run with a few examples. Every log line of the .NET server travels to the runtime, and `RustLogForwarder` drops lines once its queue is full.
 - **Message Bus** - Singleton event bus for cross-component communication inside the .NET app
+- **Loops of a component** - Blazor may dispose a component while its `OnInitializedAsync` still awaits something, and the getter `Token` of a disposed `CancellationTokenSource` throws. The exception ends the connection of the window, which then shows a page without its data until it reloads. Therefore, take the token of a source which `DisposeResources` disposes before the first `await`, as `ElapsedTime` does, and start nothing after the awaits once that token is cancelled.
 - **Prompt injection reports** - The user hears once per action about what the filter removed, as soon as that action ends. Content which belongs to an action carries its scope from `PromptInjectionGuardService.BeginAction` down to where it is read or filtered; whatever is filtered without a scope is reported right away. Pass the scope as a parameter, never through a field or an `AsyncLocal`: the service serves the whole app, and the message bus delivers to other receivers in the execution context of whoever sends.
 - **Paths in stored data** - A stored path to a file which AI Studio keeps below the data directory, such as a transcript or a tokenizer copy, is relative to that directory, so that a backup or a copy of the data directory works on another computer, under another user name, or on another OS. Mark such a property with `[JsonConverter(typeof(DataDirectoryRelativePathConverter))]`, for a positional record parameter with `[property: ...]`; in memory, the path stays absolute. Better still, derive the path from IDs and store none, as `VisualBriefingStore` does. Paths to files of the user stay absolute. Chats stored before v26.10.1 are migrated by a compatibility shim, see `documentation/compatibility-shims/2026-10-relative-data-paths.md`.
 - **New files and folders in the data or configuration directory** - Whoever adds a file or folder directly to the data or configuration directory, or below `plugins/` or `databases/` one which needs a decision of its own, lists it in `DataBackupContents.ENTRIES`: as part of a backup, or with the reason a backup leaves it out. A backup takes along only what is listed as included, and a restore replaces only that. An entry included in a backup also goes into `REPLACEABLE_ELEMENTS` in `runtime/src/data_restore.rs`; otherwise the runtime refuses to restore it. The folder panel on the information page shows the list to users who back up these folders with a tool of their own.
+- **Temporary files** - AI Studio keeps them in `tmp/` below the data directory, through `TemporaryFiles`, never in the temporary folder of the system: on many Linux systems, that folder lives in memory, in a Flatpak always, limited to a tenth of it, and all users of a Linux computer share it. `TemporaryFiles.GetFilePath` makes up a unique path, `CreateDirectory` a folder of its own; AI Studio empties `tmp/` when it starts, before any service runs, and when it stops, so a file left there by a crash disappears with the next start. Still delete what you created once you are done, since AI Studio may run for weeks. MWAIS0019 refuses `Path.GetTempPath` and `Path.GetTempFileName`; code which needs the folder of the system all the same, such as a diagnostic which has to outlast a restart, says why next to a pragma. A folder of a former version goes into `FOLDERS_OF_EARLIER_VERSIONS`, so that the start removes it.
 - **Sending content on** - Content which leaves one place for another, such as the result of an assistant sent to another assistant or a text sent into the chat, travels as a `TextLaunchPayload` through `AssistantLaunchService`, together with the restrictions of where it was written (`ChatRestrictions`, see `ChatThread.CaptureRestrictions`). Never hand over a bare string: the destination would let any provider or tool see content which its source kept from them. Build the payload with `AssistantLaunchService.CreateTextPayloadAsync`, which filters what an AI wrote for prompt injections before it reaches the next model as a message of the user. An assistant which allows sending to it overrides `AssistantBase.ApplyTextLaunchPayload`, and `SendToReceiverTests` checks that every one does; the restrictions themselves are applied centrally in `AssistantBase`. A message which leaves its chat for good, such as one a chat template takes along, carries the restrictions of that chat, `ContentBlock.OriginRestrictions`: clone it with `ContentBlock.CloneApartFromChat`. A template demands what its messages carry, `ChatTemplate.CollectRestrictions`; put its example conversation into a chat only through `ChatTemplate.AddExampleConversationTo`, which applies them, never by copying its messages. A text sent into the composer of a new chat notes its restrictions on the draft as well, `ChatDraft.Restrictions`, since picking another template replaces what the chat demands with what the draft and the next template demand, `ChatThread.SwapExampleConversation`, and a message emptied of every text of the user lets go of what the draft demanded, `ChatThread.ForgetTextsSentIn`. These two are the only ways a chat demands less; add no third one.
 - **JSON in model answers** - Read the JSON part of a model answer with `ModelAnswerJson`, never with a scanner of your own. It skips the prose and code fences around the JSON but checks nothing, so broken JSON reaches the deserializer unchanged and its message can go back to the model.
-- **JSON contracts** - The contracts of all JSON which AI Studio reads or writes are generated while compiling. Each kind of options names the `JsonSerializerContext` which knows its types, with `GenerationMode = Metadata`, as its `TypeInfoResolver` and ends with `.AsReadOnly()`; only `VisualBriefingJson.Canonical` leaves that out, see MWAIS0010. A new JSON type goes into the context of the options it is read or written with, and into `JsonTestRoots` in `app/Tests/Serialization/`, whose contract, defaults, and coverage tests then check it. Give JSON types `set` instead of `init`, because the source generator of .NET 10 drops the initializer of an `init` property which the JSON leaves out, and write a record or a `JsonObject` instead of an anonymous type. Never call System.Text.Json without options, nor with `JsonSerializerOptions.Default`, `.Web`, or a `DefaultJsonTypeInfoResolver`: each of them builds the contracts by reflection, whose code a published build may lack. MWAIS0015 refuses them while compiling, `JsonOptionsResolverTests` checks the resolvers of all options of the app, and the trim smoke test of `dotnet run verify` builds the contract of every type of their contexts in a trimmed build. Reflection itself stays switched on, because Blazor Server needs it for JSON of its own, see `Trimming.props`.
+- **JSON contracts** - The contracts of all JSON which AI Studio reads or writes are generated while compiling. Each kind of options names the `JsonSerializerContext` which knows its types, with `GenerationMode = Metadata`, as its `TypeInfoResolver` and ends with `.AsReadOnly()`; only `VisualBriefingJson.Canonical` leaves that out, see MWAIS0010. A new JSON type goes into the context of the options it is read or written with, and into `JsonTestRoots` in `app/Tests/Serialization/`, whose contract, defaults, and coverage tests then check it. Give JSON types `set` instead of `init`, because the source generator of .NET 10 drops the initializer of an `init` property which the JSON leaves out, and write a record or a `JsonObject` instead of an anonymous type. Never call System.Text.Json without options, nor with `JsonSerializerOptions.Default`, `.Web`, or a `DefaultJsonTypeInfoResolver`: each of them builds the contracts by reflection, whose code a published build may lack. MWAIS0015 refuses them while compiling, `JsonOptionsResolverTests` checks the resolvers of all options of the app, and the trim smoke test of `dotnet run -- verify` builds the contract of every type of their contexts in a trimmed build. Reflection itself stays switched on, because Blazor Server needs it for JSON of its own, see `Trimming.props`.
 - **Long menus** - MudBlazor keeps a `MudSelect` inside the window by itself, but never a `MudMenu`: a menu taller than the window runs past its edge, and its lower entries cannot be reached. Give every `MudMenu` whose entries come from data, such as the assistants or the profiles, `MaxHeight="@MenuDefaults.MAX_HEIGHT"`, so that it scrolls.
 - **Entries of compact menus** - Every entry inside a `CompactMenu`, also one of a menu nested in it, is a `CompactMenuItem`, never a `MudMenuItem`. MudBlazor closes a menu only after the click of its entry was handled; an entry which removes its own menu meanwhile, e.g., by deleting its row or by closing the panel around it, leaves a menu whose cancellation token is disposed, and closing it then throws and ends the circuit. `CompactMenuItem` closes the menu first and acts afterwards.
 - **Growing popovers** - Since version 9, MudBlazor places an open popover again whenever its content changes size. Content which unfolds later, such as a `MudCollapse` or an `ExpansionPanel` inside a `MudPopover`, therefore stays inside the window and needs no code of its own.
 - **Overlays beside a popover** - A `MudOverlay` which closes a `MudPopover` of our own on a click beside it, as in `ToolsAndDataPanel`, gets the class `mud-skip-overlay-positioning` next to `mud-overlay-popover`. MudBlazor's script otherwise gives the first overlay among the popovers the z-index of the popover which opened last; once a menu, a dropdown, or a card inside the popover opens, the overlay rises above the popover and stays there, so nothing inside reacts to the pointer and the next click closes it.
 - **Sizes in the chat view** - Whatever lies in the chat view or opens over it, such as the panel of tools and data sources, takes its sizes from the scale in `app.css`, never from MudBlazor's own sizes: buttons of `--button-height-bar`, `--button-height-row`, or `--button-height-inside`; icons of 24 pixels for what names an item and of `--icon-size-compact` for what acts on it or marks it; text in `body1`, `body2`, or `caption`, 16, 14, or 12 pixels; rows of a list 40 pixels tall, as in the chat list; a title in `h6`, as every dialog title. A plain `Size.Small` button is 26 pixels tall and matches nothing there. See `ToolsAndDataPanel.razor.css`.
 - **Tooltips of buttons which open something** - A `MudTooltip` around a button which opens a dialog, also only a confirmation, or a program, the browser, or the file manager, gets `ShowOnFocus="@false"`. The focus comes back to the button once that closes, and a tooltip shown on focus then stays until the next click somewhere else. See `FileActions` and `ToolsAndDataPanel`.
+- **Validated text fields** - Without `Immediate` or a `DebounceInterval`, a `MudTextField` passes its text on only when the user leaves it, so an issue stays visible while the user types the text which resolves it. Give every `MudTextField` with a `Validation` which takes typing `DebounceInterval="@TextFieldDefaults.VALIDATION_DEBOUNCE_MILLISECONDS"` and bind its `Value`, not its `Text`: bound by its text, the field also delays the texts its parent sets, e.g., by a reset, and checks them although nobody touched it. `Immediate="@true"` works as well, but renders the parent with every keystroke. A read-only field, whose text only its parent sets, such as the path in `SelectFile`, binds its `Value` as well: bound by its text, it checks the empty text before the user chose anything. `ValidatedTextFieldTests` checks this rule.
 - **Encryption** - Initialized before Rust service is marked ready
 - **Access to the app server** - Only the app window gets into the Blazor server. `AppAccessMiddleware` runs first in `Program.cs`, right after the host filter, and refuses every request without the session cookie of the window or with an origin other than the app's own. Add no exception for any path, not even for static files: `AppAccessPipelineTests` checks the order in `Program.cs`. Since nothing but the window holds the cookie, the app never sends a request to its own server: read files below `wwwroot/` through `WebRootFiles`. The system browser gets no cookie either, so never open a URL of the app server there; offer a save dialog through `RustService` instead, as the ERI Server assistant does for its specification. `runtime/AGENTS.md` describes the runtime side.
 - **Debug environment** - Reads `startup.env` file with IPC credentials
@@ -130,13 +134,15 @@ Code which decides something on behalf of a request — whether the classic RAG 
 **Area guide:** `app/MindWork AI Studio/Tools/ToolCallingSystem/AGENTS.md`, with how to add, change, or
 remove a tool and the rules every tool implementation follows.
 
-**Mathematics.** Code which computes with AngouriMath runs inside `MathComputationService.ComputeAsync` and reads expressions with `MathExpressionReader`, never by calling `MathS` or `Entity` on a thread of its own: the service gives it the stack deep expressions need, the time budget, and the settings the tools rely on, such as explicit parsing. Check exact values and expansions with `MathGuards` first, since AngouriMath ignores the cancellation there. Evaluate a value numerically with `NumericEvaluator.EvaluateAt`, not with `EvalNumerical`: by default, AngouriMath takes tiny values, such as those of physical constants, for 0. Never name AngouriMath in a text the model reads, such as a refusal or an issue; write "the tool" instead. See "Mathematics" in `documentation/Tools.md`.
+**Mathematics.** Code which computes with AngouriMath runs inside `MathComputationService.ComputeAsync` and reads expressions with `MathExpressionReader`, never by calling `MathS` or `Entity` on a thread of its own: the service gives it the stack deep expressions need, the time budget, and the settings the tools rely on, such as explicit parsing. Check exact values and expansions with `MathGuards` first, since AngouriMath ignores the cancellation there. Evaluate a value numerically with `NumericEvaluator.EvaluateAt`, not with `EvalNumerical`: by default, AngouriMath downcasts and takes tiny values, such as those of physical constants, for 0 at the precision it reads them with. Never name AngouriMath in a text the model reads, such as a refusal or an issue; write "the tool" instead. See "Mathematics" in `documentation/Tools.md`.
 
 ## Model Capabilities
 
 **Documentation:** `documentation/Models.md`
 
 What a model can do is answered in `app/MindWork AI Studio/Models/`, through `provider.GetModelProfile()`. Never ask `ModelRegistry` directly from a component: the extension method is what adds the expert settings and what a provider's model list reported, and the registry alone answers neither.
+
+**Read everything a model list states.** Many providers state more than a name in their list of models, such as the context window (`max_model_len`, `max_input_tokens`, `context_length`, `context_window`), a name to show, or what a model is for (`mode`). The shared OpenAI record `Provider.Model` keeps only the ID and the display name, so a provider which reads its list with `OpenAI.ModelsResponse` silently drops the rest: the list still loads, and nobody ever sees the window. Whenever you add a provider or change how one loads its models, look at a live answer of its route, not only at its documentation, and read the list with a record of its own, as `HetznerModel` or `LiteLLMModel` do. Report the windows of the whole, unfiltered list through `listingFactory` of `LoadModelsResponse`, or `ListedModels.Shared.Report` on a path of your own, since a report replaces everything the instance said before, and add the provider to `LLMProviders.StatesContextWindows`, so that the app loads its list in the background once somebody selects the provider and its window is still unknown. Add the response to `ProviderJsonContext` and `JsonTestRoots`, and a shortened real answer to `ModelListMetadataTests`.
 
 **Area guide:** `app/MindWork AI Studio/Models/AGENTS.md`, with how to add, change, or remove model
 knowledge.
@@ -146,8 +152,8 @@ knowledge.
 RAG is available as a beta preview feature. Architecture:
 - **External Retrieval Interface (ERI)** - Contract for integrating external data sources
 - **Data Sources** - Local files and external data via ERI servers
-- **Two ways to search** - By default, the chat model searches the data sources itself through the tool `semantic_search`, whenever a question calls for it. The classic process (`AISrcSelWithRetCtxVal`) searches them with every message instead, when the user chose so per chat (`DataSourceOptions.RetrievalMode`) or whenever the tool cannot be offered. `ToolRegistry.GetEffectiveRetrievalModeAsync` decides between the two; pass its answer to `DataSourceService`, because the agents only count as providers that see the data when they actually run. Both ways decide where a chat may still send data once their passages reached it through `DataSourceRequirements.Of`, never with a check of their own: a way which demands less leaves the other one open. See "Searching Data Sources" in `documentation/Tools.md`.
-- **Agents** - AI agents select data sources and validate retrieval quality, in the classic process only
+- **Two ways to search** - By default, the chat model searches the data sources itself through the tool `semantic_search`, whenever a question calls for it. The classic process (`AISrcSelWithRetCtxVal`) searches them with every message instead, when the user chose so per chat (`DataSourceOptions.RetrievalMode`) or whenever the tool cannot be offered. `ToolRegistry.GetEffectiveRetrievalModeAsync` decides between the two; pass its answer to `DataSourceService`, because the AI operations of the classic process only count as providers that see the data when they actually run. Both ways decide where a chat may still send data once their passages reached it through `DataSourceRequirements.Of`, never with a check of their own: a way which demands less leaves the other one open. See "Searching Data Sources" in `documentation/Tools.md`.
+- **AI operations** - select data sources and validate retrieval quality, in the classic process only; see `AIOperations/AGENTS.md`
 - **Embedding providers** - Support for various embedding models
 - **Vector database** - Qdrant Edge, embedded in the Rust runtime; see "Databases" below
 - **Index database** - SQLite, holding the file fingerprints and the chunk texts for full-text search; see "Databases" below
@@ -187,6 +193,58 @@ presentation with the Open XML SDK (`DocumentFormat.OpenXml`), in `app/MindWork 
 **Area guide:** `app/MindWork AI Studio/Tools/PowerPoint/AGENTS.md`, with how a presentation comes about
 and the rules which are easy to break.
 
+## Word templates
+
+An answer exported into a Word template is written with the Open XML SDK as well, in
+`app/MindWork AI Studio/Tools/Word/`; without a template, Pandoc writes it. Both kinds of Office documents
+come about along a `PackageSkeleton` of their template, in a `StagedDocument` which `TargetFile` streams into the
+file the user chose, all from `app/MindWork AI Studio/Tools/OpenXml/`.
+
+Word and PowerPoint templates are document templates (`Settings/DocumentTemplate.cs`), which users keep in the
+app settings: the export menus of documents list the Word templates, the Slide Assistant the PowerPoint
+ones. Every export menu which offers the document formats, such as that of a chat answer or of a result of
+the BeyondFacts Lab, takes them from `DocumentFormatMenuItems`, so that each one lists the templates. Which templates of a kind a place offers, and how it shows them, comes from `DocumentTemplateExtensions`;
+a selection of them is `DocumentTemplateSelection`. A setting or an assistant keeps the ID of the chosen document
+template, never the path of its file, and finds the template with `FindServing`. A new kind of template joins
+`FileTypes.DOCUMENT_TEMPLATE` once something uses it.
+
+An AI task fills a Word template during an export, and it sends the content to a model. So an export tells where its
+content comes from, as a `DocumentExportSource` with the restrictions of its chat or assistant and the provider selected
+there right now, e.g., through `ExportSourceFunc` of `ContentBlockComponent`. A host which cannot tell passes none; the export
+then sends the content nowhere and writes it as without the AI task: into the placeholder of the content of a prepared
+template, or else in place of the sample text.
+
+**Area guide:** `app/MindWork AI Studio/Tools/Word/AGENTS.md`, with how a document comes about and the
+rules which are easy to break.
+
+## Document Segments
+
+An assistant which works on a whole document, such as the Translation assistant with "Translate document",
+lets a model work on its text segment by segment and writes a new document of the same type, in which
+everything but the text stays as it was. The formats and the work with the model live in
+`app/MindWork AI Studio/Tools/DocumentSegments/`.
+
+An assistant which works on a document as well as on a text derives from `DocumentAssistantBase` in
+`app/MindWork AI Studio/Assistants/`, as the Translation assistant does. The base asks at the start what to work
+on, switches between both, runs the document through the segments, and offers to save the new document. The
+assistant brings only its prompts, the texts which name what it does, and its fields for a text.
+
+- **Overrides call the base.** `ResetForm`, `CaptureCustomAssistantSessionState`, and
+  `RestoreCustomAssistantSessionState` of such an assistant call the base, which keeps the mode and the document.
+  A draft brings back the document but not the mode, so the assistant starts as its settings say whenever the user
+  comes back; a run brings its mode along.
+  A text sent to it goes into `ApplyTextLaunchPayloadToText`, after the base switched to the text, and buttons
+  below the result of a text, such as "Send to", into `TextFooterButtons`: a document gets none.
+- **The form places two components of the base.** Until the user chose, it shows only `AssistantModeChoice` with
+  `ModeOptions` and `ChooseMode`; for a document, `SelectDocument` bound to `DocumentPath`. The switch next to the
+  settings and the summary of a document come from `DocumentAssistantBase.razor`, one component each.
+- **Texts of the base use `TB()`, or `TA()` when they address the reader.** `T()` takes the key from the type at
+  runtime, which is the derived assistant, while the I18N collector files the text under the base. The base
+  therefore declares its own `TA()`, as `AssistantBase` does.
+
+**Area guide:** `app/MindWork AI Studio/Tools/DocumentSegments/AGENTS.md`, with how such a document comes
+about and the rules which are easy to break.
+
 ## Enterprise IT Support
 
 AI Studio supports centralized configuration for enterprise environments:
@@ -197,6 +255,17 @@ AI Studio supports centralized configuration for enterprise environments:
 
 **Documentation:** the Enterprise IT section of the wiki, https://github.com/MindWorkAI/AI-Studio/wiki/Enterprise-IT;
 see "Wiki" in the root `AGENTS.md`.
+
+**Every setting of an assistant is manageable from the start.** Organizations preset or lock the assistants
+for their users, so a new assistant, and every new setting of an existing one, registers each setting with
+`ManagedConfiguration.Register`, reads it in `PluginConfiguration`, shows its lock in the settings dialog
+(`IsLocked`), and documents it in `Plugins/configuration/plugin.lua`. Its data class takes the
+managed-configuration selector, as `DataTranslation` does. A value which records what happened rather than
+preselecting anything, such as the bias history, stays unmanaged; say why in its remarks. An assistant with
+a tool selection keeps it in its own settings: its data class implements `IToolPreselection`, or
+`IOptionalToolSelection` when users may hide the selection, with the default of `ShowToolSelection` deciding
+whether it shows out of the box, and `ComponentsExtensions.GetToolSelection` maps the assistant to them. Its
+settings dialog places `ToolDefaultsConfiguration` and passes it the locks of both settings.
 
 ## Provider Confidence System
 

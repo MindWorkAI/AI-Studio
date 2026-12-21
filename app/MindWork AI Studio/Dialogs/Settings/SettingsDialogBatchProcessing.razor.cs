@@ -1,27 +1,12 @@
 using AIStudio.Assistants.BatchProcessing;
 using AIStudio.Settings;
-using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Rust;
 
 namespace AIStudio.Dialogs.Settings;
 
 public partial class SettingsDialogBatchProcessing : SettingsDialogBase
 {
     private bool DefaultsDisabled() => !this.SettingsManager.ConfigurationData.BatchProcessing.PreselectOptions;
-
-    private bool MinimumDelayIsManaged => ManagedConfiguration.TryGet(x => x.BatchProcessing, x => x.MinimumDelaySeconds, out var meta)
-                                                  && meta.ManagedMode is not null;
-
-    private int ManagedMinimumDelaySeconds => Math.Clamp(
-        this.SettingsManager.ConfigurationData.BatchProcessing.MinimumDelaySeconds,
-        DataBatchProcessing.MIN_DELAY_SECONDS,
-        DataBatchProcessing.MAX_DELAY_SECONDS);
-
-    private int EffectiveMinimumDelaySeconds => this.MinimumDelayIsManaged
-        ? this.ManagedMinimumDelaySeconds
-        : Math.Clamp(
-            this.SettingsManager.ConfigurationData.BatchProcessing.MinimumDelaySeconds,
-            DataBatchProcessing.MIN_DELAY_SECONDS,
-            DataBatchProcessing.MAX_DELAY_SECONDS);
 
     private bool FreePromptImportDisabled() => this.DefaultsDisabled()
                                                || ManagedConfiguration.TryGet(x => x.BatchProcessing, x => x.FreePrompt, out var meta) && meta.IsLocked;
@@ -66,6 +51,13 @@ public partial class SettingsDialogBatchProcessing : SettingsDialogBase
         .. FileExportFormat.AnswerFormats
             .Select(value => new ConfigurationSelectData<FileExportFormat>(value.Name, value))
     ];
+
+    /// <summary>
+    /// What the preselection of the template offers: no template, then the document templates of a kind, see
+    /// ConfigurationSelectDataFactory.GetDocumentTemplatesData.
+    /// </summary>
+    /// <param name="kind">The kind of template the preselected file format takes.</param>
+    private IEnumerable<ConfigurationSelectData<string>> ResultDocumentTemplateData(FileTypeFilter kind) => ConfigurationSelectDataFactory.GetDocumentTemplatesData(this.SettingsManager.ConfigurationData.DocumentTemplates, kind);
 
     private IReadOnlyList<ConfigurationSelectData<BatchProcessingCsvSeparator>> CsvSeparatorData =>
     [

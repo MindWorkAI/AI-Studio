@@ -1,56 +1,85 @@
+using System.Linq.Expressions;
+
 using AIStudio.Provider;
 
 namespace AIStudio.Settings.DataModel;
 
-public sealed class DataTranslation
+/// <summary>
+/// Stores the settings of the Translation assistant.
+/// </summary>
+/// <param name="configSelection">The managed-configuration selector.</param>
+public sealed class DataTranslation(Expression<Func<Data, DataTranslation>>? configSelection = null) : IOptionalToolSelection
 {
+    /// <summary>
+    /// Initializes an unmanaged settings instance of the Translation assistant.
+    /// </summary>
+    public DataTranslation() : this(null)
+    {
+    }
+
     /// <summary>
     /// The live translation interval for debouncing in milliseconds.
     /// </summary>
-    public int DebounceIntervalMilliseconds { get; set; } = 1_500;
-    
+    public int DebounceIntervalMilliseconds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.DebounceIntervalMilliseconds, 1_500);
+
+    /// <summary>
+    /// Whether an interval for the live translation lies in the range the settings offer.
+    /// </summary>
+    public static bool IsValidDebounceIntervalMilliseconds(int value) => value is >= 500 and <= 3_000;
+
+    /// <summary>
+    /// Whether the translator asks on start to translate a document or a text, or starts with one of them right away.
+    /// </summary>
+    public AssistantStartMode StartMode { get; set; } = ManagedConfiguration.Register(configSelection, x => x.StartMode, AssistantStartMode.ASK_EVERY_TIME);
+
     /// <summary>
     /// Do we want to preselect any translator options?
     /// </summary>
-    public bool PreselectOptions { get; set; }
+    public bool PreselectOptions { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectOptions, false);
 
     /// <summary>
     /// Preselect the live translation?
     /// </summary>
-    public bool PreselectLiveTranslation { get; set; }
+    public bool PreselectLiveTranslation { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectLiveTranslation, false);
 
     /// <summary>
     /// Hide the web content reader?
     /// </summary>
-    public bool HideWebContentReader { get; set; }
+    public bool HideWebContentReader { get; set; } = ManagedConfiguration.Register(configSelection, x => x.HideWebContentReader, false);
 
     /// <summary>
     /// Preselect the web content reader?
     /// </summary>
-    public bool PreselectWebContentReader { get; set; }
+    public bool PreselectWebContentReader { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectWebContentReader, false);
 
     /// <summary>
-    /// Preselect the content cleaner agent?
+    /// Preselect the text content cleaner?
     /// </summary>
-    public bool PreselectContentCleanerAgent { get; set; }
+    public bool PreselectContentCleaner { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectContentCleaner, false);
 
     /// <summary>
     /// Preselect the target language?
     /// </summary>
-    public CommonLanguages PreselectedTargetLanguage { get; set; } = CommonLanguages.EN_US;
+    public CommonLanguages PreselectedTargetLanguage { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedTargetLanguage, CommonLanguages.EN_US);
 
     /// <summary>
     /// Preselect any other language?
     /// </summary>
-    public string PreselectOtherLanguage { get; set; } = string.Empty;
+    public string PreselectOtherLanguage { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectOtherLanguage, string.Empty);
     
     /// <summary>
     /// The minimum confidence level required for a provider to be considered.
     /// </summary>
-    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ConfidenceLevel.NONE;
+    public ConfidenceLevel MinimumProviderConfidence { get; set; } = ManagedConfiguration.Register(configSelection, x => x.MinimumProviderConfidence, ConfidenceLevel.NONE);
     
     /// <summary>
     /// The preselected translator provider.
     /// </summary>
-    public string PreselectedProvider { get; set; } = string.Empty;
+    public string PreselectedProvider { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedProvider, string.Empty);
+
+    /// <inheritdoc/>
+    public bool ShowToolSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.ShowToolSelection, false);
+
+    /// <inheritdoc/>
+    public HashSet<string> PreselectedToolIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedToolIds, []);
 }

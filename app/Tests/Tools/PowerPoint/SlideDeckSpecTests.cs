@@ -171,6 +171,36 @@ public sealed class SlideDeckSpecTests
     }
 
     [Test]
+    public void TheValuesOfThePlaceholdersAreRead()
+    {
+        const string ANSWER = """
+            { "title": "Weekly", "slides": [ { "layout": "L1", "title": "Weekly" } ],
+              "placeholders": {
+                "project.name": " Mars ä ß € é ø ş ł ж 日本 한 ",
+                " Date ": "2026-12-03",
+                "meeting.participants": ["Ada", " ", "Grace"],
+                "sender.address": "Example Street 1\r\n12345 Example City",
+                "version": 2,
+                "subject": null
+              } }
+            """;
+
+        Assert.That(SlideDeckSpec.TryParse(ANSWER, out var spec, out var issue), Is.True, issue);
+        Assert.That(spec.Placeholders, Is.EqualTo(new Dictionary<string, string>
+        {
+            ["project.name"] = "Mars ä ß € é ø ş ł ж 日本 한",
+            ["Date"] = "2026-12-03",
+            ["meeting.participants"] = "Ada\nGrace",
+            ["sender.address"] = "Example Street 1\n12345 Example City",
+            ["version"] = "2",
+            ["subject"] = string.Empty,
+        }), "A list becomes one entry per line; the check of the deck decides about the names. A restored session reads them the same way, from the answer it keeps.");
+
+        Assert.That(SlideDeckSpec.TryParse("""{ "title": "Weekly", "slides": [] }""", out var withoutPlaceholders, out _), Is.True);
+        Assert.That(withoutPlaceholders.Placeholders, Is.Empty, "A deck without the field has no values.");
+    }
+
+    [Test]
     public void TheOutlineShowsWhatTheTemplateSlidesKeep()
     {
         using var file = TestTemplate.Create(

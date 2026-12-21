@@ -64,6 +64,18 @@ public partial class ToolsAndDataPanel : MSGComponentBase
     [Parameter]
     public EventCallback<HashSet<string>> SelectedToolIdsChanged { get; set; }
 
+    /// <summary>
+    /// The folders Find Files searches in this chat, or null where the host keeps no folders.
+    /// </summary>
+    /// <remarks>
+    /// With folders, the page of Find Files shows them, see ChatSearchFolderSelection.
+    /// </remarks>
+    [Parameter]
+    public IReadOnlyList<string>? SearchFolders { get; set; }
+
+    [Parameter]
+    public EventCallback<List<string>> SearchFoldersChanged { get; set; }
+
     [Parameter]
     public required DataSourceOptions DataSourceOptions { get; set; }
 
@@ -71,7 +83,7 @@ public partial class ToolsAndDataPanel : MSGComponentBase
     public EventCallback<DataSourceOptions> DataSourceOptionsChanged { get; set; }
 
     [Parameter]
-    public IReadOnlyList<DataSourceAgentSelected> DataSourcesAISelected { get; set; } = [];
+    public IReadOnlyList<DataSourceAISelected> DataSourcesAISelected { get; set; } = [];
 
     /// <summary>
     /// Shows the choice without letting the user change it, such as while an answer is being written.
@@ -138,7 +150,7 @@ public partial class ToolsAndDataPanel : MSGComponentBase
     /// The page exists only while the panel is open. When it is closed, there is nothing to change: the
     /// page reads the options of the chat when it opens.
     /// </remarks>
-    public void ChangeDataSourceOptionsWithoutSaving(DataSourceOptions options, IReadOnlyList<DataSourceAgentSelected>? aiSelectedDataSources = null) => this.dataSourcePage?.ChangeOptionWithoutSaving(options, aiSelectedDataSources);
+    public void ChangeDataSourceOptionsWithoutSaving(DataSourceOptions options, IReadOnlyList<DataSourceAISelected>? aiSelectedDataSources = null) => this.dataSourcePage?.ChangeOptionWithoutSaving(options, aiSelectedDataSources);
 
     /// <summary>
     /// The title of the panel and of its button, which names only what it offers.

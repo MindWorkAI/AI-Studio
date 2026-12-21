@@ -5,14 +5,16 @@ namespace AIStudio.Components;
 
 /// <summary>
 /// What the icon of a chat in the workspace list shows: the plain chat icon, a pulsing hourglass while
-/// work on the chat is going on, how an answer ended which the user has not seen yet, or how its
-/// transcript ended.
+/// work on the chat is going on, a triangle while its answer waits for the user, how an answer ended
+/// which the user has not seen yet, or how its transcript ended.
 /// </summary>
 /// <remarks>
 /// Each color of the list means one thing: purple the open chat, which its row shows, blue an answer
-/// which is new, red what failed, and the amber of the search what it found. Work going on pulses in
-/// the gray of its row, in step with the steps of the answer in the chat. The names of the chats stay
-/// in the color of the text, whatever their icon tells.
+/// which is new, orange a chat which waits for the user, red what failed, and the amber of the search
+/// what it found. The amber shows only while the user searches, when a found chat shows the sign of the
+/// search instead of its state. Work going on pulses in the gray of its row, in step with the steps of
+/// the answer in the chat. The names of the chats stay in the color of the text, whatever their icon
+/// tells.
 /// </remarks>
 /// <param name="Icon">The icon.</param>
 /// <param name="IsPulsing">Whether work on the chat is going on, which the icon shows by pulsing, see status-pulse in app.css.</param>
@@ -47,6 +49,16 @@ internal readonly record struct ChatIndicator(string Icon, bool IsPulsing, Color
     /// Without motion, the hourglass alone still tells that work goes on.
     /// </summary>
     private static readonly ChatIndicator WORK_GOING_ON = new(AppIcons.PENDING, IsPulsing: true, Color.Inherit, IsStatus: true);
+
+    /// <summary>
+    /// An answer which waits for the user to confirm a tool call: the triangle of the confirmation, in orange,
+    /// as on the tile of an assistant, on the card of the confirmation, and in its notification.
+    /// </summary>
+    /// <remarks>
+    /// It does not pulse, since nothing goes on until the user decides. Its shape is no bubble, so that it
+    /// tells a chat which needs the user from a failed answer also without its color.
+    /// </remarks>
+    public static readonly ChatIndicator WAITING_FOR_CONFIRMATION = new(AppIcons.TOOL_CALL_AWAITS_CONFIRMATION, IsPulsing: false, Color.Warning, IsStatus: true);
 
     /// <summary>
     /// An answer which was written while the chat was not open, and which the user has not read yet, or
@@ -88,8 +100,9 @@ internal readonly record struct ChatIndicator(string Icon, bool IsPulsing, Color
     /// </summary>
     /// <remarks>
     /// An answer pulses in all of its steps: while it waits in the queue, while it waits
-    /// for the model's first words, and while it is being written. Afterwards, the chat shows its
-    /// plain icon again, since the answer itself tells how it ended.
+    /// for the model's first words, and while it is being written. While it waits for the user to
+    /// confirm a tool call, it shows <see cref="WAITING_FOR_CONFIRMATION"/> instead. Afterwards, the
+    /// chat shows its plain icon again, since the answer itself tells how it ended.
     /// </remarks>
     internal static readonly IReadOnlyDictionary<AIJobStatus, ChatIndicator> ANSWER_STATES = new Dictionary<AIJobStatus, ChatIndicator>
     {
@@ -97,6 +110,7 @@ internal readonly record struct ChatIndicator(string Icon, bool IsPulsing, Color
         [AIJobStatus.QUEUED] = WORK_GOING_ON,
         [AIJobStatus.WAITING_FOR_REMOTE] = WORK_GOING_ON,
         [AIJobStatus.RUNNING] = WORK_GOING_ON,
+        [AIJobStatus.WAITING_FOR_APPROVAL] = WAITING_FOR_CONFIRMATION,
         [AIJobStatus.COMPLETED] = PLAIN,
         [AIJobStatus.CANCELED] = PLAIN,
         [AIJobStatus.FAILED] = PLAIN,
@@ -109,7 +123,8 @@ internal readonly record struct ChatIndicator(string Icon, bool IsPulsing, Color
     /// An answer written or failed while its chat was not open stays marked until the chat opens,
     /// see <see cref="AIJobSnapshot.IsOutcomeSeen"/>; one which stopped early counts as failed, see
     /// ContentText.End. An answer the user canceled needs no mark,
-    /// and one which still runs pulses, as with <see cref="ANSWER_STATES"/>.
+    /// one which still runs pulses, and one which waits for the user shows the triangle, as with
+    /// <see cref="ANSWER_STATES"/>.
     /// </remarks>
     internal static readonly IReadOnlyDictionary<AIJobStatus, ChatIndicator> UNSEEN_ANSWER_STATES = new Dictionary<AIJobStatus, ChatIndicator>
     {
@@ -117,6 +132,7 @@ internal readonly record struct ChatIndicator(string Icon, bool IsPulsing, Color
         [AIJobStatus.QUEUED] = WORK_GOING_ON,
         [AIJobStatus.WAITING_FOR_REMOTE] = WORK_GOING_ON,
         [AIJobStatus.RUNNING] = WORK_GOING_ON,
+        [AIJobStatus.WAITING_FOR_APPROVAL] = WAITING_FOR_CONFIRMATION,
         [AIJobStatus.COMPLETED] = ANSWER_UNREAD,
         [AIJobStatus.CANCELED] = PLAIN,
         [AIJobStatus.FAILED] = ANSWER_FAILED,

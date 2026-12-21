@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Dialogs;
+using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
@@ -14,10 +15,10 @@ using DialogOptions = Dialogs.DialogOptions;
 
 public partial class AttachDocuments : MSGComponentBase
 {
-    private readonly MediaImportOwner fallbackMediaImportOwner = new(MediaImportOwnerKind.CHAT, $"attachments:{Guid.NewGuid():N}");
+    private readonly ImportOwner fallbackImportOwner = new(ImportOwnerKind.CHAT, $"attachments:{Guid.NewGuid():N}");
 
     [CascadingParameter]
-    private MediaImportOwner? ImportOwner { get; set; }
+    private ImportOwner? ImportOwner { get; set; }
 
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(AttachDocuments).Namespace, nameof(AttachDocuments));
 
@@ -103,6 +104,21 @@ public partial class AttachDocuments : MSGComponentBase
     [Parameter]
     public Func<FileAttachment, string, FileVersion, Task>? KeepPreviewedText { get; set; }
 
+    /// <summary>
+    /// Takes the folders the user dropped, which cannot be attached, e.g., for the file search of a chat.
+    /// </summary>
+    /// <remarks>
+    /// Without it, a dropped folder is refused with a message of its own, see FoldersRefusedHint.
+    /// </remarks>
+    [Parameter]
+    public EventCallback<IReadOnlyList<string>> FoldersDropped { get; set; }
+
+    /// <summary>
+    /// A sentence which follows the message about refused folders, e.g., how the user can make use of them instead.
+    /// </summary>
+    [Parameter]
+    public string FoldersRefusedHint { get; set; } = string.Empty;
+
     [Inject]
     private ILogger<AttachDocuments> Logger { get; set; } = null!;
 
@@ -122,11 +138,11 @@ public partial class AttachDocuments : MSGComponentBase
     private static readonly string DROP_FILES_HERE_TEXT = TB("Drop files here to attach them.");
 
     private bool isFileDialogOpen;
-    private MediaImportOwner EffectiveImportOwner => this.OwnerChat is not null
-        ? MediaImportOwner.ForChat(this.OwnerChat.ChatId)
-        : this.ImportOwner ?? this.fallbackMediaImportOwner;
+    private ImportOwner EffectiveImportOwner => this.OwnerChat is not null
+        ? Tools.Imports.ImportOwner.ForChat(this.OwnerChat.ChatId)
+        : this.ImportOwner ?? this.fallbackImportOwner;
 
-    private MediaImportTarget EffectiveMediaImportTarget => new(this.EffectiveImportOwner, string.IsNullOrWhiteSpace(this.Name) ? "attachments" : this.Name);
+    private ImportTarget EffectiveImportTarget => new(this.EffectiveImportOwner, string.IsNullOrWhiteSpace(this.Name) ? "attachments" : this.Name);
 
     private bool IsUnavailable => this.Disabled || this.isFileDialogOpen || this.MediaTranscriptionService.IsBusy(this.EffectiveImportOwner);
 
@@ -148,7 +164,7 @@ public partial class AttachDocuments : MSGComponentBase
     }
 
     /// <summary>Refreshes disabled controls when the shared import lane changes.</summary>
-    private void OnMediaImportStateChanged(MediaImportOwner owner)
+    private void OnMediaImportStateChanged(ImportOwner owner)
     {
         if (owner == this.EffectiveImportOwner)
             this.InvokeAsync(async () =>
@@ -194,13 +210,13 @@ public partial class AttachDocuments : MSGComponentBase
     /// <summary>Reattaches completed owner results after progress updates or navigation.</summary>
     private async Task SyncCompletedMediaAttachmentsAsync()
     {
-        var delivery = this.MediaTranscriptionService.GetPendingDelivery(this.EffectiveMediaImportTarget);
+        var delivery = this.MediaTranscriptionService.GetPendingDelivery(this.EffectiveImportTarget);
         // Owners that persist their own sources have already taken the media over when the batch
         // started, so re-adding the delivered transcripts here would duplicate them.
         var completed = this.EffectiveImportOwner.Kind.PersistsOwnSources
             ? Array.Empty<FileAttachment>()
             : delivery?.Attachments ?? [];
-        var pending = this.OwnerChat?.Draft.MediaTranscripts ?? [];
+        var pending = this.OwnerChat?.Draft.ManagedAttachments ?? [];
         var changed = false;
 
         foreach (var attachment in completed.Concat(pending))
@@ -288,7 +304,7 @@ public partial class AttachDocuments : MSGComponentBase
         this.DocumentPaths = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.DocumentPaths, this.AttachDroppedPathsAsync, () => this.IsUnavailable, this.KeepPreviewedText);
         var removedAttachments = previousAttachments.Except(this.DocumentPaths).ToList();
         foreach (var removedAttachment in removedAttachments)
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(removedAttachment);
+            ManagedAttachment.TryDeleteOwnedFile(removedAttachment, this.OwnerChat?.ChatId);
 
         this.RemoveFromOwnerDraft(removedAttachments);
 
@@ -308,7 +324,7 @@ public partial class AttachDocuments : MSGComponentBase
 
         var removedAttachments = this.DocumentPaths.ToList();
         foreach (var attachment in removedAttachments)
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(attachment);
+            ManagedAttachment.TryDeleteOwnedFile(attachment, this.OwnerChat?.ChatId);
 
         this.DocumentPaths.Clear();
         this.RemoveFromOwnerDraft(removedAttachments);
@@ -322,7 +338,7 @@ public partial class AttachDocuments : MSGComponentBase
             return;
 
         this.DocumentPaths.Remove(fileAttachment);
-        ManagedTranscriptAttachment.TryDeleteOwnedFile(fileAttachment);
+        ManagedAttachment.TryDeleteOwnedFile(fileAttachment, this.OwnerChat?.ChatId);
         this.RemoveFromOwnerDraft([fileAttachment]);
 
         await this.DocumentPathsChanged.InvokeAsync(this.DocumentPaths);
@@ -353,6 +369,24 @@ public partial class AttachDocuments : MSGComponentBase
     {
         var attached = new List<FileAttachment>();
         var pathList = paths.ToList();
+
+        //
+        // A folder is no file, so it never becomes an attachment. Before, a dropped folder ended up
+        // among the files which could not be accessed, with a message which sent the user to the file
+        // chooser, which cannot choose folders either:
+        //
+        var folderPaths = pathList.Where(Directory.Exists).ToList();
+        if (folderPaths.Count > 0)
+        {
+            pathList.RemoveAll(path => folderPaths.Contains(path, StringComparer.Ordinal));
+            if (this.FoldersDropped.HasDelegate)
+                await this.FoldersDropped.InvokeAsync(folderPaths);
+            else
+                await this.MessageBus.SendWarning(new(AppIcons.WARNING, string.IsNullOrWhiteSpace(this.FoldersRefusedHint)
+                    ? this.TA("Folders cannot be attached. Please drop files instead.")
+                    : $"{this.T("Folders cannot be attached.")} {this.FoldersRefusedHint}"));
+        }
+
         if (this.AllowedFileTypes is { Length: > 0 })
         {
             var rejectedPaths = pathList.Where(path => !FileTypes.IsAllowedPath(path, this.AllowedFileTypes)).ToArray();
@@ -468,7 +502,7 @@ public partial class AttachDocuments : MSGComponentBase
             await this.OnChange(this.DocumentPaths);
         }
 
-        this.MediaTranscriptionService.TryStartAttachmentBatch(mediaPaths, this.EffectiveMediaImportTarget, this.OwnerChat);
+        this.MediaTranscriptionService.TryStartAttachmentBatch(mediaPaths, this.EffectiveImportTarget, this.OwnerChat);
         return attached;
     }
 

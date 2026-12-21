@@ -127,7 +127,7 @@ public sealed class SearchMailsToolTests : ToolRegistryTestBase
         {
             Assert.That(new MailboxToolCollection().GetDefinition().ToolIds, Does.Contain(ToolSelectionRules.SEARCH_MAILS_TOOL_ID), "The mailbox collection states the confidence the tool needs.");
             Assert.That(tool.OutboundData, Is.EqualTo(ToolOutboundData.CONFIGURED_SERVICE), "The query goes to the embedding provider, so a restricted chat may still search.");
-            Assert.That(tool.ReturnsUntrustedExternalContent, Is.True, "Mails are written by others.");
+            Assert.That(tool.ResultFiltering, Is.EqualTo(ToolResultFiltering.BY_TOOL),"Mails are written by others.");
         }
     }
 
@@ -321,7 +321,7 @@ public sealed class SearchMailsToolTests : ToolRegistryTestBase
     [Test]
     public void SemanticSearchNeverSeesAMailbox()
     {
-        Assert.That(typeof(IDataSource).IsAssignableFrom(typeof(DataSourceMailbox)), Is.False, "Semantic Search, classic RAG, and the agents take their data sources from DataSources, which holds only IDataSource. A mailbox has its own rules and tools.");
+        Assert.That(typeof(IDataSource).IsAssignableFrom(typeof(DataSourceMailbox)), Is.False, "Semantic Search, classic RAG, and the AI operations take their data sources from DataSources, which holds only IDataSource. A mailbox has its own rules and tools.");
     }
 
     // Stating its definition and reading its arguments needs none of the services the tool searches with:

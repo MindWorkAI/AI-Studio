@@ -37,7 +37,7 @@ public class HighlightedMarkdown : MudMarkdown
     #region Overrides of MudMarkdown
 
     /// <inheritdoc />
-    protected override void RenderCodeBlock(in RenderTreeBuilder builder, ref int elementIndex, in Markdig.Syntax.CodeBlock code, in string? info)
+    protected override void RenderCodeBlock(in RenderTreeBuilder builder, ref int elementIndex, in Markdig.Syntax.CodeBlock code, in string? info, Typo typo)
     {
         var text = TextOf(code);
         var language = CodeLanguageDetector.FenceLanguageOf(info, text);
@@ -60,12 +60,13 @@ public class HighlightedMarkdown : MudMarkdown
             builder.OpenComponent<HighlightedCodeBlock>(6);
             builder.AddComponentParameter(7, nameof(HighlightedCodeBlock.Code), text);
             builder.AddComponentParameter(8, nameof(HighlightedCodeBlock.Language), language);
+            builder.AddComponentParameter(9, nameof(HighlightedCodeBlock.Typo), typo);
             builder.CloseComponent();
         }
         else
         {
             this.Styling.CodeBlock.CopyButton = MudBlazor.CodeBlockCopyButton.None;
-            base.RenderCodeBlock(builder, ref elementIndex, code, language);
+            base.RenderCodeBlock(builder, ref elementIndex, code, language, typo);
         }
 
         builder.CloseElement();

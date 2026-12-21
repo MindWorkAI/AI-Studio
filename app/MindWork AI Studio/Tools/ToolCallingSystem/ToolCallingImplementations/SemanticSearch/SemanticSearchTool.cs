@@ -86,11 +86,14 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
         Id = ToolSelectionRules.SEMANTIC_SEARCH_TOOL_ID,
         ImplementationKey = ToolSelectionRules.SEMANTIC_SEARCH_TOOL_ID,
 
-        // Only a chat has data sources to search:
+        //
+        // Only a chat has data sources to search: the chat of the app, and the chats of a comparison series of the
+        // Model Comparison assistant. Its mode Answer Variance runs as the same component, but its chats keep
+        // the data sources switched off, see ModelComparisonProviderAdapter:
+        //
         VisibleIn = new()
         {
-            Chat = true,
-            Assistants = false,
+            AllowedComponents = [Components.CHAT, Components.MODEL_COMPARISON_ASSISTANT],
         },
 
         Activation = ToolActivation.CONTEXT,
@@ -204,9 +207,9 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
     /// </summary>
     /// <remarks>
     /// When the AI selects the data sources, it may search every data source the provider may use:
-    /// the AI which selects is the chat model itself, no agent. Otherwise, it may search those the
+    /// the AI which selects is the chat model itself, no AI operation. Otherwise, it may search those the
     /// user selected, as far as the provider may use them. Only the chat provider counts, since no
-    /// agent takes part, see DataSourceService.GetParticipatingAgents.<br/><br/>
+    /// AI operation takes part, see DataSourceService.GetParticipatingOperations.<br/><br/>
     /// Preparing a request knows the provider by its settings, running a call by the provider
     /// itself. Both ask the same question, so both come here. The classic RAG process asks here as
     /// well while it steps back for this tool, so that it names the unreachable data sources in the
@@ -332,7 +335,7 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
 
     // An ERI data source is a server somebody else runs, and even a local document may hold text
     // written to steer a model:
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // The query goes to the ERI servers and to the embedding providers of the data sources, all of
     // them configured in AI Studio:
@@ -348,6 +351,45 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
     public string GetDisplayName() => TB("Semantic Search");
 
     public string GetDescription() => TA("Lets the AI search the data sources of your chat itself, whenever a question calls for it.");
+
+    // The tool offers a provider only the data sources it may use, see DataSourceService, so its own minimum is no more than a floor:
+    public PerSourceConfidence GetPerSourceConfidence() => new(
+        TB("Per data source"),
+        TB("Each data source decides which providers may see its content: a local one by the confidence level in its settings, an external one by the rules of its server. A level chosen here applies to all data sources in addition. With a provider below it, AI Studio searches the data sources with every message instead."));
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names the data sources the search covers by the data sources offered right now, checked the same way as when
+    /// the call runs.
+    /// </remarks>
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var offered = await this.GetOfferedDataSourcesAsync(context.Provider, context.ChatThread);
+        return DescribeRequest(ReadRequest(arguments, offered.Searchable));
+    }
+
+    /// <summary>
+    /// Says what a search is about to do, for the user who confirms it.
+    /// </summary>
+    /// <param name="request">The search, as ReadRequest read it.</param>
+    internal static ToolCallDescription DescribeRequest(SemanticSearchRequest request)
+    {
+        var query = ToolCallValue.Of(request.Query);
+        List<ToolCallSentence> sentences =
+        [
+            request.DataSources.Count switch
+            {
+                0 => new(TB("The AI wants to search the data sources of this chat for '{0}', but none of them can be searched right now."), [query]),
+                1 => new(TB("The AI wants to search the data source '{0}' for '{1}'."), [ToolCallValue.Of(request.DataSources[0].Name), query]),
+                _ => new(TB("The AI wants to search the data sources {0} for '{1}'."), [ToolCallValue.List([..request.DataSources.Select(dataSource => dataSource.Name)]), query]),
+            }
+        ];
+
+        if (request.Page > 1)
+            sentences.Add(new(TB("The AI asks for page {0} of the results."), [ToolCallValue.Of(request.Page)]));
+
+        return new(sentences);
+    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {

@@ -1,4 +1,5 @@
 @using AIStudio.Tools
+@using AIStudio.Tools.ToolCallingSystem
 @using MudBlazor
 @using AIStudio.Components
 @* The event directives such as @onclick exist only with this namespace. Without it, the compiler takes them for plain attributes. *@
@@ -246,6 +247,16 @@
                                 }
                             </div>
                         }
+
+                        @if (this.Role is ChatRole.AI)
+                        {
+                            <ToolApprovalNotices Invocations="@this.GetToolInvocations()"/>
+                        }
+
+                        @if (this.Role is ChatRole.AI && textContent.PendingToolApproval is { IsAnswered: false } approval)
+                        {
+                            <ToolCallApproval Request="@approval" Class="@(string.IsNullOrWhiteSpace(textContent.Text) ? string.Empty : "mt-4")" Answered="@this.StateHasChanged"/>
+                        }
                     }
 
                     break;
@@ -330,10 +341,7 @@
                 @if (this.CanExportAnswer)
                 {
                     <MudMenu StartIcon="@AppIcons.EXPORT" Label="@T("Export")" MaxHeight="@MenuDefaults.MAX_HEIGHT">
-                        @foreach (var documentFormat in FileExportFormat.DocumentFormats)
-                        {
-                            <CompactMenuItem OnClick="@(() => this.ExportDocument(documentFormat))" Icon="@documentFormat.Icon" Label="@documentFormat.Name"/>
-                        }
+                        <DocumentFormatMenuItems OnExport="@(choice => this.ExportDocument(choice.Format, choice.DocumentTemplate))"/>
                         @if (this.MessageFiles.Count > MAX_FILES_WITHOUT_SUBMENUS)
                         {
                             <MudDivider/>

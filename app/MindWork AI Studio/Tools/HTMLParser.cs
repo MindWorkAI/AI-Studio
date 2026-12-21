@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
@@ -15,39 +14,23 @@ public sealed class HTMLParser
     private const int DEFAULT_MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
     /// <summary>
-    /// The fixed configuration every HTML to Markdown conversion runs with.
+    /// The one converter every HTML to Markdown conversion runs through.
     /// </summary>
     /// <remarks>
-    /// This one is shared, because it is only ever read: a configuration holds no counters and no
-    /// collections which get written to. The converters reading it are not shared, see the pool
-    /// below.
+    /// Since version 6, ReverseMarkdown keeps the state of a conversion inside that conversion and
+    /// documents its converter as safe for concurrent use. A web search converts up to four pages at
+    /// the same time, and HTMLParserConcurrencyTests checks that they stay apart. Up to version 5, a
+    /// converter tracked the ancestors of the node it was at in state of its own, and conversions
+    /// sharing one tore each other's lists apart, which is why there used to be a pool of them.<br/><br/>
+    /// Built from a configuration alone, the converter takes its built-in readers and needs no
+    /// reflection, so a trimmed build keeps everything it uses, see MarkdownChecks of the trim smoke test.
     /// </remarks>
-    private static readonly Config MARKDOWN_CONFIG = new()
+    private static readonly Converter CONVERTER = new(new Config
     {
-        UnknownTags = Config.UnknownTagsOption.Bypass,
-        RemoveComments = true,
-        SmartHrefHandling = true,
-    };
-
-    /// <summary>
-    /// The converters not currently in use, kept so that the reflection in their constructor does
-    /// not run for every page.
-    /// </summary>
-    /// <remarks>
-    /// One converter per conversion rather than one for all of them: a converter tracks the
-    /// ancestors of the node it is at in state of its own, updates that state at every single node,
-    /// and does so without any synchronization. A web search converts up to four pages at the same
-    /// time, which let those conversions tear each other's ancestor lists apart — sometimes loudly,
-    /// as an index outside the bounds of an array, and sometimes quietly, as a list indented by the
-    /// depth another page happened to be at.<br/><br/>
-    /// Which converter gets which page does not matter, so the pool needs no key: that ancestor
-    /// state is entered and left in pairs around every node, which leaves it empty once a
-    /// conversion returns. Nothing of a page outlives its own conversion. A key would, in fact, do
-    /// harm — two conversions of the same page at the same time would share one converter again.
-    /// <br/><br/>
-    /// The pool holds no more converters than are ever converting at once, which is a handful.
-    /// </remarks>
-    private static readonly ConcurrentBag<Converter> CONVERTER_POOL = [];
+        Tags = { Unknown = Config.UnknownTagsOption.Bypass },
+        Formatting = { RemoveComments = true },
+        Links = { SmartHref = true },
+    });
 
     /// <summary>
     /// Loads a web page.
@@ -59,13 +42,22 @@ public sealed class HTMLParser
     /// caller hands in.<br/><br/>
     /// The media type is validated once the headers have arrived and before the body is read.
     /// A PDF of 30 MB is then refused for being a PDF, instead of being downloaded up to the
-    /// size limit first and refused for its size.
+    /// size limit first and refused for its size.<br/><br/>
+    /// A caller which reads documents names a file for the body through documentDownload. It is
+    /// asked once the headers of the final response have arrived; when it names a file, the body
+    /// streams there instead of into memory, and validateMediaType is not asked. The file belongs
+    /// to the caller from the moment it was named, whether the download completes or not.<br/><br/>
+    /// The timeout covers the redirects and the headers of every response. A document whose download names a longest
+    /// pause, see HTMLParserDocumentDownload.MaxPause, is then downloaded as long as its data keeps arriving: a large
+    /// document from a slow server would otherwise fail although nothing went wrong, while its size limit and the
+    /// cancellation of the caller still end the download.
     /// </remarks>
     public async Task<HTMLParserWebPage> LoadWebPageAsync(Uri url, int timeoutSeconds = 30,
         Func<Uri, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveUrlAddressesAsync = null,
         int maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES, ExternalWebAuthenticationMode authenticationMode = ExternalWebAuthenticationMode.NONE,
         ExternalHttpTrustPolicy trustPolicy = ExternalHttpTrustPolicy.ALLOW_CUSTOM_ROOTS_WHEN_HOST_WHITELISTED,
-        Func<Uri, IReadOnlyList<IPAddress>, bool>? shouldUseDefaultCredentials = null, Action<string>? validateMediaType = null, CancellationToken token = default)
+        Func<Uri, IReadOnlyList<IPAddress>, bool>? shouldUseDefaultCredentials = null, Action<string>? validateMediaType = null,
+        HTMLParserDocumentDownload? documentDownload = null, CancellationToken token = default)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
@@ -122,13 +114,32 @@ public sealed class HTMLParser
             }
 
             var mediaType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
+            var finalUrl = response.RequestMessage?.RequestUri ?? currentUrl;
+            if (documentDownload?.ChooseFile(mediaType, finalUrl) is { } documentPath)
+            {
+                // From here on, only a pause in the data ends the download, besides its size limit and the caller:
+                if (documentDownload.MaxPause is not null)
+                    timeoutCts.CancelAfter(Timeout.InfiniteTimeSpan);
+
+                await HttpContentReader.CopyToFileWithLimitAsync(response.Content, documentPath, documentDownload.MaxBytes, documentDownload.MaxPause, timeoutCts.Token);
+                return new HTMLParserWebPage
+                {
+                    RequestedUrl = url,
+                    FinalUrl = finalUrl,
+                    ContentType = mediaType,
+                    Body = string.Empty,
+                    DocumentPath = documentPath,
+                    FileName = GetFileName(response.Content.Headers.ContentDisposition),
+                };
+            }
+
             validateMediaType?.Invoke(mediaType);
 
             var body = await HttpContentReader.ReadAsStringWithLimitAsync(response.Content, maxResponseBytes, timeoutCts.Token);
             return new HTMLParserWebPage
             {
                 RequestedUrl = url,
-                FinalUrl = response.RequestMessage?.RequestUri ?? currentUrl,
+                FinalUrl = finalUrl,
                 ContentType = mediaType,
                 Body = body,
             };
@@ -253,6 +264,13 @@ public sealed class HTMLParser
 
     private static bool IsRedirect(HttpStatusCode statusCode) => (int)statusCode is >= 300 and <= 399;
 
+    private static string? GetFileName(ContentDispositionHeaderValue? contentDisposition)
+    {
+        var fileName = contentDisposition?.FileNameStar ?? contentDisposition?.FileName;
+        fileName = fileName?.Trim().Trim('"');
+        return string.IsNullOrWhiteSpace(fileName) ? null : Path.GetFileName(fileName);
+    }
+
 
 
     public static string ExtractTitle(HtmlDocument document)
@@ -269,21 +287,5 @@ public sealed class HTMLParser
     /// </summary>
     /// <param name="html">The HTML content to parse.</param>
     /// <returns>The converted Markdown content.</returns>
-    /// <remarks>
-    /// The converter returns to the pool only after it converted without throwing, and that is
-    /// deliberately not done in a finally block: a conversion which throws leaves the ancestors it
-    /// entered behind, because the library does not unwind them itself. Such a converter would
-    /// count those ancestors into every page it is handed afterwards, so it is left to the garbage
-    /// collector rather than passed on.
-    /// </remarks>
-    public static string ParseToMarkdown(string html)
-    {
-        if (!CONVERTER_POOL.TryTake(out var converter))
-            converter = new Converter(MARKDOWN_CONFIG);
-
-        var markdown = converter.Convert(html);
-
-        CONVERTER_POOL.Add(converter);
-        return markdown;
-    }
+    public static string ParseToMarkdown(string html) => CONVERTER.Convert(html);
 }

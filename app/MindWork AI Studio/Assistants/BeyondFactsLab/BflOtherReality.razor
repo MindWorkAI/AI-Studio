@@ -1,0 +1,125 @@
+@inherits MSGComponentBase
+
+<MudExpansionPanels>
+    <MudExpansionPanel Class="border-solid border rounded-lg" Expanded="@this.isExpanded" ExpandedChanged="@this.SetWindowExpanded">
+        <TitleContent>
+            <div class="d-flex align-center">
+                @if (this.Activity is not null)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" Class="mr-3"/>
+                }
+                else
+                {
+                    <MudIcon Icon="@AppIcons.READ_STORY" Class="mr-3"/>
+                }
+                <MudText Typo="Typo.h6">@T("Another reality")</MudText>
+                <MudSpacer/>
+                @if (this.Stories.Count > 0)
+                {
+                    <MudText Typo="Typo.caption" Class="mr-2">@this.StoryCount</MudText>
+                }
+            </div>
+        </TitleContent>
+        <ChildContent>
+            <MudJustifiedText Typo="Typo.body2" Class="mb-3">@TA("Read a short story from the perspective of people whom you have considered little so far, and think about what matters to them and where values collide. The lab looks for a published text from this perspective, such as a report or an essay, and summarizes it. If it finds none whose source it can check, it writes a fictional scene. Every story shows which of the two it is.")</MudJustifiedText>
+
+            @if (this.cannotOpen)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                    <MudJustifiedText Typo="Typo.body2">@T("AI Studio cannot open the stories of this preparation. Their file may be damaged, or a newer version of AI Studio stored it. AI Studio leaves the file unchanged.")</MudJustifiedText>
+                </MudAlert>
+            }
+            else
+            {
+                @* What leaves AI Studio for a story, and what never does: *@
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Icon="@AppIcons.PRIVACY" Class="mb-3">
+                    @if (this.availability is { CanResearch: true })
+                    {
+                        <MudJustifiedText Typo="Typo.body2" Class="mb-1">@this.SearchPrivacyText</MudJustifiedText>
+                    }
+                    <MudJustifiedText Typo="Typo.body2">@this.ScenePrivacyText</MudJustifiedText>
+                </MudAlert>
+
+                @if (this.ProviderIssue is { } providerIssue)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                        <MudJustifiedText Typo="Typo.body2">@providerIssue</MudJustifiedText>
+                    </MudAlert>
+                }
+                else if (this.availability is { CanResearch: false })
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Icon="@AppIcons.FICTIONAL_SCENE" Class="mb-3">
+                        <MudJustifiedText Typo="Typo.body2">@TA("The lab cannot search the web with the selected provider and your tool settings. Therefore, it writes a fictional scene, and nothing goes to the web.")</MudJustifiedText>
+                    </MudAlert>
+                }
+
+                <MudTextField T="string"
+                              Value="@this.perspective"
+                              ValueChanged="@this.SetPerspective"
+                              OnBlur="@this.StorePerspectiveAsync"
+                              Immediate="@true"
+                              Label="@T("Perspective")"
+                              HelperText="@TA("Whose everyday life would you like to understand better? For example: relatives who care for a parent in the countryside. You can also let the lab suggest a perspective.")"
+                              MaxLength="@BflStory.MAX_PERSPECTIVE_CHARACTERS"
+                              Disabled="@(this.stories is null || this.Activity is not null)"
+                              Variant="Variant.Outlined"
+                              Class="mb-3"/>
+
+                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" Class="mb-3">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AppIcons.READ_STORY" OnClick="@this.ReadStory" Disabled="@(!this.CanTell)">
+                        @T("Read a story")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" StartIcon="@AppIcons.ANOTHER_PERSPECTIVE" OnClick="@this.SuggestPerspective" Disabled="@(!this.CanAsk)">
+                        @T("Another perspective")
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" StartIcon="@AppIcons.CONTINUE_IN_CONVERSATION" OnClick="@this.ContinueWithoutStoryAsync" Disabled="@(!this.CanSend)">
+                        @T("Continue without a story")
+                    </MudButton>
+                    <MudButton Variant="Variant.Text" StartIcon="@AppIcons.SKIP" OnClick="@this.Skip">
+                        @T("Skip")
+                    </MudButton>
+                </MudStack>
+
+                @if (this.Activity is { } activity)
+                {
+                    <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mb-1"/>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+                        <MudJustifiedText Typo="Typo.caption">@activity.ProgressText</MudJustifiedText>
+                        <MudButton Size="Size.Small" StartIcon="@AppIcons.STOP" OnClick="@this.CancelAsync">@T("Stop")</MudButton>
+                    </MudStack>
+                }
+
+                @* The newest story is open; the earlier ones wait below it: *@
+                @if (this.Stories.Count > 0)
+                {
+                    <MudExpansionPanels MultiExpansion="@false">
+                        @foreach (var story in this.Stories)
+                        {
+                            <MudExpansionPanel @key="story.Id" Class="border-solid border rounded-lg" Expanded="@(this.expandedStoryId == story.Id)" ExpandedChanged="@(expanded => this.SetExpanded(story, expanded))">
+                                <TitleContent>
+                                    <div class="d-flex align-center">
+                                        <MudIcon Icon="@story.Kind.Icon" Class="mr-3"/>
+                                        <MudText Typo="Typo.subtitle1">@story.Perspective</MudText>
+                                        <MudSpacer/>
+                                        <MudText Typo="Typo.caption" Class="mr-2">@this.ToldOn(story)</MudText>
+                                    </div>
+                                </TitleContent>
+                                <ChildContent>
+                                    <BflStoryView Story="@story"/>
+                                    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" Class="mt-2">
+                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@AppIcons.REFLECT_IN_CONVERSATION" OnClick="@(() => this.ReflectAsync(story))" Disabled="@(!this.CanSend)">
+                                            @T("Think about it in the conversation")
+                                        </MudButton>
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@AppIcons.DELETE" OnClick="@(() => this.DeleteAsync(story))" Disabled="@(this.Activity is not null)">
+                                            @T("Delete")
+                                        </MudButton>
+                                    </MudStack>
+                                </ChildContent>
+                            </MudExpansionPanel>
+                        }
+                    </MudExpansionPanels>
+                }
+            }
+        </ChildContent>
+    </MudExpansionPanel>
+</MudExpansionPanels>

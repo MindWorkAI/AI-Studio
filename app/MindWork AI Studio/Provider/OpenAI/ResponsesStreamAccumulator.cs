@@ -23,6 +23,8 @@ public sealed class ResponsesStreamAccumulator
     private const string EVENT_ANNOTATION_ADDED = "response.output_text.annotation.added";
     private const string EVENT_OUTPUT_ITEM_ADDED = "response.output_item.added";
     private const string EVENT_OUTPUT_ITEM_DONE = "response.output_item.done";
+    private const string EVENT_REASONING_SUMMARY_DELTA = "response.reasoning_summary_text.delta";
+    private const string EVENT_REASONING_DELTA = "response.reasoning_text.delta";
     private const string INCOMPLETE_REASON_TOKEN_LIMIT = "max_output_tokens";
     
     private readonly List<JsonElement> completedOutputItems = [];
@@ -116,11 +118,12 @@ public sealed class ResponsesStreamAccumulator
         }
 
         //
-        // Where the model starts and ends to think, which OpenAI tells without the thoughts. The item
-        // which ends it is kept above all the same, for the next request:
+        // The API mostly keeps its reasoning to itself: all it says is that a reasoning item opened,
+        // and then nothing until the item is done. Both tell where the model starts and ends to think.
+        // The item which ends it is kept above all the same, for the next request:
         //
         if (marksThinking)
-            return ResponsesStreamPart.Nothing with { IsThinking = true };
+            return ResponsesStreamPart.Reasoning;
 
         switch (eventType)
         {
@@ -148,7 +151,11 @@ public sealed class ResponsesStreamAccumulator
                     return ResponsesStreamPart.Nothing;
 
                 return new ResponsesStreamPart(string.Empty, annotationLine.GetSources());
-            
+
+            // Reasoning which does arrive as text, as a summary or from an open model:
+            case EVENT_REASONING_SUMMARY_DELTA or EVENT_REASONING_DELTA:
+                return ResponsesStreamPart.Reasoning;
+
             default:
                 return ResponsesStreamPart.Nothing;
         }
@@ -170,8 +177,10 @@ public sealed class ResponsesStreamAccumulator
             return null;
 
         //
-        // No closing event came, so the round is put back together from the items which did.
-        // Reasoning items are among them, which is what the next request needs to continue.
+        // No closing event came, although the provider closed the stream: some gateways never send
+        // it. So the round is put back together from the items which did come. Reasoning items are
+        // among them, which is what the next request needs to continue. Whether the model finished
+        // the round is what End tells.
         //
         return new ResponsesResponse
         {

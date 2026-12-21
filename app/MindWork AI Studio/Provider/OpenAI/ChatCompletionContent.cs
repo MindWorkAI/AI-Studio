@@ -40,27 +40,27 @@ internal static class ChatCompletionContent
     }
 
     /// <summary>
-    /// The thoughts among the parts of the content, for a provider which sends them as parts of their
-    /// own, as Mistral does: {"type":"thinking","thinking":[{"type":"text","text":"..."}]}.
+    /// Tells whether the content carries thinking as a part of its own.
     /// </summary>
+    /// <remarks>
+    /// Mistral's API sends the thinking of its reasoning models this way, as a part of the type
+    /// "thinking" next to the parts of the type "text". GetText leaves such a part out, so the
+    /// thinking never shows; this only tells that the model is thinking, cf. ContentStreamChunk.IsReasoning.
+    /// </remarks>
     /// <param name="content">The content as it arrived.</param>
-    /// <returns>The thoughts, or an empty string when the content holds none.</returns>
-    public static string GetThinking(JsonElement? content)
+    /// <returns>True when one of the parts of the content is thinking.</returns>
+    public static bool HasThinking(JsonElement? content)
     {
-        if (content is not { ValueKind: JsonValueKind.Array } value)
-            return string.Empty;
+        if (content is not { ValueKind: JsonValueKind.Array } parts)
+            return false;
 
-        var thinking = new StringBuilder();
-        foreach (var chunk in value.EnumerateArray())
-        {
-            if (chunk.ValueKind is JsonValueKind.Object &&
-                chunk.TryGetProperty("type", out var type) &&
+        foreach (var part in parts.EnumerateArray())
+            if (part.ValueKind is JsonValueKind.Object &&
+                part.TryGetProperty("type", out var type) &&
                 type.ValueKind is JsonValueKind.String &&
-                string.Equals(type.GetString(), "thinking", StringComparison.Ordinal) &&
-                chunk.TryGetProperty("thinking", out var thoughts))
-                thinking.Append(GetText(thoughts));
-        }
+                string.Equals(type.GetString(), "thinking", StringComparison.Ordinal))
+                return true;
 
-        return thinking.ToString();
+        return false;
     }
 }

@@ -175,7 +175,7 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
     public bool IsAvailable => retrievalService.AreMailboxesEnabled;
 
     // Mails are written by others, and the text of an attachment may come from anywhere:
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // The query goes to the embedding providers of the mailboxes, configured in AI Studio:
     public ToolOutboundData OutboundData => ToolOutboundData.CONFIGURED_SERVICE;
@@ -193,6 +193,42 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
 
     public Task<ToolConfigurationState?> ValidateConfigurationAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> settingsValues, CancellationToken token = default) =>
         Task.FromResult(MailToolConfiguration.GetState(settingsManager));
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names the mailboxes by the mailboxes offered right now, checked the same way as when the call runs.
+    /// </remarks>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var request = ReadRequest(arguments, this.GetOfferedMailboxes(context.ProviderConfidence), context.TimeZone);
+        return ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(request, context.TimeZone));
+    }
+
+    /// <summary>
+    /// Says what a search is about to do, for the user who confirms it.
+    /// </summary>
+    /// <param name="request">The search, as ReadRequest read it.</param>
+    /// <param name="timeZone">The time zone of the user, in which the points in time are shown.</param>
+    internal static ToolCallDescription DescribeRequest(SearchMailsRequest request, TimeZoneInfo timeZone)
+    {
+        if (request.Mailboxes.Count == 0)
+            return new([new ToolCallSentence(TB("The AI wants to search mails, but no mailbox of this chat can be searched right now."))]);
+
+        var mailboxes = MailCallSentences.Mailboxes(request.Mailboxes);
+        var isOneMailbox = request.Mailboxes.Count == 1;
+        List<ToolCallSentence> sentences =
+        [
+            request.Query is { } query
+                ? new(isOneMailbox ? TB("The AI wants to search the mailbox '{0}' for '{1}'.") : TB("The AI wants to search the mailboxes {0} for '{1}'."), [mailboxes, ToolCallValue.Of(query)])
+                : new(isOneMailbox ? TB("The AI wants to list the mails of the mailbox '{0}', the most recently received first.") : TB("The AI wants to list the mails of the mailboxes {0}, the most recently received first."), [mailboxes]),
+            ..MailCallSentences.DescribeConditions(request.Conditions, timeZone)
+        ];
+
+        if (request.Page > 1)
+            sentences.Add(new(TB("The AI asks for page {0} of the results."), [ToolCallValue.Of(request.Page)]));
+
+        return new(sentences);
+    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {

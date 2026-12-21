@@ -133,28 +133,29 @@ public sealed class ChatsInMemory
     }
 
     /// <summary>
-    /// Forgets the given chat and deletes the transcripts which only it knows, since the chat is gone for good.
+    /// Forgets the given chat and deletes the managed files which only it knows, since the chat is gone for good.
     /// </summary>
     /// <remarks>
-    /// A chat in memory keeps the transcripts of its audio and video files in the staging area, which
-    /// the next start empties anyway. Deleting them right away keeps nothing of the chat on the disk.
-    /// A transcript which a stored copy of the chat owns lies in the directory of that chat, which
-    /// deleting the chat takes along.
+    /// A chat in memory keeps its managed files, such as the transcripts of its audio and video files and
+    /// the documents the AI loaded from the web, in the temporary folder of AI Studio, which the next start
+    /// empties anyway. Deleting them right away keeps nothing of the chat on the disk. A file which a stored
+    /// copy of the chat owns lies in the directory of that chat, which deleting the chat takes along.
     /// </remarks>
     /// <param name="chat">The chat.</param>
     public void Discard(ChatThread chat)
     {
         this.Forget(chat.ChatId);
 
-        var stagedTranscripts = chat.Blocks
+        var stagedAttachments = chat.Blocks
             .SelectMany(block => block.Content?.FileAttachments ?? [])
             .Concat(chat.Draft.FileAttachments)
-            .OfType<ManagedTranscriptAttachment>()
-            .Where(transcript => transcript.IsStaged)
-            .DistinctBy(transcript => transcript.FilePath);
+            .OfType<ManagedAttachment>()
+            .Where(attachment => attachment.IsStaged)
+            .DistinctBy(attachment => attachment.FilePath);
 
-        foreach (var transcript in stagedTranscripts)
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(transcript);
+        // Without an owning chat, only a staged file goes:
+        foreach (var attachment in stagedAttachments)
+            ManagedAttachment.TryDeleteOwnedFile(attachment, owningChatId: null);
     }
 
     /// <summary>

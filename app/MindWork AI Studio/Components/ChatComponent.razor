@@ -103,6 +103,7 @@
                             Content="@block.Content"
                             ExportFileName="@this.ChatThread.Name"
                             RemoveBlockFunc="@this.RemoveBlock"
+                            RemoveAttachmentsFunc="@this.RemoveAttachments"
                             IsLastContentBlock="@isLastBlock"
                             AreActionsOnHoverOnly="@(!isLastBlock)"
                             UsesChatLayout="@true"
@@ -118,14 +119,15 @@
                             EditLastBlockFunc="@this.EditLastBlock"
                             EditLastUserBlockFunc="@this.EditLastUserBlock"
                             SendToFunc="@this.SendBlockToAsync"
-                            SendToDestinations="@sendToDestinations"/>
+                            SendToDestinations="@sendToDestinations"
+                            ExportSourceFunc="@this.ExportSourceOfChat"/>
                     }
                 }
             }
         </div>
     </ChildContent>
     <FooterContent>
-        <MediaTranscriptionStatus Owner="@this.CurrentMediaImportOwner"/>
+        <MediaTranscriptionStatus Owner="@this.CurrentImportOwner"/>
         <MudElement Style="flex: 0 0 auto;">
             <MudTextField
                 T="string"
@@ -139,7 +141,7 @@
                 Label="@this.InputLabel"
                 Placeholder="@this.ProviderPlaceholder"
                 Adornment="Adornment.End"
-                AdornmentIcon="@(this.MediaTranscriptionService.IsBusy(this.CurrentMediaImportOwner) ? AppIcons.PENDING : AppIcons.SEND)"
+                AdornmentIcon="@(this.MediaTranscriptionService.IsBusy(this.CurrentImportOwner) ? AppIcons.PENDING : AppIcons.SEND)"
                 OnAdornmentClick="() => this.SendMessage()"
                 Disabled="@this.IsComposerLocked"
                 Immediate="@true"
@@ -180,8 +182,13 @@
                     <MudIconButton Icon="@AppIcons.FORK" Class="icon-turned-right" Disabled="@(!this.CanThreadBeCopied)" OnClick="@(() => this.CopyCurrentChatAsync())"/>
                 </MudTooltip>
             }
+
+            @* Without workspaces, compressing replaces the earlier messages, so the button stays: *@
+            <MudTooltip Text="@this.CompressTooltip" Placement="@TOOLBAR_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
+                <MudIconButton Icon="@AppIcons.COMPRESS_CHAT" Disabled="@(!this.CanThreadBeCompressed)" OnClick="@this.CompressFromButtonAsync"/>
+            </MudTooltip>
             
-            <AttachDocuments Name="File Attachments" DocumentPaths="@this.ComposerState.FileAttachments" DocumentPathsChanged="@this.ComposerAttachmentsChanged" CatchAllDocuments="true" UseSmallForm="true" ShowMediaStatus="false" Provider="@this.Provider" OwnerChat="@this.ChatThread" EnsureOwnerChatAsync="@this.EnsureMediaImportChatAsync" KeepPreviewedText="@this.KeepPreviewedTextAsync" Disabled="@(!this.CanAttachFiles)"/>
+            <AttachDocuments Name="File Attachments" DocumentPaths="@this.ComposerState.FileAttachments" DocumentPathsChanged="@this.ComposerAttachmentsChanged" CatchAllDocuments="true" UseSmallForm="true" ShowMediaStatus="false" Provider="@this.Provider" OwnerChat="@this.ChatThread" EnsureOwnerChatAsync="@this.EnsureMediaImportChatAsync" KeepPreviewedText="@this.KeepPreviewedTextAsync" FoldersDropped="@this.FoldersDroppedCallback" FoldersRefusedHint="@this.DroppedFoldersHint" Disabled="@(!this.CanAttachFiles)"/>
 
             <MudTooltip Text="@T("Clear the message and its attachments")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
                 <MudIconButton Icon="@AppIcons.CLEAR" OnClick="@this.ClearComposerAsync" Disabled="@(!this.CanAttachFiles || !this.ComposerState.HasComposerContent)"/>
@@ -219,7 +226,7 @@
 
             @if (this.SettingsManager.AreToolsEnabled() || PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager))
             {
-                <ToolsAndDataPanel @ref="@this.toolsAndDataPanel" LLMProvider="@this.Provider" AreToolsShown="@this.SettingsManager.AreToolsEnabled()" AreDataSourcesShown="@PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager)" RequiredOutboundDataRestriction="@this.RestrictionsOfChat.OutboundData" SelectedToolIds="@this.selectedToolIds" SelectedToolIdsChanged="@this.SelectedToolIdsChanged" DataSourceOptions="@this.GetCurrentDataSourceOptions()" DataSourceOptionsChanged="@this.DataSourceOptionsWereChanged" DataSourcesAISelected="@this.GetAgentSelectedDataSources()" ReadOnly="@this.IsCurrentChatStreaming" RequestChosen="@this.PutRequestIntoComposerAsync"/>
+                <ToolsAndDataPanel @ref="@this.toolsAndDataPanel" LLMProvider="@this.Provider" AreToolsShown="@this.SettingsManager.AreToolsEnabled()" AreDataSourcesShown="@PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager)" RequiredOutboundDataRestriction="@this.RestrictionsOfChat.OutboundData" SelectedToolIds="@this.selectedToolIds" SelectedToolIdsChanged="@this.SelectedToolIdsChanged" SearchFolders="@this.CurrentSearchFolders" SearchFoldersChanged="@this.SearchFoldersChanged" DataSourceOptions="@this.GetCurrentDataSourceOptions()" DataSourceOptionsChanged="@this.DataSourceOptionsWereChanged" DataSourcesAISelected="@this.GetAISelectedDataSources()" ReadOnly="@this.IsCurrentChatStreaming" RequestChosen="@this.PutRequestIntoComposerAsync"/>
             }
             
             @if (this.SettingsManager.ConfigurationData.Confidence.ShowProviderConfidence)

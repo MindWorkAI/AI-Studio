@@ -33,6 +33,8 @@ internal sealed class IndexStoreDbContext(DbContextOptions<IndexStoreDbContext> 
 
     public DbSet<MailboxAuthStateEntity> MailboxAuthStates => this.Set<MailboxAuthStateEntity>();
 
+    public DbSet<GitRepositoryEntity> GitRepositories => this.Set<GitRepositoryEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var utcDateTimeOffsetConverter = new IndexStoreDateTimeOffsetConverter();
@@ -46,6 +48,7 @@ internal sealed class IndexStoreDbContext(DbContextOptions<IndexStoreDbContext> 
             entity.Property(dataSource => dataSource.DataSourceType).HasColumnName("data_source_type").IsRequired();
             entity.Property(dataSource => dataSource.EmbeddingProviderId).HasColumnName("embedding_provider_id").IsRequired();
             entity.Property(dataSource => dataSource.EmbeddingSignature).HasColumnName("embedding_signature").IsRequired();
+            entity.Property(dataSource => dataSource.ChunkingSignature).HasColumnName("chunking_signature");
             entity.Property(dataSource => dataSource.SourceHash).HasColumnName("source_hash").IsRequired().HasDefaultValue(string.Empty);
             entity.Property(dataSource => dataSource.VectorSize).HasColumnName("vector_size").HasDefaultValue(0);
             entity.Property(dataSource => dataSource.UpdatedAtUtc).HasColumnName("updated_at_utc").HasConversion(utcDateTimeOffsetConverter).IsRequired();
@@ -314,6 +317,23 @@ internal sealed class IndexStoreDbContext(DbContextOptions<IndexStoreDbContext> 
             entity.Property(state => state.DataSourceId).HasColumnName("data_source_id");
             entity.Property(state => state.FailedAtUtc).HasColumnName("failed_at_utc").HasConversion(utcDateTimeOffsetConverter).IsRequired();
             entity.Property(state => state.FailureMessage).HasColumnName("failure_message").IsRequired();
+        });
+
+        modelBuilder.Entity<GitRepositoryEntity>(entity =>
+        {
+            entity.ToTable("git_repositories");
+            entity.HasKey(repository => new { repository.DataSourceId, repository.RepositoryPath });
+
+            entity.Property(repository => repository.DataSourceId).HasColumnName("data_source_id");
+            entity.Property(repository => repository.RepositoryPath).HasColumnName("repository_path");
+            entity.Property(repository => repository.IndexedBranch).HasColumnName("indexed_branch").IsRequired();
+            entity.Property(repository => repository.SwitchApprovedUtc).HasColumnName("switch_approved_utc").HasConversion(utcDateTimeOffsetConverter);
+
+            entity
+                .HasOne<EmbeddingStateDataSourceEntity>()
+                .WithMany()
+                .HasForeignKey(repository => repository.DataSourceId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 

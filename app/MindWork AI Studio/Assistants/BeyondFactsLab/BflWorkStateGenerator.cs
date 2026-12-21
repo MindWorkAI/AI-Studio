@@ -53,8 +53,8 @@ public sealed class BflWorkStateGenerator(BeyondFactsLabStore store, BflConversa
     }
 
     /// <summary>
-    /// Lets the model write the draft of the work state of a step and stores it, replacing an earlier draft and
-    /// earlier suggestions.
+    /// Lets the model write the draft of the work state of a step and stores it, replacing an earlier draft. Its
+    /// suggestions join the earlier ones, see BflWorkState.AddSuggestions.
     /// </summary>
     /// <remarks>
     /// What goes wrong is reported through the message bus; the method itself does not fail. A confirmed work state
@@ -92,11 +92,11 @@ public sealed class BflWorkStateGenerator(BeyondFactsLabStore store, BflConversa
             sessionId = (await sessionService.TryBeginAsync(sessionKey, Tools.Components.BEYOND_FACTS_LAB_ASSISTANT.Name, cancellation, null, new(StringComparer.Ordinal))).SessionId;
             await this.NotifyAsync(location);
 
-            var answer = BflMarkdownSections.Read(await BflHiddenRequest.AskAsync(hidden, provider, request, requestMaterial.Images, cancellation.Token), location.Step, form);
+            var answer = BflMarkdownSections.Read(await BflHiddenRequest.AskAsync(hidden, provider, request, requestMaterial.Images, requestMaterial.OrganizationRules, cancellation.Token), location.Step, form);
             if (answer.Problems.Count > 0 && !cancellation.IsCancellationRequested)
             {
                 logger.LogInformation("The model wrote a work state of the BeyondFacts Lab with {Count} problems; it may correct them once.", answer.Problems.Count);
-                answer = BflMarkdownSections.Read(await BflHiddenRequest.AskAsync(hidden, provider, BflPromptComposer.ComposeWorkStateRepairRequest(answer.Problems), requestMaterial.Images, cancellation.Token), location.Step, form);
+                answer = BflMarkdownSections.Read(await BflHiddenRequest.AskAsync(hidden, provider, BflPromptComposer.ComposeWorkStateRepairRequest(answer.Problems), requestMaterial.Images, requestMaterial.OrganizationRules, cancellation.Token), location.Step, form);
             }
 
             if (cancellation.IsCancellationRequested)
@@ -115,7 +115,7 @@ public sealed class BflWorkStateGenerator(BeyondFactsLabStore store, BflConversa
 
             var workState = await store.LoadWorkStateAsync(location.ProjectId, location.Step);
             workState.Draft = BflWorkStateSections.ForStep(location.Step).ToDictionary(section => section.Key, section => answer.Sections.GetValueOrDefault(section.Key, string.Empty), StringComparer.Ordinal);
-            workState.FieldSuggestions = new(answer.FieldSuggestions, StringComparer.Ordinal);
+            workState.AddSuggestions(answer.FieldSuggestions);
             await store.SaveWorkStateAsync(location.ProjectId, location.Step, workState);
             status = AssistantSessionStatus.COMPLETED;
         }

@@ -15,24 +15,32 @@ public sealed record ChatCompletionDelta
     public string Content => ChatCompletionContent.GetText(this.RawContent) ?? string.Empty;
 
     /// <summary>
-    /// The reasoning as it arrived under the name vLLM, DeepSeek, and others use.
+    /// The reasoning text some providers stream next to the answer.
     /// </summary>
     /// <remarks>
-    /// Read as a raw element, as is the one below: a server which sends something other than a text
-    /// here must never make the whole line unreadable, which would drop its content as well.
+    /// Read only to tell that the model is reasoning, see ContentStreamChunk.IsReasoning.
     /// </remarks>
-    [JsonPropertyName("reasoning_content")]
-    public JsonElement? RawReasoningContent { get; set; }
+    public string? ReasoningContent { get; set; }
 
     /// <summary>
-    /// The reasoning as it arrived under the name Ollama, OpenRouter, Groq, and others use.
+    /// The reasoning text as other providers name it, such as Hetzner and OpenRouter.
     /// </summary>
     [JsonPropertyName("reasoning")]
     public JsonElement? RawReasoning { get; set; }
 
     /// <summary>
-    /// The text of the reasoning, whichever way it arrived, see ContentStreamChunk.Reasoning.
+    /// The reasoning text of this fragment, whichever of the two fields carried it.
     /// </summary>
     [JsonIgnore]
-    public string Reasoning => ChatCompletionReasoning.GetText(this.RawReasoningContent, this.RawReasoning, this.RawContent);
+    public string? ReasoningText => ChatCompletionReasoning.GetText(this.ReasoningContent, this.RawReasoning);
+
+    /// <summary>
+    /// Whether the model is reasoning in this fragment, in a field of its own or in a part of the content.
+    /// </summary>
+    /// <remarks>
+    /// Only words count. A server whose model has its thinking switched off may still send the blank
+    /// lines of an empty thought, and those must not show the model as thinking.
+    /// </remarks>
+    [JsonIgnore]
+    public bool IsReasoning => !string.IsNullOrWhiteSpace(this.ReasoningText) || ChatCompletionContent.HasThinking(this.RawContent);
 }

@@ -65,7 +65,12 @@ public class ContentBlock
     ///
     /// The clone carries what its chat demands, see OriginRestrictions, since its content may hold
     /// whatever the chat read. The chat demands everything a message it got from elsewhere carried, so
-    /// that replaces what the message carried before.
+    /// that replaces what the message carried before.<br/><br/>
+    ///
+    /// A managed attachment, such as a transcript, becomes an ordinary attachment of its file: the file
+    /// belongs to the chat, which deletes it whenever it deletes the attachment, or the chat. Should the
+    /// file be gone later on, the clone shows that like for any other file. A document the AI loaded from
+    /// the web stays behind.
     /// </remarks>
     /// <param name="restrictionsOfChat">What the chat of this block demands, see ChatThread.CaptureRestrictions.</param>
     /// <param name="changeHideState">Whether the clone gets the given hide state instead of the one of this block.</param>
@@ -78,8 +83,15 @@ public class ContentBlock
             text.SourcePassages = [];
 
         if (clone.Content is not null)
-            clone.Content.FileAttachments = clone.Content.FileAttachments.Select(attachment => attachment.WithoutStoredText()).ToList();
+            clone.Content.FileAttachments = clone.Content.FileAttachments.Where(attachment => attachment is not ManagedWebDocumentAttachment).Select(ApartFromChat).ToList();
 
         return clone;
     }
+
+    /// <summary>
+    /// The attachment for a place apart from its chat, see CloneApartFromChat.
+    /// </summary>
+    private static FileAttachment ApartFromChat(FileAttachment attachment) => attachment is ManagedAttachment managed
+        ? new FileAttachment(managed.Type, managed.FileName, managed.FilePath, managed.FileSizeBytes)
+        : attachment.WithoutStoredText();
 }

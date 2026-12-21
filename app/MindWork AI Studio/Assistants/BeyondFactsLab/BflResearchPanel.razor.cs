@@ -24,6 +24,12 @@ public partial class BflResearchPanel : MSGComponentBase
     [Inject]
     private BflResearchRunner Runner { get; init; } = null!;
 
+    [Inject]
+    private BflWebResearchConsent WebResearchConsent { get; init; } = null!;
+
+    [Inject]
+    private IDialogService DialogService { get; init; } = null!;
+
     /// <summary>
     /// Gets or sets the ID of the preparation whose research the area shows.
     /// </summary>
@@ -132,7 +138,7 @@ public partial class BflResearchPanel : MSGComponentBase
 
     private async Task StartAllAsync()
     {
-        if (!this.CanStart)
+        if (!this.CanStart || !await this.WebResearchConsent.AskAsync(this.DialogService, this.ProjectId))
             return;
 
         await this.Runner.RunAllAsync(this.ProjectId, this.Provider);
@@ -140,7 +146,7 @@ public partial class BflResearchPanel : MSGComponentBase
 
     private async Task StartAsync(BflResearchTopic topic)
     {
-        if (!this.CanStart)
+        if (!this.CanStart || !await this.WebResearchConsent.AskAsync(this.DialogService, this.ProjectId))
             return;
 
         this.expandedTopic = topic;

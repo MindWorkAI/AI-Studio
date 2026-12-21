@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -30,13 +31,45 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     public const int CHARACTERS_PER_TOKEN = 4;
 
     private readonly ConcurrentQueue<string> readFiles = new();
+    private readonly ConcurrentQueue<int?> requestedCharacterLimits = new();
     private readonly ConcurrentQueue<string> filteredTexts = new();
     private readonly ConcurrentQueue<IReadOnlyList<string>> filteredBatches = new();
+    private readonly ConcurrentQueue<string> filteredKinds = new();
+    private readonly ConcurrentQueue<string> requestedSecrets = new();
+    private readonly ConcurrentQueue<string> changedSecrets = new();
+
+    /// <summary>
+    /// The keys of the secrets the app asked the keyring for, in order, such as "tool::web_search::tavily.apiKey".
+    /// </summary>
+    /// <remarks>
+    /// The test runtime keeps no keyring, so it answers each of these questions as the runtime
+    /// answers when it cannot be reached: the secret stays unknown, as for somebody who never stored one.
+    /// </remarks>
+    public IReadOnlyList<string> RequestedSecrets => [..this.requestedSecrets];
+
+    /// <summary>
+    /// The keys of the secrets the app asked the keyring to store or to remove, in order.
+    /// </summary>
+    /// <remarks>
+    /// The test runtime keeps no keyring, so it refuses each of these requests, see SendAsync.
+    /// </remarks>
+    public IReadOnlyList<string> ChangedSecrets => [..this.changedSecrets];
 
     /// <summary>
     /// The paths of the files the app asked to read, in order.
     /// </summary>
     public IReadOnlyList<string> ReadFiles => [..this.readFiles];
+
+    /// <summary>
+    /// The character limits the app sent along with the files it asked to read, in order, or null where it sent none.
+    /// </summary>
+    public IReadOnlyList<int?> RequestedCharacterLimits => [..this.requestedCharacterLimits];
+
+    /// <summary>
+    /// Splits each file into the pages of a document at this text, as the runtime sends a Word file, or null to send
+    /// a text file.
+    /// </summary>
+    public string? PageBreak { get; set; }
 
     /// <summary>
     /// The texts the app asked to filter, in order, alone or as part of a batch.
@@ -48,6 +81,16 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// </summary>
     public IReadOnlyList<IReadOnlyList<string>> FilteredBatches => [..this.filteredBatches];
 
+    /// <summary>
+    /// The kinds of text the app named for each request to filter, in order, as the runtime spells them.
+    /// </summary>
+    public IReadOnlyList<string> FilteredKinds => [..this.filteredKinds];
+
+    /// <summary>
+    /// How long reading a file takes before its text arrives, for a test of a timeout.
+    /// </summary>
+    public TimeSpan ReadDelay { get; set; } = TimeSpan.Zero;
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var uri = request.RequestUri!;
@@ -56,16 +99,20 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
             case "/retrieval/fs/extract":
                 var query = HttpUtility.ParseQueryString(uri.Query);
                 var path = query["path"] ?? string.Empty;
+                int? maxCharacters = int.TryParse(query["max_characters"], NumberStyles.None, CultureInfo.InvariantCulture, out var limit) ? limit : null;
                 this.readFiles.Enqueue(path);
+                this.requestedCharacterLimits.Enqueue(maxCharacters);
+                await Task.Delay(this.ReadDelay, cancellationToken);
 
                 var content = await File.ReadAllTextAsync(path, cancellationToken);
-                return Answer(this.StreamFile(query["stream_id"] ?? string.Empty, content), "text/event-stream");
+                return Answer(this.StreamFile(query["stream_id"] ?? string.Empty, content, maxCharacters), "text/event-stream");
 
             case "/security/prompt-injection/sanitize":
                 using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
                 {
                     var text = body.RootElement.GetProperty("text").GetString() ?? string.Empty;
                     this.filteredTexts.Enqueue(text);
+                    this.filteredKinds.Enqueue(body.RootElement.GetProperty("kind").GetString() ?? string.Empty);
 
                     var filtered = this.Filter(text);
                     return Answer(JsonSerializer.Serialize(ToResponse(filtered)), "application/json");
@@ -76,10 +123,27 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                 {
                     var texts = body.RootElement.GetProperty("texts").EnumerateArray().Select(text => text.GetString() ?? string.Empty).ToList();
                     this.filteredBatches.Enqueue(texts);
+                    this.filteredKinds.Enqueue(body.RootElement.GetProperty("kind").GetString() ?? string.Empty);
                     foreach (var text in texts)
                         this.filteredTexts.Enqueue(text);
 
                     return Answer(JsonSerializer.Serialize(new { results = texts.Select(text => ToResponse(this.Filter(text))) }), "application/json");
+                }
+
+            case "/secrets/get":
+                using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
+                {
+                    this.requestedSecrets.Enqueue(body.RootElement.GetProperty("destination").GetString() ?? string.Empty);
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }
+
+            // The test runtime keeps no keyring, so storing or removing a secret fails, as when the runtime cannot be reached:
+            case "/secrets/store":
+            case "/secrets/delete":
+                using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
+                {
+                    this.changedSecrets.Enqueue(body.RootElement.GetProperty("destination").GetString() ?? string.Empty);
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
                 }
 
             case "/tokenizer/count":
@@ -95,19 +159,65 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     }
 
     /// <summary>
-    /// The events the runtime sends for a text file: its filtered text, then what the filter removed.
+    /// The events the runtime sends for a file: its filtered text, then what the filter removed.
     /// </summary>
-    private string StreamFile(string streamId, string content)
+    /// <remarks>
+    /// Without a limit, a text file goes as one line, as far as the tests need it. With a limit, it goes line by line, as
+    /// the runtime sends it, until the lines fill the limit; the notice that the file holds more follows, if it does. The
+    /// runtime counts each line with the line break the app adds, and a line of nothing but whitespace not at all, see
+    /// CharacterBudget in runtime/src/file_data.rs. Pages, see PageBreak, go and count the same way.
+    /// </remarks>
+    private string StreamFile(string streamId, string content, int? maxCharacters)
     {
-        var filtered = this.Filter(content);
+        var parts = this.PageBreak is { } pageBreak ? content.Split(pageBreak) : maxCharacters is null ? [content] : LinesOf(content);
         var events = new StringBuilder();
-        AppendEvent(new { content = filtered.Text, stream_id = streamId, metadata = new { Text = new { line_number = 1 } } });
-        if (filtered.Findings.Length > 0)
-            AppendEvent(new { content = string.Empty, stream_id = streamId, metadata = new { PromptInjection = new { findings = filtered.Findings, redacted_count = filtered.Findings.Length } } });
+        var findings = new List<object>();
+        var spent = 0;
+        var isShortened = false;
+        for (var index = 0; index < parts.Length; index++)
+        {
+            if (spent >= maxCharacters)
+            {
+                isShortened = parts.Skip(index).Any(part => !string.IsNullOrWhiteSpace(part));
+                break;
+            }
+
+            var filtered = this.Filter(parts[index]);
+            findings.AddRange(filtered.Findings);
+            AppendEvent(new { content = filtered.Text, stream_id = streamId, metadata = this.MetadataOf(index + 1) });
+            if (!string.IsNullOrWhiteSpace(filtered.Text))
+                spent += filtered.Text.Length + 1;
+        }
+
+        if (isShortened)
+            AppendEvent(new { content = string.Empty, stream_id = streamId, metadata = new { Error = new { code = "CONTENT_SHORTENED", message = "Reading stopped at the character limit of the app, before the end of the content.", page_number = (int?)null, detected_format = (string?)null } } });
+
+        if (findings.Count > 0)
+            AppendEvent(new { content = string.Empty, stream_id = streamId, metadata = new { PromptInjection = new { findings, redacted_count = findings.Count } } });
 
         return events.ToString();
 
         void AppendEvent(object sseEvent) => events.Append("data: ").Append(JsonSerializer.Serialize(sseEvent)).Append("\n\n");
+    }
+
+    /// <summary>
+    /// The metadata of the line or page with this number.
+    /// </summary>
+    private object MetadataOf(int number) => this.PageBreak is null
+        ? new { Text = new { line_number = number } }
+        : new { Document = new { page_number = number, page_is_exact = true, image = (object?)null } };
+
+    /// <summary>
+    /// The lines of a text as the runtime reads them: split at each line feed, without a carriage return before it, and
+    /// without an empty line after the last line feed.
+    /// </summary>
+    private static string[] LinesOf(string content)
+    {
+        var lines = content.Split('\n');
+        for (var index = 0; index < lines.Length - 1; index++)
+            lines[index] = lines[index].EndsWith('\r') ? lines[index][..^1] : lines[index];
+
+        return content.EndsWith('\n') || content.Length == 0 ? lines[..^1] : lines;
     }
 
     private FilteredText Filter(string text)

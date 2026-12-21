@@ -13,8 +13,9 @@ namespace AIStudio.Tests.Tools;
 /// </summary>
 /// <remarks>
 /// The BeyondFacts Lab keeps at most as much text of a document as a prompt can ever carry, whatever the size of the
-/// file. The runtime tells what its filter removed only at the end of a file, so the limit must not end the read
-/// early.<br/><br/>
+/// file. The app passes its limit to the runtime, which stops reading there and tells whether the file holds more, so
+/// the beginning of a file of several gigabytes takes no longer than a small file. What the filter removed is reported
+/// for the content the runtime sent.<br/><br/>
 /// FakeRuntime plays the runtime. Reading a file reports through the guard of the application's service provider,
 /// so these tests replace it while they run and must not run in parallel.
 /// </remarks>
@@ -93,6 +94,21 @@ public sealed class FileExtractionLimitTests
     }
 
     [Test]
+    public async Task AFileWhichEndsRightAtTheLimitIsNotShortened()
+    {
+        var path = await this.WriteFileAsync(new string('a', 600));
+
+        var extraction = await this.rustService.ReadArbitraryFileData(path, int.MaxValue, maxCharacters: 600);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(extraction.IsShortened, Is.False, "A file which ends right at the limit is complete.");
+            Assert.That(extraction.Content.TrimEnd(), Is.EqualTo(new string('a', 600)));
+            Assert.That(extraction.Content, Has.Length.LessThanOrEqualTo(600), "Not even a line break may cross the limit.");
+        }
+    }
+
+    [Test]
     public async Task WithoutALimitTheWholeFileIsKept()
     {
         var text = new string('a', 10_000);
@@ -135,6 +151,53 @@ public sealed class FileExtractionLimitTests
         {
             Assert.That(extraction.IsShortened, Is.True);
             Assert.That(extraction.Content, Is.EqualTo(new string('a', 99)), "The limit left half of a character behind.");
+        }
+    }
+
+    [Test]
+    public async Task TheLimitReachesTheRuntime()
+    {
+        var path = await this.WriteFileAsync("A short note.");
+
+        await this.rustService.ReadArbitraryFileData(path, int.MaxValue, maxCharacters: 600);
+        await this.rustService.ReadArbitraryFileData(path, int.MaxValue);
+
+        Assert.That(this.runtime.RequestedCharacterLimits, Is.EqualTo(new int?[] { 600, null }), "Without a limit, the runtime has to read the whole file.");
+    }
+
+    [Test]
+    public async Task ContentWhichFillsTheLimitIsShortenedWhenTheRuntimeLeftMoreOut()
+    {
+        // The first line fills the limit, so the runtime sends no more and says that the file holds more:
+        var path = await this.WriteFileAsync(new string('a', 600) + "\nThe rest of the file.");
+
+        var extraction = await this.rustService.ReadArbitraryFileData(path, int.MaxValue, maxCharacters: 600);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(extraction.IsSuccess, Is.True, "Keeping only the beginning is no failure.");
+            Assert.That(extraction.IsShortened, Is.True, "The caller did not learn that the runtime left content out.");
+            Assert.That(extraction.Content, Is.EqualTo(new string('a', 600)));
+        }
+    }
+
+    [Test]
+    public async Task TheLastPageArrivesAlthoughTheRuntimeLeftContentOut()
+    {
+        // The app keeps each page of a document back until the next one arrives, so the second page is still on its way
+        // when the runtime says that it left the third one out:
+        this.runtime.PageBreak = "\f";
+        var path = await this.WriteFileAsync($"first page\f{new string('b', 100)}\fthird page");
+
+        var extraction = await this.rustService.ReadArbitraryFileData(path, int.MaxValue, maxCharacters: 50);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(extraction.IsShortened, Is.True);
+            Assert.That(extraction.Content, Does.Contain("first page"));
+            Assert.That(extraction.Content, Does.Contain("<!-- Page 2 -->"), "The notice of the runtime swallowed the page the app still held.");
+            Assert.That(extraction.Content, Does.Not.Contain("third page"));
+            Assert.That(extraction.Content, Has.Length.LessThanOrEqualTo(50));
         }
     }
 

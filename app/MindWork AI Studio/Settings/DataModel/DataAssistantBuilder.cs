@@ -8,7 +8,7 @@ namespace AIStudio.Settings.DataModel;
 /// Stores the default options for the Assistant Builder.
 /// </summary>
 /// <param name="configSelection">The managed-configuration selector.</param>
-public sealed class DataAssistantBuilder(Expression<Func<Data, DataAssistantBuilder>>? configSelection = null)
+public sealed class DataAssistantBuilder(Expression<Func<Data, DataAssistantBuilder>>? configSelection = null) : IOptionalToolSelection
 {
     /// <summary>
     /// Initializes an unmanaged Assistant Builder settings instance.
@@ -41,4 +41,10 @@ public sealed class DataAssistantBuilder(Expression<Func<Data, DataAssistantBuil
     /// Gets or sets the minimum confidence a provider needs for building assistants.
     /// </summary>
     public ConfidenceLevel MinimumProviderConfidence { get; set; } = ManagedConfiguration.Register(configSelection, value => value.MinimumProviderConfidence, ConfidenceLevel.NONE);
+
+    /// <inheritdoc/>
+    public bool ShowToolSelection { get; set; } = ManagedConfiguration.Register(configSelection, x => x.ShowToolSelection, true);
+
+    /// <inheritdoc/>
+    public HashSet<string> PreselectedToolIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedToolIds, []);
 }

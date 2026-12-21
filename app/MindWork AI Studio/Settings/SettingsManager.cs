@@ -20,7 +20,7 @@ public sealed class SettingsManager
     public readonly record struct ToolMinimumProviderConfidenceResolution(ConfidenceLevel ConfidenceLevel, string Source);
 
     private const string SETTINGS_FILENAME = "settings.json";
-    private const Version CURRENT_SETTINGS_VERSION = Version.V6;
+    private const Version CURRENT_SETTINGS_VERSION = Version.V8;
     
     private readonly record struct SettingsVersionReadResult(Version Version, SettingsWriteBlockReason FailureReason);
     
@@ -186,11 +186,13 @@ public sealed class SettingsManager
             }
 
             this.logger.LogInformation("No valid current-version settings backup was found. Migrating the settings file.");
-            settingsData = SettingsMigrations.Migrate(this.logger, settingsVersion.Version, await File.ReadAllTextAsync(settingsPath), JSON_OPTIONS);
+            var settingsJson = await File.ReadAllTextAsync(settingsPath);
+            settingsData = SettingsMigrations.Migrate(this.logger, settingsVersion.Version, settingsJson, JSON_OPTIONS);
 
             // Compatibility shim, remove after 2027-10-31, see KeepTheLegacyEncryptionExportFormat.
-            // Settings of an older version always come from before the export format existed:
-            settingsData.App.EnterpriseEncryptionExportFormat = EnterpriseEncryptionFormat.V1;
+            // Settings up to version V5 come from before the export format existed, but settings of
+            // version V6 may hold it already:
+            KeepTheLegacyEncryptionExportFormat(settingsData, settingsJson);
 
             this.PrepareLoadedSettings(settingsData);
             await this.StoreSettingsSnapshot(settingsData, settingsPath);
@@ -452,33 +454,13 @@ public sealed class SettingsManager
         }
 
         //
-        // We write the new settings next to the previous ones and replace them afterwards, so that
-        // no crash can leave a half-written settings file behind. The temporary file has to live in
-        // the configuration directory for that: replacing a file is a rename, and a rename across a
-        // file system boundary falls back to copying, which is exactly what we want to avoid. The
-        // temporary directory of the operating system is such another file system under Flatpak.
+        // AtomicFile writes the new settings next to the previous ones and replaces them afterwards,
+        // so that no crash can leave a half-written settings file behind. The settings also have to
+        // reach the disk first: the backup file is written at the same moment, so after a power
+        // failure, it would be no better off than the settings file, and falling back to it blocks
+        // storing the settings anyway.
         //
-        var tempFile = $"{settingsPath}.tmp-{Guid.NewGuid():N}";
-        try
-        {
-            await File.WriteAllTextAsync(tempFile, settingsJson);
-            File.Move(tempFile, settingsPath, true);
-        }
-        catch
-        {
-            try
-            {
-                if (File.Exists(tempFile))
-                    File.Delete(tempFile);
-            }
-            catch (Exception cleanupException)
-            {
-                this.logger.LogWarning(cleanupException, $"Failed to delete the temporary settings file '{tempFile}'.");
-            }
-
-            throw;
-        }
-
+        await AtomicFile.WriteTextAsync(settingsPath, settingsJson, new UTF8Encoding(false), CancellationToken.None, flushToDisk: true, logger: this.logger);
         this.logger.LogInformation($"Stored the settings to '{settingsPath}'.");
     }
     
@@ -493,13 +475,16 @@ public sealed class SettingsManager
     /// </remarks>
     public void InjectSendShortcut(Dictionary<string, object?> attributes) => attributes[SendBehaviorExtensions.SEND_SHORTCUT_ATTRIBUTE] = this.ConfigurationData.Chat.ShortcutSendBehavior.SendShortcutName;
 
+    /// <summary>
+    /// The global minimum confidence level; NONE when neither the user nor the organization enforces one.
+    /// </summary>
+    public ConfidenceLevel GlobalMinimumConfidenceLevel => this.ConfigurationData.Confidence is { EnforceGlobalMinimumConfidence: true, GlobalMinimumConfidence: not ConfidenceLevel.NONE and not ConfidenceLevel.UNKNOWN }
+        ? this.ConfigurationData.Confidence.GlobalMinimumConfidence
+        : ConfidenceLevel.NONE;
+
     public ConfidenceLevel GetMinimumConfidenceLevel(Tools.Components component)
     {
-        var minimumLevel = ConfidenceLevel.NONE;
-        var enforceGlobalMinimumConfidence = this.ConfigurationData.Confidence is { EnforceGlobalMinimumConfidence: true, GlobalMinimumConfidence: not ConfidenceLevel.NONE and not ConfidenceLevel.UNKNOWN };
-        if (enforceGlobalMinimumConfidence)
-            minimumLevel = this.ConfigurationData.Confidence.GlobalMinimumConfidence;
-        
+        var minimumLevel = this.GlobalMinimumConfidenceLevel;
         var componentMinimumLevel = component.MinimumConfidence(this);
         if (componentMinimumLevel > minimumLevel)
             minimumLevel = componentMinimumLevel;
@@ -640,6 +625,18 @@ public sealed class SettingsManager
         // When there is an app-wide preselected provider, and it has a confidence level that is high enough, we return it:
         return this.ConfigurationData.Providers.FirstOrDefault(x => x.Id == this.ConfigurationData.App.PreselectedProvider && this.IsProviderUsable(x.UsedLLMProvider, minimumLevel)) ?? Provider.NONE;
     }
+
+    /// <summary>
+    /// The ID of the provider which serves as the app-wide default.
+    /// </summary>
+    /// <remarks>
+    /// With exactly one configured provider, that one is the default, whatever the settings name, as in
+    /// GetPreselectedProvider. Neither a prohibition nor the confidence level is checked here: whoever uses
+    /// the provider checks them, e.g., AIOperationProviderChoice. The ID is empty when no default is set.
+    /// </remarks>
+    public string AppDefaultProviderId => this.ConfigurationData.Providers.Count == 1
+        ? this.ConfigurationData.Providers[0].Id
+        : this.ConfigurationData.App.PreselectedProvider;
 
     public Provider GetChatProviderForLoadedChat(string? chatProviderId = null)
     {
@@ -1097,32 +1094,13 @@ public sealed class SettingsManager
 
     public bool AreToolsEnabled() => this.ConfigurationData.Tools.EnableTools;
 
+    /// <summary>
+    /// Whether a component shows its tool selection.
+    /// </summary>
     /// <remarks>
-    /// The document analysis is deliberately absent: there its policy names the tools, so the user
-    /// has nothing to select.
+    /// See ComponentsExtensions.GetToolSelection.
     /// </remarks>
-    public bool IsToolSelectionVisible(AIStudio.Tools.Components component) => component switch
-    {
-        AIStudio.Tools.Components.CHAT or
-        AIStudio.Tools.Components.CODING_ASSISTANT or
-        AIStudio.Tools.Components.SLIDE_BUILDER_ASSISTANT => true,
-        _ => this.ConfigurationData.Tools.VisibleToolSelectionComponents.Contains(component.ToString()),
-    };
-
-    public void SetToolSelectionVisibility(AIStudio.Tools.Components component, bool isVisible)
-    {
-        if (component is
-            AIStudio.Tools.Components.CHAT or
-            AIStudio.Tools.Components.CODING_ASSISTANT or
-            AIStudio.Tools.Components.SLIDE_BUILDER_ASSISTANT)
-            return;
-
-        var key = component.ToString();
-        if (isVisible)
-            this.ConfigurationData.Tools.VisibleToolSelectionComponents.Add(key);
-        else
-            this.ConfigurationData.Tools.VisibleToolSelectionComponents.Remove(key);
-    }
+    public bool IsToolSelectionVisible(AIStudio.Tools.Components component) => component.GetToolSelection(this.ConfigurationData).IsVisible;
 
     /// <summary>
     /// Resolves which provider confidence a tool collection needs, and where that value came from.

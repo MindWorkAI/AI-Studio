@@ -41,5 +41,5 @@ public sealed record AIJobSnapshot
     /// </remarks>
     public bool IsOutcomeSeen { get; init; }
 
-    public bool IsActive => this.Status is AIJobStatus.QUEUED or AIJobStatus.WAITING_FOR_REMOTE or AIJobStatus.RUNNING;
+    public bool IsActive => this.Status is AIJobStatus.QUEUED or AIJobStatus.WAITING_FOR_REMOTE or AIJobStatus.RUNNING or AIJobStatus.WAITING_FOR_APPROVAL;
 }

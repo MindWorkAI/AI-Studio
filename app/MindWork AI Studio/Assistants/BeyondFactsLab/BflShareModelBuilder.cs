@@ -8,8 +8,8 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A session holds the details of every step, its confirmed work state, its conversation as the person saw it, and the
-/// confirmed materials the lab wrote. It leaves out everything the research team does not need and which would point
+/// A session holds the details of every step, among them the card sort and the stories from other perspectives, its
+/// confirmed work state, its conversation as the person saw it, and the confirmed materials the lab wrote. It leaves out everything the research team does not need and which would point
 /// to the person: the name of the preparation, the content and the file names of the material, the texts of the
 /// research on the web, which describe the event, the fields which pin down the event, drafts, and hidden messages. The
 /// reflection folder stays out as well, since it only repeats the confirmed work states. AI Studio keeps no profile
@@ -45,7 +45,8 @@ public static class BflShareModelBuilder
 
     /// <summary>
     /// Appends what the research team needs to read the session: the version of AI Studio, the date, how much material
-    /// the person added, and on which topics the lab researched.
+    /// the person added, on which topics the lab researched, how many people it researched in depth, and whom the test
+    /// situation simulates.
     /// </summary>
     /// <param name="text">The session so far.</param>
     /// <param name="input">What the session is put together from.</param>
@@ -61,12 +62,24 @@ public static class BflShareModelBuilder
         AppendItem(text, TB("Shared on"), input.SharedAtUtc.ToLocalTime().ToString("d", input.Culture));
         AppendItem(text, TB("Material"), string.Format(input.Culture, TB("{0} documents, {1} recordings, {2} images"), documents, recordings, images));
         AppendItem(text, TB("Research on the web"), topics.Count > 0 ? string.Join(", ", topics) : TB("none"));
+        AppendItem(text, TB("People researched in depth"), input.ResearchedPeople.ToString(input.Culture));
+        AppendItem(text, TB("Simulation in the test situation"), Simulation(input));
         AppendItem(text, TB("Personal disclosures"), input.IncludePersonalDisclosures ? TB("included") : TB("left out"));
     }
 
     /// <summary>
-    /// Appends a step: its details, its confirmed work state, its conversation, and for the last step the confirmed
-    /// materials.
+    /// Describes whom the test situation simulates: the mode and how many people, without their names.
+    /// </summary>
+    /// <param name="input">What the session is put together from.</param>
+    private static string Simulation(BflShareInput input)
+    {
+        var simulation = input.Simulation ?? BflEffectiveSimulation.GENERIC;
+        return simulation.People.Count is 0 ? simulation.Mode.Title : string.Format(input.Culture, TB("{0} ({1} simulated)"), simulation.Mode.Title, simulation.People.Count);
+    }
+
+    /// <summary>
+    /// Appends a step: its details, the stories from other perspectives of the step "Values and perspectives", its
+    /// confirmed work state, its conversation, and for the last step the confirmed materials.
     /// </summary>
     /// <param name="text">The session so far.</param>
     /// <param name="step">The step.</param>
@@ -75,6 +88,9 @@ public static class BflShareModelBuilder
     {
         text.AppendLineLF().Append("## ").AppendLineLF(step.Title);
         AppendDetails(text, step, input);
+        if (step is BflStep.VALUES_AND_PERSPECTIVES)
+            AppendStories(text, input);
+
         AppendWorkState(text, step, input);
         AppendConversation(text, step, input);
         if (step is BflStep.RESULTS)
@@ -108,8 +124,79 @@ public static class BflShareModelBuilder
                 AppendItem(text, field.Label, value);
         }
 
+        if (step is BflStep.VALUES_AND_PERSPECTIVES && input.ValueDeck is { } deck && form?.CardSort is { IsEmpty: false } cardSort)
+        {
+            any = true;
+            AppendCardSort(text, cardSort, deck);
+        }
+
         if (!any)
             text.Append('_').Append(TB("No details.")).AppendLineLF("_");
+    }
+
+    /// <summary>
+    /// Appends the card sort of the person: the category of every value of the deck, the values of their own, and
+    /// those they chose to look at more closely, with the names the person saw.
+    /// </summary>
+    /// <param name="text">The session so far.</param>
+    /// <param name="cardSort">The card sort of the person.</param>
+    /// <param name="deck">The value deck in the language of the app.</param>
+    private static void AppendCardSort(StringBuilder text, BflCardSort cardSort, BflValueDeck deck)
+    {
+        text.Append("**").Append(TB("Card sort")).AppendLineLF(":**").AppendLineLF();
+        foreach (var card in deck.Cards)
+            AppendItem(text, card.Name, cardSort.CategoryOf(card.Id).Title);
+
+        var ownValues = cardSort.OwnValues.Select(value => value.Definition.Trim().Length is 0 ? value.Name.Trim() : $"{value.Name.Trim()} ({value.Definition.Trim()})").ToList();
+        AppendItem(text, TB("Own values"), ownValues.Count is 0 ? TB("None") : string.Join("; ", ownValues));
+
+        var focus = cardSort.FocusIn(deck).Select(valueId => cardSort.NameOf(valueId, deck)?.Trim()).ToList();
+        AppendItem(text, TB("To look at more closely"), focus.Count is 0 ? TB("None") : string.Join(", ", focus));
+        text.AppendLineLF();
+    }
+
+    /// <summary>
+    /// Appends how many stories of each kind the person read in the window "Another reality", and with personal
+    /// disclosures the stories themselves, in the order the person read them.
+    /// </summary>
+    /// <remarks>
+    /// The perspectives the person chose may tell something about the person, and so may the stories written for them.
+    /// The links, the search queries, and the pages the search opened stay out, since they may name the event.
+    /// </remarks>
+    /// <param name="text">The session so far.</param>
+    /// <param name="input">What the session is put together from.</param>
+    private static void AppendStories(StringBuilder text, BflShareInput input)
+    {
+        text.AppendLineLF().Append("### ").AppendLineLF(TB("Stories from other perspectives")).AppendLineLF();
+        if (input.Stories is not { } stories)
+        {
+            text.Append('_').Append(TB("AI Studio could not read the stories.")).AppendLineLF("_");
+            return;
+        }
+
+        var summaries = stories.Stories.Count(story => story.Kind is BflStoryKind.LITERATURE);
+        AppendItem(text, TB("Summaries of published texts"), summaries.ToString(input.Culture));
+        AppendItem(text, TB("Fictional, AI-generated scenes"), (stories.Stories.Count - summaries).ToString(input.Culture));
+        if (stories.Stories.Count is 0)
+            return;
+
+        if (!input.IncludePersonalDisclosures)
+        {
+            text.AppendLineLF().Append('_').Append(TB("The stories themselves are left out, as they may contain personal disclosures.")).AppendLineLF("_");
+            return;
+        }
+
+        foreach (var story in stories.Stories.OrderBy(story => story.CreatedAtUtc))
+        {
+            text.AppendLineLF().Append("#### ").AppendLineLF(story.Kind.Label).AppendLineLF();
+            AppendItem(text, TB("Perspective"), story.Perspective);
+            if (story.Kind is BflStoryKind.LITERATURE)
+                AppendItem(text, TB("Source"), $"{story.Author.Trim()}: {story.Work.Trim()}");
+            else if (story.SearchOutcome is BflStorySearchOutcome.NO_VERIFIED_SOURCE)
+                AppendItem(text, TB("Web search"), TB("found no text from this perspective whose source the lab could check"));
+
+            text.AppendLineLF().AppendLineLF(WithLineBreaks(story.Text));
+        }
     }
 
     /// <summary>

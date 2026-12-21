@@ -5,23 +5,12 @@ namespace AIStudio.Provider.Anthropic;
 /// </summary>
 /// <remarks>
 /// Thinking travels apart from the text, so that it never becomes part of the answer; it only tells
-/// that the model thinks, see ContentStreamChunk.Reasoning.
+/// that the model thinks, see ContentStreamChunk.IsReasoning.
 /// </remarks>
 /// <param name="TextDelta">The text this line carried, empty when it carried none.</param>
 /// <param name="Usage">What the provider said the request carried, unknown on every line but the message start.</param>
 public readonly record struct AnthropicStreamPart(string TextDelta, TokenUsage Usage = default)
 {
-    /// <summary>
-    /// The thinking this line carried, empty when it carried none.
-    /// </summary>
-    public string ThinkingDelta { get; init; } = string.Empty;
-
-    /// <summary>
-    /// Whether this line opens or closes a block of thoughts, which tells how long the model thought also
-    /// when its thoughts arrive without text, see ContentStreamChunk.IsThinking.
-    /// </summary>
-    public bool IsThinking { get; init; }
-
     /// <summary>
     /// The part of a line that says nothing to the user, such as an opening or closing block.
     /// </summary>
@@ -35,4 +24,15 @@ public readonly record struct AnthropicStreamPart(string TextDelta, TokenUsage U
     /// all is the tool calling loop's decision, which knows which round this is.
     /// </remarks>
     public bool HasContent => this.TextDelta.Length > 0;
+
+    /// <summary>
+    /// Whether this line carried thinking of the model, or opened or closed a block of thoughts, see
+    /// ContentStreamChunk.IsReasoning.
+    /// </summary>
+    /// <remarks>
+    /// The thinking itself still does not show; only that it happens does. The start and the end of a
+    /// block count as well, so that how long the model thought shows also when its thoughts arrive
+    /// without text, as redacted ones always do.
+    /// </remarks>
+    public bool IsReasoning { get; init; }
 }

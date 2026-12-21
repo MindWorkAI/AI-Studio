@@ -9,11 +9,6 @@ namespace AIStudio.Provider.OpenAI;
 public readonly record struct ChatCompletionStreamPart(string TextDelta, IList<ISource> Sources, TokenUsage Usage = default)
 {
     /// <summary>
-    /// The reasoning this line carried, apart from the text, see ContentStreamChunk.Reasoning.
-    /// </summary>
-    public string ReasoningDelta { get; init; } = string.Empty;
-
-    /// <summary>
     /// The part of a line which says nothing to the user, such as a fragment of a tool call.
     /// </summary>
     public static ChatCompletionStreamPart Nothing => new(string.Empty, []);
@@ -26,4 +21,9 @@ public readonly record struct ChatCompletionStreamPart(string TextDelta, IList<I
     /// all is the tool calling loop's decision, which knows which round this is.
     /// </remarks>
     public bool HasContent => this.TextDelta.Length > 0 || this.Sources.Count > 0;
+
+    /// <summary>
+    /// Whether this line carried reasoning of the model, see ContentStreamChunk.IsReasoning.
+    /// </summary>
+    public bool IsReasoning { get; init; }
 }

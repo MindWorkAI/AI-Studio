@@ -39,11 +39,12 @@ public static class ToolCatalogItemExtensions
         /// Several reasons can apply at once, such as a missing setting and a provider without the
         /// confidence the tool needs. One justified paragraph reads better than a stack of short lines.
         /// </remarks>
-        /// <param name="providerConfidence">The confidence of the provider in use.</param>
+        /// <param name="providerConfidence">The confidence of the provider in use; with several, the lowest among them.</param>
         /// <param name="requiredOutboundData">Where the chat may still send data, because of the content it read.</param>
         /// <param name="settings">The settings of the app.</param>
+        /// <param name="hasSeveralProviders">Whether several models work with the tools, e.g., in a comparison series.</param>
         /// <returns>The reasons, or an empty text when the entry can be selected.</returns>
-        public string GetUnavailableText(ConfidenceLevel providerConfidence, OutboundDataRequirement requiredOutboundData, Data settings)
+        public string GetUnavailableText(ConfidenceLevel providerConfidence, OutboundDataRequirement requiredOutboundData, Data settings, bool hasSeveralProviders = false)
         {
             var reasons = new List<string>(4);
             if (!item.ConfigurationState.IsConfigured)
@@ -53,7 +54,12 @@ public static class ToolCatalogItemExtensions
                 reasons.Add(TA("This tool has been disabled by your organization."));
 
             if (!ToolSelectionRules.IsProviderConfidenceAllowed(providerConfidence, item.MinimumProviderConfidence))
-                reasons.Add(string.Format(TB("This tool requires provider confidence {0}. The selected provider has {1}."), item.MinimumProviderConfidence.Name, providerConfidence.Name));
+                reasons.Add(string.Format(
+                    hasSeveralProviders
+                        ? TB("This tool requires provider confidence {0}. The selected provider with the lowest confidence has {1}.")
+                        : TB("This tool requires provider confidence {0}. The selected provider has {1}."),
+                    item.MinimumProviderConfidence.Name,
+                    providerConfidence.Name));
 
             if (!ToolSelectionRules.IsOutboundDataAllowed(requiredOutboundData.Restriction, item))
                 reasons.Add(requiredOutboundData.GetToolBlockedMessage(settings));

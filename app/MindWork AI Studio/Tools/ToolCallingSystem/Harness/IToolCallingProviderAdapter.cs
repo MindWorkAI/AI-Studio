@@ -1,3 +1,5 @@
+using AIStudio.Provider;
+
 namespace AIStudio.Tools.ToolCallingSystem.Harness;
 
 /// <summary>
@@ -31,8 +33,13 @@ public interface IToolCallingProviderAdapter
     /// <returns>
     /// The events of this round: any number of TEXT_DELTA events, closed by one ROUND_COMPLETED
     /// event carrying the outcome, whose End says whether the model finished the round. A stream
-    /// which ends without that closing event is a failed round; it ends the loop without an error
-    /// message because the stream reader has already told the user what went wrong.
+    /// which ends without that closing event is a failed round: its request failed, or a timeout or
+    /// a broken connection cut off its stream, cf. ServerSentEvent.STREAM_FAILURE. It ends the loop
+    /// without an error message, because the stream reader has already told the user what went
+    /// wrong.<br/><br/>
+    /// A stream which the user stopped may still complete its round, as one which was cut off. The
+    /// loop sees the stop on its token and ends without a word, before it reports an early end or
+    /// runs a call which the user no longer wants.
     /// </returns>
     public IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, CancellationToken token = default);
 

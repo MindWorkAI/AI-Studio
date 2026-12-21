@@ -9,14 +9,14 @@ namespace AIStudio.Provider.OpenAI;
 public readonly record struct ResponsesStreamPart(string TextDelta, IList<ISource> Sources, TokenUsage Usage = default)
 {
     /// <summary>
-    /// Whether this line marks where the model starts or ends to think, see ResponsesReasoningItems.
-    /// </summary>
-    public bool IsThinking { get; init; }
-
-    /// <summary>
     /// The part of a line which says nothing to the user, such as a bookkeeping event.
     /// </summary>
     public static ResponsesStreamPart Nothing => new(string.Empty, []);
+
+    /// <summary>
+    /// The part of a line which says that the model reasons, and nothing else.
+    /// </summary>
+    public static ResponsesStreamPart Reasoning => new(string.Empty, []) { IsReasoning = true };
 
     /// <summary>
     /// Whether this part has anything to show at all.
@@ -26,4 +26,10 @@ public readonly record struct ResponsesStreamPart(string TextDelta, IList<ISourc
     /// all is the tool calling loop's decision, which knows which round this is.
     /// </remarks>
     public bool HasContent => this.TextDelta.Length > 0 || this.Sources.Count > 0;
+
+    /// <summary>
+    /// Whether this line says that the model reasons, see ContentStreamChunk.IsReasoning: a piece of
+    /// its reasoning arrives, or a reasoning item starts or ends, see ResponsesReasoningItems.
+    /// </summary>
+    public bool IsReasoning { get; init; }
 }

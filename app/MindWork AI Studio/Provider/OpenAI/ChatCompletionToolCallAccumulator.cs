@@ -128,8 +128,15 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
 
         this.hasReadAnything = true;
         
-        if (!string.IsNullOrEmpty(delta.ReasoningContent))
-            this.reasoning.Append(delta.ReasoningContent);
+        //
+        // Only the reasoning of a field of its own goes back to the provider. Thinking which arrives
+        // as a part of the content, as at Mistral's API, still says that the model is reasoning.
+        //
+        var reasoningText = delta.ReasoningText;
+        if (!string.IsNullOrEmpty(reasoningText))
+            this.reasoning.Append(reasoningText);
+
+        var isReasoning = delta.IsReasoning;
 
         foreach (var toolCallDelta in delta.ToolCalls ?? [])
         {
@@ -139,19 +146,14 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
             this.Apply(toolCallDelta);
         }
 
-        //
-        // The reasoning goes out as well, apart from the text, to tell that the model thinks. The copy
-        // above, which the next round sends back, stays exactly as it was:
-        //
-        var reasoningDelta = delta.Reasoning;
         var textDelta = delta.Content;
         if (textDelta.Length is 0)
-            return reasoningDelta.Length is 0
-                ? WithSources(string.Empty, sources, usage)
-                : new ChatCompletionStreamPart(string.Empty, sources, usage) { ReasoningDelta = reasoningDelta };
+            return isReasoning
+                ? new ChatCompletionStreamPart(string.Empty, sources, usage) { IsReasoning = true }
+                : WithSources(string.Empty, sources, usage);
 
         this.text.Append(textDelta);
-        return new ChatCompletionStreamPart(textDelta, sources, usage) { ReasoningDelta = reasoningDelta };
+        return new ChatCompletionStreamPart(textDelta, sources, usage) { IsReasoning = isReasoning };
     }
     
     /// <summary>

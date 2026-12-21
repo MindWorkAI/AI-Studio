@@ -5,7 +5,6 @@ using AIStudio.Tools.Databases;
 using AIStudio.Tools.ERIClient.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
-using AIStudio.Tools.Services.Indexing;
 
 using Microsoft.AspNetCore.Components;
 
@@ -39,27 +38,6 @@ public partial class DataSourceManagement : MSGComponentBase
         .Concat(this.SettingsManager.ConfigurationData.Mailboxes.Cast<IDataSourceBase>());
 
     private bool AreMailboxesEnabled => PreviewFeatures.PRE_MAILBOXES_2026.IsEnabled(this.SettingsManager);
-
-    private static bool IsMinimumPauseLocked => ManagedConfiguration.TryGet(x => x.App.DataSourceIndexing, x => x.MinimumPauseBetweenStepsSeconds, out var meta) && meta.IsLocked;
-
-    private static bool IsMaximumPauseLocked => ManagedConfiguration.TryGet(x => x.App.DataSourceIndexing, x => x.MaximumPauseBetweenStepsSeconds, out var meta) && meta.IsLocked;
-
-    /// <remarks>
-    /// A slider moves a value which falls out of its range into it. A locked slider therefore keeps
-    /// the whole range, since its value belongs to the organization. A free one ends at the locked
-    /// upper bound, and the free value adjusts to it, cf. PauseRange.GetEffective.
-    /// </remarks>
-    private int MinimumPauseSliderMax => IsMaximumPauseLocked && !IsMinimumPauseLocked
-        ? PauseRange.FromSettings(this.SettingsManager.ConfigurationData.App.DataSourceIndexing).MaximumSeconds
-        : DataDataSourceIndexing.MAX_PAUSE_BETWEEN_STEPS_SECONDS;
-
-    /// <remarks>
-    /// The upper bound starts where the lower bound is, so raising the lower one above it raises the
-    /// upper one along with it. A locked slider keeps the whole range, cf. MinimumPauseSliderMax.
-    /// </remarks>
-    private int MaximumPauseSliderMin => IsMaximumPauseLocked
-        ? 0
-        : PauseRange.FromSettings(this.SettingsManager.ConfigurationData.App.DataSourceIndexing).MinimumSeconds;
 
     #region Overrides of ComponentBase
 
@@ -98,6 +76,10 @@ public partial class DataSourceManagement : MSGComponentBase
     {
         if (status is null || status.State is DataSourceEmbeddingState.IDLE or DataSourceEmbeddingState.QUEUED or DataSourceEmbeddingState.RUNNING)
             return Color.Warning;
+
+        // Gray like on the embeddings page: the data source is fine, but nothing keeps it up to date.
+        if (status.State is DataSourceEmbeddingState.PAUSED)
+            return Color.Default;
 
         return status.Health switch
         {
@@ -144,9 +126,26 @@ public partial class DataSourceManagement : MSGComponentBase
         return T("Unknown");
     }
 
+    /// <remarks>
+    /// Not for a data source whose updates are paused: the service would only hold it again, so the
+    /// button would do nothing.
+    /// </remarks>
     private bool CanRefreshDataSource(IDataSourceBase dataSource)
     {
+        if (dataSource is IIndexedDataSource indexedDataSource && indexedDataSource.AreUpdatesPaused)
+            return false;
+
         return this.DataSourceEmbeddingService.CanRefreshDataSource(dataSource);
+    }
+
+    /// <remarks>
+    /// Offered for every data source AI Studio indexes itself, mailboxes included. The table
+    /// renders again through CONFIGURATION_CHANGED, which it receives like everybody else.
+    /// </remarks>
+    private async Task SetUpdatesPaused(IIndexedDataSource dataSource, bool paused)
+    {
+        if (await DataSourceEditing.SetUpdatesPausedAsync(this.SettingsManager, this.DataSourceEmbeddingService, dataSource.Id, paused))
+            await this.MessageBus.SendMessage<bool>(this, Event.CONFIGURATION_CHANGED);
     }
 
     private bool HasRefreshableDataSources()

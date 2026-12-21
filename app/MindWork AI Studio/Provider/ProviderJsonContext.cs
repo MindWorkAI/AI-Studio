@@ -2,12 +2,18 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using AIStudio.Provider.Anthropic;
+using AIStudio.Provider.DeepSeek;
 using AIStudio.Provider.Google;
 using AIStudio.Provider.Groq;
+using AIStudio.Provider.GWDG;
+using AIStudio.Provider.Helmholtz;
+using AIStudio.Provider.Hetzner;
 using AIStudio.Provider.HuggingFace;
+using AIStudio.Provider.LiteLLM;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Provider.OpenRouter;
 using AIStudio.Provider.Requesty;
+using AIStudio.Provider.X;
 
 using AnthropicDelta = AIStudio.Provider.Anthropic.Delta;
 using AnthropicImageUrl = AIStudio.Provider.Anthropic.SubContentImageUrl;
@@ -91,6 +97,13 @@ namespace AIStudio.Provider;
 [JsonSerializable(typeof(RequestyModelsResponse))]
 [JsonSerializable(typeof(OpenRouterModelsResponse))]
 [JsonSerializable(typeof(GroqModelsResponse))]
+[JsonSerializable(typeof(HetznerModelsResponse))]
+[JsonSerializable(typeof(LiteLLMModelsResponse))]
+[JsonSerializable(typeof(AnthropicModelsResponse))]
+[JsonSerializable(typeof(XModelsResponse))]
+[JsonSerializable(typeof(DeepSeekModelsResponse))]
+[JsonSerializable(typeof(GWDGModelsResponse))]
+[JsonSerializable(typeof(HelmholtzModelsResponse))]
 
 // The lines of streamed answers, with the annotations:
 [JsonSerializable(typeof(ChatCompletionDeltaStreamLine))]

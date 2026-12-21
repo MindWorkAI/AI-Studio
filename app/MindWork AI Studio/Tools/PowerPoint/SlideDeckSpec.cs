@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace AIStudio.Tools.PowerPoint;
 
 /// <summary>
@@ -11,4 +13,12 @@ namespace AIStudio.Tools.PowerPoint;
 /// </remarks>
 /// <param name="Title">The title of the presentation.</param>
 /// <param name="Slides">The slides, in order.</param>
-internal sealed partial record SlideDeckSpec(string Title, IReadOnlyList<SlideSpec> Slides);
+internal sealed partial record SlideDeckSpec(string Title, IReadOnlyList<SlideSpec> Slides)
+{
+    /// <summary>
+    /// The values of the placeholders of AI Studio which the template shows, e.g., <c>{{project.name}}</c>, by their
+    /// names as the model wrote them, and as the model wrote them, e.g., a date as 2026-12-03 and a list one entry per
+    /// line; see PresentationPlaceholderValues.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Placeholders { get; init; } = FrozenDictionary<string, string>.Empty;
+}

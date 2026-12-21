@@ -1,31 +1,47 @@
-﻿namespace AIStudio.Chat;
+﻿using AIStudio.Tools.ToolCallingSystem;
+
+namespace AIStudio.Chat;
 
 public static class StringExtensions
 {
-    /// <summary>
-    /// The tag some models open their thoughts with, at the start of the text, see RemoveThinkTags.
-    /// </summary>
-    public const string THINK_OPEN_TAG = "<think>";
-
-    /// <summary>
-    /// The tag which closes the thoughts at the start of the text, see RemoveThinkTags.
-    /// </summary>
-    public const string THINK_CLOSE_TAG = "</think>";
-
     /// <param name="text">The text.</param>
     extension(string text)
     {
+        /// <summary>
+        /// The text without the thinking which a model may open its answer with, cf. InlineThinking.
+        /// </summary>
+        /// <returns>The very same text when it holds no such thinking, nothing while the thinking is still open, and otherwise the answer behind it.</returns>
         public string RemoveThinkTags()
         {
-            if (string.IsNullOrWhiteSpace(text) || !text.StartsWith(THINK_OPEN_TAG, StringComparison.Ordinal))
-                return text;
-
-            var endIndex = text.IndexOf(THINK_CLOSE_TAG, StringComparison.Ordinal);
-            if (endIndex == -1)
+            if (InlineThinking.FindAnswer(text) is not { } answer)
                 return string.Empty;
 
-            return text[(endIndex + THINK_CLOSE_TAG.Length)..];
+            var (offset, length) = answer.GetOffsetAndLength(text.Length);
+            return length == text.Length ? text : text.Substring(offset, length);
         }
+
+        /// <summary>
+        /// Whether the text holds anything to read besides the thinking which a model may open its answer with.
+        /// </summary>
+        /// <remarks>
+        /// Tells what RemoveThinkTags would leave without copying it: the chat asks with every chunk of an answer,
+        /// and a model which thinks out loud writes long texts.
+        /// </remarks>
+        public bool HasTextBeyondThinkTags => InlineThinking.FindAnswer(text) is { } answer && !text.AsSpan()[answer].IsWhiteSpace();
+
+        /// <summary>
+        /// The text of an answer as the user reads it: without the thinking which a model may open it
+        /// with, and without any note of AI Studio which the model wrote into it itself.
+        /// </summary>
+        /// <remarks>
+        /// AI Studio puts its note in front of the earlier answers in the request only, see
+        /// ToolCallHistoryNote. A model which sees it there may imitate it and start its new answer with
+        /// one. Such a note is no part of the answer, and it is no truth either: it names tool calls
+        /// which may never have happened. A note which is still open while the answer streams is
+        /// removed up to the end of the text.
+        /// </remarks>
+        /// <returns>The text without both, or the very same instance when it holds neither.</returns>
+        public string RemoveTextNotMeantForUser() => ToolCallHistoryNote.RemoveNotesWrittenByModel(text.RemoveThinkTags());
 
         /// <summary>
         /// Shortens a text to the given number of characters, and marks the cut with three dots.

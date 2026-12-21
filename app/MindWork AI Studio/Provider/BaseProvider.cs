@@ -15,6 +15,7 @@ using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.MIME;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
+using AIStudio.Tools.Validation;
 
 using Host = AIStudio.Provider.SelfHosted.Host;
 
@@ -92,9 +93,23 @@ public abstract class BaseProvider : IProvider, ISecretId
     public abstract string InstanceName { get; set; }
 
     /// <inheritdoc />
+    public bool HidesIdentity { get; set; }
+
+    /// <inheritdoc />
     public string AdditionalJsonApiParameters { get; init; } = string.Empty;
 
     internal ProviderCapabilityOverrides? CapabilityOverrides { get; set; }
+
+    /// <summary>
+    /// Whether this instance loads its model lists on its own, without anybody waiting for them.
+    /// </summary>
+    /// <remarks>
+    /// The app loads model lists in the background to learn the context windows the providers state,
+    /// e.g., right after it started. A provider which does not answer then is something nobody asked
+    /// about, so a timeout goes to the log only instead of in front of the user. Everything else the
+    /// load does, such as reporting the windows, stays the same.
+    /// </remarks>
+    internal bool LoadsModelsQuietly { get; set; }
 
     /// <inheritdoc />
     public string TokenizerPath { get; init; } = string.Empty;
@@ -112,8 +127,11 @@ public abstract class BaseProvider : IProvider, ISecretId
     public abstract Task<TranscriptionResult> TranscribeAudioAsync(Model transcriptionModel, string audioFilePath, SettingsManager settingsManager, CancellationToken token = default);
     
     /// <inheritdoc />
-    public abstract Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts);
-    
+    public Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts) => this.EmbedTextAsync(embeddingModel, settingsManager, null, token, texts);
+
+    /// <inheritdoc />
+    public abstract Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, string? apiKeyProvisional, CancellationToken token = default, params List<string> texts);
+
     /// <inheritdoc />
     public abstract Task<ModelLoadResult> GetTextModels(string? apiKeyProvisional = null, CancellationToken token = default);
     
@@ -145,6 +163,11 @@ public abstract class BaseProvider : IProvider, ISecretId
 
     protected static ModelLoadResult FailedModelLoadResult(ModelLoadFailureReason failureReason, string? technicalDetails = null) => ModelLoadResult.Failure(failureReason, technicalDetails);
 
+    /// <summary>
+    /// The result of loading the models with a key which cannot be sent, so that nothing was requested.
+    /// </summary>
+    protected static ModelLoadResult UnusableAPIKeyModelLoadResult() => FailedModelLoadResult(ModelLoadFailureReason.INVALID_API_KEY_CHARACTERS, "The API key contains a character which an HTTP header cannot carry.");
+
     protected bool IsTimeoutException(Exception exception, CancellationToken token = default)
     {
         if (token.IsCancellationRequested)
@@ -162,15 +185,103 @@ public abstract class BaseProvider : IProvider, ISecretId
             ExternalHttpClientTimeout.GetTimeoutDescription(),
             action)));
 
-    protected async Task<string?> GetModelLoadingSecretKey(SecretStoreType storeType, string? apiKeyProvisional = null, bool isTryingSecret = false) => apiKeyProvisional switch
+    /// <summary>
+    /// Tells the user that loading the model list timed out, unless nobody is waiting for it.
+    /// </summary>
+    /// <remarks>
+    /// Every model list goes through here when it times out, see LoadsModelsQuietly.
+    /// </remarks>
+    protected Task SendModelLoadTimeoutError() => this.LoadsModelsQuietly ? Task.CompletedTask : this.SendTimeoutError("loading the available models");
+
+    /// <summary>
+    /// Gets the API key for loading the models: the one the user is entering, or else the stored one.
+    /// </summary>
+    /// <remarks>
+    /// Either is checked before it goes into a header. A key which the header cannot carry would
+    /// otherwise fail in the HTTP stack, with a message nobody understands.
+    /// </remarks>
+    /// <param name="storeType">Where the stored key is kept.</param>
+    /// <param name="apiKeyProvisional">The key the user is entering and did not store yet, or null for the stored one.</param>
+    /// <param name="isTryingSecret">Whether a missing key is fine, so that the keyring logs no error for it.</param>
+    /// <returns>The key without the whitespace around it, or whether it cannot be sent.</returns>
+    protected async Task<ModelLoadingSecretKey> GetModelLoadingSecretKey(SecretStoreType storeType, string? apiKeyProvisional = null, bool isTryingSecret = false)
     {
-        not null => apiKeyProvisional,
-        _ => await Program.RUST_SERVICE.GetAPIKey(this, storeType, isTrying: isTryingSecret) switch
+        var key = apiKeyProvisional;
+        if (key is null)
         {
-            { Success: true } result => await result.Secret.Decrypt(Program.ENCRYPTION),
-            _ => null,
+            var requestedSecret = await Program.RUST_SERVICE.GetAPIKey(this, storeType, isTrying: isTryingSecret);
+            if (!requestedSecret.Success)
+                return ModelLoadingSecretKey.NONE;
+
+            key = await requestedSecret.Secret.Decrypt(Program.ENCRYPTION);
         }
-    };
+
+        var issue = APIKeyValidation.Check(key);
+        if (!issue.IsProblem)
+            return new(APIKeyValidation.Normalize(key), false);
+
+        this.logger.LogWarning("The API key for loading the models of '{ProviderInstanceName}' (provider={ProviderType}) contains a character which an API key cannot contain ({IssueKind}). The models were not requested.", this.InstanceName, this.Provider, issue.Kind);
+        return ModelLoadingSecretKey.UNUSABLE;
+    }
+
+    /// <summary>
+    /// Gets the API key for an embedding request: the one the user is entering, or else the stored one.
+    /// </summary>
+    /// <remarks>
+    /// A key the user is entering takes the way of a stored one, so that DecryptAPIKey checks it alike
+    /// before it goes into a header. An empty one means no key, as for loading the models, cf.
+    /// GetModelLoadingSecretKey: a self-hosted server then gets no header, and every other provider
+    /// fails as without a key.
+    /// </remarks>
+    /// <param name="apiKeyProvisional">The key the user is entering and did not store yet, or null for the stored one.</param>
+    /// <param name="isTryingSecret">Whether a missing stored key is fine, so that the keyring logs no error for it.</param>
+    /// <returns>The key as the keyring would return it.</returns>
+    protected async Task<RequestedSecret> GetEmbeddingSecret(string? apiKeyProvisional, bool isTryingSecret = false)
+    {
+        if (apiKeyProvisional is null)
+            return await Program.RUST_SERVICE.GetAPIKey(this, SecretStoreType.EMBEDDING_PROVIDER, isTrying: isTryingSecret);
+
+        if (string.IsNullOrWhiteSpace(apiKeyProvisional))
+            return new RequestedSecret(false, new EncryptedText(string.Empty), string.Empty);
+
+        return new RequestedSecret(true, await apiKeyProvisional.Encrypt(Program.ENCRYPTION), string.Empty);
+    }
+
+    /// <summary>
+    /// Decrypts a stored API key for the header of a request.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Every stored key which goes into a header goes through here, so that a key with a character
+    /// the header cannot carry never reaches the HTTP stack: its messages about such keys mean
+    /// nothing to the user, and some of them even quote the key. Such a key was stored before AI
+    /// Studio checked keys, or it reached the keyring some other way. The request then fails with a
+    /// ProviderRequestException, which tells the user to enter the key again. APIKeyHeaderTests
+    /// checks that no provider decrypts a key on its own.
+    /// </para>
+    /// <para>
+    /// A key which is empty without the whitespace around it fails as a missing key: a header with
+    /// an empty key would only earn a rejection from the provider.
+    /// </para>
+    /// </remarks>
+    /// <param name="requestedSecret">The stored key as the keyring returned it.</param>
+    /// <returns>The key without the whitespace around it.</returns>
+    protected async Task<string> DecryptAPIKey(RequestedSecret requestedSecret)
+    {
+        var key = await requestedSecret.Secret.Decrypt(Program.ENCRYPTION);
+        var issue = APIKeyValidation.Check(key);
+        if (issue.IsProblem)
+        {
+            this.logger.LogWarning("The stored API key of '{ProviderInstanceName}' (provider={ProviderType}) contains a character which an API key cannot contain ({IssueKind}). The request was not sent.", this.InstanceName, this.Provider, issue.Kind);
+            throw new ProviderRequestException(ProviderRequestFailureReason.INVALID_API_KEY_CHARACTERS, this.GetProviderRequestFailureUserMessage(ProviderRequestFailureReason.INVALID_API_KEY_CHARACTERS));
+        }
+
+        var headerValue = APIKeyValidation.Normalize(key);
+        if (headerValue.Length is 0)
+            throw new ProviderRequestException(ProviderRequestFailureReason.INVALID_OR_MISSING_API_KEY, this.GetProviderRequestFailureUserMessage(ProviderRequestFailureReason.INVALID_OR_MISSING_API_KEY));
+
+        return headerValue;
+    }
 
     protected static ModelLoadFailureReason GetDefaultModelLoadFailureReason(HttpResponseMessage response) => response.StatusCode switch
     {
@@ -200,14 +311,17 @@ public abstract class BaseProvider : IProvider, ISecretId
         CancellationToken token = default)
     {
         var secretKey = await this.GetModelLoadingSecretKey(storeType, apiKeyProvisional, isTryingSecret);
-        if (string.IsNullOrWhiteSpace(secretKey) && !isTryingSecret)
+        if (secretKey.IsUnusable)
+            return UnusableAPIKeyModelLoadResult();
+
+        if (string.IsNullOrWhiteSpace(secretKey.Key) && !isTryingSecret)
             return FailedModelLoadResult(ModelLoadFailureReason.INVALID_OR_MISSING_API_KEY, "No API key available for model loading.");
 
         using var request = new HttpRequestMessage(HttpMethod.Get, requestPath);
         if (requestConfigurator is not null)
-            requestConfigurator(request, secretKey ?? string.Empty);
-        else if (!string.IsNullOrWhiteSpace(secretKey))
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secretKey);
+            requestConfigurator(request, secretKey.Key ?? string.Empty);
+        else if (!string.IsNullOrWhiteSpace(secretKey.Key))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secretKey.Key);
 
         try
         {
@@ -245,7 +359,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         }
         catch (Exception e) when (this.IsTimeoutException(e, token))
         {
-            await this.SendTimeoutError("loading the available models");
+            await this.SendModelLoadTimeoutError();
             this.logger.LogError(e, "Timed out while loading models from provider '{ProviderInstanceName}' (provider={ProviderType}).", this.InstanceName, this.Provider);
             return FailedModelLoadResult(ModelLoadFailureReason.PROVIDER_UNAVAILABLE, e.Message);
         }
@@ -265,10 +379,11 @@ public abstract class BaseProvider : IProvider, ISecretId
     protected virtual string GetProviderRequestFailureUserMessage(ProviderRequestFailureReason failureReason, ContextWindow contextWindow = default) => failureReason switch
     {
         ProviderRequestFailureReason.TOO_MANY_REQUESTS => TA("The provider rejected the request because too many requests were sent. Please wait a moment and try again."),
-        ProviderRequestFailureReason.INVALID_OR_MISSING_API_KEY => string.Format(TA("The API key for the provider '{0}' is missing or was rejected. Please check the key in the settings."), this.InstanceName),
-        ProviderRequestFailureReason.AUTHENTICATION_OR_PERMISSION_ERROR => string.Format(TA("The provider '{0}' refused the request. Your account might not be allowed to use the selected model, or the provider might not serve your region."), this.InstanceName),
-        ProviderRequestFailureReason.PROVIDER_UNAVAILABLE => string.Format(TA("The provider '{0}' could not be reached. Please check whether it is running and reachable, then try again."), this.InstanceName),
-        ProviderRequestFailureReason.MODEL_NOT_FOUND => string.Format(TA("The provider '{0}' does not know the selected model. Please select another model."), this.InstanceName),
+        ProviderRequestFailureReason.INVALID_OR_MISSING_API_KEY => string.Format(TA("The API key for the provider '{0}' is missing or was rejected. Please check the key in the settings."), this.NameForUser),
+        ProviderRequestFailureReason.INVALID_API_KEY_CHARACTERS => APIKeyValidation.GetUnusableKeyMessage(this.NameForUser),
+        ProviderRequestFailureReason.AUTHENTICATION_OR_PERMISSION_ERROR => string.Format(TA("The provider '{0}' refused the request. Your account might not be allowed to use the selected model, or the provider might not serve your region."), this.NameForUser),
+        ProviderRequestFailureReason.PROVIDER_UNAVAILABLE => string.Format(TA("The provider '{0}' could not be reached. Please check whether it is running and reachable, then try again."), this.NameForUser),
+        ProviderRequestFailureReason.MODEL_NOT_FOUND => string.Format(TA("The provider '{0}' does not know the selected model. Please select another model."), this.NameForUser),
         //
         // Naming the number is the whole point of knowing it: "too long" leaves the user guessing
         // by how much, while the window turns the next step into arithmetic. Where nobody knows the
@@ -276,13 +391,13 @@ public abstract class BaseProvider : IProvider, ISecretId
         //
         // Written out in full rather than shortened the way the chat shortens it. The sentence ends
         // by asking the user to set a chunk size, and 32.77k is not a number anybody types into a
-        // field.
+        // field. A provider which hides its identity names no number either, since the window tells models apart.
         //
-        ProviderRequestFailureReason.CONTEXT_LENGTH_EXCEEDED when contextWindow.IsKnown => string.Format(TA("The text was longer than the selected model accepts, which is {0} tokens. Please select a model which takes longer texts, or reduce the chunk size of the data source."), contextWindow.DefaultTokens.ToString("N0", I18N.I.Culture)),
+        ProviderRequestFailureReason.CONTEXT_LENGTH_EXCEEDED when contextWindow.IsKnown && !this.HidesIdentity =>string.Format(TA("The text was longer than the selected model accepts, which is {0} tokens. Please select a model which takes longer texts, or reduce the chunk size of the data source."), contextWindow.DefaultTokens.ToString("N0", I18N.I.Culture)),
         ProviderRequestFailureReason.CONTEXT_LENGTH_EXCEEDED => TA("The text was longer than the selected model accepts. Please select a model which takes longer texts, or reduce the chunk size of the data source."),
-        ProviderRequestFailureReason.TOOLS_NOT_SUPPORTED => string.Format(TA("The selected model is not able to use tools. Please select a model which can, or open the settings of the provider '{0}', show its expert settings, and switch the function calling capability off there."), this.InstanceName),
-        ProviderRequestFailureReason.EMBEDDINGS_NOT_SUPPORTED => string.Format(TA("The provider '{0}' cannot create embeddings. Please select a provider which offers an embedding model."), this.InstanceName),
-        ProviderRequestFailureReason.INVALID_RESPONSE => string.Format(TB("The provider '{0}' sent an answer AI Studio was not able to read."), this.InstanceName),
+        ProviderRequestFailureReason.TOOLS_NOT_SUPPORTED => string.Format(TA("The selected model is not able to use tools. Please select a model which can, or open the settings of the provider '{0}', show its expert settings, and switch the function calling capability off there."), this.NameForUser),
+        ProviderRequestFailureReason.EMBEDDINGS_NOT_SUPPORTED => string.Format(TA("The provider '{0}' cannot create embeddings. Please select a provider which offers an embedding model."), this.NameForUser),
+        ProviderRequestFailureReason.INVALID_RESPONSE => string.Format(TB("The provider '{0}' sent an answer AI Studio was not able to read."), this.NameForUser),
         _ => string.Empty,
     };
 
@@ -322,8 +437,8 @@ public abstract class BaseProvider : IProvider, ISecretId
         {
             var providerMessage = ReadProviderErrorMessage(responseBody);
             userMessage = string.IsNullOrWhiteSpace(providerMessage)
-                ? string.Format(TB("The provider '{0}' rejected the embedding request with the status code {1}."), this.InstanceName, (int)statusCode)
-                : string.Format(TB("The provider '{0}' reported an error: {1}"), this.InstanceName, providerMessage);
+                ? string.Format(TB("The provider '{0}' rejected the embedding request with the status code {1}."), this.NameForUser, (int)statusCode)
+                : string.Format(TB("The provider '{0}' reported an error: {1}"), this.NameForUser, providerMessage);
         }
 
         return new(failureReason, userMessage, statusCode, reasonPhrase, responseBody);
@@ -339,7 +454,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         if (isTimeout)
             return new(ProviderRequestFailureReason.PROVIDER_UNAVAILABLE, this.GetProviderRequestFailureUserMessage(ProviderRequestFailureReason.PROVIDER_UNAVAILABLE), responseBody: exception.Message);
 
-        return new(ProviderRequestFailureReason.UNKNOWN, string.Format(TB("The embedding request to the provider '{0}' failed: {1}"), this.InstanceName, exception.Message), responseBody: exception.Message);
+        return new(ProviderRequestFailureReason.UNKNOWN, string.Format(TB("The embedding request to the provider '{0}' failed: {1}"), this.NameForUser, exception.Message), responseBody: exception.Message);
     }
 
     /// <summary>
@@ -513,8 +628,8 @@ public abstract class BaseProvider : IProvider, ISecretId
             if (string.IsNullOrWhiteSpace(userMessage))
             {
                 userMessage = string.IsNullOrWhiteSpace(errorMessage)
-                    ? string.Format(TB("The provider '{0}' reported an error while streaming the response."), this.InstanceName)
-                    : string.Format(TB("The provider '{0}' reported an error: {1}"), this.InstanceName, errorMessage);
+                    ? string.Format(TB("The provider '{0}' reported an error while streaming the response."), this.NameForUser)
+                    : string.Format(TB("The provider '{0}' reported an error: {1}"), this.NameForUser, errorMessage);
             }
 
             this.logger.LogError("The {ProviderName} stream returned an error for provider '{ProviderInstanceName}' (provider={ProviderType}). EventType={StreamEventType}, ErrorCode={ErrorCode}, ErrorType={ErrorType}, ErrorMessage='{ErrorMessage}', Body='{ErrorBody}'", providerName, this.InstanceName, this.Provider, eventType, errorCode, errorType, errorMessage, jsonData);
@@ -702,7 +817,7 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// </remarks>
     /// <param name="providerMessage">What the provider itself said about the failure.</param>
     /// <returns>The message to show.</returns>
-    private string GetContextTooLargeUserMessage(string? providerMessage) => string.Format(TA("We tried to communicate with the LLM provider '{0}' (type={1}). The data of the chat, including all file attachments and the passages of your data sources, is probably too large for the selected model and provider. The provider message is: '{2}'"), this.InstanceName, this.Provider, providerMessage);
+    private string GetContextTooLargeUserMessage(string? providerMessage) => string.Format(TA("We tried to communicate with the LLM provider '{0}' (type={1}). The data of the chat, including all file attachments and the passages of your data sources, is probably too large for the selected model and provider. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,providerMessage);
 
     /// <summary>
     /// Sends a request and handles rate limiting by exponential backoff.
@@ -776,7 +891,7 @@ public abstract class BaseProvider : IProvider, ISecretId
 
             if (nextResponse.StatusCode is HttpStatusCode.Forbidden)
             {
-                await MessageBus.INSTANCE.SendError(new(AppIcons.BLOCKED, string.Format(TA("We tried to communicate with the LLM provider '{0}' (type={1}). You might not be able to use this provider from your location. The provider message is: '{2}'"), this.InstanceName, this.Provider, nextResponse.ReasonPhrase)));
+                await MessageBus.INSTANCE.SendError(new(AppIcons.BLOCKED, string.Format(TA("We tried to communicate with the LLM provider '{0}' (type={1}). You might not be able to use this provider from your location. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,nextResponse.ReasonPhrase)));
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
                 failureAlreadyExplained = true;
@@ -838,7 +953,7 @@ public abstract class BaseProvider : IProvider, ISecretId
                 }
                 else
                 {
-                    await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The required message format might be changed. The provider message is: '{2}'"), this.InstanceName, this.Provider, badRequestMessage)));
+                    await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The required message format might be changed. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,badRequestMessage)));
                 }
 
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
@@ -849,7 +964,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             
             if(nextResponse.StatusCode is HttpStatusCode.NotFound)
             {
-                await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). Something was not found. The provider message is: '{2}'"), this.InstanceName, this.Provider, nextResponse.ReasonPhrase)));
+                await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). Something was not found. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,nextResponse.ReasonPhrase)));
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
                 failureAlreadyExplained = true;
@@ -858,7 +973,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             
             if(nextResponse.StatusCode is HttpStatusCode.Unauthorized)
             {
-                await MessageBus.INSTANCE.SendError(new(AppIcons.KEY, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The API key might be invalid. The provider message is: '{2}'"), this.InstanceName, this.Provider, nextResponse.ReasonPhrase)));
+                await MessageBus.INSTANCE.SendError(new(AppIcons.KEY, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The API key might be invalid. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,nextResponse.ReasonPhrase)));
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
                 failureAlreadyExplained = true;
@@ -867,7 +982,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             
             if(nextResponse.StatusCode is HttpStatusCode.InternalServerError)
             {
-                await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The server might be down or having issues. The provider message is: '{2}'"), this.InstanceName, this.Provider, nextResponse.ReasonPhrase)));
+                await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The server might be down or having issues. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,nextResponse.ReasonPhrase)));
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
                 failureAlreadyExplained = true;
@@ -876,7 +991,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             
             if(nextResponse.StatusCode is HttpStatusCode.ServiceUnavailable)
             {
-                await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The provider is overloaded. The message is: '{2}'"), this.InstanceName, this.Provider, nextResponse.ReasonPhrase)));
+                await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The provider is overloaded. The message is: '{2}'"), this.NameForUser, this.TypeForUser,nextResponse.ReasonPhrase)));
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
                 failureAlreadyExplained = true;
@@ -901,7 +1016,7 @@ public abstract class BaseProvider : IProvider, ISecretId
                 if (string.IsNullOrWhiteSpace(refusalMessage))
                     refusalMessage = nextResponse.ReasonPhrase;
 
-                await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The provider turned the request down with the status code {2} and would turn it down again, so we stopped trying. The provider message is: '{3}'"), this.InstanceName, this.Provider, (int)nextResponse.StatusCode, refusalMessage)));
+                await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The provider turned the request down with the status code {2} and would turn it down again, so we stopped trying. The provider message is: '{3}'"), this.NameForUser, this.TypeForUser,(int)nextResponse.StatusCode, refusalMessage)));
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
                 failureAlreadyExplained = true;
@@ -942,7 +1057,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             // which explains nothing is the one arriving last.
             //
             if(!failureAlreadyExplained)
-                await MessageBus.INSTANCE.SendError(new DataErrorMessage(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). Even after {2} retries, there were some problems with the request. The provider message is: '{3}'."), this.InstanceName, this.Provider, MAX_RETRIES, errorMessage)));
+                await MessageBus.INSTANCE.SendError(new DataErrorMessage(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). Even after {2} retries, there were some problems with the request. The provider message is: '{3}'."), this.NameForUser, this.TypeForUser,MAX_RETRIES, errorMessage)));
 
             return new HttpRateLimitedStreamResult(false, true, errorMessage ?? $"Failed after {MAX_RETRIES} retries; no provider message available", response);
         }
@@ -1001,7 +1116,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             }
             else
             {
-                await MessageBus.INSTANCE.SendError(new(AppIcons.ANSWER_STREAM, string.Format(TB("Tried to communicate with the LLM provider '{0}'. There were some problems with the request. The provider message is: '{1}'"), this.InstanceName, e.Message)));
+                await MessageBus.INSTANCE.SendError(new(AppIcons.ANSWER_STREAM, string.Format(TB("Tried to communicate with the LLM provider '{0}'. There were some problems with the request. The provider message is: '{1}'"), this.NameForUser, e.Message)));
                 this.logger.LogError(e, "Failed to stream the {OperationName} from {ProviderName} '{ProviderInstanceName}': {ErrorMessage}", operationName, providerName, this.InstanceName, e.Message);
             }
         }
@@ -1048,7 +1163,7 @@ public abstract class BaseProvider : IProvider, ISecretId
                     }
                     else
                     {
-                        await MessageBus.INSTANCE.SendError(new(AppIcons.ANSWER_STREAM, string.Format(TB("Tried to stream the LLM provider '{0}' answer. Was not able to read the stream. The message is: '{1}'"), this.InstanceName, e.Message)));
+                        await MessageBus.INSTANCE.SendError(new(AppIcons.ANSWER_STREAM, string.Format(TB("Tried to stream the LLM provider '{0}' answer. Was not able to read the stream. The message is: '{1}'"), this.NameForUser, e.Message)));
                         this.logger.LogError(e, "Failed to read the stream from {ProviderName} '{ProviderInstanceName}': {ErrorMessage}", providerName, this.InstanceName, e.Message);
                         hasStreamFailed = true;
                     }
@@ -1056,7 +1171,11 @@ public abstract class BaseProvider : IProvider, ISecretId
                     break;
                 }
 
-                // The stream ended:
+                //
+                // The provider closed the stream. This is the only way to its end: every other
+                // way out of this loop cuts it off. An error says so with the event below, and a
+                // stop is told by the token, which the caller holds as well.
+                //
                 if (line is null)
                     break;
 
@@ -1091,20 +1210,33 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <summary>
     /// Streams the chat completion from the provider using the Chat Completion API.
     /// </summary>
+    /// <remarks>
+    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator,
+    /// and of each run of chunks which only say that the model thinks only the first one, cf. WithoutRepeatedThinking.
+    /// </remarks>
     /// <param name="providerName">The name of the provider.</param>
     /// <param name="requestBuilder">A function that builds the request.</param>
     /// <param name="token">The cancellation token to use.</param>
     /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
-    protected async IAsyncEnumerable<ContentStreamChunk> StreamChatCompletionInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+    protected IAsyncEnumerable<ContentStreamChunk> StreamChatCompletionInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+        => WithoutRepeatedThinking(InlineThinkingSeparator.SeparateAsync(this.ReadChatCompletionStream<TDelta, TAnnotation>(providerName, requestBuilder, token), token), token);
+
+    /// <summary>
+    /// Reads the chat completion from the provider using the Chat Completion API, as the provider sends it.
+    /// </summary>
+    /// <param name="providerName">The name of the provider.</param>
+    /// <param name="requestBuilder">A function that builds the request.</param>
+    /// <param name="token">The cancellation token to use.</param>
+    /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
+    /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
+    /// <returns>The stream of content chunks.</returns>
+    private async IAsyncEnumerable<ContentStreamChunk> ReadChatCompletionStream<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
     {
         // Check if annotations are supported:
         var annotationSupported = typeof(TAnnotation) != typeof(NoResponsesAnnotationStreamLine) && typeof(TAnnotation) != typeof(NoChatCompletionAnnotationStreamLine);
         
-        // Of a run of chunks which only say that the model thinks, the first one is enough, see ContentStreamChunk.IsOnlyThinking:
-        var isThinkingAnnounced = false;
-
         await foreach (var serverSentEvent in this.ReadServerSentEventsAsync(providerName, "chat completion", requestBuilder, token))
         {
             // Skip lines without a payload. According to the specification,
@@ -1186,14 +1318,8 @@ public abstract class BaseProvider : IProvider, ISecretId
                 if (!providerResponse.ContainsContent())
                     continue;
 
-                // Yield the response, but not each further piece of the same thinking:
-                var content = providerResponse.GetContent();
-                var isOnlyThinking = content.IsOnlyThinking;
-                if (isOnlyThinking && isThinkingAnnounced)
-                    continue;
-
-                isThinkingAnnounced = isOnlyThinking;
-                yield return content;
+                // Yield the response:
+                yield return providerResponse.GetContent();
             }
         }
     }
@@ -1201,13 +1327,53 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <summary>
     /// Streams the chat completion from the provider using the Responses API.
     /// </summary>
+    /// <remarks>
+    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator,
+    /// and of each run of chunks which only say that the model thinks only the first one, cf. WithoutRepeatedThinking.
+    /// </remarks>
     /// <param name="providerName">The name of the provider.</param>
     /// <param name="requestBuilder">A function that builds the request.</param>
     /// <param name="token">The cancellation token to use.</param>
     /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
-    protected async IAsyncEnumerable<ContentStreamChunk> StreamResponsesInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+    protected IAsyncEnumerable<ContentStreamChunk> StreamResponsesInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+        => WithoutRepeatedThinking(InlineThinkingSeparator.SeparateAsync(this.ReadResponsesStream<TDelta, TAnnotation>(providerName, requestBuilder, token), token), token);
+
+    /// <summary>
+    /// Passes the chunks of a stream on, but of a run of chunks which only say that the model thinks the first one alone.
+    /// </summary>
+    /// <remarks>
+    /// The answer takes from that chunk when the thinking began, see ContentStreamChunk.IsOnlyThinking. Applied after
+    /// InlineThinkingSeparator, which turns every chunk of thinking a server leaves in the answer into such a chunk.
+    /// </remarks>
+    /// <param name="chunks">The chunks of the stream.</param>
+    /// <param name="token">The cancellation token to use.</param>
+    /// <returns>The chunks without each further piece of the same thinking.</returns>
+    private static async IAsyncEnumerable<ContentStreamChunk> WithoutRepeatedThinking(IAsyncEnumerable<ContentStreamChunk> chunks, [EnumeratorCancellation] CancellationToken token = default)
+    {
+        var isThinkingAnnounced = false;
+        await foreach (var chunk in chunks.WithCancellation(token))
+        {
+            var isOnlyThinking = chunk.IsOnlyThinking;
+            if (isOnlyThinking && isThinkingAnnounced)
+                continue;
+
+            isThinkingAnnounced = isOnlyThinking;
+            yield return chunk;
+        }
+    }
+
+    /// <summary>
+    /// Reads the chat completion from the provider using the Responses API, as the provider sends it.
+    /// </summary>
+    /// <param name="providerName">The name of the provider.</param>
+    /// <param name="requestBuilder">A function that builds the request.</param>
+    /// <param name="token">The cancellation token to use.</param>
+    /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
+    /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
+    /// <returns>The stream of content chunks.</returns>
+    private async IAsyncEnumerable<ContentStreamChunk> ReadResponsesStream<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
     {
         // Check if annotations are supported:
         var annotationSupported = typeof(TAnnotation) != typeof(NoResponsesAnnotationStreamLine) && typeof(TAnnotation) != typeof(NoChatCompletionAnnotationStreamLine);
@@ -1255,7 +1421,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             //
             if (ResponsesReasoningItems.MarksThinking(serverSentEvent.Data))
             {
-                yield return new(string.Empty, []) { IsThinking = true };
+                yield return new(string.Empty, []) { IsReasoning = true };
                 continue;
             }
 
@@ -1318,6 +1484,19 @@ public abstract class BaseProvider : IProvider, ISecretId
 
                 // Yield the response:
                 yield return new(string.Empty, providerResponse.GetSources());
+            }
+
+            //
+            // Find the lines which carry reasoning as text, as a summary or from an open model. None of
+            // it is shown; the chunk only says that it happens. The reasoning items, which are all the
+            // API tells about reasoning it keeps to itself, are read above.
+            //
+            else if (serverSentEvent.Data.StartsWith(
+                         """
+                         {"type":"response.reasoning
+                         """, StringComparison.InvariantCulture))
+            {
+                yield return new(string.Empty, []) { IsReasoning = true };
             }
         }
     }
@@ -1422,10 +1601,12 @@ public abstract class BaseProvider : IProvider, ISecretId
                     RunnableTools = runnableTools,
                     ToolExecutor = toolExecutor,
                     Provider = this,
+                    ProviderSettings = providerSettings,
                     CurrentAssistantContent = currentAssistantContent,
                     ProviderInstanceName = this.InstanceName,
                     ProviderType = this.Provider,
                     ModelId = chatModel.Id,
+                    ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
                 };
 
                 await foreach (var content in loop.RunAsync(adapter, loopContext, token))
@@ -1454,7 +1635,7 @@ public abstract class BaseProvider : IProvider, ISecretId
 
             // Set the authorization header:
             if (requestedSecret.Success)
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await requestedSecret.Secret.Decrypt(Program.ENCRYPTION));
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await this.DecryptAPIKey(requestedSecret));
 
             // Set provider-specific headers:
             requestHeadersAction?.Invoke(request.Headers);
@@ -1508,7 +1689,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         {
             var request = new HttpRequestMessage(HttpMethod.Post, requestPath);
             if (requestedSecret.Success)
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await requestedSecret.Secret.Decrypt(Program.ENCRYPTION));
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await this.DecryptAPIKey(requestedSecret));
 
             headersAction?.Invoke(request.Headers);
             request.Content = new StringContent(JsonSerializer.Serialize(requestDto, JSON_SERIALIZER_OPTIONS), Encoding.UTF8, "application/json");
@@ -1538,11 +1719,11 @@ public abstract class BaseProvider : IProvider, ISecretId
             return classifiedMessage;
 
         if (IsUndecodableFormatFailure(statusCode, responseBody))
-            return string.Format(TA("The provider '{0}' was not able to read the audio file. It probably does not support the WebM/Opus format which AI Studio sends. Please contact the provider about it."), this.InstanceName);
+            return string.Format(TA("The provider '{0}' was not able to read the audio file. It probably does not support the WebM/Opus format which AI Studio sends. Please contact the provider about it."), this.NameForUser);
 
         var providerMessage = ReadProviderErrorMessage(responseBody);
         if (!string.IsNullOrWhiteSpace(providerMessage))
-            return string.Format(TB("The provider '{0}' reported an error: {1}"), this.InstanceName, providerMessage);
+            return string.Format(TB("The provider '{0}' reported an error: {1}"), this.NameForUser, providerMessage);
 
         return string.Empty;
     }
@@ -1617,7 +1798,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             {
                 case LLMProviders.SELF_HOSTED:
                     if(requestedSecret.Success)
-                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await requestedSecret.Secret.Decrypt(Program.ENCRYPTION));
+                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await this.DecryptAPIKey(requestedSecret));
                     
                     break;
                 
@@ -1628,7 +1809,13 @@ public abstract class BaseProvider : IProvider, ISecretId
                         return TranscriptionResult.Failure();
                     }
                     
-                    request.Headers.Add("Authorization", await requestedSecret.Secret.Decrypt(Program.ENCRYPTION));
+                    //
+                    // Fireworks gets the bare key, without the scheme 'Bearer'. Headers.Add would parse the key as
+                    // an Authorization header, refuse one with a character such as '/' or '=', and quote the whole
+                    // key in its exception. DecryptAPIKey already made sure that the key holds only printable ASCII,
+                    // so it goes out as it is:
+                    //
+                    request.Headers.TryAddWithoutValidation("Authorization", await this.DecryptAPIKey(requestedSecret));
                     break;
                 
                 default:
@@ -1638,7 +1825,7 @@ public abstract class BaseProvider : IProvider, ISecretId
                         return TranscriptionResult.Failure();
                     }
                     
-                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await requestedSecret.Secret.Decrypt(Program.ENCRYPTION));
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await this.DecryptAPIKey(requestedSecret));
                     break;
             }
 
@@ -1671,15 +1858,36 @@ public abstract class BaseProvider : IProvider, ISecretId
         {
             throw;
         }
+        catch (ProviderRequestException e)
+        {
+            // We know what went wrong, e.g., a stored key which cannot be sent, and the user gets to read it:
+            return TranscriptionResult.Failure(e.UserMessage);
+        }
         catch (Exception e)
         {
-            if (this.IsTimeoutException(e, token))
+            var isTimeout = this.IsTimeoutException(e, token);
+            if (isTimeout)
                 await this.SendTimeoutError("transcribing audio");
 
             this.logger.LogError(e, "Failed to perform transcription request: '{Message}'.", e.Message);
+            if (!isTimeout && IsConnectionFailure(e))
+                return TranscriptionResult.Failure(string.Format(TA("AI Studio could not send the media file to the provider '{0}', because the connection to it failed. Please try again."), this.NameForUser));
+
             return TranscriptionResult.Failure();
         }
     }
+
+    /// <summary>
+    /// Whether a request failed because the connection failed, before the provider answered.
+    /// </summary>
+    /// <remarks>
+    /// This holds when the server cannot be reached and when the connection breaks off while the media file is on its
+    /// way, e.g., when the provider closes it. The file has nothing to do with it, and the same file may go through on
+    /// the next try. Without this distinction, the user reads that the provider could not transcribe the file.
+    /// </remarks>
+    /// <param name="exception">What the request threw.</param>
+    /// <returns>True, when the connection failed without an answer of the provider.</returns>
+    internal static bool IsConnectionFailure(Exception exception) => exception is HttpRequestException { StatusCode: null };
     
     /// <remarks>
     /// The cancellation token is not the last parameter, unlike everywhere else in this codebase:
@@ -1707,7 +1915,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             {
                 case LLMProviders.SELF_HOSTED:
                     if(requestedSecret.Success)
-                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await requestedSecret.Secret.Decrypt(Program.ENCRYPTION));
+                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await this.DecryptAPIKey(requestedSecret));
                     
                     break;
                 
@@ -1718,7 +1926,7 @@ public abstract class BaseProvider : IProvider, ISecretId
                         throw new ProviderRequestException(ProviderRequestFailureReason.INVALID_OR_MISSING_API_KEY, this.GetProviderRequestFailureUserMessage(ProviderRequestFailureReason.INVALID_OR_MISSING_API_KEY));
                     }
 
-                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await requestedSecret.Secret.Decrypt(Program.ENCRYPTION));
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await this.DecryptAPIKey(requestedSecret));
                     break;
             }
             
