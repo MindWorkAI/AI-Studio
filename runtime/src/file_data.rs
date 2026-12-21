@@ -5130,14 +5130,19 @@ mod tests {
 
     /// Writes a minimal Word file with the given title and pages, separated by page breaks.
     fn write_word_file(path: &Path, title: &str, pages: &[&str]) {
-        use zip::CompressionMethod::Deflated;
-
         let body: String = pages.iter().enumerate()
             .map(|(index, text)| {
                 let page_break = if index + 1 < pages.len() { r#"<w:r><w:br w:type="page"/></w:r>"# } else { "" };
                 format!(r#"<w:p><w:r><w:t>{text}</w:t></w:r>{page_break}</w:p>"#)
             })
             .collect();
+
+        write_word_document(path, title, &body);
+    }
+
+    /// Writes a minimal Word file with the given title and the given XML of its body.
+    pub(crate) fn write_word_document(path: &Path, title: &str, body: &str) {
+        use zip::CompressionMethod::Deflated;
 
         let content_types = r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>"#;
         let package_relationships = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>"#;
@@ -5673,7 +5678,7 @@ mod tests {
 
     /// Writes a minimal XLSX file of the given sheets, each with its name and the XML of its rows.
     /// The shared strings hold "Grüße" at index 0.
-    fn write_workbook(path: &Path, sheets: &[(&str, &str)]) {
+    pub(crate) fn write_workbook(path: &Path, sheets: &[(&str, &str)]) {
         use zip::CompressionMethod::Deflated;
 
         let sheet_entries: String = sheets.iter().enumerate()
@@ -5822,7 +5827,7 @@ mod tests {
     }
 
     /// The XML of a row of inline strings, for `write_workbook`.
-    fn row_of_strings(number: usize, cells: &[&str]) -> String {
+    pub(crate) fn row_of_strings(number: usize, cells: &[&str]) -> String {
         let cells: String = cells.iter().zip('A'..)
             .map(|(text, column)| format!(r#"<c r="{column}{number}" t="inlineStr"><is><t>{text}</t></is></c>"#))
             .collect();
@@ -5831,7 +5836,7 @@ mod tests {
     }
 
     /// The name of a sheet in several scripts, as the file stores it: composed (NFC).
-    const SHEET_IN_SEVERAL_SCRIPTS: &str = "Ärger ß € é ø ş ł ж 日本 한";
+    pub(crate) const SHEET_IN_SEVERAL_SCRIPTS: &str = "Ärger ß € é ø ş ł ж 日本 한";
 
     /// Writes a workbook of a sheet "Daten" with a header and five rows of people, and a sheet named
     /// in several scripts with a single row.
