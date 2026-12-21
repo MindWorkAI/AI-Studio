@@ -84,6 +84,8 @@ impl Chunk {
             Metadata::Image { .. }
                 | Metadata::Error { .. }
                 | Metadata::PromptInjection { .. }
+                | Metadata::Facts { .. }
+                | Metadata::PartEnd { .. }
                 | Metadata::Document { image: Some(_), .. }
                 | Metadata::Presentation { image: Some(_), .. }
         )
@@ -168,6 +170,52 @@ pub enum Metadata {
         /// capped, so the user still learns the true extent of the filtering.
         redacted_count: usize,
     },
+
+    /// What the app learns about a file ahead of its content, so it can tell the AI how far the file
+    /// goes and which part to read. Sent only when the app asks for it, see `ExtractDataQuery::with_facts`:
+    /// an app which does not know this variant would take it for content.
+    Facts {
+        /// The format the runtime reads the file as, such as `csv`.
+        format: String,
+
+        /// What a range of the file counts, see `ReadUnit`.
+        unit: ReadUnit,
+
+        /// How many units the file holds, where the runtime knows that without reading the file to
+        /// its end, as for the pages of a PDF.
+        unit_count: Option<usize>,
+
+        /// The names of the sheets of a workbook, as the prompt-injection filter left them.
+        sheet_names: Option<Vec<String>>,
+    },
+
+    /// Ends a part of a file, when the app asks for the facts, and tells the app how to go on.
+    PartEnd {
+        /// Whether the app received all of the part it asked for. When reading stopped at its
+        /// character limit before, the part goes on at `resume_unit`.
+        is_complete: bool,
+
+        /// The unit at which the part goes on, when it is not complete. The app asks for the rest of
+        /// the part from there, and leaves out what it received of that unit already, see
+        /// `ExtractDataQuery::skip_characters`. `None` for a file without units, where the rest starts
+        /// behind the characters the app received.
+        resume_unit: Option<usize>,
+
+        /// Whether the file holds more content behind what the app received, inside the part or
+        /// behind it.
+        more_follows: bool,
+
+        /// The last unit of the file, once the runtime read the file to its end.
+        last_unit: Option<usize>,
+    },
+}
+
+/// What the units of a range of a file count, which depends on its format.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReadUnit {
+    /// The lines of a text, such as a CSV file or source code.
+    Line,
 }
 
 /// Classifies why an extraction failed, so the .NET app can tell the user what happened
@@ -218,6 +266,14 @@ pub enum ExtractionErrorCode {
 
     /// The file is too large for a reader which holds it in memory whole, see `MAX_HTML_FILE_SIZE`.
     FileTooLarge,
+
+    /// The app asked for a part of a file which its format cannot answer, e.g. for a range of lines
+    /// of a format without lines.
+    RangeNotSupported,
+
+    /// The part the app asked for starts behind the end of the file. `Metadata::PartEnd` tells
+    /// where the file ends.
+    RangeOutOfBounds,
 
     Unsupported,
 
@@ -375,6 +431,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>
 type ChunkStream = Pin<Box<dyn Stream<Item = Result<Chunk>> + Send>>;
 
 #[derive(Deserialize)]
+#[cfg_attr(test, derive(Default))]
 pub struct ExtractDataQuery {
     path: String,
     stream_id: String,
@@ -389,6 +446,202 @@ pub struct ExtractDataQuery {
     /// limit, the whole file is read.
     #[serde(default)]
     max_characters: Option<NonZeroUsize>,
+
+    /// The first unit of the part to read, counted from 1, see `ReadUnit`. Without it, the part
+    /// starts at the beginning of the file.
+    #[serde(default)]
+    from: Option<NonZeroUsize>,
+
+    /// The last unit of the part to read. Without it, the part goes to the end of the file.
+    #[serde(default)]
+    to: Option<NonZeroUsize>,
+
+    /// How many characters at the start of the part the app received already, counted in UTF-16
+    /// code units as .NET counts, of the content as the prompt-injection filter released it. The app
+    /// passes what it received of the unit where the last part stopped, see `Metadata::PartEnd`.
+    #[serde(default)]
+    skip_characters: usize,
+
+    /// Whether the first line of the file comes along when the part starts later. The first line of
+    /// a CSV file usually names the columns.
+    #[serde(default, deserialize_with = "deserialize_bool_case_insensitive")]
+    with_first_line: bool,
+
+    /// Whether the app wants the facts about the file and the end of the part, see `Metadata::Facts`
+    /// and `Metadata::PartEnd`.
+    #[serde(default, deserialize_with = "deserialize_bool_case_insensitive")]
+    with_facts: bool,
+}
+
+/// The part of a file the app asks for, see `ExtractDataQuery`.
+#[derive(Clone, Debug, Default)]
+struct ReadRange {
+    from: Option<NonZeroUsize>,
+    to: Option<NonZeroUsize>,
+    skip_characters: usize,
+    with_first_line: bool,
+    with_facts: bool,
+}
+
+impl ReadRange {
+    fn of(query: &ExtractDataQuery) -> std::result::Result<Self, ExtractionError> {
+        if let (Some(from), Some(to)) = (query.from, query.to) && from > to {
+            return Err(ExtractionError::new(ExtractionErrorCode::InvalidRequest, format!("The part starts at {from}, behind its end at {to}.")));
+        }
+
+        Ok(Self {
+            from: query.from,
+            to: query.to,
+            skip_characters: query.skip_characters,
+            with_first_line: query.with_first_line,
+            with_facts: query.with_facts,
+        })
+    }
+
+    /// Whether the app asks for a part of the file rather than for all of it.
+    fn is_part(&self) -> bool {
+        self.from.is_some() || self.to.is_some() || self.skip_characters > 0
+    }
+
+    /// The first unit the app asks for.
+    fn first_unit(&self) -> usize {
+        self.from.map_or(1, NonZeroUsize::get)
+    }
+}
+
+/// Where a chunk lies, compared with the part of the file the app asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Placement {
+    Before,
+
+    /// The first line of the file, which comes along although the part starts later, see
+    /// `ExtractDataQuery::with_first_line`.
+    Header,
+
+    Inside,
+    After,
+}
+
+/// The unit a chunk belongs to, see `ReadUnit`. `None` for a chunk of no particular unit, such as a
+/// notice about the whole file.
+fn unit_of(chunk: &Chunk) -> Option<usize> {
+    match &chunk.metadata {
+        Metadata::Text { line_number } => Some(*line_number),
+        Metadata::Pdf { page_number } => Some(*page_number),
+        Metadata::Spreadsheet { row_number, .. } => Some(*row_number),
+        Metadata::Document { page_number, .. } => *page_number,
+        Metadata::Presentation { slide_number, .. } => Some(*slide_number as usize),
+        Metadata::Error { page_number, .. } => *page_number,
+        Metadata::Image { .. } | Metadata::PromptInjection { .. } | Metadata::Facts { .. } | Metadata::PartEnd { .. } => None,
+    }
+}
+
+/// The byte index in a text behind its first `units` UTF-16 code units. A count which ends inside a
+/// character takes the whole character.
+fn byte_index_after_utf16_units(text: &str, units: usize) -> usize {
+    let mut counted = 0;
+    for (index, character) in text.char_indices() {
+        if counted >= units {
+            return index;
+        }
+
+        counted += character.len_utf16();
+    }
+
+    text.len()
+}
+
+/// Follows the chunks of a file through the part the app asked for, see `ReadRange`.
+///
+/// Every chunk names the unit it belongs to in its metadata, which is how a part works for every
+/// format alike: the readers may leave out what lies before a part to save time, but whatever
+/// they send is placed here.
+struct RangeTracker {
+    range: ReadRange,
+
+    /// The highest unit any chunk of the file named so far.
+    last_unit: Option<usize>,
+
+    /// The unit of the first chunk of the file, see `ExtractDataQuery::with_first_line`.
+    first_unit: Option<usize>,
+
+    /// Whether a chunk inside the part carried content.
+    found_content: bool,
+
+    /// How many characters at the start of the part are still to be left out, see
+    /// `ExtractDataQuery::skip_characters`.
+    characters_to_skip: usize,
+}
+
+impl RangeTracker {
+    fn new(range: ReadRange) -> Self {
+        let characters_to_skip = range.skip_characters;
+        Self { range, last_unit: None, first_unit: None, found_content: false, characters_to_skip }
+    }
+
+    /// Decides where a chunk lies, and notes how far the file goes.
+    fn place(&mut self, chunk: &Chunk) -> Placement {
+        let Some(unit) = unit_of(chunk) else {
+            return Placement::Inside;
+        };
+
+        // A failure names the page it concerns, but it is no part of the file:
+        let is_first_unit = if matches!(chunk.metadata, Metadata::Error { .. }) {
+            false
+        } else {
+            self.last_unit = Some(self.last_unit.map_or(unit, |last| last.max(unit)));
+            *self.first_unit.get_or_insert(unit) == unit
+        };
+
+        let placement = if self.range.from.is_some_and(|from| unit < from.get()) {
+            if self.range.with_first_line && is_first_unit { Placement::Header } else { Placement::Before }
+        } else if self.range.to.is_some_and(|to| unit > to.get()) {
+            Placement::After
+        } else {
+            Placement::Inside
+        };
+
+        if placement == Placement::Inside && carries_content(chunk) {
+            self.found_content = true;
+        }
+
+        placement
+    }
+
+    /// Passes on the released chunks which the app receives: those inside the part, without the
+    /// characters it received already, and the first line which comes along.
+    fn select(&mut self, released: Vec<(Chunk, Placement)>) -> Vec<Chunk> {
+        let mut selected = Vec::with_capacity(released.len());
+        for (mut chunk, placement) in released {
+            match placement {
+                Placement::Before | Placement::After => continue,
+                Placement::Header => {},
+                Placement::Inside if self.characters_to_skip > 0 && chunk.carries_filterable_text() => {
+                    let length = chunk.content.encode_utf16().count();
+                    if length <= self.characters_to_skip {
+                        self.characters_to_skip -= length;
+                        continue;
+                    }
+
+                    let cut = byte_index_after_utf16_units(&chunk.content, self.characters_to_skip);
+                    chunk.content.drain(..cut);
+                    self.characters_to_skip = 0;
+                },
+
+                Placement::Inside => {},
+            }
+
+            selected.push(chunk);
+        }
+
+        selected
+    }
+
+    /// Whether the part the app asked for starts behind the end of the file. Only known once the
+    /// file was read to its end.
+    fn starts_behind_the_end(&self) -> bool {
+        self.range.from.is_some() && !self.found_content && self.last_unit.is_none_or(|last| last < self.range.first_unit())
+    }
 }
 
 fn deserialize_bool_case_insensitive<'de, D>(deserializer: D) -> std::result::Result<bool, D::Error>
@@ -455,11 +708,11 @@ fn content_event(chunk: &Chunk, stream_id: &str, path: &str) -> Event {
 /// Splitting oversized chunks and counting their tokens happens here as well, and for the same
 /// reason the filter sits where it does: this is where the text the app actually receives comes
 /// into being. Counting earlier would report numbers for text the filter had not finished with.
-fn take_released(held: &mut VecDeque<(u64, Chunk)>, released: Vec<(u64, String)>, tokenizer: Option<&Tokenizer>) -> Vec<Chunk> {
+fn take_released(held: &mut VecDeque<(u64, Chunk, Placement)>, released: Vec<(u64, String)>, tokenizer: Option<&Tokenizer>) -> Vec<(Chunk, Placement)> {
     let mut chunks = Vec::with_capacity(released.len());
 
     for (id, text) in released {
-        let Some((held_id, mut chunk)) = held.pop_front() else {
+        let Some((held_id, mut chunk, placement)) = held.pop_front() else {
             error!("The prompt-injection filter released a chunk that was never held: {id}.");
             continue;
         };
@@ -479,11 +732,23 @@ fn take_released(held: &mut VecDeque<(u64, Chunk)>, released: Vec<(u64, String)>
                 warn!("Failed to count the tokens of a released chunk: {e}");
             }
 
-            chunks.push(segment);
+            chunks.push((segment, placement));
         }
     }
 
     chunks
+}
+
+/// Pairs the released texts back up with their chunks, and passes on those which the app receives,
+/// as far as its character limit goes.
+fn release(
+    held: &mut VecDeque<(u64, Chunk, Placement)>,
+    released: Vec<(u64, String)>,
+    tokenizer: Option<&Tokenizer>,
+    tracker: &mut RangeTracker,
+    budget: &mut CharacterBudget,
+) -> Vec<Chunk> {
+    budget.admit(tracker.select(take_released(held, released, tokenizer)))
 }
 
 /// Runs one step of the prompt-injection filter off the async worker.
@@ -559,11 +824,14 @@ struct CharacterBudget {
 
     /// Whether a chunk with content found no room, see `carries_content`.
     left_out_content: bool,
+
+    /// The unit of the first chunk with content which found no room, see `unit_of`.
+    first_left_out_unit: Option<usize>,
 }
 
 impl CharacterBudget {
     fn new(limit: Option<NonZeroUsize>) -> Self {
-        Self { limit, spent: 0, left_out_content: false }
+        Self { limit, spent: 0, left_out_content: false, first_left_out_unit: None }
     }
 
     /// Whether the app has all it takes. Never without a limit.
@@ -592,7 +860,11 @@ impl CharacterBudget {
         let mut admitted = Vec::with_capacity(chunks.len());
         for chunk in chunks {
             if self.is_spent() {
-                self.left_out_content |= carries_content(&chunk);
+                if carries_content(&chunk) && !self.left_out_content {
+                    self.left_out_content = true;
+                    self.first_left_out_unit = unit_of(&chunk);
+                }
+
                 continue;
             }
 
@@ -619,25 +891,48 @@ fn contains_readable_text(text: &str) -> bool {
 /// Failures and notices tell something about the document, but are no part of it.
 fn carries_content(chunk: &Chunk) -> bool {
     match chunk.metadata {
-        Metadata::Error { .. } | Metadata::PromptInjection { .. } => false,
+        Metadata::Error { .. } | Metadata::PromptInjection { .. } | Metadata::Facts { .. } | Metadata::PartEnd { .. } => false,
         _ if chunk.carries_filterable_text() => contains_readable_text(&chunk.content),
         _ => true,
     }
 }
 
-/// Whether the source still yields content, once the app has all it takes.
+/// What the source yields next, once the app has all it takes.
+enum NextContent {
+    /// Content inside the part, of the given unit.
+    Inside(Option<usize>),
+
+    /// Content behind the part.
+    Behind,
+
+    /// Nothing more: the source came to its end.
+    Nothing,
+}
+
+/// Finds the next content of the source, once the app has all it takes.
 ///
 /// Chunks without content, such as blank lines, and failures are passed over, since they tell
-/// nothing about whether the app misses something. Stops at the first chunk with content, so that
-/// a large file is not read to its end.
-async fn yields_more_content(source: &mut ChunkStream) -> bool {
+/// nothing about whether the app misses something; the tracker still learns how far the file goes.
+/// Stops at the first chunk with content, so that a large file is not read to its end.
+async fn next_content(source: &mut ChunkStream, tracker: &mut RangeTracker) -> NextContent {
     while let Some(chunk) = source.next().await {
-        if chunk.is_ok_and(|chunk| carries_content(&chunk)) {
-            return true;
+        let Ok(chunk) = chunk else {
+            continue;
+        };
+
+        let placement = tracker.place(&chunk);
+        if !carries_content(&chunk) {
+            continue;
+        }
+
+        match placement {
+            Placement::Inside => return NextContent::Inside(unit_of(&chunk)),
+            Placement::After => return NextContent::Behind,
+            Placement::Before | Placement::Header => {},
         }
     }
 
-    false
+    NextContent::Nothing
 }
 
 /// Passes the chunks of a document through the prompt-injection filter on to the app, and tells
@@ -651,22 +946,40 @@ async fn yields_more_content(source: &mut ChunkStream) -> bool {
 /// is dropped, which ends its reader, and what the filter still holds back is left out. Only text
 /// the filter released reaches the app, and released text is final, so the report covers all the
 /// app received.
+///
+/// When the app asks for a part of the file, see `ReadRange`, the chunks in front of the part are
+/// left out, and reading stops at the first chunk behind it.
 fn filtered_events(
     mut source: ChunkStream,
     stream_id: String,
     path: String,
     tokenizer: Option<Arc<Tokenizer>>,
     max_characters: Option<NonZeroUsize>,
+    range: ReadRange,
 ) -> impl Stream<Item = Event> {
     stream! {
         let id_ref = &stream_id;
         let path_ref = &path;
+        let with_facts = range.with_facts;
         let mut sanitizer = Some(Sanitizer::new());
-        let mut held: VecDeque<(u64, Chunk)> = VecDeque::new();
+        let mut held: VecDeque<(u64, Chunk, Placement)> = VecDeque::new();
         let mut next_chunk_id = 0u64;
         let mut budget = CharacterBudget::new(max_characters);
+        let mut tracker = RangeTracker::new(range);
 
-        while let Some(chunk) = source.next().await {
+        // Whether the source came to its end, which tells how far the file goes:
+        let mut source_ended = false;
+
+        // Whether reading stopped at a chunk behind the part, and whether content follows the part:
+        let mut stopped_behind_part = false;
+        let mut content_follows_part = false;
+
+        loop {
+            let Some(chunk) = source.next().await else {
+                source_ended = true;
+                break;
+            };
+
             match chunk {
                 Ok(mut chunk) => {
                     chunk.set_stream_id(id_ref);
@@ -685,6 +998,34 @@ fn filtered_events(
                     }
 
                     //
+                    // The facts about the file come ahead of its content. An app which did not ask
+                    // for them would take them for content.
+                    //
+                    if matches!(chunk.metadata, Metadata::Facts { .. }) {
+                        if with_facts {
+                            yield content_event(&chunk, id_ref, path_ref);
+                        }
+
+                        continue;
+                    }
+
+                    //
+                    // A chunk in front of the part is left out. Once a chunk lies behind the part,
+                    // the part is complete, and reading stops.
+                    //
+                    let placement = tracker.place(&chunk);
+                    match placement {
+                        Placement::Before => continue,
+                        Placement::After => {
+                            stopped_behind_part = true;
+                            content_follows_part = carries_content(&chunk);
+                            break;
+                        },
+
+                        Placement::Header | Placement::Inside => {},
+                    }
+
+                    //
                     // Image data and error notices are passed on untouched. They must still wait
                     // for the text ahead of them, or a page's image would overtake the page it
                     // belongs to.
@@ -695,7 +1036,7 @@ fn filtered_events(
                             break;
                         };
 
-                        for released in budget.admit(take_released(&mut held, released_chunks, tokenizer.as_deref())) {
+                        for released in release(&mut held, released_chunks, tokenizer.as_deref(), &mut tracker, &mut budget) {
                             yield content_event(&released, id_ref, path_ref);
                         }
 
@@ -714,14 +1055,14 @@ fn filtered_events(
                     next_chunk_id += 1;
 
                     let content = std::mem::take(&mut chunk.content);
-                    held.push_back((id, chunk));
+                    held.push_back((id, chunk, placement));
 
                     let Some(released_chunks) = scan_push(&mut sanitizer, id, content).await else {
                         yield error_event(&filter_failed_error(), Some(id_ref));
                         break;
                     };
 
-                    for released in budget.admit(take_released(&mut held, released_chunks, tokenizer.as_deref())) {
+                    for released in release(&mut held, released_chunks, tokenizer.as_deref(), &mut tracker, &mut budget) {
                         yield content_event(&released, id_ref, path_ref);
                     }
 
@@ -738,7 +1079,7 @@ fn filtered_events(
                     // it is released before the error. A filter that failed on top of that
                     // releases nothing, and the extraction error below is reported all the same.
                     if let Some(released_chunks) = scan_off_worker(&mut sanitizer, Sanitizer::flush).await {
-                        for released in budget.admit(take_released(&mut held, released_chunks, tokenizer.as_deref())) {
+                        for released in release(&mut held, released_chunks, tokenizer.as_deref(), &mut tracker, &mut budget) {
                             yield content_event(&released, id_ref, path_ref);
                         }
                     }
@@ -755,6 +1096,10 @@ fn filtered_events(
             }
         }
 
+        // Whether the app misses content of the part, and the unit where the part goes on:
+        let mut is_shortened = false;
+        let mut resume_unit = None;
+
         if budget.is_spent() {
             //
             // The app has all it takes. What the filter still holds back is left out, and so is
@@ -762,11 +1107,29 @@ fn filtered_events(
             // check text the app never receives. The app learns whether more than blank lines
             // were left out, so it can tell the user that it received a part of the file only.
             //
-            let is_shortened = budget.left_out_content
-                || sanitizer.as_ref().is_some_and(Sanitizer::holds_readable_text)
-                || yields_more_content(&mut source).await;
+            let held_unit = sanitizer.as_ref()
+                .and_then(Sanitizer::first_readable_held_id)
+                .and_then(|id| held.iter().find(|(held_id, _, _)| *held_id == id))
+                .map(|(_, chunk, _)| unit_of(chunk));
 
-            drop(source);
+            if budget.left_out_content {
+                is_shortened = true;
+                resume_unit = budget.first_left_out_unit;
+            } else if let Some(unit) = held_unit {
+                is_shortened = true;
+                resume_unit = unit;
+            } else if !stopped_behind_part {
+                match next_content(&mut source, &mut tracker).await {
+                    NextContent::Inside(unit) => {
+                        is_shortened = true;
+                        resume_unit = unit;
+                    },
+
+                    NextContent::Behind => content_follows_part = true,
+                    NextContent::Nothing => source_ended = true,
+                }
+            }
+
             debug!("Stopped reading '{path_ref}' at the character limit of the app (content left out: {is_shortened}).");
 
             if is_shortened {
@@ -782,14 +1145,48 @@ fn filtered_events(
                 return;
             };
 
-            for released in budget.admit(take_released(&mut held, released_chunks, tokenizer.as_deref())) {
+            for released in release(&mut held, released_chunks, tokenizer.as_deref(), &mut tracker, &mut budget) {
                 yield content_event(&released, id_ref, path_ref);
             }
 
             // The text released last may fill the budget as well:
             if budget.left_out_content {
+                is_shortened = true;
+                resume_unit = budget.first_left_out_unit;
                 yield error_event(&content_shortened_notice(), Some(id_ref));
             }
+        }
+
+        //
+        // A blank line behind the part says nothing about whether content follows it, so the app
+        // which asked for the facts learns what comes after it:
+        //
+        if with_facts && sanitizer.is_some() && !is_shortened && !content_follows_part && !source_ended {
+            match next_content(&mut source, &mut tracker).await {
+                NextContent::Inside(_) | NextContent::Behind => content_follows_part = true,
+                NextContent::Nothing => source_ended = true,
+            }
+        }
+
+        drop(source);
+
+        if source_ended && tracker.starts_behind_the_end() {
+            yield error_event(&ExtractionError::new(
+                ExtractionErrorCode::RangeOutOfBounds,
+                format!("The part starts at {from}, behind the end of the file.", from = tracker.range.first_unit()),
+            ), Some(id_ref));
+        }
+
+        if with_facts && sanitizer.is_some() {
+            let mut part_end = Chunk::new(String::new(), Metadata::PartEnd {
+                is_complete: !is_shortened,
+                resume_unit,
+                more_follows: is_shortened || content_follows_part,
+                last_unit: if source_ended { tracker.last_unit } else { None },
+            });
+
+            part_end.set_stream_id(id_ref);
+            yield content_event(&part_end, id_ref, path_ref);
         }
 
         if let Some(sanitizer) = sanitizer {
@@ -824,7 +1221,7 @@ pub async fn extract_data(
     query: std::result::Result<Query<ExtractDataQuery>, QueryRejection>,
 ) -> Sse<impl Stream<Item = std::result::Result<Event, Infallible>>> {
     let query = match query {
-        Ok(Query(query)) => Ok(query),
+        Ok(Query(query)) => ReadRange::of(&query).map(|range| (query, range)),
         Err(e) => {
             let message = format!("Invalid query for '/retrieval/fs/extract': {e}");
             warn!("{message}");
@@ -834,7 +1231,7 @@ pub async fn extract_data(
 
     let stream = stream! {
         match query {
-            Ok(query) => 'request: {
+            Ok((query, range)) => 'request: {
                 //
                 // The tokenizer is loaded once, before any chunk is read: it is the same for the
                 // whole file, and a failure here means we cannot answer the request at all.
@@ -853,9 +1250,9 @@ pub async fn extract_data(
                     None
                 };
 
-                match stream_data(&query.path, query.extract_images, &query.stream_id).await {
+                match stream_data(&query.path, query.extract_images, &query.stream_id, &range).await {
                     Ok(source) => {
-                        let mut events = Box::pin(filtered_events(source, query.stream_id.clone(), query.path.clone(), tokenizer, query.max_characters));
+                        let mut events = Box::pin(filtered_events(source, query.stream_id.clone(), query.path.clone(), tokenizer, query.max_characters, range));
                         while let Some(event) = events.next().await {
                             yield Ok(event);
                         }
@@ -1092,7 +1489,7 @@ pub(crate) fn is_executable_content(fmt: FileFormat) -> bool {
     matches!(route_from_content(fmt), Some(ExtractionRoute::Executable))
 }
 
-async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str) -> Result<ChunkStream> {
+async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, range: &ReadRange) -> Result<ChunkStream> {
     if !Path::new(file_path).exists() {
         error!("File does not exist: '{file_path}'");
         return Err(ExtractionError::new(ExtractionErrorCode::FileNotFound, format!("The file does not exist: '{file_path}'.")).into());
@@ -1154,6 +1551,18 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str) -> 
             return Err(ExtractionError::new(ExtractionErrorCode::Unsupported, "Image extraction is disabled.").into());
         },
 
+        //
+        // Only a reader which marks the units of its chunks can answer a part. The others would send
+        // the whole file, and the app would take it for the part it asked for.
+        //
+        _ if range.is_part() && !matches!(route, ExtractionRoute::Text | ExtractionRoute::Csv) => {
+            return Err(ExtractionError::with_detected_format(
+                ExtractionErrorCode::RangeNotSupported,
+                format!("The format '{name}' cannot be read in parts.", name = fmt.name()),
+                &fmt,
+            ).into());
+        },
+
         ExtractionRoute::PandocHtml if file_size.as_ref().is_ok_and(|size| *size > MAX_HTML_FILE_SIZE) => {
             warn!("Refused to read '{file_path}' ({file_size_text}): Pandoc would hold more than {MAX_HTML_FILE_SIZE} bytes of HTML in memory.");
             return Err(ExtractionError::new(
@@ -1181,8 +1590,8 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str) -> 
         ExtractionRoute::PresentationOdp => stream_presentation(file_path, extract_images, PresentationFormat::Odp, stream_id).await?,
         ExtractionRoute::OneNote => stream_onenote_section(file_path, extract_images, stream_id).await?,
         ExtractionRoute::Spreadsheet => stream_spreadsheet_as_csv(file_path).await?,
-        ExtractionRoute::Csv => stream_text_file(file_path, true, Some("csv".to_string())).await?,
-        ExtractionRoute::Text => stream_text_file(file_path, false, None).await?,
+        ExtractionRoute::Csv => stream_text_file(file_path, TextFormat::Csv, range).await?,
+        ExtractionRoute::Text => stream_text_file(file_path, TextFormat::Text, range).await?,
         ExtractionRoute::Image => chunk_image(file_path).await?,
 
         // Handled above, before any reader was chosen:
@@ -1616,8 +2025,32 @@ fn open_text_file(file_path: &str) -> std::result::Result<(std::fs::File, TextEn
     Ok((file, encoding))
 }
 
+/// How the text reader hands a text over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TextFormat {
+    Text,
+
+    /// A CSV or TSV file, which arrives inside a Markdown fence when the app reads it whole.
+    Csv,
+}
+
+impl TextFormat {
+    /// The name of the format in the facts about the file, see `Metadata::Facts`.
+    fn name(self) -> &'static str {
+        match self {
+            TextFormat::Text => "text",
+            TextFormat::Csv => "csv",
+        }
+    }
+}
+
 /// Reads a text file line by line, whatever its size and encoding.
-async fn stream_text_file(file_path: &str, use_md_fences: bool, fence_language: Option<String>) -> Result<ChunkStream> {
+///
+/// For a part of the file, see `ReadRange`, the lines in front of it are read but not sent, and
+/// neither are the fences: the app puts the lines of a part into a form of its own. The last line of
+/// the file is sent all the same, even when the part starts behind it, so that the app learns where
+/// the file ends.
+async fn stream_text_file(file_path: &str, format: TextFormat, range: &ReadRange) -> Result<ChunkStream> {
     let path = file_path.to_owned();
     let (file, encoding) = tokio::task::spawn_blocking(move || open_text_file(&path)).await.map_err(|e| ExtractionError::new(
         ExtractionErrorCode::Internal,
@@ -1628,28 +2061,38 @@ async fn stream_text_file(file_path: &str, use_md_fences: bool, fence_language: 
     debug!("Reading '{file_path}' as {name}{how_chosen}.", name = encoding.encoding.name());
 
     let path = file_path.to_owned();
+    let use_md_fences = format == TextFormat::Csv && !range.is_part();
+    let first_line = range.first_unit();
+    let with_first_line = range.with_first_line;
     let (tx, rx) = mpsc::channel(32);
     let worker_error_tx = tx.clone();
 
     // Reading and decoding are synchronous file work, so the producer stays off Tokio's workers:
     let worker = tokio::task::spawn_blocking(move || {
-        if use_md_fences {
-            let opening_fence = match fence_language.as_deref().map(str::trim) {
-                Some(language) if !language.is_empty() => format!("```{language}"),
-                _ => "```".to_string(),
-            };
+        let facts = Metadata::Facts { format: format.name().to_string(), unit: ReadUnit::Line, unit_count: None, sheet_names: None };
+        if tx.blocking_send(Ok(Chunk::new(String::new(), facts))).is_err() {
+            return;
+        }
 
-            if tx.blocking_send(Ok(Chunk::new(opening_fence, Metadata::Text { line_number: 0 }))).is_err() {
-                return;
-            }
+        if use_md_fences && tx.blocking_send(Ok(Chunk::new("```csv".to_string(), Metadata::Text { line_number: 0 }))).is_err() {
+            return;
         }
 
         let mut lines = TextLines::new(DecodedText::new(file, encoding.encoding, TEXT_READ_BLOCK_SIZE));
         let mut line_number = 0;
+
+        // The last line in front of the part, which goes out only when the file ends before the part:
+        let mut last_line_left_out = None;
         loop {
             match lines.next_line() {
                 Ok(Some(line)) => {
                     line_number = line.line_number;
+                    if line_number < first_line && !(with_first_line && line_number == 1) {
+                        last_line_left_out = Some(line);
+                        continue;
+                    }
+
+                    last_line_left_out = None;
                     if tx.blocking_send(Ok(Chunk::new(line.text, Metadata::Text { line_number }))).is_err() {
                         debug!("The consumer stopped reading the text of '{path}' at line {line_number}.");
                         return;
@@ -1667,6 +2110,12 @@ async fn stream_text_file(file_path: &str, use_md_fences: bool, fence_language: 
 
         if lines.had_replacements() {
             warn!("Decoding '{path}' as {name} replaced malformed sequences.", name = encoding.encoding.name());
+        }
+
+        if let Some(line) = last_line_left_out
+            && tx.blocking_send(Ok(Chunk::new(line.text, Metadata::Text { line_number: line.line_number }))).is_err()
+        {
+            return;
         }
 
         if use_md_fences {
@@ -3251,9 +3700,8 @@ mod tests {
             path: path.to_string_lossy().to_string(),
             stream_id: "test".to_string(),
             extract_images,
-            include_token_count: false,
-            tokenizer_path: String::new(),
             max_characters: max_characters.map(|limit| NonZeroUsize::new(limit).expect("a limit must not be 0")),
+            ..ExtractDataQuery::default()
         };
 
         events_of(extract_data(Ok(Query(query))).await.into_response()).await
@@ -3542,6 +3990,10 @@ mod tests {
                     format!("Error {}", error["code"].as_str().expect("an error must carry its code"))
                 } else if let Some(notice) = metadata.get("PromptInjection") {
                     format!("PromptInjection {}", notice["redacted_count"])
+                } else if let Some(facts) = metadata.get("Facts") {
+                    format!("Facts {} {} {}", facts["format"].as_str().expect("the facts must name the format"), facts["unit"].as_str().expect("the facts must name the unit"), facts["unit_count"])
+                } else if let Some(end) = metadata.get("PartEnd") {
+                    format!("PartEnd complete={} resume={} more={} last={}", end["is_complete"], end["resume_unit"], end["more_follows"], end["last_unit"])
                 } else {
                     panic!("unexpected event for a text file: {event}");
                 }
@@ -3562,6 +4014,174 @@ mod tests {
     /// each one costs 11 characters of the budget.
     fn numbered_lines(count: usize) -> String {
         (1..=count).map(|number| format!("line {number:05}\n")).collect()
+    }
+
+    /// Reads a part of a file with the given name and content through `extract_data`, with the facts
+    /// about it, and sums up the events it sends. `ask` sets the part on the query.
+    async fn summary_of_part(file_name: &str, content: &str, ask: impl FnOnce(&mut ExtractDataQuery)) -> Vec<String> {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join(file_name);
+        std::fs::write(&path, content).expect("the file must be writable");
+
+        let mut query = ExtractDataQuery {
+            path: path.to_string_lossy().to_string(),
+            stream_id: "test".to_string(),
+            with_facts: true,
+            ..ExtractDataQuery::default()
+        };
+
+        ask(&mut query);
+        summary_of(&events_of(extract_data(Ok(Query(query))).await.into_response()).await)
+    }
+
+    fn unit(number: usize) -> Option<NonZeroUsize> {
+        Some(NonZeroUsize::new(number).expect("a unit is counted from 1"))
+    }
+
+    #[tokio::test]
+    async fn a_range_of_lines_arrives_with_the_facts_about_the_file() {
+        let summary = summary_of_part("notes.txt", &numbered_lines(10), |query| {
+            query.from = unit(3);
+            query.to = unit(5);
+        }).await;
+
+        assert_eq!(summary, vec![
+            "Facts text line null",
+            "Text 3 line 00003",
+            "Text 4 line 00004",
+            "Text 5 line 00005",
+            "PartEnd complete=true resume=null more=true last=null",
+        ]);
+    }
+
+    #[tokio::test]
+    async fn a_range_to_the_end_of_a_file_tells_where_the_file_ends() {
+        let summary = summary_of_part("notes.txt", &format!("{}\n", numbered_lines(10)), |query| query.from = unit(9)).await;
+        assert_eq!(summary, vec![
+            "Facts text line null",
+            "Text 9 line 00009",
+            "Text 10 line 00010",
+            "Text 11 ",
+            "PartEnd complete=true resume=null more=false last=11",
+        ]);
+
+        // Blank lines behind the part are no content which follows it:
+        let summary = summary_of_part("notes.txt", &format!("{}\n", numbered_lines(10)), |query| {
+            query.from = unit(9);
+            query.to = unit(10);
+        }).await;
+
+        assert_eq!(summary.last().map(String::as_str), Some("PartEnd complete=true resume=null more=false last=11"));
+    }
+
+    #[tokio::test]
+    async fn a_whole_file_arrives_with_the_facts_when_the_app_asks_for_them() {
+        let summary = summary_of_part("measurements.csv", "name,value\nalpha,1\n", |_| {}).await;
+        assert_eq!(summary, vec![
+            "Facts csv line null",
+            "Text 0 ```csv",
+            "Text 1 name,value",
+            "Text 2 alpha,1",
+            "Text 2 ```\n",
+            "PartEnd complete=true resume=null more=false last=2",
+        ]);
+    }
+
+    #[tokio::test]
+    async fn a_range_behind_the_end_of_a_file_is_refused() {
+        let summary = summary_of_part("notes.txt", &numbered_lines(10), |query| query.from = unit(20)).await;
+        assert_eq!(summary, vec![
+            "Facts text line null",
+            "Error RANGE_OUT_OF_BOUNDS",
+            "PartEnd complete=true resume=null more=false last=10",
+        ]);
+    }
+
+    /// The first line of a CSV file names its columns, so it comes along with a part further down,
+    /// without the fences a whole file gets.
+    #[tokio::test]
+    async fn the_first_line_comes_along_with_a_range_of_a_csv_file() {
+        let content = "name,city\nAda,Köln\nGrace,Zürich\nKatherine,Łódź\nMargaret,東京\n";
+        let summary = summary_of_part("people.csv", content, |query| {
+            query.from = unit(3);
+            query.to = unit(4);
+            query.with_first_line = true;
+        }).await;
+
+        assert_eq!(summary, vec![
+            "Facts csv line null",
+            "Text 1 name,city",
+            "Text 3 Grace,Zürich",
+            "Text 4 Katherine,Łódź",
+            "PartEnd complete=true resume=null more=true last=null",
+        ]);
+    }
+
+    /// A part which goes on where the last one stopped leaves out the characters the app received of
+    /// that unit already, counted as .NET counts them. A count which ends inside a character takes
+    /// the whole character.
+    #[tokio::test]
+    async fn a_range_leaves_out_the_characters_the_app_received_already() {
+        let line = "😀ä ß € é ø ş ł ж 日本 한 a\u{0308}";
+        let content = format!("first\n{line}\nthird\n");
+        for (skip_characters, expected) in [(1, &line[4..]), (2, &line[4..]), (3, &line[6..]), (line.encode_utf16().count(), "third")] {
+            let summary = summary_of_part("notes.txt", &content, |query| {
+                query.from = unit(2);
+                query.skip_characters = skip_characters;
+            }).await;
+
+            let first_line = summary.get(1).expect("the part must hold a line");
+            assert!(first_line.ends_with(expected) && !first_line.contains('😀'), "skipping {skip_characters}: {summary:?}");
+        }
+    }
+
+    /// A part which does not fit into the characters the app takes tells the app where it goes on.
+    #[tokio::test]
+    async fn a_range_which_does_not_fit_tells_where_it_goes_on() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("notes.txt");
+        std::fs::write(&path, numbered_lines(100)).expect("the file must be writable");
+
+        let query = ExtractDataQuery {
+            path: path.to_string_lossy().to_string(),
+            stream_id: "test".to_string(),
+            max_characters: NonZeroUsize::new(55),
+            from: unit(10),
+            to: unit(50),
+            with_facts: true,
+            ..ExtractDataQuery::default()
+        };
+
+        // Five lines cost 55 characters:
+        let summary = summary_of(&events_of(extract_data(Ok(Query(query))).await.into_response()).await);
+        assert_eq!(summary, vec![
+            "Facts text line null",
+            "Text 10 line 00010",
+            "Text 11 line 00011",
+            "Text 12 line 00012",
+            "Text 13 line 00013",
+            "Text 14 line 00014",
+            "Error CONTENT_SHORTENED",
+            "PartEnd complete=false resume=15 more=true last=null",
+        ]);
+    }
+
+    #[tokio::test]
+    async fn a_range_which_ends_before_it_starts_is_refused() {
+        let summary = summary_of_part("notes.txt", &numbered_lines(10), |query| {
+            query.from = unit(5);
+            query.to = unit(4);
+        }).await;
+
+        assert_eq!(summary, vec!["Error INVALID_REQUEST"]);
+    }
+
+    /// A reader which does not mark the units of its chunks would send the whole file, and the app
+    /// would take it for the part it asked for.
+    #[tokio::test]
+    async fn a_format_without_units_is_not_read_in_parts() {
+        let summary = summary_of_part("page.html", "<!DOCTYPE html><html><body><p>Hallo</p></body></html>", |query| query.from = unit(2)).await;
+        assert_eq!(summary, vec!["Error RANGE_NOT_SUPPORTED"]);
     }
 
     /// The counts of a file the filter holds back until its end, and of one it releases while
@@ -3625,7 +4245,7 @@ mod tests {
         }));
 
         let events = tokio::time::timeout(std::time::Duration::from_secs(60), async {
-            let events = filtered_events(source, "test".to_string(), "endless.txt".to_string(), None, NonZeroUsize::new(1_000));
+            let events = filtered_events(source, "test".to_string(), "endless.txt".to_string(), None, NonZeroUsize::new(1_000), ReadRange::default());
             events_of(Sse::new(events.map(Ok::<_, Infallible>)).into_response()).await
         }).await.expect("an endless source must end at the limit");
 

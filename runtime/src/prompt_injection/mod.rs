@@ -243,7 +243,18 @@ impl Sanitizer {
     /// `extract_data` asks once it stopped at the character limit of the app: what is held back
     /// then never reaches the app, and only readable text makes that worth telling.
     pub fn holds_readable_text(&self) -> bool {
-        self.pending.iter().any(|part| part.text.chars().any(|character| !character.is_whitespace()))
+        self.first_readable_held_id().is_some()
+    }
+
+    /// The id of the first chunk held back which carries readable text, see `holds_readable_text`.
+    ///
+    /// `extract_data` asks when it stopped in the middle of a part of a file: the chunk tells the
+    /// app where the part goes on.
+    pub fn first_readable_held_id(&self) -> Option<u64> {
+        self.pending
+            .iter()
+            .find(|part| part.text.chars().any(|character| !character.is_whitespace()))
+            .map(|part| part.id)
     }
 
     /// Releases every chunk still held back.
