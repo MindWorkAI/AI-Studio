@@ -47,10 +47,10 @@ public partial class ToolSelection : MSGComponentBase
     public bool Disabled { get; set; }
 
     /// <summary>
-    /// The folders Find Files searches in this chat, or null where the host keeps no folders, such as an assistant.
+    /// The folders the Files tools reach in this chat, or null where the host keeps no folders, such as an assistant.
     /// </summary>
     /// <remarks>
-    /// With folders, the selection shows them below the row of Find Files while the tool is selected,
+    /// With folders, the selection shows them below the row of the Files tools while they are selected,
     /// see ChatSearchFolderSelection.
     /// </remarks>
     [Parameter]
@@ -176,15 +176,15 @@ public partial class ToolSelection : MSGComponentBase
     private bool IsRowDisabled(ToolCatalogItem item) => !this.IsSelectable(item) || this.Disabled || !this.SupportsTools;
 
     /// <summary>
-    /// The folders of Find Files, as far as they show, see ShowsSearchFolders.
+    /// The folders of the Files tools, as far as they show, see ShowsSearchFolders.
     /// </summary>
     private IReadOnlyList<string> ShownSearchFolders => this.SearchFolders ?? [];
 
     /// <summary>
-    /// Whether the folders of Find Files show below this row.
+    /// Whether the folders of the Files tools show below this row.
     /// </summary>
     private bool ShowsSearchFolders(ToolCatalogItem item) => this.SearchFolders is not null
-        && string.Equals(item.Id, ToolSelectionRules.FIND_FILES_TOOL_ID, StringComparison.Ordinal)
+        && string.Equals(item.Id, ToolSelectionRules.FILES_COLLECTION_ID, StringComparison.Ordinal)
         && this.SelectedToolIds.Contains(item.Id);
 
     private bool IsSelectable(ToolCatalogItem item) => ToolSelectionRules.IsSelectable(item, this.ProviderConfidence, this.RequiredOutboundDataRestriction.Restriction);

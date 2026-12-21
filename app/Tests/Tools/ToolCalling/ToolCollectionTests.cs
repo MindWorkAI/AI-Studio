@@ -2,6 +2,7 @@ using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
@@ -204,6 +205,21 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MATHEMATICS_COLLECTION_ID));
             Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID }));
             Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.NONE), "The tools see nothing but what the model writes into their arguments.");
+        }
+    }
+
+    [Test]
+    public void TheFilesCollectionGathersTheToolsWhichWorkWithFiles()
+    {
+        var definition = new FilesToolCollection().GetDefinition();
+        var findFiles = new FindFilesTool(null!, null!, NullLogger<FindFilesTool>.Instance).GetDefinition();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.FILES_COLLECTION_ID));
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.FIND_FILES_TOOL_ID }));
+            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "The level the default scheme gives every cloud provider, so a scheme which trusts a provider less keeps the files from it.");
+            Assert.That(ToolSettingsService.GetSettingsOwnerId(findFiles), Is.EqualTo(definition.Id), "The tools share their settings under the name of the collection, as an organization addresses them.");
         }
     }
 

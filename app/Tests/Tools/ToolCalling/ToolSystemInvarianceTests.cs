@@ -6,7 +6,7 @@ using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
@@ -206,7 +206,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         var toolSettingsService = new ToolSettingsService(this.SettingsManager, rustService, NullLogger<ToolSettingsService>.Instance);
 
         var tools = this.CreateTools(toolSettingsService);
-        IToolCollection[] collections = [new MailboxToolCollection(), new MathematicsToolCollection()];
+        IToolCollection[] collections = [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection()];
         var registry = new ToolRegistry([new CodeToolSource(tools, collections)], this.SettingsManager, toolSettingsService, NullLogger<ToolRegistry>.Instance);
 
         var text = new StringBuilder();
@@ -246,6 +246,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         text.AppendLineLF($"schema version: {definition.SchemaVersion}");
         text.AppendLineLF($"implementation key: {definition.ImplementationKey}");
         text.AppendLineLF($"collection: {collectionId}");
+        text.AppendLineLF($"settings owner: {ToolSettingsService.GetSettingsOwnerId(definition)}");
         text.AppendLineLF($"activation: {definition.Activation}");
         text.AppendLineLF($"minimum provider confidence: {definition.MinimumProviderConfidence}");
         text.AppendLineLF($"visible in: chat={definition.VisibleIn.Chat}, assistants={definition.VisibleIn.Assistants}, allowed=[{string.Join(", ", definition.VisibleIn.AllowedComponents)}], denied=[{string.Join(", ", definition.VisibleIn.DeniedComponents)}]");

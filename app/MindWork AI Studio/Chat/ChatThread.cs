@@ -102,7 +102,7 @@ public sealed record ChatThread
     public DataSourceOptions DataSourceOptions { get; set; } = new();
 
     /// <summary>
-    /// The folders the user chose for Find Files in this chat, as full paths, in the order they were chosen.
+    /// The folders the user chose for the Files tools in this chat, as full paths, in the order they were chosen.
     /// </summary>
     /// <remarks>
     /// Paths to folders of the user, so they stay absolute. Depending on the settings of the tool, the

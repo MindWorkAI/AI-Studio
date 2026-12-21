@@ -8,6 +8,7 @@
 schema version: 1
 implementation key: calculate
 collection: mathematics
+settings owner: calculate
 activation: SELECTION
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[], denied=[]
@@ -30,6 +31,7 @@ Use `calculate` for every number beyond simple mental arithmetic, instead of wor
 schema version: 1
 implementation key: compute_symbolically
 collection: mathematics
+settings owner: compute_symbolically
 activation: SELECTION
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[], denied=[]
@@ -51,6 +53,7 @@ Use `compute_symbolically` to simplify, expand, or factor an expression, to diff
 schema version: 1
 implementation key: count_mails
 collection: mailboxes
+settings owner: count_mails
 activation: SELECTION
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[], denied=[]
@@ -72,9 +75,10 @@ Use `count_mails` when a question asks how many mails meet some conditions, e.g.
 ### find_files
 schema version: 1
 implementation key: find_files
-collection: find_files
+collection: files
+settings owner: files
 activation: SELECTION
-minimum provider confidence: MEDIUM
+minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[CHAT], denied=[]
 function: find_files, strict=True
 function description: Find files on the computer of the user by their names, and optionally by when they were changed last. The tool never reads what a file holds. Returns the path of each file found, starting with the label of its folder, together with its size and the time of its last change.
@@ -102,6 +106,7 @@ Use `find_files` to find files on the computer of the user by their names, e.g.,
 schema version: 1
 implementation key: read_mail
 collection: mailboxes
+settings owner: read_mail
 activation: SELECTION
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[], denied=[]
@@ -126,6 +131,7 @@ Use `read_mail` to read a mail which `search_mails` found, by its `mail_id`.
 schema version: 1
 implementation key: read_web_page
 collection: read_web_page
+settings owner: read_web_page
 activation: SELECTION
 minimum provider confidence: VERY_LOW
 visible in: chat=True, assistants=True, allowed=[], denied=[]
@@ -157,6 +163,7 @@ Use `read_web_page` to read the content of a single web page.
 schema version: 1
 implementation key: search_confluence
 collection: search_confluence
+settings owner: search_confluence
 activation: SELECTION
 minimum provider confidence: HIGH
 visible in: chat=True, assistants=True, allowed=[], denied=[]
@@ -186,6 +193,7 @@ Use `search_confluence` for the internal knowledge of the user's organization, s
 schema version: 1
 implementation key: search_mails
 collection: mailboxes
+settings owner: search_mails
 activation: SELECTION
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[], denied=[]
@@ -217,6 +225,7 @@ Use `search_mails` to find mails in the mailboxes of the user. AI Studio keeps t
 schema version: 1
 implementation key: semantic_search
 collection: semantic_search
+settings owner: semantic_search
 activation: CONTEXT
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[CHAT, MODEL_COMPARISON_ASSISTANT], denied=[]
@@ -245,6 +254,7 @@ Use `semantic_search` to find information in the data sources of this chat. They
 schema version: 1
 implementation key: web_search
 collection: web_search
+settings owner: web_search
 activation: SELECTION
 minimum provider confidence: VERY_LOW
 visible in: chat=True, assistants=True, allowed=[], denied=[]
@@ -312,11 +322,11 @@ AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, compute_symbolically, count_mail
 AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 
 ## Catalog of all definitions
-### find_files
-display name: Find Files
+### files
+display name: Files
 icon: lucide/
-description: Lets the AI find files on your computer by their names, without reading them. You confirm every search.
-description for the LLM: Find files on the computer of the user by their names, and optionally by when they were changed last. The tool never reads what a file holds. Returns the path of each file found, starting with the label of its folder, together with its size and the time of its last change.
+description: Lets the AI find files on your computer by their names. You confirm every call.
+description for the LLM: Find files on the computer of the user by their names. The user confirms every call.
 tools: find_files
 configured: True, missing=[], message=
 switch-off reason: NONE
@@ -397,7 +407,7 @@ per-source confidence: none, shown instead of the minimum: False
 approval need: REQUIRED, source=DEFAULT, may require approval: True, asks in every mode: False
 
 ## Catalog of the chat
-find_files, mailboxes, mathematics, read_web_page, search_confluence, web_search
+files, mailboxes, mathematics, read_web_page, search_confluence, web_search
 
 ## Tool usage instructions of all definitions
 # Tool usage instructions:

@@ -1,14 +1,14 @@
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 using Microsoft.AspNetCore.Components;
 
 namespace AIStudio.Components;
 
 /// <summary>
-/// The folders which Find Files searches in a chat, with buttons to add and remove them.
+/// The folders which the Files tools reach in a chat, with buttons to add and remove them.
 /// </summary>
 /// <remarks>
 /// The folders stay with the chat, see ChatThread.SearchFolders. Each of them shows whether a search
@@ -38,7 +38,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
     [Inject]
     private RustService RustService { get; init; } = null!;
 
-    private FindFilesSettings settings = FindFilesTool.ReadSettings(new Dictionary<string, string>());
+    private FilesToolSettings settings = FilesToolSettings.Read(new Dictionary<string, string>());
     private FileSearchRootSet roots = FileSearchRootSet.EMPTY;
     private bool isDirectoryDialogOpen;
 
@@ -46,7 +46,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
     {
         this.ApplyFilters([], [ Event.CONFIGURATION_CHANGED ]);
         await base.OnInitializedAsync();
-        this.settings = await FindFilesTool.LoadSettingsAsync(this.ToolRegistry, this.ToolSettingsService);
+        this.settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
     }
 
     protected override void OnParametersSet()
@@ -69,7 +69,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
             if (this.settings.FixedFolders.Count == 0)
             {
                 return this.Folders.Count == 0
-                    ? TA("The settings of Find Files allow only the folders you choose here. Add a folder so that the AI can search for files.")
+                    ? TA("The settings of the Files tools allow only the folders you choose here. Add a folder so that the AI can search for files.")
                     : T("The AI searches only the folders below.");
             }
 
@@ -82,15 +82,15 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
 
             var fixedFolders = string.Join(", ", FolderList.Resolve(this.settings.FixedFolders, FolderList.HomeFolder).Select(folder => folder.FullPath ?? folder.Text));
             return this.Folders.Count == 0
-                ? string.Format(TA("The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well."), fixedFolders)
-                : string.Format(T("The AI searches the folders below and the fixed folders from the settings of Find Files: {0}."), fixedFolders);
+                ? string.Format(TA("The AI searches the fixed folders from the settings of the Files tools: {0}. Add a folder to search another one as well."), fixedFolders)
+                : string.Format(T("The AI searches the folders below and the fixed folders from the settings of the Files tools: {0}."), fixedFolders);
         }
     }
 
     /// <summary>
     /// Finds out which folders a search can reach right now, as the tool will when it runs.
     /// </summary>
-    private void CheckFolders() => this.roots = FindFilesTool.ResolveRoots(this.settings, this.Folders, FolderList.HomeFolder);
+    private void CheckFolders() => this.roots = FilesRoots.Resolve(this.settings, this.Folders, FolderList.HomeFolder);
 
     /// <summary>
     /// Why a search cannot reach a folder right now, or null when it can.
@@ -120,7 +120,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
                 return;
 
             // The exclusion list may have changed since the selection opened:
-            this.settings = await FindFilesTool.LoadSettingsAsync(this.ToolRegistry, this.ToolSettingsService);
+            this.settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
             var additions = ChatSearchFolders.Add(this.Folders, [response.SelectedDirectory], FolderList.HomeFolder, this.settings.Exclusions);
             await ChatSearchFolderNotices.ReportAsync(this.MessageBus, additions);
             if (additions.Added.Count > 0)
@@ -140,7 +140,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
         {
             // The search scope or the exclusion list may have changed:
             case Event.CONFIGURATION_CHANGED:
-                this.settings = await FindFilesTool.LoadSettingsAsync(this.ToolRegistry, this.ToolSettingsService);
+                this.settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
                 this.CheckFolders();
                 await this.InvokeAsync(this.StateHasChanged);
                 break;

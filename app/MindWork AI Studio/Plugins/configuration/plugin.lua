@@ -2034,12 +2034,12 @@ CONFIG["SETTINGS"] = {}
 
 -- Configure the minimum provider confidence level required for individual tools or tool
 -- collections.
--- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search, find_files
--- Collection IDs include: mailboxes, mathematics
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
+-- Collection IDs include: mailboxes, mathematics, files
 -- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
--- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE, find_files = MEDIUM
--- find_files shows the model the names of the user's files, which can tell a lot, e.g., about
+-- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE, files = MEDIUM
+-- files shows the model the names of the user's files, which can tell a lot, e.g., about
 -- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
 -- mathematics computes locally and sees nothing but what the model writes into its arguments,
@@ -2056,7 +2056,7 @@ CONFIG["SETTINGS"] = {}
 --     ["semantic_search"] = "NONE",
 --     ["mailboxes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE",
---     ["find_files"] = "MEDIUM"
+--     ["files"] = "MEDIUM"
 -- }
 
 -- Configure which tools or tool collections require confirmation. This counts while
@@ -2064,14 +2064,14 @@ CONFIG["SETTINGS"] = {}
 -- worth protecting depends on where its data goes: when your mails live with a provider in the
 -- cloud, a search of the mailboxes sends queries there, while it stays on your own servers when
 -- you run them yourself.
--- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search, find_files
--- Collection IDs include: mailboxes, mathematics
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
+-- Collection IDs include: mailboxes, mathematics, files
 -- Allowed values are: REQUIRED, NOT_REQUIRED
 -- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, every other tool = NOT_REQUIRED
 -- read_web_page never asks for a web address which stands in the chat, such as one the user wrote
 -- or one a search returned, since such an address carries nothing the AI chose.
 -- Tools which delete or change something may ask for every call, whatever is set here, and
--- find_files asks before every search of the computer of the user, whatever is set here.
+-- the tools of files ask before every call on the computer of the user, whatever is set here.
 -- You decide only the tools you name: users decide the others themselves, in the settings of
 -- each tool. Without AllowUserOverride, users cannot change the tools you name.
 -- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId"] = {
@@ -2275,18 +2275,18 @@ CONFIG["SETTINGS"] = {}
 -- wiki has a private or VPN address, add its host to read_web_page.allowedPrivateHosts as well.
 -- Where a chat may send data after a search is set by read_web_page.internalPageOutboundDataRestriction.
 --
--- Field names of the Find Files tool, find_files, which searches the computer of the user for files
--- by their names, never by what they hold. It asks the user before every search, whatever
--- DataTools.ToolApprovalMode says; only an allowance for the rest of a chat spares further
--- questions, where you permit such allowances. Requires AI Studio v26.12.2 or newer; older versions
--- ignore these fields.
+-- Field names of the Files tools, which share them under the name files. Find Files, find_files,
+-- searches the computer of the user for files by their names, never by what they hold. The tools
+-- ask the user before every call, whatever DataTools.ToolApprovalMode says; only an allowance for
+-- the rest of a chat spares further questions, where you permit such allowances. Requires AI Studio
+-- v26.12.2 or newer; older versions ignore these fields.
 --   searchScope   Which folders the AI may search. Allowed values are:
 --                   FIXED_FOLDERS_AND_CHAT_FOLDERS -> the folders of fixedFolders, together with
 --                                                     the folders the user chooses in a chat. This
 --                                                     is the default.
 --                   CHAT_FOLDERS_ONLY              -> only the folders the user chooses in a chat.
---                                                     Without any, the tool is not offered.
---                 A misspelled value keeps the tool from running.
+--                                                     Without any, the tools are not offered.
+--                 A misspelled value keeps the tools from running.
 --   fixedFolders  The folders the AI may search in every chat while searchScope is
 --                 FIXED_FOLDERS_AND_CHAT_FOLDERS, separated by semicolons. Write each one as a
 --                 full path, e.g., C:\_Data, or start it with a placeholder, which AI Studio
@@ -2297,10 +2297,10 @@ CONFIG["SETTINGS"] = {}
 --                 your organization hold nothing to search, e.g., because a server synchronizes
 --                 them or they lie on a network drive. A full path of another system, such as
 --                 C:\_Data on a Mac, or a variable which is not set names no folder there, so one
---                 list serves all your computers; the settings of the tool warn about it. A fixed
+--                 list serves all your computers; the settings of the tools warn about it. A fixed
 --                 folder is left out when the exclusions name it, as a folder of a chat is. An
 --                 empty string searches no fixed folder. An entry which is neither a full path
---                 nor starts with a placeholder, such as Documents, keeps the tool from running.
+--                 nor starts with a placeholder, such as Documents, keeps the tools from running.
 --   exclusions    Files and folders the AI never finds, in the syntax of the exclusion lists of
 --                 the local data sources: file name patterns such as *finances*, and folder
 --                 names ending with a slash such as *finances*/, which leave out the folder with
@@ -2309,7 +2309,7 @@ CONFIG["SETTINGS"] = {}
 --                 or a folder between the home folder and it. The default is the list the local
 --                 data sources start with. An empty string excludes nothing beyond what is always
 --                 left out: hidden files and folders, and what operating systems leave in folders.
---                 A list which is no valid exclusion list keeps the tool from running.
+--                 A list which is no valid exclusion list keeps the tools from running.
 --   outboundDataRestriction
 --                 Where a chat may send data once the AI found files: their names can tell a lot,
 --                 e.g., about customers or projects, and a web search or an address the AI writes
@@ -2324,7 +2324,7 @@ CONFIG["SETTINGS"] = {}
 --                                               search runs. This is the default, as for
 --                                               read_web_page.internalPageOutboundDataRestriction.
 --                   UNRESTRICTED             -> no restriction beyond the ones of each tool.
---                 A misspelled value keeps the tool from running.
+--                 A misspelled value keeps the tools from running.
 --
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
@@ -2337,9 +2337,9 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.documentAccess"] = "ONLY_CONFIGURED_SERVICES",
 --     ["read_web_page.attachDocuments"] = "ONLY_PUBLIC_DOCUMENTS",
 --     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/",
---     ["find_files.searchScope"] = "CHAT_FOLDERS_ONLY",
---     ["find_files.exclusions"] = "*finances*/; *salary*; *.kdbx",
---     ["find_files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT"
+--     ["files.searchScope"] = "CHAT_FOLDERS_ONLY",
+--     ["files.exclusions"] = "*finances*/; *salary*; *.kdbx",
+--     ["files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT"
 -- }
 --
 -- CONFIG["SETTINGS"]["DataTools.DefaultToolSettings"] = {
@@ -2349,7 +2349,7 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.timeoutSeconds"] = "30",
 --     ["read_web_page.maxDocumentMegabytes"] = "50",
 --     ["search_confluence.timeoutSeconds"] = "30",
---     ["find_files.fixedFolders"] = "C:\\_Data; %USERPROFILE%\\Documents"
+--     ["files.fixedFolders"] = "C:\\_Data; %USERPROFILE%\\Documents"
 -- }
 
 -- Configure the tool selection of each assistant.

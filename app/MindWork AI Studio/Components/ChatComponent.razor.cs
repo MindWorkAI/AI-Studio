@@ -12,7 +12,7 @@ using AIStudio.Tools.Databases;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.ToolCallingSystem;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.Imports;
@@ -115,7 +115,7 @@ public partial class ChatComponent : MSGComponentBase
     private DataSourceOptions earlyDataSourceOptions = new();
 
     /// <summary>
-    /// The folders Find Files searches, chosen before the chat has a thread, see CurrentSearchFolders.
+    /// The folders the Files tools reach, chosen before the chat has a thread, see CurrentSearchFolders.
     /// </summary>
     private List<string> earlySearchFolders = [];
     private DataSourceOptions lastAppliedAutomaticDataSourceOptions = new();
@@ -2104,7 +2104,7 @@ public partial class ChatComponent : MSGComponentBase
     }
     
     /// <summary>
-    /// The folders Find Files searches in this chat: those of its thread, or those chosen before it has one.
+    /// The folders the Files tools reach in this chat: those of its thread, or those chosen before it has one.
     /// </summary>
     private IReadOnlyList<string> CurrentSearchFolders => this.ChatThread?.SearchFolders ?? this.earlySearchFolders;
 
@@ -2130,27 +2130,27 @@ public partial class ChatComponent : MSGComponentBase
     }
 
     /// <summary>
-    /// Whether a folder dropped onto the chat goes to Find Files: only while the user selected the tool and may use it.
+    /// Whether a folder dropped onto the chat goes to the Files tools: only while the user selected them and may use them.
     /// </summary>
     private bool TakesDroppedFolders => this.SettingsManager.AreToolsEnabled()
-        && this.selectedToolIds.Contains(ToolSelectionRules.FIND_FILES_TOOL_ID)
-        && this.ToolRegistry.IsToolActive(ToolSelectionRules.FIND_FILES_TOOL_ID);
+        && this.selectedToolIds.Contains(ToolSelectionRules.FILES_COLLECTION_ID)
+        && this.ToolRegistry.IsToolActive(ToolSelectionRules.FILES_COLLECTION_ID);
 
     private EventCallback<IReadOnlyList<string>> FoldersDroppedCallback => this.TakesDroppedFolders
         ? EventCallback.Factory.Create<IReadOnlyList<string>>(this, this.AddDroppedSearchFoldersAsync)
         : default;
 
     /// <summary>
-    /// How the user can make use of a dropped folder which the chat refused: by selecting Find Files,
-    /// unless the organization or the user switched it off.
+    /// How the user can make use of a dropped folder which the chat refused: by selecting the Files tools,
+    /// unless the organization or the user switched them off.
     /// </summary>
-    private string DroppedFoldersHint => !this.TakesDroppedFolders && this.SettingsManager.AreToolsEnabled() && this.ToolRegistry.IsToolActive(ToolSelectionRules.FIND_FILES_TOOL_ID)
-        ? TA("To let the AI search them, select Find Files in the tool selection, then drop them again.")
+    private string DroppedFoldersHint => !this.TakesDroppedFolders && this.SettingsManager.AreToolsEnabled() && this.ToolRegistry.IsToolActive(ToolSelectionRules.FILES_COLLECTION_ID)
+        ? TA("To let the AI search them, select the Files tools in the tool selection, then drop them again.")
         : string.Empty;
 
     private async Task AddDroppedSearchFoldersAsync(IReadOnlyList<string> droppedFolders)
     {
-        var settings = await FindFilesTool.LoadSettingsAsync(this.ToolRegistry, this.ToolSettingsService);
+        var settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
         var additions = ChatSearchFolders.Add(this.CurrentSearchFolders, droppedFolders, FolderList.HomeFolder, settings.Exclusions);
         await ChatSearchFolderNotices.ReportAsync(this.MessageBus, additions);
         if (additions.Added.Count > 0)
