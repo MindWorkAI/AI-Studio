@@ -1,3 +1,5 @@
+using System.Text;
+
 using AIStudio.Tools;
 using AIStudio.Tools.FileSearch;
 
@@ -278,10 +280,214 @@ public sealed class FileSearchRootsTests
         }
     }
 
+    [TestCase("~/Verträge ä ß €/é ø ş ł ж 日本 한.pdf")]
+    [TestCase(@"~\Verträge ä ß €\é ø ş ł ж 日本 한.pdf")]
+    public void APathWithTheLabelOfAFolderNamesTheFileInside(string path)
+    {
+        var contract = this.CreateFile("home", "Verträge ä ß €", "é ø ş ł ж 日本 한.pdf");
+        var root = this.HomeRoot;
+
+        var isFile = FileSearchRoots.TryResolveFile([root], path, [], out var file, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isFile, Is.True);
+            Assert.That(issue, Is.EqualTo(FileSearchFileIssue.NONE));
+            Assert.That(file?.Root, Is.EqualTo(root));
+            Assert.That(file?.FullPath, Is.EqualTo(contract));
+            Assert.That(file?.DisplayPath, Is.EqualTo("~/Verträge ä ß €/é ø ş ł ж 日本 한.pdf"), "The model gets the path back as Find Files writes it.");
+        }
+    }
+
+    [Test]
+    public void OfTwoLabelsWhichFitTheLongestWins()
+    {
+        var fileSystemRoot = new FileSearchRoot("/", this.CreateFolder("system"), false, FileSearchRootKind.FIXED);
+        var secondRoot = new FileSearchRoot("/ (2)", this.CreateFolder("second"), false, FileSearchRootKind.CHAT);
+        var note = this.CreateFile("second", "Notiz.txt");
+        this.CreateFile("system", "Notiz.txt");
+
+        var isFile = FileSearchRoots.TryResolveFile([fileSystemRoot, secondRoot], "/ (2)/Notiz.txt", [], out var file, out _);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isFile, Is.True);
+            Assert.That(file?.FullPath, Is.EqualTo(note), "The label / fits every path which begins with a slash, but leaves the others alone.");
+            Assert.That(file?.DisplayPath, Is.EqualTo("/ (2)/Notiz.txt"));
+        }
+    }
+
+    [TestCase("/", "/Notiz.txt", "/Notiz.txt")]
+    [TestCase("C:", "C:/Notiz.txt", "C:/Notiz.txt")]
+    [TestCase("C:", @"C:\Notiz.txt", "C:/Notiz.txt")]
+    [TestCase("Projekte (2)", "Projekte (2)/Notiz.txt", "Projekte (2)/Notiz.txt")]
+    public void TheLabelsOfTheRootOfADriveAndOfASecondFolderWithTheSameNameWork(string label, string path, string displayPath)
+    {
+        var folder = this.CreateFolder("folder");
+        var note = this.CreateFile("folder", "Notiz.txt");
+
+        var isFile = FileSearchRoots.TryResolveFile([new FileSearchRoot(label, folder, false, FileSearchRootKind.FIXED)], path, [], out var file, out _);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isFile, Is.True);
+            Assert.That(file?.FullPath, Is.EqualTo(note));
+            Assert.That(file?.DisplayPath, Is.EqualTo(displayPath));
+        }
+    }
+
+    [TestCase("Projekte/Notiz.txt")]
+    [TestCase("~Notiz.txt")]
+    [TestCase("Notiz.txt")]
+    [TestCase("")]
+    public void APathWithoutTheLabelOfAFolderNamesNoFile(string path)
+    {
+        this.CreateFile("home", "Notiz.txt");
+
+        var isFile = FileSearchRoots.TryResolveFile([this.HomeRoot], path, [], out var file, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isFile, Is.False);
+            Assert.That(issue, Is.EqualTo(FileSearchFileIssue.UNKNOWN_FOLDER));
+            Assert.That(file, Is.Null);
+        }
+    }
+
+    [TestCase("~/../elsewhere/Notiz.txt", FileSearchFileIssue.INVALID_PATH)]
+    [TestCase("~//etc/hosts", FileSearchFileIssue.INVALID_PATH)]
+    [TestCase("~/~/Notiz.txt", FileSearchFileIssue.INVALID_PATH)]
+    [TestCase("~/Fehlt.txt", FileSearchFileIssue.NOT_FOUND)]
+    [TestCase("~/Fehlt/Notiz.txt", FileSearchFileIssue.NOT_FOUND)]
+    [TestCase("~", FileSearchFileIssue.NOT_A_FILE)]
+    [TestCase("~/Dokumente", FileSearchFileIssue.NOT_A_FILE)]
+    [TestCase("~/.config/app.json", FileSearchFileIssue.LEFT_OUT)]
+    [TestCase("~/.env", FileSearchFileIssue.LEFT_OUT)]
+    [TestCase("~/Finanzen/2025/Steuer.pdf", FileSearchFileIssue.LEFT_OUT)]
+    [TestCase("~/Dokumente/id_ed25519", FileSearchFileIssue.LEFT_OUT)]
+    [TestCase("~/Dokumente/Thumbs.db", FileSearchFileIssue.LEFT_OUT)]
+    public void APathToAFileTheToolsMayNotReadIsRefused(string path, FileSearchFileIssue expectedIssue)
+    {
+        this.CreateFile("elsewhere", "Notiz.txt");
+        this.CreateFile("home", ".config", "app.json");
+        this.CreateFile("home", ".env");
+        this.CreateFile("home", "Finanzen", "2025", "Steuer.pdf");
+        this.CreateFile("home", "Dokumente", "id_ed25519");
+        this.CreateFile("home", "Dokumente", "Thumbs.db");
+        var exclusions = FileExclusions.Parse($"{FileExclusions.DEFAULT_PATTERNS}\n*finanzen*/");
+
+        var isFile = FileSearchRoots.TryResolveFile([this.HomeRoot], path, exclusions, out var file, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isFile, Is.False);
+            Assert.That(issue, Is.EqualTo(expectedIssue));
+            Assert.That(file, Is.Null);
+        }
+    }
+
+    [Test]
+    public void ALinkWhichLeadsOutOfTheFolderOpensNothing()
+    {
+        this.CreateFile("elsewhere", "Notiz.txt");
+        CreateLinkOrIgnore(() => Directory.CreateSymbolicLink(Path.Combine(this.homeFolder, "Abkürzung"), Path.Combine(this.testRoot, "elsewhere")));
+
+        var isFile = FileSearchRoots.TryResolveFile([this.HomeRoot], "~/Abkürzung/Notiz.txt", [], out _, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isFile, Is.False);
+            Assert.That(issue, Is.EqualTo(FileSearchFileIssue.LEADS_OUTSIDE));
+        }
+    }
+
+    [Test]
+    public void ALinkToAnExcludedFileOpensNothing()
+    {
+        var key = this.CreateFile("home", ".ssh", "id_ed25519");
+        CreateLinkOrIgnore(() => File.CreateSymbolicLink(Path.Combine(this.homeFolder, "Notizen.txt"), key));
+
+        var isFile = FileSearchRoots.TryResolveFile([this.HomeRoot], "~/Notizen.txt", FileExclusions.Parse(FileExclusions.DEFAULT_PATTERNS), out _, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isFile, Is.False, "Find Files lists the link by its own name, but reading it would read the key.");
+            Assert.That(issue, Is.EqualTo(FileSearchFileIssue.LEFT_OUT));
+        }
+    }
+
+    [Test]
+    public void ALinkWhichStaysInsideTheFolderOpensItsTarget()
+    {
+        var report = this.CreateFile("home", "Berichte", "Bericht.pdf");
+        CreateLinkOrIgnore(() => File.CreateSymbolicLink(Path.Combine(this.homeFolder, "Aktuell.pdf"), report));
+
+        var isFile = FileSearchRoots.TryResolveFile([this.HomeRoot], "~/Aktuell.pdf", [], out var file, out _);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isFile, Is.True);
+            Assert.That(file?.DisplayPath, Is.EqualTo("~/Aktuell.pdf"), "The model keeps the name it knows.");
+        }
+    }
+
+    [Test]
+    public void AComposedNameFindsTheFileWhoseNameIsDecomposed()
+    {
+        var report = this.CreateFile("home", "Ma\u0308rz", "Beri\u0301cht.pdf");
+
+        var isFile = FileSearchRoots.TryResolveFile([this.HomeRoot], "~/M\u00e4rz/Ber\u00edcht.pdf", [], out var file, out var issue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isFile, Is.True, "macOS keeps names decomposed, while a model writes them composed.");
+            Assert.That(issue, Is.EqualTo(FileSearchFileIssue.NONE));
+            Assert.That(File.Exists(file?.FullPath), Is.True);
+            Assert.That(file?.FullPath.Normalize(NormalizationForm.FormC), Is.EqualTo(report.Normalize(NormalizationForm.FormC)));
+        }
+    }
+
+    [Test]
+    public void ADecomposedLabelFitsAComposedPath()
+    {
+        var root = new FileSearchRoot("A\u0308rzte", this.CreateFolder("A\u0308rzte"), false, FileSearchRootKind.CHAT);
+        this.CreateFile("A\u0308rzte", "Befund.pdf");
+
+        var isFile = FileSearchRoots.TryResolveFile([root], "\u00c4rzte/Befund.pdf", [], out var file, out _);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isFile, Is.True);
+            Assert.That(file?.Root, Is.EqualTo(root));
+        }
+    }
+
     /// <summary>
     /// The fixed folders by default: the home folder alone.
     /// </summary>
     private IReadOnlyList<FolderListEntry> OnlyTheHomeFolder => FolderList.Resolve([FolderList.HOME_FOLDER], this.homeFolder);
 
+    private FileSearchRoot HomeRoot => new("~", this.homeFolder, true, FileSearchRootKind.FIXED);
+
     private string CreateFolder(params string[] names) => Directory.CreateDirectory(Path.Combine([this.testRoot, ..names])).FullName;
+
+    private string CreateFile(params string[] names)
+    {
+        var filePath = Path.Combine([this.testRoot, ..names]);
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        File.WriteAllText(filePath, "-");
+        return filePath;
+    }
+
+    private static void CreateLinkOrIgnore(Action createLink)
+    {
+        try
+        {
+            createLink();
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+        {
+            Assert.Ignore("Creating symbolic links needs a privilege this system does not grant.");
+        }
+    }
 }
