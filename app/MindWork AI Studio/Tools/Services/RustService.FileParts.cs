@@ -359,9 +359,7 @@ public sealed partial class RustService
     /// The request which reads the rest of a part that stopped at the character limit, or null when the part arrived whole.
     /// </summary>
     /// <remarks>
-    /// The runtime counts the characters to skip from the start of the part, in UTF-16 code units of the content as its
-    /// filter released it, see skip_characters in runtime/src/file_data.rs. A part which stops again inside the unit it
-    /// started in therefore skips what the request skipped already as well.
+    /// The rest goes on behind what arrived of the unit where the part stopped, see FilePartRequest.ContinuedAt.
     /// </remarks>
     private static FilePartRequest? RestOfPart(FilePartRequest request, FileFacts facts, FilePartEnd end, IReadOnlyList<FilePartSegment> segments)
     {
@@ -385,10 +383,10 @@ public sealed partial class RustService
         // runtime reads only that sheet then, so the sheets behind it, which the facts name in order, need parts of their
         // own:
         //
+        // A request which names its sheet reads only that one, whose name the facts may spell in another normalization:
         var sheet = request.Sheet ?? end.ResumeSheet;
-        var receivedOfUnit = segments.Where(segment => segment.Unit == resumeUnit && segment.SheetName == sheet).Sum(segment => segment.Content.Length);
-        var skippedBefore = resumeUnit == (request.From ?? 1) && sheet == request.Sheet ? request.SkipCharacters : 0;
-        return request with { From = resumeUnit, Sheet = sheet, SkipCharacters = skippedBefore + receivedOfUnit };
+        var receivedOfUnit = segments.Where(segment => segment.Unit == resumeUnit && (request.Sheet is not null || segment.SheetName == sheet)).Sum(segment => segment.Content.Length);
+        return request.ContinuedAt(resumeUnit, sheet, receivedOfUnit, facts.SheetNames.FirstOrDefault());
     }
 
     private static FileOutlineFailureResponse? TryReadOutlineFailure(string body)

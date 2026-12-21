@@ -220,7 +220,7 @@ public sealed class ToolOutboundDataTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(message, Does.Contain("'Where a chat may send data after the AI found files' of the Files tools"), "The user learns which setting to change.");
+            Assert.That(message, Does.Contain("'Where a chat may send data after the AI found or read files' of the Files tools"), "The user learns which setting to change.");
             Assert.That(message, Does.Not.Contain("mailbox"), "No mailbox restricted the chat.");
             Assert.That(message, Does.Contain(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT.Name));
         }

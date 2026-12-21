@@ -69,21 +69,21 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
             if (this.settings.FixedFolders.Count == 0)
             {
                 return this.Folders.Count == 0
-                    ? TA("The settings of the Files tools allow only the folders you choose here. Add a folder so that the AI can search for files.")
-                    : T("The AI searches only the folders below.");
+                    ? TA("The settings of the Files tools allow only the folders you choose here. Add a folder so that the AI can find and read files.")
+                    : T("The AI finds and reads files only in the folders below.");
             }
 
             if (this.settings.SearchesOnlyTheHomeFolder)
             {
                 return this.Folders.Count == 0
-                    ? TA("The AI searches your home folder. Add a folder to search outside of it as well, such as another drive.")
-                    : TA("The AI searches your home folder and the folders below.");
+                    ? TA("The AI finds and reads files in your home folder. Add a folder to reach beyond it as well, such as another drive.")
+                    : TA("The AI finds and reads files in your home folder and the folders below.");
             }
 
             var fixedFolders = string.Join(", ", FolderList.Resolve(this.settings.FixedFolders, FolderList.HomeFolder).Select(folder => folder.FullPath ?? folder.Text));
             return this.Folders.Count == 0
-                ? string.Format(TA("The AI searches the fixed folders from the settings of the Files tools: {0}. Add a folder to search another one as well."), fixedFolders)
-                : string.Format(T("The AI searches the folders below and the fixed folders from the settings of the Files tools: {0}."), fixedFolders);
+                ? string.Format(TA("The AI finds and reads files in the fixed folders from the settings of the Files tools: {0}. Add a folder to reach another one as well."), fixedFolders)
+                : string.Format(T("The AI finds and reads files in the folders below and in the fixed folders from the settings of the Files tools: {0}."), fixedFolders);
         }
     }
 
@@ -115,7 +115,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
         this.isDirectoryDialogOpen = true;
         try
         {
-            var response = await this.RustService.SelectDirectory(T("Select a folder for the AI to search"), this.Folders.Count > 0 ? this.Folders[^1] : null);
+            var response = await this.RustService.SelectDirectory(T("Select a folder whose files the AI may find and read"), this.Folders.Count > 0 ? this.Folders[^1] : null);
             if (response.UserCancelled)
                 return;
 

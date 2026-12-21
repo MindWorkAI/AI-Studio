@@ -1,0 +1,214 @@
+using AIStudio.Tools.FileReading;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+
+namespace AIStudio.Tests.Tools.FileSearch;
+
+/// <summary>
+/// Checks how Read File writes the content of a part for the model, and how it keeps a part within a number of characters.
+/// </summary>
+[TestFixture]
+public sealed class FilePartTextTests
+{
+    private static readonly FileFacts TEXT = new("text", FileReadUnit.LINE, null, []);
+
+    private static readonly FileFacts CSV = new("csv", FileReadUnit.LINE, null, []);
+
+    private static readonly FileFacts PDF = new("pdf", FileReadUnit.PAGE, 12, []);
+
+    private static readonly FileFacts WORD = new("docx", FileReadUnit.ESTIMATED_PAGE, null, []);
+
+    private static readonly FileFacts PRESENTATION = new("pptx", FileReadUnit.SLIDE, 8, []);
+
+    private static readonly FileFacts WORKBOOK = new("xlsx", FileReadUnit.ROW, null, ["Q1 ä", "Q2 日本"]);
+
+    private static readonly FileFacts WEB_PAGE = new("html", FileReadUnit.CHARACTER, null, []);
+
+    [Test]
+    public void LinesComeNumberedInAFenceWhichNoContentCloses()
+    {
+        var content = FilePartText.Write(TEXT, [new("a ``` b", 3, null), new("ä ß € é ø ş ł ж 日本 한 a\u0308", 4, null)], new FilePartRequest(From: 3));
+
+        Assert.That(content, Is.EqualTo("````\n3: a ``` b\n4: ä ß € é ø ş ł ж 日本 한 a\u0308\n````"));
+    }
+
+    [Test]
+    public void TheLinesOfACsvFileNameTheirLanguage()
+    {
+        var content = FilePartText.Write(CSV, [new("name;city", 1, null), new("Ada;Köln", 5, null)], new FilePartRequest(From: 5, WithFirstLine: true));
+
+        Assert.That(content, Is.EqualTo("```csv\n1: name;city\n5: Ada;Köln\n```"), "The first line comes along with its own number.");
+    }
+
+    [Test]
+    public void AUnitWhichGoesOnBehindSkippedCharactersIsMarkedAsContinued()
+    {
+        var request = new FilePartRequest(From: 4, To: 5, SkipCharacters: 100);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FilePartText.Write(TEXT, [new("rest of four", 4, null), new("five", 5, null)], request), Is.EqualTo("```\n4 (continued): rest of four\n5: five\n```"));
+            Assert.That(FilePartText.Write(WORD, [new("rest of page four", 4, null)], request), Is.EqualTo("## Page 4 (estimated, continued)\n\nrest of page four"));
+            Assert.That(FilePartText.Write(TEXT, [new("rest", 1, null)], new FilePartRequest(SkipCharacters: 100)), Is.EqualTo("```\n1 (continued): rest\n```"), "Without a range, a part starts at the first unit.");
+        }
+    }
+
+    [Test]
+    public void PagesAndSlidesComeWithHeadings()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FilePartText.Write(PDF, [new("Text of page 2\n\n", 2, null), new("Text of page 3", 3, null)], new FilePartRequest(From: 2, To: 3)), Is.EqualTo("## Page 2\n\nText of page 2\n\n## Page 3\n\nText of page 3"));
+            Assert.That(FilePartText.Write(WORD, [new("Text", 7, null)], new FilePartRequest(From: 7)), Is.EqualTo("## Page 7 (estimated)\n\nText"), "The pages of a Word file are estimated.");
+            Assert.That(FilePartText.Write(PRESENTATION, [new("Agenda", 1, null)], new FilePartRequest()), Is.EqualTo("## Slide 1\n\nAgenda"));
+        }
+    }
+
+    [Test]
+    public void EverySheetComesWithItsNameAndItsRows()
+    {
+        var content = FilePartText.Write(WORKBOOK, [new("a,b", 1, "Q1 ä"), new("c,d", 2, "Q1 ä"), new("e,f", 1, "Q2 日本")], new FilePartRequest());
+
+        Assert.That(content, Is.EqualTo("## Sheet 'Q1 ä'\n\n```csv\n1: a,b\n2: c,d\n```\n\n## Sheet 'Q2 日本'\n\n```csv\n1: e,f\n```"));
+    }
+
+    [Test]
+    public void AFileWithoutUnitsComesAsItIs()
+    {
+        var segments = new List<FilePartSegment> { new("<p>Hello</p>", null, null), new(" world", null, null) };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FilePartText.Write(WEB_PAGE, segments, new FilePartRequest()), Is.EqualTo("<p>Hello</p> world"));
+            Assert.That(FilePartText.RangesOf(WEB_PAGE, segments, new FilePartRequest()), Is.Empty, "A file without units names no range.");
+        }
+    }
+
+    [Test]
+    public void TheRangesLeaveOutTheFirstLineWhichCameAlong()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FilePartText.RangesOf(CSV, [new("name;city", 1, null), new("x", 5, null), new("y", 6, null)], new FilePartRequest(From: 5, WithFirstLine: true)), Is.EqualTo(new[] { new FilePartRange(null, 5, 6) }));
+            Assert.That(FilePartText.RangesOf(WORKBOOK, [new("a", 1, "Q1 ä"), new("b", 2, "Q1 ä"), new("c", 1, "Q2 日本")], new FilePartRequest()), Is.EqualTo(new[] { new FilePartRange("Q1 ä", 1, 2), new FilePartRange("Q2 日本", 1, 1) }));
+        }
+    }
+
+    [Test]
+    public void APartKeepsTheWholeUnitsWhichFit()
+    {
+        var segments = Enumerable.Range(1, 10).Select(number => new FilePartSegment($"line {number}", number, null)).ToList();
+
+        // "```\n" and "\n```" around three lines like "1: line 1\n":
+        var kept = FilePartText.KeepWithin(TEXT, segments, new FilePartRequest(), 40);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(kept.Segments.Select(segment => segment.Unit), Is.EqualTo(new int?[] { 1, 2, 3 }));
+            Assert.That(kept.Rest, Is.EqualTo(new FilePartRequest(From: 4)), "The next part starts at the first unit left out.");
+            Assert.That(kept.LeftOutFirstLine, Is.False);
+            Assert.That(FilePartText.Write(TEXT, kept.Segments, new FilePartRequest()).Length, Is.LessThanOrEqualTo(40));
+        }
+    }
+
+    [Test]
+    public void APartWhichFitsIsKeptWhole()
+    {
+        var segments = new List<FilePartSegment> { new("one", 1, null) };
+
+        var kept = FilePartText.KeepWithin(TEXT, segments, new FilePartRequest(), 1_000);
+
+        Assert.That(kept, Is.EqualTo(new KeptFilePart(segments, null, false)));
+    }
+
+    [Test]
+    public void AUnitWhichDoesNotFitIsCutBehindASpace()
+    {
+        var request = new FilePartRequest(To: 3);
+
+        // The fence and the number take 11 characters, which leaves 14 for the line:
+        var kept = FilePartText.KeepWithin(TEXT, [new("alpha beta gamma delta", 1, null), new("two", 2, null)], request, 25);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(kept.Segments.Select(segment => segment.Content), Is.EqualTo(new[] { "alpha beta " }));
+            Assert.That(kept.Rest, Is.EqualTo(new FilePartRequest(From: 1, To: 3, SkipCharacters: 11)), "The next part goes on behind the characters kept, inside the same range.");
+        }
+    }
+
+    [Test]
+    public void AUnitWhichDoesNotFitIsCutBehindALineBreak()
+    {
+        var kept = FilePartText.KeepWithin(PDF, [new("first paragraph\nsecond paragraph", 3, null)], new FilePartRequest(From: 3), 32);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(kept.Segments.Select(segment => segment.Content), Is.EqualTo(new[] { "first paragraph\n" }));
+            Assert.That(kept.Rest, Is.EqualTo(new FilePartRequest(From: 3, SkipCharacters: 16)));
+        }
+    }
+
+    [Test]
+    public void ACutNeverSplitsACharacter()
+    {
+        // The fence and the number take 11 characters, which leaves 3 for the line, in the middle of the emoji:
+        var kept = FilePartText.KeepWithin(TEXT, [new("ab😀cd", 1, null)], new FilePartRequest(), 14);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(kept.Segments.Select(segment => segment.Content), Is.EqualTo(new[] { "ab" }));
+            Assert.That(kept.Rest?.SkipCharacters, Is.EqualTo(2));
+        }
+    }
+
+    [Test]
+    public void AContinuedPartGoesOnBehindAllCharactersReceived()
+    {
+        var request = new FilePartRequest(From: 4, SkipCharacters: 100);
+
+        var kept = FilePartText.KeepWithin(TEXT, [new("alpha beta gamma delta", 4, null)], request, 36);
+
+        Assert.That(kept.Rest, Is.EqualTo(new FilePartRequest(From: 4, SkipCharacters: 111)), "The characters of an earlier part count as well.");
+    }
+
+    [Test]
+    public void AFirstLineWhichDoesNotFitIsLeftOutInsteadOfTheRange()
+    {
+        var request = new FilePartRequest(From: 5, WithFirstLine: true);
+        var segments = new List<FilePartSegment> { new(new string('h', 50), 1, null), new("x,y", 5, null), new("z,w", 6, null) };
+
+        var kept = FilePartText.KeepWithin(CSV, segments, request, 30);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(kept.Segments.Select(segment => segment.Unit), Is.EqualTo(new int?[] { 5, 6 }), "The rows of the range matter more than the names of the columns.");
+            Assert.That(kept.Rest, Is.Null, "The range fits without the first line.");
+            Assert.That(kept.LeftOutFirstLine, Is.True);
+        }
+    }
+
+    [Test]
+    public void ACutOfAWorkbookGoesOnInTheSheetWhereItStopped()
+    {
+        var segments = new List<FilePartSegment> { new("a", 1, "Q1 ä"), new("b", 1, "Q2 日本"), new("c", 2, "Q2 日本") };
+
+        var kept = FilePartText.KeepWithin(WORKBOOK, segments, new FilePartRequest(), 40);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(kept.Segments.Select(segment => segment.SheetName), Is.EqualTo(new[] { "Q1 ä" }));
+            Assert.That(kept.Rest, Is.EqualTo(new FilePartRequest(From: 1, Sheet: "Q2 日本")), "A workbook goes on with the sheet left out, from its first row.");
+        }
+    }
+
+    [Test]
+    public void AFileWithoutUnitsGoesOnBehindTheCharactersKept()
+    {
+        var kept = FilePartText.KeepWithin(WEB_PAGE, [new("first words ", null, null), new("more words here", null, null)], new FilePartRequest(SkipCharacters: 7), 20);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(string.Concat(kept.Segments.Select(segment => segment.Content)), Is.EqualTo("first words "));
+            Assert.That(kept.Rest, Is.EqualTo(new FilePartRequest(SkipCharacters: 19)));
+        }
+    }
+}

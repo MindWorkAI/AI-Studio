@@ -204,6 +204,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
             new CalculateTool(this.SettingsManager, computationService),
             new ComputeSymbolicallyTool(this.SettingsManager, computationService),
             new FindFilesTool(toolSettingsService, null!, NullLogger<FindFilesTool>.Instance),
+            new ReadFileTool(toolSettingsService, null!, null!, null!, NullLogger<ReadFileTool>.Instance),
         ];
     }
 

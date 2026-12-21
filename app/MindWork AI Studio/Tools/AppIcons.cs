@@ -965,6 +965,9 @@ public static class AppIcons
     /// <summary>Stands for the quick start guide.</summary>
     public const string QUICK_START = LucideIcons.ROCKET;
 
+    /// <summary>Stands for the tool that reads a file on the computer of the user in parts.</summary>
+    public const string READ_FILE = LucideIcons.FILE_TEXT;
+
     /// <summary>Lets the AI tell a story from a perspective, such as in the window "Another reality" of the BeyondFacts Lab.</summary>
     public const string READ_STORY = LucideIcons.BOOK_OPEN;
 

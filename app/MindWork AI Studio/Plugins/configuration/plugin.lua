@@ -2276,33 +2276,34 @@ CONFIG["SETTINGS"] = {}
 -- Where a chat may send data after a search is set by read_web_page.internalPageOutboundDataRestriction.
 --
 -- Field names of the Files tools, which share them under the name files. Find Files, find_files,
--- searches the computer of the user for files by their names, never by what they hold. The tools
--- ask the user before every call, whatever DataTools.ToolApprovalMode says; only an allowance for
+-- searches the computer of the user for files by their names, and Read File, read_file, reads a
+-- file in parts, such as some pages of a PDF file or some rows of a sheet. The tools ask the user
+-- before every call, whatever DataTools.ToolApprovalMode says; only an allowance for
 -- the rest of a chat spares further questions, where you permit such allowances. Requires AI Studio
 -- v26.12.2 or newer; older versions ignore these fields.
---   searchScope   Which folders the AI may search. Allowed values are:
+--   searchScope   In which folders the AI may find and read files. Allowed values are:
 --                   FIXED_FOLDERS_AND_CHAT_FOLDERS -> the folders of fixedFolders, together with
 --                                                     the folders the user chooses in a chat. This
 --                                                     is the default.
 --                   CHAT_FOLDERS_ONLY              -> only the folders the user chooses in a chat.
 --                                                     Without any, the tools are not offered.
 --                 A misspelled value keeps the tools from running.
---   fixedFolders  The folders the AI may search in every chat while searchScope is
---                 FIXED_FOLDERS_AND_CHAT_FOLDERS, separated by semicolons. Write each one as a
---                 full path, e.g., C:\_Data, or start it with a placeholder, which AI Studio
---                 resolves on each computer for the user who runs it: ~ is the home folder of
---                 the user, and ~/Documents a folder inside it; %NAME% is the value of the
+--   fixedFolders  The folders in which the AI may find and read files in every chat while
+--                 searchScope is FIXED_FOLDERS_AND_CHAT_FOLDERS, separated by semicolons. Write
+--                 each one as a full path, e.g., C:\_Data, or start it with a placeholder, which
+--                 AI Studio resolves on each computer for the user who runs it: ~ is the home
+--                 folder of the user, and ~/Documents a folder inside it; %NAME% is the value of the
 --                 environment variable NAME, e.g., %USERPROFILE%\Documents, written so on macOS
 --                 and Linux as well. The default is ~. Replace it when the profile folders of
---                 your organization hold nothing to search, e.g., because a server synchronizes
+--                 your organization hold nothing for the AI, e.g., because a server synchronizes
 --                 them or they lie on a network drive. A full path of another system, such as
 --                 C:\_Data on a Mac, or a variable which is not set names no folder there, so one
 --                 list serves all your computers; the settings of the tools warn about it. A fixed
 --                 folder is left out when the exclusions name it, as a folder of a chat is. An
---                 empty string searches no fixed folder. An entry which is neither a full path
+--                 empty string reaches no fixed folder. An entry which is neither a full path
 --                 nor starts with a placeholder, such as Documents, keeps the tools from running.
---   exclusions    Files and folders the AI never finds, in the syntax of the exclusion lists of
---                 the local data sources: file name patterns such as *finances*, and folder
+--   exclusions    Files and folders the AI never finds nor reads, in the syntax of the exclusion
+--                 lists of the local data sources: file name patterns such as *finances*, and folder
 --                 names ending with a slash such as *finances*/, which leave out the folder with
 --                 everything inside it, separated by semicolons or line breaks and ignoring case.
 --                 A folder the user chooses in a chat is left out as well when the list names it,
@@ -2311,11 +2312,12 @@ CONFIG["SETTINGS"] = {}
 --                 left out: hidden files and folders, and what operating systems leave in folders.
 --                 A list which is no valid exclusion list keeps the tools from running.
 --   outboundDataRestriction
---                 Where a chat may send data once the AI found files: their names can tell a lot,
---                 e.g., about customers or projects, and a web search or an address the AI writes
---                 could carry them to third parties. A search which finds nothing restricts
---                 nothing, and a chat keeps the level it had when the AI found files. Allowed
---                 values are:
+--                 Where a chat may send data once the AI found or read files: their names and
+--                 their content can tell a lot, e.g., about customers or projects, and a web search
+--                 or an address the AI writes could carry them to third parties. A search which
+--                 finds nothing restricts nothing, and a chat keeps the level it had when the AI
+--                 found or read files. A file inside a local data source restricts the chat as that
+--                 data source does, where that is stricter. Allowed values are:
 --                   ONLY_CONFIGURED_SERVICES -> the chat uses only the services configured in
 --                                               AI Studio, and no web search runs.
 --                   ONLY_LINKS_FROM_CHAT     -> the chat also reads pages whose addresses stand
@@ -2325,6 +2327,11 @@ CONFIG["SETTINGS"] = {}
 --                                               read_web_page.internalPageOutboundDataRestriction.
 --                   UNRESTRICTED             -> no restriction beyond the ones of each tool.
 --                 A misspelled value keeps the tools from running.
+--   maxCharactersPerRead
+--                 How many characters of a file the AI reads at most in one call, from 1000 to
+--                 300000. Default: 50000. When the context window of the model has less room
+--                 left, the AI reads less. A value outside of this range keeps the tools from
+--                 running.
 --
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
@@ -2349,7 +2356,8 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.timeoutSeconds"] = "30",
 --     ["read_web_page.maxDocumentMegabytes"] = "50",
 --     ["search_confluence.timeoutSeconds"] = "30",
---     ["files.fixedFolders"] = "C:\\_Data; %USERPROFILE%\\Documents"
+--     ["files.fixedFolders"] = "C:\\_Data; %USERPROFILE%\\Documents",
+--     ["files.maxCharactersPerRead"] = "30000"
 -- }
 
 -- Configure the tool selection of each assistant.

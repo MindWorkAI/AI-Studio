@@ -25,13 +25,13 @@ internal static class ChatSearchFolderNotices
     {
         if (additions.Added.Count > 0)
             await messageBus.SendSuccess(new(AppIcons.FIND_FILES, additions.Added.Count == 1
-                ? string.Format(TB("The AI may now search the folder '{0}' in this chat."), FileSearchRoots.NameOf(additions.Added[0]))
-                : string.Format(TB("The AI may now search these folders in this chat: {0}"), NamesOf(additions.Added))));
+                ? string.Format(TB("The AI may now find and read files in the folder '{0}' in this chat."), FileSearchRoots.NameOf(additions.Added[0]))
+                : string.Format(TB("The AI may now find and read files in these folders in this chat: {0}"), NamesOf(additions.Added))));
 
         if (additions.Excluded.Count > 0)
             await messageBus.SendWarning(new(AppIcons.WARNING, additions.Excluded.Count == 1
                 ? ExcludedFolder(additions.Excluded[0])
-                : string.Format(TB("The exclusion list in the settings of the Files tools leaves out these folders, so the AI cannot search them: {0}"), NamesOf(additions.Excluded))));
+                : string.Format(TB("The exclusion list in the settings of the Files tools leaves out these folders, so the AI cannot reach them: {0}"), NamesOf(additions.Excluded))));
 
         if (additions.Missing.Count > 0)
             await messageBus.SendWarning(new(AppIcons.WARNING, additions.Missing.Count == 1
@@ -43,7 +43,7 @@ internal static class ChatSearchFolderNotices
     /// Says that the exclusion list leaves out a folder.
     /// </summary>
     /// <param name="fullPath">The full path of the folder.</param>
-    public static string ExcludedFolder(string fullPath) => string.Format(TB("The exclusion list in the settings of the Files tools leaves out the folder '{0}', so the AI cannot search it."), FileSearchRoots.NameOf(fullPath));
+    public static string ExcludedFolder(string fullPath) => string.Format(TB("The exclusion list in the settings of the Files tools leaves out the folder '{0}', so the AI cannot reach it."), FileSearchRoots.NameOf(fullPath));
 
     /// <summary>
     /// Says that a folder could not be found.
