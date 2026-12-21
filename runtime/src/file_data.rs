@@ -3,7 +3,9 @@ use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::num::NonZeroUsize;
 use std::ops::ControlFlow;
-use std::sync::Arc;
+use std::path::PathBuf;
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::SystemTime;
 use crate::pandoc::PandocProcessBuilder;
 use crate::pdfium::{with_pdfium_access, PdfiumInit};
 use crate::prompt_injection::{sanitize_text_as, Finding as PromptInjectionFinding, Report as PromptInjectionReport, Sanitizer, TextKind, CONTEXT_BYTES};
@@ -1863,12 +1865,89 @@ const TEXT_READ_BLOCK_SIZE: usize = 64 * 1024;
 const _: () = assert!(TEXT_READ_BLOCK_SIZE >= BINARY_PROBE_SIZE);
 
 /// The encoding a text file is read with.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 struct TextEncoding {
     encoding: &'static Encoding,
 
     /// Whether a byte order mark chose the encoding, rather than a guess from the content.
     by_byte_order_mark: bool,
+}
+
+/// How many text files the runtime remembers the encoding of, see `TextEncodingMemory`.
+const REMEMBERED_TEXT_ENCODINGS: usize = 256;
+
+/// A text file as it was when its encoding was detected. Once the file changed, its size or the
+/// time it changed differs, and it counts as another file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct TextFileVersion {
+    path: PathBuf,
+    size: u64,
+    modified: SystemTime,
+}
+
+impl TextFileVersion {
+    /// The version of the open file, or `None` when the file system does not tell when it changed.
+    fn of(file_path: &str, file: &std::fs::File) -> Option<Self> {
+        let metadata = file.metadata().ok()?;
+        Some(Self {
+            path: std::fs::canonicalize(file_path).ok()?,
+            size: metadata.len(),
+            modified: metadata.modified().ok()?,
+        })
+    }
+}
+
+/// The encodings of the text files read last.
+///
+/// An agent reads a large file in many parts, and each part would detect the encoding of the file
+/// anew. The detection reads all of the file: a gigabyte takes a second in UTF-8, and about 50
+/// seconds in Windows-1252. The memory keeps the least recently used file the shortest.
+#[derive(Default)]
+struct TextEncodingMemory {
+    entries: VecDeque<(TextFileVersion, TextEncoding)>,
+}
+
+impl TextEncodingMemory {
+    fn recall(&mut self, version: &TextFileVersion) -> Option<TextEncoding> {
+        let index = self.entries.iter().position(|(known, _)| known == version)?;
+        let entry = self.entries.remove(index)?;
+        let encoding = entry.1;
+        self.entries.push_back(entry);
+        Some(encoding)
+    }
+
+    /// Remembers the encoding of a file, in place of the one of an older version of it.
+    fn remember(&mut self, version: TextFileVersion, encoding: TextEncoding) {
+        self.entries.retain(|(known, _)| known.path != version.path);
+        if self.entries.len() >= REMEMBERED_TEXT_ENCODINGS {
+            self.entries.pop_front();
+        }
+
+        self.entries.push_back((version, encoding));
+    }
+}
+
+static TEXT_ENCODINGS: LazyLock<Mutex<TextEncodingMemory>> = LazyLock::new(Mutex::default);
+
+/// Finds out which encoding the open text file uses, see `detect_text_encoding`, unless the runtime
+/// remembers it from an earlier read of the same version of the file.
+fn text_encoding_of(file_path: &str, file: &mut std::fs::File) -> std::result::Result<TextEncoding, ExtractionError> {
+    let version = TextFileVersion::of(file_path, file);
+    if let Some(version) = &version
+        && let Ok(mut memory) = TEXT_ENCODINGS.lock()
+        && let Some(encoding) = memory.recall(version)
+    {
+        return Ok(encoding);
+    }
+
+    let encoding = detect_text_encoding(file)?;
+    if let Some(version) = version
+        && let Ok(mut memory) = TEXT_ENCODINGS.lock()
+    {
+        memory.remember(version, encoding);
+    }
+
+    Ok(encoding)
 }
 
 /// The error the app sees when the bytes of a file could not be read.
@@ -2226,7 +2305,7 @@ impl<R: std::io::Read> TextLines<R> {
 /// Opens a text file and finds out how to read it, before anything of it is sent.
 fn open_text_file(file_path: &str) -> std::result::Result<(std::fs::File, TextEncoding), ExtractionError> {
     let mut file = std::fs::File::open(file_path).map_err(|error| unreadable_file_error(&error))?;
-    let encoding = detect_text_encoding(&mut file)?;
+    let encoding = text_encoding_of(file_path, &mut file)?;
 
     //
     // An empty file, or one holding nothing but blank lines, decodes without a complaint. Reported
@@ -4655,6 +4734,79 @@ mod tests {
             assert!(!detected.by_byte_order_mark, "{description}");
             assert_eq!(reader.position(), 0, "{description}: the reader must be back at the start");
         }
+    }
+
+    fn version_of(path: &str, size: u64) -> TextFileVersion {
+        TextFileVersion { path: PathBuf::from(path), size, modified: SystemTime::UNIX_EPOCH }
+    }
+
+    fn encoding_named(memory: &mut TextEncodingMemory, version: &TextFileVersion) -> Option<&'static str> {
+        memory.recall(version).map(|known| known.encoding.name())
+    }
+
+    /// The memory of encodings knows each version of a file apart, keeps the latest version of a
+    /// file only, and forgets the file used least recently once it is full.
+    #[test]
+    fn the_memory_of_encodings_keeps_the_files_used_last() {
+        let windows_1252 = TextEncoding { encoding: encoding_rs::WINDOWS_1252, by_byte_order_mark: false };
+        let utf_8 = TextEncoding { encoding: UTF_8, by_byte_order_mark: false };
+        let mut memory = TextEncodingMemory::default();
+
+        let measurements = version_of("/data/Messwerte ä ß € é ø ş ł ж 日本 한.csv", 1_000);
+        memory.remember(measurements.clone(), windows_1252);
+        assert_eq!(encoding_named(&mut memory, &measurements), Some("windows-1252"));
+        assert_eq!(encoding_named(&mut memory, &version_of("/data/Messwerte ä ß € é ø ş ł ж 日本 한.csv", 1_001)), None, "a changed size makes another version");
+
+        let changed = TextFileVersion { modified: SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1), ..measurements.clone() };
+        assert_eq!(encoding_named(&mut memory, &changed), None, "a changed time makes another version");
+
+        memory.remember(changed.clone(), utf_8);
+        assert_eq!(encoding_named(&mut memory, &changed), Some("UTF-8"));
+        assert_eq!(encoding_named(&mut memory, &measurements), None, "the older version of the file is forgotten");
+
+        let others: Vec<TextFileVersion> = (1..REMEMBERED_TEXT_ENCODINGS).map(|number| version_of(&format!("/data/{number}.txt"), 1)).collect();
+        for other in &others {
+            memory.remember(other.clone(), utf_8);
+        }
+
+        assert_eq!(encoding_named(&mut memory, &changed), Some("UTF-8"), "the memory holds {REMEMBERED_TEXT_ENCODINGS} files");
+
+        memory.remember(version_of("/data/new.txt", 1), utf_8);
+        assert_eq!(encoding_named(&mut memory, &others[0]), None, "the file used least recently goes first");
+        assert_eq!(encoding_named(&mut memory, &changed), Some("UTF-8"), "the file just recalled stays");
+    }
+
+    /// A text file which changed since its last read is read in its new encoding, also when its
+    /// size stayed the same.
+    #[tokio::test]
+    async fn a_changed_text_file_is_read_in_its_new_encoding() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("Köln.txt");
+        let write = |bytes: &[u8], seconds: u64| {
+            std::fs::write(&path, bytes).expect("the text file must be writable");
+            let file = std::fs::File::options().write(true).open(&path).expect("the text file must open");
+            file.set_modified(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(seconds)).expect("the time of the change must be settable");
+        };
+
+        let (windows_1252, _, _) = encoding_rs::WINDOWS_1252.encode("Köln!");
+        write(&windows_1252, 1_000_000);
+
+        let read = || async { summary_of(&events_of_part(&path, |query| query.to = unit(1)).await) };
+        let remembered = || {
+            let file = std::fs::File::open(&path).expect("the text file must open");
+            let version = TextFileVersion::of(path.to_str().expect("the path is UTF-8"), &file).expect("the file system tells when the file changed");
+            TEXT_ENCODINGS.lock().expect("the memory of encodings must be usable").recall(&version).map(|known| known.encoding.name())
+        };
+
+        assert_eq!(read().await[1], "Text 1 Köln!");
+        assert_eq!(remembered(), Some("windows-1252"));
+        assert_eq!(read().await[1], "Text 1 Köln!", "the encoding remembered reads the same");
+
+        assert_eq!("Köln".len(), windows_1252.len());
+        write("Köln".as_bytes(), 1_000_010);
+        assert_eq!(remembered(), None, "the changed file is another one");
+        assert_eq!(read().await[1], "Text 1 Köln");
+        assert_eq!(remembered(), Some("UTF-8"));
     }
 
     #[tokio::test]
