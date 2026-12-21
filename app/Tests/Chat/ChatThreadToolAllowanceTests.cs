@@ -20,6 +20,7 @@ public sealed class ChatThreadToolAllowanceTests
     {
         var thread = new ChatThread { ChatId = Guid.NewGuid(), Name = "Market research" };
         thread.ApprovedToolCollectionIds.Add("web_search");
+        thread.ApprovedToolIds.Add("find_files");
 
         var stored = JsonSerializer.Serialize(thread, WorkspaceBehaviour.JSON_OPTIONS);
         var loaded = JsonSerializer.Deserialize<ChatThread>(stored, WorkspaceBehaviour.JSON_OPTIONS)!;
@@ -27,7 +28,9 @@ public sealed class ChatThreadToolAllowanceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(loaded.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { "web_search" }));
+            Assert.That(loaded.ApprovedToolIds, Is.EquivalentTo(new[] { "find_files" }), "A tool which asks in every mode is allowed by itself, and stays so.");
             Assert.That(stored, Does.Contain("\"approved_tool_collection_ids\""));
+            Assert.That(stored, Does.Contain("\"approved_tool_ids\""));
         }
     }
 
@@ -44,7 +47,12 @@ public sealed class ChatThreadToolAllowanceTests
 
         var loaded = JsonSerializer.Deserialize<ChatThread>(STORED_BEFORE, WorkspaceBehaviour.JSON_OPTIONS)!;
         loaded.ApprovedToolCollectionIds.Add("web_search");
+        loaded.ApprovedToolIds.Add("find_files");
 
-        Assert.That(loaded.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { "web_search" }), "A chat stored before the allowance was stored starts without one, and the user can still give one.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(loaded.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { "web_search" }), "A chat stored before the allowance was stored starts without one, and the user can still give one.");
+            Assert.That(loaded.ApprovedToolIds, Is.EquivalentTo(new[] { "find_files" }), "The same holds for a tool allowed by itself.");
+        }
     }
 }

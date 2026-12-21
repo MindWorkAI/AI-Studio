@@ -23,7 +23,9 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// IToolImplementation.ApprovalRequirement, which comes before everything else.<br/><br/>
 /// The loop asks the user, see ToolCallingLoopContext.ApproveToolCallAsync. Where nobody could
 /// answer, such as in a request an assistant runs out of sight, a call runs only when the user
-/// allowed its collection beforehand, see ChatThread.ApprovedToolCollectionIds.
+/// allowed its collection beforehand, see ChatThread.ApprovedToolCollectionIds. An allowance for
+/// the chat holds for a whole collection, except for a tool which asks in every mode, which the
+/// user allows by itself, see ChatThread.ApprovedToolIds.
 /// </remarks>
 public static class ToolApprovalRules
 {

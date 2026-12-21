@@ -1231,6 +1231,7 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             {
                 SelectedProvider = this.ProviderSettings.Id,
                 ApprovedToolCollectionIds = new(StringComparer.Ordinal),
+                ApprovedToolIds = new(StringComparer.Ordinal),
             });
 
             //

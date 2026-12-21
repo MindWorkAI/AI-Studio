@@ -13,7 +13,8 @@ public enum ToolApprovalDecision
     RUN,
 
     /// <summary>
-    /// Run this call, and every later call of the same tool collection in this chat without asking.
+    /// Run this call, and every later call of the same tool collection in this chat without asking; of the same tool
+    /// only, when it asks in every mode, see ChatThread.ApprovedToolIds.
     /// </summary>
     RUN_ALWAYS_IN_THIS_CHAT,
 

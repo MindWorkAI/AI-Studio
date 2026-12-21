@@ -119,6 +119,31 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     }
 
     /// <summary>
+    /// Checks that no collection holds a tool which asks in every mode next to one which follows the mode.
+    /// </summary>
+    /// <remarks>
+    /// The user allows a tool which asks in every mode for the chat by itself, see ChatThread.ApprovedToolIds, but any
+    /// other tool with its whole collection. Next to each other in one collection, an allowance for the second would
+    /// let the first run without asking, e.g., read the files of the user after they allowed something harmless.
+    /// </remarks>
+    [Test]
+    public void NoCollectionMixesToolsWhichAlwaysAskWithToolsWhichFollowTheMode()
+    {
+        var requirementByToolId = this.CreateTools(null!).ToDictionary(tool => tool.GetDefinition().Id, tool => tool.ApprovalRequirement, StringComparer.Ordinal);
+        var mixedCollections = CreateCollections()
+            .Select(collection => collection.GetDefinition())
+            .Where(collection => Holds(collection, ToolApprovalRequirement.ALWAYS) && Holds(collection, ToolApprovalRequirement.BY_MODE))
+            .Select(collection => collection.Id)
+            .ToList();
+
+        Assert.That(mixedCollections, Is.Empty, "An allowance for the chat of a tool which follows the mode would hold for a tool which always asks as well.");
+        return;
+
+        bool Holds(ToolCollectionDefinition collection, ToolApprovalRequirement requirement) =>
+            collection.ToolIds.Any(toolId => requirementByToolId.TryGetValue(toolId, out var toolRequirement) && toolRequirement == requirement);
+    }
+
+    /// <summary>
     /// Whoever leaves an optional choice empty follows its default, and the settings dialog names it in the empty
     /// entry, e.g., "Default (Off)", instead of "Not set", which reads as if nothing applied at all.
     /// </summary>
@@ -183,6 +208,11 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     }
 
     /// <summary>
+    /// The collections of the app, as Program.cs registers them.
+    /// </summary>
+    private static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection()];
+
+    /// <summary>
     /// Builds a registry from all tools and collections of the app, as Program.cs registers them, and renders what it knows.
     /// </summary>
     private async Task<string> RenderAsync()
@@ -206,8 +236,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         var toolSettingsService = new ToolSettingsService(this.SettingsManager, rustService, NullLogger<ToolSettingsService>.Instance);
 
         var tools = this.CreateTools(toolSettingsService);
-        IToolCollection[] collections = [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection()];
-        var registry = new ToolRegistry([new CodeToolSource(tools, collections)], this.SettingsManager, toolSettingsService, NullLogger<ToolRegistry>.Instance);
+        var registry = new ToolRegistry([new CodeToolSource(tools, CreateCollections())], this.SettingsManager, toolSettingsService, NullLogger<ToolRegistry>.Instance);
 
         var text = new StringBuilder();
         text.AppendLineLF("# What the tool system knows about the tools of the app, for every tool and collection.");
