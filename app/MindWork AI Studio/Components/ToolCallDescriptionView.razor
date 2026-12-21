@@ -5,7 +5,7 @@
         {
             if (part.IsValue)
             {
-                <strong style="@VALUE_STYLE">@part.Text</strong>
+                <strong style="@(part.BreaksAnywhere ? BREAKING_VALUE_STYLE : VALUE_STYLE)">@part.Text</strong>
             }
             else
             {

@@ -151,7 +151,7 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
     {
         var roots = FilesRoots.Resolve(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
         var request = ReadRequest(arguments, roots.Roots, FilesToolSettings.ReadExclusions(context.SettingsValues));
-        var path = ToolCallValue.Of(request.File.FullPath);
+        var path = ToolCallValue.OfPath(request.File.FullPath);
         var sentence = request.Page == 1
             ? new ToolCallSentence(TB("The AI wants to see the outline of the file '{0}'."), [path])
             : new ToolCallSentence(TB("The AI wants to see page {0} of the outline of the file '{1}'."), [ToolCallValue.Of(request.Page), path]);

@@ -329,8 +329,8 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
             request.Starts.Count switch
             {
                 0 => new(TB("The AI wants to search for files named {0}, but none of the folders can be searched right now."), [patterns]),
-                1 => new(TB("The AI wants to search the folder '{0}' for files named {1}."), [ToolCallValue.Of(request.Starts[0].FolderPath), patterns]),
-                _ => new(TB("The AI wants to search the folders {0} for files named {1}."), [ToolCallValue.List([..request.Starts.Select(start => start.FolderPath)]), patterns]),
+                1 => new(TB("The AI wants to search the folder '{0}' for files named {1}."), [ToolCallValue.OfPath(request.Starts[0].FolderPath), patterns]),
+                _ => new(TB("The AI wants to search the folders {0} for files named {1}."), [ToolCallValue.ListOfPaths([..request.Starts.Select(start => start.FolderPath)]), patterns]),
             }
         ];
 

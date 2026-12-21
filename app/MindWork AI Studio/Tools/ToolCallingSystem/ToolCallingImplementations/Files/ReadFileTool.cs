@@ -189,7 +189,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
     /// <param name="request">The call, as ReadRequest read it.</param>
     internal static ToolCallDescription DescribeRequest(ReadFileRequest request)
     {
-        var path = ToolCallValue.Of(request.File.FullPath);
+        var path = ToolCallValue.OfPath(request.File.FullPath);
         var part = request.Part;
         var unit = FilesToolReading.UnitOfType(request.File.FullPath);
         List<ToolCallSentence> sentences = [];

@@ -210,7 +210,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     /// <param name="request">The call, as ReadRequest read it.</param>
     internal static ToolCallDescription DescribeRequest(SearchInFileRequest request)
     {
-        List<ToolCallSentence> sentences = [new ToolCallSentence(TB("The AI wants to search the file '{0}' for: {1}."), [ToolCallValue.Of(request.File.FullPath), ToolCallValue.List(request.Phrases)])];
+        List<ToolCallSentence> sentences = [new ToolCallSentence(TB("The AI wants to search the file '{0}' for: {1}."), [ToolCallValue.OfPath(request.File.FullPath), ToolCallValue.List(request.Phrases)])];
         var part = request.Part;
         if (part.From is not null || part.To is not null)
         {
