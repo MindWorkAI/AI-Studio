@@ -38,6 +38,8 @@ use unicode_normalization::UnicodeNormalization;
 use crate::onenote_markdown;
 use crate::office_package;
 
+pub mod outline;
+
 #[derive(Debug, Serialize)]
 pub struct Chunk {
     pub content: String,
@@ -1697,14 +1699,29 @@ pub(crate) fn is_executable_content(fmt: FileFormat) -> bool {
     matches!(route_from_content(fmt), Some(ExtractionRoute::Executable))
 }
 
-async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, range: &ReadRange) -> Result<ChunkStream> {
+/// A file whose format the runtime identified, before it reads the file, see `identify_file`.
+struct IdentifiedFile {
+    format: FileFormat,
+
+    /// The extension of the file, in lowercase, or empty.
+    extension: String,
+
+    route: ExtractionRoute,
+
+    /// Whether the extension claims another format than the content, which the user then hears of.
+    extension_is_wrong: bool,
+}
+
+/// Finds out how to read a file, from its extension and from its content, see `choose_route`.
+/// Refuses a file which does not exist, which cannot be read, or which no reader takes. Opens the
+/// file to look at its first bytes.
+fn identify_file(file_path: &str) -> std::result::Result<IdentifiedFile, ExtractionError> {
     if !Path::new(file_path).exists() {
         error!("File does not exist: '{file_path}'");
-        return Err(ExtractionError::new(ExtractionErrorCode::FileNotFound, format!("The file does not exist: '{file_path}'.")).into());
+        return Err(ExtractionError::new(ExtractionErrorCode::FileNotFound, format!("The file does not exist: '{file_path}'.")));
     }
 
-    let file_path_clone = file_path.to_owned();
-    let fmt = match FileFormat::from_file(&file_path_clone) {
+    let fmt = match FileFormat::from_file(file_path) {
         Ok(format) => format,
         Err(error) => {
             //
@@ -1714,7 +1731,7 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, ran
             //
             let code = classify_io_error(&error);
             error!("Failed to read '{file_path}' while determining its file format ({code:?}): {error}");
-            return Err(ExtractionError::new(code, format!("The file could not be read: {error}")).into());
+            return Err(ExtractionError::new(code, format!("The file could not be read: {error}")));
         },
     };
 
@@ -1723,7 +1740,33 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, ran
         .and_then(|extension| extension.to_str())
         .map(str::to_ascii_lowercase)
         .unwrap_or_default();
-    
+
+    let RouteChoice { route, extension_is_wrong } = choose_route(ext.as_str(), fmt);
+    debug!("Reading '{file_path}' via {route:?} (extension: '{ext}', content: '{name}', extension is wrong: {extension_is_wrong}).", name = fmt.name());
+
+    match route {
+        ExtractionRoute::Executable => {
+            error!("Refused to read '{file_path}': its content is an executable ({name}).", name = fmt.name());
+            Err(ExtractionError::with_detected_format(
+                ExtractionErrorCode::ExecutableRejected,
+                format!("The file is an executable ({name}), which is never read.", name = fmt.name()),
+                &fmt,
+            ))
+        },
+
+        ExtractionRoute::Unsupported => Err(ExtractionError::with_detected_format(
+            ExtractionErrorCode::Unsupported,
+            format!("The format '{name}' is not supported.", name = fmt.name()),
+            &fmt,
+        )),
+
+        _ => Ok(IdentifiedFile { format: fmt, extension: ext, route, extension_is_wrong }),
+    }
+}
+
+async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, range: &ReadRange) -> Result<ChunkStream> {
+    let IdentifiedFile { format: fmt, extension: ext, route, extension_is_wrong } = identify_file(file_path)?;
+
     // The size is part of the diagnostics: a truncated or not-yet-available file on a network
     // share is what tells a broken extraction apart from a document without text.
     let file_size = tokio::fs::metadata(file_path).await.map(|metadata| metadata.len());
@@ -1734,27 +1777,7 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, ran
 
     debug!("Extracting data from file: '{file_path}', {file_size_text}, format: '{fmt:?}', extension: '{ext}'");
 
-    let RouteChoice { route, extension_is_wrong } = choose_route(ext.as_str(), fmt);
-    debug!("Reading '{file_path}' via {route:?} (extension: '{ext}', content: '{name}', extension is wrong: {extension_is_wrong}).", name = fmt.name());
-
     match route {
-        ExtractionRoute::Executable => {
-            error!("Refused to read '{file_path}': its content is an executable ({name}).", name = fmt.name());
-            return Err(ExtractionError::with_detected_format(
-                ExtractionErrorCode::ExecutableRejected,
-                format!("The file is an executable ({name}), which is never read.", name = fmt.name()),
-                &fmt,
-            ).into());
-        },
-
-        ExtractionRoute::Unsupported => {
-            return Err(ExtractionError::with_detected_format(
-                ExtractionErrorCode::Unsupported,
-                format!("The format '{name}' is not supported.", name = fmt.name()),
-                &fmt,
-            ).into());
-        },
-
         ExtractionRoute::Image if !extract_images => {
             return Err(ExtractionError::new(ExtractionErrorCode::Unsupported, "Image extraction is disabled.").into());
         },
@@ -1823,7 +1846,7 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, ran
         ExtractionRoute::Text => stream_text_file(file_path, TextFormat::Text, range).await?,
         ExtractionRoute::Image => chunk_image(file_path).await?,
 
-        // Handled above, before any reader was chosen:
+        // Refused by `identify_file`, before any reader was chosen:
         ExtractionRoute::Executable | ExtractionRoute::Unsupported => unreachable!(),
     };
 

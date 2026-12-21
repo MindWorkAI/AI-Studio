@@ -80,6 +80,7 @@ fn create_router() -> Router {
         .route("/system/enterprise/config/encryption_secret", get(crate::environment::read_enterprise_env_config_encryption_secret))
         .route("/system/enterprise/configs", get(crate::environment::read_enterprise_configs))
         .route("/retrieval/fs/extract", get(crate::file_data::extract_data))
+        .route("/retrieval/fs/outline", get(crate::file_data::outline::file_outline))
         //
         // A batch carries every text of one tool call, and a single text can be the transcript
         // of a long recording. Both can be far more than Axum's 2 MB default allows. Exceeding
