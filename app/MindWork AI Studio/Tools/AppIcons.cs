@@ -521,6 +521,9 @@ public static class AppIcons
     /// <summary>Stands for the tool that shows what a file on the computer of the user holds and where, such as its headings.</summary>
     public const string FILE_OUTLINE = LucideIcons.TABLE_OF_CONTENTS;
 
+    /// <summary>Stands for the tool that searches a file on the computer of the user for words and phrases.</summary>
+    public const string SEARCH_IN_FILE = LucideIcons.FILE_SEARCH;
+
     /// <summary>Marks the size of files, such as a file size, the total size of matching files, or the size limit of a data source.</summary>
     public const string FILE_SIZE = LucideIcons.RULER_DIMENSION_LINE;
 

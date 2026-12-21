@@ -21,6 +21,7 @@ public static class ToolSelectionRules
     public const string FIND_FILES_TOOL_ID = "find_files";
     public const string GET_FILE_OUTLINE_TOOL_ID = "get_file_outline";
     public const string READ_FILE_TOOL_ID = "read_file";
+    public const string SEARCH_IN_FILE_TOOL_ID = "search_in_file";
     public const string FILES_COLLECTION_ID = "files";
 
     public static string GetMaxToolCallsFinalResponseInstruction() => $"The maximum of {MAX_TOOL_CALLS} tool calls has been reached. No more tools are available. Provide the best possible final answer to the user based on the tool results already available.";

@@ -191,7 +191,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
     {
         var path = ToolCallValue.Of(request.File.FullPath);
         var part = request.Part;
-        var unit = UnitOfType(request.File.FullPath);
+        var unit = FilesToolReading.UnitOfType(request.File.FullPath);
         List<ToolCallSentence> sentences = [];
         if (part.From is null && part.To is null)
             sentences.Add(part.Sheet is { } wholeSheet
@@ -226,23 +226,6 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
             sentences.Add(new ToolCallSentence(TB("The AI received the first {0} characters of this part already, so it reads on behind them."), [ToolCallValue.Of(part.SkipCharacters)]));
 
         return new ToolCallDescription(sentences);
-    }
-
-    /// <summary>
-    /// The unit a part of a file of this type counts, as far as its extension tells.
-    /// </summary>
-    /// <remarks>
-    /// The pages of a Word file are estimated, but they are pages to the user all the same.
-    /// </remarks>
-    private static FileReadUnit UnitOfType(string path)
-    {
-        if (FileTypes.IsAllowedPath(path, FileTypes.PDF, FileTypes.ONENOTE, FileTypes.WORD))
-            return FileReadUnit.PAGE;
-
-        if (FileTypes.IsAllowedPath(path, FileTypes.POWER_POINT))
-            return FileReadUnit.SLIDE;
-
-        return FileTypes.IsAllowedPath(path, FileTypes.SPREADSHEET) ? FileReadUnit.ROW : FileReadUnit.LINE;
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
@@ -542,7 +525,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
     /// A range behind the end of the file names the last unit there is, where the runtime knows it.
     /// </remarks>
     /// <param name="part">The part which failed.</param>
-    private static Exception FailureOf(FilePart part) => part is { FailureCode: FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS, End.LastUnit: { } lastUnit }
+    internal static Exception FailureOf(FilePart part) => part is { FailureCode: FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS, End.LastUnit: { } lastUnit }
         ? new ArgumentException($"Argument '{FROM_ARGUMENT}' lies behind the end of the file, whose last {FilesToolReading.UnitNameOf(part.Facts?.Unit)} is {lastUnit}.")
         : FilesToolReading.FailureOf(part.FailureCode, part.FailureMessage);
 }

@@ -9,6 +9,7 @@ using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
@@ -228,6 +229,25 @@ internal static class FilesToolReading
         FileExtractionErrorCode.TIMEOUT => new FileUnreadableException("Reading the file took too long."),
         _ => new FileUnreadableException("The file could not be read.")
     };
+
+    /// <summary>
+    /// The unit a part of a file of this type counts, as far as its extension tells, for the user who confirms a call: the
+    /// runtime tells the unit only while it reads.
+    /// </summary>
+    /// <remarks>
+    /// The pages of a Word file are estimated, but they are pages to the user all the same.
+    /// </remarks>
+    /// <param name="path">The path of the file.</param>
+    public static FileReadUnit UnitOfType(string path)
+    {
+        if (FileTypes.IsAllowedPath(path, FileTypes.PDF, FileTypes.ONENOTE, FileTypes.WORD))
+            return FileReadUnit.PAGE;
+
+        if (FileTypes.IsAllowedPath(path, FileTypes.POWER_POINT))
+            return FileReadUnit.SLIDE;
+
+        return FileTypes.IsAllowedPath(path, FileTypes.SPREADSHEET) ? FileReadUnit.ROW : FileReadUnit.LINE;
+    }
 
     /// <summary>
     /// The name of a unit in a text for the model, such as "page".
