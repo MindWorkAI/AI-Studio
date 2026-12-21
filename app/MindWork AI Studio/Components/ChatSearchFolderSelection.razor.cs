@@ -40,7 +40,15 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
 
     private FilesToolSettings settings = FilesToolSettings.Read(new Dictionary<string, string>());
     private FileSearchRootSet roots = FileSearchRootSet.EMPTY;
-    private bool isDirectoryDialogOpen;
+
+    /// <summary>
+    /// Whether folders are being added right now, from the folder dialog or from a drop.
+    /// </summary>
+    /// <remarks>
+    /// One addition at a time: each one starts from the folders the chat had before it, so a second one
+    /// in flight would lose the folders of the first.
+    /// </remarks>
+    private bool isAddingFolders;
 
     protected override async Task OnInitializedAsync()
     {
@@ -107,29 +115,70 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
         return null;
     }
 
-    private async Task AddFolderAsync()
+    /// <summary>
+    /// Whether the user cannot add folders right now: while the chat runs, or while an addition is in flight.
+    /// </summary>
+    private bool CannotAddFolders() => this.Disabled || this.isAddingFolders;
+
+    private async Task SelectFolderAsync()
     {
-        if (this.Disabled || this.isDirectoryDialogOpen)
+        if (this.CannotAddFolders())
             return;
 
-        this.isDirectoryDialogOpen = true;
+        this.isAddingFolders = true;
         try
         {
             var response = await this.RustService.SelectDirectory(T("Select a folder whose files the AI may find and read"), this.Folders.Count > 0 ? this.Folders[^1] : null);
             if (response.UserCancelled)
                 return;
 
-            // The exclusion list may have changed since the selection opened:
-            this.settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
-            var additions = ChatSearchFolders.Add(this.Folders, [response.SelectedDirectory], FolderList.HomeFolder, this.settings.Exclusions);
-            await ChatSearchFolderNotices.ReportAsync(this.MessageBus, additions);
-            if (additions.Added.Count > 0)
-                await this.FoldersChanged.InvokeAsync([..additions.Folders]);
+            await this.AddFoldersAsync([response.SelectedDirectory]);
         }
         finally
         {
-            this.isDirectoryDialogOpen = false;
+            this.isAddingFolders = false;
         }
+    }
+
+    /// <summary>
+    /// Adds the folders the user dropped onto the list.
+    /// </summary>
+    /// <remarks>
+    /// Only folders belong here. A dropped file would reach ChatSearchFolders.Add otherwise, which
+    /// refuses it as a folder it cannot find, so the user hears what they dropped instead. The drop zone
+    /// asked CannotAddFolders before it handed the paths over.
+    /// </remarks>
+    /// <param name="paths">The dropped paths, in the order the runtime delivered them.</param>
+    private async Task PathsDroppedAsync(List<string> paths)
+    {
+        this.isAddingFolders = true;
+        try
+        {
+            if (!paths.All(Directory.Exists))
+                await this.MessageBus.SendWarning(new(AppIcons.WARNING, DroppedFolder.WarningFor(paths)));
+
+            var folders = paths.Where(Directory.Exists).ToList();
+            if (folders.Count > 0)
+                await this.AddFoldersAsync(folders);
+        }
+        finally
+        {
+            this.isAddingFolders = false;
+        }
+    }
+
+    /// <summary>
+    /// Adds folders to the chat, as far as they may be searched, and tells the user what became of each.
+    /// </summary>
+    /// <param name="newFolders">The folders to add, in the order the user chose them.</param>
+    private async Task AddFoldersAsync(IReadOnlyList<string> newFolders)
+    {
+        // The exclusion list may have changed since the list was shown:
+        this.settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
+        var additions = ChatSearchFolders.Add(this.Folders, newFolders, FolderList.HomeFolder, this.settings.Exclusions);
+        await ChatSearchFolderNotices.ReportAsync(this.MessageBus, additions);
+        if (additions.Added.Count > 0)
+            await this.FoldersChanged.InvokeAsync([..additions.Folders]);
     }
 
     private async Task RemoveFolderAsync(string folder) => await this.FoldersChanged.InvokeAsync([..this.Folders.Where(chosenFolder => !string.Equals(chosenFolder, folder, StringComparison.Ordinal))]);
