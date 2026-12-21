@@ -262,6 +262,21 @@ impl Sanitizer {
         (self.scanned_bytes, self.scan_duration)
     }
 
+    /// Takes the findings of a text which was filtered on its own into the report of this document.
+    ///
+    /// Some texts of a document never stream past with its content, such as the names of the sheets
+    /// of a workbook, which travel as metadata. Their reader filters them by themselves, and what it
+    /// found still belongs to the one report the user hears about once the document is read.
+    pub fn absorb(&mut self, report: Report) {
+        self.redacted_count += report.redacted_count;
+        for finding in report.findings {
+            let key = (finding.rule_id.clone(), finding.snippet.clone());
+            if self.seen.insert(key) && self.findings.len() < MAX_FINDINGS {
+                self.findings.push(finding);
+            }
+        }
+    }
+
     /// What was found across the whole document.
     pub fn into_report(self) -> Report {
         Report { findings: self.findings, redacted_count: self.redacted_count }
