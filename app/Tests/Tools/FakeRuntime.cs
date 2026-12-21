@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
 using System.Globalization;
 using System.Net;
 using System.Text;
@@ -37,6 +38,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private readonly ConcurrentQueue<string> filteredKinds = new();
     private readonly ConcurrentQueue<string> requestedSecrets = new();
     private readonly ConcurrentQueue<string> changedSecrets = new();
+    private readonly ConcurrentQueue<NameValueCollection> requestedParts = new();
 
     /// <summary>
     /// The keys of the secrets the app asked the keyring for, in order, such as "tool::web_search::tavily.apiKey".
@@ -66,10 +68,20 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     public IReadOnlyList<int?> RequestedCharacterLimits => [..this.requestedCharacterLimits];
 
     /// <summary>
+    /// The queries with which the app asked for a part of a file, in order, see RustService.ReadFilePartAsync.
+    /// </summary>
+    public IReadOnlyList<NameValueCollection> RequestedParts => [..this.requestedParts];
+
+    /// <summary>
     /// Splits each file into the pages of a document at this text, as the runtime sends a Word file, or null to send
-    /// a text file.
+    /// a text file. A part of such a file counts exact pages, as those of a OneNote section.
     /// </summary>
     public string? PageBreak { get; set; }
+
+    /// <summary>
+    /// Whether a part of a file goes beyond the character limit of the app, as a broken runtime would send it.
+    /// </summary>
+    public bool IgnoresCharacterLimit { get; set; }
 
     /// <summary>
     /// The texts the app asked to filter, in order, alone or as part of a batch.
@@ -105,7 +117,20 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                 await Task.Delay(this.ReadDelay, cancellationToken);
 
                 var content = await File.ReadAllTextAsync(path, cancellationToken);
-                return Answer(this.StreamFile(query["stream_id"] ?? string.Empty, content, maxCharacters), "text/event-stream");
+                if (query["with_facts"] != "true")
+                    return Answer(this.StreamFile(query["stream_id"] ?? string.Empty, content, maxCharacters), "text/event-stream");
+
+                this.requestedParts.Enqueue(query);
+                return Answer(this.StreamPart(query["stream_id"] ?? string.Empty, content, query), "text/event-stream");
+
+            case "/retrieval/fs/outline":
+                var outlineQuery = HttpUtility.ParseQueryString(uri.Query);
+                var outlinePath = outlineQuery["path"] ?? string.Empty;
+                this.readFiles.Enqueue(outlinePath);
+                if (!File.Exists(outlinePath))
+                    return new HttpResponseMessage(HttpStatusCode.UnprocessableEntity) { Content = new StringContent(JsonSerializer.Serialize(new { code = "FILE_NOT_FOUND", message = "The file does not exist." }), Encoding.UTF8, "application/json") };
+
+                return Answer(this.OutlineOf(await File.ReadAllTextAsync(outlinePath, cancellationToken), outlineQuery), "application/json");
 
             case "/security/prompt-injection/sanitize":
                 using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
@@ -199,6 +224,109 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
 
         void AppendEvent(object sseEvent) => events.Append("data: ").Append(JsonSerializer.Serialize(sseEvent)).Append("\n\n");
     }
+
+    /// <summary>
+    /// The events the runtime sends for a part of a file, see RustService.ReadFilePartAsync: the facts about the file, the
+    /// lines or pages of the part, what the filter removed, and the end of the part.
+    /// </summary>
+    /// <remarks>
+    /// Like the runtime, it filters each unit whole before it leaves out the characters the app received already, sends
+    /// the first line along when asked, stops at the character limit inside a unit and names that unit as the one to go
+    /// on at, and answers a part behind the end of the file with RANGE_OUT_OF_BOUNDS. It counts the characters of the
+    /// content only, not the line breaks the app adds, and sends no empty unit.
+    /// </remarks>
+    private string StreamPart(string streamId, string content, NameValueCollection query)
+    {
+        var units = this.PageBreak is { } pageBreak ? content.Split(pageBreak) : LinesOf(content);
+        var from = NumberOf(query["from"]) ?? 1;
+        var to = Math.Min(NumberOf(query["to"]) ?? units.Length, units.Length);
+        var skip = NumberOf(query["skip_characters"]) ?? 0;
+        var limit = this.IgnoresCharacterLimit ? int.MaxValue : NumberOf(query["max_characters"]) ?? int.MaxValue;
+        var events = new StringBuilder();
+        var findings = new List<object>();
+        var spent = 0;
+        int? resumeUnit = null;
+
+        AppendEvent(string.Empty, new { Facts = new { format = this.PageBreak is null ? "text" : "onenote", unit = this.PageBreak is null ? "line" : "page", unit_count = this.PageBreak is null ? (int?)null : units.Length, sheet_names = (string[]?)null } });
+        if (from > units.Length)
+        {
+            AppendEvent(string.Empty, new { Error = new { code = "RANGE_OUT_OF_BOUNDS", message = "The part starts behind the end of the file.", page_number = (int?)null, detected_format = (string?)null } });
+            AppendEvent(string.Empty, new { PartEnd = new { is_complete = true, resume_unit = (int?)null, more_follows = false, last_unit = (int?)units.Length } });
+            return events.ToString();
+        }
+
+        if (query["with_first_line"] == "true" && from > 1)
+        {
+            var firstLine = this.Filter(units[0]);
+            findings.AddRange(firstLine.Findings);
+            SendUnit(1, firstLine.Text);
+        }
+
+        for (var number = from; number <= to && resumeUnit is null; number++)
+        {
+            var filtered = this.Filter(units[number - 1]);
+            findings.AddRange(filtered.Findings);
+            SendUnit(number, number == from ? filtered.Text[Math.Min(skip, filtered.Text.Length)..] : filtered.Text);
+        }
+
+        if (findings.Count > 0)
+            AppendEvent(string.Empty, new { PromptInjection = new { findings, redacted_count = findings.Count } });
+
+        var readToTheEnd = resumeUnit is null && to == units.Length;
+        AppendEvent(string.Empty, new { PartEnd = new { is_complete = resumeUnit is null, resume_unit = resumeUnit, more_follows = resumeUnit is not null || to < units.Length, last_unit = this.PageBreak is not null || readToTheEnd ? units.Length : (int?)null } });
+        return events.ToString();
+
+        void SendUnit(int number, string text)
+        {
+            var room = Math.Max(limit - spent, 0);
+            var sent = text.Length > room ? text[..room] : text;
+            if (sent.Length > 0)
+                AppendEvent(sent, this.MetadataOf(number));
+
+            spent += sent.Length;
+            if (sent.Length < text.Length)
+                resumeUnit = number;
+        }
+
+        void AppendEvent(string eventContent, object metadata) => events.Append("data: ").Append(JsonSerializer.Serialize(new { content = eventContent, stream_id = streamId, metadata })).Append("\n\n");
+    }
+
+    /// <summary>
+    /// The outline the runtime sends for a Markdown file: its headings, each with its line, as the filter left them.
+    /// </summary>
+    private string OutlineOf(string content, NameValueCollection query)
+    {
+        var skip = NumberOf(query["skip_entries"]) ?? 0;
+        var max = NumberOf(query["max_entries"]) ?? 200;
+        var lines = LinesOf(content);
+        var entries = new List<object>();
+        var findings = new List<object>();
+        var offered = 0;
+        var hasMore = false;
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var level = lines[index].TakeWhile(character => character == '#').Count();
+            if (level is 0 or > 6)
+                continue;
+
+            if (offered++ < skip)
+                continue;
+
+            if (entries.Count >= max)
+            {
+                hasMore = true;
+                break;
+            }
+
+            var title = this.Filter(lines[index][level..].Trim());
+            findings.AddRange(title.Findings);
+            entries.Add(new { title = title.Text, level, first_unit = index + 1 });
+        }
+
+        return JsonSerializer.Serialize(new { format = "text", unit = "line", entries, has_more = hasMore, findings, redacted_count = findings.Count });
+    }
+
+    private static int? NumberOf(string? value) => int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
 
     /// <summary>
     /// The metadata of the line or page with this number.

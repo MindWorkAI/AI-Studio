@@ -2,6 +2,7 @@ using System.Reflection;
 
 using AIStudio.Tools;
 using AIStudio.Tools.Databases.VectorStore;
+using AIStudio.Tools.FileReading;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
@@ -100,6 +101,10 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(string), RustService.CONTENT_STREAM_JSON_OPTIONS), "error of a file extraction");
         foreach (var type in ImplementationsOf(typeof(ContentStreamSseMetadata)))
             yield return Case(new(type, RustService.CONTENT_STREAM_JSON_OPTIONS));
+
+        // The outline of a file, with the same names, and why the runtime made none:
+        yield return Case(new(typeof(FileOutlineResponse), RustService.CONTENT_STREAM_JSON_OPTIONS));
+        yield return Case(new(typeof(FileOutlineFailureResponse), RustService.CONTENT_STREAM_JSON_OPTIONS));
 
         // The prompt injection filter, which names its fields in camel case:
         yield return Case(new(typeof(SanitizePromptInjectionsResponse), RustService.PROMPT_INJECTION_JSON_OPTIONS));
