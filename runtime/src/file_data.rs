@@ -39,6 +39,7 @@ use crate::office_package;
 
 pub mod outline;
 pub mod phrases;
+pub mod search;
 mod line_marks;
 
 #[derive(Debug, Serialize)]
