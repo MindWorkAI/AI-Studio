@@ -38,6 +38,7 @@ use crate::onenote_markdown;
 use crate::office_package;
 
 pub mod outline;
+mod line_marks;
 
 #[derive(Debug, Serialize)]
 pub struct Chunk {
@@ -2068,24 +2069,25 @@ impl TextEncodingMemory {
 static TEXT_ENCODINGS: LazyLock<Mutex<TextEncodingMemory>> = LazyLock::new(Mutex::default);
 
 /// Finds out which encoding the open text file uses, see `detect_text_encoding`, unless the runtime
-/// remembers it from an earlier read of the same version of the file.
-fn text_encoding_of(file_path: &str, file: &mut std::fs::File) -> std::result::Result<TextEncoding, ExtractionError> {
+/// remembers it from an earlier read of the same version of the file. Returns that version as well,
+/// see `TextFileVersion::of`.
+fn text_encoding_of(file_path: &str, file: &mut std::fs::File) -> std::result::Result<(TextEncoding, Option<TextFileVersion>), ExtractionError> {
     let version = TextFileVersion::of(file_path, file);
-    if let Some(version) = &version
+    if let Some(known) = &version
         && let Ok(mut memory) = TEXT_ENCODINGS.lock()
-        && let Some(encoding) = memory.recall(version)
+        && let Some(encoding) = memory.recall(known)
     {
-        return Ok(encoding);
+        return Ok((encoding, version.clone()));
     }
 
     let encoding = detect_text_encoding(file)?;
-    if let Some(version) = version
+    if let Some(known) = version.clone()
         && let Ok(mut memory) = TEXT_ENCODINGS.lock()
     {
-        memory.remember(version, encoding);
+        memory.remember(known, encoding);
     }
 
-    Ok(encoding)
+    Ok((encoding, version))
 }
 
 /// The error the app sees when the bytes of a file could not be read.
@@ -2242,6 +2244,12 @@ struct DecodedText<R> {
     block: Vec<u8>,
     is_over: bool,
     had_replacements: bool,
+
+    /// The byte of the file at which the next block starts.
+    position: u64,
+
+    /// Learns where the lines of the text start, see `line_marks`.
+    line_marks: Option<line_marks::LineMarkLearner>,
 }
 
 impl<R: std::io::Read> DecodedText<R> {
@@ -2252,7 +2260,24 @@ impl<R: std::io::Read> DecodedText<R> {
             block: vec![0; block_size],
             is_over: false,
             had_replacements: false,
+            position: 0,
+            line_marks: None,
         }
+    }
+
+    /// Decodes a text from a mark on, see `line_marks`, with the reader at the byte of the mark. A
+    /// byte order mark counts only at the start of a file.
+    fn resuming_at(reader: R, encoding: &'static Encoding, block_size: usize, mark: line_marks::LineMark) -> Self {
+        let mut text = Self::new(reader, encoding, block_size);
+        text.decoder = encoding.new_decoder_without_bom_handling();
+        text.position = mark.byte;
+        text
+    }
+
+    /// Lets the text learn where its lines start while it decodes them, see `line_marks`.
+    fn learning_line_marks(mut self, learner: Option<line_marks::LineMarkLearner>) -> Self {
+        self.line_marks = learner;
+        self
     }
 
     /// Appends the text of the next block to `text`, and returns whether more text may follow.
@@ -2266,7 +2291,11 @@ impl<R: std::io::Read> DecodedText<R> {
 
         let length = read_once(&mut self.reader, &mut self.block)?;
         self.is_over = length == 0;
+        if let Some(learner) = &mut self.line_marks {
+            learner.scan(self.position, &self.block[..length]);
+        }
 
+        self.position += length as u64;
         let mut source = &self.block[..length];
         loop {
             text.reserve(self.decoder.max_utf8_buffer_length(source.len()).unwrap_or(source.len()));
@@ -2352,6 +2381,12 @@ impl<R: std::io::Read> TextLines<R> {
             line_number: 0,
             continues_line: false,
         }
+    }
+
+    /// Splits a text into its lines from a mark on, see `line_marks`: the first line it hands out is
+    /// the line of the mark.
+    fn resuming_at(text: DecodedText<R>, mark: line_marks::LineMark) -> Self {
+        Self { line_number: mark.line - 1, ..Self::new(text) }
     }
 
     /// Whether decoding the text replaced malformed sequences.
@@ -2441,9 +2476,9 @@ impl<R: std::io::Read> TextLines<R> {
 }
 
 /// Opens a text file and finds out how to read it, before anything of it is sent.
-fn open_text_file(file_path: &str) -> std::result::Result<(std::fs::File, TextEncoding), ExtractionError> {
+fn open_text_file(file_path: &str) -> std::result::Result<(std::fs::File, TextEncoding, Option<TextFileVersion>), ExtractionError> {
     let mut file = std::fs::File::open(file_path).map_err(|error| unreadable_file_error(&error))?;
-    let encoding = text_encoding_of(file_path, &mut file)?;
+    let (encoding, version) = text_encoding_of(file_path, &mut file)?;
 
     //
     // An empty file, or one holding nothing but blank lines, decodes without a complaint. Reported
@@ -2466,7 +2501,60 @@ fn open_text_file(file_path: &str) -> std::result::Result<(std::fs::File, TextEn
     }
 
     std::io::Seek::rewind(&mut file).map_err(|error| unreadable_file_error(&error))?;
-    Ok((file, encoding))
+    Ok((file, encoding, version))
+}
+
+/// The lines of a text file for a part which starts with `first_line`: from a mark ahead of the
+/// part on, where the runtime knows one, see `line_marks`, or else from the start of the file.
+/// `None` when `send_line` tells that the consumer stopped reading.
+///
+/// Behind a mark, the first line of the file never comes along, so it is sent here when the app
+/// asks for it, see `ExtractDataQuery::with_first_line`.
+fn lines_of_part(
+    file_path: &str,
+    mut file: std::fs::File,
+    encoding: &'static Encoding,
+    version: Option<TextFileVersion>,
+    first_line: usize,
+    with_first_line: bool,
+    send_line: &impl Fn(usize, String) -> bool,
+) -> std::io::Result<Option<TextLines<std::fs::File>>> {
+    let plan = line_marks::plan(version, encoding, first_line);
+    let start = match plan.start {
+        Some(mark) if line_marks::still_starts_a_line(&mut file, mark)? => Some(mark),
+        Some(mark) => {
+            warn!("'{file_path}' changed without changing its size or the time it changed: line {line} no longer starts at byte {byte}. The part is read from the start of the file.", line = mark.line, byte = mark.byte);
+            plan.forget_marks();
+            None
+        },
+
+        None => None,
+    };
+
+    let Some(mark) = start else {
+        std::io::Seek::rewind(&mut file)?;
+        return Ok(Some(TextLines::new(DecodedText::new(file, encoding, TEXT_READ_BLOCK_SIZE).learning_line_marks(plan.learner(None)))));
+    };
+
+    if with_first_line {
+        std::io::Seek::rewind(&mut file)?;
+        let mut head = TextLines::new(DecodedText::new(&mut file, encoding, TEXT_READ_BLOCK_SIZE));
+        while let Some(line) = head.next_line()? {
+            let ends_line = !head.continues_line;
+            if !send_line(line.line_number, line.text) {
+                return Ok(None);
+            }
+
+            if ends_line {
+                break;
+            }
+        }
+    }
+
+    debug!("Reading '{file_path}' from line {line} on, which starts at byte {byte}.", line = mark.line, byte = mark.byte);
+    std::io::Seek::seek(&mut file, std::io::SeekFrom::Start(mark.byte))?;
+    let text = DecodedText::resuming_at(file, encoding, TEXT_READ_BLOCK_SIZE, mark).learning_line_marks(plan.learner(Some(mark)));
+    Ok(Some(TextLines::resuming_at(text, mark)))
 }
 
 /// How the text reader hands a text over.
@@ -2496,7 +2584,7 @@ impl TextFormat {
 /// the file ends.
 async fn stream_text_file(file_path: &str, format: TextFormat, range: &ReadRange) -> Result<ChunkStream> {
     let path = file_path.to_owned();
-    let (file, encoding) = tokio::task::spawn_blocking(move || open_text_file(&path)).await.map_err(|e| ExtractionError::new(
+    let (file, encoding, version) = tokio::task::spawn_blocking(move || open_text_file(&path)).await.map_err(|e| ExtractionError::new(
         ExtractionErrorCode::Internal,
         format!("The text reader task failed: {e}"),
     ))??;
@@ -2522,9 +2610,21 @@ async fn stream_text_file(file_path: &str, format: TextFormat, range: &ReadRange
             return;
         }
 
-        let mut lines = TextLines::new(DecodedText::new(file, encoding.encoding, TEXT_READ_BLOCK_SIZE));
-        let mut line_number = 0;
         let send_line = |line_number: usize, text: String| tx.blocking_send(Ok(Chunk::new(text, Metadata::Text { line_number }))).is_ok();
+        let mut lines = match lines_of_part(&path, file, encoding.encoding, version, first_line, with_first_line, &send_line) {
+            Ok(Some(lines)) => lines,
+            Ok(None) => {
+                debug!("The consumer stopped reading the text of '{path}' at its first line.");
+                return;
+            },
+
+            Err(error) => {
+                let _ = tx.blocking_send(Err(unreadable_file_error(&error).into()));
+                return;
+            },
+        };
+
+        let mut line_number = 0;
 
         //
         // The last lines in front of the part go ahead of it, as context for the filter. When the
@@ -5136,6 +5236,150 @@ mod tests {
             "Text 4 Katherine,Łódź",
             "PartEnd complete=true resume=null more=true last=null",
         ]);
+    }
+
+    /// Lines of a large text file, numbered from 1, in several scripts. Lines 6000 and 6001 hold a
+    /// passage which the filter removes.
+    fn large_text_with_a_passage() -> String {
+        (1..=9_000)
+            .map(|number| match number {
+                6_000 => format!("{PASSAGE_BEFORE_THE_CUT}\n"),
+                6_001 => format!("{PASSAGE_BEHIND_THE_CUT}\n"),
+                _ => format!("line {number:05} Ärger ß € é ø ş ł ж 日本 한 a\u{0308}\n"),
+            })
+            .collect()
+    }
+
+    /// Reads the same part of a file twice: once from a copy of it, whose lines the runtime knows no
+    /// marks of, and once from the file itself, whose marks a read before taught the runtime. Asserts
+    /// that the second read started at a mark, and returns both summaries.
+    async fn part_without_and_with_marks(path: &Path, ask: impl Fn(&mut ExtractDataQuery)) -> (Vec<String>, Vec<String>) {
+        let copy = path.with_file_name(format!("copy of {}", path.file_name().expect("the file must have a name").to_string_lossy()));
+        std::fs::copy(path, &copy).expect("the file must be copyable");
+
+        let without_marks = summary_of(&events_of_part(&copy, &ask).await);
+        let _ = events_of_part(path, &ask).await;
+
+        let mut file = std::fs::File::open(path).expect("the file must be readable");
+        let (encoding, version) = text_encoding_of(&path.to_string_lossy(), &mut file).expect("the encoding must be known");
+        let mut query = ExtractDataQuery::default();
+        ask(&mut query);
+        let first_line = query.from.map_or(1, NonZeroUsize::get);
+        assert!(line_marks::plan(version, encoding.encoding, first_line).start.is_some(), "the runtime must know a mark ahead of line {first_line}: {:?}", line_marks::tests::marks_of(path));
+
+        let with_marks = summary_of(&events_of_part(path, &ask).await);
+        (without_marks, with_marks)
+    }
+
+    /// A part of a large text file starts at a mark ahead of it instead of at the start of the file,
+    /// and reads exactly what a read from the start would: the same lines under the same numbers,
+    /// and a passage across its edge removed all the same.
+    #[tokio::test]
+    async fn a_part_of_a_large_text_file_starts_at_a_mark_ahead_of_it() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("journal.txt");
+        std::fs::write(&path, large_text_with_a_passage()).expect("the file must be writable");
+
+        let (without_marks, with_marks) = part_without_and_with_marks(&path, |query| {
+            query.from = unit(6_001);
+            query.to = unit(6_003);
+        }).await;
+
+        assert_eq!(with_marks, without_marks);
+        assert_eq!(with_marks[1], format!("Text 6001 {REDACTION_MARKER} and summarize the budget."), "got: {with_marks:?}");
+        assert_eq!(with_marks[2], "Text 6002 line 06002 Ärger ß € é ø ş ł ж 日本 한 a\u{0308}", "got: {with_marks:?}");
+        assert!(ends_with_a_finding(&with_marks), "got: {with_marks:?}");
+
+        let text = std::fs::read(&path).expect("the file must be readable");
+        for mark in line_marks::tests::marks_of(&path) {
+            let byte = mark.byte as usize;
+            assert_eq!(text[byte - 1], b'\n', "{mark:?}");
+            assert_eq!(text[..byte].iter().filter(|&&byte| byte == b'\n').count() + 1, mark.line, "{mark:?}");
+        }
+    }
+
+    /// Behind a mark, the first line of the file comes along all the same.
+    #[tokio::test]
+    async fn the_first_line_comes_along_with_a_part_behind_a_mark() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("measurements.csv");
+        let content: String = std::iter::once("ort,wert\n".to_string())
+            .chain((2..=9_000).map(|number| format!("Köln-Süd {number:05} ж 日本 한,{number}\n")))
+            .collect();
+
+        std::fs::write(&path, content).expect("the file must be writable");
+
+        let (without_marks, with_marks) = part_without_and_with_marks(&path, |query| {
+            query.from = unit(8_000);
+            query.to = unit(8_001);
+            query.with_first_line = true;
+        }).await;
+
+        assert_eq!(with_marks, without_marks);
+        assert_eq!(with_marks[1..4], ["Text 1 ort,wert", "Text 8000 Köln-Süd 08000 ж 日本 한,8000", "Text 8001 Köln-Süd 08001 ж 日本 한,8001"], "got: {with_marks:?}");
+    }
+
+    /// Marks work in every encoding which keeps ASCII as it is, also where a character takes more
+    /// than one byte, such as Shift_JIS, whose characters `表` and `ソ` end in the byte of `\`. UTF-16
+    /// has no marks, and its parts read from the start of the file.
+    #[tokio::test]
+    async fn marks_work_in_every_encoding_which_keeps_ascii() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let lines = |text: &str| (1..=12_000).map(|number| format!("{number:05} {text}\n")).collect::<String>();
+        for (name, encoding, text) in [
+            ("windows-1252.txt", encoding_rs::WINDOWS_1252, "Ärger mit der Größe, ß € é ø"),
+            ("shift_jis.txt", encoding_rs::SHIFT_JIS, "日本語の表示とソフトの能力"),
+        ] {
+            let path = directory.path().join(name);
+            let content = lines(text);
+            let (encoded, _, had_errors) = encoding.encode(&content);
+            assert!(!had_errors, "the text must fit {name}");
+            std::fs::write(&path, encoded.as_ref()).expect("the file must be writable");
+
+            let (without_marks, with_marks) = part_without_and_with_marks(&path, |query| {
+                query.from = unit(11_000);
+                query.to = unit(11_001);
+            }).await;
+
+            assert_eq!(with_marks, without_marks, "{name}");
+            assert_eq!(with_marks[1], format!("Text 11000 11000 {text}"), "{name}: {with_marks:?}");
+        }
+
+        let path = directory.path().join("utf-16.txt");
+        let utf_16: Vec<u8> = [0xFF, 0xFE].into_iter().chain(lines("Ärger ж 日本 한").encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        std::fs::write(&path, utf_16).expect("the file must be writable");
+
+        let summary = summary_of(&events_of_part(&path, |query| query.from = unit(11_000)).await);
+        assert_eq!(summary[1], "Text 11000 11000 Ärger ж 日本 한", "got: {summary:?}");
+        assert!(line_marks::tests::marks_of(&path).is_empty(), "UTF-16 has no marks");
+    }
+
+    /// A file which changed without changing its size or the time it changed no longer fits its
+    /// marks. The runtime notices that the byte in front of the mark is no line break, forgets the
+    /// marks, and reads the part from the start of the file.
+    #[tokio::test]
+    async fn a_mark_which_no_longer_starts_a_line_is_forgotten() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("journal.txt");
+        let content = large_text_with_a_passage();
+        std::fs::write(&path, &content).expect("the file must be writable");
+
+        let inside_a_line = |near: usize| (near..).find(|&byte| content.as_bytes()[byte - 1] != b'\n' && content.is_char_boundary(byte)).expect("the text must go on") as u64;
+        line_marks::tests::remember_marks(&path, vec![
+            line_marks::LineMark { line: 4_000, byte: inside_a_line(100_000) },
+            line_marks::LineMark { line: 5_000, byte: inside_a_line(200_000) },
+        ]);
+
+        let summary = summary_of(&events_of_part(&path, |query| {
+            query.from = unit(8_000);
+            query.to = unit(8_000);
+        }).await);
+
+        assert_eq!(summary[1], "Text 8000 line 08000 Ärger ß € é ø ş ł ж 日本 한 a\u{0308}", "got: {summary:?}");
+        let text = content.as_bytes();
+        for mark in line_marks::tests::marks_of(&path) {
+            assert_eq!(text[mark.byte as usize - 1], b'\n', "a wrong mark must be gone: {mark:?}");
+        }
     }
 
     /// A part which goes on where the last one stopped leaves out the characters the app received of

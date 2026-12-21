@@ -261,8 +261,11 @@ impl TextMarkup {
 /// Reads a text file line by line, as the text reader does, see `stream_text_file`: it counts the
 /// lines the same way, and offers the headings of Markdown and LaTeX with their lines.
 fn outline_of_text(file_path: &str, format: TextFormat, markup: TextMarkup, window: &mut OutlineWindow) -> std::result::Result<OutlineFacts, ExtractionError> {
-    let (file, encoding) = open_text_file(file_path)?;
-    let mut lines = TextLines::new(DecodedText::new(file, encoding.encoding, TEXT_READ_BLOCK_SIZE));
+    let (file, encoding, version) = open_text_file(file_path)?;
+
+    // The outline reads all of the file, so a part read afterwards starts near itself:
+    let marks = line_marks::plan(version, encoding.encoding, 1);
+    let mut lines = TextLines::new(DecodedText::new(file, encoding.encoding, TEXT_READ_BLOCK_SIZE).learning_line_marks(marks.learner(None)));
     let mut markdown = MarkdownHeadings::default();
     let mut latex = LatexHeadings::default();
 
