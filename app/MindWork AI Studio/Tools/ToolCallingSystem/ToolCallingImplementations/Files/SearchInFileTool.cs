@@ -59,9 +59,11 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
 
     /// <summary>
     /// How many characters the runtime reads into one part: enough that a large file takes few requests, few enough that a
-    /// part takes little memory.
+    /// part takes little memory. The model gets only the excerpts around the hits, so a part may be far larger than one of
+    /// Read File. That counts for every format which the runtime reads from its start for each part, such as a Word
+    /// document, a OneNote section, or a sheet of a workbook.
     /// </summary>
-    internal const int CHARACTERS_PER_PART = 100_000;
+    internal const int CHARACTERS_PER_PART = 1_000_000;
 
     /// <summary>
     /// The room below which nothing is searched at all: the result could not hold a single hit.
