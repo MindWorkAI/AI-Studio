@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -276,14 +275,16 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
             : new KeptFilePart(part.Segments, null, false);
 
         var content = FilePartText.Write(facts, kept.Segments, partRequest);
-        var ranges = FilePartText.RangesOf(facts, kept.Segments, partRequest);
+        var sections = FilePartText.SectionsOf(facts, kept.Segments, partRequest);
+        IReadOnlyList<FilePartRange> ranges = [..sections.Select(section => section.Range).OfType<FilePartRange>()];
         var next = kept.Rest ?? part.RestOfPart ?? FollowingPart(facts, end, partRequest);
         logger.LogInformation("A part of a file was read. ToolCallId={ToolCallId}, Format={Format}, Unit={Unit}, CharacterCount={CharacterCount}, WasCutToTheRoom={WasCutToTheRoom}, HasMore={HasMore}, RoomTokens={RoomTokens}", context.ToolCallId, facts.Format, facts.Unit, content.Length, kept.Rest is not null, next is not null, room.Tokens);
 
         return new ToolExecutionResult
         {
             JsonContent = DescribeResult(shownPath, facts, ranges, content, next, DescribeIssues(part, facts, firstLineDidNotFit || kept.LeftOutFirstLine)),
-            Sources = [BuildSource(shownPath, request.File.FullPath, facts, ranges)],
+            Sources = [FilePassages.SourceOf(shownPath, request.File.FullPath, facts, ranges.Count > 0 ? ranges[0].From : null)],
+            Passages = [..sections.Select(section => FilePassages.PassageOf(shownPath, request.File.FullPath, facts, section.Range, section.Text))],
             RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(dataSources, context),
             RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(dataSources, context)
         };
@@ -478,53 +479,6 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
 
         description["issues"] = new JsonArray([..issues.Select(issue => JsonValue.Create(issue))]);
         return description;
-    }
-
-    /// <summary>
-    /// The part read, as the source of the answer, so that the user can open the file.
-    /// </summary>
-    /// <remarks>
-    /// The title names the path as the model read it, after the prompt injection filter, and the range the content holds.
-    /// The address holds the full path, which never reaches the model, see ToolCallHistoryNote; for a PDF file, it opens
-    /// the first page of the part, as a passage of a local data source does.
-    /// </remarks>
-    /// <param name="shownPath">The path of the file as the model read it.</param>
-    /// <param name="fullPath">The full path of the file.</param>
-    /// <param name="facts">The facts about the file.</param>
-    /// <param name="ranges">The ranges of units the content holds.</param>
-    internal static Source BuildSource(string shownPath, string fullPath, FileFacts facts, IReadOnlyList<FilePartRange> ranges)
-    {
-        var address = SourceExtensions.CreateFileSourceUrl(fullPath);
-        if (facts is { Format: "pdf", Unit: FileReadUnit.PAGE } && ranges is [{ From: var firstPage }, ..])
-            address = $"{address}#page={firstPage.ToString(CultureInfo.InvariantCulture)}";
-
-        return new Source(TitleOf(shownPath, facts.Unit, ranges), address, SourceOrigin.TOOL);
-    }
-
-    /// <summary>
-    /// The title of a source: the path, and the range when the content holds a single one.
-    /// </summary>
-    private static string TitleOf(string shownPath, FileReadUnit unit, IReadOnlyList<FilePartRange> ranges)
-    {
-        if (ranges is not [var range])
-            return shownPath;
-
-        var from = range.From.ToString("N0", I18N.I.Culture);
-        var to = range.To.ToString("N0", I18N.I.Culture);
-        var isSingle = range.From == range.To;
-        return (unit, range.Sheet, isSingle) switch
-        {
-            (FileReadUnit.PAGE or FileReadUnit.ESTIMATED_PAGE, _, true) => string.Format(TB("{0}, page {1}"), shownPath, from),
-            (FileReadUnit.PAGE or FileReadUnit.ESTIMATED_PAGE, _, false) => string.Format(TB("{0}, pages {1} to {2}"), shownPath, from, to),
-            (FileReadUnit.SLIDE, _, true) => string.Format(TB("{0}, slide {1}"), shownPath, from),
-            (FileReadUnit.SLIDE, _, false) => string.Format(TB("{0}, slides {1} to {2}"), shownPath, from, to),
-            (FileReadUnit.ROW, { } sheet, true) => string.Format(TB("{0}, sheet '{1}', row {2}"), shownPath, sheet, from),
-            (FileReadUnit.ROW, { } sheet, false) => string.Format(TB("{0}, sheet '{1}', rows {2} to {3}"), shownPath, sheet, from, to),
-            (FileReadUnit.ROW, null, true) => string.Format(TB("{0}, row {1}"), shownPath, from),
-            (FileReadUnit.ROW, null, false) => string.Format(TB("{0}, rows {1} to {2}"), shownPath, from, to),
-            (_, _, true) => string.Format(TB("{0}, line {1}"), shownPath, from),
-            _ => string.Format(TB("{0}, lines {1} to {2}"), shownPath, from, to)
-        };
     }
 
     /// <summary>

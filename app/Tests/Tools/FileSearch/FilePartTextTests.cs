@@ -79,17 +79,29 @@ public sealed class FilePartTextTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(FilePartText.Write(WEB_PAGE, segments, new FilePartRequest()), Is.EqualTo("<p>Hello</p> world"));
-            Assert.That(FilePartText.RangesOf(WEB_PAGE, segments, new FilePartRequest()), Is.Empty, "A file without units names no range.");
+            Assert.That(FilePartText.SectionsOf(WEB_PAGE, segments, new FilePartRequest()), Is.EqualTo(new[] { new FilePartSection(null, "<p>Hello</p> world") }), "A file without units names no range.");
+            Assert.That(FilePartText.SectionsOf(WEB_PAGE, [], new FilePartRequest()), Is.Empty);
         }
     }
 
+    /// <remarks>
+    /// Each section becomes a passage below the answer, see FilePassages, so that the user reads what the AI got from
+    /// each range. The first line came along without being asked for, so it counts to no range, but the AI read it with
+    /// the first one.
+    /// </remarks>
     [Test]
-    public void TheRangesLeaveOutTheFirstLineWhichCameAlong()
+    public void TheSectionsLeaveOutTheFirstLineWhichCameAlongOnlyFromTheirRanges()
     {
+        var request = new FilePartRequest(From: 5, WithFirstLine: true);
+        var lines = FilePartText.SectionsOf(CSV, [new("name;city", 1, null), new("x", 5, null), new("y", 6, null)], request);
+        var sheets = FilePartText.SectionsOf(WORKBOOK, [new("a", 1, "Q1 ä"), new("b", 2, "Q1 ä"), new("c", 1, "Q2 日本")], new FilePartRequest());
+
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(FilePartText.RangesOf(CSV, [new("name;city", 1, null), new("x", 5, null), new("y", 6, null)], new FilePartRequest(From: 5, WithFirstLine: true)), Is.EqualTo(new[] { new FilePartRange(null, 5, 6) }));
-            Assert.That(FilePartText.RangesOf(WORKBOOK, [new("a", 1, "Q1 ä"), new("b", 2, "Q1 ä"), new("c", 1, "Q2 日本")], new FilePartRequest()), Is.EqualTo(new[] { new FilePartRange("Q1 ä", 1, 2), new FilePartRange("Q2 日本", 1, 1) }));
+            Assert.That(lines, Is.EqualTo(new[] { new FilePartSection(new FilePartRange(null, 5, 6), FilePartText.Write(CSV, [new("name;city", 1, null), new("x", 5, null), new("y", 6, null)], request)) }));
+            Assert.That(sheets.Select(section => section.Range), Is.EqualTo(new[] { new FilePartRange("Q1 ä", 1, 2), new FilePartRange("Q2 日本", 1, 1) }), "Rows start anew in every sheet, so each sheet is a range of its own.");
+            Assert.That(sheets.Select(section => section.Text), Is.EqualTo(new[] { "## Sheet 'Q1 ä'\n\n```csv\n1: a\n2: b\n```", "## Sheet 'Q2 日本'\n\n```csv\n1: c\n```" }), "Each sheet keeps its heading, as the AI read it.");
+            Assert.That(FilePartText.SectionsOf(PDF, [new("Seite zehn", 10, null), new("Seite elf", 11, null)], new FilePartRequest(From: 10)).Single().Range, Is.EqualTo(new FilePartRange(null, 10, 11)));
         }
     }
 

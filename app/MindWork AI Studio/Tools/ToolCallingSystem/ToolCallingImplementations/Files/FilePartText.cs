@@ -45,30 +45,46 @@ internal static class FilePartText
     }
 
     /// <summary>
-    /// The ranges of units which the content of a part holds, without the first line which came along in front of it.
+    /// Splits the content of a part into the ranges of units it holds, each with its text as Write puts it.
     /// </summary>
+    /// <remarks>
+    /// The first line which came along in front of the part counts to no range, since the model did not ask for it, but
+    /// its text belongs to the first section, where the model read it. Joined, the texts hold what Write gives for the
+    /// whole part, apart from the space between the sheets of a workbook.
+    /// </remarks>
     /// <param name="facts">The facts about the file, with the unit of the part.</param>
     /// <param name="segments">The segments of the part, in order.</param>
-    /// <param name="request">The part as it was asked for.</param>
-    /// <returns>One range per sheet of a workbook, one for any other file, and none for a file without units.</returns>
-    public static IReadOnlyList<FilePartRange> RangesOf(FileFacts facts, IReadOnlyList<FilePartSegment> segments, FilePartRequest request)
+    /// <param name="request">The part as it was asked for, for the first line and the unit which goes on behind skipped characters.</param>
+    /// <returns>One section per sheet of a workbook, one for any other file, one without a range for a file without units, and none for a part without content.</returns>
+    public static IReadOnlyList<FilePartSection> SectionsOf(FileFacts facts, IReadOnlyList<FilePartSegment> segments, FilePartRequest request)
     {
-        var ranges = new List<FilePartRange>();
+        if (segments.Count == 0)
+            return [];
+
         if (!facts.Unit.HasUnits)
-            return ranges;
+            return [new FilePartSection(null, Write(facts, segments, request))];
 
-        foreach (var segment in segments.Skip(CountFirstLine(segments, request)))
+        var sections = new List<FilePartSection>();
+        var written = 0;
+        var start = CountFirstLine(segments, request);
+        while (start < segments.Count)
         {
-            if (segment.Unit is not { } unit)
-                continue;
+            var sheet = segments[start].SheetName;
+            var end = start + 1;
+            while (end < segments.Count && segments[end].SheetName == sheet)
+                end++;
 
-            if (ranges.Count > 0 && ranges[^1].Sheet == segment.SheetName)
-                ranges[^1] = ranges[^1] with { To = unit };
-            else
-                ranges.Add(new FilePartRange(segment.SheetName, unit, unit));
+            var units = segments.Skip(start).Take(end - start).Select(segment => segment.Unit).OfType<int>().ToList();
+            if (units.Count > 0)
+            {
+                sections.Add(new FilePartSection(new FilePartRange(sheet, units[0], units[^1]), Write(facts, [..segments.Skip(written).Take(end - written)], request)));
+                written = end;
+            }
+
+            start = end;
         }
 
-        return ranges;
+        return sections;
     }
 
     /// <summary>

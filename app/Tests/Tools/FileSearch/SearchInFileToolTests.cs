@@ -11,6 +11,7 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
 using AIStudio.Tools.FileReading;
+using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
@@ -116,9 +117,13 @@ public sealed class SearchInFileToolTests
             Assert.That(json["next"], Is.Null);
             Assert.That(json["issues"], Is.Null);
             Assert.That(json.ToJsonString(), Does.Not.Contain(this.testRoot), "The model never learns where the folders lie.");
-            Assert.That(result.Sources.Select(source => source.Title.Normalize()), Is.EqualTo(new[] { $"{FOLDER}/Vertrag.txt, line 2", $"{FOLDER}/Vertrag.txt, line 4" }));
+            Assert.That(result.Sources.Select(source => source.Title.Normalize()), Is.EqualTo(new[] { $"{FOLDER}/Vertrag.txt" }), "One file is one source; the passages name the lines of the hits.");
             Assert.That(result.Sources[0].TryGetDocumentLocation(out var location), Is.True);
             Assert.That(location.Path, Is.EqualTo(path), "The source opens the very file which was searched.");
+            Assert.That(result.Passages.Select(passage => passage.StartLine), Is.EqualTo(new int?[] { 2, 4 }), "Each hit is a passage of its own.");
+            Assert.That(result.Passages.Select(passage => passage.Text), Is.EqualTo(ExcerptsOf(result)), "The user reads below the answer exactly the excerpts the AI got.");
+            Assert.That(result.Passages.Select(passage => passage.Path), Is.All.EqualTo(path));
+            Assert.That(result.Passages.GetPassagesOf(result.Sources[0]), Has.Count.EqualTo(2), "The passages are found under the source of their file.");
         }
     }
 
@@ -221,7 +226,9 @@ public sealed class SearchInFileToolTests
             Assert.That(json["hits"]!.ToJsonString(), Is.EqualTo(new JsonArray(new JsonObject { ["page"] = 3, ["excerpt"] = "Seite drei Kündigung" }).ToJsonString()));
             Assert.That(json["has_more"]!.GetValue<bool>(), Is.True, "The file goes on behind the range.");
             Assert.That(NextOf(result), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Notizbuch.one", ["phrases"] = new JsonArray("Kündigung").ToJsonString(), ["from"] = "4" }));
-            Assert.That(result.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Notizbuch.one, page 3"));
+            Assert.That(result.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Notizbuch.one"));
+            Assert.That(result.Passages.Select(passage => passage.PageNumber), Is.EqualTo(new int?[] { 3 }));
+            Assert.That(result.Passages.Select(passage => passage.Text), Is.EqualTo(new[] { "Seite drei Kündigung" }));
         }
     }
 
@@ -246,7 +253,10 @@ public sealed class SearchInFileToolTests
             Assert.That(whole.JsonContent!["has_more"]!.GetValue<bool>(), Is.False);
             Assert.That(this.runtime.RequestedSearches[1]["sheet"], Is.EqualTo("Q1 a\u0308"), "The runtime finds the sheet in either normalization.");
             Assert.That(NextOf(firstSheet)["sheet"], Is.EqualTo("Q2 日本"), "The next names the sheet which follows, as for Read File.");
-            Assert.That(whole.Sources.Select(source => source.Title.Normalize()), Is.EqualTo(new[] { $"{FOLDER}/Mappe.xlsx, sheet 'Q1 ä', row 2", $"{FOLDER}/Mappe.xlsx, sheet 'Q2 日本', row 2" }));
+            Assert.That(whole.Sources.Select(source => source.Title.Normalize()), Is.EqualTo(new[] { $"{FOLDER}/Mappe.xlsx" }));
+            Assert.That(whole.Passages.Select(passage => passage.SheetName), Is.EqualTo(new[] { "Q1 ä", "Q2 日本" }), "Rows start anew in every sheet, so each hit names its sheet.");
+            Assert.That(whole.Passages.Select(passage => passage.ChunkNumber), Is.EqualTo(new int?[] { 1, 2 }), "The sheets follow the order of the workbook.");
+            Assert.That(whole.Passages.Select(passage => passage.StartRow), Is.EqualTo(new int?[] { 2, 2 }));
         }
     }
 
@@ -330,6 +340,7 @@ public sealed class SearchInFileToolTests
             Assert.That(result.RequiredOutboundDataRestriction.Restriction, Is.EqualTo(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT), "That a file does not mention something tells about it as well.");
             Assert.That(result.RequiredOutboundDataRestriction.Origin, Is.EqualTo(OutboundDataOrigin.LOCAL_FILES));
             Assert.That(result.Sources.Select(source => source.Title.Normalize()), Is.EqualTo(new[] { $"{FOLDER}/Vertrag.txt" }));
+            Assert.That(result.Passages, Is.Empty, "Without hits, the AI got nothing of the file to read.");
         }
     }
 
@@ -353,6 +364,7 @@ public sealed class SearchInFileToolTests
             Assert.That(FakeRuntime.CountTokens(result.JsonContent!.ToJsonString()), Is.LessThanOrEqualTo(room), "The result fits into the room.");
             Assert.That(NextOf(result)["from"], Is.EqualTo((lines[^1] + 1).ToString(CultureInfo.InvariantCulture)), "The next call starts at the first hit left out.");
             Assert.That(result.JsonContent!["searched"]!.ToJsonString(), Is.EqualTo(new JsonArray(Searched(1, lines[^1])).ToJsonString()), "The lines behind the last hit returned count as not searched.");
+            Assert.That(result.Passages.Select(passage => passage.StartLine), Is.EqualTo(lines.Select(line => (int?)line)), "Only the hits the AI got become passages.");
         }
     }
 
@@ -381,6 +393,7 @@ public sealed class SearchInFileToolTests
 
         var json = SearchInFileTool.DescribeResult("~/Seite.html", facts, ["Kündigung"], [], hits, new FilePartRequest(SkipCharacters: 1_500), []);
         var sources = SearchInFileTool.SourcesOf("~/Seite.html", "/home/user/Seite.html", facts, hits);
+        var passages = SearchInFileTool.PassagesOf("~/Seite.html", "/home/user/Seite.html", facts, hits);
         var next = SearchInFileTool.NextOf(new FileTextSearchResponse { Resume = new FileTextSearchResume { SkipCharacters = 5_000 } }, facts, new FilePartRequest());
 
         using (Assert.EnterMultipleScope())
@@ -389,7 +402,36 @@ public sealed class SearchInFileToolTests
             Assert.That(json["hits"]!.ToJsonString(), Is.EqualTo(new JsonArray(new JsonObject { ["skip_characters"] = 1_200, ["excerpt"] = "…die Kündigung gilt…" }).ToJsonString()), "read_file reads from there with skip_characters.");
             Assert.That(json["next"]!.ToJsonString(), Is.EqualTo(new JsonObject { ["path"] = "~/Seite.html", ["phrases"] = new JsonArray("Kündigung"), ["skip_characters"] = 1_500 }.ToJsonString()));
             Assert.That(sources.Select(source => source.Title), Is.EqualTo(new[] { "~/Seite.html" }));
+            Assert.That(passages.Single().Text, Is.EqualTo("…die Kündigung gilt…"));
+            Assert.That(passages.GetLocation(), Is.Null, "A file without units gives no place in it.");
+            Assert.That(passages.Single().SourceUrl, Is.EqualTo(sources[0].URL));
             Assert.That(next, Is.EqualTo(new FilePartRequest(SkipCharacters: 5_000)), "A search which ran out of time goes on behind the characters it searched.");
+        }
+    }
+
+    /// <remarks>
+    /// A search for one word may find it on many pages, in several calls. The list of sources keeps one entry per file, so
+    /// its title names every page, those which follow each other as one range, and each range opens the file there.
+    /// </remarks>
+    [Test]
+    public void TheHitsOfSeveralSearchesInAPdfFileNameTheirPagesInOneSource()
+    {
+        var facts = new FileFacts("pdf", FileReadUnit.PAGE, 120, []);
+        const string FULL_PATH = "/home/user/Geschäftsbericht ä 日本.pdf";
+        var answer = new ContentText();
+        foreach (var pages in new[] { new[] { 11, 12 }, [13, 33] })
+        {
+            IReadOnlyList<SearchInFileHit> hits = [..pages.Select(page => new SearchInFileHit(page, null, 0, 3, $"USA auf Seite {page}", [0], 0))];
+            answer.AddSources(SearchInFileTool.SourcesOf("~/Geschäftsbericht ä 日本.pdf", FULL_PATH, facts, hits), SearchInFileTool.PassagesOf("~/Geschäftsbericht ä 日本.pdf", FULL_PATH, facts, hits));
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Sources, Has.Count.EqualTo(1), "One file is one source.");
+            Assert.That(answer.Sources[0].URL, Does.EndWith("#page=11"), "The source opens the file at the first hit.");
+            Assert.That(answer.SourcePassages.Select(passage => passage.SourceUrl[passage.SourceUrl.IndexOf('#', StringComparison.Ordinal)..]), Is.EqualTo(new[] { "#page=11", "#page=12", "#page=13", "#page=33" }), "Each hit opens the file at its page.");
+            Assert.That(answer.SourcePassages.GetLocation()!.Ranges, Is.EqualTo(new[] { new LocationRange(11, 13), new LocationRange(33, 33) }));
+            Assert.That(answer.Sources[0].Title, Is.EqualTo($"~/Geschäftsbericht ä 日本.pdf ({answer.SourcePassages.GetLocationLabel()})"));
         }
     }
 

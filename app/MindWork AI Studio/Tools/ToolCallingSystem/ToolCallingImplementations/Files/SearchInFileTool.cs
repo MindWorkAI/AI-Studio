@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 
@@ -286,6 +287,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         {
             JsonContent = description,
             Sources = SourcesOf(shownPath, request.File.FullPath, facts, hits),
+            Passages = PassagesOf(shownPath, request.File.FullPath, facts, hits),
             RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(dataSources, context),
             RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(dataSources, context)
         };
@@ -527,19 +529,28 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     }
 
     /// <summary>
-    /// The sources of the answer: one for each unit with a hit, so that the user can open the file there, or the file
-    /// itself when the search found nothing or the file has no units.
+    /// The source of the answer: the file, which a PDF file opens at the page of its first hit, also when the search found
+    /// nothing, since that a file does not mention something tells about it as well.
     /// </summary>
+    /// <remarks>
+    /// The list of sources keeps one entry per file anyway, see SourceExtensions.MergeSources. Where the hits are, the
+    /// passages tell, see PassagesOf.
+    /// </remarks>
     /// <param name="shownPath">The path of the file as the model read it.</param>
     /// <param name="fullPath">The full path of the file.</param>
     /// <param name="facts">The facts about the file.</param>
     /// <param name="hits">The hits returned.</param>
-    internal static IReadOnlyList<Source> SourcesOf(string shownPath, string fullPath, FileFacts facts, IReadOnlyList<SearchInFileHit> hits)
-    {
-        var units = hits.Select(hit => hit.Unit is { } unit ? new FilePartRange(hit.Sheet, unit, unit) : null).OfType<FilePartRange>().Distinct().ToList();
-        if (units.Count == 0 || !facts.Unit.HasUnits)
-            return [ReadFileTool.BuildSource(shownPath, fullPath, facts, [])];
+    internal static IReadOnlyList<Source> SourcesOf(string shownPath, string fullPath, FileFacts facts, IReadOnlyList<SearchInFileHit> hits) =>
+        [FilePassages.SourceOf(shownPath, fullPath, facts, hits.FirstOrDefault(hit => hit.Unit is not null)?.Unit)];
 
-        return [..units.Select(unit => ReadFileTool.BuildSource(shownPath, fullPath, facts, [unit]))];
-    }
+    /// <summary>
+    /// The passages of the answer: one per hit returned, with its excerpt as the model read it, so that the user can read
+    /// every hit below the answer and open the file there.
+    /// </summary>
+    /// <param name="shownPath">The path of the file as the model read it.</param>
+    /// <param name="fullPath">The full path of the file.</param>
+    /// <param name="facts">The facts about the file.</param>
+    /// <param name="hits">The hits returned, without those left out for the room.</param>
+    internal static IReadOnlyList<SourcePassage> PassagesOf(string shownPath, string fullPath, FileFacts facts, IReadOnlyList<SearchInFileHit> hits) =>
+        [..hits.Select(hit => FilePassages.PassageOf(shownPath, fullPath, facts, hit.Unit is { } unit ? new FilePartRange(hit.Sheet, unit, unit) : null, hit.Excerpt))];
 }

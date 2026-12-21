@@ -8,6 +8,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
+using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
@@ -104,9 +105,16 @@ public sealed class ReadFileToolTests
             Assert.That(json["issues"], Is.Null);
             Assert.That(json.ToJsonString(), Does.Not.Contain(this.testRoot), "The model never learns where the folders lie.");
             Assert.That(this.runtime.RequestedParts.Single()["with_first_line"], Is.Null, "A text file has no first line which names the columns.");
-            Assert.That(result.Sources.Select(source => source.Title.Normalize()), Is.EqualTo(new[] { $"{FOLDER}/Notizen.txt, lines 3 to 5" }));
+            Assert.That(result.Sources.Select(source => source.Title.Normalize()), Is.EqualTo(new[] { $"{FOLDER}/Notizen.txt" }), "The answer names the lines in the title, from the passages of all calls, see NamePassagesInTitles.");
             Assert.That(result.Sources.Single().TryGetDocumentLocation(out var location), Is.True);
             Assert.That(location.Path, Is.EqualTo(path), "The source opens the very file which was read.");
+            Assert.That(result.Passages, Has.Count.EqualTo(1));
+            Assert.That(result.Passages[0].Text, Is.EqualTo(json["content"]!.GetValue<string>()), "The user reads below the answer exactly what the AI got.");
+            Assert.That(result.Passages[0].StartLine, Is.EqualTo(3));
+            Assert.That(result.Passages[0].EndLine, Is.EqualTo(5));
+            Assert.That(result.Passages[0].DataSourceName.Normalize(), Is.EqualTo($"{FOLDER}/Notizen.txt"));
+            Assert.That(result.Passages[0].Path, Is.EqualTo(path));
+            Assert.That(result.Passages.GetPassagesOf(result.Sources[0]), Has.Count.EqualTo(1), "The passage is found under the source of its file.");
         }
     }
 
@@ -124,6 +132,8 @@ public sealed class ReadFileToolTests
             Assert.That(json["content"]!.GetValue<string>(), Is.EqualTo($"```\n1: Hello {FakeRuntime.REDACTION_MARKER} world\n```"));
             Assert.That(json.ToJsonString(), Does.Not.Contain(SUSPICIOUS_PASSAGE));
             Assert.That(result.Sources.Single().Title, Does.Not.Contain(SUSPICIOUS_PASSAGE), "The source is titled with the path the model read.");
+            Assert.That(result.Passages.Single().DataSourceName, Does.Not.Contain(SUSPICIOUS_PASSAGE), "The title which names the lines starts with the name of the passage.");
+            Assert.That(result.Passages.Single().Text, Does.Not.Contain(SUSPICIOUS_PASSAGE), "The passage holds the content the model got.");
             Assert.That(this.runtime.FilteredKinds, Is.EqualTo(new[] { "names" }), "The runtime filters the content as it reads it; the path goes through the filter as a name.");
         }
     }
@@ -165,7 +175,11 @@ public sealed class ReadFileToolTests
             Assert.That(json["page_count"]!.GetValue<int>(), Is.EqualTo(3), "The number of pages is a fact of the document.");
             Assert.That(json["content"]!.GetValue<string>(), Is.EqualTo("## Page 2\n\nSeite zwei\n\n## Page 3\n\nSeite drei"));
             Assert.That(json["has_more"]!.GetValue<bool>(), Is.False);
-            Assert.That(result.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Notizbuch.one, pages 2 to 3"));
+            Assert.That(result.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Notizbuch.one"));
+            Assert.That(result.Passages.Single().PageNumber, Is.EqualTo(2));
+            Assert.That(result.Passages.Single().EndPageNumber, Is.EqualTo(3));
+            Assert.That(result.Passages.Single().Text, Is.EqualTo(json["content"]!.GetValue<string>()));
+            Assert.That(result.Passages.Single().SourceUrl, Does.Not.Contain("#page="), "Only a PDF file opens at a page.");
         }
     }
 
@@ -182,7 +196,10 @@ public sealed class ReadFileToolTests
             Assert.That(this.runtime.RequestedParts.Single()["with_first_line"], Is.EqualTo("true"));
             Assert.That(json["content"]!.GetValue<string>(), Is.EqualTo("```\n1: name;city\n3: Bob;Bonn\n```"));
             Assert.That(json["read"]!.ToJsonString(), Is.EqualTo("""[{"from":3,"to":3}]"""), "The first line came along, but the model did not ask for it.");
-            Assert.That(result.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Daten.csv, line 3"));
+            Assert.That(result.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Daten.csv"));
+            Assert.That(result.Passages.Single().StartLine, Is.EqualTo(3), "The first line came along, but the model did not ask for it.");
+            Assert.That(result.Passages.Single().EndLine, Is.Null);
+            Assert.That(result.Passages.Single().Text, Is.EqualTo(json["content"]!.GetValue<string>()), "The passage holds the first line, as the AI read it.");
         }
     }
 
@@ -201,10 +218,43 @@ public sealed class ReadFileToolTests
             Assert.That(whole.JsonContent!["read"]!.ToJsonString(), Is.EqualTo(new JsonArray(new JsonObject { ["sheet"] = "Q1 ä", ["from"] = 1, ["to"] = 2 }, new JsonObject { ["sheet"] = "Q2 日本", ["from"] = 1, ["to"] = 2 }).ToJsonString()));
             Assert.That(whole.JsonContent!["content"]!.GetValue<string>(), Is.EqualTo("## Sheet 'Q1 ä'\n\n```csv\n1: name;sum\n2: Ada;1\n```\n\n## Sheet 'Q2 日本'\n\n```csv\n1: name;sum\n2: Bob;2\n```"));
             Assert.That(whole.JsonContent!["has_more"]!.GetValue<bool>(), Is.False);
-            Assert.That(whole.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Mappe.xlsx"), "A part of two sheets is no single range.");
+            Assert.That(whole.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Mappe.xlsx"));
+            Assert.That(whole.Passages.Select(passage => passage.SheetName), Is.EqualTo(new[] { "Q1 ä", "Q2 日本" }), "Rows start anew in every sheet, so each sheet is a passage of its own.");
+            Assert.That(whole.Passages.Select(passage => passage.ChunkNumber), Is.EqualTo(new int?[] { 1, 2 }), "The sheets follow the order of the workbook.");
+            Assert.That(whole.Passages.Select(passage => passage.StartRow), Is.EqualTo(new int?[] { 1, 1 }));
+            Assert.That(whole.Passages.Select(passage => passage.EndRow), Is.EqualTo(new int?[] { 2, 2 }));
+            Assert.That(whole.Passages.Select(passage => passage.Text), Is.EqualTo(new[] { "## Sheet 'Q1 ä'\n\n```csv\n1: name;sum\n2: Ada;1\n```", "## Sheet 'Q2 日本'\n\n```csv\n1: name;sum\n2: Bob;2\n```" }));
             Assert.That(firstSheet.JsonContent!["has_more"]!.GetValue<bool>(), Is.True);
             Assert.That(NextOf(firstSheet), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Mappe.xlsx", ["sheet"] = "Q2 日本" }), "A sheet read to its end goes on with the next one, whatever the form of the name the model wrote.");
-            Assert.That(firstSheet.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Mappe.xlsx, sheet 'Q1 ä', rows 1 to 2"));
+            Assert.That(firstSheet.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Mappe.xlsx"));
+            Assert.That(firstSheet.Passages.Select(passage => passage.SheetName), Is.EqualTo(new[] { "Q1 ä" }));
+        }
+    }
+
+    /// <remarks>
+    /// The AI may read a file in many calls for one answer. The list of sources keeps one entry per file, so its title
+    /// names every part, with pages which follow each other as one range.
+    /// </remarks>
+    [Test]
+    public async Task TheSourceOfAFileNamesEveryPartReadForOneAnswer()
+    {
+        this.runtime.PageBreak = "\f";
+        await this.WriteFileAsync("Bericht.one", string.Join('\f', Enumerable.Range(1, 40).Select(page => $"Seite {page} ä 日本")));
+
+        var answer = new ContentText();
+        foreach (var pages in new[] { new[] { 11, 12 }, [13, 13], [33, 33] })
+        {
+            var result = await this.ReadAsync(new JsonObject { ["path"] = $"{FOLDER}/Bericht.one", ["from"] = pages[0], ["to"] = pages[1] }.ToJsonString());
+            answer.AddSources(result.Sources, result.Passages);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Sources, Has.Count.EqualTo(1), "One file is one source.");
+            Assert.That(answer.SourcePassages, Has.Count.EqualTo(3), "Each part the AI read stays readable.");
+            Assert.That(answer.SourcePassages.GetLocation()!.Ranges, Is.EqualTo(new[] { new LocationRange(11, 13), new LocationRange(33, 33) }));
+            Assert.That(answer.SourcePassages.GetLocation()!.ArePages, Is.True, "Each range of pages becomes a link.");
+            Assert.That(answer.Sources[0].Title.Normalize(), Is.EqualTo($"{FOLDER}/Bericht.one ({answer.SourcePassages.GetLocationLabel()})".Normalize()));
         }
     }
 
