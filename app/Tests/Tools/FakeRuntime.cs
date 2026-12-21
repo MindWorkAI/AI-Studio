@@ -39,6 +39,8 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private readonly ConcurrentQueue<string> requestedSecrets = new();
     private readonly ConcurrentQueue<string> changedSecrets = new();
     private readonly ConcurrentQueue<NameValueCollection> requestedParts = new();
+    private readonly ConcurrentQueue<NameValueCollection> requestedSearches = new();
+    private readonly ConcurrentQueue<PreparedAnswer> searchAnswers = new();
 
     /// <summary>
     /// The keys of the secrets the app asked the keyring for, in order, such as "tool::web_search::tavily.apiKey".
@@ -71,6 +73,11 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// The queries with which the app asked for a part of a file, in order, see RustService.ReadFilePartAsync.
     /// </summary>
     public IReadOnlyList<NameValueCollection> RequestedParts => [..this.requestedParts];
+
+    /// <summary>
+    /// The queries with which the app asked to search a file, in order, see RustService.SearchFileAsync.
+    /// </summary>
+    public IReadOnlyList<NameValueCollection> RequestedSearches => [..this.requestedSearches];
 
     /// <summary>
     /// Splits each file into the pages of a document at this text, as the runtime sends a Word file, or null to send
@@ -109,6 +116,18 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// </summary>
     public TimeSpan ReadDelay { get; set; } = TimeSpan.Zero;
 
+    /// <summary>
+    /// Prepares the answer to the next search of a file, see RustService.SearchFileAsync.
+    /// </summary>
+    /// <remarks>
+    /// The test runtime does not search: how the runtime finds the phrases, builds the excerpts, and filters them, its own
+    /// tests check, see runtime/src/file_data/search.rs. A test spells out the answer in the wire format of the runtime
+    /// instead, and each search takes the next one. A search without one fails as a route the runtime does not know.
+    /// </remarks>
+    /// <param name="body">The JSON the runtime answers with.</param>
+    /// <param name="status">The status of the answer, such as 422 for a file the runtime does not search.</param>
+    public void AnswerNextSearch(string body, HttpStatusCode status = HttpStatusCode.OK) => this.searchAnswers.Enqueue(new(status, body));
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var uri = request.RequestUri!;
@@ -140,6 +159,14 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                     return new HttpResponseMessage(HttpStatusCode.UnprocessableEntity) { Content = new StringContent(JsonSerializer.Serialize(new { code = "FILE_NOT_FOUND", message = "The file does not exist." }), Encoding.UTF8, "application/json") };
 
                 return Answer(this.OutlineOf(await File.ReadAllTextAsync(outlinePath, cancellationToken), outlineQuery), "application/json");
+
+            case "/retrieval/fs/search":
+                var searchQuery = HttpUtility.ParseQueryString(uri.Query);
+                this.readFiles.Enqueue(searchQuery["path"] ?? string.Empty);
+                this.requestedSearches.Enqueue(searchQuery);
+                return this.searchAnswers.TryDequeue(out var searchAnswer)
+                    ? new HttpResponseMessage(searchAnswer.Status) { Content = new StringContent(searchAnswer.Body, Encoding.UTF8, "application/json") }
+                    : new HttpResponseMessage(HttpStatusCode.NotFound);
 
             case "/security/prompt-injection/sanitize":
                 using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
@@ -511,4 +538,9 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// A sheet of a workbook written as text, see SheetHeading.
     /// </summary>
     private sealed record FakeSheet(string Name, string[] Rows);
+
+    /// <summary>
+    /// An answer a test prepared, see AnswerNextSearch.
+    /// </summary>
+    private sealed record PreparedAnswer(HttpStatusCode Status, string Body);
 }

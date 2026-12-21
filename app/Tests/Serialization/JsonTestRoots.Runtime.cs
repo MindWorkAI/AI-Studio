@@ -106,6 +106,10 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(FileOutlineResponse), RustService.CONTENT_STREAM_JSON_OPTIONS));
         yield return Case(new(typeof(FileOutlineFailureResponse), RustService.CONTENT_STREAM_JSON_OPTIONS));
 
+        // The search of a file, with the same names, and why the runtime ran none:
+        yield return Case(new(typeof(FileTextSearchResponse), RustService.CONTENT_STREAM_JSON_OPTIONS));
+        yield return Case(new(typeof(FileTextSearchFailureResponse), RustService.CONTENT_STREAM_JSON_OPTIONS));
+
         // The prompt injection filter, which names its fields in camel case:
         yield return Case(new(typeof(SanitizePromptInjectionsResponse), RustService.PROMPT_INJECTION_JSON_OPTIONS));
         yield return Case(new(typeof(SanitizePromptInjectionsBatchResponse), RustService.PROMPT_INJECTION_JSON_OPTIONS));

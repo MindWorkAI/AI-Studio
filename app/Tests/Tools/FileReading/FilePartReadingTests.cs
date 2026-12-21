@@ -1,3 +1,7 @@
+using System.Collections.Specialized;
+using System.Net;
+using System.Text.Json;
+
 using AIStudio.Settings;
 using AIStudio.Tests.Tools.Security;
 using AIStudio.Tools;
@@ -11,7 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AIStudio.Tests.Tools.FileReading;
 
 /// <summary>
-/// Checks how the app reads a part of a file and the outline of a file through the runtime.
+/// Checks how the app reads a part of a file, the outline of a file, and the search of a file through the runtime.
 /// </summary>
 /// <remarks>
 /// An agent reads a large file in parts, such as the lines 56,753 to 56,800 of a CSV file. The runtime tells the facts
@@ -314,6 +318,87 @@ public sealed class FilePartReadingTests
             Assert.That(outline.FailureCode, Is.EqualTo(FileExtractionErrorCode.FILE_NOT_FOUND));
             Assert.That(outline.Outline, Is.Null);
         }
+    }
+
+    [Test]
+    public async Task ASearchAsksForThePhrasesAndThePartAndReportsWhatTheFilterRemoved()
+    {
+        var path = await this.WriteFileAsync(TEXT_IN_SEVERAL_SCRIPTS);
+        this.runtime.AnswerNextSearch($$"""
+            {"format":"xlsx","unit":"row","sheet_names":["Q1 ä","日本"],
+             "hits":[{"unit":7,"sheet":"Q1 ä","start":0,"end":9,"excerpt":"Kündigung {{FakeRuntime.REDACTION_MARKER}}","phrase_indexes":[0],"resume_skip_characters":0}],
+             "searched":[{"sheet":"Q1 ä","from":3,"to":7}],
+             "resume":{"from":7,"sheet":"Q1 ä","skip_characters":12},
+             "ran_out_of_time":true,"more_follows":false,"failed_pages":[],
+             "findings":[{"rule_id":"instruction_override","category":"override","snippet":"{{SUSPICIOUS_PASSAGE}}"}],"redacted_count":1}
+            """);
+
+        var search = await this.rustService.SearchFileAsync(path, ["Kündigung", "a,b; \"c\""], new(From: 3, Sheet: "Q1 ä", SkipCharacters: 5), 20, TimeSpan.FromSeconds(60), null);
+
+        var query = this.runtime.RequestedSearches.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(query["path"], Is.EqualTo(path));
+            Assert.That(PhrasesOf(query), Is.EqualTo(new[] { "Kündigung", "a,b; \"c\"" }), "Each phrase arrives whole, commas, semicolons, and quotes included.");
+            Assert.That(new[] { query["from"], query["to"], query["sheet"], query["skip_characters"] }, Is.EqualTo(new[] { "3", null, "Q1 ä", "5" }));
+            Assert.That(new[] { query["max_hits"], query["max_milliseconds"] }, Is.EqualTo(new[] { "20", "60000" }));
+            Assert.That(search.IsSuccess, Is.True);
+            Assert.That(search.Response?.ParsedUnit, Is.EqualTo(FileReadUnit.ROW));
+            Assert.That(search.Response?.SheetNames, Is.EqualTo(new[] { "Q1 ä", "日本" }));
+            Assert.That(search.Response?.Hits.Select(hit => $"{hit.Sheet} {hit.Unit} {hit.Start}-{hit.End} {hit.Excerpt}"), Is.EqualTo(new[] { $"Q1 ä 7 0-9 Kündigung {FakeRuntime.REDACTION_MARKER}" }));
+            Assert.That(search.Response?.Searched.Select(range => $"{range.Sheet} {range.From}-{range.To}"), Is.EqualTo(new[] { "Q1 ä 3-7" }));
+            Assert.That(search.Response?.Resume is { From: 7, Sheet: "Q1 ä", SkipCharacters: 12 }, Is.True);
+            Assert.That(search.Response?.RanOutOfTime, Is.True);
+            Assert.That(this.collector.Alerts, Is.EqualTo(new[] { new[] { path } }), "The user heard nothing about the filtered excerpt.");
+        }
+    }
+
+    [Test]
+    public async Task ASearchBehindTheEndOfTheFileTellsWhereTheFileEnds()
+    {
+        this.runtime.AnswerNextSearch("""{"code":"RANGE_OUT_OF_BOUNDS","message":"The part starts at 50, behind the end of the file.","unit":"page","last_unit":12}""", HttpStatusCode.UnprocessableEntity);
+
+        var search = await this.rustService.SearchFileAsync("unused.pdf", ["Kündigung"], new(From: 50), 20, TimeSpan.FromSeconds(60), null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(search.IsSuccess, Is.False);
+            Assert.That(search.FailureCode, Is.EqualTo(FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS));
+            Assert.That(search.Unit, Is.EqualTo(FileReadUnit.PAGE));
+            Assert.That(search.LastUnit, Is.EqualTo(12), "The caller cannot tell the AI where the file ends.");
+            Assert.That(search.Response, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task ASearchWhichTheRuntimeCannotAnswerFailsWithoutAReason()
+    {
+        this.runtime.AnswerNextSearch("not json", HttpStatusCode.InternalServerError);
+        this.runtime.AnswerNextSearch("""{"format":"text","unit":"line","hits":""}""");
+
+        var unanswered = await this.rustService.SearchFileAsync("unused.txt", ["Kündigung"], new(), 20, TimeSpan.FromSeconds(60), null);
+        var unreadable = await this.rustService.SearchFileAsync("unused.txt", ["Kündigung"], new(), 20, TimeSpan.FromSeconds(60), null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unanswered.FailureCode, Is.EqualTo(FileExtractionErrorCode.REQUEST_FAILED));
+            Assert.That(unreadable.FailureCode, Is.EqualTo(FileExtractionErrorCode.INVALID_RESPONSE));
+        }
+    }
+
+    [Test]
+    public async Task AnInvalidSearchIsRefusedBeforeItReachesTheRuntime()
+    {
+        await Assert.ThatAsync(() => this.rustService.SearchFileAsync("unused.txt", [], new(), 20, TimeSpan.FromSeconds(60), null), Throws.TypeOf<ArgumentOutOfRangeException>());
+        await Assert.ThatAsync(() => this.rustService.SearchFileAsync("unused.txt", ["a"], new(From: 5, To: 3), 20, TimeSpan.FromSeconds(60), null), Throws.TypeOf<ArgumentOutOfRangeException>());
+        await Assert.ThatAsync(() => this.rustService.SearchFileAsync("unused.txt", ["a"], new(), 0, TimeSpan.FromSeconds(60), null), Throws.TypeOf<ArgumentOutOfRangeException>());
+        Assert.That(this.runtime.RequestedSearches, Is.Empty);
+    }
+
+    private static List<string> PhrasesOf(NameValueCollection query)
+    {
+        using var phrases = JsonDocument.Parse(query["phrases"]!);
+        return [..phrases.RootElement.EnumerateArray().Select(phrase => phrase.GetString()!)];
     }
 
     private static string NumberedLine(int number) => $"Zeile {number}: {TEXT_IN_SEVERAL_SCRIPTS}";

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.Security;
@@ -316,6 +317,94 @@ public sealed partial class RustService
         return new(outline, FileExtractionErrorCode.NONE, null, null);
     }
 
+    /// <summary>
+    /// Searches a file for phrases through the runtime, which answers with the hits, each with the text around it, and
+    /// with where a search goes on.
+    /// </summary>
+    /// <remarks>
+    /// The runtime reads the file with the readers of ReadFilePartAsync and compares the phrases with the text as the file
+    /// holds it, before its prompt injection filter: a search of a large file takes about as long as reading it. Only the
+    /// excerpts of the hits leave the runtime, and each of them passed the filter first, together with the text around it.
+    /// What the filter removed is reported here, for the action of <paramref name="reportingScope"/>.<br/><br/>
+    /// The runtime stops after one hit more than <paramref name="maxHits"/>, at the end of the part, or once
+    /// <paramref name="searchTime"/> is over, and it holds that time itself. Our own timeout only ends a request which
+    /// the runtime never answers, e.g., because a reader hangs before the first text of the file.
+    /// </remarks>
+    /// <param name="path">The full path of the file.</param>
+    /// <param name="phrases">The phrases to find, see SearchInFileTool.ReadRequest.</param>
+    /// <param name="part">The part of the file to search. The first line never comes along: a search shows no content.</param>
+    /// <param name="maxHits">How many hits the caller keeps at most.</param>
+    /// <param name="searchTime">How long the runtime searches before it answers with the hits it found so far.</param>
+    /// <param name="reportingScope">The action the search runs for, or null when it runs for none.</param>
+    /// <param name="token">Cancels the search once nobody needs it.</param>
+    /// <returns>What the search found, or why the runtime did not search the file.</returns>
+    public async Task<FileTextSearch> SearchFileAsync(string path, IReadOnlyList<string> phrases, FilePartRequest part, int maxHits, TimeSpan searchTime, PromptInjectionReportingScope? reportingScope, CancellationToken token = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(phrases.Count, nameof(phrases));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxHits);
+        ArgumentOutOfRangeException.ThrowIfNegative(part.SkipCharacters, nameof(part));
+        if (part.From is < 1 || part.To is < 1 || part.From > part.To)
+            throw new ArgumentOutOfRangeException(nameof(part), $"A part runs from unit 1 on and ends behind its start, not from {part.From} to {part.To}.");
+
+        var requestUri = SearchRequestUriOf(path, phrases, part, maxHits, searchTime);
+        using var timeoutTokenSource = new CancellationTokenSource(EXTRACTION_TIMEOUT);
+        using var cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(timeoutTokenSource.Token, token);
+        var cancellationToken = cancellationTokenSource.Token;
+
+        FileTextSearchResponse? search;
+        try
+        {
+            using var response = await this.extractionHttp.GetAsync(requestUri, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            // The runtime answers a file it does not search with the reason, just as it reports one while extracting:
+            if (response.StatusCode is HttpStatusCode.UnprocessableEntity or HttpStatusCode.InternalServerError && TryReadSearchFailure(body) is { } failure)
+            {
+                this.logger?.LogWarning("The runtime did not search '{Path}': code={ErrorCode}, detectedFormat='{DetectedFormat}', message='{Message}'", path, failure.ParsedCode, failure.DetectedFormat, failure.Message);
+                return FileTextSearch.Failed(failure.ParsedCode, failure.Message, failure.Unit is null ? null : FileReadUnit.FromRuntimeName(failure.Unit), failure.LastUnit);
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                this.logger?.LogError("Failed to search a file through the Rust runtime. Status: {StatusCode}, reason: '{ReasonPhrase}', path: '{Path}', body: '{Body}'", response.StatusCode, response.ReasonPhrase, path, body);
+                return FileTextSearch.Failed(FileExtractionErrorCode.REQUEST_FAILED, $"The runtime answered with the status {(int)response.StatusCode} ({response.ReasonPhrase}).");
+            }
+
+            search = JsonSerializer.Deserialize<FileTextSearchResponse>(body, CONTENT_STREAM_JSON_OPTIONS);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            this.logger?.LogInformation("Searching the file '{Path}' was cancelled by the caller.", path);
+            return FileTextSearch.Failed(FileExtractionErrorCode.CANCELLED, "The caller cancelled searching the file.");
+        }
+        catch (OperationCanceledException) when (timeoutTokenSource.IsCancellationRequested)
+        {
+            this.logger?.LogError("Searching the file '{Path}' timed out after {Timeout}.", path, EXTRACTION_TIMEOUT);
+            return FileTextSearch.Failed(FileExtractionErrorCode.TIMEOUT, $"Searching the file timed out after {EXTRACTION_TIMEOUT.TotalMinutes:0} minutes.");
+        }
+        catch (JsonException e)
+        {
+            this.logger?.LogError(e, "Failed to deserialize the search of the file '{Path}'.", path);
+            return FileTextSearch.Failed(FileExtractionErrorCode.INVALID_RESPONSE, "The runtime sent a search the app was not able to read.");
+        }
+        catch (Exception e)
+        {
+            this.logger?.LogError(e, "Error searching the file '{Path}'.", path);
+            return FileTextSearch.Failed(FileExtractionErrorCode.INTERNAL, e.Message);
+        }
+
+        if (search is null)
+            return FileTextSearch.Failed(FileExtractionErrorCode.INVALID_RESPONSE, "The runtime sent an empty search.");
+
+        if (search.RedactedCount > 0)
+        {
+            var guardService = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>();
+            await guardService.ReportAsync(new(PromptInjectionSource.FileContent(path), search.Findings, search.RedactedCount), reportingScope);
+        }
+
+        return new(search, FileExtractionErrorCode.NONE, null);
+    }
+
     private static string PartRequestUriOf(string path, FilePartRequest request, int maxCharacters)
     {
         //
@@ -387,6 +476,40 @@ public sealed partial class RustService
         var sheet = request.Sheet ?? end.ResumeSheet;
         var receivedOfUnit = segments.Where(segment => segment.Unit == resumeUnit && (request.Sheet is not null || segment.SheetName == sheet)).Sum(segment => segment.Content.Length);
         return request.ContinuedAt(resumeUnit, sheet, receivedOfUnit, facts.SheetNames.FirstOrDefault());
+    }
+
+    private static string SearchRequestUriOf(string path, IReadOnlyList<string> phrases, FilePartRequest part, int maxHits, TimeSpan searchTime)
+    {
+        // The runtime takes the phrases as a JSON array, so that a phrase may hold any character, a comma or a semicolon as well:
+        var phrasesJson = new JsonArray([..phrases.Select(phrase => JsonValue.Create(phrase))]).ToJsonString();
+        var milliseconds = Math.Max(1L, (long)Math.Ceiling(searchTime.TotalMilliseconds));
+        var requestUri = new StringBuilder($"/retrieval/fs/search?path={Uri.EscapeDataString(path)}&phrases={Uri.EscapeDataString(phrasesJson)}");
+        requestUri.Append(CultureInfo.InvariantCulture, $"&max_hits={maxHits}&max_milliseconds={milliseconds}");
+        if (part.From is { } from)
+            requestUri.Append(CultureInfo.InvariantCulture, $"&from={from}");
+
+        if (part.To is { } to)
+            requestUri.Append(CultureInfo.InvariantCulture, $"&to={to}");
+
+        if (part.Sheet is { } sheet)
+            requestUri.Append($"&sheet={Uri.EscapeDataString(sheet)}");
+
+        if (part.SkipCharacters > 0)
+            requestUri.Append(CultureInfo.InvariantCulture, $"&skip_characters={part.SkipCharacters}");
+
+        return requestUri.ToString();
+    }
+
+    private static FileTextSearchFailureResponse? TryReadSearchFailure(string body)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<FileTextSearchFailureResponse>(body, CONTENT_STREAM_JSON_OPTIONS);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static FileOutlineFailureResponse? TryReadOutlineFailure(string body)

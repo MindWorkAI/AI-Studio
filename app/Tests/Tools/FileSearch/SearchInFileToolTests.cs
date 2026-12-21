@@ -1,4 +1,6 @@
+using System.Collections.Specialized;
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -20,14 +22,15 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AIStudio.Tests.Tools.FileSearch;
 
 /// <summary>
-/// Checks how Search In File finds phrases in a file, where its calls go on, what the model gets back, and what the user
+/// Checks what Search In File asks the runtime, where its calls go on, what the model gets back, and what the user
 /// confirms.
 /// </summary>
 /// <remarks>
 /// The tests search files below a temporary folder of their own, chosen as the folder of the chat. FakeRuntime plays the
-/// runtime: it reads lines, pages, or sheets in parts, filters prompt injections, and counts four characters as a token.
-/// Reading reports through the guard of the application's service provider, so these tests replace it while they run and
-/// must not run in parallel. How a phrase is compared with the text, FileTextMatchingTests check.
+/// runtime and answers each search as the test prepared it, in the wire format of the runtime: how the runtime finds the
+/// phrases, builds the excerpts, and filters them, its own tests check, see runtime/src/file_data/search.rs. It counts
+/// four characters as a token. The guard of the application's service provider is replaced while the tests run, so they
+/// must not run in parallel.
 /// </remarks>
 [TestFixture]
 [NonParallelizable]
@@ -43,11 +46,6 @@ public sealed class SearchInFileToolTests
     {
         ["searchScope"] = nameof(FileSearchScope.CHAT_FOLDERS_ONLY)
     };
-
-    /// <summary>
-    /// A line of 2,506 characters: "Laufzeit" well inside its first 1,000 characters, and "Kündigung" across the 1,000th.
-    /// </summary>
-    private static readonly string LINE_WITH_A_CUT = $"{new string('a', 400)} Laufzeit {new string('b', 585)} Kündigung {new string('c', 1_500)}";
 
     private string testRoot = string.Empty;
     private string projects = string.Empty;
@@ -91,21 +89,28 @@ public sealed class SearchInFileToolTests
     }
 
     [Test]
-    public async Task EachHitNamesItsLineAndShowsTheWholeLine()
+    public async Task EachHitNamesItsLineAndShowsItsExcerpt()
     {
-        var path = await this.WriteFileAsync("Vertrag.txt", "Präambel\nDie KÜNDIGUNG erfolgt schriftlich.\nLaufzeit: zwei Jahre\nNach der Ku\u0308ndigung endet alles 日本.");
+        var path = await this.WriteFileAsync("Vertrag.txt", "Präambel");
+        this.runtime.AnswerNextSearch(Found("text", "line", new JsonArray(Hit(2, 0, 13, "Die KÜNDIGUNG erfolgt schriftlich.", [0]), Hit(4, 0, 18, "Nach der Ku\u0308ndigung endet alles 日本.", [0])), new JsonArray(Searched(1, 4))));
 
         var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""");
 
         var json = result.JsonContent!;
+        var query = this.runtime.RequestedSearches.Single();
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(query["path"], Is.EqualTo(path));
+            Assert.That(PhrasesOf(query), Is.EqualTo(new[] { "Kündigung" }));
+            Assert.That(query["max_hits"], Is.EqualTo("20"), "The runtime returns one hit more, which tells where the next call goes on.");
+            Assert.That(query["max_milliseconds"], Is.EqualTo("60000"), "The runtime holds the time of the search itself.");
+            Assert.That(new[] { query["from"], query["to"], query["sheet"], query["skip_characters"] }, Is.All.Null);
             Assert.That(json["path"]!.GetValue<string>().Normalize(), Is.EqualTo($"{FOLDER}/Vertrag.txt"));
             Assert.That(json["unit"]!.GetValue<string>(), Is.EqualTo("line"));
             Assert.That(json["searched"]!.ToJsonString(), Is.EqualTo("""[{"from":1,"to":4}]"""));
             Assert.That(json["hits"]!.ToJsonString(), Is.EqualTo(new JsonArray(
                 new JsonObject { ["line"] = 2, ["excerpt"] = "Die KÜNDIGUNG erfolgt schriftlich." },
-                new JsonObject { ["line"] = 4, ["excerpt"] = "Nach der Ku\u0308ndigung endet alles 日本." }).ToJsonString()), "Case and the composition of a letter do not matter, and a short line comes whole.");
+                new JsonObject { ["line"] = 4, ["excerpt"] = "Nach der Ku\u0308ndigung endet alles 日本." }).ToJsonString()), "The excerpts come as the runtime filtered them.");
 
             Assert.That(json["has_more"]!.GetValue<bool>(), Is.False);
             Assert.That(json["next"], Is.Null);
@@ -120,113 +125,102 @@ public sealed class SearchInFileToolTests
     [Test]
     public async Task WithSeveralPhrasesEachHitNamesThoseItHolds()
     {
-        await this.WriteFileAsync("Vertrag.txt", "Laufzeit und Kündigung\nnur die Laufzeit\nnichts davon");
+        await this.WriteFileAsync("Vertrag.txt", "Laufzeit");
+        this.runtime.AnswerNextSearch(Found("text", "line", new JsonArray(Hit(1, 0, 22, "Laufzeit und Kündigung", [0, 1]), Hit(2, 0, 16, "nur die Laufzeit", [1])), new JsonArray(Searched(1, 3))));
 
         var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung","Laufzeit"]}""");
 
-        Assert.That(result.JsonContent!["hits"]!.ToJsonString(), Is.EqualTo(new JsonArray(
-            new JsonObject { ["line"] = 1, ["excerpt"] = "Laufzeit und Kündigung", ["phrases"] = new JsonArray("Kündigung", "Laufzeit") },
-            new JsonObject { ["line"] = 2, ["excerpt"] = "nur die Laufzeit", ["phrases"] = new JsonArray("Laufzeit") }).ToJsonString()));
-    }
-
-    [Test]
-    public async Task APhraseAcrossTheCutBetweenTwoPartsIsFoundAndNoMatchTwice()
-    {
-        await this.WriteFileAsync("Lang.txt", LINE_WITH_A_CUT);
-
-        var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Lang.txt","phrases":["Laufzeit","Kündigung"]}""", charactersPerPart: 1_000);
-
-        var hits = result.JsonContent!["hits"]!.AsArray();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(this.runtime.RequestedParts, Has.Count.EqualTo(3), "The line of 2,506 characters came in three parts.");
-            Assert.That(hits.Select(hit => hit!["phrases"]!.ToJsonString()), Is.EqualTo(new[] { new JsonArray("Laufzeit").ToJsonString(), new JsonArray("Kündigung").ToJsonString() }), "The end of the first part was searched again, but its match counts once.");
-            Assert.That(hits.Select(hit => hit!["line"]!.GetValue<int>()), Is.EqualTo(new[] { 1, 1 }));
-            Assert.That(hits[1]!["excerpt"]!.GetValue<string>(), Does.Contain("bb Kündigung cc").And.StartWith("…").And.EndWith("…"));
-            Assert.That(hits[0]!["excerpt"]!.GetValue<string>(), Does.EndWith("…"), "The line goes on behind the part, so it is not shown whole.");
-            Assert.That(result.JsonContent!["has_more"]!.GetValue<bool>(), Is.False);
+            Assert.That(PhrasesOf(this.runtime.RequestedSearches.Single()), Is.EqualTo(new[] { "Kündigung", "Laufzeit" }));
+            Assert.That(result.JsonContent!["hits"]!.ToJsonString(), Is.EqualTo(new JsonArray(
+                new JsonObject { ["line"] = 1, ["excerpt"] = "Laufzeit und Kündigung", ["phrases"] = new JsonArray("Kündigung", "Laufzeit") },
+                new JsonObject { ["line"] = 2, ["excerpt"] = "nur die Laufzeit", ["phrases"] = new JsonArray("Laufzeit") }).ToJsonString()));
         }
     }
 
     [Test]
     public async Task AFullCallNamesWhereTheNextOneGoesOn()
     {
-        await this.WriteFileAsync("Liste.txt", string.Join('\n', Enumerable.Range(1, 25).Select(number => $"Zeile {number}: Treffer ä")));
+        await this.WriteFileAsync("Liste.txt", "Treffer");
+        this.runtime.AnswerNextSearch(Found("text", "line", HitsOnLines(1, 21), new JsonArray(Searched(1, 21))));
+        this.runtime.AnswerNextSearch(Found("text", "line", HitsOnLines(21, 5), new JsonArray(Searched(21, 25))));
 
         var first = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Liste.txt","phrases":["treffer"]}""");
         var second = await this.SearchAsync(first.JsonContent!["next"]!.ToJsonString());
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(LinesOf(first), Is.EqualTo(Enumerable.Range(1, SearchInFileTool.MAX_HITS)));
+            Assert.That(LinesOf(first), Is.EqualTo(Enumerable.Range(1, SearchInFileTool.MAX_HITS)), "The 21st hit only tells where the next call goes on.");
             Assert.That(first.JsonContent!["searched"]!.ToJsonString(), Is.EqualTo("""[{"from":1,"to":20}]"""), "Line 21 is where the next call starts.");
             Assert.That(first.JsonContent!["has_more"]!.GetValue<bool>(), Is.True);
             Assert.That(NextOf(first), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Liste.txt", ["phrases"] = """["treffer"]""", ["from"] = "21" }));
-            Assert.That(LinesOf(second), Is.EqualTo(Enumerable.Range(21, 5)), "The next call goes on where the first stopped, not from the start of the file.");
+            Assert.That(this.runtime.RequestedSearches[1]["from"], Is.EqualTo("21"), "The next call goes on where the first stopped, not from the start of the file.");
+            Assert.That(this.runtime.RequestedSearches[1]["skip_characters"], Is.Null);
+            Assert.That(LinesOf(second), Is.EqualTo(Enumerable.Range(21, 5)));
             Assert.That(second.JsonContent!["has_more"]!.GetValue<bool>(), Is.False);
-            Assert.That(this.runtime.RequestedParts.Last()["from"], Is.EqualTo("21"));
         }
     }
 
     [Test]
     public async Task AUnitWithManyHitsGoesOnInsideIt()
     {
-        await this.WriteFileAsync("Eine Zeile.txt", string.Join(' ', Enumerable.Range(1, 25).Select(number => $"Treffer{number:D2} {new string('x', 400)}")));
+        await this.WriteFileAsync("Eine Zeile.txt", "Treffer");
+        var hits = new JsonArray([..Enumerable.Range(0, 21).Select(index => (JsonNode)Hit(1, index * 411, index * 411 + 9, $"…Treffer{index + 1:D2} xxx…", [0]))]);
+        this.runtime.AnswerNextSearch(Found("text", "line", hits, new JsonArray(Searched(1, 1))));
+        this.runtime.AnswerNextSearch(Found("text", "line", new JsonArray(Hit(1, 8_220, 8_229, "…Treffer21 xxx…", [0])), new JsonArray(Searched(1, 1))));
 
         var first = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Eine Zeile.txt","phrases":["Treffer"]}""");
         var second = await this.SearchAsync(first.JsonContent!["next"]!.ToJsonString());
 
-        var next = NextOf(first);
-        var skipped = int.Parse(next["skip_characters"], CultureInfo.InvariantCulture);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(ExcerptsOf(first), Has.Count.EqualTo(SearchInFileTool.MAX_HITS));
             Assert.That(ExcerptsOf(first)[^1], Does.Contain("Treffer20"));
-            Assert.That(next["from"], Is.EqualTo("1"));
-            Assert.That(skipped, Is.InRange(20 * 411 - 150, 20 * 411), "The next call starts in front of the 21st hit, close enough to show the text before it.");
-            Assert.That(ExcerptsOf(second), Has.Count.EqualTo(5));
-            Assert.That(ExcerptsOf(second)[0], Does.Contain("Treffer21").And.Not.Contain("Treffer20"), "No hit comes twice.");
-            Assert.That(ExcerptsOf(second)[0], Does.StartWith("…"));
+            Assert.That(first.JsonContent!["searched"]!.ToJsonString(), Is.EqualTo("""[{"from":1,"to":1}]"""), "The next call goes on inside line 1, which this one searched in part.");
+            Assert.That(NextOf(first), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Eine Zeile.txt", ["phrases"] = """["Treffer"]""", ["from"] = "1", ["skip_characters"] = "8220" }), "The next call starts in front of the 21st hit.");
+            Assert.That(this.runtime.RequestedSearches[1]["skip_characters"], Is.EqualTo("8220"));
+            Assert.That(ExcerptsOf(second), Is.EqualTo(new[] { "…Treffer21 xxx…" }));
         }
     }
 
     [Test]
-    public async Task TheSearchTimeEndsACallAfterAPartAndTheNextGoesOnAcrossTheCut()
+    public async Task ACallWhichRanOutOfTimeGoesOnWhereTheRuntimeStopped()
     {
-        await this.WriteFileAsync("Lang.txt", LINE_WITH_A_CUT);
+        await this.WriteFileAsync("Lang.txt", "Laufzeit");
+        var resume = new JsonObject { ["from"] = 1, ["sheet"] = null, ["skip_characters"] = 409 };
+        this.runtime.AnswerNextSearch(Found("text", "line", new JsonArray(Hit(1, 251, 409, "…aaa Laufzeit bbb…", [0])), new JsonArray(Searched(1, 1)), resume: resume));
 
-        var first = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Lang.txt","phrases":["Laufzeit","Kündigung"]}""", charactersPerPart: 1_000, searchTime: TimeSpan.Zero);
-        var partsOfTheFirstCall = this.runtime.RequestedParts.Count;
-        var second = await this.SearchAsync(first.JsonContent!["next"]!.ToJsonString(), charactersPerPart: 1_000);
+        var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Lang.txt","phrases":["Laufzeit","Kündigung"]}""");
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(partsOfTheFirstCall, Is.EqualTo(1));
-            Assert.That(ExcerptsOf(first), Has.Count.EqualTo(1).And.All.Contain("Laufzeit"));
-            Assert.That(first.JsonContent!["issues"]!.ToJsonString(), Does.Contain("stopped before the end of the file to answer in time"));
-            Assert.That(NextOf(first)["skip_characters"], Is.EqualTo("409"), "The next call starts behind the last match found, which lies before the last characters of the part.");
-            Assert.That(ExcerptsOf(second), Has.Count.EqualTo(1).And.All.Contain("Kündigung"), "The phrase across the cut is found, and the match before it not again.");
+            Assert.That(ExcerptsOf(result), Is.EqualTo(new[] { "…aaa Laufzeit bbb…" }));
+            Assert.That(result.JsonContent!["issues"]!.ToJsonString(), Does.Contain("stopped before the end of the file to answer in time"));
+            Assert.That(result.JsonContent!["has_more"]!.GetValue<bool>(), Is.True);
+            Assert.That(NextOf(result), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Lang.txt", ["phrases"] = new JsonArray("Laufzeit", "Kündigung").ToJsonString(), ["from"] = "1", ["skip_characters"] = "409" }), "The next call goes on where the runtime stopped.");
         }
     }
 
     [Test]
     public async Task PagesTellTheirCountAndARangeEndsTheCall()
     {
-        this.runtime.PageBreak = "\f";
-        await this.WriteFileAsync("Notizbuch.one", "Seite eins Kündigung\fSeite zwei\fSeite drei Kündigung\fSeite vier Kündigung");
+        await this.WriteFileAsync("Notizbuch.one", "ONE");
+        this.runtime.AnswerNextSearch(Found("onenote", "page", new JsonArray(Hit(3, 0, 20, "Seite drei Kündigung", [0])), new JsonArray(Searched(2, 3)), unitCount: 4, moreFollows: true));
 
         var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Notizbuch.one","phrases":["Kündigung"],"from":2,"to":3}""");
 
         var json = result.JsonContent!;
+        var query = this.runtime.RequestedSearches.Single();
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(new[] { query["from"], query["to"] }, Is.EqualTo(new[] { "2", "3" }));
             Assert.That(json["unit"]!.GetValue<string>(), Is.EqualTo("page"));
             Assert.That(json["page_count"]!.GetValue<int>(), Is.EqualTo(4));
             Assert.That(json["searched"]!.ToJsonString(), Is.EqualTo("""[{"from":2,"to":3}]"""));
             Assert.That(json["hits"]!.ToJsonString(), Is.EqualTo(new JsonArray(new JsonObject { ["page"] = 3, ["excerpt"] = "Seite drei Kündigung" }).ToJsonString()));
             Assert.That(json["has_more"]!.GetValue<bool>(), Is.True, "The file goes on behind the range.");
             Assert.That(NextOf(result), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Notizbuch.one", ["phrases"] = new JsonArray("Kündigung").ToJsonString(), ["from"] = "4" }));
-            Assert.That(this.runtime.RequestedParts, Has.Count.EqualTo(1), "The range ends the call.");
             Assert.That(result.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Notizbuch.one, page 3"));
         }
     }
@@ -234,8 +228,10 @@ public sealed class SearchInFileToolTests
     [Test]
     public async Task AWorkbookIsSearchedSheetBySheet()
     {
-        this.runtime.SheetHeading = "### ";
-        await this.WriteFileAsync("Mappe.xlsx", "### Q1 ä\nname;note\nAda;Kündigung\n### Q2 日本\nname;note\nBob;kündigung erfolgt");
+        await this.WriteFileAsync("Mappe.xlsx", "XLSX");
+        string[] sheets = ["Q1 ä", "Q2 日本"];
+        this.runtime.AnswerNextSearch(Found("xlsx", "row", new JsonArray(Hit(2, 0, 13, "Ada;Kündigung", [0], sheet: "Q1 ä"), Hit(2, 0, 13, "Bob;kündigung erfolgt", [0], sheet: "Q2 日本")), new JsonArray(Searched(1, 2, "Q1 ä"), Searched(1, 2, "Q2 日本")), sheetNames: sheets));
+        this.runtime.AnswerNextSearch(Found("xlsx", "row", new JsonArray(Hit(2, 0, 13, "Ada;Kündigung", [0], sheet: "Q1 ä")), new JsonArray(Searched(1, 2, "Q1 ä")), sheetNames: sheets));
 
         var whole = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","phrases":["Kündigung"]}""");
         var firstSheet = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","phrases":["Kündigung"],"sheet":"Q1 a{{"\u0308"}}"}""");
@@ -248,24 +244,9 @@ public sealed class SearchInFileToolTests
 
             Assert.That(whole.JsonContent!["searched"]!.ToJsonString(), Is.EqualTo(new JsonArray(new JsonObject { ["sheet"] = "Q1 ä", ["from"] = 1, ["to"] = 2 }, new JsonObject { ["sheet"] = "Q2 日本", ["from"] = 1, ["to"] = 2 }).ToJsonString()));
             Assert.That(whole.JsonContent!["has_more"]!.GetValue<bool>(), Is.False);
-            Assert.That(firstSheet.JsonContent!["hits"]!.AsArray().Select(hit => hit!["sheet"]!.GetValue<string>()), Is.EqualTo(new[] { "Q1 ä" }), "A sheet the model names is the only one searched.");
+            Assert.That(this.runtime.RequestedSearches[1]["sheet"], Is.EqualTo("Q1 a\u0308"), "The runtime finds the sheet in either normalization.");
             Assert.That(NextOf(firstSheet)["sheet"], Is.EqualTo("Q2 日本"), "The next names the sheet which follows, as for Read File.");
             Assert.That(whole.Sources.Select(source => source.Title.Normalize()), Is.EqualTo(new[] { $"{FOLDER}/Mappe.xlsx, sheet 'Q1 ä', row 2", $"{FOLDER}/Mappe.xlsx, sheet 'Q2 日本', row 2" }));
-        }
-    }
-
-    [Test]
-    public async Task AnExcerptComesFromTheFilteredText()
-    {
-        await this.WriteFileAsync("Brief.txt", $"Die Kündigung, {SUSPICIOUS_PASSAGE}, gilt.\nNur {SUSPICIOUS_PASSAGE}.");
-
-        var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Brief.txt","phrases":["Kündigung","{{SUSPICIOUS_PASSAGE}}"]}""");
-
-        var hits = result.JsonContent!["hits"]!.ToJsonString();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(hits, Is.EqualTo(new JsonArray(new JsonObject { ["line"] = 1, ["excerpt"] = $"Die Kündigung, {FakeRuntime.REDACTION_MARKER}, gilt.", ["phrases"] = new JsonArray("Kündigung") }).ToJsonString()), "What the filter removed is neither shown nor found.");
-            Assert.That(hits, Does.Not.Contain(SUSPICIOUS_PASSAGE));
         }
     }
 
@@ -274,6 +255,7 @@ public sealed class SearchInFileToolTests
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":[]}""", "must be a list of 1 to 5 strings")]
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["a","b","c","d","e","f"]}""", "must hold at most 5 values")]
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["\u00AD"]}""", "holds no character which the tool can search for")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["Kündigung","\u200B \uFE0F"]}""", "holds no character which the tool can search for")]
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["a"],"from":5,"to":2}""", "must not lie behind argument 'to'")]
     public async Task AnInvalidCallIsRefusedBeforeAnythingIsRead(string json, string expectedReason)
     {
@@ -289,9 +271,27 @@ public sealed class SearchInFileToolTests
     }
 
     [Test]
+    public async Task ARefusalOfTheRuntimeTellsTheModelWhy()
+    {
+        await this.WriteFileAsync("Vertrag.txt", "Kündigung");
+        this.runtime.AnswerNextSearch("""{"code":"RANGE_OUT_OF_BOUNDS","message":"The part starts at 9, behind the end of the file.","unit":"line","last_unit":4}""", HttpStatusCode.UnprocessableEntity);
+        this.runtime.AnswerNextSearch("""{"code":"INVALID_REQUEST","message":"Phrase 1 holds a line break."}""", HttpStatusCode.UnprocessableEntity);
+
+        var behindTheEnd = await Assert.ThrowsAsync<ArgumentException>(async () => await this.SearchAsync($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"],"from":9}"""));
+        var refused = await Assert.ThrowsAsync<ArgumentException>(async () => await this.SearchAsync($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}"""));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(behindTheEnd!.Message, Is.EqualTo("Argument 'from' lies behind the end of the file, whose last line is 4."), "The model learns where the file ends, as from Read File.");
+            Assert.That(refused!.Message, Is.EqualTo("Phrase 1 holds a line break."));
+        }
+    }
+
+    [Test]
     public async Task AFileInALocalDataSourceDemandsItsLevel()
     {
         await this.WriteFileAsync("Vertrag.txt", "Kündigung");
+        this.runtime.AnswerNextSearch(Found("text", "line", new JsonArray(Hit(1, 0, 9, "Kündigung", [0])), new JsonArray(Searched(1, 1))));
         this.settingsManager.ConfigurationData.DataSources.Add(new DataSourceLocalDirectory
         {
             Id = "secret-id",
@@ -319,6 +319,7 @@ public sealed class SearchInFileToolTests
     public async Task ASearchWithoutHitsRestrictsTheChatAndNamesTheFile()
     {
         await this.WriteFileAsync("Vertrag.txt", "Laufzeit: zwei Jahre");
+        this.runtime.AnswerNextSearch(Found("text", "line", new JsonArray(), new JsonArray(Searched(1, 1))));
 
         var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""");
 
@@ -338,7 +339,9 @@ public sealed class SearchInFileToolTests
         var context = this.Context(KnownWindow(4_000));
         var room = (await this.contextWindowRoom.MeasureAsync(context, CancellationToken.None)).Tokens!.Value;
         var lineLength = Math.Clamp(room * FakeRuntime.CHARACTERS_PER_TOKEN * 2 / SearchInFileTool.MAX_HITS, 50, 900);
-        await this.WriteFileAsync("Groß.txt", string.Join('\n', Enumerable.Range(1, 25).Select(number => $"{number:D2} Treffer {new string('x', lineLength)}")));
+        await this.WriteFileAsync("Groß.txt", "Treffer");
+        var hits = new JsonArray([..Enumerable.Range(1, 21).Select(line => (JsonNode)Hit(line, 0, 10, $"{line:D2} Treffer {new string('x', lineLength)}", [0]))]);
+        this.runtime.AnswerNextSearch(Found("text", "line", hits, new JsonArray(Searched(1, 21))));
 
         using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/Groß.txt","phrases":["Treffer"]}""");
         var result = await this.Tool().ExecuteAsync(arguments.RootElement, context);
@@ -349,6 +352,7 @@ public sealed class SearchInFileToolTests
             Assert.That(lines, Has.Count.InRange(1, SearchInFileTool.MAX_HITS - 1));
             Assert.That(FakeRuntime.CountTokens(result.JsonContent!.ToJsonString()), Is.LessThanOrEqualTo(room), "The result fits into the room.");
             Assert.That(NextOf(result)["from"], Is.EqualTo((lines[^1] + 1).ToString(CultureInfo.InvariantCulture)), "The next call starts at the first hit left out.");
+            Assert.That(result.JsonContent!["searched"]!.ToJsonString(), Is.EqualTo(new JsonArray(Searched(1, lines[^1])).ToJsonString()), "The lines behind the last hit returned count as not searched.");
         }
     }
 
@@ -373,10 +377,11 @@ public sealed class SearchInFileToolTests
     public void AHitInAFileWithoutUnitsNamesTheCharactersInFrontOfIt()
     {
         var facts = new FileFacts("html", FileReadUnit.CHARACTER, null, []);
-        var hits = new[] { new SearchInFileHit(null, null, 1_200, 1_215, "…die Kündigung gilt…", [0]) };
+        var hits = new[] { new SearchInFileHit(null, null, 1_200, 1_215, "…die Kündigung gilt…", [0], 1_200) };
 
         var json = SearchInFileTool.DescribeResult("~/Seite.html", facts, ["Kündigung"], [], hits, new FilePartRequest(SkipCharacters: 1_500), []);
         var sources = SearchInFileTool.SourcesOf("~/Seite.html", "/home/user/Seite.html", facts, hits);
+        var next = SearchInFileTool.NextOf(new FileTextSearchResponse { Resume = new FileTextSearchResume { SkipCharacters = 5_000 } }, facts, new FilePartRequest());
 
         using (Assert.EnterMultipleScope())
         {
@@ -384,6 +389,7 @@ public sealed class SearchInFileToolTests
             Assert.That(json["hits"]!.ToJsonString(), Is.EqualTo(new JsonArray(new JsonObject { ["skip_characters"] = 1_200, ["excerpt"] = "…die Kündigung gilt…" }).ToJsonString()), "read_file reads from there with skip_characters.");
             Assert.That(json["next"]!.ToJsonString(), Is.EqualTo(new JsonObject { ["path"] = "~/Seite.html", ["phrases"] = new JsonArray("Kündigung"), ["skip_characters"] = 1_500 }.ToJsonString()));
             Assert.That(sources.Select(source => source.Title), Is.EqualTo(new[] { "~/Seite.html" }));
+            Assert.That(next, Is.EqualTo(new FilePartRequest(SkipCharacters: 5_000)), "A search which ran out of time goes on behind the characters it searched.");
         }
     }
 
@@ -414,6 +420,74 @@ public sealed class SearchInFileToolTests
         }
     }
 
+    /// <summary>
+    /// What the runtime found, in its wire format, see FileTextSearchResponse. A resume means that it ran out of time.
+    /// </summary>
+    private static string Found(string format, string unit, JsonArray hits, JsonArray searched, int? unitCount = null, string[]? sheetNames = null, bool moreFollows = false, JsonObject? resume = null)
+    {
+        var found = new JsonObject { ["format"] = format, ["unit"] = unit };
+        if (unitCount is { } count)
+            found["unit_count"] = count;
+
+        if (sheetNames is not null)
+            found["sheet_names"] = new JsonArray([..sheetNames.Select(name => (JsonNode)name)]);
+
+        found["hits"] = hits;
+        found["searched"] = searched;
+        if (resume is not null)
+            found["resume"] = resume;
+
+        found["ran_out_of_time"] = resume is not null;
+        found["more_follows"] = moreFollows;
+        found["failed_pages"] = new JsonArray();
+        found["findings"] = new JsonArray();
+        found["redacted_count"] = 0;
+        return found.ToJsonString();
+    }
+
+    /// <summary>
+    /// A hit as the runtime sends it, see FileTextSearchHit. A search which goes on in front of it skips the characters
+    /// in front of its excerpt, unless the test says otherwise.
+    /// </summary>
+    private static JsonObject Hit(int unit, int start, int end, string excerpt, int[] phraseIndexes, string? sheet = null)
+    {
+        var hit = new JsonObject { ["unit"] = unit };
+        if (sheet is not null)
+            hit["sheet"] = sheet;
+
+        hit["start"] = start;
+        hit["end"] = end;
+        hit["excerpt"] = excerpt;
+        hit["phrase_indexes"] = new JsonArray([..phraseIndexes.Select(index => (JsonNode)index)]);
+        hit["resume_skip_characters"] = start;
+        return hit;
+    }
+
+    /// <summary>
+    /// Hits on lines which follow each other, one on each.
+    /// </summary>
+    private static JsonArray HitsOnLines(int first, int count) => new([..Enumerable.Range(first, count).Select(line => (JsonNode)Hit(line, 0, 7, $"Zeile {line}: Treffer ä", [0]))]);
+
+    /// <summary>
+    /// A range of units searched, as the runtime sends it.
+    /// </summary>
+    private static JsonObject Searched(int from, int to, string? sheet = null)
+    {
+        var range = new JsonObject();
+        if (sheet is not null)
+            range["sheet"] = sheet;
+
+        range["from"] = from;
+        range["to"] = to;
+        return range;
+    }
+
+    private static List<string> PhrasesOf(NameValueCollection query)
+    {
+        using var phrases = JsonDocument.Parse(query["phrases"]!);
+        return [..phrases.RootElement.EnumerateArray().Select(phrase => phrase.GetString()!)];
+    }
+
     private static List<int> LinesOf(ToolExecutionResult result) => [..result.JsonContent!["hits"]!.AsArray().Select(hit => hit!["line"]!.GetValue<int>())];
 
     private static List<string> ExcerptsOf(ToolExecutionResult result) => [..result.JsonContent!["hits"]!.AsArray().Select(hit => hit!["excerpt"]!.GetValue<string>())];
@@ -428,11 +502,7 @@ public sealed class SearchInFileToolTests
         CapabilityOverrides = new ProviderCapabilityOverrides { ContextWindowTokens = contextWindowTokens }
     };
 
-    private SearchInFileTool Tool(int charactersPerPart = SearchInFileTool.CHARACTERS_PER_PART, TimeSpan? searchTime = null) => new(null!, this.rustService, this.contextWindowRoom, this.guardService, NullLogger<SearchInFileTool>.Instance)
-    {
-        CharactersPerPart = charactersPerPart,
-        SearchTime = searchTime ?? SearchInFileTool.SEARCH_TIME
-    };
+    private SearchInFileTool Tool() => new(null!, this.rustService, this.contextWindowRoom, this.guardService, NullLogger<SearchInFileTool>.Instance);
 
     private async Task<string> WriteFileAsync(string name, string content)
     {
@@ -441,10 +511,10 @@ public sealed class SearchInFileToolTests
         return path;
     }
 
-    private async Task<ToolExecutionResult> SearchAsync(string json, int charactersPerPart = SearchInFileTool.CHARACTERS_PER_PART, TimeSpan? searchTime = null, ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH)
+    private async Task<ToolExecutionResult> SearchAsync(string json, ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH)
     {
         using var arguments = JsonDocument.Parse(json);
-        return await this.Tool(charactersPerPart, searchTime).ExecuteAsync(arguments.RootElement, this.Context(AIStudio.Settings.Provider.NONE, providerConfidence: providerConfidence));
+        return await this.Tool().ExecuteAsync(arguments.RootElement, this.Context(AIStudio.Settings.Provider.NONE, providerConfidence: providerConfidence));
     }
 
     private ToolExecutionContext Context(AIStudio.Settings.Provider provider, ChatThread? chat = null, ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH) => new()

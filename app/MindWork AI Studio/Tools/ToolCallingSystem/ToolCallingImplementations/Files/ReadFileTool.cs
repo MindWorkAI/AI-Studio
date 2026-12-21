@@ -365,12 +365,21 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
     /// <param name="facts">The facts about the file.</param>
     /// <param name="end">How the part ended.</param>
     /// <param name="request">The part as it was read.</param>
-    internal static FilePartRequest? FollowingPart(FileFacts facts, FilePartEnd end, FilePartRequest request)
+    internal static FilePartRequest? FollowingPart(FileFacts facts, FilePartEnd end, FilePartRequest request) => end.IsComplete ? FollowingPart(facts, end.MoreFollows, request) : null;
+
+    /// <summary>
+    /// The part which follows a part that was read or searched whole, or null when the file ends with it: behind the last
+    /// unit of a range which ends before the file, or the sheet after a sheet.
+    /// </summary>
+    /// <param name="facts">The facts about the file.</param>
+    /// <param name="moreFollows">Whether the file holds content behind the range of the part.</param>
+    /// <param name="request">The part as it was read or searched.</param>
+    internal static FilePartRequest? FollowingPart(FileFacts facts, bool moreFollows, FilePartRequest request)
     {
-        if (!end.IsComplete || !facts.Unit.HasUnits)
+        if (!facts.Unit.HasUnits)
             return null;
 
-        if (request.To is { } to && end.MoreFollows)
+        if (request.To is { } to && moreFollows)
             return new FilePartRequest(to + 1, null, request.Sheet);
 
         if (request.Sheet is not { } sheet)

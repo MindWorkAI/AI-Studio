@@ -15,13 +15,13 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// around it.
 /// </summary>
 /// <remarks>
-/// The runtime reads the file in parts, as for Read File, and filters its text for prompt injections while it reads, so
-/// every excerpt is filtered text, see RustService.ReadFilePartAsync. The tool searches each part as it arrives, see
-/// FileSearchCollector, so no more than one part of the file lies in memory. A call stops after a number of hits or after
-/// a time, and names in next where the search goes on. So it keeps no state, and unlike a page of hits, which would have to
-/// search the file from its start again, the next call goes on where the last one stopped: a large file with few hits
-/// would otherwise take minutes for every page. The file is named, checked, and confirmed as for Read File, see
-/// FilesToolReading.
+/// The runtime searches the file in one pass with the readers of Read File, see RustService.SearchFileAsync. It compares
+/// the phrases with the text as the file holds it, before its prompt injection filter, which makes a search about as fast
+/// as reading the file, and filters only the excerpts it returns, each together with the text around it. A call stops
+/// after a number of hits or after a time, and names in next where the search goes on. So it keeps no state, and unlike a
+/// page of hits, which would have to search the file from its start again, the next call goes on where the last one
+/// stopped: a large file with few hits would otherwise take minutes for every page. The file is named, checked, and
+/// confirmed as for Read File, see FilesToolReading.
 /// </remarks>
 public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, RustService rustService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<SearchInFileTool> logger) : IToolImplementation
 {
@@ -42,8 +42,8 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     internal const int MAX_PHRASES = 5;
 
     /// <summary>
-    /// How long a phrase may be. A search finds words or a short passage, not a page; see also
-    /// FileSearchCollector.OVERLAP_CHARACTERS, which has to exceed it.
+    /// How long a phrase may be, in UTF-16 code units. A search finds words or a short passage, not a page. The runtime
+    /// holds the same limit, see MAX_PHRASE_CHARACTERS in runtime/src/file_data/phrases.rs.
     /// </summary>
     internal const int MAX_PHRASE_CHARACTERS = 200;
 
@@ -56,14 +56,6 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     /// How many hits a call returns at most.
     /// </summary>
     internal const int MAX_HITS = 20;
-
-    /// <summary>
-    /// How many characters the runtime reads into one part: enough that a large file takes few requests, few enough that a
-    /// part takes little memory. The model gets only the excerpts around the hits, so a part may be far larger than one of
-    /// Read File. That counts for every format which the runtime reads from its start for each part, such as a Word
-    /// document, a OneNote section, or a sheet of a workbook.
-    /// </summary>
-    internal const int CHARACTERS_PER_PART = 1_000_000;
 
     /// <summary>
     /// The room below which nothing is searched at all: the result could not hold a single hit.
@@ -81,7 +73,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     private const int FITTING_PERCENT = 90;
 
     /// <summary>
-    /// How long a call searches before it answers with the hits it found so far.
+    /// How long a call searches before it answers with the hits it found so far. The runtime holds the time itself.
     /// </summary>
     internal static readonly TimeSpan SEARCH_TIME = TimeSpan.FromSeconds(60);
 
@@ -89,16 +81,6 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     /// What the tool does, before the folders it reaches in a request are listed.
     /// </summary>
     private const string DESCRIPTION = "Search a file on the computer of the user for words or phrases, and show where they stand: the line, page, slide, or row of each hit, with the text around it. Finds a phrase regardless of case and of the line breaks between its words, but only within one line, page, slide, or row.";
-
-    /// <summary>
-    /// How long a call searches, see SEARCH_TIME; shorter in a test.
-    /// </summary>
-    internal TimeSpan SearchTime { get; init; } = SEARCH_TIME;
-
-    /// <summary>
-    /// How many characters the runtime reads into one part, see CHARACTERS_PER_PART; fewer in a test.
-    /// </summary>
-    internal int CharactersPerPart { get; init; } = CHARACTERS_PER_PART;
 
     /// <summary>
     /// Words the rules the model follows when it searches files.
@@ -255,67 +237,28 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
 
         var started = Stopwatch.GetTimestamp();
         string shownPath;
-        FileFacts? facts = null;
-        FileSearchCollector? collector = null;
-        FilePartRequest? next = null;
-        var ranOutOfTime = false;
-        var partCount = 0;
-        var failedPages = new SortedSet<int>();
-        string? detectedFormat = null;
+        FileTextSearch search;
         await using (var reportingScope = guardService.BeginAction())
         {
             shownPath = await FilesToolReading.ShownPathAsync(guardService, request.File, reportingScope);
-            var partRequest = request.Part;
-            while (true)
-            {
-                var part = await rustService.ReadFilePartAsync(request.File.FullPath, partRequest, this.CharactersPerPart, reportingScope, token);
-                if (!part.IsSuccess || part.Facts is not { } partFacts || part.End is not { } end)
-                    throw ReadFileTool.FailureOf(part);
-
-                partCount++;
-                facts ??= partFacts;
-                collector ??= new FileSearchCollector(partFacts, [..request.Phrases.Select(FileTextMatching.NormalizePhrase)], MAX_HITS);
-                failedPages.UnionWith(part.FailedPages);
-                detectedFormat ??= part.DetectedFormat;
-                collector.Add(part.Segments, partRequest, part.RestOfPart);
-                if (collector.IsFull)
-                    break;
-
-                var following = part.RestOfPart ?? ReadFileTool.FollowingPart(partFacts, end, partRequest);
-                if (following is null)
-                    break;
-
-                // A range or a sheet which the model asked for ends the call, and next names what follows it:
-                if (part.RestOfPart is null && (request.Part.To is not null || request.Part.Sheet is not null))
-                {
-                    next = following;
-                    break;
-                }
-
-                if (Stopwatch.GetElapsedTime(started) >= this.SearchTime)
-                {
-                    next = collector.ResumeAt(following);
-                    ranOutOfTime = true;
-                    break;
-                }
-
-                partRequest = following;
-            }
+            search = await rustService.SearchFileAsync(request.File.FullPath, request.Phrases, request.Part, MAX_HITS, SEARCH_TIME, reportingScope, token);
         }
 
-        if (facts is null || collector is null)
-            throw new UnreachableException("The search read a part of the file, but kept neither its facts nor its hits.");
+        if (!search.IsSuccess || search.Response is not { } found)
+            throw FailureOf(search);
+
+        var facts = new FileFacts(found.Format, found.ParsedUnit, found.UnitCount, found.SheetNames ?? []);
+        IReadOnlyList<SearchInFileHit> foundHits = [..found.Hits.Select(hit => new SearchInFileHit(hit.Unit, hit.Sheet, hit.Start, hit.End, hit.Excerpt, hit.PhraseIndexes, hit.ResumeSkipCharacters))];
+        IReadOnlyList<FilePartRange> searched = [..found.Searched.Select(range => new FilePartRange(range.Sheet, range.From, range.To))];
 
         //
         // The first hit beyond those a call returns tells where the next call goes on. The hits which do not fit into the
         // room left in the context window go to the next call as well:
         //
-        var keptHits = Math.Min(collector.Hits.Count, MAX_HITS);
-        if (collector.IsFull)
-            next = collector.ResumeBefore(keptHits, request.Part);
-
-        var issues = DescribeIssues(facts, ranOutOfTime, failedPages, detectedFormat);
-        var description = DescribeResult(shownPath, facts, request.Phrases, SearchedOf(collector, keptHits), [..collector.Hits.Take(keptHits)], next, issues);
+        var keptHits = Math.Min(foundHits.Count, MAX_HITS);
+        var next = keptHits < foundHits.Count ? ResumeBefore(foundHits[keptHits], request.Part) : NextOf(found, facts, request.Part);
+        var issues = DescribeIssues(facts, found.RanOutOfTime, found.FailedPages, found.DetectedFormat);
+        var description = DescribeResult(shownPath, facts, request.Phrases, SearchedOf(searched, foundHits, keptHits), [..foundHits.Take(keptHits)], next, issues);
         if (room.Tokens is { } roomTokens)
         {
             for (var attempt = 0;; attempt++)
@@ -332,13 +275,13 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
 
                 var fitting = tokens is { } counted ? keptHits * (long)roomTokens * FITTING_PERCENT / (100L * counted) : keptHits / 2;
                 keptHits = (int)Math.Clamp(fitting, 1, keptHits - 1);
-                next = collector.ResumeBefore(keptHits, request.Part);
-                description = DescribeResult(shownPath, facts, request.Phrases, SearchedOf(collector, keptHits), [..collector.Hits.Take(keptHits)], next, issues);
+                next = ResumeBefore(foundHits[keptHits], request.Part);
+                description = DescribeResult(shownPath, facts, request.Phrases, SearchedOf(searched, foundHits, keptHits), [..foundHits.Take(keptHits)], next, issues);
             }
         }
 
-        IReadOnlyList<SearchInFileHit> hits = [..collector.Hits.Take(keptHits)];
-        logger.LogInformation("A file was searched. ToolCallId={ToolCallId}, Format={Format}, Unit={Unit}, PhraseCount={PhraseCount}, HitCount={HitCount}, PartCount={PartCount}, ElapsedMilliseconds={ElapsedMilliseconds}, RanOutOfTime={RanOutOfTime}, HasMore={HasMore}", context.ToolCallId, facts.Format, facts.Unit, request.Phrases.Count, hits.Count, partCount, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, ranOutOfTime, next is not null);
+        IReadOnlyList<SearchInFileHit> hits = [..foundHits.Take(keptHits)];
+        logger.LogInformation("A file was searched. ToolCallId={ToolCallId}, Format={Format}, Unit={Unit}, PhraseCount={PhraseCount}, HitCount={HitCount}, ElapsedMilliseconds={ElapsedMilliseconds}, RanOutOfTime={RanOutOfTime}, HasMore={HasMore}", context.ToolCallId, facts.Format, facts.Unit, request.Phrases.Count, hits.Count, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, found.RanOutOfTime, next is not null);
         return new ToolExecutionResult
         {
             JsonContent = description,
@@ -351,9 +294,67 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     /// <summary>
     /// The ranges searched, up to where the next call goes on when it starts in front of a hit which this one leaves out.
     /// </summary>
-    /// <param name="collector">The hits found.</param>
+    /// <param name="searched">The ranges the runtime searched.</param>
+    /// <param name="hits">The hits it found.</param>
     /// <param name="keptHits">How many of them the call returns.</param>
-    private static IReadOnlyList<FilePartRange> SearchedOf(FileSearchCollector collector, int keptHits) => keptHits < collector.Hits.Count ? collector.SearchedBefore(keptHits) : collector.Searched;
+    private static IReadOnlyList<FilePartRange> SearchedOf(IReadOnlyList<FilePartRange> searched, IReadOnlyList<SearchInFileHit> hits, int keptHits) => keptHits < hits.Count ? SearchedBefore(searched, hits[keptHits]) : searched;
+
+    /// <summary>
+    /// The ranges searched in front of a hit, where a search goes on which stops in front of it, see ResumeBefore. The unit
+    /// of the hit counts as searched when the search goes on inside it.
+    /// </summary>
+    /// <param name="searched">The ranges the runtime searched.</param>
+    /// <param name="hit">The first hit which the call leaves out.</param>
+    internal static IReadOnlyList<FilePartRange> SearchedBefore(IReadOnlyList<FilePartRange> searched, SearchInFileHit hit)
+    {
+        if (hit.Unit is not { } unit)
+            return searched;
+
+        var rangeIndex = searched.ToList().FindLastIndex(range => range.Sheet == hit.Sheet && range.From <= unit && unit <= range.To);
+        if (rangeIndex < 0)
+            return searched;
+
+        var lastSearched = hit.ResumeSkipCharacters > 0 ? unit : unit - 1;
+        var kept = searched.Take(rangeIndex).ToList();
+        if (lastSearched >= searched[rangeIndex].From)
+            kept.Add(searched[rangeIndex] with { To = lastSearched });
+
+        return kept;
+    }
+
+    /// <summary>
+    /// The call which goes on in front of a hit, so that it finds that hit again with the text in front of it, but no match
+    /// of the hit before.
+    /// </summary>
+    /// <param name="hit">The first hit which the call leaves out.</param>
+    /// <param name="asked">The part of the file the call was asked to search.</param>
+    internal static FilePartRequest ResumeBefore(SearchInFileHit hit, FilePartRequest asked) => new(hit.Unit, asked.To, asked.Sheet ?? hit.Sheet, hit.ResumeSkipCharacters);
+
+    /// <summary>
+    /// The call which goes on behind a search that returned all its hits, or null when it searched to the end of the file.
+    /// </summary>
+    /// <remarks>
+    /// A search which ran out of time goes on where the runtime stopped. A range or a sheet which the model asked for ends
+    /// the call, and the next one searches what follows it, as for Read File: the runtime searches a single sheet when a
+    /// call names one.
+    /// </remarks>
+    /// <param name="found">What the runtime found.</param>
+    /// <param name="facts">The facts about the file.</param>
+    /// <param name="asked">The part of the file the call was asked to search.</param>
+    internal static FilePartRequest? NextOf(FileTextSearchResponse found, FileFacts facts, FilePartRequest asked)
+    {
+        if (found.Resume is { } resume)
+            return new FilePartRequest(resume.From, asked.To, asked.Sheet ?? resume.Sheet, resume.SkipCharacters);
+
+        return asked.To is null && asked.Sheet is null ? null : ReadFileTool.FollowingPart(facts, found.MoreFollows, asked);
+    }
+
+    /// <summary>
+    /// What the model learns when the runtime did not search the file.
+    /// </summary>
+    private static Exception FailureOf(FileTextSearch search) => search is { FailureCode: FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS, LastUnit: { } lastUnit }
+        ? new ArgumentException($"Argument '{FROM_ARGUMENT}' lies behind the end of the file, whose last {FilesToolReading.UnitNameOf(search.Unit)} is {lastUnit}.")
+        : FilesToolReading.FailureOf(search.FailureCode, search.FailureMessage);
 
     /// <summary>
     /// Reads the search the model asked for.
@@ -370,7 +371,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     {
         var file = FilesToolReading.ReadFile(arguments, roots, exclusions);
         var phrases = ToolArgumentReader.ReadRequiredLines(arguments, PHRASES_ARGUMENT, MAX_PHRASES, MAX_PHRASE_CHARACTERS);
-        var unsearchable = phrases.FirstOrDefault(phrase => !FileTextMatching.IsSearchable(FileTextMatching.NormalizePhrase(phrase)));
+        var unsearchable = phrases.FirstOrDefault(phrase => !IsSearchable(phrase));
         if (unsearchable is not null)
             throw new ArgumentException($"The phrase '{unsearchable}' of argument '{PHRASES_ARGUMENT}' holds no character which the tool can search for.");
 
@@ -383,6 +384,25 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         var skipCharacters = ToolArgumentReader.ReadOptionalPositiveInt(arguments, SKIP_CHARACTERS_ARGUMENT, "unless next names it") ?? 0;
         return new SearchInFileRequest(file, phrases, new FilePartRequest(from ?? (to is null ? null : 1), to, sheet, skipCharacters));
     }
+
+    /// <summary>
+    /// Whether a phrase holds anything to search for: a character which is neither whitespace nor one which a search passes
+    /// over, such as a soft hyphen. A phrase without one would match everywhere without matching anything.
+    /// </summary>
+    /// <remarks>
+    /// The runtime refuses such a phrase as well, see is_searchable in runtime/src/file_data/phrases.rs. The tool checks it
+    /// first, so that it can name the phrase and refuse the call before the user confirms it.
+    /// </remarks>
+    /// <param name="phrase">The phrase as the model passed it.</param>
+    internal static bool IsSearchable(string phrase) => phrase.Any(character => !char.IsWhiteSpace(character) && !IsPassedOverInSearch(character));
+
+    /// <summary>
+    /// Whether a search passes over a character, as a reader does who never sees it, see is_ignored_in_search in
+    /// runtime/src/prompt_injection/normalize.rs: the zero-width characters, the controls of the text direction, the soft
+    /// hyphen, the combining grapheme joiner, the Arabic letter mark, the Mongolian vowel separator, and the variation
+    /// selectors.
+    /// </summary>
+    private static bool IsPassedOverInSearch(char character) => character is >= '\u200B' and <= '\u200F' or >= '\u2060' and <= '\u2064' or >= '\u2066' and <= '\u2069' or '\uFEFF' or '\u00AD' or '\u034F' or '\u061C' or '\u180E' or >= '\uFE00' and <= '\uFE0F';
 
     /// <summary>
     /// What the model learns about a search besides its hits.

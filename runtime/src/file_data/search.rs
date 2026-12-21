@@ -202,6 +202,21 @@ pub struct SearchFailure {
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detected_format: Option<String>,
+
+    /// What the units of the file count, when the part starts behind the end of the file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit: Option<ReadUnit>,
+
+    /// The last unit of the file, when the part starts behind it, so that the app can tell the AI
+    /// where the file ends, as `Metadata::PartEnd` does for a part.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_unit: Option<usize>,
+}
+
+impl From<ExtractionError> for SearchFailure {
+    fn from(error: ExtractionError) -> Self {
+        Self { code: error.code, message: error.message, detected_format: error.detected_format, unit: None, last_unit: None }
+    }
 }
 
 /// `GET /retrieval/fs/search`: the hits of phrases in a file, see `FileSearch`. When the runtime
@@ -212,19 +227,19 @@ pub async fn search_file(
 ) -> std::result::Result<Json<FileSearch>, (StatusCode, Json<SearchFailure>)> {
     let query = match query {
         Ok(Query(query)) => query,
-        Err(e) => return Err(failure(ExtractionError::new(ExtractionErrorCode::InvalidRequest, format!("Invalid query for '/retrieval/fs/search': {e}")))),
+        Err(e) => return Err(failure(ExtractionError::new(ExtractionErrorCode::InvalidRequest, format!("Invalid query for '/retrieval/fs/search': {e}")).into())),
     };
 
-    let request = SearchRequest::of(&query).map_err(failure)?;
+    let request = SearchRequest::of(&query).map_err(|error| failure(error.into()))?;
     search(&query.path, request).await
-        .inspect_err(|error| warn!("Could not search '{path}': {error}", path = query.path))
+        .inspect_err(|error| warn!("Could not search '{path}': {code:?}: {message}", path = query.path, code = error.code, message = error.message))
         .map(Json)
         .map_err(failure)
 }
 
-fn failure(error: ExtractionError) -> (StatusCode, Json<SearchFailure>) {
-    let status = if error.code == ExtractionErrorCode::Internal { StatusCode::INTERNAL_SERVER_ERROR } else { StatusCode::UNPROCESSABLE_ENTITY };
-    (status, Json(SearchFailure { code: error.code, message: error.message, detected_format: error.detected_format }))
+fn failure(failure: SearchFailure) -> (StatusCode, Json<SearchFailure>) {
+    let status = if failure.code == ExtractionErrorCode::Internal { StatusCode::INTERNAL_SERVER_ERROR } else { StatusCode::UNPROCESSABLE_ENTITY };
+    (status, Json(failure))
 }
 
 /// A search as the app asked for it, checked.
@@ -273,7 +288,7 @@ impl SearchRequest {
 /// `SEARCH_BATCH_BYTES`, and each step runs off the async worker: comparing the phrases is CPU
 /// work. When the app gives up on the request, the future of the handler is dropped between two
 /// steps, and the reader with it.
-async fn search(file_path: &str, request: SearchRequest) -> std::result::Result<FileSearch, ExtractionError> {
+async fn search(file_path: &str, request: SearchRequest) -> std::result::Result<FileSearch, SearchFailure> {
     let mut source = stream_data(file_path, false, "", &request.range).await.map_err(|e| ExtractionError::from_boxed(e.as_ref()))?;
     let mut state = SearchState::new(file_path, request);
     loop {
@@ -888,9 +903,9 @@ impl SearchState {
     }
 
     /// Searches what is left, filters the excerpts, and writes the answer.
-    fn finish(&mut self) -> std::result::Result<FileSearch, ExtractionError> {
+    fn finish(&mut self) -> std::result::Result<FileSearch, SearchFailure> {
         if let Some(failure) = self.failure.take() {
-            return Err(failure);
+            return Err(failure.into());
         }
 
         if self.stop.is_none() {
@@ -898,14 +913,18 @@ impl SearchState {
         }
 
         if self.source_ended && self.tracker.starts_behind_the_end() {
-            return Err(ExtractionError::new(
-                ExtractionErrorCode::RangeOutOfBounds,
-                format!("The part starts at {from}, behind the end of the file.", from = self.tracker.range.first_unit()),
-            ));
+            return Err(SearchFailure {
+                unit: self.facts.as_ref().map(|facts| facts.unit),
+                last_unit: self.tracker.last_unit_of_file(true),
+                ..ExtractionError::new(
+                    ExtractionErrorCode::RangeOutOfBounds,
+                    format!("The part starts at {from}, behind the end of the file.", from = self.tracker.range.first_unit()),
+                ).into()
+            });
         }
 
         let Some(facts) = self.facts.take() else {
-            return Err(ExtractionError::new(ExtractionErrorCode::Internal, "The reader sent no facts about the file."));
+            return Err(ExtractionError::new(ExtractionErrorCode::Internal, "The reader sent no facts about the file.").into());
         };
 
         let mut report = std::mem::take(&mut self.report);
@@ -1016,7 +1035,7 @@ mod tests {
         ask(&mut query);
         let mut request = SearchRequest::of(&query).expect("the query must be valid");
         request.budget = Duration::ZERO;
-        search(&query.path, request).await.unwrap_or_else(|failure| panic!("the search must succeed: {failure}"))
+        search(&query.path, request).await.unwrap_or_else(|failure| panic!("the search must succeed: {failure:?}"))
     }
 
     fn unit(number: usize) -> Option<NonZeroUsize> {
@@ -1280,7 +1299,8 @@ mod tests {
             query.to = unit(4);
         }).await), invalid);
 
-        assert_eq!(failure_of(search_with(&path, &["Köln"], |query| query.from = unit(1_000)).await), Err((StatusCode::UNPROCESSABLE_ENTITY, ExtractionErrorCode::RangeOutOfBounds)));
+        let (status, behind_the_end) = search_with(&path, &["Köln"], |query| query.from = unit(1_000)).await.expect_err("a part behind the end of the file must fail");
+        assert_eq!((status, behind_the_end.code, behind_the_end.unit, behind_the_end.last_unit), (StatusCode::UNPROCESSABLE_ENTITY, ExtractionErrorCode::RangeOutOfBounds, Some(ReadUnit::Line), Some(10)));
         assert_eq!(failure_of(search_with(&directory.path().join("fehlt.csv"), &["Köln"], |_| {}).await), Err((StatusCode::UNPROCESSABLE_ENTITY, ExtractionErrorCode::FileNotFound)));
     }
 
