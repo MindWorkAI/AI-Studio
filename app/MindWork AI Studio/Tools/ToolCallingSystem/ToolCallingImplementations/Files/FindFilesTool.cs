@@ -6,9 +6,11 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
@@ -362,22 +364,62 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
             throw new ToolExecutionBlockedException(TB("None of the folders chosen in this chat can be searched right now."));
 
         var request = ReadRequest(arguments, roots.Roots, exclusions, timeZone);
-        var result = await LocalFileSearch.SearchAsync(request, token);
+        var searchResult = await LocalFileSearch.SearchAsync(request, token);
+
+        var dataSourceSecurity = context.SettingsManager.ConfigurationData.DataSourceSecurity;
+        var (hitsForProvider, leftOutForProviderCount, dataSources) = SelectHitsForProvider(searchResult.Hits, LocalFileRequirements.Create(context.SettingsManager.ConfigurationData.DataSources, dataSourceSecurity.MinimumOutboundDataRestriction), context.ProviderConfidence);
+        var result = searchResult with { Hits = hitsForProvider };
 
         IReadOnlyList<string> paths;
         await using (var reportingScope = guardService.BeginAction())
             paths = await guardService.SanitizeAsync(result.Hits.Select(hit => new PromptInjectionText(hit.DisplayPath, PromptInjectionSource.FileNames(hit.Root.Label))).ToList(), reportingScope);
 
-        logger.LogInformation("File search finished. ToolCallId={ToolCallId}, FolderCount={FolderCount}, Order={Order}, Page={Page}, FileCount={FileCount}, HasMore={HasMore}, InaccessibleFolderCount={InaccessibleFolderCount}, TimeBudgetExpired={TimeBudgetExpired}", context.ToolCallId, request.Starts.Count, request.Order, request.Page, result.Hits.Count, result.HasMore, result.InaccessibleFolderCount, result.TimeBudgetExpired);
+        logger.LogInformation("File search finished. ToolCallId={ToolCallId}, FolderCount={FolderCount}, Order={Order}, Page={Page}, FileCount={FileCount}, LeftOutForProviderCount={LeftOutForProviderCount}, HasMore={HasMore}, InaccessibleFolderCount={InaccessibleFolderCount}, TimeBudgetExpired={TimeBudgetExpired}", context.ToolCallId, request.Starts.Count, request.Order, request.Page, result.Hits.Count, leftOutForProviderCount, result.HasMore, result.InaccessibleFolderCount, result.TimeBudgetExpired);
 
         // Finding nothing is no error; the model reads it from the empty list:
+        var minimumConfidence = GetRequiredProviderConfidence(paths.Count, context.MinimumProviderConfidence);
         return new ToolExecutionResult
         {
-            JsonContent = DescribeResult(request, result, paths, roots, timeZone),
+            JsonContent = DescribeResult(request, result, paths, roots, timeZone, leftOutForProviderCount),
             Sources = BuildSources(result.Hits, paths),
-            RequiredProviderConfidence = GetRequiredProviderConfidence(paths.Count, context.MinimumProviderConfidence),
-            RequiredOutboundDataRestriction = GetOutboundDataRequirement(paths.Count, FilesToolSettings.ReadOutboundDataRestriction(context.SettingsValues.GetValueOrDefault(FilesToolSettings.OUTBOUND_DATA_RESTRICTION_SETTING))),
+            RequiredProviderConfidence = dataSources.Confidence > minimumConfidence ? dataSources.Confidence : minimumConfidence,
+
+            // Of two equally strict levels, the data source is named, since it restricts the chat whatever the settings of the tools say:
+            RequiredOutboundDataRestriction = dataSources.OutboundData.StricterOf(GetOutboundDataRequirement(paths.Count, FilesToolSettings.ReadOutboundDataRestriction(context.SettingsValues.GetValueOrDefault(FilesToolSettings.OUTBOUND_DATA_RESTRICTION_SETTING)))),
         };
+    }
+
+    /// <summary>
+    /// Leaves out the files which lie in local data sources the provider may not see, and finds what the others demand.
+    /// </summary>
+    /// <remarks>
+    /// A file in a local data source is as sensitive as that data source says, see LocalFileRequirements: a provider
+    /// below its level must not even read its name, and a chat which read it demands the level from then on, as after
+    /// a search of the data source. A file in no data source demands nothing here; the minimum of the collection
+    /// applies to all of them, see GetRequiredProviderConfidence.
+    /// </remarks>
+    /// <param name="hits">The files of the page.</param>
+    /// <param name="localFiles">The local data sources of the user.</param>
+    /// <param name="providerConfidence">The confidence of the provider which reads the result.</param>
+    internal static FileSearchHitsForProvider SelectHitsForProvider(IReadOnlyList<FileSearchHit> hits, LocalFileRequirements localFiles, ConfidenceLevel providerConfidence)
+    {
+        var selectedHits = new List<FileSearchHit>(hits.Count);
+        var confidence = ConfidenceLevel.NONE;
+        var outboundData = OutboundDataRequirement.NONE;
+        foreach (var hit in hits)
+        {
+            var requirements = localFiles.Of(hit.FullPath);
+            if (!providerConfidence.AllowsDataSourceConfidenceLevel(requirements.Confidence))
+                continue;
+
+            selectedHits.Add(hit);
+            if (requirements.Confidence > confidence)
+                confidence = requirements.Confidence;
+
+            outboundData = outboundData.StricterOf(requirements.OutboundData);
+        }
+
+        return new FileSearchHitsForProvider(selectedHits, hits.Count - selectedHits.Count, new DataSourceRequirements(confidence, DataSourceSecurity.NOT_SPECIFIED, outboundData));
     }
 
     /// <summary>
@@ -385,8 +427,9 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     /// </summary>
     /// <remarks>
     /// A folder has no level of its own, as a data source or a mailbox has, so the names are as sensitive as the
-    /// minimum of the tool says. Without this, a chat which found files with a trusted provider would send their
-    /// names to a less trusted one after a switch. A search which found nothing demands nothing.
+    /// minimum of the collection says, unless they lie in a local data source, see SelectHitsForProvider. Without
+    /// this, a chat which found files with a trusted provider would send their names to a less trusted one after a
+    /// switch. A search which found nothing demands nothing.
     /// </remarks>
     /// <param name="fileCount">How many files the model reads in the result.</param>
     /// <param name="minimumProviderConfidence">The minimum of the tool as the user or the organization chose it, see ToolExecutionContext.MinimumProviderConfidence.</param>
@@ -544,7 +587,8 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     /// <param name="paths">The paths of the files, filtered for prompt injections, in the order of the hits.</param>
     /// <param name="roots">The folders, for the folders of the chat which could not be searched.</param>
     /// <param name="timeZone">The time zone of the user, in which the times are written.</param>
-    internal static JsonObject DescribeResult(FileSearchRequest request, FileSearchResult result, IReadOnlyList<string> paths, FileSearchRootSet roots, TimeZoneInfo timeZone)
+    /// <param name="leftOutForProviderCount">How many files of the page lie in data sources the provider may not see, see SelectHitsForProvider.</param>
+    internal static JsonObject DescribeResult(FileSearchRequest request, FileSearchResult result, IReadOnlyList<string> paths, FileSearchRootSet roots, TimeZoneInfo timeZone, int leftOutForProviderCount)
     {
         var files = new JsonArray();
         for (var index = 0; index < result.Hits.Count; index++)
@@ -566,6 +610,9 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
         };
 
         var issues = new JsonArray();
+        if (leftOutForProviderCount > 0)
+            issues.Add(string.Create(CultureInfo.InvariantCulture, $"{leftOutForProviderCount} file(s) of this page lie in data sources of the user which the current AI model may not see, so they were left out."));
+
         if (result.InaccessibleFolderCount > 0)
             issues.Add(string.Create(CultureInfo.InvariantCulture, $"{result.InaccessibleFolderCount} folder(s) could not be read, e.g., for lack of permission, so files in them may be missing."));
 
