@@ -19,8 +19,8 @@ use encoding_rs::{CoderResult, Decoder, Encoding, UTF_8};
 use file_format::{FileFormat, Kind};
 use futures::{Stream, StreamExt};
 use onenote_parser::Parser as OneNoteParser;
-use pdfium_render::prelude::{Pdfium, PdfiumError, PdfiumInternalError};
-use pptx_to_md::{DiagnosticSeverity, Error as PresentationError, ImageHandlingMode, MarkdownOptions, ParserConfig, PresentationContainer, PresentationFormat, PresentationMetadata, ReadingOrder};
+use pdfium_render::prelude::{Pdfium, PdfiumError, PdfiumInternalError, PdfPageIndex};
+use pptx_to_md::{DiagnosticSeverity, Error as PresentationError, ImageHandlingMode, MarkdownOptions, ParserConfig, PptxContainer, PresentationContainer, PresentationFormat, PresentationMetadata, ReadingOrder, Slide};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde::de::{Error as SerdeError, Visitor};
 use std::path::Path;
@@ -181,8 +181,9 @@ pub enum Metadata {
         /// What a range of the file counts, see `ReadUnit`.
         unit: ReadUnit,
 
-        /// How many units the file holds, where the runtime knows that without reading the file to
-        /// its end, as for the pages of a PDF.
+        /// How many units the file holds, i.e., the number of its last unit, where the runtime knows
+        /// that without reading the file to its end, as for the pages of a PDF. A reader which knows
+        /// it stops at the end of the part.
         unit_count: Option<usize>,
 
         /// The names of the sheets of a workbook, as the prompt-injection filter left them.
@@ -205,7 +206,8 @@ pub enum Metadata {
         /// behind it.
         more_follows: bool,
 
-        /// The last unit of the file, once the runtime read the file to its end.
+        /// The last unit of the file, once the runtime knows it: from the facts about the file, or
+        /// once it read the file to its end.
         last_unit: Option<usize>,
     },
 }
@@ -216,6 +218,20 @@ pub enum Metadata {
 pub enum ReadUnit {
     /// The lines of a text, such as a CSV file or source code.
     Line,
+
+    /// The pages of a PDF file or of a OneNote section.
+    Page,
+
+    /// The pages of a document such as a Word file, which the runtime estimates: the layout of a
+    /// page depends on the program which shows the document.
+    EstimatedPage,
+
+    /// The slides of a presentation.
+    Slide,
+
+    /// A file without units, such as a web page, where a part can only start behind a number of
+    /// characters, see `ExtractDataQuery::skip_characters`.
+    Character,
 }
 
 /// Classifies why an extraction failed, so the .NET app can tell the user what happened
@@ -507,6 +523,38 @@ impl ReadRange {
     fn first_unit(&self) -> usize {
         self.from.map_or(1, NonZeroUsize::get)
     }
+
+    /// Whether the app asks for a range of units, rather than only for leaving out characters.
+    fn has_units(&self) -> bool {
+        self.from.is_some() || self.to.is_some()
+    }
+
+    /// Whether a unit lies in front of the part. A reader leaves it out unread where it can.
+    fn is_before(&self, unit: usize) -> bool {
+        self.from.is_some_and(|from| unit < from.get())
+    }
+
+    /// Whether a unit lies behind the part.
+    ///
+    /// A reader which knows how many units the file holds stops in front of it, see
+    /// `Metadata::Facts`. Any other reader goes on to the first unit behind the part which carries
+    /// text, so that the app learns whether content follows the part; blank units in between do
+    /// not tell.
+    fn is_behind(&self, unit: usize) -> bool {
+        self.to.is_some_and(|to| unit > to.get())
+    }
+
+    /// Whether a reader which read the given number of units of the part without finding any text
+    /// tells the app so, see `ExtractionErrorCode::NoTextExtracted`. A part which starts behind the
+    /// end of the file gets `ExtractionErrorCode::RangeOutOfBounds` instead.
+    fn reports_missing_text(&self, units_read: usize, characters_read: usize) -> bool {
+        characters_read == 0 && !(self.has_units() && units_read == 0)
+    }
+}
+
+/// The facts about a file ahead of its content, see `Metadata::Facts`.
+fn facts_chunk(format: &str, unit: ReadUnit, unit_count: Option<usize>) -> Chunk {
+    Chunk::new(String::new(), Metadata::Facts { format: format.to_string(), unit, unit_count, sheet_names: None })
 }
 
 /// Where a chunk lies, compared with the part of the file the app asked for.
@@ -565,6 +613,9 @@ struct RangeTracker {
     /// The unit of the first chunk of the file, see `ExtractDataQuery::with_first_line`.
     first_unit: Option<usize>,
 
+    /// How many units the file holds, where its reader knows that, see `Metadata::Facts`.
+    unit_count: Option<usize>,
+
     /// Whether a chunk inside the part carried content.
     found_content: bool,
 
@@ -576,7 +627,29 @@ struct RangeTracker {
 impl RangeTracker {
     fn new(range: ReadRange) -> Self {
         let characters_to_skip = range.skip_characters;
-        Self { range, last_unit: None, first_unit: None, found_content: false, characters_to_skip }
+        Self { range, last_unit: None, first_unit: None, unit_count: None, found_content: false, characters_to_skip }
+    }
+
+    /// Notes what the facts about the file tell about its units.
+    fn learn(&mut self, facts: &Metadata) {
+        if let Metadata::Facts { unit_count: Some(count), .. } = facts {
+            self.unit_count = Some(*count);
+        }
+    }
+
+    /// The last unit of the file, as far as the tracker knows it. The reader may know how many
+    /// units the file holds; otherwise, only a source which came to its end tells.
+    fn last_unit_of_file(&self, source_ended: bool) -> Option<usize> {
+        match (self.unit_count, self.last_unit.filter(|_| source_ended)) {
+            (Some(count), Some(last)) => Some(count.max(last)),
+            (count, last) => count.or(last),
+        }
+    }
+
+    /// Whether the file holds units behind the part, which a reader that knows how many units the
+    /// file holds left unread.
+    fn has_units_behind_the_part(&self) -> bool {
+        self.range.to.is_some_and(|to| self.unit_count.is_some_and(|count| to.get() < count))
     }
 
     /// Decides where a chunk lies, and notes how far the file goes.
@@ -593,9 +666,9 @@ impl RangeTracker {
             *self.first_unit.get_or_insert(unit) == unit
         };
 
-        let placement = if self.range.from.is_some_and(|from| unit < from.get()) {
+        let placement = if self.range.is_before(unit) {
             if self.range.with_first_line && is_first_unit { Placement::Header } else { Placement::Before }
-        } else if self.range.to.is_some_and(|to| unit > to.get()) {
+        } else if self.range.is_behind(unit) {
             Placement::After
         } else {
             Placement::Inside
@@ -640,7 +713,7 @@ impl RangeTracker {
     /// Whether the part the app asked for starts behind the end of the file. Only known once the
     /// file was read to its end.
     fn starts_behind_the_end(&self) -> bool {
-        self.range.from.is_some() && !self.found_content && self.last_unit.is_none_or(|last| last < self.range.first_unit())
+        self.range.from.is_some() && !self.found_content && self.last_unit_of_file(true).is_none_or(|last| last < self.range.first_unit())
     }
 }
 
@@ -1002,6 +1075,7 @@ fn filtered_events(
                     // for them would take them for content.
                     //
                     if matches!(chunk.metadata, Metadata::Facts { .. }) {
+                        tracker.learn(&chunk.metadata);
                         if with_facts {
                             yield content_event(&chunk, id_ref, path_ref);
                         }
@@ -1181,8 +1255,8 @@ fn filtered_events(
             let mut part_end = Chunk::new(String::new(), Metadata::PartEnd {
                 is_complete: !is_shortened,
                 resume_unit,
-                more_follows: is_shortened || content_follows_part,
-                last_unit: if source_ended { tracker.last_unit } else { None },
+                more_follows: is_shortened || content_follows_part || tracker.has_units_behind_the_part(),
+                last_unit: tracker.last_unit_of_file(source_ended),
             });
 
             part_end.set_stream_id(id_ref);
@@ -1377,6 +1451,30 @@ enum ExtractionRoute {
     Unsupported,
 }
 
+impl ExtractionRoute {
+    /// Whether the reader of the route marks the units of its chunks, so that it can answer a part
+    /// of a file, see `ReadRange`. A web page has no units, but a part of it can start behind a
+    /// number of characters.
+    fn reads_parts(self) -> bool {
+        match self {
+            ExtractionRoute::Pdf
+            | ExtractionRoute::Docx
+            | ExtractionRoute::Odt
+            | ExtractionRoute::PandocHtml
+            | ExtractionRoute::PresentationPptx
+            | ExtractionRoute::PresentationOdp
+            | ExtractionRoute::OneNote
+            | ExtractionRoute::Csv
+            | ExtractionRoute::Text => true,
+
+            ExtractionRoute::Spreadsheet
+            | ExtractionRoute::Image
+            | ExtractionRoute::Executable
+            | ExtractionRoute::Unsupported => false,
+        }
+    }
+}
+
 /// Derives the route from the file extension.
 fn route_from_extension(ext: &str) -> Option<ExtractionRoute> {
     match ext {
@@ -1555,10 +1653,18 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, ran
         // Only a reader which marks the units of its chunks can answer a part. The others would send
         // the whole file, and the app would take it for the part it asked for.
         //
-        _ if range.is_part() && !matches!(route, ExtractionRoute::Text | ExtractionRoute::Csv) => {
+        _ if range.is_part() && !route.reads_parts() => {
             return Err(ExtractionError::with_detected_format(
                 ExtractionErrorCode::RangeNotSupported,
                 format!("The format '{name}' cannot be read in parts.", name = fmt.name()),
+                &fmt,
+            ).into());
+        },
+
+        ExtractionRoute::PandocHtml if range.has_units() => {
+            return Err(ExtractionError::with_detected_format(
+                ExtractionErrorCode::RangeNotSupported,
+                format!("The format '{name}' has no pages or lines. A part of it can only start behind a number of characters.", name = fmt.name()),
                 &fmt,
             ).into());
         },
@@ -1583,12 +1689,17 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, ran
     }
 
     let stream = match route {
-        ExtractionRoute::Pdf => stream_pdf(file_path).await?,
-        ExtractionRoute::Docx | ExtractionRoute::Odt => stream_document(file_path, extract_images, stream_id).await?,
-        ExtractionRoute::PandocHtml => convert_with_pandoc(file_path, HTML, TO_MARKDOWN).await?,
-        ExtractionRoute::PresentationPptx => stream_presentation(file_path, extract_images, PresentationFormat::Pptx, stream_id).await?,
-        ExtractionRoute::PresentationOdp => stream_presentation(file_path, extract_images, PresentationFormat::Odp, stream_id).await?,
-        ExtractionRoute::OneNote => stream_onenote_section(file_path, extract_images, stream_id).await?,
+        ExtractionRoute::Pdf => stream_pdf(file_path, range).await?,
+        ExtractionRoute::Docx => stream_document(file_path, extract_images, stream_id, "docx", range).await?,
+        ExtractionRoute::Odt => stream_document(file_path, extract_images, stream_id, "odt", range).await?,
+        ExtractionRoute::PandocHtml => {
+            let facts = facts_chunk("html", ReadUnit::Character, None);
+            Box::pin(stream! { yield Ok(facts); }.chain(convert_with_pandoc(file_path, HTML, TO_MARKDOWN).await?))
+        },
+
+        ExtractionRoute::PresentationPptx => stream_presentation(file_path, extract_images, PresentationFormat::Pptx, stream_id, range).await?,
+        ExtractionRoute::PresentationOdp => stream_presentation(file_path, extract_images, PresentationFormat::Odp, stream_id, range).await?,
+        ExtractionRoute::OneNote => stream_onenote_section(file_path, extract_images, stream_id, range).await?,
         ExtractionRoute::Spreadsheet => stream_spreadsheet_as_csv(file_path).await?,
         ExtractionRoute::Csv => stream_text_file(file_path, TextFormat::Csv, range).await?,
         ExtractionRoute::Text => stream_text_file(file_path, TextFormat::Text, range).await?,
@@ -2204,10 +2315,18 @@ fn classify_pdf_load_error(error: &PdfiumError) -> ExtractionError {
     ExtractionError::new(code, format!("The PDF could not be opened: {error}"))
 }
 
-async fn stream_pdf(file_path: &str) -> Result<ChunkStream> {
+/// The page numbers of the part of a PDF the app asks for, given how many pages the PDF holds. Empty
+/// for a part which starts behind the last page.
+fn pages_of_part(range: &ReadRange, page_count: usize) -> std::ops::RangeInclusive<usize> {
+    let last_page = range.to.map_or(page_count, |to| to.get().min(page_count));
+    range.first_unit()..=last_page
+}
+
+async fn stream_pdf(file_path: &str, range: &ReadRange) -> Result<ChunkStream> {
     ensure_pdf_header(file_path).await?;
 
     let path = file_path.to_owned();
+    let range = range.clone();
     let (tx, rx) = mpsc::channel(10);
 
     tokio::task::spawn_blocking(move || {
@@ -2239,11 +2358,23 @@ async fn stream_pdf(file_path: &str) -> Result<ChunkStream> {
         // of their own, and holding PDFium for a thousand-page manual would make them wait for all
         // of it. Between two pages, their pages get their turn.
         //
-        let page_count = with_pdfium_access(|| doc.pages().len());
+        // PDFium opens any page directly, so a part reads its own pages only.
+        //
+        let page_count = usize::try_from(with_pdfium_access(|| doc.pages().len())).unwrap_or(0);
+        if tx.blocking_send(Ok(facts_chunk("pdf", ReadUnit::Page, Some(page_count)))).is_err() {
+            receiver_gone = true;
+        }
 
-        for page_index in 0..page_count {
-            let page_number = page_index as usize + 1;
-            number_of_pages = page_number;
+        for page_number in pages_of_part(&range, page_count) {
+            if receiver_gone {
+                break;
+            }
+
+            let Ok(page_index) = PdfPageIndex::try_from(page_number - 1) else {
+                break;
+            };
+
+            number_of_pages += 1;
 
             //
             // The page and its text are opened and closed inside this call. Letting them outlive
@@ -2298,7 +2429,7 @@ async fn stream_pdf(file_path: &str) -> Result<ChunkStream> {
             // Without this marker, a PDF without a text layer and a broken extraction both arrive
             // as an empty document, and the AI would answer as if the file had no content at all.
             //
-            if number_of_characters == 0 {
+            if range.reports_missing_text(number_of_pages, number_of_characters) {
                 warn!("No text could be extracted from '{path}': {number_of_pages} page(s), {number_of_failed_pages} failed page(s). The PDF may consist of scanned images without a text layer.");
 
                 let _ = tx.blocking_send(Ok(Chunk::from_error(&ExtractionError::new(
@@ -2852,9 +2983,10 @@ async fn chunk_image(file_path: &str) -> Result<ChunkStream> {
     Ok(Box::pin(stream))
 }
 
-async fn stream_document(file_path: &str, extract_images: bool, stream_id: &str) -> Result<ChunkStream> {
+async fn stream_document(file_path: &str, extract_images: bool, stream_id: &str, format: &'static str, range: &ReadRange) -> Result<ChunkStream> {
     let path = Path::new(file_path).to_owned();
     let stream_id = stream_id.to_owned();
+    let range = range.clone();
     let parser_config = DocumentParserConfig::builder()
         .extract_images(extract_images)
         .compress_images(true)
@@ -2887,7 +3019,11 @@ async fn stream_document(file_path: &str, extract_images: bool, stream_id: &str)
                 return;
             },
         };
-        let mut metadata_md = document_metadata_to_markdown(document.metadata());
+        //
+        // The metadata of the document, such as its title, comes in front of its first page. A part
+        // further on goes without it.
+        //
+        let mut metadata_md = document_metadata_to_markdown(document.metadata()).filter(|_| range.first_unit() == 1);
         let pages = match document.iter_pages() {
             Ok(pages) => pages,
             Err(e) => {
@@ -2899,8 +3035,18 @@ async fn stream_document(file_path: &str, extract_images: bool, stream_id: &str)
             },
         };
 
+        if tx.blocking_send(Ok(facts_chunk(format, ReadUnit::EstimatedPage, None))).is_err() {
+            return;
+        }
+
         let mut number_of_pages = 0;
         let mut number_of_characters = 0;
+
+        // Whether the reader left the part, behind which it only looks whether content follows:
+        let mut left_part = false;
+
+        // The last page in front of the part, which marks the end of a document that ends before it:
+        let mut last_page_left_out = None;
 
         //
         // A failing page ends the whole document here, unlike a PDF page: the page iterator gives
@@ -2912,6 +3058,13 @@ async fn stream_document(file_path: &str, extract_images: bool, stream_id: &str)
         for page_result in pages {
             let page = match page_result {
                 Ok(page) => page,
+
+                // Behind the part, a failure is none of the app's business:
+                Err(e) if left_part => {
+                    warn!("The document '{path}' could not be read behind the part the app asked for: {e}", path = path.display());
+                    return;
+                },
+
                 Err(e) => {
                     let _ = tx.blocking_send(Err(ExtractionError::new(
                         classify_document_error(&e),
@@ -2920,6 +3073,20 @@ async fn stream_document(file_path: &str, extract_images: bool, stream_id: &str)
                     return;
                 },
             };
+
+            // The pages in front of the part are not converted:
+            if range.is_before(page.page_number) {
+                last_page_left_out = Some(page.page_number);
+                continue;
+            }
+
+            if range.is_behind(page.page_number) && !left_part {
+                left_part = true;
+                if range.reports_missing_text(number_of_pages, number_of_characters) {
+                    let _ = tx.blocking_send(Ok(no_text_in_document_notice(number_of_pages)));
+                }
+            }
+
             let mut content = match page.to_markdown() {
                 Ok(content) => content,
                 Err(e) => {
@@ -2931,7 +3098,20 @@ async fn stream_document(file_path: &str, extract_images: bool, stream_id: &str)
                 },
             };
 
-            number_of_pages = page.page_number;
+            //
+            // Behind the part, the first page with text tells the app that content follows the
+            // part, and reading stops there. Its images are of no use to the app.
+            //
+            if left_part {
+                let carries_text = readable_character_count(&content) > 0;
+                if tx.blocking_send(Ok(Chunk::new(content, Metadata::Document { page_number: Some(page.page_number), page_is_exact: false, image: None }))).is_err() || carries_text {
+                    return;
+                }
+
+                continue;
+            }
+
+            number_of_pages += 1;
             number_of_characters += readable_character_count(&content);
 
             if let Some(metadata) = metadata_md.take() {
@@ -2969,16 +3149,20 @@ async fn stream_document(file_path: &str, extract_images: bool, stream_id: &str)
         debug!("Extracted {number_of_characters} readable character(s) from {number_of_pages} page(s) of '{path}'.", path = path.display());
 
         //
+        // A document which ends before the part tells where it ends, so the app learns it. The
+        // page goes without its content, which the app did not ask for.
+        //
+        if number_of_pages == 0 && !left_part && let Some(page_number) = last_page_left_out {
+            let _ = tx.blocking_send(Ok(Chunk::new(String::new(), Metadata::Document { page_number: Some(page_number), page_is_exact: false, image: None })));
+        }
+
+        //
         // Without this marker, a document without any text and a broken extraction both arrive as
         // an empty document, and the AI would answer as if the file had no content at all.
         //
-        if number_of_characters == 0 {
+        if !left_part && range.reports_missing_text(number_of_pages, number_of_characters) {
             warn!("No text could be extracted from '{path}': {number_of_pages} page(s).", path = path.display());
-
-            let _ = tx.blocking_send(Ok(Chunk::from_error(&ExtractionError::new(
-                ExtractionErrorCode::NoTextExtracted,
-                format!("No text could be extracted from {number_of_pages} page(s) of the document."),
-            ))));
+            let _ = tx.blocking_send(Ok(no_text_in_document_notice(number_of_pages)));
         }
     });
 
@@ -2994,9 +3178,69 @@ async fn stream_document(file_path: &str, extract_images: bool, stream_id: &str)
     Ok(Box::pin(ReceiverStream::new(rx)))
 }
 
-async fn stream_presentation(file_path: &str, extract_images: bool, format: PresentationFormat, stream_id: &str) -> Result<ChunkStream> {
+/// The notice that the pages of a document which the reader read hold no text.
+fn no_text_in_document_notice(number_of_pages: usize) -> Chunk {
+    Chunk::from_error(&ExtractionError::new(
+        ExtractionErrorCode::NoTextExtracted,
+        format!("No text could be extracted from {number_of_pages} page(s) of the document."),
+    ))
+}
+
+/// A presentation which is open for reading.
+enum OpenPresentation {
+    /// A PowerPoint file keeps every slide in a part of its own, so a part of the presentation skips
+    /// the slides in front of it unread.
+    Pptx(PptxContainer),
+
+    /// An OpenDocument presentation keeps all slides in one part, which the reader parses as a
+    /// whole anyway.
+    Odp(PresentationContainer),
+}
+
+impl OpenPresentation {
+    fn metadata(&self) -> &PresentationMetadata {
+        match self {
+            OpenPresentation::Pptx(container) => container.metadata(),
+            OpenPresentation::Odp(container) => container.metadata(),
+        }
+    }
+
+    /// The number of the last slide, where the reader knows it before reading the slides. The
+    /// slides of a PowerPoint file are numbered by the names of their parts.
+    fn slide_count(&self) -> Option<usize> {
+        match self {
+            OpenPresentation::Pptx(container) => Some(container.slide_paths.iter().map(|path| slide_number_of(path)).max().unwrap_or(0)),
+            OpenPresentation::Odp(_) => None,
+        }
+    }
+
+    /// The slides of the part of the presentation, in order. A PowerPoint file yields only the
+    /// slides of the part; an OpenDocument presentation yields them all.
+    fn slides(&mut self, range: &ReadRange) -> Box<dyn Iterator<Item = std::result::Result<Slide, PresentationError>> + '_> {
+        match self {
+            OpenPresentation::Pptx(container) => {
+                let paths: Vec<String> = container.slide_paths.iter()
+                    .filter(|path| !range.is_before(slide_number_of(path)) && !range.is_behind(slide_number_of(path)))
+                    .cloned()
+                    .collect();
+
+                Box::new(paths.into_iter().filter_map(|path| container.load_slide(&path).transpose()))
+            },
+
+            OpenPresentation::Odp(container) => Box::new(container.iter_slides()),
+        }
+    }
+}
+
+/// The number of a slide of a PowerPoint file, as its reader numbers it: by the name of its part.
+fn slide_number_of(path: &str) -> usize {
+    Slide::extract_slide_number(path).map_or(0, |number| number as usize)
+}
+
+async fn stream_presentation(file_path: &str, extract_images: bool, format: PresentationFormat, stream_id: &str, range: &ReadRange) -> Result<ChunkStream> {
     let path = Path::new(file_path).to_owned();
     let stream_id = stream_id.to_owned();
+    let range = range.clone();
 
     // The path itself is moved into the task which opens the presentation, so the diagnostics of
     // the worker below keep their own copy:
@@ -3019,7 +3263,12 @@ async fn stream_presentation(file_path: &str, extract_images: bool, format: Pres
     };
 
     let mut streamer = tokio::task::spawn_blocking(move || {
-        PresentationContainer::open_as(&path, parser_config, format).map_err(|e| Box::new(ExtractionError::new(
+        let presentation = match format {
+            PresentationFormat::Pptx => PptxContainer::open(&path, parser_config).map(OpenPresentation::Pptx),
+            _ => PresentationContainer::open_as(&path, parser_config, format).map(OpenPresentation::Odp),
+        };
+
+        presentation.map_err(|e| Box::new(ExtractionError::new(
             classify_presentation_error(&e),
             format!("The presentation could not be read: {e}"),
         )) as Box<dyn std::error::Error + Send + Sync>)
@@ -3031,13 +3280,35 @@ async fn stream_presentation(file_path: &str, extract_images: bool, format: Pres
     // Slide iteration performs synchronous ZIP/XML work and image compression,
     // so the complete producer must stay outside Tokio's asynchronous workers.
     let worker = tokio::task::spawn_blocking(move || {
-        let mut metadata_md = presentation_metadata_to_markdown(streamer.metadata());
+        let format_name = if matches!(streamer, OpenPresentation::Pptx(_)) { "pptx" } else { "odp" };
+        if tx.blocking_send(Ok(facts_chunk(format_name, ReadUnit::Slide, streamer.slide_count()))).is_err() {
+            return;
+        }
+
+        //
+        // The metadata of the presentation, such as its title, comes in front of its first slide. A
+        // part further on goes without it.
+        //
+        let mut metadata_md = presentation_metadata_to_markdown(streamer.metadata()).filter(|_| range.first_unit() == 1);
         let mut number_of_slides = 0;
         let mut number_of_characters = 0;
 
-        for slide_result in streamer.iter_slides() {
+        // Whether the reader left the part, behind which it only looks whether content follows:
+        let mut left_part = false;
+
+        // The last slide in front of the part, which marks the end of a presentation that ends before it:
+        let mut last_slide_left_out = None;
+
+        for slide_result in streamer.slides(&range) {
             let slide = match slide_result {
                 Ok(slide) => slide,
+
+                // Behind the part, a failure is none of the app's business:
+                Err(e) if left_part => {
+                    warn!("The presentation '{log_path}' could not be read behind the part the app asked for: {e}");
+                    return;
+                },
+
                 Err(e) => {
                     let _ = tx.blocking_send(Err(ExtractionError::new(
                         classify_presentation_error(&e),
@@ -3046,6 +3317,20 @@ async fn stream_presentation(file_path: &str, extract_images: bool, format: Pres
                     return;
                 },
             };
+
+            // The slides in front of the part are not converted:
+            let slide_number = slide.slide_number as usize;
+            if range.is_before(slide_number) {
+                last_slide_left_out = Some(slide.slide_number);
+                continue;
+            }
+
+            if range.is_behind(slide_number) && !left_part {
+                left_part = true;
+                if range.reports_missing_text(number_of_slides, number_of_characters) {
+                    let _ = tx.blocking_send(Ok(no_text_in_presentation_notice(number_of_slides)));
+                }
+            }
 
             for diagnostic in &slide.diagnostics {
                 let source = diagnostic.source.as_deref().unwrap_or("presentation");
@@ -3075,6 +3360,19 @@ async fn stream_presentation(file_path: &str, extract_images: bool, format: Pres
                     return;
                 },
             };
+
+            //
+            // Behind the part, the first slide with text tells the app that content follows the
+            // part, and reading stops there. Its images are of no use to the app.
+            //
+            if left_part {
+                let carries_text = readable_character_count_outside_comments(&content) > 0;
+                if tx.blocking_send(Ok(Chunk::new(content, Metadata::Presentation { slide_number: slide.slide_number, image: None }))).is_err() || carries_text {
+                    return;
+                }
+
+                continue;
+            }
 
             //
             // Counted here, before the metadata of the presentation is put in front of the first
@@ -3148,16 +3446,20 @@ async fn stream_presentation(file_path: &str, extract_images: bool, format: Pres
         debug!("Extracted {number_of_characters} readable character(s) from {number_of_slides} slide(s) of '{log_path}'.");
 
         //
+        // A presentation which ends before the part tells where it ends, so the app learns it. The
+        // slide goes without its content, which the app did not ask for.
+        //
+        if number_of_slides == 0 && !left_part && let Some(slide_number) = last_slide_left_out {
+            let _ = tx.blocking_send(Ok(Chunk::new(String::new(), Metadata::Presentation { slide_number, image: None })));
+        }
+
+        //
         // Without this marker, a presentation of nothing but pictures arrives as a row of slide
         // number comments, and the AI would answer as if that were the content of the file.
         //
-        if number_of_characters == 0 {
+        if !left_part && range.reports_missing_text(number_of_slides, number_of_characters) {
             warn!("No text could be extracted from '{log_path}': {number_of_slides} slide(s). The presentation may consist of images only.");
-
-            let _ = tx.blocking_send(Ok(Chunk::from_error(&ExtractionError::new(
-                ExtractionErrorCode::NoTextExtracted,
-                format!("No text could be extracted from {number_of_slides} slide(s). The presentation may consist of images only."),
-            ))));
+            let _ = tx.blocking_send(Ok(no_text_in_presentation_notice(number_of_slides)));
         }
     });
 
@@ -3170,14 +3472,23 @@ async fn stream_presentation(file_path: &str, extract_images: bool, format: Pres
     Ok(Box::pin(ReceiverStream::new(rx)))
 }
 
+/// The notice that the slides of a presentation which the reader read hold no text.
+fn no_text_in_presentation_notice(number_of_slides: usize) -> Chunk {
+    Chunk::from_error(&ExtractionError::new(
+        ExtractionErrorCode::NoTextExtracted,
+        format!("No text could be extracted from {number_of_slides} slide(s). The presentation may consist of images only."),
+    ))
+}
+
 /// Reads a section of a OneNote notebook, one chunk per page, followed by the images of the page.
 ///
 /// A page is numbered by its place in the page list of the section, subpages included, which is
 /// where the user finds it in OneNote. The parser reads the file on demand rather than as a whole,
 /// and the images are read the same way, one segment at a time.
-async fn stream_onenote_section(file_path: &str, extract_images: bool, stream_id: &str) -> Result<ChunkStream> {
+async fn stream_onenote_section(file_path: &str, extract_images: bool, stream_id: &str, range: &ReadRange) -> Result<ChunkStream> {
     let path = file_path.to_owned();
     let stream_id = stream_id.to_owned();
+    let range = range.clone();
     let (tx, rx) = mpsc::channel(32);
     let worker_error_tx = tx.clone();
 
@@ -3225,11 +3536,33 @@ async fn stream_onenote_section(file_path: &str, extract_images: bool, stream_id
             }
         }
 
-        let mut metadata_md = onenote_markdown::section_metadata_to_markdown(&section);
+        //
+        // The parser read the whole section, so the number of its pages is known, and a part reads
+        // its own pages only.
+        //
+        let page_count = section.page_series().iter().map(|series| series.pages().len()).sum();
+        if tx.blocking_send(Ok(facts_chunk("onenote", ReadUnit::Page, Some(page_count)))).is_err() {
+            return;
+        }
+
+        //
+        // The metadata of the section comes in front of its first page. A part further on goes
+        // without it.
+        //
+        let mut metadata_md = onenote_markdown::section_metadata_to_markdown(&section).filter(|_| range.first_unit() == 1);
         let mut number_of_pages = 0;
         let mut number_of_characters = 0;
 
-        for page in section.page_series().iter().flat_map(|series| series.pages()) {
+        for (page_index, page) in section.page_series().iter().flat_map(|series| series.pages()).enumerate() {
+            let page_number = page_index + 1;
+            if range.is_before(page_number) {
+                continue;
+            }
+
+            if range.is_behind(page_number) {
+                break;
+            }
+
             let mut content = onenote_markdown::page_to_markdown(page);
 
             //
@@ -3244,7 +3577,7 @@ async fn stream_onenote_section(file_path: &str, extract_images: bool, stream_id
             }
 
             if tx.blocking_send(Ok(Chunk::new(content, Metadata::Document {
-                page_number: Some(number_of_pages),
+                page_number: Some(page_number),
                 page_is_exact: true,
                 image: None,
             }))).is_err() {
@@ -3264,12 +3597,12 @@ async fn stream_onenote_section(file_path: &str, extract_images: bool, stream_id
                 // The image ID carries the stream it belongs to, like the other readers do it. The app
                 // removes the segments of a finished extraction by that prefix:
                 //
-                let image_id = format!("{stream_id}-{number_of_pages}-{index}");
+                let image_id = format!("{stream_id}-{page_number}-{index}");
                 let mut receiver_is_gone = false;
                 let reading = for_each_base64_segment(reader, |content, segment, is_end| {
                     let base64_image = Base64Image::new(image_id.clone(), content, segment, is_end, Some(media_type.to_string()));
                     receiver_is_gone = tx.blocking_send(Ok(Chunk::new(String::new(), Metadata::Document {
-                        page_number: Some(number_of_pages),
+                        page_number: Some(page_number),
                         page_is_exact: true,
                         image: Some(base64_image),
                     }))).is_err();
@@ -3286,7 +3619,7 @@ async fn stream_onenote_section(file_path: &str, extract_images: bool, stream_id
                 // never complete, and the app drops them with the stream.
                 //
                 if let Err(e) = reading {
-                    warn!("Image {index} on page {number_of_pages} of '{path}' could not be read: {e}");
+                    warn!("Image {index} on page {page_number} of '{path}' could not be read: {e}");
                 }
             }
         }
@@ -3297,7 +3630,7 @@ async fn stream_onenote_section(file_path: &str, extract_images: bool, stream_id
         // Without this marker, a section without any text and a broken extraction both arrive as an
         // empty document, and the AI would answer as if the file had no content at all.
         //
-        if number_of_characters == 0 {
+        if range.reports_missing_text(number_of_pages, number_of_characters) {
             warn!("No text could be extracted from '{path}': {number_of_pages} page(s).");
 
             let _ = tx.blocking_send(Ok(Chunk::from_error(&ExtractionError::new(
@@ -3607,7 +3940,7 @@ mod tests {
         let library_directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/libraries");
         *crate::pdfium::PDFIUM_LIB_PATH.lock().unwrap() = Some(library_directory.to_string_lossy().to_string());
 
-        let mut stream = stream_pdf(&source).await.expect("the PDF must be readable");
+        let mut stream = stream_pdf(&source, &ReadRange::default()).await.expect("the PDF must be readable");
         let mut pages = Vec::new();
         let mut failed_pages = 0;
 
@@ -3615,6 +3948,7 @@ mod tests {
             let chunk = chunk.expect("no page may fail the whole document");
             match chunk.metadata {
                 Metadata::Pdf { .. } => pages.push(chunk.content),
+                Metadata::Facts { .. } => {},
                 _ => failed_pages += 1,
             }
         }
@@ -3978,8 +4312,8 @@ mod tests {
         assert_eq!(extracted.lines, vec!["```csv", "name,value", "alpha,1", "```\n"]);
     }
 
-    /// The events of an extraction, in short: `Text <line> <content>`, `Error <code>`, or
-    /// `PromptInjection <passages>`.
+    /// The events of an extraction, in short: `Text <line> <content>`, `Page <number>`,
+    /// `Slide <number>`, `Error <code>`, `PromptInjection <passages>`, `Facts …`, or `PartEnd …`.
     fn summary_of(events: &[serde_json::Value]) -> Vec<String> {
         events.iter()
             .map(|event| {
@@ -3994,8 +4328,14 @@ mod tests {
                     format!("Facts {} {} {}", facts["format"].as_str().expect("the facts must name the format"), facts["unit"].as_str().expect("the facts must name the unit"), facts["unit_count"])
                 } else if let Some(end) = metadata.get("PartEnd") {
                     format!("PartEnd complete={} resume={} more={} last={}", end["is_complete"], end["resume_unit"], end["more_follows"], end["last_unit"])
+                } else if let Some(document) = metadata.get("Document") {
+                    format!("Page {}", document["page_number"])
+                } else if let Some(page) = metadata.get("Pdf") {
+                    format!("Page {}", page["page_number"])
+                } else if let Some(slide) = metadata.get("Presentation") {
+                    format!("Slide {}", slide["slide_number"])
                 } else {
-                    panic!("unexpected event for a text file: {event}");
+                    panic!("unexpected event: {event}");
                 }
             })
             .collect()
@@ -4176,12 +4516,228 @@ mod tests {
         assert_eq!(summary, vec!["Error INVALID_REQUEST"]);
     }
 
-    /// A reader which does not mark the units of its chunks would send the whole file, and the app
-    /// would take it for the part it asked for.
+    /// A web page has neither pages nor lines, so a part of it can only start behind a number of
+    /// characters.
     #[tokio::test]
-    async fn a_format_without_units_is_not_read_in_parts() {
+    async fn a_web_page_is_not_read_in_ranges_of_units() {
         let summary = summary_of_part("page.html", "<!DOCTYPE html><html><body><p>Hallo</p></body></html>", |query| query.from = unit(2)).await;
         assert_eq!(summary, vec!["Error RANGE_NOT_SUPPORTED"]);
+    }
+
+    #[test]
+    fn a_part_of_a_pdf_reads_its_own_pages_only() {
+        let part = |from: Option<usize>, to: Option<usize>| ReadRange { from: from.and_then(NonZeroUsize::new), to: to.and_then(NonZeroUsize::new), ..ReadRange::default() };
+
+        assert_eq!(pages_of_part(&ReadRange::default(), 412), 1..=412);
+        assert_eq!(pages_of_part(&part(Some(10), Some(12)), 412), 10..=12);
+        assert_eq!(pages_of_part(&part(Some(400), Some(500)), 412), 400..=412);
+        assert_eq!(pages_of_part(&part(None, Some(3)), 412), 1..=3);
+        assert!(pages_of_part(&part(Some(413), None), 412).is_empty(), "a part behind the last page reads nothing");
+        assert!(pages_of_part(&ReadRange::default(), 0).is_empty());
+    }
+
+    /// The text of the units of an extraction, such as the pages of a document, in order.
+    fn unit_texts_of(events: &[serde_json::Value]) -> Vec<String> {
+        events.iter()
+            .filter(|event| ["Document", "Presentation", "Pdf"].iter().any(|kind| event["metadata"].get(kind).is_some()))
+            .map(|event| event["content"].as_str().expect("a unit must carry text").to_string())
+            .collect()
+    }
+
+    /// Reads a part of a file through `extract_data`, with the facts about it. `ask` sets the part
+    /// on the query.
+    async fn events_of_part(path: &Path, ask: impl FnOnce(&mut ExtractDataQuery)) -> Vec<serde_json::Value> {
+        let mut query = ExtractDataQuery {
+            path: path.to_string_lossy().to_string(),
+            stream_id: "test".to_string(),
+            with_facts: true,
+            ..ExtractDataQuery::default()
+        };
+
+        ask(&mut query);
+        events_of(extract_data(Ok(Query(query))).await.into_response()).await
+    }
+
+    /// The core properties of an Office file, with its title.
+    fn core_properties(title: &str) -> String {
+        format!(r#"<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>{title}</dc:title></cp:coreProperties>"#)
+    }
+
+    /// Writes a minimal Word file with the given title and pages, separated by page breaks.
+    fn write_word_file(path: &Path, title: &str, pages: &[&str]) {
+        use zip::CompressionMethod::Deflated;
+
+        let body: String = pages.iter().enumerate()
+            .map(|(index, text)| {
+                let page_break = if index + 1 < pages.len() { r#"<w:r><w:br w:type="page"/></w:r>"# } else { "" };
+                format!(r#"<w:p><w:r><w:t>{text}</w:t></w:r>{page_break}</w:p>"#)
+            })
+            .collect();
+
+        let content_types = r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>"#;
+        let package_relationships = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>"#;
+        let document = format!(r#"<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>"#);
+        let core = core_properties(title);
+
+        crate::office_package::tests::write_package(path, &[
+            ("[Content_Types].xml", content_types.as_bytes(), Deflated),
+            ("_rels/.rels", package_relationships.as_bytes(), Deflated),
+            ("word/document.xml", document.as_bytes(), Deflated),
+            ("docProps/core.xml", core.as_bytes(), Deflated),
+        ]);
+    }
+
+    /// Writes a minimal PowerPoint file with the given title and slides, each with one text box.
+    fn write_presentation(path: &Path, title: &str, slides: &[&str]) {
+        use zip::CompressionMethod::Deflated;
+
+        let slide_types: String = (1..=slides.len())
+            .map(|number| format!(r#"<Override PartName="/ppt/slides/slide{number}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>"#))
+            .collect();
+
+        let slide_ids: String = (1..=slides.len()).map(|number| format!(r#"<p:sldId id="{id}" r:id="rId{number}"/>"#, id = 255 + number)).collect();
+        let slide_relationships: String = (1..=slides.len())
+            .map(|number| format!(r#"<Relationship Id="rId{number}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide{number}.xml"/>"#))
+            .collect();
+
+        let content_types = format!(r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>{slide_types}</Types>"#);
+        let package_relationships = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>"#;
+        let presentation = format!(r#"<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst>{slide_ids}</p:sldIdLst></p:presentation>"#);
+        let presentation_relationships = format!(r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{slide_relationships}</Relationships>"#);
+        let core = core_properties(title);
+
+        let slide_names: Vec<String> = (1..=slides.len()).map(|number| format!("ppt/slides/slide{number}.xml")).collect();
+        let slide_parts: Vec<String> = slides.iter()
+            .map(|text| format!(r#"<?xml version="1.0" encoding="UTF-8"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Text"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="100" cy="100"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:t>{text}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#))
+            .collect();
+
+        let mut parts: Vec<(&str, &[u8], zip::CompressionMethod)> = vec![
+            ("[Content_Types].xml", content_types.as_bytes(), Deflated),
+            ("_rels/.rels", package_relationships.as_bytes(), Deflated),
+            ("ppt/presentation.xml", presentation.as_bytes(), Deflated),
+            ("ppt/_rels/presentation.xml.rels", presentation_relationships.as_bytes(), Deflated),
+            ("docProps/core.xml", core.as_bytes(), Deflated),
+        ];
+
+        parts.extend(slide_names.iter().zip(&slide_parts).map(|(name, part)| (name.as_str(), part.as_bytes(), Deflated)));
+        crate::office_package::tests::write_package(path, &parts);
+    }
+
+    /// A presentation knows how many slides it holds, so a part reads its own slides only, and the
+    /// title of the presentation comes with the first slide alone.
+    #[tokio::test]
+    async fn a_range_of_slides_reads_its_own_slides_only() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("deck.pptx");
+        write_presentation(&path, "Quartalsbericht", &["Ärger ß €", "é ø ş ł", "ж 日本 한", "a\u{0308}"]);
+
+        let events = events_of_part(&path, |query| {
+            query.from = unit(2);
+            query.to = unit(3);
+        }).await;
+
+        assert_eq!(summary_of(&events), vec![
+            "Facts pptx slide 4",
+            "Slide 2",
+            "Slide 3",
+            "PartEnd complete=true resume=null more=true last=4",
+        ]);
+
+        let texts = unit_texts_of(&events);
+        assert!(texts[0].contains("é ø ş ł") && texts[1].contains("ж 日本 한"), "got: {texts:?}");
+        assert!(texts.iter().all(|text| !text.contains("Quartalsbericht")), "the title belongs in front of the first slide: {texts:?}");
+
+        let events = events_of_part(&path, |query| query.to = unit(1)).await;
+        assert_eq!(summary_of(&events), vec!["Facts pptx slide 4", "Slide 1", "PartEnd complete=true resume=null more=true last=4"]);
+        assert!(unit_texts_of(&events)[0].contains("Quartalsbericht"), "got: {events:?}");
+
+        let events = events_of_part(&path, |query| query.from = unit(4)).await;
+        assert_eq!(summary_of(&events), vec!["Facts pptx slide 4", "Slide 4", "PartEnd complete=true resume=null more=false last=4"]);
+        assert!(unit_texts_of(&events)[0].contains("a\u{0308}"), "got: {events:?}");
+
+        let events = events_of_part(&path, |query| query.from = unit(6)).await;
+        assert_eq!(summary_of(&events), vec!["Facts pptx slide 4", "Error RANGE_OUT_OF_BOUNDS", "PartEnd complete=true resume=null more=false last=4"]);
+    }
+
+    /// A Word file does not know how many pages it holds, so a part reads on to the next page with
+    /// text, which tells that more follows, without passing it on.
+    #[tokio::test]
+    async fn a_range_of_estimated_pages_tells_whether_more_follows() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("report.docx");
+        write_word_file(&path, "Jahresbericht", &["Ärger ß €", "é ø ş ł", "ж 日本 한"]);
+
+        let events = events_of_part(&path, |query| {
+            query.from = unit(2);
+            query.to = unit(2);
+        }).await;
+
+        assert_eq!(summary_of(&events), vec![
+            "Facts docx estimated_page null",
+            "Page 2",
+            "PartEnd complete=true resume=null more=true last=null",
+        ]);
+
+        let texts = unit_texts_of(&events);
+        assert!(texts[0].contains("é ø ş ł") && !texts[0].contains("Jahresbericht"), "got: {texts:?}");
+
+        let events = events_of_part(&path, |query| query.to = unit(1)).await;
+        assert!(unit_texts_of(&events)[0].contains("Jahresbericht"), "the title belongs in front of the first page: {events:?}");
+
+        let events = events_of_part(&path, |query| query.from = unit(3)).await;
+        assert_eq!(summary_of(&events), vec!["Facts docx estimated_page null", "Page 3", "PartEnd complete=true resume=null more=false last=3"]);
+
+        let events = events_of_part(&path, |query| query.from = unit(5)).await;
+        assert_eq!(summary_of(&events), vec!["Facts docx estimated_page null", "Error RANGE_OUT_OF_BOUNDS", "PartEnd complete=true resume=null more=false last=3"]);
+    }
+
+    /// Writes a minimal OpenDocument presentation with the given slides, each with one text box.
+    fn write_open_document_presentation(path: &Path, slides: &[&str]) {
+        use zip::CompressionMethod::{Deflated, Stored};
+
+        let pages: String = slides.iter().enumerate()
+            .map(|(index, text)| format!(r#"<draw:page draw:name="page{number}"><draw:frame svg:x="1cm" svg:y="1cm" svg:width="10cm" svg:height="2cm"><draw:text-box><text:p>{text}</text:p></draw:text-box></draw:frame></draw:page>"#, number = index + 1))
+            .collect();
+
+        let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" office:version="1.3"><office:body><office:presentation>{pages}</office:presentation></office:body></office:document-content>"#);
+        let manifest = r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.presentation"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>"#;
+
+        crate::office_package::tests::write_package(path, &[
+            ("mimetype", b"application/vnd.oasis.opendocument.presentation", Stored),
+            ("content.xml", content.as_bytes(), Deflated),
+            ("META-INF/manifest.xml", manifest.as_bytes(), Deflated),
+        ]);
+    }
+
+    /// An OpenDocument presentation does not tell how many slides it holds before they are read, so
+    /// a part reads on to the next slide with text, and a part behind its end learns where it ends.
+    #[tokio::test]
+    async fn a_range_of_slides_of_an_open_document_presentation_tells_whether_more_follows() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("deck.odp");
+        write_open_document_presentation(&path, &["Ärger ß €", "é ø ş ł", "ж 日本 한"]);
+
+        let events = events_of_part(&path, |query| query.to = unit(1)).await;
+        assert_eq!(summary_of(&events), vec!["Facts odp slide null", "Slide 1", "PartEnd complete=true resume=null more=true last=null"]);
+        assert!(unit_texts_of(&events)[0].contains("Ärger ß €"), "got: {events:?}");
+
+        let events = events_of_part(&path, |query| query.from = unit(3)).await;
+        assert_eq!(summary_of(&events), vec!["Facts odp slide null", "Slide 3", "PartEnd complete=true resume=null more=false last=3"]);
+
+        let events = events_of_part(&path, |query| query.from = unit(5)).await;
+        assert_eq!(summary_of(&events), vec!["Facts odp slide null", "Error RANGE_OUT_OF_BOUNDS", "PartEnd complete=true resume=null more=false last=3"]);
+    }
+
+    /// The parser reads a OneNote section whole, so the number of its pages is known.
+    #[tokio::test]
+    async fn a_range_of_pages_of_a_onenote_section_knows_where_the_section_ends() {
+        let path = onenote_fixture("OneWithoutFileData.one");
+
+        let events = events_of_part(&path, |query| query.from = unit(1)).await;
+        assert_eq!(summary_of(&events), vec!["Facts onenote page 1", "Page 1", "PartEnd complete=true resume=null more=false last=1"]);
+
+        let events = events_of_part(&path, |query| query.from = unit(2)).await;
+        assert_eq!(summary_of(&events), vec!["Facts onenote page 1", "Error RANGE_OUT_OF_BOUNDS", "PartEnd complete=true resume=null more=false last=1"]);
     }
 
     /// The counts of a file the filter holds back until its end, and of one it releases while
