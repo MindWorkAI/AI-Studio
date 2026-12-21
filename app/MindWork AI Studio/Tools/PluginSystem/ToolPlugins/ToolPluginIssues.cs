@@ -12,7 +12,31 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// </remarks>
 internal static class ToolPluginIssues
 {
+    private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ToolPluginIssues).Namespace, nameof(ToolPluginIssues));
+
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(ToolPluginIssues).Namespace, nameof(ToolPluginIssues));
+
+    public static string Link(string relativePath) => string.Format(TA("The plugin contains the link '{0}'. A tool plugin contains no symbolic links and no junctions, so that it runs exactly what was approved. Please replace the link by a copy of the file or folder it leads to."), relativePath);
+
+    public static string SameName(string relativePath) => string.Format(TA("The plugin contains two files named '{0}', written in two different Unicode normalizations. Please rename one of them."), relativePath);
+
+    public static string ChangedWhileReading(string relativePath) => string.Format(TB("The file '{0}' changed while AI Studio read it. AI Studio loads the plugin again once its files no longer change."), relativePath);
+
+    public static string ChangedWhileLoading() => TB("The file plugin.lua changed while AI Studio loaded the plugin. AI Studio loads the plugin again once its files no longer change.");
+
+    public static string FilesNotReadable(string reason) => string.Format(TB("AI Studio could not read the files of the plugin: {0}"), reason);
+
+    public static string TooManyFiles(int count) => string.Format(TA("The plugin has {0} files, and a tool plugin has at most {1}. Please remove the files it does not need."), count, ToolPluginLimits.MAX_FILES);
+
+    public static string PluginTooLarge(long size) => string.Format(TA("The files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please remove the files it does not need."), size.FileSize(), ToolPluginLimits.MAX_PLUGIN_SIZE.FileSize());
+
+    public static string LuaFileTooLarge(string relativePath, long size) => string.Format(TA("The Lua file '{0}' takes {1}, and a Lua file of a tool plugin takes at most {2}. Please split it into several files."), relativePath, size.FileSize(), ToolPluginLimits.MAX_LUA_FILE_SIZE.FileSize());
+
+    public static string LuaTooLarge(long size) => string.Format(TA("The Lua files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please make the plugin smaller."), size.FileSize(), ToolPluginLimits.MAX_LUA_SIZE.FileSize());
+
+    public static string NoUtf8(string relativePath) => string.Format(TA("The Lua file '{0}' is not valid UTF-8. Please save it in the encoding UTF-8."), relativePath);
+
+    public static string SnapshotDidNotRun(string reason) => string.Format(TB("The plugin could not run from the copy of its files which AI Studio keeps: {0} The name of a module in require has to match the name of its file exactly, also in upper and lower case, and uses forward slashes."), reason);
 
     public static string RequiredText(string path) => string.Format(TA("The field {0} is missing or is no text. Please add it as a text which is not empty."), path);
 

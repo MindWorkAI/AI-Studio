@@ -40,4 +40,31 @@ public static class ToolPluginLimits
     /// which contains itself, which a Lua table can do.
     /// </remarks>
     public const int MAX_SCHEMA_DEPTH = 8;
+
+    /// <summary>
+    /// How many files a tool plugin may have, of every kind.
+    /// </summary>
+    public const int MAX_FILES = 256;
+
+    /// <summary>
+    /// How many bytes one Lua file of a tool plugin may have.
+    /// </summary>
+    public const long MAX_LUA_FILE_SIZE = 1024 * 1024;
+
+    /// <summary>
+    /// How many bytes all Lua files of a tool plugin may have together.
+    /// </summary>
+    /// <remarks>
+    /// AI Studio keeps them in memory for as long as the plugin is loaded, see PluginCodeSnapshot.
+    /// </remarks>
+    public const long MAX_LUA_SIZE = 4 * 1024 * 1024;
+
+    /// <summary>
+    /// How many bytes all files of a tool plugin may have together, of every kind.
+    /// </summary>
+    /// <remarks>
+    /// AI Studio reads every file for the hash whenever it loads the plugins, e.g., at every start. Lua
+    /// reaches no file but its modules, so a plugin has no use for large files anyway.
+    /// </remarks>
+    public const long MAX_PLUGIN_SIZE = 64 * 1024 * 1024;
 }

@@ -1,4 +1,5 @@
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.PluginSystem.ToolPlugins;
 
 using Lua;
 using Lua.Standard;
@@ -15,11 +16,17 @@ namespace AIStudio.Tests.Tools.PluginSystem;
 /// of the plugins blocks, loading these files from the plugin's own directory has to keep working.<br/><br/>
 /// Every other file stays out of reach: the Lua runtime would otherwise look for a module it does not
 /// find next to the plugin in the working directory of the app, and dofile and loadfile would open any
-/// path. Plugins are shared between users, and code written by a model runs in the same runtime.
+/// path. Plugins are shared between users, and code written by a model runs in the same runtime.<br/><br/>
+/// The tests run against both module loaders: PluginLoader, which reads the plugin's directory, and
+/// SnapshotModuleLoader, which tool plugins load their modules from.
 /// </remarks>
-[TestFixture]
-public sealed class PluginModuleLoadingTests
+/// <param name="moduleLoader">The type of the module loader under test.</param>
+[TestFixture(typeof(PluginLoader))]
+[TestFixture(typeof(SnapshotModuleLoader))]
+public sealed class PluginModuleLoadingTests(Type moduleLoader)
 {
+    private readonly bool fromSnapshot = moduleLoader == typeof(SnapshotModuleLoader);
+
     private string testDirectory = string.Empty;
     private string pluginDirectory = string.Empty;
 
@@ -117,7 +124,10 @@ public sealed class PluginModuleLoadingTests
         // that the icon arrives from icon.lua in the runtime every plugin gets.
         //
         var directory = Path.Combine(AppContext.BaseDirectory, relativeDirectory);
-        using var state = PluginFactory.CreateLuaState(directory, directory);
+        using var state = this.fromSnapshot
+            ? PluginFactory.CreateLuaStateWith(new SnapshotModuleLoader(await SnapshotOfShippedPluginAsync(directory)))
+            : PluginFactory.CreateLuaState(directory, directory);
+
         await state.DoStringAsync(await File.ReadAllTextAsync(Path.Combine(directory, "plugin.lua")));
 
         Assert.That(state.Environment["ICON_SVG"].Read<string>(), Is.EqualTo(await ReadIconAsync(directory)), "The plugin did not get its icon from its icon.lua.");
@@ -149,7 +159,7 @@ public sealed class PluginModuleLoadingTests
         try
         {
             Assert.That(async () => await this.RunAsync($"""return require("{moduleName}").answer"""), Throws.InstanceOf<LuaRuntimeException>(), "A plugin with a directory found a module in the working directory.");
-            Assert.That(async () => await RunWithoutPluginDirectoryAsync($"""return require("{moduleName}").answer"""), Throws.InstanceOf<LuaRuntimeException>(), "Code without a directory found a module in the working directory.");
+            Assert.That(async () => await this.RunWithoutPluginDirectoryAsync($"""return require("{moduleName}").answer"""), Throws.InstanceOf<LuaRuntimeException>(), "Code without a directory found a module in the working directory.");
         }
         finally
         {
@@ -215,6 +225,22 @@ public sealed class PluginModuleLoadingTests
             .Order(StringComparer.Ordinal);
 
     /// <summary>
+    /// Makes the snapshot of a shipped plugin from its Lua files.
+    /// </summary>
+    /// <remarks>
+    /// A language plugin is larger than a tool plugin may be. The limits of tool plugins are not what
+    /// this test is about, so the snapshot is made from the code instead of being read from the disk.
+    /// </remarks>
+    private static async Task<PluginCodeSnapshot> SnapshotOfShippedPluginAsync(string directory)
+    {
+        var luaFiles = new Dictionary<string, string>();
+        foreach (var path in Directory.EnumerateFiles(directory, "*.lua", SearchOption.AllDirectories))
+            luaFiles[Path.GetRelativePath(directory, path)] = await File.ReadAllTextAsync(path);
+
+        return PluginCodeSnapshot.FromLuaFiles(luaFiles);
+    }
+
+    /// <summary>
     /// Reads the icon of an icon.lua on its own, without the plugin around it.
     /// </summary>
     private static async Task<string> ReadIconAsync(string directory)
@@ -248,17 +274,34 @@ public sealed class PluginModuleLoadingTests
     /// </summary>
     private async Task<LuaValue> RunAsync(string code)
     {
-        using var state = PluginFactory.CreateLuaState(this.pluginDirectory, this.testDirectory);
+        using var state = await this.CreateStateOfThePluginAsync();
         var results = await state.DoStringAsync(code);
         return results.Length > 0 ? results[0] : LuaValue.Nil;
     }
 
     /// <summary>
+    /// Creates the runtime of the plugin in the plugin directory, with the module loader under test.
+    /// </summary>
+    private async Task<LuaState> CreateStateOfThePluginAsync()
+    {
+        if (!this.fromSnapshot)
+            return PluginFactory.CreateLuaState(this.pluginDirectory, this.testDirectory);
+
+        var issues = new List<string>();
+        var snapshot = await PluginCodeSnapshot.ReadAsync(this.pluginDirectory, issues);
+        Assert.That(issues, Is.Empty, "The snapshot of the plugin could not be read.");
+        return PluginFactory.CreateLuaStateWith(new SnapshotModuleLoader(snapshot));
+    }
+
+    /// <summary>
     /// Runs Lua code in the runtime of a plugin which has no directory, such as one a model just wrote.
     /// </summary>
-    private static async Task<LuaValue> RunWithoutPluginDirectoryAsync(string code)
+    private async Task<LuaValue> RunWithoutPluginDirectoryAsync(string code)
     {
-        using var state = PluginFactory.CreateLuaState(null);
+        using var state = this.fromSnapshot
+            ? PluginFactory.CreateLuaStateWith(new SnapshotModuleLoader(PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { [PluginCodeSnapshot.MAIN_FILE] = code })))
+            : PluginFactory.CreateLuaState(null);
+
         var results = await state.DoStringAsync(code);
         return results.Length > 0 ? results[0] : LuaValue.Nil;
     }

@@ -459,12 +459,24 @@ public static partial class PluginFactory
     /// <param name="pluginPath">The directory the plugin is located in, or null when the code has no directory yet.</param>
     /// <param name="allowedBaseDirectory">The directory the plugin path must be nested in, see Load.</param>
     /// <returns>The runtime for a single plugin.</returns>
-    internal static LuaState CreateLuaState(string? pluginPath, string? allowedBaseDirectory = null)
+    internal static LuaState CreateLuaState(string? pluginPath, string? allowedBaseDirectory = null) => CreateLuaStateWith(string.IsNullOrWhiteSpace(pluginPath)
+        ? new NoModuleLoader()
+        : new PluginLoader(pluginPath, allowedBaseDirectory));
+
+    /// <summary>
+    /// Creates the Lua runtime a plugin runs in, with its libraries opened and no code run yet, and with
+    /// the given module loader instead of one which reads the plugin's directory.
+    /// </summary>
+    /// <remarks>
+    /// A tool plugin runs from the snapshot of its code, see SnapshotModuleLoader. Everything else is the
+    /// same as for every plugin, see CreateLuaState.
+    /// </remarks>
+    /// <param name="moduleLoader">Loads the modules the plugin asks for with require.</param>
+    /// <returns>The runtime for a single plugin.</returns>
+    internal static LuaState CreateLuaStateWith(ILuaModuleLoader moduleLoader)
     {
         var state = LuaState.Create(PLUGIN_PLATFORM);
-        state.ModuleLoader = string.IsNullOrWhiteSpace(pluginPath)
-            ? new NoModuleLoader()
-            : new PluginLoader(pluginPath, allowedBaseDirectory);
+        state.ModuleLoader = moduleLoader;
 
         // Add some useful libraries:
         state.OpenBasicLibrary();
@@ -551,9 +563,7 @@ public static partial class PluginFactory
                 return modelPlugin;
 
             case PluginType.TOOL:
-                var toolPlugin = new PluginTools(isInternal, state, type);
-                toolPlugin.TryLoad();
-                return toolPlugin;
+                return await PluginTools.LoadAsync(isInternal, state, type, pluginPath, code, cancellationToken);
 
             default:
                 return new NoPlugin("This plugin type is not supported yet. Please try again with a future version of AI Studio.");
