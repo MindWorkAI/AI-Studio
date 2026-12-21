@@ -1,0 +1,163 @@
+using System.Globalization;
+using System.Text;
+
+using Lua;
+
+namespace AIStudio.Tools.PluginSystem.ToolPlugins;
+
+/// <summary>
+/// Reads the field Confirmation of a tool, the sentences which describe a call to the user who confirms it.
+/// </summary>
+/// <remarks>
+/// The field is a text, or a list of texts, each a whole sentence in the language its author chose.
+/// A placeholder such as {name} stands for the value of a parameter at the top level of Parameters,
+/// and two braces write one brace. A sentence appears only when the model passed every parameter it
+/// names, which is why the first sentence names required parameters only: it always appears. The
+/// host checks all of this while loading, so that a confirmation never misses what a call sends
+/// because of a mistake in its template.
+/// </remarks>
+internal static class ToolPluginConfirmationReader
+{
+    /// <summary>
+    /// Reads the sentences of a tool.
+    /// </summary>
+    /// <param name="value">The value of the field Confirmation.</param>
+    /// <param name="path">Where the field is, for the issues.</param>
+    /// <param name="parameters">The parameters of the tool, which the placeholders name.</param>
+    /// <param name="issues">Collects the issues.</param>
+    /// <returns>The sentences which could be read.</returns>
+    public static IReadOnlyList<ToolPluginConfirmationSentence> Read(LuaValue value, string path, ToolPluginParameterSchema parameters, ICollection<string> issues)
+    {
+        var writtenSentences = new List<WrittenSentence>();
+        if (ToolPluginLuaValues.TryReadText(value, out var singleSentence))
+        {
+            if (string.IsNullOrWhiteSpace(singleSentence))
+            {
+                issues.Add(ToolPluginIssues.MissingConfirmation(path));
+                return [];
+            }
+
+            writtenSentences.Add(new WrittenSentence(path, singleSentence.Trim()));
+        }
+        else if (ToolPluginLuaValues.TryReadTable(value, out var table) && ToolPluginLuaValues.TryReadList(table, out var entries) && entries.Count > 0)
+        {
+            for (var index = 0; index < entries.Count; index++)
+            {
+                var sentencePath = $"{path}[{index + 1}]";
+                if (!ToolPluginLuaValues.TryReadText(entries[index], out var sentence) || string.IsNullOrWhiteSpace(sentence))
+                {
+                    issues.Add(ToolPluginIssues.InvalidSentence(sentencePath));
+                    continue;
+                }
+
+                writtenSentences.Add(new WrittenSentence(sentencePath, sentence.Trim()));
+            }
+        }
+        else
+        {
+            issues.Add(ToolPluginIssues.MissingConfirmation(path));
+            return [];
+        }
+
+        var sentences = new List<ToolPluginConfirmationSentence>(writtenSentences.Count);
+        for (var index = 0; index < writtenSentences.Count; index++)
+        {
+            var writtenSentence = writtenSentences[index];
+            if (writtenSentence.Text.Length > ToolPluginLimits.MAX_CONFIRMATION_SENTENCE_LENGTH)
+                issues.Add(ToolPluginIssues.SentenceTooLong(writtenSentence.Path, writtenSentence.Text.Length));
+
+            if (TryConvert(writtenSentence, parameters, index is 0, issues, out var sentence))
+                sentences.Add(sentence);
+        }
+
+        return sentences;
+    }
+
+    /// <summary>
+    /// Replaces the names of the placeholders by numbers, as ToolCallSentence expects them.
+    /// </summary>
+    /// <param name="writtenSentence">The sentence as the plugin wrote it.</param>
+    /// <param name="parameters">The parameters of the tool.</param>
+    /// <param name="isFirst">Whether this is the first sentence, which always appears.</param>
+    /// <param name="issues">Collects the issues.</param>
+    /// <param name="sentence">The sentence with numbered placeholders.</param>
+    /// <returns>False when the sentence has an issue.</returns>
+    private static bool TryConvert(WrittenSentence writtenSentence, ToolPluginParameterSchema parameters, bool isFirst, ICollection<string> issues, out ToolPluginConfirmationSentence sentence)
+    {
+        var text = writtenSentence.Text;
+        var template = new StringBuilder(text.Length);
+        var parameterNames = new List<string>();
+        var isValid = true;
+        var hasSingleBrace = false;
+        for (var position = 0; position < text.Length; position++)
+        {
+            var character = text[position];
+            var next = position + 1 < text.Length ? text[position + 1] : '\0';
+            if ((character is '{' && next is '{') || (character is '}' && next is '}'))
+            {
+                template.Append(character).Append(character);
+                position++;
+                continue;
+            }
+
+            if (character is '{')
+            {
+                var end = text.IndexOf('}', position + 1);
+                var name = end < 0 ? null : text[(position + 1)..end];
+                if (name is null || name.Contains('{'))
+                {
+                    hasSingleBrace = true;
+                    continue;
+                }
+
+                position = end;
+                if (!parameters.PropertyNames.Contains(name, StringComparer.Ordinal))
+                {
+                    issues.Add(ToolPluginIssues.UnknownPlaceholder(writtenSentence.Path, name));
+                    isValid = false;
+                    continue;
+                }
+
+                if (isFirst && !parameters.RequiredNames.Contains(name, StringComparer.Ordinal))
+                {
+                    issues.Add(ToolPluginIssues.OptionalParameterInFirstSentence(writtenSentence.Path, name));
+                    isValid = false;
+                }
+
+                var number = parameterNames.IndexOf(name);
+                if (number < 0)
+                {
+                    parameterNames.Add(name);
+                    number = parameterNames.Count - 1;
+                }
+
+                template.Append('{').Append(number.ToString(CultureInfo.InvariantCulture)).Append('}');
+                continue;
+            }
+
+            if (character is '}')
+            {
+                hasSingleBrace = true;
+                continue;
+            }
+
+            template.Append(character);
+        }
+
+        if (hasSingleBrace)
+        {
+            issues.Add(ToolPluginIssues.SingleBrace(writtenSentence.Path));
+            isValid = false;
+        }
+
+        sentence = new ToolPluginConfirmationSentence(text, template.ToString(), parameterNames);
+        return isValid;
+    }
+
+    /// <summary>
+    /// A sentence as the plugin wrote it.
+    /// </summary>
+    /// <param name="Path">Where the sentence is, for the issues.</param>
+    /// <param name="Text">The sentence.</param>
+    private sealed record WrittenSentence(string Path, string Text);
+}

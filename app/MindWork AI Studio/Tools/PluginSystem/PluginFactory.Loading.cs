@@ -551,7 +551,9 @@ public static partial class PluginFactory
                 return modelPlugin;
 
             case PluginType.TOOL:
-                return new PluginTools(isInternal, state, type);
+                var toolPlugin = new PluginTools(isInternal, state, type);
+                toolPlugin.TryLoad();
+                return toolPlugin;
 
             default:
                 return new NoPlugin("This plugin type is not supported yet. Please try again with a future version of AI Studio.");

@@ -26,7 +26,7 @@ public sealed class ToolPluginTypeTests
         using var plugin = await PluginFactory.Load(null, $$"""
             ID = "{{PLUGIN_ID}}"
             NAME = "Tools for the tests"
-            DESCRIPTION = "A tool plugin which adds no tools."
+            DESCRIPTION = "A tool plugin with a single tool."
             VERSION = "1.0.0"
             TYPE = "TOOL"
             AUTHORS = {"MindWork AI"}
@@ -36,6 +36,17 @@ public sealed class ToolPluginTypeTests
             TARGET_GROUPS = {"EVERYONE"}
             IS_MAINTAINED = true
             DEPRECATION_MESSAGE = ""
+            NAMESPACE = "tests"
+            COLLECTIONS = {
+                greetings = { Name = "Greetings", Description = "Greets.", DescriptionForLLM = "Greets.", Tools = { "greet" } },
+            }
+            TOOLS = {
+                greet = {
+                    Title = "Greet", Description = "Greets.", DescriptionForLLM = "Greets.",
+                    Confirmation = "The AI wants to greet.", Effect = "READ",
+                    Execute = function(args, ctx) return "Hello" end,
+                },
+            }
             """);
 
         using (Assert.EnterMultipleScope())

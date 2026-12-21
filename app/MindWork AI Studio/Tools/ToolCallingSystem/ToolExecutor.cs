@@ -251,6 +251,11 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     }
 
     /// <summary>
+    /// The most characters a function name may have, see IsValidFunctionName.
+    /// </summary>
+    public const int MAX_FUNCTION_NAME_LENGTH = 64;
+
+    /// <summary>
     /// Whether a function name consists of 1 to 64 ASCII letters, digits, underscores, or hyphens.
     /// </summary>
     /// <remarks>
@@ -261,7 +266,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// </remarks>
     public static bool IsValidFunctionName(string? functionName) =>
         !string.IsNullOrWhiteSpace(functionName) &&
-        functionName.Length <= 64 &&
+        functionName.Length <= MAX_FUNCTION_NAME_LENGTH &&
         functionName.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-');
 
     public async Task<ToolCallOutcome> ExecuteAsync(
