@@ -56,13 +56,21 @@ impl LineMarks {
         count.checked_sub(2).map(|index| self.marks[index])
     }
 
-    /// Adds marks a reader learned. Beyond `max_marks`, the marks lie twice as far apart.
-    fn merge(&mut self, learned: Vec<LineMark>, max_marks: usize) {
-        self.marks.extend(learned);
-        self.marks.sort_unstable_by_key(|mark| mark.byte);
-        self.marks.dedup_by_key(|mark| mark.byte);
-        self.thin_out();
+    /// Adds a mark a reader learned, unless a known mark lies closer to it than `spacing`. Beyond
+    /// `max_marks`, the marks lie twice as far apart.
+    ///
+    /// Every reader starts at the start of the file or at a known mark, so the marks cover the file
+    /// from its start without a gap: a reader which goes through lines whose marks are known adds
+    /// nothing, and one which goes beyond them adds its marks behind the last one.
+    fn add(&mut self, mark: LineMark, max_marks: usize) {
+        let index = self.marks.partition_point(|known| known.byte < mark.byte);
+        let in_front = index.checked_sub(1).map_or(0, |in_front| self.marks[in_front].byte);
+        let behind = self.marks.get(index).map(|behind| behind.byte);
+        if mark.byte < in_front + self.spacing || behind.is_some_and(|behind| behind < mark.byte + self.spacing) {
+            return;
+        }
 
+        self.marks.insert(index, mark);
         while self.marks.len() > max_marks {
             self.spacing *= 2;
             self.thin_out();
@@ -100,7 +108,7 @@ impl LineMarkMemory {
     }
 
     /// Adds the marks a reader learned of a file, in place of those of an older version of it.
-    fn learn(&mut self, version: TextFileVersion, learned: Vec<LineMark>) {
+    fn learn(&mut self, version: TextFileVersion, learned: impl IntoIterator<Item = LineMark>) {
         let mut marks = match self.entries.iter().position(|(known, _)| known.path == version.path) {
             Some(index) => match self.entries.remove(index) {
                 Some((known, marks)) if known == version => marks,
@@ -110,7 +118,10 @@ impl LineMarkMemory {
             None => LineMarks::default(),
         };
 
-        marks.merge(learned, MAX_LINE_MARKS);
+        for mark in learned {
+            marks.add(mark, MAX_LINE_MARKS);
+        }
+
         if self.entries.len() >= REMEMBERED_LINE_MARK_FILES {
             self.entries.pop_front();
         }
@@ -240,8 +251,11 @@ fn count_line_breaks(bytes: &[u8]) -> usize {
     bytes.iter().filter(|&&byte| byte == b'\n').count()
 }
 
-/// The marks a reader learns of a version of a text file. The runtime remembers them once the
-/// reader is done, however it ends, e.g. also when the app stopped reading.
+/// The marks a reader learns of a version of a text file.
+///
+/// The runtime remembers each mark as soon as the reader found it, before the lines behind it
+/// leave the reader. Once a part ends, the app may ask for the next one right away, while the
+/// reader of the last part still decodes a block nobody waits for any more.
 pub(super) struct LineMarkLearner {
     version: TextFileVersion,
     scanner: LineMarkScanner,
@@ -251,11 +265,6 @@ impl LineMarkLearner {
     /// Looks at the next bytes of the file, which start at the given byte.
     pub(super) fn scan(&mut self, start_byte: u64, bytes: &[u8]) {
         self.scanner.scan(start_byte, bytes);
-    }
-}
-
-impl Drop for LineMarkLearner {
-    fn drop(&mut self) {
         if self.scanner.learned.is_empty() {
             return;
         }
@@ -352,11 +361,13 @@ pub(super) mod tests {
     #[test]
     fn a_part_starts_at_the_mark_in_front_of_the_last_one_ahead_of_it() {
         let mut marks = LineMarks::default();
-        marks.merge(vec![
+        for mark in [
             LineMark { line: 100, byte: LINE_MARK_SPACING },
             LineMark { line: 250, byte: 2 * LINE_MARK_SPACING },
             LineMark { line: 400, byte: 3 * LINE_MARK_SPACING },
-        ], MAX_LINE_MARKS);
+        ] {
+            marks.add(mark, MAX_LINE_MARKS);
+        }
 
         assert_eq!(marks.ahead_of(1), None);
         assert_eq!(marks.ahead_of(250), None, "a single mark ahead of the part may lie right in front of it");
@@ -371,14 +382,50 @@ pub(super) mod tests {
         let learned: Vec<LineMark> = (1..=100).map(|index| LineMark { line: index * 10, byte: index as u64 * LINE_MARK_SPACING }).collect();
 
         let mut marks = LineMarks::default();
-        marks.merge(learned.clone(), 1_000);
-        marks.merge(learned[40..60].to_vec(), 1_000);
+        for &mark in learned.iter().chain(&learned[40..60]) {
+            marks.add(mark, 1_000);
+        }
+
         assert_eq!(marks.marks, learned);
 
-        marks.merge(Vec::new(), 30);
-        assert!(marks.marks.len() <= 30, "got {} marks", marks.marks.len());
-        assert_eq!(marks.spacing, 4 * LINE_MARK_SPACING);
-        assert!(marks.marks.windows(2).all(|pair| pair[1].byte - pair[0].byte >= marks.spacing && pair[0].line < pair[1].line));
+        let mut few = LineMarks::default();
+        for &mark in &learned {
+            few.add(mark, 30);
+        }
+
+        assert!(few.marks.len() <= 30, "got {} marks", few.marks.len());
+        assert_eq!(few.spacing, 4 * LINE_MARK_SPACING);
+        assert_eq!(few.marks.last(), learned.last(), "the marks still reach as far as the reader went");
+        assert!(few.marks.windows(2).all(|pair| pair[1].byte - pair[0].byte >= few.spacing && pair[0].line < pair[1].line));
+    }
+
+    #[test]
+    fn a_mark_closer_to_a_known_one_than_the_spacing_adds_nothing() {
+        let mut marks = LineMarks::default();
+        for mark in [LineMark { line: 10, byte: LINE_MARK_SPACING }, LineMark { line: 30, byte: 3 * LINE_MARK_SPACING }] {
+            marks.add(mark, MAX_LINE_MARKS);
+        }
+
+        for byte in [LINE_MARK_SPACING / 2, LINE_MARK_SPACING + 1, 2 * LINE_MARK_SPACING + 1, 3 * LINE_MARK_SPACING + 1] {
+            marks.add(LineMark { line: 0, byte }, MAX_LINE_MARKS);
+        }
+
+        assert_eq!(marks.marks, [LineMark { line: 10, byte: LINE_MARK_SPACING }, LineMark { line: 30, byte: 3 * LINE_MARK_SPACING }]);
+
+        marks.add(LineMark { line: 20, byte: 2 * LINE_MARK_SPACING }, MAX_LINE_MARKS);
+        assert_eq!(marks.marks.len(), 3, "a mark which keeps the spacing on both sides fills the gap");
+    }
+
+    #[test]
+    fn a_mark_is_known_as_soon_as_the_reader_found_it() {
+        let version = TextFileVersion { path: PathBuf::from("/line-marks-test/a reader still at work.txt"), size: 1, modified: SystemTime::UNIX_EPOCH };
+        let text = text_of_lines(20_000);
+        let mut learner = plan(Some(version.clone()), encoding_rs::WINDOWS_1252, 1).learner(None).expect("an encoding which keeps ASCII must have marks");
+        learner.scan(0, &text[..3 * LINE_MARK_SPACING as usize]);
+
+        let known = LINE_MARKS.lock().expect("the memory must be usable").recall(&version).map(|marks| marks.marks.len());
+        assert_eq!(known, Some(2), "the reader goes on, but the marks it found count already");
+        drop(learner);
     }
 
     #[test]
