@@ -105,6 +105,18 @@ public partial class BflChat : MSGComponentBase
     /// </summary>
     private readonly Dictionary<string, object?> inputAttributes = new();
 
+    /// <summary>
+    /// The attributes of the message field, with the send shortcut as the settings name it right now.
+    /// </summary>
+    private Dictionary<string, object?> InputAttributes
+    {
+        get
+        {
+            this.SettingsManager.InjectSendShortcut(this.inputAttributes);
+            return this.inputAttributes;
+        }
+    }
+
     private bool IsRunning => this.conversation?.IsRunning ?? false;
 
     private BflTokenBudgetState Budget => BflTokenBudget.Of(this.tokens);
@@ -305,9 +317,9 @@ public partial class BflChat : MSGComponentBase
     }
 
     /// <summary>
-    /// Sends the message when the person releases the shortcut they chose for the chat.
+    /// Sends the message when the person presses the shortcut they chose for the chat, see SendBehaviorExtensions.IsSendShortcut.
     /// </summary>
-    /// <param name="keyEvent">The key released.</param>
+    /// <param name="keyEvent">The key pressed.</param>
     private async Task InputKeyEventAsync(KeyboardEventArgs keyEvent)
     {
         if (this.SettingsManager.ConfigurationData.Chat.ShortcutSendBehavior.IsSendShortcut(keyEvent))

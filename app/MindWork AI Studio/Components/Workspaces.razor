@@ -339,18 +339,14 @@ else
     private RenderFragment RenderChatIconAndName(WorkspaceTreeChat chat, ChatIndicator indicator, string name) => @<text>
         @* The slot gives whatever shows the chat's state its size, see Workspaces.razor.css: *@
         <span class="workspace-chat-icon flex-shrink-0" style="@this.GetChatIconStyle(chat, indicator)">
-            @if (indicator.IsSpinning)
-            {
-                <MudProgressCircular Indeterminate="@true" Size="Size.Small" Color="@indicator.Color" StrokeWidth="5"/>
-            }
-            else if (indicator.ShowsSearchSign)
+            @if (indicator.ShowsSearchSign)
             {
                 <SearchFoundIcon/>
             }
             else
             {
-                @* The new chat of a place shows a bubble still being typed in, as long as its icon tells no status: *@
-                <MudIcon Icon="@(this.IsNewChat(chat) && !indicator.IsStatus ? AppIcons.NEW_CHAT_IN_LIST : indicator.Icon)" Color="@indicator.Color"/>
+                @* The new chat of a place shows a bubble still being typed in, as long as its icon tells no status. Work going on pulses in step with the steps of its answer: *@
+                <MudIcon Icon="@(this.IsNewChat(chat) && !indicator.IsStatus ? AppIcons.NEW_CHAT_IN_LIST : indicator.Icon)" Color="@indicator.Color" Class="@(indicator.IsPulsing ? "status-pulse" : string.Empty)"/>
             }
         </span>
         <MudText Typo="Typo.body1" Class="@(this.IsShownBesideTheHits(chat) ? "workspace-item-name is-beside-the-hits flex-grow-1" : "workspace-item-name flex-grow-1")" Style="@NAME_STYLE">

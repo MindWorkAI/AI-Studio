@@ -11,4 +11,20 @@ namespace AIStudio.Tools.ToolCallingSystem.Harness;
 /// </param>
 /// <param name="Calls">The tool calls the model requested, empty when it answered instead.</param>
 /// <param name="Sources">Sources the provider itself attached, such as those of a provider-native web search.</param>
-public sealed record ToolCallingRound(string TextOutput, IReadOnlyList<ToolCallingRequestedCall> Calls, IReadOnlyList<ISource> Sources);
+public sealed record ToolCallingRound(string TextOutput, IReadOnlyList<ToolCallingRequestedCall> Calls, IReadOnlyList<ISource> Sources)
+{
+    /// <summary>
+    /// How the round ended. Any other end than a complete one ends the conversation.
+    /// </summary>
+    public ToolCallingRoundEnd End { get; init; } = ToolCallingRoundEnd.COMPLETE;
+
+    /// <summary>
+    /// Creates the outcome of a round which ended before the model finished it.
+    /// </summary>
+    /// <remarks>
+    /// Without text, calls, or sources: its text reached the user as deltas already, and its calls
+    /// may be cut in the middle of their arguments, so none of them is executed.
+    /// </remarks>
+    /// <param name="end">How the round ended.</param>
+    public static ToolCallingRound EndedEarly(ToolCallingRoundEnd end) => new(string.Empty, [], []) { End = end };
+}

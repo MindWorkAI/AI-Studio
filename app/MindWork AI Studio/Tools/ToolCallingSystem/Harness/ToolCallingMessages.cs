@@ -12,6 +12,8 @@ namespace AIStudio.Tools.ToolCallingSystem.Harness;
 /// </remarks>
 public static class ToolCallingMessages
 {
+    private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ToolCallingMessages).Namespace, nameof(ToolCallingMessages));
+
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(ToolCallingMessages).Namespace, nameof(ToolCallingMessages));
 
     /// <summary>
@@ -33,4 +35,20 @@ public static class ToolCallingMessages
     public static async Task SendToolCallingRequestFailedAsync(int statusCode) => await MessageBus.INSTANCE.SendError(new(
         AppIcons.TOOL,
         string.Format(TA("The tool calling request failed with status code {0}. See the logs for details."), statusCode)));
+
+    /// <summary>
+    /// Tells the user that an answer stopped before the model finished it.
+    /// </summary>
+    /// <remarks>
+    /// The two reasons are told apart because they need different remedies: a model out of tokens
+    /// needs a higher limit or a shorter task, a cut connection needs another try or a look at the
+    /// network in between.
+    /// </remarks>
+    /// <param name="end">How the last round ended; anything but a complete end.</param>
+    /// <param name="providerInstanceName">The provider instance the user configured.</param>
+    public static async Task SendAnswerEndedEarlyAsync(ToolCallingRoundEnd end, string providerInstanceName) => await MessageBus.INSTANCE.SendError(new(
+        AppIcons.ANSWER_STREAM,
+        end is ToolCallingRoundEnd.TOKEN_LIMIT
+            ? string.Format(TB("The model of the provider '{0}' reached its limit of output tokens. The answer is incomplete."), providerInstanceName)
+            : string.Format(TB("The connection to the provider '{0}' ended before the answer was complete."), providerInstanceName)));
 }

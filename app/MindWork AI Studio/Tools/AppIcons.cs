@@ -53,6 +53,9 @@ public static class AppIcons
     /// <summary>Marks the streamed answer of an AI, such as when generating or reading it fails.</summary>
     public const string ANSWER_STREAM = LucideIcons.ACTIVITY;
 
+    /// <summary>Marks an answer which the model is still writing, such as below its text in a chat.</summary>
+    public const string ANSWER_WRITING = LucideIcons.PEN;
+
     /// <summary>Marks AI Studio itself, such as its version or its app options.</summary>
     public const string APP = LucideIcons.APP_WINDOW;
 
@@ -215,7 +218,7 @@ public static class AppIcons
     /// <summary>Marks a chat, such as the chat page or a chat in a workspace.</summary>
     public const string CHAT = LucideIcons.MESSAGE_SQUARE_TEXT;
 
-    /// <summary>Marks a chat in the list of the sidebar. Its states take the variants of the same bubble, such as CHAT_WITH_UNREAD_ANSWER, so that a row keeps the size of its icon.</summary>
+    /// <summary>Marks a chat in the list of the sidebar. Its states take the variants of the same bubble, such as CHAT_WITH_UNREAD_ANSWER, so that a row keeps the size of its icon. Only work going on shows the pulsing hourglass of PENDING instead, which tells it apart also without motion.</summary>
     public const string CHAT_IN_LIST = LucideIcons.MESSAGE_SQUARE;
 
     /// <summary>Marks the settings of all chats, such as their category in the settings window: two bubbles, as WORKSPACE_SETTINGS shows two folders, apart from the bubble with lines of CHAT_TEMPLATE.</summary>
@@ -836,7 +839,7 @@ public static class AppIcons
     /// <summary>Marks the component that reads PDF files, such as the PDFium version on the information page.</summary>
     public const string PDF_READER = LucideIcons.FILE_SCAN;
 
-    /// <summary>Marks something that waits or is still in progress, such as a queued job or a configuration being loaded.</summary>
+    /// <summary>Marks something that waits or is still in progress, such as a queued job, a chat in the list of the sidebar while an answer or a transcript for it is being made, or a configuration being loaded.</summary>
     public const string PENDING = LucideIcons.HOURGLASS;
 
     /// <summary>Stands for a group of people, such as the authors of a plugin or individual contributors.</summary>

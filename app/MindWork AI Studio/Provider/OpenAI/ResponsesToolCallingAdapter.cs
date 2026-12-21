@@ -67,9 +67,20 @@ public sealed class ResponsesToolCallingAdapter(Model chatModel, IList<object> b
                 yield return ToolCallingStreamEvent.TextDelta(new ContentStreamChunk(part.TextDelta, part.Sources, Usage: part.Usage) { IsThinking = part.IsThinking });
         }
 
-        var response = accumulator.Build();
-        if (response is null)
+        //
+        // A failed request, or a stream which broke off with an error, was reported where it
+        // happened, and there is no round. A round which ended before the model finished it has
+        // nothing to continue from, only the reason why it ended:
+        //
+        if (accumulator.HasFailed)
             yield break;
+
+        var response = accumulator.Build();
+        if (response is null || accumulator.End is not ToolCallingRoundEnd.COMPLETE)
+        {
+            yield return ToolCallingStreamEvent.RoundCompleted(ToolCallingRound.EndedEarly(accumulator.End));
+            yield break;
+        }
 
         this.lastResponse = response;
         yield return ToolCallingStreamEvent.RoundCompleted(new ToolCallingRound(

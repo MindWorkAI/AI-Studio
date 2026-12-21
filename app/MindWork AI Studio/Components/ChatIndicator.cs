@@ -4,25 +4,26 @@ using AIStudio.Tools.Media;
 namespace AIStudio.Components;
 
 /// <summary>
-/// What the icon of a chat in the workspace list shows: the plain chat icon, a spinner while work
-/// on the chat is going on, how an answer ended which the user has not seen yet, or how its
+/// What the icon of a chat in the workspace list shows: the plain chat icon, a pulsing hourglass while
+/// work on the chat is going on, how an answer ended which the user has not seen yet, or how its
 /// transcript ended.
 /// </summary>
 /// <remarks>
 /// Each color of the list means one thing: purple the open chat, which its row shows, blue an answer
-/// which is new, red what failed, and the amber of the search what it found. Work going on spins in
-/// the gray of its row. The names of the chats stay in the color of the text, whatever their icon tells.
+/// which is new, red what failed, and the amber of the search what it found. Work going on pulses in
+/// the gray of its row, in step with the steps of the answer in the chat. The names of the chats stay
+/// in the color of the text, whatever their icon tells.
 /// </remarks>
-/// <param name="Icon">The icon, unless a spinner turns in its place.</param>
-/// <param name="IsSpinning">Whether work on the chat is going on, which a spinner shows.</param>
-/// <param name="Color">The color of the icon or the spinner.</param>
+/// <param name="Icon">The icon.</param>
+/// <param name="IsPulsing">Whether work on the chat is going on, which the icon shows by pulsing, see status-pulse in app.css.</param>
+/// <param name="Color">The color of the icon.</param>
 /// <param name="IsStatus">Whether the icon tells a status, rather than only marking a chat.</param>
 /// <remarks>
 /// Every state of a transcript and of an answer has an entry in one of the tables below, so a new
 /// state needs nothing but an entry of its own. <c>ChatIndicatorTests</c> fails for a state without
 /// one: it would otherwise fall back to the plain icon, and the work would no longer show.
 /// </remarks>
-internal readonly record struct ChatIndicator(string Icon, bool IsSpinning, Color Color, bool IsStatus)
+internal readonly record struct ChatIndicator(string Icon, bool IsPulsing, Color Color, bool IsStatus)
 {
     /// <summary>
     /// Whether the list shows the sign of the search, see SearchFoundIcon, rather than <see cref="this.Icon"/>:
@@ -30,7 +31,7 @@ internal readonly record struct ChatIndicator(string Icon, bool IsSpinning, Colo
     /// </summary>
     public bool ShowsSearchSign { get; init; }
 
-    public static readonly ChatIndicator PLAIN = new(AppIcons.CHAT_IN_LIST, IsSpinning: false, Color.Inherit, IsStatus: false);
+    public static readonly ChatIndicator PLAIN = new(AppIcons.CHAT_IN_LIST, IsPulsing: false, Color.Inherit, IsStatus: false);
 
     /// <summary>
     /// A chat whose messages, attached files, or sources hold words of the search: the plain sign of the
@@ -39,12 +40,13 @@ internal readonly record struct ChatIndicator(string Icon, bool IsSpinning, Colo
     /// shows again once the search ends. A chat found by its name only keeps its own icon, and its name
     /// shows the marked words.
     /// </summary>
-    public static readonly ChatIndicator FOUND_IN_CHAT = new(AppIcons.FOUND_BY_SEARCH, IsSpinning: false, Color.Inherit, IsStatus: true) { ShowsSearchSign = true };
+    public static readonly ChatIndicator FOUND_IN_CHAT = new(AppIcons.FOUND_BY_SEARCH, IsPulsing: false, Color.Inherit, IsStatus: true) { ShowsSearchSign = true };
 
     /// <summary>
-    /// An answer being written or a transcript being made: the spinner in the gray of its row.
+    /// An answer being written or a transcript being made: the hourglass, pulsing in the gray of its row.
+    /// Without motion, the hourglass alone still tells that work goes on.
     /// </summary>
-    private static readonly ChatIndicator WORK_GOING_ON = new(string.Empty, IsSpinning: true, Color.Inherit, IsStatus: true);
+    private static readonly ChatIndicator WORK_GOING_ON = new(AppIcons.PENDING, IsPulsing: true, Color.Inherit, IsStatus: true);
 
     /// <summary>
     /// An answer which was written while the chat was not open, and which the user has not read yet, or
@@ -53,18 +55,18 @@ internal readonly record struct ChatIndicator(string Icon, bool IsSpinning, Colo
     /// <remarks>
     /// In the blue of the info color, which marks nothing else in the list, see the remarks of this type.
     /// </remarks>
-    public static readonly ChatIndicator ANSWER_UNREAD = new(AppIcons.CHAT_WITH_UNREAD_ANSWER, IsSpinning: false, Color.Info, IsStatus: true);
+    public static readonly ChatIndicator ANSWER_UNREAD = new(AppIcons.CHAT_WITH_UNREAD_ANSWER, IsPulsing: false, Color.Info, IsStatus: true);
 
     /// <summary>
     /// An answer or a transcript which failed while the chat was not open, before the user saw it.
     /// </summary>
-    public static readonly ChatIndicator ANSWER_FAILED = new(AppIcons.CHAT_WITH_FAILED_ANSWER, IsSpinning: false, Color.Error, IsStatus: true);
+    public static readonly ChatIndicator ANSWER_FAILED = new(AppIcons.CHAT_WITH_FAILED_ANSWER, IsPulsing: false, Color.Error, IsStatus: true);
 
     /// <summary>
     /// What each state of a transcript shows: what an answer shows, see UNSEEN_ANSWER_STATES.
     /// </summary>
     /// <remarks>
-    /// A transcript shows the spinner in all of its steps, so that one run shows one icon instead
+    /// A transcript pulses in all of its steps, so that one run shows one icon instead
     /// of flickering. How it ended shows until the user opens the chat: a new answer's bubble, also
     /// with warnings, which the chat then shows, or a failed answer's. A transcript the user canceled
     /// needs no mark. The service keeps how a transcript ended only until the chat shows it, see
@@ -85,7 +87,7 @@ internal readonly record struct ChatIndicator(string Icon, bool IsSpinning, Colo
     /// What each state of an answer shows once the user has seen how it ended, or while it runs.
     /// </summary>
     /// <remarks>
-    /// An answer shows the spinner in all of its steps: while it waits in the queue, while it waits
+    /// An answer pulses in all of its steps: while it waits in the queue, while it waits
     /// for the model's first words, and while it is being written. Afterwards, the chat shows its
     /// plain icon again, since the answer itself tells how it ended.
     /// </remarks>
@@ -105,8 +107,9 @@ internal readonly record struct ChatIndicator(string Icon, bool IsSpinning, Colo
     /// </summary>
     /// <remarks>
     /// An answer written or failed while its chat was not open stays marked until the chat opens,
-    /// see <see cref="AIJobSnapshot.IsOutcomeSeen"/>. An answer the user canceled needs no mark,
-    /// and one which still runs shows the spinner, as with <see cref="ANSWER_STATES"/>.
+    /// see <see cref="AIJobSnapshot.IsOutcomeSeen"/>; one which stopped early counts as failed, see
+    /// ContentText.End. An answer the user canceled needs no mark,
+    /// and one which still runs pulses, as with <see cref="ANSWER_STATES"/>.
     /// </remarks>
     internal static readonly IReadOnlyDictionary<AIJobStatus, ChatIndicator> UNSEEN_ANSWER_STATES = new Dictionary<AIJobStatus, ChatIndicator>
     {
@@ -133,11 +136,11 @@ internal readonly record struct ChatIndicator(string Icon, bool IsSpinning, Colo
     public static ChatIndicator Of(MediaImportStatus? transcriptState, AIJobStatus? answerState, bool isAnswerOutcomeSeen = true)
     {
         var transcript = transcriptState is { } transcriptValue ? TRANSCRIPT_STATES.GetValueOrDefault(transcriptValue, PLAIN) : PLAIN;
-        if (transcript.IsSpinning)
+        if (transcript.IsPulsing)
             return transcript;
 
         var answerStates = isAnswerOutcomeSeen ? ANSWER_STATES : UNSEEN_ANSWER_STATES;
         var answer = answerState is { } answerValue ? answerStates.GetValueOrDefault(answerValue, PLAIN) : PLAIN;
-        return answer.IsSpinning || answer.IsStatus ? answer : transcript;
+        return answer.IsPulsing || answer.IsStatus ? answer : transcript;
     }
 }

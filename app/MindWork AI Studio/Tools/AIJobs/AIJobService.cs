@@ -6,6 +6,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG.RAGProcesses;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 
 namespace AIStudio.Tools.AIJobs;
 
@@ -358,7 +359,15 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
                 await this.CheckpointChatAsync(state);
             }
 
-            await this.CompleteChatGenerationAsync(state, token.IsCancellationRequested ? AIJobStatus.CANCELED : AIJobStatus.COMPLETED);
+            //
+            // An answer which stopped early says so itself, see ContentText.End. A chat which is not
+            // open meanwhile shows the mark of a failed answer, as with an error, see ChatIndicator:
+            //
+            var status = token.IsCancellationRequested
+                ? AIJobStatus.CANCELED
+                : request.AIText.End is ToolCallingRoundEnd.COMPLETE ? AIJobStatus.COMPLETED : AIJobStatus.FAILED;
+
+            await this.CompleteChatGenerationAsync(state, status);
         }
         catch (OperationCanceledException)
         {
@@ -473,7 +482,7 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
             return;
 
         var aiText = request.AIText;
-        if (!string.IsNullOrWhiteSpace(aiText.Text))
+        if (!aiText.IsEmpty)
             return;
 
         var aiBlock = request.ChatThread.Blocks

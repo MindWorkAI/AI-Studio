@@ -1,5 +1,6 @@
 using AIStudio.Provider;
 using AIStudio.Provider.OpenAI;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 
 namespace AIStudio.Tests.Provider.ToolCalling;
 
@@ -140,13 +141,65 @@ public sealed class ResponsesStreamAccumulatorTests
         Assert.That(response, Is.Null, "Neither a completed response nor a single finished item: there is no round here to continue from.");
     }
     
-    private static ResponsesResponse? Read(params string[] data)
+    [Test]
+    public void TheCompletedEventEndsTheRound()
+    {
+        Assert.That(Accumulate(COMPLETED_PREFIX + REASONING_ITEM + "]}}").End, Is.EqualTo(ToolCallingRoundEnd.COMPLETE));
+    }
+
+    [Test]
+    public void AResponseOutOfOutputTokensReachedTheTokenLimit()
+    {
+        var accumulator = Accumulate(
+            """{"type":"response.output_item.added","output_index":0,"item":{"type":"message","role":"assistant","content":[]}}""",
+            """{"type":"response.output_text.delta","delta":"I will check this with a"}""",
+            """{"type":"response.incomplete","response":{"id":"resp_1","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"output":[]}}""");
+
+        Assert.That(accumulator.End, Is.EqualTo(ToolCallingRoundEnd.TOKEN_LIMIT), "The incomplete event names why the answer stops.");
+    }
+
+    [Test]
+    public void AnItemStillOpenWhenTheStreamEndsWasCutOff()
+    {
+        var accumulator = Accumulate(
+            """{"type":"response.output_item.added","output_index":0,"item":{"type":"message","role":"assistant","content":[]}}""",
+            """{"type":"response.output_text.delta","delta":"I will check this out with a tool."}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(accumulator.HasFailed, Is.False, "Nobody reported this end, so the user has not heard of it yet.");
+            Assert.That(accumulator.End, Is.EqualTo(ToolCallingRoundEnd.CUT_OFF), "The message was opened but never done.");
+        }
+    }
+
+    [Test]
+    public void AGatewayWithoutACompletedEventStillEndsItsRound()
+    {
+        var accumulator = Accumulate(
+            """{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","call_id":"call_1","name":"web_search","arguments":""}}""",
+            """{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","call_id":"call_1","name":"web_search","arguments":"{}"}}""");
+
+        Assert.That(accumulator.End, Is.EqualTo(ToolCallingRoundEnd.COMPLETE), "Every item it opened is done, so the round ended where the model meant it to.");
+    }
+
+    [Test]
+    public void AStreamWhichBrokeOffWithAnErrorHasFailed()
+    {
+        var accumulator = Accumulate("""{"type":"response.output_text.delta","delta":"Hel"}""");
+        accumulator.Process(ServerSentEvent.STREAM_FAILURE);
+
+        Assert.That(accumulator.HasFailed, Is.True, "The stream reader told the user about the error already, and a second message would say the same.");
+    }
+
+    private static ResponsesResponse? Read(params string[] data) => Accumulate(data).Build();
+
+    private static ResponsesStreamAccumulator Accumulate(params string[] data)
     {
         var accumulator = new ResponsesStreamAccumulator();
         foreach (var serverSentEvent in Lines(data))
             accumulator.Process(serverSentEvent);
 
-        return accumulator.Build();
+        return accumulator;
     }
     
     private static IEnumerable<ServerSentEvent> Lines(params string[] data) => data.Select(Event);

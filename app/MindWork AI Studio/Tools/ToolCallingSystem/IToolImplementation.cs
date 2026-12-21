@@ -144,6 +144,16 @@ public interface IToolImplementation
     public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => null;
 
     /// <summary>
+    /// What an optional choice without a value falls back to, as the user reads it.
+    /// </summary>
+    /// <remarks>
+    /// Needed only where the fallback is none of the choice's values, such as a policy which the
+    /// search service applies itself. Otherwise, the settings name the option of the default
+    /// value, see GetSettingsFieldDefaultValue. Without either, the entry reads "Not set".
+    /// </remarks>
+    public string? GetSettingsFieldDefaultLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => null;
+
+    /// <summary>
     /// The heading shown above one group of settings.
     /// </summary>
     /// <remarks>

@@ -30,9 +30,9 @@ public interface IToolCallingProviderAdapter
     /// <param name="token">The cancellation token.</param>
     /// <returns>
     /// The events of this round: any number of TEXT_DELTA events, closed by one ROUND_COMPLETED
-    /// event carrying the outcome. A stream which ends without that closing event is a failed
-    /// round; it ends the loop without an error message because the adapter has already told the
-    /// user what went wrong.
+    /// event carrying the outcome, whose End says whether the model finished the round. A stream
+    /// which ends without that closing event is a failed round; it ends the loop without an error
+    /// message because the stream reader has already told the user what went wrong.
     /// </returns>
     public IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, CancellationToken token = default);
 

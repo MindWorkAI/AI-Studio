@@ -57,8 +57,8 @@ else
                   AdornmentColor="@(this.CanSendMessage ? Color.Primary : Color.Default)"
                   AdornmentAriaLabel="@T("Send")"
                   OnAdornmentClick="@this.SendAsync"
-                  OnKeyUp="@this.InputKeyEventAsync"
-                  UserAttributes="@this.inputAttributes"
+                  OnKeyDown="@this.InputKeyEventAsync"
+                  UserAttributes="@this.InputAttributes"
                   HelperText="@this.TokenBudgetText"
                   Class="@this.InputClass"
                   Disabled="@(!this.conversation.IsAvailable || this.IsRunning)"/>

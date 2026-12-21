@@ -7,6 +7,7 @@ using AIStudio.Provider;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 using Microsoft.AspNetCore.Components;
 
 namespace AIStudio.Chat;
@@ -255,7 +256,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// and waiting keeps us from searching for a text which still grows with every token. Only text
     /// can be completely exported; an image, for example, has no representation our formats could write.
     /// </remarks>
-    private bool CanExport => this.Content is { InitialRemoteWait: false, IsStreaming: false } && this.Content.TryGetMarkdownText(out _);
+    private bool CanExport => !this.IsBeingWritten && this.Content.TryGetMarkdownText(out _);
 
     /// <summary>
     /// Whether this block offers its answer for export through the export menu: entirely, and file by file.
@@ -277,6 +278,12 @@ public partial class ContentBlockComponent : MSGComponentBase
     private bool CanSendTo => this.SendToFunc is not null && this.SendToDestinations.Count > 0 && this.Role is ChatRole.AI or ChatRole.USER && this.Content is ContentText;
 
     /// <summary>
+    /// Whether the message has something to copy: not, e.g., an answer which stopped before the model wrote
+    /// a word, which only says why.
+    /// </summary>
+    private bool IsCopyOffered => this.Content is not ContentText text || !string.IsNullOrWhiteSpace(text.Text);
+
+    /// <summary>
     /// Whether the text of this block can be sent right now.
     /// </summary>
     /// <remarks>
@@ -284,7 +291,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// to continue with. Sending changes nothing in this chat, so an answer written meanwhile for another
     /// block does not stand in the way.
     /// </remarks>
-    private bool IsSendToEnabled => this.Content is ContentText { InitialRemoteWait: false, IsStreaming: false } text && !string.IsNullOrWhiteSpace(text.Text);
+    private bool IsSendToEnabled => !this.IsBeingWritten && this.Content is ContentText text && !string.IsNullOrWhiteSpace(text.Text);
 
     /// <summary>
     /// Whether this block leaves AI Studio with the notice that AI generated it, when that is switched on.
@@ -333,7 +340,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     {
         get
         {
-            if (!this.UsesChatLayout || this.Content.IsStreaming || this.Content.InitialRemoteWait)
+            if (!this.UsesChatLayout || this.IsBeingWritten)
                 return string.Empty;
 
             return this.isClamped ? "message-clamp is-clamped" : "message-clamp";
@@ -391,10 +398,28 @@ public partial class ContentBlockComponent : MSGComponentBase
     }
 
     /// <summary>
+    /// Whether the message is an answer still being written: from the request until its last word.
+    /// </summary>
+    /// <remarks>
+    /// Its actions wait meanwhile. While the model writes text, a pulsing "Writing..." ends the steps of the
+    /// answer, see IsWritingText.
+    /// </remarks>
+    private bool IsBeingWritten => this.Content.IsStreaming || this.Content.InitialRemoteWait;
+
+    /// <summary>
+    /// Whether the model writes the text of the answer right now: it streams, and neither thinks nor waits
+    /// for a tool, whose own steps pulse meanwhile.
+    /// </summary>
+    /// <remarks>
+    /// Otherwise, a pause of the stream would look like the end of the answer.
+    /// </remarks>
+    private static bool IsWritingText(ContentText text) => text is { IsStreaming: true, IsThinking: false, IsToolRunning: false };
+
+    /// <summary>
     /// Whether the time of the message shows at the end of its actions: once it is complete, since an
     /// answer still being written has not settled yet.
     /// </summary>
-    private bool ShowsTime => this.Content is { InitialRemoteWait: false, IsStreaming: false };
+    private bool ShowsTime => !this.IsBeingWritten;
 
     /// <summary>
     /// How long ago the message was written: the prompt when it was sent, the answer when it started.
@@ -442,6 +467,9 @@ public partial class ContentBlockComponent : MSGComponentBase
 
             if (this.isMenuOpen)
                 classes += " is-menu-open";
+
+            if (this.IsBeingWritten)
+                classes += " is-being-written";
 
             return string.IsNullOrWhiteSpace(this.Class) ? classes : $"{classes} {this.Class}";
         }
@@ -704,6 +732,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.Sources.Count);
                 hash.Add(text.SourcePassages.Count);
                 hash.Add(text.ToolInvocations.Count);
+                hash.Add(text.End);
                 hash.Add(text.Presentation?.Kind);
                 hash.Add(text.Presentation?.GetDataHashCode() ?? 0);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
@@ -760,6 +789,16 @@ public partial class ContentBlockComponent : MSGComponentBase
         ToolInvocationTraceStatus.ERROR => this.T("Failed"),
         ToolInvocationTraceStatus.BLOCKED => this.T("Blocked"),
         _ => this.T("Unknown"),
+    };
+
+    /// <summary>
+    /// Why an answer which stopped early is incomplete, or nothing for a complete one, see ContentText.End.
+    /// </summary>
+    private string IncompleteAnswerNote(ContentText textContent) => textContent.End switch
+    {
+        ToolCallingRoundEnd.COMPLETE => string.Empty,
+        ToolCallingRoundEnd.TOKEN_LIMIT => this.T("Incomplete: the model reached its limit of output tokens."),
+        _ => this.T("Incomplete: the connection to the provider ended before the answer was complete."),
     };
 
     private IReadOnlyList<ToolInvocationTrace> GetToolInvocations() => this.Content is ContentText textContent
@@ -927,9 +966,10 @@ public partial class ContentBlockComponent : MSGComponentBase
     }
 
     /// <summary>
-    /// A part of the text as it streams in: without the think tags at the start of the answer, and without
-    /// the runs of blank lines a model often writes after thinking or between its rounds. Empty for a part
-    /// with nothing but blank space, which then shows nothing.
+    /// A part of the text as it streams in: without the think tags at the start of the answer, without the
+    /// notes of AI Studio a model may write itself, which the complete answer drops as well, see
+    /// ContentText.CompleteText, and without the runs of blank lines a model often writes after thinking or
+    /// between its rounds. Empty for a part with nothing but blank space, which then shows nothing.
     /// </summary>
     private string StreamedText(int start, int end)
     {
@@ -946,7 +986,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         if (start is 0)
             part = part.RemoveThinkTags();
 
-        return ManyLineBreaks().Replace(part.Trim(), "\n\n");
+        return ManyLineBreaks().Replace(ToolCallHistoryNote.RemoveNotesWrittenByModel(part).Trim(), "\n\n");
     }
 
     /// <summary>

@@ -1009,6 +1009,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         if (streamReader is null)
             yield break;
 
+        var hasStreamFailed = false;
         try
         {
             //
@@ -1043,11 +1044,13 @@ public abstract class BaseProvider : IProvider, ISecretId
                     {
                         await this.SendTimeoutError("reading the chat response stream");
                         this.logger.LogError(e, "Timed out while reading the {OperationName} stream from {ProviderName} '{ProviderInstanceName}'.", operationName, providerName, this.InstanceName);
+                        hasStreamFailed = true;
                     }
                     else
                     {
                         await MessageBus.INSTANCE.SendError(new(AppIcons.ANSWER_STREAM, string.Format(TB("Tried to stream the LLM provider '{0}' answer. Was not able to read the stream. The message is: '{1}'"), this.InstanceName, e.Message)));
                         this.logger.LogError(e, "Failed to read the stream from {ProviderName} '{ProviderInstanceName}': {ErrorMessage}", providerName, this.InstanceName, e.Message);
+                        hasStreamFailed = true;
                     }
 
                     break;
@@ -1071,6 +1074,13 @@ public abstract class BaseProvider : IProvider, ISecretId
                 TryGetServerSentEventData(line, out var data);
                 yield return new ServerSentEvent(line, data);
             }
+
+            //
+            // The user heard about the error above. The tool calling loop, which checks how a stream
+            // ended, learns from this event that the end of this one needs no second message:
+            //
+            if (hasStreamFailed)
+                yield return ServerSentEvent.STREAM_FAILURE;
         }
         finally
         {

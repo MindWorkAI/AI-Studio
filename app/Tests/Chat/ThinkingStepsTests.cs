@@ -198,6 +198,26 @@ public sealed class ThinkingStepsTests
         }
     }
 
+    [Test]
+    public void CompletingTheTextDropsTheNotesTheModelWroteItself()
+    {
+        var note = $"{ToolCallHistoryNote.START_TAG}\nTool calls:\n- web_search {{\"query\":\"wiki\"}}\n{ToolCallHistoryNote.END_TAG}";
+        var answer = new ContentText();
+        Apply(answer, Text($"{note}\n\nLet me check."));
+        answer.ToolInvocations.Add(new ToolInvocationTrace { Order = 1, ToolId = "web_search" });
+        Apply(answer, Text($"\n\n{note}\n\nThe answer."), Thought("Anything else?"), Text($"\n\n{ToolCallHistoryNote.START_TAG}\nTool calls:"));
+        answer.CompleteText();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Text, Does.Not.Contain(ToolCallHistoryNote.START_TAG), "A note the model wrote is no part of its answer, not even one it never closed.");
+            Assert.That(answer.Text, Does.StartWith("Let me check."), "An answer which started with a note no longer shows as a code block of HTML.");
+            Assert.That(answer.Text, Does.EndWith("The answer."));
+            Assert.That(answer.ToolCallTextLengths, Is.EqualTo(new[] { "Let me check.".Length }), "The noted length still ends where the model called the tool.");
+            Assert.That(answer.ThinkingSteps.Single().TextLength, Is.EqualTo(answer.Text.Length), "The step of thinking keeps its place at the end of the text.");
+        }
+    }
+
     private static void Apply(ContentText answer, params ContentStreamChunk[] chunks)
     {
         foreach (var chunk in chunks)

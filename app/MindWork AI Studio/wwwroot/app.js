@@ -52,6 +52,19 @@ document.addEventListener('click', function (event) {
     groupHeaderRow.querySelector('.mud-table-row-expander')?.click()
 })
 
+// Everything with the class status-pulse pulses as one, see app.css. A CSS animation counts its beats from
+// the moment its element appears, so a step of an answer and the icon of its chat in the list would pulse
+// out of step. Each pulse therefore counts from the moment the page loaded instead, the start of the
+// document's timeline, and one which appears later joins the others in the middle of their beat.
+document.addEventListener('animationstart', function (event) {
+    if (event.animationName !== 'status-pulse' || !(event.target instanceof Element))
+        return
+
+    for (const animation of event.target.getAnimations())
+        if (animation.animationName === 'status-pulse')
+            animation.startTime = 0
+})
+
 window.scrollToBottom = function(element) {
     element.scrollIntoView({ behavior: 'smooth', block: 'end', inline: 'nearest' });
 }
@@ -1039,6 +1052,20 @@ window.formatChatInputMarkdown = function (inputId, formatType) {
 
     return nextValue
 }
+
+// A message field which sends on Enter, or on Enter with a modifier key, must not get the line break
+// of that very key press as well. The app sends as the key goes down, see IsSendShortcut in
+// SendBehaviorExtensions, and the field names its shortcut in data-send-shortcut. The same keys
+// decide here: Enter which confirms the text of an input method keeps its own meaning.
+document.addEventListener('keydown', function (event) {
+    const shortcut = event.target instanceof HTMLElement ? event.target.dataset.sendShortcut : undefined
+    if (!shortcut || event.isComposing || event.key === 'Process' || (event.code !== 'Enter' && event.code !== 'NumpadEnter'))
+        return
+
+    const hasModifier = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+    if ((shortcut === 'enter' && !hasModifier) || (shortcut === 'modifier-enter' && hasModifier))
+        event.preventDefault()
+}, true)
 
 const escapeHandlers = new Map()
 

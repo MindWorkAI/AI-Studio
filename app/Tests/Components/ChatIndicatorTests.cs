@@ -49,7 +49,7 @@ public sealed class ChatIndicatorTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(indicators, Has.Count.EqualTo(1));
-            Assert.That(indicators[0].IsSpinning, Is.True);
+            Assert.That(indicators[0].IsPulsing, Is.True);
         }
     }
 
@@ -101,7 +101,7 @@ public sealed class ChatIndicatorTests
     public void AnAnswerBeingWrittenComesBeforeHowTheLastTranscriptEnded()
     {
         var indicator = ChatIndicator.Of(MediaImportStatus.SUCCEEDED, AIJobStatus.RUNNING);
-        Assert.That(indicator.IsSpinning, Is.True);
+        Assert.That(indicator.IsPulsing, Is.True);
     }
 
     [Test]
@@ -140,7 +140,7 @@ public sealed class ChatIndicatorTests
     }
 
     [Test]
-    public void WorkGoingOnSpinsInTheGrayOfItsRow([Values] bool isTranscript)
+    public void WorkGoingOnPulsesInTheGrayOfItsRow([Values] bool isTranscript)
     {
         var indicator = isTranscript
             ? ChatIndicator.Of(MediaImportStatus.RUNNING, answerState: null)
@@ -148,8 +148,9 @@ public sealed class ChatIndicatorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(indicator.IsSpinning, Is.True);
-            Assert.That(indicator.Color, Is.EqualTo(Color.Inherit), "A spinner takes no color of its own, so blue keeps meaning new.");
+            Assert.That(indicator.IsPulsing, Is.True);
+            Assert.That(indicator.Color, Is.EqualTo(Color.Inherit), "Work going on takes no color of its own, so blue keeps meaning new.");
+            Assert.That(indicator.Icon, Is.Not.EqualTo(ChatIndicator.PLAIN.Icon), "Without motion, the icon alone has to tell work going on from a plain chat.");
         }
     }
 

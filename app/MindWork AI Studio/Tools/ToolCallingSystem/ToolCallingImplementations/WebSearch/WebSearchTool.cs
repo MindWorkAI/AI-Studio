@@ -230,8 +230,8 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
 
         return fieldName switch
         {
-            BACKEND_STRATEGY_SETTING => TA("What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another."),
-            PRIMARY_BACKEND_SETTING => TA("Which search service to ask first, and the only one asked when you chose to use just the preferred one. When this is not set, the services are asked in a fixed order."),
+            BACKEND_STRATEGY_SETTING => TA("What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast."),
+            PRIMARY_BACKEND_SETTING => TA("Which search service to ask first, and the only one asked when you chose to use just the preferred one. Without one, the services are asked in a fixed order."),
             DEFAULT_LANGUAGE_SETTING => TA("The language to search in when the AI model does not ask for a specific one. This is required: without a language, many search engines return no results at all, and the search would come back empty without telling you why. Choose 'Any language' if you do not want to restrict the results."),
             DEFAULT_SAFE_SEARCH_SETTING => TB("Optional safe search policy sent to the search service when configured."),
             MAX_RESULTS_SETTING => TB("Optional default maximum number of results returned to the model when the model does not provide a limit."),
@@ -252,6 +252,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
 
         return fieldName switch
         {
+            BACKEND_STRATEGY_SETTING => DEFAULT_BACKEND_STRATEGY.ToString(),
             MAX_RESULTS_SETTING => DEFAULT_MAX_RESULTS.ToString(),
             SEARCH_TIMEOUT_SECONDS_SETTING => DEFAULT_SEARCH_TIMEOUT_SECONDS.ToString(),
             MAX_TOTAL_CONTENT_CHARACTERS_SETTING => DEFAULT_MAX_TOTAL_CONTENT_CHARACTERS.ToString(),
@@ -261,6 +262,15 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
             _ => null,
         };
     }
+
+    // Without a value, these two leave the decision to the order of the services and to the
+    // search service itself, see ReadPrimaryBackend and ReadSafeSearchPolicy:
+    public string? GetSettingsFieldDefaultLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => fieldName switch
+    {
+        PRIMARY_BACKEND_SETTING => TB("None"),
+        DEFAULT_SAFE_SEARCH_SETTING => TB("Set by the search service"),
+        _ => null,
+    };
 
     /// <remarks>
     /// Both of these decide between search services, so they appear once there is something to

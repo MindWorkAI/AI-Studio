@@ -484,6 +484,15 @@ public sealed class SettingsManager
     
     public void InjectSpellchecking(Dictionary<string, object?> attributes) => attributes["spellcheck"] = this.ConfigurationData.App.EnableSpellchecking ? "true" : "false";
 
+    /// <summary>
+    /// Names the send shortcut of the chat on a message field, see SendBehaviorExtensions.SendShortcutName.
+    /// </summary>
+    /// <remarks>
+    /// Call it whenever the field renders, not once: the script and IsSendShortcut have to agree on
+    /// the shortcut, also right after the person chose another one.
+    /// </remarks>
+    public void InjectSendShortcut(Dictionary<string, object?> attributes) => attributes[SendBehaviorExtensions.SEND_SHORTCUT_ATTRIBUTE] = this.ConfigurationData.Chat.ShortcutSendBehavior.SendShortcutName;
+
     public ConfidenceLevel GetMinimumConfidenceLevel(Tools.Components component)
     {
         var minimumLevel = ConfidenceLevel.NONE;

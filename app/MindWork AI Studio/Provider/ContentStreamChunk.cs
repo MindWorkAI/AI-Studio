@@ -1,4 +1,5 @@
 using AIStudio.Tools.RAG;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 
 namespace AIStudio.Provider;
 
@@ -43,7 +44,17 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     public bool IsThinking { get; init; }
 
     /// <summary>
-    /// Whether this chunk says nothing but that the model thinks: no text, no sources, no usage.
+    /// How the answer ended, on the last chunk of an answer which stopped before the model finished it.
+    /// </summary>
+    /// <remarks>
+    /// Complete on every other chunk. The answer keeps it, see ContentText.End, so that it still says
+    /// why it is incomplete when the message about it is long gone. An answer the user stopped never
+    /// carries it: the user knows why that one is incomplete.
+    /// </remarks>
+    public ToolCallingRoundEnd End { get; init; } = ToolCallingRoundEnd.COMPLETE;
+
+    /// <summary>
+    /// Whether this chunk says nothing but that the model thinks: no text, no sources, no usage, no early end.
     /// </summary>
     /// <remarks>
     /// Of a run of such chunks, only the first one needs to go out: the answer takes from it when the
@@ -54,6 +65,7 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
                                   && this.Sources.Count is 0
                                   && this.Passages.Count is 0
                                   && !this.Usage.IsKnown
+                                  && this.End is ToolCallingRoundEnd.COMPLETE
                                   && (!string.IsNullOrWhiteSpace(this.Reasoning) || this.IsThinking);
 
     /// <summary>

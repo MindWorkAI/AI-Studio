@@ -143,8 +143,8 @@
                 OnAdornmentClick="() => this.SendMessage()"
                 Disabled="@this.IsComposerLocked"
                 Immediate="@true"
-                OnKeyUp="@this.InputKeyEvent"
-                UserAttributes="@USER_INPUT_ATTRIBUTES"
+                OnKeyDown="@this.InputKeyEvent"
+                UserAttributes="@this.UserInputAttributes"
                 Class="@this.UserInputClass"
                 HelperText="@this.TokenCountMessage"
                 Style="@this.UserInputStyle"/>

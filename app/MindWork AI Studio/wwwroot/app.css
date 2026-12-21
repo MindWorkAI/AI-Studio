@@ -204,6 +204,34 @@
 }
 
 /*
+   Work which goes on right now pulses gently, in place of a spinner or a progress bar: a step of an
+   answer, such as "Thinking..." or "Writing...", and the icon of a chat in the list while an answer or a
+   transcript for it is being made. All of them pulse as one, also one which appears later, since each
+   counts its beats from the moment the page loaded, see the handler of animationstart in app.js. The
+   class lives here because the components which use it share it. Without motion, the text or the icon
+   itself still tells that work goes on.
+*/
+.status-pulse {
+    animation: status-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes status-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.45;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .status-pulse {
+        animation: none;
+    }
+}
+
+/*
    The menus of CompactMenu keep the spacing of a dense menu, but their text gets the size it has in
    every other menu of the app. A dense MudMenu sets the text of its items to body2 and leaves their
    icons at 24 pixels, so the text would look too small next to them. The icons act on the item the

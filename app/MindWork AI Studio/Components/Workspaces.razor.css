@@ -150,12 +150,13 @@
 /*
  * Whatever shows the state of a chat sits in a slot as large as the icon of a folder, so that the names
  * of chats and workspaces line up. The fixed size keeps a name in its place while the icon in front of
- * it changes. The states of a chat take the variants of one bubble, see AppIcons.CHAT_IN_LIST.
+ * it changes. The states of a chat take the variants of one bubble, apart from the hourglass of work
+ * going on, see AppIcons.CHAT_IN_LIST.
  *
  * The slot sizes its content, so that a new state needs no rule of its own. An icon fills the slot,
  * since it draws within the inner 20 of its 24 units and brings its padding along. So does the sign of
- * the search, a magnifier wrapped in an element of its own. Anything else, such as the spinner, fills its
- * whole box and therefore gets those inner 20 units only: it is as large as the drawing of an icon.
+ * the search, a magnifier wrapped in an element of its own. Work going on is an icon as well, the
+ * hourglass, which pulses, see status-pulse in app.css.
  *
  * The slot is an HTML element, so its size follows the interface size on every system, and the icon
  * in it with it. The fix for SVG icons in app.css is not needed here.
@@ -172,11 +173,6 @@
     font-size: 1.5rem;
     width: 100%;
     height: 100%;
-}
-
-.workspace-list ::deep .workspace-chat-icon > :not(.mud-icon-root, .search-found-icon) {
-    width: calc(100% * 20 / 24);
-    height: calc(100% * 20 / 24);
 }
 
 /*

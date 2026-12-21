@@ -120,9 +120,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             }
             
             //
-            // No outcome means the round failed: the request errored out, or the stream ended
-            // mid-sentence. Either way the adapter has already reported it. The answer keeps what
-            // was written so far, and with it what the tools of the earlier rounds contributed:
+            // No outcome means the round failed: the request errored out, or the stream broke off
+            // with an error. Either way the stream reader has already reported it. The answer keeps
+            // what was written so far, and with it what the tools of the earlier rounds contributed:
             //
             if (round is null)
             {
@@ -135,6 +135,37 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             
             var roundAnswered = roundStreamedText || !string.IsNullOrWhiteSpace(round.TextOutput);
             toolSources.MergeSources(round.Sources);
+
+            //
+            // A round which ended before the model finished it would look like a finished answer:
+            // its text is on screen, and nothing says that more was coming. So the user hears why
+            // it stopped, the answer keeps why on its last chunk, and the conversation ends with
+            // what was written so far. Its tool calls are not run, because their arguments may be
+            // cut off as well. A stop of the user ends the stream the same way and is no failure,
+            // so it goes without a word.
+            //
+            if (round.End is not ToolCallingRoundEnd.COMPLETE)
+            {
+                await context.ResetToolRuntimeStatusAsync();
+                if (token.IsCancellationRequested)
+                    yield return WithWhatTheToolsContributed(string.Empty);
+                else
+                {
+                    logger.LogError(
+                        "Answer ended early: {RoundEnd}. ProviderInstanceName={ProviderInstanceName}, ProviderType={ProviderType}, ModelId={ModelId}, ToolCallCount={ToolCallCount}, HasText={HasText}",
+                        round.End,
+                        context.ProviderInstanceName,
+                        context.ProviderType,
+                        context.ModelId,
+                        toolCallCount,
+                        hasStreamedTextBefore);
+
+                    await ToolCallingMessages.SendAnswerEndedEarlyAsync(round.End, context.ProviderInstanceName);
+                    yield return WithWhatTheToolsContributed(string.Empty) with { End = round.End };
+                }
+
+                yield break;
+            }
 
             //
             // A call without an ID cannot be answered: the provider correlates the result by that

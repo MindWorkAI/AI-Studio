@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using AIStudio.Tools.ToolCallingSystem.Harness;
+
 namespace AIStudio.Provider.Anthropic;
 
 /// <summary>
@@ -27,11 +29,40 @@ public sealed class AnthropicMessageStreamAccumulator
     private const string TYPE_THINKING = "thinking";
     private const string TYPE_REDACTED_THINKING = "redacted_thinking";
 
+    /// <summary>
+    /// The stop reasons of a model which reached a limit of tokens: its limit of output tokens, or
+    /// its context window while it was still writing.
+    /// </summary>
+    private static readonly HashSet<string> STOP_REASONS_OF_A_TOKEN_LIMIT = ["max_tokens", "model_context_window_exceeded"];
+
     private readonly Dictionary<int, AnthropicContentBlockBuilder> openBlocks = [];
     private readonly SortedDictionary<int, JsonElement> finishedBlocks = [];
     private readonly Dictionary<string, string> unparsableToolArguments = [];
     private string stopReason = string.Empty;
     private bool messageEnded;
+    private bool hasReadAnything;
+    private bool hasStreamFailed;
+
+    /// <summary>
+    /// Whether there is no round to hand on: the stream broke off with an error, or it said nothing
+    /// at all, which is how a failed request looks from here.
+    /// </summary>
+    /// <remarks>
+    /// Both were reported where they happened, by the stream reader, so neither needs a message of
+    /// its own.
+    /// </remarks>
+    public bool HasFailed => this.hasStreamFailed || !this.hasReadAnything;
+
+    /// <summary>
+    /// How the round ended, read off the end of the stream.
+    /// </summary>
+    /// <remarks>
+    /// A message which never ended was cut off. One which ended names its stop reason, and two of
+    /// them say that the model ran out of tokens.
+    /// </remarks>
+    public ToolCallingRoundEnd End => !this.messageEnded ? ToolCallingRoundEnd.CUT_OFF
+        : STOP_REASONS_OF_A_TOKEN_LIMIT.Contains(this.stopReason) ? ToolCallingRoundEnd.TOKEN_LIMIT
+        : ToolCallingRoundEnd.COMPLETE;
     
     /// <summary>
     /// Takes the next event of the stream and returns what it has to show.
@@ -40,6 +71,9 @@ public sealed class AnthropicMessageStreamAccumulator
     /// <returns>The text of this event, empty when it carried none, and the usage of the message start.</returns>
     public AnthropicStreamPart Process(ServerSentEvent serverSentEvent)
     {
+        if (serverSentEvent.IsStreamFailure)
+            this.hasStreamFailed = true;
+
         if (serverSentEvent.Data.Length is 0)
             return AnthropicStreamPart.Nothing;
 
@@ -54,6 +88,7 @@ public sealed class AnthropicMessageStreamAccumulator
             return AnthropicStreamPart.Nothing;
         }
 
+        this.hasReadAnything = true;
         switch (line.Type)
         {
             case EVENT_MESSAGE_START:
@@ -136,7 +171,8 @@ public sealed class AnthropicMessageStreamAccumulator
     /// </summary>
     /// <returns>
     /// The answer, or null when the stream ended before the message did. Null is how a failed
-    /// request and a stream cut off mid-sentence look from here, and both end the round.
+    /// request and a stream cut off mid-sentence look from here, and both end the round; HasFailed
+    /// and End tell them apart.
     /// </returns>
     public AnthropicResponse? Build()
     {

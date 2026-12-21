@@ -177,6 +177,29 @@ public sealed class ChatCompletionToolCallingAdapterTests
         return JsonSerializer.Serialize(sent, ProviderJsonOptions.OPTIONS);
     }
 
+    [Test]
+    public async Task ARoundWhichEndedEarlyHandsOnNoCall()
+    {
+        //
+        // A stream which stopped in the middle of a call: its arguments may be cut off as well, so
+        // the loop gets the reason why the round ended and nothing to run.
+        //
+        var adapter = Adapter(
+        [
+            """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"web_search","arguments":"{\"query\":\"wea"}}]}}]}""",
+        ]);
+
+        ToolCallingRound? round = null;
+        await foreach (var streamEvent in adapter.ExecuteRoundAsync(null, true))
+            round = streamEvent.Round ?? round;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(round?.End, Is.EqualTo(ToolCallingRoundEnd.CUT_OFF), "The round still ends with its outcome, which says that it was cut off.");
+            Assert.That(round?.Calls, Is.Empty, "And the call it was writing is not handed on to be run.");
+        }
+    }
+
     /// <summary>
     /// Runs the next round and returns the prompt of every usage it passed on.
     /// </summary>

@@ -12,6 +12,7 @@ using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.Web;
 
 namespace AIStudio.Chat;
@@ -71,6 +72,28 @@ public sealed class ContentText : IContent
     /// for every answer written before AI Studio stored it.
     /// </summary>
     public DateTimeOffset? CompletedAt { get; set; }
+
+    /// <summary>
+    /// How this answer ended: complete, or stopped before the model finished it, see ToolCallingRoundEnd.
+    /// </summary>
+    /// <remarks>
+    /// An answer which stopped early looks like a finished one. The message about it disappears after
+    /// a few seconds, and the user may read the answer much later, so the answer itself keeps why it is
+    /// incomplete and shows that where its text stops. Complete for a prompt, for an answer the user
+    /// stopped, and for every answer written before AI Studio stored this.
+    /// </remarks>
+    public ToolCallingRoundEnd End { get; set; } = ToolCallingRoundEnd.COMPLETE;
+
+    /// <summary>
+    /// Whether the text holds nothing worth keeping: no text, and no word that it stopped early.
+    /// </summary>
+    /// <remarks>
+    /// An empty answer, e.g., of a request which failed or which the user stopped, leaves the chat, see
+    /// AIJobService. An answer which stopped early before the model wrote a word stays, so that it still
+    /// says why it is incomplete when the message about it is gone.
+    /// </remarks>
+    [JsonIgnore]
+    public bool IsEmpty => string.IsNullOrWhiteSpace(this.Text) && this.End is ToolCallingRoundEnd.COMPLETE;
 
     /// <summary>
     /// When the model thought while it wrote this answer, step by step, see ThinkingStep.
@@ -464,7 +487,7 @@ public sealed class ContentText : IContent
 
     /// <summary>
     /// Adds what one chunk of the stream brings to this answer: its text, its sources together with
-    /// their passages, and what the provider says the request cost.
+    /// their passages, what the provider says the request cost, and whether the answer stopped early.
     /// </summary>
     /// <remarks>
     /// The chat and the job service both write answers from a stream, and they used to do so step
@@ -487,6 +510,10 @@ public sealed class ContentText : IContent
             this.AddSources(chunk.Sources, chunk.Passages);
 
         this.RecordReportedUsage(chunk.Usage, modelId, blockCount);
+
+        // Only the last chunk of an answer which stopped early says so; every other one says nothing about the end:
+        if (chunk.End is not ToolCallingRoundEnd.COMPLETE)
+            this.End = chunk.End;
     }
 
     /// <summary>
@@ -557,9 +584,9 @@ public sealed class ContentText : IContent
     }
 
     /// <summary>
-    /// Completes the text once the answer is complete: without the think tags at its start and the blank
-    /// space around it, see RemoveThinkTags. The places of the tool calls and of the steps of thinking in
-    /// the text move along with it.
+    /// Completes the text once the answer is complete: without what is no part of the answer, see
+    /// WithoutWhatIsNoAnswer, and without the blank space around it. The places of the tool calls and of
+    /// the steps of thinking in the text move along with it.
     /// </summary>
     public void CompleteText()
     {
@@ -567,12 +594,34 @@ public sealed class ContentText : IContent
         this.RecordToolCallTextLengths();
 
         var text = this.Text;
-        var completedText = text.RemoveThinkTags().Trim();
-        var removedAtStart = text.Length - text.RemoveThinkTags().TrimStart().Length;
-        this.ToolCallTextLengths = [..this.ToolCallTextLengths.Select(length => Math.Clamp(length - removedAtStart, 0, completedText.Length))];
-        this.ThinkingSteps = [..this.ThinkingSteps.Select(step => step with { TextLength = Math.Clamp(step.TextLength - removedAtStart, 0, completedText.Length) })];
+        var completedText = WithoutWhatIsNoAnswer(text).Trim();
+        this.ToolCallTextLengths = [..this.ToolCallTextLengths.Select(length => PlaceInCompletedText(text, length, completedText.Length))];
+        this.ThinkingSteps = [..this.ThinkingSteps.Select(step => step with { TextLength = PlaceInCompletedText(text, step.TextLength, completedText.Length) })];
         this.Text = completedText;
     }
+
+    /// <summary>
+    /// The text without what the model wrote that is no part of its answer: the think tags at its start,
+    /// see RemoveThinkTags, and every note of AI Studio it wrote itself, see
+    /// ToolCallHistoryNote.RemoveNotesWrittenByModel.
+    /// </summary>
+    /// <remarks>
+    /// A model which sees the notes in front of its earlier answers may write one of its own. The chat
+    /// would show it, and an answer which starts with one would show as a code block of HTML, see
+    /// MarkdownRenderPlanner. Removed here, it neither shows nor leaves the app with a copy.
+    /// </remarks>
+    private static string WithoutWhatIsNoAnswer(string text) => ToolCallHistoryNote.RemoveNotesWrittenByModel(text.RemoveThinkTags());
+
+    /// <summary>
+    /// Where a place in the text lies once the text is complete, see CompleteText: everything removed
+    /// before it moves it forward, and a place within something removed moves to where that started.
+    /// </summary>
+    /// <param name="text">The text as it was streamed.</param>
+    /// <param name="place">The place in that text.</param>
+    /// <param name="completedLength">The length of the completed text.</param>
+    /// <returns>The place in the completed text.</returns>
+    private static int PlaceInCompletedText(string text, int place, int completedLength) =>
+        Math.Min(WithoutWhatIsNoAnswer(text[..Math.Clamp(place, 0, text.Length)]).TrimStart().Length, completedLength);
 
     /// <summary>
     /// Lets the step the model thinks in last until now, or starts a new one once text or a tool call
@@ -892,6 +941,7 @@ public sealed class ContentText : IContent
         Presentation = this.Presentation?.DeepClone(),
         Author = this.Author is null ? null : this.Author with { },
         CompletedAt = this.CompletedAt,
+        End = this.End,
         ThinkingSteps = [..this.ThinkingSteps.Select(step => step with { })],
         ToolCallTextLengths = [..this.ToolCallTextLengths],
         ToolInvocations = [..this.ToolInvocations.Select(x => new ToolInvocationTrace

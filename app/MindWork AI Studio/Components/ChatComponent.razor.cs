@@ -1774,6 +1774,21 @@ public partial class ChatComponent : MSGComponentBase
         return false;
     }
 
+    /// <summary>
+    /// The attributes of the message field, with the send shortcut as the settings name it right now.
+    /// </summary>
+    private Dictionary<string, object?> UserInputAttributes
+    {
+        get
+        {
+            this.SettingsManager.InjectSendShortcut(USER_INPUT_ATTRIBUTES);
+            return USER_INPUT_ATTRIBUTES;
+        }
+    }
+
+    /// <summary>
+    /// Reacts to a key pressed in the message field, see SendBehaviorExtensions.IsSendShortcut.
+    /// </summary>
     private async Task InputKeyEvent(KeyboardEventArgs keyEvent)
     {
         if(this.toolsAndDataPanel?.IsVisible ?? false)

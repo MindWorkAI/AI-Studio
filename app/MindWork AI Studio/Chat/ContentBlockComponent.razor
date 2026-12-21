@@ -131,12 +131,9 @@
                                         if (step.Thinking is { } thinking)
                                         {
                                             var isRunning = this.IsRunning(thinking);
-                                            <div class="answer-step">
-                                                <MudIcon Icon="@AppIcons.REASONING" Class="answer-step-icon"/>
-                                                <span class="@(isRunning ? "answer-step-thinking is-running" : "answer-step-thinking")">
-                                                    @(isRunning ? T("Thinking...") : string.Format(T("Thought for {0}"), ThinkingDuration(thinking.Duration)))
-                                                </span>
-                                            </div>
+                                            <AnswerStepRow Icon="@AppIcons.REASONING" IsRunning="@isRunning">
+                                                @(isRunning ? T("Thinking...") : string.Format(T("Thought for {0}"), ThinkingDuration(thinking.Duration)))
+                                            </AnswerStepRow>
                                         }
                                         else if (step.ToolCall is { } invocation)
                                         {
@@ -224,12 +221,25 @@
                                     @if (textContent.IsToolRunning)
                                     {
                                         @* The tool which runs right now, until its call takes its place: *@
-                                        <div class="answer-step">
-                                            <MudIcon Icon="@AppIcons.TOOL" Class="answer-step-icon"/>
-                                            <span class="answer-step-name is-running">@string.Join(", ", textContent.ToolRuntimeStatus.ToolNames)</span>
-                                        </div>
+                                        <AnswerStepRow Icon="@AppIcons.TOOL" IsRunning="@true">
+                                            <span class="answer-step-name">@string.Join(", ", textContent.ToolRuntimeStatus.ToolNames)</span>
+                                        </AnswerStepRow>
+                                    }
+                                    else if (IsWritingText(textContent))
+                                    {
+                                        @* While the model writes, the last step says so, as "Thinking..." does while it thinks: *@
+                                        <AnswerStepRow Icon="@AppIcons.ANSWER_WRITING" IsRunning="@true">
+                                            @T("Writing...")
+                                        </AnswerStepRow>
                                     }
                                 </ContentPresentationView>
+                                @if (isComplete && this.IncompleteAnswerNote(textContent) is { Length: > 0 } incompleteAnswerNote)
+                                {
+                                    @* Where the text of an answer which stopped early ends, why it stopped, also long after the message about it is gone: *@
+                                    <AnswerStepRow Icon="@AppIcons.WARNING" Color="Color.Warning">
+                                        @incompleteAnswerNote
+                                    </AnswerStepRow>
+                                }
                                 @if (isComplete && textContent.Sources.Count > 0)
                                 {
                                     <SourcesList Sources="@textContent.Sources" Passages="@textContent.SourcePassages"/>
@@ -285,13 +295,17 @@
        not apply to the message stays out, one which has to wait shows grayed, and without any entry, the
        menu stays out. Below a prompt bubble, the row stands on the right and starts with the time, so
        that its buttons end at the edge of the bubble. An opened message which is longer than the clamp
-       can be clamped again from here, with the icon of Collapse all, see ContentBlockComponent.razor.css. *@
+       can be clamped again from here, with the icon of Collapse all, see ContentBlockComponent.razor.css.
+       The row of an answer still being written waits until it is complete, see is-being-written there. *@
     <div class="message-actions d-flex align-center" @ref="this.actionsElement">
         @if (this.ShowsTime && this.IsPromptBubble)
         {
             @timeSince
         }
-        <MudCopyClipboardButton Content="@this.Content" Type="@this.Type" Size="Size.Small" IsAIGenerated="@this.GetsAIGeneratedContentDisclosure"/>
+        @if (this.IsCopyOffered)
+        {
+            <MudCopyClipboardButton Content="@this.Content" Type="@this.Type" Size="Size.Small" IsAIGenerated="@this.GetsAIGeneratedContentDisclosure"/>
+        }
         @if (this.IsEditOffered)
         {
             <MudTooltip Text="@T("Edit")" Placement="Placement.Top">
@@ -359,8 +373,8 @@
                 }
                 @if (this.IsDetailsOffered)
                 {
-                    @* The details of an answer open as a card beside the menu, also while it is being
-                       written: who wrote it, when, how long it took, and what it used. *@
+                    @* The details of an answer open as a card beside the menu, once it is complete:
+                       who wrote it, when, how long it took, and what it used. *@
                     <MudMenu StartIcon="@AppIcons.INFO" Label="@T("Details")">
                         <div class="answer-details">
                             @if (this.Author is { } author)
@@ -371,17 +385,7 @@
                                 <span>@author.ModelId</span>
                             }
                             <span class="mud-text-secondary">@T("Started")</span>
-                            @if (this.Content.IsStreaming || this.Content.InitialRemoteWait)
-                            {
-                                <span class="d-flex align-center flex-wrap gap-1">
-                                    @string.Format(T("{0}, still writing"), this.StartedTime)
-                                    <ElapsedTime Start="@this.Time"/>
-                                </span>
-                            }
-                            else
-                            {
-                                <span>@this.StartedText</span>
-                            }
+                            <span>@this.StartedText</span>
                             @* The labels of the author line in full, one row for each place the data went: *@
                             @foreach (var label in this.ToolsLabels)
                             {

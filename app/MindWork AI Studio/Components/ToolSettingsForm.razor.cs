@@ -157,10 +157,44 @@ public partial class ToolSettingsForm : MSGComponentBase
     {
         var description = section.Implementation.GetSettingsFieldDescription(fieldName, fieldDefinition);
         var defaultValue = GetFieldDefaultValue(section, fieldName, fieldDefinition);
-        if (string.IsNullOrWhiteSpace(defaultValue))
+
+        // A choice names its default in the entry which leaves the field to it, see GetDefaultOptionLabel:
+        if (string.IsNullOrWhiteSpace(defaultValue) || fieldDefinition.GetOptions().Count > 0)
             return description;
 
         return string.Format(T("{0} Default: {1}"), description, defaultValue);
+    }
+
+    /// <summary>
+    /// The name of the entry which leaves an optional choice to its default.
+    /// </summary>
+    /// <remarks>
+    /// The entry stores no value, so the tool falls back to its own default: an organization's
+    /// default only pre-fills the field, and stays out once the user saved the entry. The entry
+    /// therefore names that default as its option does, or as the tool words it when it is none
+    /// of the options. A tool which names no default keeps "Not set".
+    /// </remarks>
+    private string GetDefaultOptionLabel(ToolSettingsSection section, string fieldName, ToolSettingsFieldDefinition fieldDefinition, IReadOnlyList<ToolSettingsOption> fieldOptions)
+    {
+        var defaultLabel = section.Implementation.GetSettingsFieldDefaultLabel(fieldName, fieldDefinition);
+        if (string.IsNullOrWhiteSpace(defaultLabel))
+        {
+            var defaultValue = GetFieldDefaultValue(section, fieldName, fieldDefinition);
+            defaultLabel = fieldOptions.FirstOrDefault(option => string.Equals(option.Value, defaultValue, StringComparison.Ordinal))?.Label;
+        }
+
+        return string.IsNullOrWhiteSpace(defaultLabel) ? T("Not set") : string.Format(T("{0} (default)"), defaultLabel);
+    }
+
+    /// <summary>
+    /// What a choice shows for its value: the name of the option rather than the stored value.
+    /// </summary>
+    private string GetChoiceText(ToolSettingsSection section, string fieldName, ToolSettingsFieldDefinition fieldDefinition, IReadOnlyList<ToolSettingsOption> fieldOptions, string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return section.Definition.SettingsSchema.Required.Contains(fieldName) ? string.Empty : this.GetDefaultOptionLabel(section, fieldName, fieldDefinition, fieldOptions);
+
+        return fieldOptions.FirstOrDefault(option => string.Equals(option.Value, value, StringComparison.Ordinal))?.Label ?? value;
     }
 
     private bool IsFieldDisabled(ToolSettingsSection section, string fieldName) => this.ToolSettingsService.IsFieldLocked(section.Definition, fieldName);

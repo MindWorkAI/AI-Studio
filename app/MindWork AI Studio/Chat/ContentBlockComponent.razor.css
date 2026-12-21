@@ -291,7 +291,9 @@
 /*
  * The parts of an answer in the order they happened: quiet rows in the secondary text color for each step
  * of thinking and each tool call, between the parts of the text the model wrote. A tool call opens its
- * arguments and result below its row, behind a line which runs down from its icon.
+ * arguments and result below its row, behind a line which runs down from its icon. Every other line about
+ * the answer, such as "Writing..." or why it stopped early, is an AnswerStepRow in the same row, so that all
+ * their icons stand in one column.
  */
 .answer-flow ::deep .answer-step {
     display: flex;
@@ -408,32 +410,6 @@
 }
 
 /*
- * While the steps go on, their line pulses gently, in place of a progress bar, and so does a tool while
- * it runs.
- */
-.answer-step-thinking.is-running,
-.answer-step-name.is-running {
-    animation: answer-steps-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes answer-steps-pulse {
-    0%, 100% {
-        opacity: 1;
-    }
-
-    50% {
-        opacity: 0.45;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .answer-step-thinking.is-running,
-    .answer-step-name.is-running {
-        animation: none;
-    }
-}
-
-/*
  * The details of an answer, in the card beside its menu: the names on the left, in the secondary
  * color, what they hold on the right.
  */
@@ -481,4 +457,13 @@
 .message-block.has-hover-actions:has(:focus-visible) .message-actions,
 .message-block.has-hover-actions.is-menu-open .message-actions {
     opacity: 1;
+}
+
+/*
+ * The actions of an answer still being written wait until it is complete, since they would act on
+ * half an answer. Their row keeps its room, so nothing moves when they show up. Hidden rather than
+ * transparent, so neither the pointer nor the keyboard reaches them meanwhile.
+ */
+.message-block.is-being-written .message-actions {
+    visibility: hidden;
 }
