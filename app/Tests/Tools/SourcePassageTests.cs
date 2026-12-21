@@ -216,6 +216,24 @@ public sealed class SourcePassageTests
         }
     }
 
+    [Test]
+    public void APassageOfAPresentationNamesItsSlides()
+    {
+        SourcePassage[] slides = [Passage(MANUAL_URL, "Outlook.") with { StartSlide = 9 }, Passage(MANUAL_URL, "Agenda.") with { StartSlide = 2, EndSlide = 3 }];
+
+        var location = slides.GetLocation();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(location, Is.Not.Null);
+            Assert.That(location!.Ranges, Is.EqualTo(new[] { new LocationRange(2, 3), new LocationRange(9, 9) }), "The slides follow the order of the presentation, and a slide range stays a range.");
+            Assert.That(location.ArePages, Is.False, "No program can be told to open a presentation at a slide, so a slide becomes no link.");
+            Assert.That(slides[0].GetLocationLabel(), Is.Not.EqualTo(Passage(MANUAL_URL, "Outlook.", pageNumber: 9).GetLocationLabel()), "Slides are not called pages.");
+            Assert.That(slides[0].GetLocationRange(), Is.EqualTo(new LocationRange(9, 9)), "The dialog orders the passages of a presentation by their slides.");
+            Assert.That(new[] { slides[0] with { PageNumber = 4 } }.GetLocation()!.ArePages, Is.True, "Where there are pages, they say better where a passage is.");
+        }
+    }
+
     /// <remarks>
     /// Rows start anew in every sheet, so each sheet is named with its rows. The AI receives the
     /// passages in any order; the sheets follow the order of the document, which is the order of

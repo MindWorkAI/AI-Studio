@@ -118,11 +118,23 @@ public sealed record SourcePassage
     public int? EndLine { get; set; }
 
     /// <summary>
+    /// The slide the passage starts on, counted from one, for a presentation, or null.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? StartSlide { get; set; }
+
+    /// <summary>
+    /// The slide the passage ends on, or null when it is not known.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? EndSlide { get; set; }
+
+    /// <summary>
     /// Which part of its document the passage is, counted from one, or null when the data source
     /// does not say.
     /// </summary>
     /// <remarks>
-    /// Names the place of a passage which says neither pages, nor rows, nor lines, e.g., one
+    /// Names the place of a passage which says neither pages, nor slides, nor rows, nor lines, e.g., one
     /// indexed before these were kept. Wherever they are known, they say it better, see
     /// SourcePassageExtensions.GetLocation.
     /// </remarks>

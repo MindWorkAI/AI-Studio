@@ -38,13 +38,13 @@ public static class SourcePassageExtensions
         public bool HoldsTextsToStore => passage.ProvenanceId is null && (passage.Text.Length > 0 || passage.SurroundingContent.Count > 0);
 
         /// <summary>
-        /// Names where the passage is in its document, e.g., "Page 4", "Pages 4–5", "Budget: rows 3–9", "Lines 40–85", or "Part 3".
+        /// Names where the passage is in its document, e.g., "Page 4", "Pages 4–5", "Slide 7", "Budget: rows 3–9", "Lines 40–85", or "Part 3".
         /// </summary>
         /// <returns>The location, or an empty string when the data source does not say.</returns>
         public string GetLocationLabel() => GetLocationLabel([passage]);
 
         /// <summary>
-        /// Where the passage is in its document, as numbers only, e.g., its pages 4–5, its lines 40–85, or its part 3.
+        /// Where the passage is in its document, as numbers only, e.g., its pages 4–5, its slide 7, its lines 40–85, or its part 3.
         /// </summary>
         /// <remarks>
         /// Orders the passages of one document, in the order of the document. The passages of the
@@ -125,9 +125,9 @@ public static class SourcePassageExtensions
         /// </summary>
         /// <remarks>
         /// A document with pages is named by its pages: they are what the user finds again in the
-        /// document, and what a program can open it at. A table without sheets, such as a CSV file, is
-        /// named by its rows, and a text by its lines. Rows and lines are nothing a program can open a
-        /// document at, so they become no links. A document which says none of them is named by the
+        /// document, and what a program can open it at. A presentation is named by its slides, a table
+        /// without sheets, such as a CSV file, by its rows, and a text by its lines. Slides, rows, and
+        /// lines are nothing a program can open a document at, so they become no links. A document which says none of them is named by the
         /// parts it was split into for the search. Either way, the numbers follow the order of the
         /// document, each once: two passages on the same page name that page once, and pages which
         /// follow each other form one range, see Merge. An end which is not after the start names no
@@ -146,6 +146,14 @@ public static class SourcePassageExtensions
 
             if (pages.Count > 0)
                 return CreateLocation(pages, TB("Page {0}"), TB("Pages {0}"), arePages: true);
+
+            var slides = passagesOfDocument
+                .Where(passage => passage.StartSlide is > 0)
+                .Select(passage => RangeOf(passage.StartSlide!.Value, passage.EndSlide))
+                .ToList();
+
+            if (slides.Count > 0)
+                return CreateLocation(slides, TB("Slide {0}"), TB("Slides {0}"), arePages: false);
 
             var rows = passagesOfDocument
                 .Where(passage => passage is { StartRow: > 0, SheetName: null or "" })
