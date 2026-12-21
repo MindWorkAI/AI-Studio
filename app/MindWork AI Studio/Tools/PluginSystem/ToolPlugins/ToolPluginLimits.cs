@@ -67,4 +67,46 @@ public static class ToolPluginLimits
     /// reaches no file but its modules, so a plugin has no use for large files anyway.
     /// </remarks>
     public const long MAX_PLUGIN_SIZE = 64 * 1024 * 1024;
+
+    /// <summary>
+    /// How many lines one call of a tool may write into the log.
+    /// </summary>
+    /// <remarks>
+    /// Every log line of the .NET server travels to the runtime, which drops lines once its queue is
+    /// full. A plugin which logs in a loop would push out the lines of everything else. The lines
+    /// beyond this limit are counted and reported once, at the end of the call.
+    /// </remarks>
+    public const int MAX_LOG_LINES_PER_CALL = 20;
+
+    /// <summary>
+    /// How many characters one log line of a plugin may have.
+    /// </summary>
+    public const int MAX_LOG_LINE_LENGTH = 1_000;
+
+    /// <summary>
+    /// How many characters an error or a refusal of a plugin may have when it reaches the model and the user.
+    /// </summary>
+    public const int MAX_MESSAGE_LENGTH = 1_000;
+
+    /// <summary>
+    /// How deeply the result of a call may nest.
+    /// </summary>
+    /// <remarks>
+    /// The limit also ends a table which contains itself, which Lua allows.
+    /// </remarks>
+    public const int MAX_RESULT_DEPTH = 32;
+
+    /// <summary>
+    /// How many values the result of a call may hold, all tables and their contents together.
+    /// </summary>
+    /// <remarks>
+    /// The executor cuts every result to what the model may read anyway. This limit only keeps a
+    /// plugin from building a huge result in memory first.
+    /// </remarks>
+    public const int MAX_RESULT_VALUES = 100_000;
+
+    /// <summary>
+    /// How many sources the result of a call may name.
+    /// </summary>
+    public const int MAX_SOURCES = 50;
 }
