@@ -133,6 +133,35 @@ public sealed class SourcePassageTests
         }
     }
 
+    /// <remarks>
+    /// A search may find something on each of the pages 11 to 28. Named one by one, they would make a
+    /// title of eighteen numbers; as one range, the dialog of the passages still reaches every page.
+    /// </remarks>
+    [Test]
+    public void PagesWhichFollowEachOtherFormOneRange()
+    {
+        SourcePassage[] passages =
+        [
+            Passage(HANDBOOK_URL, "Exports.", pageNumber: 13),
+            Passage(HANDBOOK_URL, "Revenue.", pageNumber: 11),
+            Passage(HANDBOOK_URL, "Costs.", pageNumber: 12),
+            Passage(HANDBOOK_URL, "Staff.", pageNumber: 20, endPageNumber: 21),
+            Passage(HANDBOOK_URL, "Outlook.", pageNumber: 21, endPageNumber: 22),
+            Passage(HANDBOOK_URL, "Risks.", pageNumber: 33),
+        ];
+
+        SourcePassage[] lines = [Passage(MANUAL_URL, "Earlier.") with { StartLine = 40, EndLine = 85 }, Passage(MANUAL_URL, "Later.") with { StartLine = 86 }];
+        SourcePassage[] rows = [Passage(HANDBOOK_URL, "Rent.") with { SheetName = "Budget", StartRow = 3, EndRow = 9 }, Passage(HANDBOOK_URL, "Food.") with { SheetName = "Budget", StartRow = 10 }];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(passages.GetLocation()!.Ranges, Is.EqualTo(new[] { new LocationRange(11, 13), new LocationRange(20, 22), new LocationRange(33, 33) }), "Pages which follow each other or overlap form one range, and a gap starts the next one.");
+            Assert.That(new[] { Passage(HANDBOOK_URL, "Revenue.", pageNumber: 4), Passage(HANDBOOK_URL, "Costs.", pageNumber: 5) }.GetLocationLabel(), Is.EqualTo(Passage(HANDBOOK_URL, "Revenue.", pageNumber: 4, endPageNumber: 5).GetLocationLabel()), "Two pages next to each other read like one passage across both.");
+            Assert.That(lines.GetLocation()!.Ranges, Is.EqualTo(new[] { new LocationRange(40, 86) }), "Lines join like pages.");
+            Assert.That(rows.GetLocationLabel(), Does.Contain("3–10"), "So do the rows of a sheet.");
+        }
+    }
+
     [Test]
     public void TheLocationKeepsItsPagesApartFromItsWords()
     {
