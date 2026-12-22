@@ -22,6 +22,7 @@ using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
 using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
@@ -296,6 +297,8 @@ internal sealed class Program
         builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
         builder.Services.AddSingleton<DocumentTemplateFillingOperation>();
         builder.Services.AddSingleton<ImageDescriptionOperation>();
+        builder.Services.AddSingleton<IAIOperation<ImageDescriptionRequest, ImageDescriptionResult>>(services => services.GetRequiredService<ImageDescriptionOperation>());
+        builder.Services.AddSingleton<ImageDescriptionService>();
         builder.Services.AddSingleton<DocumentTemplateStructureService>();
         builder.Services.AddSingleton<DocumentTemplateFillingService>();
         builder.Services.AddTransient<AssistantPluginAuditService>();

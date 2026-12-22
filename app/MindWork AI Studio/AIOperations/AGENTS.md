@@ -71,8 +71,9 @@ Build the options of a caller in one place, so that a check in advance counts th
 `ClassicRagProviderOptions` serves the classic RAG process and `DataSourceService`,
 `AssistantPluginAuditService.GetProviderOptions` the audit, `ReadWebContent.GetCleanerProviderOptions` the text
 content cleaner, `ChatCompressionService.GetProviderOptions` the summary of a chat,
-`DocumentTemplateStructureService.GetProviderOptions` the analysis of document templates, and
-`DocumentTemplateFillingService.GetProviderOptions` their filling.
+`DocumentTemplateStructureService.GetProviderOptions` the analysis of document templates,
+`DocumentTemplateFillingService.GetProviderOptions` their filling, and
+`ImageDescriptionService.GetProviderOptions` the description of images.
 
 ## Settings
 
