@@ -40,6 +40,14 @@ impl<R: Read + Seek> FileSource<R> {
         })
     }
 
+    /// How many bytes the file has. The position stays the same.
+    pub(super) fn byte_count(&mut self) -> Result<u64> {
+        let position = self.position;
+        let byte_count = self.seek(SeekFrom::End(0))?;
+        self.seek(SeekFrom::Start(position))?;
+        Ok(byte_count)
+    }
+
     /// The first failed access to the file, if there was one.
     ///
     /// Whatever a decoder returned after it is worthless, even when it reported a success.
@@ -293,6 +301,18 @@ pub(super) mod tests {
         assert_eq!(source.read(&mut bytes).unwrap(), 5, "Only five bytes are left.");
         assert_eq!(source.read(&mut bytes).unwrap(), 0);
         assert!(source.into_failure().is_none(), "The end of a file is no failure.");
+    }
+
+    #[test]
+    fn counting_the_bytes_keeps_the_position() {
+        let mut source = FileSource::new(CountingFile::new(sample_bytes(100))).unwrap();
+        source.seek(SeekFrom::Start(40)).unwrap();
+        assert_eq!(source.byte_count().unwrap(), 100);
+        assert_eq!(source.stream_position().unwrap(), 40);
+
+        let mut rest = Vec::new();
+        source.read_to_end(&mut rest).unwrap();
+        assert_eq!(rest, sample_bytes(100)[40..]);
     }
 
     #[test]

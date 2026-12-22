@@ -565,11 +565,14 @@ fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat
         return Err(ImageFailure::new(ImageErrorCode::ContentMismatch, "The image content does not match its file extension."));
     }
 
-    if format == ImageFormat::Jpeg {
-        return jpeg::decode_oriented(reader.into_inner(), MAX_EDGE_PIXELS);
+    let source = reader.into_inner();
+    match format {
+        ImageFormat::Jpeg => return jpeg::decode_oriented(source, MAX_EDGE_PIXELS),
+        ImageFormat::WebP => ensure_webp_fits_into_memory(source)?,
+        _ => {}
     }
 
-    let mut decoder = reader.into_decoder().map_err(decoding_failure)?;
+    let mut decoder = ImageReader::with_format(source, format).into_decoder().map_err(decoding_failure)?;
     let orientation = decoder.orientation().map_err(decoding_failure)?;
 
     //
@@ -581,6 +584,20 @@ fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat
     let image = DynamicImage::from_decoder(decoder).map_err(decoding_failure)?;
     let (width, height) = (image.width(), image.height());
     Ok(OrientedImage::new(image, width, height, orientation))
+}
+
+/// Refuses a WebP file which is too large to be loaded into memory.
+///
+/// The decoder cannot read a lossy WebP image piece by piece: it loads all of its data and copies
+/// it once. Its EXIF data are loaded without a limit as well. So the file counts twice, before
+/// anything but its first bytes is read. The largest photos stay far below that, since a WebP image
+/// has at most 16,383 pixels on each edge.
+fn ensure_webp_fits_into_memory<R: Read + Seek>(source: &mut FileSource<R>) -> Result<(), ImageFailure> {
+    let file_bytes = source
+        .byte_count()
+        .map_err(|error| ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be read: {error}")))?;
+
+    ensure_decoding_memory(file_bytes.saturating_mul(2))
 }
 
 /// Refuses an image whose decoding would take up more memory than the image crate allows by default,
@@ -1031,6 +1048,25 @@ mod tests {
         write_jpeg_with_orientation(&path, 20, 10, 6);
         let prepared = prepare_for_model(&path, u64::MAX).unwrap();
         assert_eq!((prepared.width, prepared.height), (10, 20), "Orientation 6 turns the image by 90 degrees.");
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_webp_file_which_does_not_fit_into_memory_twice_is_refused() {
+        const LARGEST_FILE_BYTES: u64 = 256 * 1024 * 1024;
+
+        let path = temporary_image_path("webp");
+        DynamicImage::new_rgb8(9, 7).save_with_format(&path, ImageFormat::WebP).unwrap();
+
+        //
+        // Making the file longer writes nothing, and the decoder ignores what follows the image:
+        //
+        let file = File::options().write(true).open(&path).unwrap();
+        file.set_len(LARGEST_FILE_BYTES).unwrap();
+        assert_eq!(prepare_for_model(&path, u64::MAX).unwrap().width, 9);
+
+        file.set_len(LARGEST_FILE_BYTES + 1).unwrap();
+        assert_eq!(prepare_for_model(&path, u64::MAX).err().unwrap().code, ImageErrorCode::TooManyPixels);
         std::fs::remove_file(path).unwrap();
     }
 
