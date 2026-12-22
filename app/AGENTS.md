@@ -54,6 +54,19 @@ Key structure:
 - **Static files and the browser cache** - When the developer starts the app from Rider, the embedded browser of Tauri keeps the static files under `wwwroot/`, such as `app.css` or a script, in its cache. The app then still shows the old file, and a change seems not to work. Whenever you changed such a file, tell the developer to clear that cache through the developer tools of the embedded browser before testing, and only the cache: the website data hold the session cookie, and without it the window shows "This window cannot access AI Studio. Please restart AI Studio." until the .NET server starts again. Users of a release are not affected.
 - **Production environment** - Runtime launches .NET sidecar with environment variables
 
+## Interface Design
+
+**Documentation:** `documentation/Design.md`
+
+Read it before you plan or change anything users see, also a feature which arrives with a merge of `main`. Its rules carry IDs, such as C3; name the ones your plan touches.
+
+- **Never break a rule silently.** When a rule is in the way, stop and ask the developer: name the rule, say why it is in the way, and first offer the closest solution which keeps it. Build an agreed exception only together with the comment `Design exception <ID>: <reason>` at the code and a line under "Exceptions" in `Design.md`.
+- **Visual decisions come first.** A new element in the main view, a new meaning of a color or an icon, and a size which the registry lacks are drawn and decided by the developer before anything is built.
+- **Rules can change.** Anyone may change or replace a rule, with a reason which a later developer can follow, recorded under "Rule History" in `Design.md`. As an agent, change a rule only after the developer agreed.
+- **Never copy a pattern from older code**; take the one `Design.md` names.
+- **Keep the registry current.** A size, color, or icon used for a new kind of element goes into the registry of `Design.md`.
+- **A pull request which changes what users see** gets the section "Design" in its description: the rules it breaks, with their reasons, the registry entries it adds, and screenshots of its states in light and dark mode; "none" when nobody sees the change.
+
 ## Tests
 
 An assembly-wide `[SetUpFixture]` in `app/Tests/TestHost.cs` fills the static application state that
