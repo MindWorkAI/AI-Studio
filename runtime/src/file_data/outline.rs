@@ -988,21 +988,7 @@ mod tests {
             "<< /Title (Unterkapitel) /Parent 6 0 R /Dest [4 0 R /Fit] >>".to_string(),
         ];
 
-        let mut pdf = b"%PDF-1.4\n".to_vec();
-        let mut offsets = Vec::new();
-        for (index, object) in objects.iter().enumerate() {
-            offsets.push(pdf.len());
-            pdf.extend(format!("{number} 0 obj\n{object}\nendobj\n", number = index + 1).as_bytes());
-        }
-
-        let xref = pdf.len();
-        pdf.extend(format!("xref\n0 {size}\n0000000000 65535 f \n", size = objects.len() + 1).as_bytes());
-        for offset in offsets {
-            pdf.extend(format!("{offset:010} 00000 n \n").as_bytes());
-        }
-
-        pdf.extend(format!("trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF", size = objects.len() + 1).as_bytes());
-        pdf
+        crate::file_data::tests::pdf_of_objects(&objects, "")
     }
 
     /// Needs PDFium, which the build script puts into `resources/libraries`, so it runs only when
@@ -1010,8 +996,7 @@ mod tests {
     #[tokio::test]
     #[ignore]
     async fn the_outline_of_a_pdf_lists_its_bookmarks_with_their_pages() {
-        let library_directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/libraries");
-        *crate::pdfium::PDFIUM_LIB_PATH.lock().expect("the path of PDFium must be settable") = Some(library_directory.to_string_lossy().to_string());
+        crate::file_data::tests::use_bundled_pdfium();
 
         let outline = outline_of_file("Bericht.pdf", &pdf_with_bookmarks(), |_| {}).await.expect("the outline must be made");
         assert_eq!((outline.format.as_str(), outline.unit, outline.unit_count, outline.has_more), ("pdf", ReadUnit::Page, Some(2), false));
