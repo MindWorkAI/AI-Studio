@@ -198,6 +198,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
             new ConfluenceSearchTool(null!, null!, toolSettingsService, null!),
             new WebSearchTool([new SearXNGSearchBackend(), new StaanSearchBackend(), new TavilySearchBackend()], null!, null!, NullLogger<WebSearchTool>.Instance),
             new SemanticSearchTool(this.SettingsManager, null!, null!, null!, NullLogger<SemanticSearchTool>.Instance),
+            new AskAboutAttachedImageTool(null!, null!, null!, NullLogger<AskAboutAttachedImageTool>.Instance),
             new SearchMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance),
             new ReadMailTool(this.SettingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance),
             new CountMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),

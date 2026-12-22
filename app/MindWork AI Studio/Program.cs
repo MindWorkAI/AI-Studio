@@ -224,6 +224,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IWebSearchBackend, TavilySearchBackend>();
         builder.Services.AddSingleton<IToolImplementation, WebSearchTool>();
         builder.Services.AddSingleton<IToolImplementation, SemanticSearchTool>();
+        builder.Services.AddSingleton<IToolImplementation, AskAboutAttachedImageTool>();
         builder.Services.AddSingleton<IToolImplementation, SearchMailsTool>();
         builder.Services.AddSingleton<IToolImplementation, ReadMailTool>();
         builder.Services.AddSingleton<IToolImplementation, CountMailsTool>();

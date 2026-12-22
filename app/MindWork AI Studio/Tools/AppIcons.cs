@@ -59,6 +59,9 @@ public static class AppIcons
     /// <summary>Marks AI Studio itself, such as its version or its app options.</summary>
     public const string APP = LucideIcons.APP_WINDOW;
 
+    /// <summary>Lets the AI ask about an image attached to a chat.</summary>
+    public const string ASK_ABOUT_IMAGE = LucideIcons.MESSAGE_CIRCLE_QUESTION_MARK;
+
     /// <summary>Marks an update of AI Studio, such as checking for one or one being available.</summary>
     public const string APP_UPDATE = LucideIcons.PACKAGE_CHECK;
 

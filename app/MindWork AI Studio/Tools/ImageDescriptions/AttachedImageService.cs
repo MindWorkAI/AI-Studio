@@ -1,3 +1,4 @@
+using AIStudio.AIOperations;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
@@ -24,7 +25,9 @@ namespace AIStudio.Tools.ImageDescriptions;
 /// sends no image, rather than an unfiltered one.<br/><br/>
 ///
 /// A chat keeps the texts about its images like those of its documents, see FileAttachment.ProvenanceId. So the model reads
-/// the same about an image in every request, also when the file is gone by now, and nobody describes it twice.
+/// the same about an image in every request, also when the file is gone by now, and nobody describes it twice.<br/><br/>
+///
+/// What the texts leave out, the model asks for later through Ask About Attached Image, see AskAsync.
 /// </remarks>
 public sealed class AttachedImageService(SettingsManager settingsManager, ImageDescriptionService imageDescriptionService, DatabaseClientProvider databaseClientProvider, PromptInjectionGuardService guardService, MessageBus messageBus, ILogger<AttachedImageService> logger)
 {
@@ -64,6 +67,77 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     internal const int MAX_QUESTION_CHARACTERS = 4_000;
 
     /// <summary>
+    /// Whether the app settings let a model describe the attached images, rather than sending or dropping them.
+    /// </summary>
+    public bool DescribesImages => settingsManager.ConfigurationData.App.ImageInputMode is ImageInputMode.DESCRIBE;
+
+    /// <summary>
+    /// The images attached to a chat, each with the number under which its message names it to the model.
+    /// </summary>
+    /// <remarks>
+    /// The only place which counts them: the messages and the tool which asks about an image must mean the same one. The
+    /// numbers count on through the whole chat, so a new message leaves those of the earlier ones as they are.
+    /// </remarks>
+    /// <param name="thread">The chat.</param>
+    /// <returns>The images in the order of the messages.</returns>
+    public static IReadOnlyList<NumberedImage> ImagesOf(ChatThread thread) =>
+        [..MessagesWithImagesOf(thread).SelectMany(block => TextOf(block).AttachedImages).Select((image, index) => new NumberedImage(index + 1, image))];
+
+    /// <summary>
+    /// The messages which send images: without a text, a message is left out of a request as a whole.
+    /// </summary>
+    private static List<ContentBlock> MessagesWithImagesOf(ChatThread thread) =>
+        thread.Blocks.Where(block => block is { ContentType: ContentType.TEXT, Content: ContentText { IsStreaming: false } text } && !string.IsNullOrWhiteSpace(text.Text) && text.FileAttachments.ContainsImages()).ToList();
+
+    /// <summary>
+    /// Whether the model of a chat may ask another one about the attached images.
+    /// </summary>
+    /// <remarks>
+    /// Only where it knows them from their descriptions, and as long as the file of at least one image is there: a model has
+    /// to look at the image again for an answer.
+    /// </remarks>
+    /// <param name="provider">The provider of the chat.</param>
+    /// <param name="thread">The chat.</param>
+    /// <param name="component">The component the chat runs in.</param>
+    /// <param name="draftAttachments">What is attached to the message being written, which the chat does not hold yet; null for nothing.</param>
+    /// <returns>True when there is an image to ask about and a model which may look at it.</returns>
+    public bool AnswersQuestions(AIStudio.Settings.Provider provider, ChatThread thread, Components component, IEnumerable<FileAttachment>? draftAttachments = null)
+    {
+        if (!this.DescribesImages || !ImagesOf(thread).Select(image => image.Attachment).Concat(draftAttachments ?? []).Any(attachment => attachment is { IsImage: true, Exists: true }))
+            return false;
+
+        return this.Check(provider, thread.CaptureRestrictions(), component).Delivery is ImageDelivery.DESCRIBED;
+    }
+
+    /// <summary>
+    /// Tells in advance which provider would look at an attached image to answer a question about it.
+    /// </summary>
+    /// <param name="chatProviderId">The ID of the provider of the chat.</param>
+    /// <param name="chatProviderConfidence">How much that provider is trusted.</param>
+    /// <param name="thread">The chat.</param>
+    /// <returns>The choice, with the reasons why the others were not chosen.</returns>
+    public AIOperationProviderChoice PreviewProvider(string chatProviderId, ConfidenceLevel chatProviderConfidence, ChatThread thread) =>
+        imageDescriptionService.PreviewProvider(chatProviderId, this.RestrictionsForDescribing(chatProviderConfidence, thread.CaptureRestrictions(), thread.RuntimeComponent));
+
+    /// <summary>
+    /// Asks a model about an attached image, for the model of the chat.
+    /// </summary>
+    /// <remarks>
+    /// The model has to meet the same as the one which described the image for the chat. Usually, it is the same one: then
+    /// the description is stored, and it writes only the answer.
+    /// </remarks>
+    /// <param name="image">The image.</param>
+    /// <param name="question">What the model of the chat wants to know.</param>
+    /// <param name="chatProviderId">The ID of the provider of the chat.</param>
+    /// <param name="chatProviderConfidence">How much that provider is trusted.</param>
+    /// <param name="thread">The chat.</param>
+    /// <param name="reportingScope">The action which reports what the filter removed.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The filtered description and answer, and what is missing of them.</returns>
+    public Task<ImageDescriptionOutcome> AskAsync(FileAttachment image, string question, string chatProviderId, ConfidenceLevel chatProviderConfidence, ChatThread thread, PromptInjectionReportingScope reportingScope, CancellationToken token = default) =>
+        imageDescriptionService.DescribeAsync(image.FilePath, question, chatProviderId, this.RestrictionsForDescribing(chatProviderConfidence, thread.CaptureRestrictions(), thread.RuntimeComponent), reportingScope, token);
+
+    /// <summary>
     /// Tells in advance what happens to images attached to a chat.
     /// </summary>
     /// <param name="provider">The provider of the chat.</param>
@@ -83,7 +157,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
                     : AttachedImageCheck.LeftOut(AttachedImageIssue.MODEL_READS_NO_IMAGES);
 
             default:
-                var choice = imageDescriptionService.PreviewProvider(provider.Id, this.RestrictionsForDescribing(provider, restrictions, component));
+                var choice = imageDescriptionService.PreviewProvider(provider.Id, this.RestrictionsForDescribing(provider.GetConfidenceLevel(settingsManager), restrictions, component));
                 return choice.HasProvider
                     ? new(ImageDelivery.DESCRIBED, AttachedImageIssue.NONE, choice.Provider)
                     : AttachedImageCheck.LeftOut(AttachedImageIssue.NO_DESCRIBING_MODEL);
@@ -106,7 +180,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     /// <param name="token">The cancellation token.</param>
     public async Task PrepareAsync(ChatThread thread, AIStudio.Settings.Provider provider, ContentText? answer = null, PromptInjectionReportingScope? within = null, bool keepsTexts = false, CancellationToken token = default)
     {
-        var blocks = thread.Blocks.Where(block => block is { ContentType: ContentType.TEXT, Content: ContentText { IsStreaming: false } text } && !string.IsNullOrWhiteSpace(text.Text) && text.FileAttachments.ContainsImages()).ToList();
+        var blocks = MessagesWithImagesOf(thread);
         if (blocks.Count is 0)
             return;
 
@@ -126,7 +200,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
             await using var reportingScope = guardService.BeginAction(within);
             using var slots = new SemaphoreSlim(MAX_IMAGES_AT_ONCE);
             var storedTexts = await this.ReadStoredTextsAsync(blocks, reportingScope);
-            var run = new DescribingRun(thread, answer, provider.Id, describer, this.RestrictionsForDescribing(provider, restrictions, thread.RuntimeComponent), keepsTexts, storedTexts, reportingScope, slots);
+            var run = new DescribingRun(thread, answer, provider.Id, describer, this.RestrictionsForDescribing(provider.GetConfidenceLevel(settingsManager), restrictions, thread.RuntimeComponent), keepsTexts, storedTexts, reportingScope, slots);
             try
             {
                 await this.DescribeAsync(blocks, run, token);
@@ -184,11 +258,11 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     /// provider must not see them just because the one of the chat reads no images. That counts for the model of the AI
     /// task as well.
     /// </remarks>
-    /// <param name="provider">The provider of the chat.</param>
+    /// <param name="chatProviderConfidence">How much the provider of the chat is trusted.</param>
     /// <param name="restrictions">What the chat demands of a provider which sees its content.</param>
     /// <param name="component">The component the chat runs in.</param>
-    private ChatRestrictions RestrictionsForDescribing(AIStudio.Settings.Provider provider, ChatRestrictions restrictions, Components component) => restrictions
-        .StricterOf(ChatRestrictions.NONE with { ProviderConfidence = provider.GetConfidenceLevel(settingsManager) })
+    private ChatRestrictions RestrictionsForDescribing(ConfidenceLevel chatProviderConfidence, ChatRestrictions restrictions, Components component) => restrictions
+        .StricterOf(ChatRestrictions.NONE with { ProviderConfidence = chatProviderConfidence })
         .StricterOf(ChatRestrictions.NONE with { ProviderConfidence = settingsManager.GetMinimumConfidenceLevel(component) });
 
     /// <summary>

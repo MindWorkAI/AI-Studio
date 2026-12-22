@@ -35,6 +35,37 @@ public sealed class ToolArgumentReaderTests
         }
     }
 
+    [TestCase("""{}""", "Missing required argument 'query'.")]
+    [TestCase("""{"query":" "}""", "Argument 'query' must be a non-empty string, but was \" \".")]
+    [TestCase("""{"query":"much too long"}""", "Argument 'query' must be at most 10 characters long, but had 13.")]
+    [TestCase("""{"query":"a\nb"}""", "Argument 'query' must not contain control characters such as line breaks. Write it as a single line.")]
+    public void ARequiredLineIsRefusedWithoutAWayAroundIt(string json, string expectedMessage)
+    {
+        Assert.That(Refusal(() => ToolArgumentReader.ReadRequiredLine(Arguments(json), "query", 10)), Is.EqualTo(expectedMessage));
+    }
+
+    [TestCase("""{}""", "Missing required argument 'image'.")]
+    [TestCase("""{"image":null}""", "Missing required argument 'image'.")]
+    [TestCase("""{"image":0}""", "Argument 'image' must be a positive integer, but was 0.")]
+    [TestCase("""{"image":1.5}""", "Argument 'image' must be a positive integer, but was 1.5.")]
+    [TestCase("""{"image":"2"}""", "Argument 'image' must be a positive integer, but was \"2\".")]
+    public void ARequiredNumberIsRefusedWithoutAWayAroundIt(string json, string expectedMessage)
+    {
+        Assert.That(Refusal(() => ToolArgumentReader.ReadRequiredPositiveInt(Arguments(json), "image")), Is.EqualTo(expectedMessage));
+    }
+
+    [Test]
+    public void ARequiredLineAndNumberComeThrough()
+    {
+        var arguments = Arguments("""{"query":" 日本 ß ","image":2}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ToolArgumentReader.ReadRequiredLine(arguments, "query", 10), Is.EqualTo("日本 ß"));
+            Assert.That(ToolArgumentReader.ReadRequiredPositiveInt(arguments, "image"), Is.EqualTo(2));
+        }
+    }
+
     [TestCase("""{}""")]
     [TestCase("""{"ids":null}""")]
     public void AListLeftOutIsNotSet(string json)

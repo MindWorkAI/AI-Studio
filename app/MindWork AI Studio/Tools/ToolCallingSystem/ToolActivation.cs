@@ -16,8 +16,9 @@ public enum ToolActivation
     /// <remarks>
     /// For a tool whose use is already decided somewhere else. Semantic Search is such a tool: the
     /// user picks the data sources of a chat, and a second switch for searching them would only be
-    /// a way to contradict the first one. Such a tool never appears in a selection, and it decides
-    /// on each request whether it has anything to offer.
+    /// a way to contradict the first one. Ask About Attached Image is another one: the user attached
+    /// the image. Such a tool never appears in a selection, and it decides on each request whether it
+    /// has anything to offer.
     /// </remarks>
     CONTEXT,
 }
