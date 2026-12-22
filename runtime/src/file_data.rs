@@ -6814,22 +6814,33 @@ mod tests {
         ]);
     }
 
+    /// A failure of the file system keeps its own code, so that it is told apart from a broken file.
     #[test]
-    fn a_failure_of_the_file_system_keeps_its_own_code_in_every_reader() {
-        let not_found = || std::io::Error::from(std::io::ErrorKind::NotFound);
-        assert_eq!(classify_spreadsheet_error_code(&CalamineError::Io(not_found())), ExtractionErrorCode::FileNotFound);
-        assert_eq!(classify_document_error(&DocumentError::Io(not_found())), ExtractionErrorCode::FileNotFound);
-        assert_eq!(classify_presentation_error(&PresentationError::Io(not_found())), ExtractionErrorCode::FileNotFound);
+    fn the_failures_of_the_spreadsheet_reader_get_their_codes() {
+        let not_found = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert_eq!(classify_spreadsheet_error_code(&CalamineError::Io(not_found)), ExtractionErrorCode::FileNotFound);
+        assert_eq!(classify_spreadsheet_error_code(&CalamineError::Msg("broken")), ExtractionErrorCode::NotAValidSpreadsheet);
+    }
+
+    /// A failure of the file system keeps its own code, and a failure of an image says nothing about
+    /// the document.
+    #[test]
+    fn the_failures_of_the_document_reader_get_their_codes() {
+        let not_found = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert_eq!(classify_document_error(&DocumentError::Io(not_found)), ExtractionErrorCode::FileNotFound);
 
         let timed_out = std::io::Error::from(std::io::ErrorKind::TimedOut);
         assert_eq!(classify_document_error(&DocumentError::Io(timed_out)), ExtractionErrorCode::FileNotReadable);
-    }
-
-    #[test]
-    fn a_failure_which_is_a_property_of_the_file_is_told_apart_from_a_failure_of_an_image() {
-        assert_eq!(classify_spreadsheet_error_code(&CalamineError::Msg("broken")), ExtractionErrorCode::NotAValidSpreadsheet);
         assert_eq!(classify_document_error(&DocumentError::MissingPart("content.xml".to_string())), ExtractionErrorCode::NotAValidDocument);
         assert_eq!(classify_document_error(&DocumentError::ImageConversion("broken".to_string())), ExtractionErrorCode::Internal);
+    }
+
+    /// A failure of the file system keeps its own code, and a failure of an image says nothing about
+    /// the presentation.
+    #[test]
+    fn the_failures_of_the_presentation_reader_get_their_codes() {
+        let not_found = std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert_eq!(classify_presentation_error(&PresentationError::Io(not_found)), ExtractionErrorCode::FileNotFound);
         assert_eq!(classify_presentation_error(&PresentationError::SlideNotFound), ExtractionErrorCode::NotAValidDocument);
         assert_eq!(classify_presentation_error(&PresentationError::ImageNotFound), ExtractionErrorCode::Internal);
     }
