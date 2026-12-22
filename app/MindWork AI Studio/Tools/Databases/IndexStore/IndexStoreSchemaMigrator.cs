@@ -1,7 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 
-using Microsoft.EntityFrameworkCore;
-
 namespace AIStudio.Tools.Databases.IndexStore;
 
 internal static class IndexStoreSchemaMigrator
@@ -15,9 +13,5 @@ internal static class IndexStoreSchemaMigrator
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Migrations.ChunkMetadata))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Migrations.GitRepositories))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Migrations.ChunkingSignature))]
-    public static async Task MigrateAsync(IndexStoreDbContext context, CancellationToken token)
-    {
-        await context.Database.MigrateAsync(token);
-        await context.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", token);
-    }
+    public static Task MigrateAsync(IndexStoreDbContext context, CancellationToken token) => SqliteSchemaMigration.MigrateAsync(context, token);
 }
