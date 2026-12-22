@@ -37,7 +37,7 @@ public sealed class ImageDescriptionServiceTests
     private PromptInjectionGuardService guardService = null!;
     private ServiceProvider serviceProvider = null!;
     private IServiceProvider previousServiceProvider = null!;
-    private PlayedOperation operation = null!;
+    private PlayedImageDescription operation = null!;
     private ImageDescriptionService service = null!;
 
     [SetUp]
@@ -59,7 +59,7 @@ public sealed class ImageDescriptionServiceTests
         this.serviceProvider = new ServiceCollection().AddSingleton(this.settingsManager).BuildServiceProvider();
         Program.SERVICE_PROVIDER = this.serviceProvider;
 
-        this.operation = new PlayedOperation();
+        this.operation = new PlayedImageDescription();
         this.service = new ImageDescriptionService(this.settingsManager, new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance), this.operation, this.guardService, NullLogger<ImageDescriptionService>.Instance);
     }
 
@@ -288,32 +288,5 @@ public sealed class ImageDescriptionServiceTests
         {
             CapabilityOverrides = new() { MultipleImageInput = true },
         });
-    }
-
-    /// <summary>
-    /// Plays the AI task: it answers with what the test says, and notes what it was asked.
-    /// </summary>
-    private sealed class PlayedOperation : IAIOperation<ImageDescriptionRequest, ImageDescriptionResult>
-    {
-        public List<ImageDescriptionRequest> Requests { get; } = [];
-
-        public ImageDescriptionResult Result { get; set; } = new(true, string.Empty, ModelImageErrorCode.NONE, new DescribedImage { Description = "A photo of a bicycle." });
-
-        public Action? BeforeAnswering { get; set; }
-
-        public string Id => "Played";
-
-        public AIStudio.Tools.Components Component => AIStudio.Tools.Components.NONE;
-
-        public void Answers(DescribedImage image) => this.Result = new(true, string.Empty, ModelImageErrorCode.NONE, image);
-
-        public ConfidenceLevel GetRequiredConfidence(ImageDescriptionRequest request) => request.Restrictions.ProviderConfidence;
-
-        public Task<ImageDescriptionResult> RunAsync(ImageDescriptionRequest request, AIOperationContext context, CancellationToken token = default)
-        {
-            this.Requests.Add(request);
-            this.BeforeAnswering?.Invoke();
-            return Task.FromResult(this.Result);
-        }
     }
 }

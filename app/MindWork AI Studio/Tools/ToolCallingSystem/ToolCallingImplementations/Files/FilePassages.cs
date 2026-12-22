@@ -78,6 +78,23 @@ internal static class FilePassages
     }
 
     /// <summary>
+    /// Makes the passage of an image, which holds the description the AI received instead of the image.
+    /// </summary>
+    /// <param name="shownPath">The path of the image as the model read it.</param>
+    /// <param name="fullPath">The full path of the image.</param>
+    /// <param name="description">The description, with everything the model received.</param>
+    /// <returns>The passage.</returns>
+    public static SourcePassage PassageOfImage(string shownPath, string fullPath, string description) => new()
+    {
+        SourceUrl = SourceExtensions.CreateFileSourceUrl(fullPath),
+        DataSourceName = shownPath,
+        Path = fullPath,
+        Category = RetrievalContentCategory.IMAGE,
+        Type = RetrievalContentType.NOT_SPECIFIED,
+        Text = description,
+    };
+
+    /// <summary>
     /// Which sheet of a workbook a sheet is, counted from one, or null when the facts do not name it.
     /// </summary>
     private static int? SheetNumberOf(FileFacts facts, string? sheet)

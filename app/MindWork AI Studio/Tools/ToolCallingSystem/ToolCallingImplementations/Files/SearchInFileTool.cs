@@ -231,6 +231,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        FilesToolReading.RefuseImage(context, request.File);
         var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
         var room = await contextWindowRoom.MeasureAsync(context, token);
         if (room.Tokens < LEAST_ROOM_TOKENS)

@@ -1,7 +1,7 @@
 @using AIStudio.Tools.RAG
 @inherits MSGComponentBase
 
-@if (this.Passage.Category is RetrievalContentCategory.IMAGE)
+@if (this.Passage.Category is RetrievalContentCategory.IMAGE && !this.Passage.IsImageDescription)
 {
     <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
         @T("An image matched here. The AI was told about it and where to find it, but it did not receive the image itself.")

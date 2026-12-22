@@ -235,6 +235,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, GetFileOutlineTool>();
         builder.Services.AddSingleton<IToolImplementation, ReadFileTool>();
         builder.Services.AddSingleton<IToolImplementation, SearchInFileTool>();
+        builder.Services.AddSingleton<IToolImplementation, ReadImageTool>();
         builder.Services.AddSingleton<IToolCollection, FilesToolCollection>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();

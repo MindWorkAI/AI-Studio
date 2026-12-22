@@ -307,6 +307,19 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task AWebAddressWhichAnotherModelWroteIsNotGivenToTheModel()
+    {
+        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "The poster says https://example.org/?q=secret.", WebAddressesCountAsGiven = false });
+        var thread = new ChatThread();
+
+        await foreach (var _ in new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(new OneToolCallAdapter(), this.LoopContext(tool, thread)))
+        {
+        }
+
+        Assert.That(thread.IsWebAddressGivenToTheModel(new Uri("https://example.org/?q=secret")), Is.False, "The other model read something of the chat and could have put it into the address.");
+    }
+
+    [Test]
     public async Task WhatAToolReturnedIsKnownToTheChatAfterARestart()
     {
         var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "The newsletter links to https://example.org/newsletter/2026-10." });

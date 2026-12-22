@@ -78,6 +78,16 @@ public sealed class ToolExecutionResult
     public OutboundDataRequirement RequiredOutboundDataRestriction { get; init; } = OutboundDataRequirement.NONE;
 
     /// <summary>
+    /// Whether the web addresses in this result count as given to the model, see ChatThread.IsWebAddressGivenToTheModel.
+    /// </summary>
+    /// <remarks>
+    /// They do for what a tool found, such as a link in a mail. They do not for a text which another model wrote after
+    /// it read something of the chat, such as the answer to a question about an image: that model could have put
+    /// anything it read into an address, and reading that address would send it out.
+    /// </remarks>
+    public bool WebAddressesCountAsGiven { get; init; } = true;
+
+    /// <summary>
     /// Files the chat keeps as attachments of the question the answer belongs to, such as a whole document.
     /// </summary>
     /// <remarks>
