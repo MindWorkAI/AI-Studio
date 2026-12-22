@@ -46,7 +46,7 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
 
             var databasePath = Path.Combine(basePath, DATABASE_FILENAME);
             var client = new SqliteIndexStoreClientImplementation(DATABASE_NAME, databasePath, basePath, string.Empty);
-            await client.InitializeAsync(cancellationToken);
+            await client.InitializeAsync(logger, cancellationToken);
             var version = await client.GetSqliteVersionAsync(cancellationToken);
 
             client = new SqliteIndexStoreClientImplementation(DATABASE_NAME, databasePath, basePath, version);
@@ -757,10 +757,10 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
         }
     }
 
-    private async Task InitializeAsync(CancellationToken token)
+    private async Task InitializeAsync(ILogger logger, CancellationToken token)
     {
         await using var context = this.CreateContext();
-        await IndexStoreSchemaMigrator.MigrateAsync(context, token);
+        await IndexStoreSchemaMigrator.MigrateAsync(context, logger, token);
     }
 
     private async Task<string> GetSqliteVersionAsync(CancellationToken token)

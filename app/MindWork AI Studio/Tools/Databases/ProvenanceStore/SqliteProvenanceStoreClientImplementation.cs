@@ -72,7 +72,7 @@ public sealed class SqliteProvenanceStoreClientImplementation(string name, strin
 
             var databasePath = Path.Combine(basePath, DATABASE_FILENAME);
             var client = new SqliteProvenanceStoreClientImplementation(DATABASE_NAME, databasePath, basePath, string.Empty);
-            await client.InitializeAsync(cancellationToken);
+            await client.InitializeAsync(logger, cancellationToken);
             var version = await client.GetSqliteVersionAsync(cancellationToken);
 
             client = new SqliteProvenanceStoreClientImplementation(DATABASE_NAME, databasePath, basePath, version);
@@ -437,10 +437,10 @@ public sealed class SqliteProvenanceStoreClientImplementation(string name, strin
         }
     }
 
-    private async Task InitializeAsync(CancellationToken token)
+    private async Task InitializeAsync(ILogger logger, CancellationToken token)
     {
         await using var context = this.CreateContext();
-        await ProvenanceStoreSchemaMigrator.MigrateAsync(context, token);
+        await ProvenanceStoreSchemaMigrator.MigrateAsync(context, logger, token);
     }
 
     private async Task<string> GetSqliteVersionAsync(CancellationToken token)

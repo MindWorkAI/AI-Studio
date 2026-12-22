@@ -13,5 +13,5 @@ internal static class IndexStoreSchemaMigrator
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Migrations.ChunkMetadata))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Migrations.GitRepositories))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(Migrations.ChunkingSignature))]
-    public static Task MigrateAsync(IndexStoreDbContext context, CancellationToken token) => SqliteSchemaMigration.MigrateAsync(context, token);
+    public static Task MigrateAsync(IndexStoreDbContext context, ILogger logger, CancellationToken token) => SqliteSchemaMigration.MigrateAsync(context, logger, token);
 }

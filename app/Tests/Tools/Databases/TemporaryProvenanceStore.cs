@@ -41,7 +41,7 @@ internal sealed class TemporaryProvenanceStore(string directory, string database
     public async Task MigrateAsync()
     {
         await using var context = this.CreateContext();
-        await ProvenanceStoreSchemaMigrator.MigrateAsync(context, CancellationToken.None);
+        await ProvenanceStoreSchemaMigrator.MigrateAsync(context, NullLogger.Instance, CancellationToken.None);
     }
 
     /// <summary>
