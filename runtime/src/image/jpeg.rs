@@ -1,10 +1,14 @@
-//! Reads JPEG images from the file piece by piece.
+//! Reads JPEG images from the file piece by piece, and scales large ones down on the way.
 //!
 //! The JPEG decoder of the `image` crate loads the whole file into memory before it checks
 //! anything, so a file of 500 MB takes up 500 MB, no matter which limit applies to its pixels.
 //! `zune-jpeg`, which that decoder is built upon, can read the file piece by piece. Therefore, this
 //! module uses `zune-jpeg` directly, with the settings of the `image` crate, so that both of them
 //! return the same pixels.
+//!
+//! `zune-jpeg` can also decode an image at a half, a quarter, or an eighth of its size, without ever
+//! holding all of its pixels. AI Studio needs no more than a few megapixels of any image, so this is
+//! what makes a photo with 200 megapixels fit into the memory of a small computer.
 
 use std::io::{Read, Seek};
 
@@ -13,56 +17,71 @@ use image::{DynamicImage, GrayImage, RgbImage};
 use zune_jpeg::errors::DecodeErrors;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
 use zune_jpeg::zune_core::options::DecoderOptions;
-use zune_jpeg::{ImageInfo, JpegDecoder};
+use zune_jpeg::{ImageInfo, JpegDecoder, JpegScale, PlaneInfo};
 
 use super::file_source::FileSource;
-use super::{ImageErrorCode, ImageFailure, ensure_decoding_memory};
+use super::{ImageErrorCode, ImageFailure, OrientedImage, ensure_decoding_memory};
 
 /// The longest edge a JPEG image can have. `zune-jpeg` refuses far smaller images by default.
 const MAX_JPEG_EDGE_PIXELS: usize = 65_535;
+
+/// The sizes at which an image is decoded, starting with the smallest. `zune-jpeg` offers some more in
+/// between, which would save little.
+const SCALES: [JpegScale; 3] = [JpegScale::Eighth, JpegScale::Quarter, JpegScale::Half];
 
 /// The decoder reading from a file of ours.
 type FileDecoder<'source, R> = JpegDecoder<&'source mut FileSource<R>>;
 
 /// Decodes the JPEG image in the source and turns it upright according to its EXIF orientation.
 ///
-/// Grayscale images stay grayscale, and all others become RGB, CMYK images included. The caller
-/// has to check the source for a failure afterward.
-pub(super) fn decode_oriented<R: Read + Seek>(source: &mut FileSource<R>) -> Result<DynamicImage, ImageFailure> {
-    let options = DecoderOptions::default()
-        .set_strict_mode(false)
-        .set_max_width(MAX_JPEG_EDGE_PIXELS)
-        .set_max_height(MAX_JPEG_EDGE_PIXELS);
-
-    let mut decoder = JpegDecoder::new_with_options(source, options);
+/// The image is scaled down while it is read, as far as its longest edge keeps the given number of
+/// pixels. Grayscale images stay grayscale, and all others become RGB, CMYK images included. The
+/// caller has to check the source for a failure afterward.
+pub(super) fn decode_oriented<R: Read + Seek>(source: &mut FileSource<R>, needed_edge_pixels: u32) -> Result<OrientedImage, ImageFailure> {
+    let mut decoder = new_decoder(source);
     let info = read_header(&mut decoder)?;
     let colors = match decoder.input_colorspace() {
         Some(ColorSpace::Luma) => ColorSpace::Luma,
         _ => ColorSpace::RGB,
     };
 
-    decoder.set_options(options.jpeg_set_out_colorspace(colors));
+    decoder.set_options(decoder.options().jpeg_set_out_colorspace(colors));
 
     //
     // Everything which takes up memory follows from the header, so an image which needs too much
     // is refused before any of it is reserved:
     //
-    ensure_decoding_memory(decoding_bytes(&mut decoder, &info).unwrap_or(u64::MAX))?;
+    let scale = smallest_sufficient_scale(&decoder, needed_edge_pixels);
+    ensure_decoding_memory(decoding_bytes(&mut decoder, &info, scale).unwrap_or(u64::MAX))?;
 
-    let pixels = decoder.decode().map_err(decoding_failure)?;
-    let (width, height) = (u32::from(info.width), u32::from(info.height));
+    let (width, height, pixels) = decode_pixels(&mut decoder, &info, scale)?;
     let image = match colors {
         ColorSpace::Luma => GrayImage::from_raw(width, height, pixels).map(DynamicImage::ImageLuma8),
         _ => RgbImage::from_raw(width, height, pixels).map(DynamicImage::ImageRgb8),
     };
 
-    let Some(mut image) = image else {
+    let Some(image) = image else {
         return Err(ImageFailure::new(ImageErrorCode::NotDecodable, "The JPEG decoder returned fewer pixels than the image has."));
     };
 
-    let orientation = info.exif_data.as_deref().and_then(Orientation::from_exif_chunk);
-    image.apply_orientation(orientation.unwrap_or(Orientation::NoTransforms));
-    Ok(image)
+    //
+    // The decoder keeps its buffers for another call. Turning the image may need a second copy of
+    // the pixels, so the buffers have to go first:
+    //
+    drop(decoder);
+
+    let orientation = info.exif_data.as_deref().and_then(Orientation::from_exif_chunk).unwrap_or(Orientation::NoTransforms);
+    Ok(OrientedImage::new(image, u32::from(info.width), u32::from(info.height), orientation))
+}
+
+/// Prepares a decoder with the settings of the `image` crate.
+fn new_decoder<R: Read + Seek>(source: &mut FileSource<R>) -> FileDecoder<'_, R> {
+    let options = DecoderOptions::default()
+        .set_strict_mode(false)
+        .set_max_width(MAX_JPEG_EDGE_PIXELS)
+        .set_max_height(MAX_JPEG_EDGE_PIXELS);
+
+    JpegDecoder::new_with_options(source, options)
 }
 
 /// Reads everything in front of the pixels.
@@ -78,12 +97,43 @@ fn read_header<R: Read + Seek>(decoder: &mut FileDecoder<R>) -> Result<ImageInfo
     }
 }
 
+/// The smallest size at which the longest edge still has the given number of pixels, or `None` when
+/// only the full size does.
+fn smallest_sufficient_scale<R: Read + Seek>(decoder: &FileDecoder<R>, needed_edge_pixels: u32) -> Option<JpegScale> {
+    SCALES.into_iter().find(|scale| {
+        decoder
+            .scaled_dimensions(*scale)
+            .is_some_and(|(width, height)| width.max(height) >= needed_edge_pixels as usize)
+    })
+}
+
+/// Decodes the pixels at the given size and returns them together with their width and height.
+fn decode_pixels<R: Read + Seek>(decoder: &mut FileDecoder<R>, info: &ImageInfo, scale: Option<JpegScale>) -> Result<(u32, u32, Vec<u8>), ImageFailure> {
+    let Some(scale) = scale else {
+        let pixels = decoder.decode().map_err(decoding_failure)?;
+        return Ok((u32::from(info.width), u32::from(info.height), pixels));
+    };
+
+    let (Some((width, height)), Some(pixel_bytes)) = (decoder.scaled_dimensions(scale), decoder.scaled_output_buffer_size(scale)) else {
+        return Err(ImageFailure::new(ImageErrorCode::NotDecodable, "The JPEG image cannot be decoded at a smaller size."));
+    };
+
+    let mut pixels = vec![0; pixel_bytes];
+    decoder.decode_scaled_into(scale, &mut pixels).map_err(decoding_failure)?;
+    Ok((width as u32, height as u32, pixels))
+}
+
 /// How many bytes the decoder takes up for this image: the pixels and what it buffers on the way.
 ///
 /// The few rows the decoder works on at a time do not count. Returns `None` when the number is too
 /// large to be stated.
-fn decoding_bytes<R: Read + Seek>(decoder: &mut FileDecoder<R>, info: &ImageInfo) -> Option<u64> {
-    let pixel_bytes = decoder.output_buffer_size()? as u64;
+fn decoding_bytes<R: Read + Seek>(decoder: &mut FileDecoder<R>, info: &ImageInfo, scale: Option<JpegScale>) -> Option<u64> {
+    let planes = decoder.raw_output().layout()?;
+    let pixel_bytes = match scale {
+        None => decoder.output_buffer_size()? as u64,
+        Some(scale) => (decoder.scaled_output_buffer_size(scale)? as u64).checked_add(scaled_plane_bytes(&planes, info, scale)?)?,
+    };
+
     let bytes_per_coefficient = if info.sof.is_progressive() {
         2
     } else if !first_scan_holds_all_components(decoder, info) {
@@ -92,8 +142,24 @@ fn decoding_bytes<R: Read + Seek>(decoder: &mut FileDecoder<R>, info: &ImageInfo
         return Some(pixel_bytes);
     };
 
-    let coefficients: u64 = decoder.raw_output().layout()?.iter().map(|plane| plane.byte_size as u64).sum();
+    let coefficients: u64 = planes.iter().map(|plane| plane.byte_size as u64).sum();
     pixel_bytes.checked_add(coefficients.checked_mul(bytes_per_coefficient)?)
+}
+
+/// How many bytes the decoder takes up at most to put a scaled image together, before it writes the
+/// pixels.
+///
+/// It keeps every color component on its own then, with two bytes for each sample, padded to whole
+/// blocks. No component is larger than the scaled image.
+fn scaled_plane_bytes(planes: &[PlaneInfo], info: &ImageInfo, scale: JpegScale) -> Option<u64> {
+    let padded = |edge: u16, sampling_factor: Option<usize>| {
+        let block_edge = 8 * sampling_factor?;
+        Some((usize::from(edge).div_ceil(block_edge) * block_edge * scale.numerator()).div_ceil(scale.denominator()) as u64)
+    };
+
+    let width = padded(info.width, planes.iter().map(|plane| plane.horizontal_sampling_factor).max())?;
+    let height = padded(info.height, planes.iter().map(|plane| plane.vertical_sampling_factor).max())?;
+    width.checked_mul(height)?.checked_mul(2 * u64::from(info.components))
 }
 
 /// Whether the decoder can write the pixels while it reads the file.
@@ -234,8 +300,12 @@ mod tests {
     }
 
     fn decode(jpeg: Vec<u8>) -> Result<DynamicImage, ImageFailure> {
+        decode_scaled(jpeg, u32::MAX).map(|decoded| decoded.image)
+    }
+
+    fn decode_scaled(jpeg: Vec<u8>, needed_edge_pixels: u32) -> Result<OrientedImage, ImageFailure> {
         let mut source = FileSource::new(CountingFile::new(jpeg)).unwrap();
-        let image = decode_oriented(&mut source);
+        let image = decode_oriented(&mut source, needed_edge_pixels);
         assert!(source.into_failure().is_none());
         image
     }
@@ -244,6 +314,12 @@ mod tests {
     /// print all of them.
     fn first_difference(left: &DynamicImage, right: &DynamicImage) -> Option<usize> {
         left.as_bytes().iter().zip(right.as_bytes()).position(|(left, right)| left != right)
+    }
+
+    /// How far the channels of two images of the same size are apart on average.
+    fn mean_difference(left: &DynamicImage, right: &DynamicImage) -> f64 {
+        let sum: u64 = left.as_bytes().iter().zip(right.as_bytes()).map(|(left, right)| u64::from(left.abs_diff(*right))).sum();
+        sum as f64 / left.as_bytes().len() as f64
     }
 
     /// Noise which compresses badly, encoded at the best quality.
@@ -276,6 +352,49 @@ mod tests {
     }
 
     #[test]
+    fn every_kind_looks_the_same_when_it_is_scaled_down_while_reading() {
+        for (kind, base64) in ALL_KINDS {
+            let full = decode(file(base64)).unwrap();
+            for (divisor, width, height) in [(2, 31, 22), (4, 16, 11), (8, 8, 6)] {
+                let scaled = decode_scaled(file(base64), width).unwrap();
+                assert_eq!((scaled.image.width(), scaled.image.height()), (width, height), "{kind}");
+                assert_eq!((scaled.source_width, scaled.source_height), (61, 43), "{kind}");
+                assert_eq!(scaled.image.color(), full.color(), "{kind}");
+
+                //
+                // Every pixel of the scaled image stands for a square of the full one. Only the
+                // squares which lie completely within the image are compared:
+                //
+                let (width, height) = (56 / divisor, 40 / divisor);
+                let expected = full.crop_imm(0, 0, 56, 40).thumbnail_exact(width, height);
+                let difference = mean_difference(&scaled.image.crop_imm(0, 0, width, height), &expected);
+                assert!(difference < 4.0, "{kind} at 1/{divisor} of its size: {difference}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_smallest_size_which_still_has_enough_pixels_is_used() {
+        for (width, expected) in [
+            (2_561, None),
+            (5_118, None),
+            (5_119, Some(JpegScale::Half)),
+            (10_236, Some(JpegScale::Half)),
+            (10_237, Some(JpegScale::Quarter)),
+            (20_472, Some(JpegScale::Quarter)),
+            (20_473, Some(JpegScale::Eighth)),
+            (65_535, Some(JpegScale::Eighth)),
+        ] {
+            for (width, height) in [(width, 100), (100, width)] {
+                let mut source = FileSource::new(CountingFile::new(with_claimed_size(file(BASELINE_JPEG), width, height))).unwrap();
+                let mut decoder = new_decoder(&mut source);
+                read_header(&mut decoder).unwrap();
+                assert_eq!(smallest_sufficient_scale(&decoder, 2_560), expected, "{width} x {height}");
+            }
+        }
+    }
+
+    #[test]
     fn data_behind_the_image_is_not_read() {
         for (kind, base64) in ALL_KINDS {
             let mut jpeg = file(base64);
@@ -284,7 +403,7 @@ mod tests {
             let file = CountingFile::new(jpeg);
             let counter = file.counter();
             let mut source = FileSource::new(file).unwrap();
-            assert!(decode_oriented(&mut source).is_ok(), "{kind}");
+            assert!(decode_oriented(&mut source, u32::MAX).is_ok(), "{kind}");
             assert!(counter.bytes.get() < 1024 * 1024, "{kind}: {} bytes were read.", counter.bytes.get());
         }
     }
@@ -298,7 +417,7 @@ mod tests {
         let file = CountingFile::new(jpeg);
         let counter = file.counter();
         let mut source = FileSource::new(file).unwrap();
-        decode_oriented(&mut source).unwrap();
+        decode_oriented(&mut source, u32::MAX).unwrap();
 
         assert!(counter.largest_read.get() <= 64 * 1024, "One read asked for {} bytes.", counter.largest_read.get());
         assert!(
@@ -323,10 +442,41 @@ mod tests {
             ("CMYK", CMYK_JPEG, pixels),
         ] {
             let mut source = FileSource::new(CountingFile::new(file(base64))).unwrap();
-            let mut decoder = JpegDecoder::new(&mut source);
+            let mut decoder = new_decoder(&mut source);
             let info = read_header(&mut decoder).unwrap();
-            assert_eq!(decoding_bytes(&mut decoder, &info), Some(expected), "{kind}");
+            assert_eq!(decoding_bytes(&mut decoder, &info, None), Some(expected), "{kind}");
         }
+    }
+
+    #[test]
+    fn a_scaled_image_counts_with_its_own_size_and_what_the_decoder_buffers_for_it() {
+        //
+        // At half the size, the image has 31 x 22 pixels, and each of its three components is padded
+        // to 32 x 24 samples of two bytes. The coefficients of the full size come on top when the
+        // decoder has to buffer them.
+        //
+        let scaled = 31 * 22 * 3 + 3 * 32 * 24 * 2;
+        let coefficients = 64 * 48 + 2 * 32 * 24;
+        for (kind, base64, expected) in [
+            ("baseline", BASELINE_JPEG, scaled),
+            ("progressive", PROGRESSIVE_JPEG, scaled + 2 * coefficients),
+            ("separate scans", SEPARATE_SCANS_JPEG, scaled + 4 * coefficients),
+        ] {
+            let mut source = FileSource::new(CountingFile::new(file(base64))).unwrap();
+            let mut decoder = new_decoder(&mut source);
+            let info = read_header(&mut decoder).unwrap();
+            assert_eq!(decoding_bytes(&mut decoder, &info, Some(JpegScale::Half)), Some(expected), "{kind}");
+        }
+    }
+
+    #[test]
+    fn a_photo_with_200_megapixels_takes_up_little_memory() {
+        let mut source = FileSource::new(CountingFile::new(with_claimed_size(file(BASELINE_JPEG), 16_320, 12_240))).unwrap();
+        let mut decoder = new_decoder(&mut source);
+        let info = read_header(&mut decoder).unwrap();
+        let scale = smallest_sufficient_scale(&decoder, 2_560);
+        let bytes = decoding_bytes(&mut decoder, &info, scale).unwrap();
+        assert!(bytes < 120_000_000, "Decoding takes up {bytes} bytes.");
     }
 
     #[test]

@@ -19,6 +19,7 @@ use axum::http::StatusCode;
 use base64::{Engine as _, engine::general_purpose};
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
+use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits, Rgb, RgbImage};
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
@@ -104,22 +105,22 @@ fn prepare_image_sync(
     // report fit both ways:
     //
     let decoded = decode_oriented(path, format).map_err(|failure| (StatusCode::BAD_REQUEST, failure.message))?;
+    let should_resize = request.optimize && decoded.exceeds_max_edge();
 
-    let original_width = decoded.width();
-    let original_height = decoded.height();
-    let should_resize = request.optimize && original_width.max(original_height) > MAX_EDGE_PIXELS;
-    
-    let prepared = if should_resize {
-        resize_to_max_edge(decoded)
+    //
+    // Without optimization, the original bytes go out, so the dimensions have to be those of the
+    // source, even when the decoded image is smaller:
+    //
+    let (width, height) = if should_resize {
+        dimensions_with_longest_edge(decoded.source_width, decoded.source_height, MAX_EDGE_PIXELS)
     } else {
-        decoded
+        (decoded.source_width, decoded.source_height)
     };
-    
-    let width = prepared.width();
-    let height = prepared.height();
-    
-    let bytes = if request.optimize {
-        encode(&prepared, format)?
+
+    let bytes = if should_resize {
+        encode(&resize_to_max_edge(decoded), format)?
+    } else if request.optimize {
+        encode(&decoded.image, format)?
     } else {
         std::fs::read(path).map_err(|error| {
             (
@@ -171,23 +172,29 @@ fn supported_format(path: &Path) -> Result<ImageFormat, (StatusCode, String)> {
     }
 }
 
-/// Scales an image down so that its longest edge equals [`MAX_EDGE_PIXELS`].
+/// Scales a decoded image down so that its longest edge equals [`MAX_EDGE_PIXELS`].
 ///
-/// The aspect ratio is preserved, and both edges stay at least one pixel wide.
-fn resize_to_max_edge(image: DynamicImage) -> DynamicImage {
-    resize_to_longest_edge(image, MAX_EDGE_PIXELS)
+/// The dimensions follow from those of the source, so they do not depend on how far the decoder
+/// scaled the image down already.
+fn resize_to_max_edge(decoded: OrientedImage) -> DynamicImage {
+    let (width, height) = dimensions_with_longest_edge(decoded.source_width, decoded.source_height, MAX_EDGE_PIXELS);
+    decoded.image.resize_exact(width, height, FilterType::Lanczos3)
 }
 
 /// Scales an image so that its longest edge equals the given length.
+fn resize_to_longest_edge(image: DynamicImage, longest_edge: u32) -> DynamicImage {
+    let (width, height) = dimensions_with_longest_edge(image.width(), image.height(), longest_edge);
+    image.resize_exact(width, height, FilterType::Lanczos3)
+}
+
+/// The dimensions of an image once its longest edge equals the given length.
 ///
 /// The aspect ratio is preserved, and both edges stay at least one pixel wide.
-fn resize_to_longest_edge(image: DynamicImage, longest_edge: u32) -> DynamicImage {
-    let width = image.width();
-    let height = image.height();
+fn dimensions_with_longest_edge(width: u32, height: u32, longest_edge: u32) -> (u32, u32) {
     let scale = longest_edge as f64 / width.max(height) as f64;
     let target_width = (width as f64 * scale).round().max(1.0) as u32;
     let target_height = (height as f64 * scale).round().max(1.0) as u32;
-    image.resize_exact(target_width, target_height, FilterType::Lanczos3)
+    (target_width, target_height)
 }
 
 /// Encodes a prepared image back into its source format.
@@ -421,12 +428,12 @@ fn prepare_for_model(path: &Path, max_bytes: u64) -> Result<EncodedModelImage, I
     let format = model_input_format(path)?;
     let source_bytes = std::fs::metadata(path).map(|metadata| metadata.len()).unwrap_or(0);
     let decoded = decode_oriented(path, format)?;
-    let (source_width, source_height) = (decoded.width(), decoded.height());
-    let was_resized = source_width.max(source_height) > MAX_EDGE_PIXELS;
+    let (source_width, source_height) = (decoded.source_width, decoded.source_height);
+    let was_resized = decoded.exceeds_max_edge();
     let image = if was_resized {
         resize_to_max_edge(decoded)
     } else {
-        decoded
+        decoded.image
     };
 
     let encoding = model_encoding(format, &image);
@@ -485,13 +492,44 @@ fn model_input_format(path: &Path) -> Result<ImageFormat, ImageFailure> {
     }
 }
 
+/// A decoded image, turned upright.
+struct OrientedImage {
+    /// The pixels. A large JPEG image is scaled down while it is read, so there may be fewer of them
+    /// than in the source. Its longest edge never gets shorter than [`MAX_EDGE_PIXELS`] by that.
+    image: DynamicImage,
+
+    /// The width of the source in pixels, once turned upright.
+    source_width: u32,
+
+    /// The height of the source in pixels, once turned upright.
+    source_height: u32,
+}
+
+impl OrientedImage {
+    /// Turns an image of a source of the given dimensions upright.
+    fn new(mut image: DynamicImage, source_width: u32, source_height: u32, orientation: Orientation) -> Self {
+        image.apply_orientation(orientation);
+        let (source_width, source_height) = match orientation {
+            Orientation::Rotate90 | Orientation::Rotate270 | Orientation::Rotate90FlipH | Orientation::Rotate270FlipH => (source_height, source_width),
+            _ => (source_width, source_height),
+        };
+
+        Self { image, source_width, source_height }
+    }
+
+    /// Whether the size policy asks for a smaller image than the source.
+    fn exceeds_max_edge(&self) -> bool {
+        self.source_width.max(self.source_height) > MAX_EDGE_PIXELS
+    }
+}
+
 /// Decodes an image of the expected format and turns it upright according to its EXIF orientation.
 ///
 /// Phones store a photo as the sensor saw it and only note in the EXIF data how to turn it.
 /// Without applying that note, a photo taken upright would lie on its side once encoded anew,
 /// because the new file no longer carries the note. The content has to match the expected format,
 /// so that a file which merely claims to be an image is not decoded as one.
-fn decode_oriented(path: &Path, format: ImageFormat) -> Result<DynamicImage, ImageFailure> {
+fn decode_oriented(path: &Path, format: ImageFormat) -> Result<OrientedImage, ImageFailure> {
     let source = File::open(path)
         .and_then(FileSource::new)
         .map_err(|error| ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be opened: {error}")))?;
@@ -500,7 +538,7 @@ fn decode_oriented(path: &Path, format: ImageFormat) -> Result<DynamicImage, Ima
 }
 
 /// Performs the work of [`decode_oriented`] on an open file.
-fn decode_oriented_from<R: Read + Seek>(mut source: FileSource<R>, format: ImageFormat) -> Result<DynamicImage, ImageFailure> {
+fn decode_oriented_from<R: Read + Seek>(mut source: FileSource<R>, format: ImageFormat) -> Result<OrientedImage, ImageFailure> {
     let decoded = decode_source(&mut source, format);
 
     //
@@ -514,7 +552,7 @@ fn decode_oriented_from<R: Read + Seek>(mut source: FileSource<R>, format: Image
 }
 
 /// Decodes the image in the source. The caller has to check the source for a failure afterward.
-fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat) -> Result<DynamicImage, ImageFailure> {
+fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat) -> Result<OrientedImage, ImageFailure> {
     //
     // The expected format stays in place when the content fits none, so that such a file counts as
     // a damaged one rather than as one of another format:
@@ -528,7 +566,7 @@ fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat
     }
 
     if format == ImageFormat::Jpeg {
-        return jpeg::decode_oriented(reader.into_inner());
+        return jpeg::decode_oriented(reader.into_inner(), MAX_EDGE_PIXELS);
     }
 
     let mut decoder = reader.into_decoder().map_err(decoding_failure)?;
@@ -540,9 +578,9 @@ fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat
     //
     ensure_decoding_memory(decoder.total_bytes())?;
 
-    let mut image = DynamicImage::from_decoder(decoder).map_err(decoding_failure)?;
-    image.apply_orientation(orientation);
-    Ok(image)
+    let image = DynamicImage::from_decoder(decoder).map_err(decoding_failure)?;
+    let (width, height) = (image.width(), image.height());
+    Ok(OrientedImage::new(image, width, height, orientation))
 }
 
 /// Refuses an image whose decoding would take up more memory than the image crate allows by default,
@@ -978,7 +1016,7 @@ mod tests {
             let half = encoded.len() as u64 / 2;
 
             let intact = FileSource::new(CountingFile::new(encoded.clone())).unwrap();
-            assert_eq!(decode_oriented_from(intact, format).unwrap().width(), 300, "{format:?}");
+            assert_eq!(decode_oriented_from(intact, format).unwrap().source_width, 300, "{format:?}");
 
             let breaking = FileSource::new(CountingFile::breaking_at(encoded, half)).unwrap();
             let failure = decode_oriented_from(breaking, format).err().unwrap();
@@ -993,6 +1031,31 @@ mod tests {
         write_jpeg_with_orientation(&path, 20, 10, 6);
         let prepared = prepare_for_model(&path, u64::MAX).unwrap();
         assert_eq!((prepared.width, prepared.height), (10, 20), "Orientation 6 turns the image by 90 degrees.");
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_large_jpeg_is_scaled_down_while_reading_but_keeps_the_dimensions_of_its_source() {
+        let path = temporary_image_path("jpg");
+        write_jpeg_with_orientation(&path, 5_200, 90, 6);
+
+        let decoded = decode_oriented(&path, ImageFormat::Jpeg).unwrap();
+        assert_eq!((decoded.image.width(), decoded.image.height()), (45, 2_600), "The decoder scales it to half its size.");
+        assert_eq!((decoded.source_width, decoded.source_height), (90, 5_200), "The source is turned by 90 degrees as well.");
+
+        let prepared = prepare_for_model(&path, u64::MAX).unwrap();
+        assert_eq!((prepared.width, prepared.height), (44, MAX_EDGE_PIXELS));
+        assert!(prepared.was_resized);
+
+        let mut request = PrepareImageRequest { path: path.to_string_lossy().into_owned(), optimize: true };
+        let optimized = prepare_image_sync(&request).unwrap();
+        assert_eq!((optimized.width, optimized.height), (44, MAX_EDGE_PIXELS));
+        assert!(optimized.was_resized);
+
+        request.optimize = false;
+        let original = prepare_image_sync(&request).unwrap();
+        assert_eq!((original.width, original.height), (90, 5_200), "The original bytes go out, in their own size.");
+        assert!(!original.was_resized);
         std::fs::remove_file(path).unwrap();
     }
 
@@ -1031,7 +1094,7 @@ mod tests {
     fn decodes_a_jpeg_with_optimized_huffman_tables_in_its_real_colors() {
         let path = temporary_image_path("jpg");
         std::fs::write(&path, general_purpose::STANDARD.decode(GREEN_JPEG_WITH_OPTIMIZED_TABLES).unwrap()).unwrap();
-        let image = decode_oriented(&path, ImageFormat::Jpeg).unwrap().to_rgb8();
+        let image = decode_oriented(&path, ImageFormat::Jpeg).unwrap().image.to_rgb8();
         assert_eq!(image.dimensions(), (16, 16));
 
         //
@@ -1063,7 +1126,7 @@ mod tests {
         //
         // The sizes the budget will meet, measured on the very pixels it works with:
         //
-        let decoded = to_jpeg_pixels(&decode_oriented(&path, ImageFormat::Jpeg).unwrap());
+        let decoded = to_jpeg_pixels(&decode_oriented(&path, ImageFormat::Jpeg).unwrap().image);
         let at_first_quality = encode_model_image(&decoded, ModelEncoding::Jpeg, BUDGET_JPEG_QUALITIES[0]).unwrap();
         let at_second_quality = encode_model_image(&decoded, ModelEncoding::Jpeg, BUDGET_JPEG_QUALITIES[1]).unwrap();
         assert!(at_second_quality.len() < at_first_quality.len());
@@ -1080,7 +1143,7 @@ mod tests {
         let path = temporary_image_path("jpg");
         DynamicImage::ImageRgb8(noise_image(1_200, 600)).save_with_format(&path, ImageFormat::Jpeg).unwrap();
 
-        let decoded = to_jpeg_pixels(&decode_oriented(&path, ImageFormat::Jpeg).unwrap());
+        let decoded = to_jpeg_pixels(&decode_oriented(&path, ImageFormat::Jpeg).unwrap().image);
         let at_last_quality = encode_model_image(&decoded, ModelEncoding::Jpeg, *BUDGET_JPEG_QUALITIES.last().unwrap()).unwrap();
         let budget = at_last_quality.len() as u64 - 1;
 
