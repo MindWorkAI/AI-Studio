@@ -1,5 +1,5 @@
 //! Renders the pages of a OneNote section as Markdown and finds their images, for
-//! `stream_onenote_section` in `file_data.rs`.
+//! `stream_onenote_section` in `file_data/readers/onenote.rs`.
 //!
 //! The text is what OneNote shows: runs marked as hidden are left out, among them the markers which
 //! carry the targets of hyperlinks. Nothing is escaped except the column separator inside a table
