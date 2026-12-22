@@ -14,6 +14,17 @@ public sealed record PreparedImages(ImageDelivery Delivery, int FirstNumber, IRe
     public static readonly PreparedImages NOT_PREPARED = Without(ImageDelivery.NOT_PREPARED, 1);
 
     /// <summary>
+    /// Whether the model gets every one of the images, or a text about it.
+    /// </summary>
+    /// <param name="images">The images attached to the message.</param>
+    public bool ReachesTheAI(IEnumerable<FileAttachment> images) => this.Delivery switch
+    {
+        ImageDelivery.NATIVE => true,
+        ImageDelivery.DESCRIBED => images.All(image => this.Texts.ContainsKey(image.FilePath)),
+        _ => false,
+    };
+
+    /// <summary>
     /// The state of a message whose only image was described before the request.
     /// </summary>
     /// <param name="filePath">The path of the image.</param>

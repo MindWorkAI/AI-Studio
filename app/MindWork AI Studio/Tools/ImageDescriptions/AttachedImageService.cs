@@ -393,7 +393,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
         await Task.WhenAll(messages);
 
         // Without a model, no image was tried, so nobody told the user yet:
-        if (run.Describer is null && blocks.Select(TextOf).Any(text => text.AttachedImages.Any(image => !text.RuntimePreparedImages.Texts.ContainsKey(image.FilePath))))
+        if (run.Describer is null && blocks.Select(TextOf).Any(text => !text.RuntimePreparedImages.ReachesTheAI(text.AttachedImages)))
             await messageBus.SendWarning(new(AppIcons.IMAGE_NOT_SUPPORTED, AttachedImageIssue.NO_DESCRIBING_MODEL.MessageForRequest));
     }
 
@@ -532,8 +532,8 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
             logger.LogError(exception, "Describing an attached image failed. HasKeptText={HasKeptText}", !isOnlyText);
             if (isOnlyText)
                 await messageBus.SendError(new(AppIcons.IMAGE_NOT_SUPPORTED, exception is ProviderRequestException providerException
-                    ? string.Format(TB("The image '{0}' could not be described, so the AI answers without it. The provider reported: '{1}'"), Path.GetFileName(path), providerException.UserMessage)
-                    : string.Format(TB("The image '{0}' could not be described, so the AI answers without it."), Path.GetFileName(path))));
+                    ? string.Format(TB("The image '{0}' could not be described, so the AI learns nothing about it. The provider reported: '{1}'"), Path.GetFileName(path), providerException.UserMessage)
+                    : string.Format(TB("The image '{0}' could not be described, so the AI learns nothing about it."), Path.GetFileName(path))));
         }
         finally
         {
@@ -550,7 +550,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
         {
             ImageDescriptionIssue.IMAGE_NOT_PREPARED => outcome.ImageError.ToUserMessage(fileName),
             ImageDescriptionIssue.NO_PROVIDER => AttachedImageIssue.NO_DESCRIBING_MODEL.MessageForRequest,
-            _ => string.Format(TB("The image '{0}' could not be described, so the AI answers without it."), fileName)
+            _ => string.Format(TB("The image '{0}' could not be described, so the AI learns nothing about it."), fileName)
         }));
     }
 
