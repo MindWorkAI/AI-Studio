@@ -112,7 +112,7 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
         var isQuestion = !string.IsNullOrWhiteSpace(question);
         var describing = this.DescribeOrLoadAsync(request, choice.Provider, file, contentHash, token);
         var answering = isQuestion
-            ? this.AnswerOrLoadAsync(new ImageQuestionRequest(image, question.Trim(), restrictions), choice.Provider, file, contentHash, token)
+            ? this.TryAnswerOrLoadAsync(new ImageQuestionRequest(image, question.Trim(), restrictions), choice.Provider, file, contentHash, token)
             : Task.FromResult(ImageQuestionResult.Answered(string.Empty));
 
         await Task.WhenAll(describing, answering);
@@ -160,6 +160,26 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
             await ImageDescriptionStore.SaveDescriptionAsync(dataDirectory, key, new StoredImageDescription { Model = provider.Model.Id, Image = described }, logger, token);
 
         return result;
+    }
+
+    /// <summary>
+    /// Gets the answer to a question about an image, or none when the provider refuses the request.
+    /// </summary>
+    /// <remarks>
+    /// The description may have arrived all the same, and it is worth more than the answer. When the provider refuses that
+    /// one as well, the caller learns why.
+    /// </remarks>
+    private async Task<ImageQuestionResult> TryAnswerOrLoadAsync(ImageQuestionRequest request, AIStudio.Settings.Provider provider, FileInfo file, string contentHash, CancellationToken token)
+    {
+        try
+        {
+            return await this.AnswerOrLoadAsync(request, provider, file, contentHash, token);
+        }
+        catch (Exception exception) when (!token.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "The request for the answer to a question about an image failed, so there is only its description.");
+            return ImageQuestionResult.NotAnswered("The request failed.");
+        }
     }
 
     /// <summary>

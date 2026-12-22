@@ -220,6 +220,20 @@ public sealed class ImageDescriptionServiceTests
         }
     }
 
+    [Test]
+    public async Task ARefusedQuestionKeepsTheDescription()
+    {
+        this.questionOperation.BeforeAnswering = () => throw new HttpRequestException("Too many requests at once.");
+
+        var outcome = await this.DescribeAsync("Is it red?");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Issue, Is.EqualTo(ImageDescriptionIssue.NO_USABLE_ANSWER));
+            Assert.That(outcome.Image?.Description, Is.EqualTo("A photo of a bicycle."));
+        }
+    }
+
     /// <summary>
     /// Checks that several chats or runs which need the same at once cost one request each for the description and the answer.
     /// </summary>
