@@ -29,7 +29,9 @@ operation which selects data sources lives in `DataSourceChoice/`.
   against a prohibition, the global minimum, and the confidence the request requires, but not against the
   minimum of the operation, because a caller may exempt a fallback from it. A request whose content comes from a
   chat passes the restrictions of that chat (`ChatThread.CaptureRestrictions`), so that its thread demands what
-  the chat demands, e.g., the data security of a data source.
+  the chat demands, e.g., the data security of a data source. Images go along through the parameter `images`. A
+  model which reads none is refused, and an operation prepares each image itself before it asks
+  (`ModelImageService.PrepareAsync`), because a message silently leaves out an image which cannot be prepared.
 - **`AIOperationContext`** - what a call runs with apart from its request, the provider above all.
 - **`GetProviderSettings(SettingsManager)`** - every operation declares this public static method, which
   reads its preferred provider and its minimum confidence fresh on every call. It is static, so that a service
