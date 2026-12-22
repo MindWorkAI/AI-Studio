@@ -44,3 +44,10 @@ When working on these, keep in mind:
   the migration type would otherwise be trimmed away. The "Schema version"
   line on the information page shows the applied and pending counts, so a forgotten entry becomes
   visible there.
+- **Migrate only through `SqliteSchemaMigration`**, never with `MigrateAsync` of EF Core alone. EF Core
+  takes a row in `__EFMigrationsLock` even when nothing is pending, waits for it without any limit, and
+  leaves it behind when the process is killed, which is how the runtime ends the .NET server. The class
+  takes the lock only for pending migrations, removes one from before this process started, and waits
+  for a newer one only so long. Never cancel a migration which began: EF Core may then keep its lock.
+- **No chat waits for the provenance store without a limit.** Code which gets it through
+  `ChatProvenance.GetStoreAsync` waits ten seconds at most, gets null then, and carries on without it.
