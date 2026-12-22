@@ -8,7 +8,8 @@
 use std::collections::VecDeque;
 use std::io::{Seek, SeekFrom};
 use std::sync::{LazyLock, Mutex};
-use crate::file_data::{read_up_to, TextFileVersion};
+use crate::file_data::readers::text::read_up_to;
+use crate::file_data::readers::text::encoding::TextFileVersion;
 use crate::prompt_injection::CONTEXT_BYTES;
 use encoding_rs::Encoding;
 
@@ -34,7 +35,7 @@ const MAX_LINE_MARK_BYTES: usize = 8 * 1024 * 1024;
 
 /// Where a line of a text file starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct LineMark {
+pub(in crate::file_data) struct LineMark {
     /// The number of the line, counted from 1.
     pub(super) line: usize,
 
@@ -171,7 +172,7 @@ impl LineMarkMemory {
 static LINE_MARKS: LazyLock<Mutex<LineMarkMemory>> = LazyLock::new(Mutex::default);
 
 /// How a reader goes through a text file: from which mark on, if any, and learning which marks.
-pub(super) struct LineMarkPlan {
+pub(in crate::file_data) struct LineMarkPlan {
     /// The version of the file, or `None` when the reader learns no marks, see `plan`.
     version: Option<TextFileVersion>,
 
@@ -184,7 +185,7 @@ pub(super) struct LineMarkPlan {
 impl LineMarkPlan {
     /// What a reader learns about the lines of the file, starting at the given mark or at the start
     /// of the file.
-    pub(super) fn learner(&self, start: Option<LineMark>) -> Option<LineMarkLearner> {
+    pub(in crate::file_data) fn learner(&self, start: Option<LineMark>) -> Option<LineMarkLearner> {
         let version = self.version.clone()?;
         Some(LineMarkLearner { version, scanner: LineMarkScanner::new(start, self.spacing) })
     }
@@ -206,7 +207,7 @@ impl LineMarkPlan {
 /// is never part of another character, and nothing which comes before a line break changes how
 /// the text behind it decodes. UTF-16 and ISO-2022-JP are read from the start of the file. So is
 /// a file whose version is unknown, see `TextFileVersion::of`.
-pub(super) fn plan(version: Option<TextFileVersion>, encoding: &'static Encoding, first_line: usize) -> LineMarkPlan {
+pub(in crate::file_data) fn plan(version: Option<TextFileVersion>, encoding: &'static Encoding, first_line: usize) -> LineMarkPlan {
     let Some(version) = version.filter(|_| encoding.is_ascii_compatible()) else {
         return LineMarkPlan { version: None, start: None, spacing: LINE_MARK_SPACING };
     };
@@ -290,7 +291,7 @@ fn count_line_breaks(bytes: &[u8]) -> usize {
 /// The runtime remembers each mark as soon as the reader found it, before the lines behind it
 /// leave the reader. Once a part ends, the app may ask for the next one right away, while the
 /// reader of the last part still decodes a block nobody waits for any more.
-pub(super) struct LineMarkLearner {
+pub(in crate::file_data) struct LineMarkLearner {
     version: TextFileVersion,
     scanner: LineMarkScanner,
 }
