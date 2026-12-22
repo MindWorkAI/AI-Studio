@@ -9,9 +9,10 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::num::{NonZeroU64, NonZeroUsize};
 use std::time::{Duration, Instant};
-use crate::file_data::{byte_index_after_utf16_units, phrases, Placement, RangeTracker, ReadRange, ResumePoint, stream_data};
+use crate::file_data::{phrases, stream_data};
 use crate::file_data::chunk::{Chunk, contains_readable_text, Metadata, ReadUnit, Result};
 use crate::file_data::error::{ExtractionError, ExtractionErrorCode};
+use crate::file_data::range::{byte_index_after_utf16_units, Placement, RangeTracker, ReadRange, ResumePoint};
 use crate::prompt_injection::{CONTEXT_BYTES, Finding as PromptInjectionFinding, Report as PromptInjectionReport, Sanitizer};
 use super::phrases::PhraseMatcher;
 use axum::Json;

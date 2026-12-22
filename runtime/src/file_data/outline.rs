@@ -2,9 +2,10 @@
 
 use std::num::NonZeroUsize;
 use std::path::Path;
-use crate::file_data::{cell_by_cell, check_pdf_header, classify_document_error, classify_pdf_load_error, classify_presentation_error, classify_spreadsheet_error_code, DecodedText, ExtractionRoute, identify_file, init_pdfium, line_marks, open_onenote_section, open_presentation, open_text_file, OpenPresentation, ReadRange, sheet_layout, TEXT_READ_BLOCK_SIZE, TextFormat, TextLines, workbook_format};
+use crate::file_data::{cell_by_cell, check_pdf_header, classify_document_error, classify_pdf_load_error, classify_presentation_error, classify_spreadsheet_error_code, DecodedText, ExtractionRoute, identify_file, init_pdfium, line_marks, open_onenote_section, open_presentation, open_text_file, OpenPresentation, sheet_layout, TEXT_READ_BLOCK_SIZE, TextFormat, TextLines, workbook_format};
 use crate::file_data::chunk::ReadUnit;
 use crate::file_data::error::{ExtractionError, ExtractionErrorCode, unreadable_file_error};
+use crate::file_data::range::ReadRange;
 use crate::office_package::PackageLimits;
 use crate::pdfium::with_pdfium_access;
 use crate::prompt_injection::{Finding as PromptInjectionFinding, sanitize_text_as, Sanitizer, TextKind};

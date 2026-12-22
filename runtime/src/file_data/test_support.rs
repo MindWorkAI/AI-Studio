@@ -3,7 +3,8 @@
 
 use std::num::NonZeroUsize;
 use std::path::Path;
-use crate::file_data::{extract_data, ExtractDataQuery};
+use crate::file_data::extract_data;
+use crate::file_data::query::ExtractDataQuery;
 use axum::extract::Query;
 use axum::response::IntoResponse;
 use base64::{Engine as _, engine::general_purpose};
