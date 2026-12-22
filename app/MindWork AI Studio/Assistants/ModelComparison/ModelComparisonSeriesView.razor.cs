@@ -75,12 +75,12 @@ public partial class ModelComparisonSeriesView : MSGComponentBase
     /// <summary>
     /// The provider of the first model of the series, or NONE when it is no longer available as it was.
     /// </summary>
-    private AIStudio.Settings.Provider firstProvider = AIStudio.Settings.Provider.NONE;
+    private AIStudio.Settings.Provider firstProvider = Settings.Provider.NONE;
 
     /// <summary>
     /// The provider of the second model of the series, or NONE when it is no longer available as it was.
     /// </summary>
-    private AIStudio.Settings.Provider secondProvider = AIStudio.Settings.Provider.NONE;
+    private AIStudio.Settings.Provider secondProvider = Settings.Provider.NONE;
 
     /// <summary>
     /// Why the user cannot work with the models of the series, or null when the user can.
