@@ -20,6 +20,11 @@ internal sealed class PlayedImageQuestion : IAIOperation<ImageQuestionRequest, I
 
     public ImageQuestionResult Result { get; set; } = ImageQuestionResult.Answered("It is red.");
 
+    /// <summary>
+    /// What the AI task returns to its first request instead; null for nothing else.
+    /// </summary>
+    public ImageQuestionResult? FirstResult { get; set; }
+
     public Action? BeforeAnswering { get; set; }
 
     public string Id => "Played";
@@ -34,6 +39,6 @@ internal sealed class PlayedImageQuestion : IAIOperation<ImageQuestionRequest, I
     {
         this.requests.Enqueue(request);
         this.BeforeAnswering?.Invoke();
-        return Task.FromResult(this.Result);
+        return Task.FromResult(this.FirstResult is { } first && this.requests.Count is 1 ? first : this.Result);
     }
 }

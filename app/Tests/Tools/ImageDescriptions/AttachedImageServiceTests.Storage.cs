@@ -125,7 +125,7 @@ public sealed partial class AttachedImageServiceTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(requestsOfTheMessage, Is.EqualTo(2), "Asking the AI for its answer once more is another chance.");
+            Assert.That(requestsOfTheMessage, Is.EqualTo(4), "Asking the AI for its answer once more is another chance, and the model gets two of them each time.");
             Assert.That(this.questionOperation.Requests, Has.Count.EqualTo(requestsOfTheMessage), "Every further message of the chat would ask again otherwise.");
         }
     }

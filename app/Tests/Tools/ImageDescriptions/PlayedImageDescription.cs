@@ -20,6 +20,11 @@ internal sealed class PlayedImageDescription : IAIOperation<ImageDescriptionRequ
 
     public ImageDescriptionResult Result { get; set; } = ImageDescriptionResult.Answered(new DescribedImage { Description = "A photo of a bicycle." });
 
+    /// <summary>
+    /// What the AI task returns to its first request instead; null for nothing else.
+    /// </summary>
+    public ImageDescriptionResult? FirstResult { get; set; }
+
     public Action? BeforeAnswering { get; set; }
 
     /// <summary>
@@ -42,6 +47,6 @@ internal sealed class PlayedImageDescription : IAIOperation<ImageDescriptionRequ
         if (this.WhileAnswering is { } whileAnswering)
             await whileAnswering(token);
 
-        return this.Result;
+        return this.FirstResult is { } first && this.requests.Count is 1 ? first : this.Result;
     }
 }

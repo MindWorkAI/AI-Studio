@@ -216,7 +216,24 @@ public sealed class ImageDescriptionServiceTests
             Assert.That(again.Issue, Is.EqualTo(ImageDescriptionIssue.NONE));
             Assert.That(again.Answer, Is.EqualTo("Yes."));
             Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1));
+            Assert.That(this.questionOperation.Requests, Has.Count.EqualTo(3), "The model got two chances the first time and needed one the second time.");
+        }
+    }
+
+    [Test]
+    public async Task AnUnusableAnswerIsAskedForOnceMore()
+    {
+        this.questionOperation.FirstResult = ImageQuestionResult.NotAnswered("The AI answered with an invalid or unexpected JSON format.");
+
+        var outcome = await this.DescribeAsync("Is it red?");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Issue, Is.EqualTo(ImageDescriptionIssue.NONE));
+            Assert.That(outcome.Answer, Is.EqualTo("It is red."));
             Assert.That(this.questionOperation.Requests, Has.Count.EqualTo(2));
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1));
+            Assert.That(this.StoredFiles, Has.Count.EqualTo(2), "The second answer is worth as much as a first one.");
         }
     }
 
@@ -231,6 +248,7 @@ public sealed class ImageDescriptionServiceTests
         {
             Assert.That(outcome.Issue, Is.EqualTo(ImageDescriptionIssue.NO_USABLE_ANSWER));
             Assert.That(outcome.Image?.Description, Is.EqualTo("A photo of a bicycle."));
+            Assert.That(this.questionOperation.Requests, Has.Count.EqualTo(1), "The provider said no, which another request would not change.");
         }
     }
 
@@ -314,6 +332,26 @@ public sealed class ImageDescriptionServiceTests
         {
             Assert.That(outcome, Is.EqualTo(ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_USABLE_DESCRIPTION)), "An answer alone may paraphrase what the filter would find in the text of the image.");
             Assert.That(this.StoredFiles, Has.Count.EqualTo(1), "The answer serves once a description comes along.");
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(2), "A model which never gives a usable answer must not be asked forever.");
+        }
+    }
+
+    /// <summary>
+    /// Checks that a single broken answer does not cost the user the image, which is missing altogether without a description.
+    /// </summary>
+    [Test]
+    public async Task AnUnusableDescriptionIsAskedForOnceMore()
+    {
+        this.descriptionOperation.FirstResult = ImageDescriptionResult.NotAnswered("The AI answered with an invalid or unexpected JSON format.");
+
+        var outcome = await this.DescribeAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Issue, Is.EqualTo(ImageDescriptionIssue.NONE));
+            Assert.That(outcome.Image?.Description, Is.EqualTo("A photo of a bicycle."));
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(2));
+            Assert.That(this.StoredFiles, Has.Count.EqualTo(1));
         }
     }
 
@@ -322,7 +360,13 @@ public sealed class ImageDescriptionServiceTests
     {
         this.descriptionOperation.Result = ImageDescriptionResult.NotPrepared(ModelImageErrorCode.NOT_DECODABLE);
 
-        Assert.That(await this.DescribeAsync(), Is.EqualTo(ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, ModelImageErrorCode.NOT_DECODABLE)));
+        var outcome = await this.DescribeAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, ModelImageErrorCode.NOT_DECODABLE)));
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1), "The image stays as it is.");
+        }
     }
 
     [Test]
@@ -354,20 +398,23 @@ public sealed class ImageDescriptionServiceTests
     }
 
     /// <summary>
-    /// Checks that nothing of a canceled request is stored.
+    /// Checks that nothing of a canceled request is stored, and that it is not sent once more.
     /// </summary>
     /// <remarks>
     /// A canceled AI task does not throw, but answers with what it has so far, see AIOperationBase.
     /// </remarks>
     [Test]
-    public async Task ACanceledRequestStoresNothing()
+    public async Task ACanceledRequestEndsWithoutATrace([Values] bool hasUsableAnswer)
     {
+        if (!hasUsableAnswer)
+            this.descriptionOperation.Result = ImageDescriptionResult.NotAnswered("The AI answered with an invalid or unexpected JSON format.");
+
         var isAsking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var isCanceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         this.descriptionOperation.WhileAnswering = async token =>
         {
-            await using var registration = token.Register(isCanceled.SetResult);
-            isAsking.SetResult();
+            await using var registration = token.Register(() => isCanceled.TrySetResult());
+            isAsking.TrySetResult();
             await isCanceled.Task;
         };
 
@@ -380,9 +427,14 @@ public sealed class ImageDescriptionServiceTests
         Assert.That(async () => await description, Throws.InstanceOf<OperationCanceledException>());
         await isCanceled.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-        // Nobody waits for the request anymore, so it would store its result a moment later, if it did:
+        // Nobody waits for the request anymore, so it would store its result or ask again a moment later, if it did:
         await Task.Delay(TimeSpan.FromMilliseconds(200));
-        Assert.That(this.StoredFiles, Is.Empty);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.StoredFiles, Is.Empty);
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1));
+        }
     }
 
     private IReadOnlyList<string> StoredFiles

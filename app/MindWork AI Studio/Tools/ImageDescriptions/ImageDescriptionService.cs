@@ -22,7 +22,8 @@ namespace AIStudio.Tools.ImageDescriptions;
 /// while, see ImageDescriptionStore. Another question about the same image therefore sends the image again, but the model
 /// writes only the answer. The first question costs two requests for that, which run at the same time. A single one for
 /// both would be cheaper then, but its description would have read the question, which comes from a chat, and every other
-/// chat which comes back to the image would get that description.<br/><br/>
+/// chat which comes back to the image would get that description. Each request is sent once more when the model gives no
+/// usable answer.<br/><br/>
 ///
 /// One instance serves every chat at once. Whoever asks for the same while a model still works on it waits for that
 /// request instead of sending another one, see SharedRequests.
@@ -152,10 +153,7 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
             return ImageDescriptionResult.Answered(stored);
         }
 
-        var result = await descriptionOperation.RunAsync(request, new AIOperationContext(provider), token);
-
-        // An operation which was canceled answers like one whose model did not:
-        token.ThrowIfCancellationRequested();
+        var result = await this.RunUpToTwiceAsync(descriptionOperation, request, provider, answer => answer is { IsAnswered: false, ImageError: ModelImageErrorCode.NONE }, token);
         if (result is { IsAnswered: true, Image: { } described } && !string.IsNullOrWhiteSpace(dataDirectory) && IsUnchanged(file))
             await ImageDescriptionStore.SaveDescriptionAsync(dataDirectory, key, new StoredImageDescription { Model = provider.Model.Id, Image = described }, logger, token);
 
@@ -206,13 +204,42 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
             return ImageQuestionResult.Answered(stored);
         }
 
-        var result = await questionOperation.RunAsync(request, new AIOperationContext(provider), token);
-
-        // An operation which was canceled answers like one whose model did not:
-        token.ThrowIfCancellationRequested();
+        var result = await this.RunUpToTwiceAsync(questionOperation, request, provider, answer => answer is { IsAnswered: false, ImageError: ModelImageErrorCode.NONE }, token);
         if (result.IsAnswered && !string.IsNullOrWhiteSpace(dataDirectory) && IsUnchanged(file))
             await ImageDescriptionStore.SaveAnswerAsync(dataDirectory, key, new StoredImageAnswer { Model = provider.Model.Id, Question = request.Question, Answer = result.Answer }, logger, token);
 
+        return result;
+    }
+
+    /// <summary>
+    /// Runs an AI task about an image, and once more when the model gave no usable answer.
+    /// </summary>
+    /// <remarks>
+    /// Now and then, a model breaks the JSON it is asked for, and the same request may succeed the next time. Without a
+    /// description, the AI learns nothing about the image, so a second request is worth its costs. An image which cannot
+    /// be prepared stays that way, and a provider which refuses the request throws, so neither is asked again.
+    /// </remarks>
+    /// <param name="operation">The AI task.</param>
+    /// <param name="request">The image, and the question when there is one.</param>
+    /// <param name="provider">The provider whose model is asked.</param>
+    /// <param name="isUnusable">Whether the model was asked and its answer is of no use.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <typeparam name="TRequest">What the AI task works on.</typeparam>
+    /// <typeparam name="TResult">What the AI task returns.</typeparam>
+    /// <returns>The first usable result, or else the second one.</returns>
+    private async Task<TResult> RunUpToTwiceAsync<TRequest, TResult>(IAIOperation<TRequest, TResult> operation, TRequest request, AIStudio.Settings.Provider provider, Func<TResult, bool> isUnusable, CancellationToken token)
+    {
+        var context = new AIOperationContext(provider);
+        var result = await operation.RunAsync(request, context, token);
+
+        // An operation which was canceled answers like one whose model did not:
+        token.ThrowIfCancellationRequested();
+        if (!isUnusable(result))
+            return result;
+
+        logger.LogInformation("The AI operation '{OperationId}' asks the model once more, because its first answer was not usable.", operation.Id);
+        result = await operation.RunAsync(request, context, token);
+        token.ThrowIfCancellationRequested();
         return result;
     }
 
