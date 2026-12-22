@@ -1,4 +1,5 @@
 using AIStudio.AIOperations.ImageDescription;
+using AIStudio.Chat;
 using AIStudio.Tools.Rust;
 
 namespace AIStudio.Tools.ImageDescriptions;
@@ -12,6 +13,11 @@ namespace AIStudio.Tools.ImageDescriptions;
 /// <param name="Answer">The answer to the question, after the filter as well; empty when nobody asked one, or when there is no usable one.</param>
 public sealed record ImageDescriptionOutcome(ImageDescriptionIssue Issue, ModelImageErrorCode ImageError, DescribedImage? Image, string Answer)
 {
+    /// <summary>
+    /// What a model gets instead of the image; null when there is no description.
+    /// </summary>
+    public AttachedImageText? TextForModel => this.Image is null ? null : new(DescribedImageText.WriteForModel(this.Image), this.Answer);
+
     /// <summary>
     /// An image about which the caller learns nothing.
     /// </summary>

@@ -7,6 +7,7 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -1067,15 +1068,7 @@ public partial class DocumentAnalysisAssistant : AssistantBaseCore<NoSettingsPan
     /// <remarks>
     /// Only the rules for the analysis: the ones for the output concern the answer as a whole, which that model does not write.
     /// </remarks>
-    private string BuildImageQuestion() =>
-        $"""
-        The image is one of several documents which are analyzed by the rules below. What does it contribute to that
-        analysis? Give everything in the image the rules ask for, with its exact values and wording, and say which of
-        it the image does not show. Somebody else writes the analysis itself.
-
-        # Rules
-        {this.policyAnalysisRules}
-        """;
+    private string BuildImageQuestion() => AttachedImageQuestion.ByInstructions(this.policyAnalysisRules);
 
     private async Task Analyze()
     {

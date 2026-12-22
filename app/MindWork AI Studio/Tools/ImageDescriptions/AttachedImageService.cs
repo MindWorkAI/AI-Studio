@@ -144,6 +144,25 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
         imageDescriptionService.DescribeAsync(image.FilePath, question, chatProviderId, this.RestrictionsForDescribing(chatProviderConfidence, thread.CaptureRestrictions(), thread.RuntimeComponent), reportingScope, token);
 
     /// <summary>
+    /// Lets a model describe one image, for a run which gives each of its files a request of its own.
+    /// </summary>
+    /// <remarks>
+    /// Tells the user nothing, unlike PrepareAsync: in such a run, a file whose image nobody could describe fails with its
+    /// reason, instead of an answer without the image which looks like a result. The caller asks Check first, notes the text
+    /// on the message, see PreparedImages.Described, and sets ChatThread.RuntimeImagesArePrepared.
+    /// </remarks>
+    /// <param name="imagePath">The full path of the image.</param>
+    /// <param name="question">What the assistant wants to know about the image; empty for nothing in particular.</param>
+    /// <param name="provider">The provider which gets the text about the image.</param>
+    /// <param name="restrictions">What the assistant demands of a provider which sees its content.</param>
+    /// <param name="component">The assistant.</param>
+    /// <param name="reportingScope">The action which reports what the filter removed.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The filtered description and answer, and what is missing of them.</returns>
+    public Task<ImageDescriptionOutcome> DescribeSingleAsync(string imagePath, string question, AIStudio.Settings.Provider provider, ChatRestrictions restrictions, Components component, PromptInjectionReportingScope reportingScope, CancellationToken token = default) =>
+        imageDescriptionService.DescribeAsync(imagePath, AssistantQuestionOf(question), provider.Id, this.RestrictionsForDescribing(provider.GetConfidenceLevel(settingsManager), restrictions, component), reportingScope, token);
+
+    /// <summary>
     /// Tells in advance what happens to images attached to a chat.
     /// </summary>
     /// <param name="provider">The provider of the chat.</param>
@@ -501,8 +520,8 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
         try
         {
             var outcome = await imageDescriptionService.DescribeAsync(path, question, run.ChatProviderId, run.Restrictions, run.ReportingScope, token);
-            if (outcome.Image is { } image)
-                return new AttachedImageText(DescribedImageText.WriteForModel(image), outcome.Answer);
+            if (outcome.TextForModel is { } text)
+                return text;
 
             logger.LogWarning("An attached image could not be described. Issue={Issue}, ImageError={ImageError}, HasKeptText={HasKeptText}", outcome.Issue, outcome.ImageError, !isOnlyText);
             if (isOnlyText)
@@ -549,9 +568,11 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     private static string QuestionOf(ChatThread thread, ContentBlock block, ContentText text)
     {
         if (text.RuntimeImageQuestion.Length > 0)
-            return text.RuntimeImageQuestion.Length <= MAX_ASSISTANT_QUESTION_CHARACTERS ? text.RuntimeImageQuestion : string.Empty;
+            return AssistantQuestionOf(text.RuntimeImageQuestion);
 
         var isQuestion = thread.RuntimeUserMessagesAreQuestions && block is { Role: ChatRole.USER, HideFromUser: false } && text.Text.Length <= MAX_QUESTION_CHARACTERS;
         return isQuestion ? text.Text : string.Empty;
     }
+
+    private static string AssistantQuestionOf(string question) => question.Length <= MAX_ASSISTANT_QUESTION_CHARACTERS ? question : string.Empty;
 }

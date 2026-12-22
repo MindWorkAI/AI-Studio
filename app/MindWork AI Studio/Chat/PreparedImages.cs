@@ -14,6 +14,13 @@ public sealed record PreparedImages(ImageDelivery Delivery, int FirstNumber, IRe
     public static readonly PreparedImages NOT_PREPARED = Without(ImageDelivery.NOT_PREPARED, 1);
 
     /// <summary>
+    /// The state of a message whose only image was described before the request.
+    /// </summary>
+    /// <param name="filePath">The path of the image.</param>
+    /// <param name="text">What the model gets about it.</param>
+    public static PreparedImages Described(string filePath, AttachedImageText text) => new(ImageDelivery.DESCRIBED, 1, new Dictionary<string, AttachedImageText>(StringComparer.Ordinal) { [filePath] = text });
+
+    /// <summary>
     /// A state without any text about the images.
     /// </summary>
     /// <param name="delivery">What happens to the images.</param>

@@ -316,6 +316,75 @@ public sealed partial class AttachedImageServiceTests
     }
 
     [Test]
+    public async Task ASingleImageGoesIntoItsRequestAsItsText()
+    {
+        this.questionOperation.Answers("The invoice is from 2026.");
+        var message = this.Message("# DOCUMENT", "Rechnung ä ß 日本.png");
+        var image = message.Content!.FileAttachments[0];
+
+        await using var reportingScope = this.guardService.BeginAction();
+        var outcome = await this.service.DescribeSingleAsync(image.FilePath, "From which year is it?", this.localProvider, ChatRestrictions.NONE, AIStudio.Tools.Components.BATCH_PROCESSING_ASSISTANT, reportingScope);
+        ((ContentText)message.Content).RuntimePreparedImages = PreparedImages.Described(image.FilePath, outcome.TextForModel!);
+        var text = await this.TextForTheModelAsync(Chat(message));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(text, Does.Contain("A photo of a bicycle.").And.Contain("The invoice is from 2026."));
+            Assert.That(this.questionOperation.Requests.Single().Question, Is.EqualTo("From which year is it?"));
+        }
+    }
+
+    /// <summary>
+    /// Checks that whoever asked for a single image decides what a failure means, e.g., that the file of a batch run fails.
+    /// </summary>
+    [Test]
+    public async Task ASingleImageWithoutADescriptionFailsQuietly()
+    {
+        this.descriptionOperation.Result = ImageDescriptionResult.NotAnswered("The AI answered with an invalid or unexpected JSON format.");
+        var image = this.Message(QUESTION, "photo.png").Content!.FileAttachments[0];
+
+        await using var reportingScope = this.guardService.BeginAction();
+        var outcome = await this.service.DescribeSingleAsync(image.FilePath, string.Empty, this.localProvider, ChatRestrictions.NONE, AIStudio.Tools.Components.BATCH_PROCESSING_ASSISTANT, reportingScope);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.TextForModel, Is.Null);
+            Assert.That(outcome.Issue, Is.EqualTo(ImageDescriptionIssue.NO_USABLE_DESCRIPTION));
+            Assert.That(this.notifications.Warnings.Concat(this.notifications.Errors), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task ASingleImageOfALocalModelAsksNoCloudProvider()
+    {
+        this.settingsManager.ConfigurationData.Providers.Remove(this.localProvider);
+        this.settingsManager.ConfigurationData.ImageDescription.PreselectedProvider = this.cloudProvider.Id;
+        var image = this.Message(QUESTION, "photo.png").Content!.FileAttachments[0];
+
+        await using var reportingScope = this.guardService.BeginAction();
+        var outcome = await this.service.DescribeSingleAsync(image.FilePath, string.Empty, this.localTextProvider, ChatRestrictions.NONE, AIStudio.Tools.Components.BATCH_PROCESSING_ASSISTANT, reportingScope);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Issue, Is.EqualTo(ImageDescriptionIssue.NO_PROVIDER));
+            Assert.That(this.descriptionOperation.Requests, Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AQuestionByInstructionsNamesThem()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(AttachedImageQuestion.ByInstructions("Give the total in €."), Does.EndWith("# Instructions\nGive the total in €."));
+            Assert.That(AttachedImageQuestion.ByInstructions("  "), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void EveryIssueTellsItsReason([Values] AttachedImageIssue issue) => Assert.That(issue.Reason.Length > 0, Is.EqualTo(issue is not AttachedImageIssue.NONE));
+
+    [Test]
     public async Task AMissingAnswerStillLeavesTheDescription()
     {
         this.questionOperation.Result = ImageQuestionResult.NotAnswered("The AI did not return a response.");

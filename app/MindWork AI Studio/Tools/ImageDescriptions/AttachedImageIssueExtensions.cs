@@ -26,6 +26,17 @@ public static class AttachedImageIssueExtensions
         };
 
         /// <summary>
+        /// Only the reason, for a place which says itself what that means there, e.g., that a file of a batch run fails.
+        /// </summary>
+        public string Reason => issue switch
+        {
+            AttachedImageIssue.NONE => string.Empty,
+            AttachedImageIssue.IMAGES_DISABLED => TB("The app settings let the AI get no images."),
+            AttachedImageIssue.MODEL_READS_NO_IMAGES => TB("The app settings send images to the AI themselves, but the selected model accepts none."),
+            _ => TA("AI Studio found no AI model which may describe images. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.")
+        };
+
+        /// <summary>
         /// The message when the user attaches an image, with a placeholder for the name of its file.
         /// </summary>
         public string MessageForAttaching => issue switch

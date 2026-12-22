@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
 
-using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Word;
@@ -151,8 +151,8 @@ public partial class AssistantBatchProcessing
     }
 
     /// <summary>
-    /// Tells the user before the first file when the images of the run will fail, because the
-    /// selected model cannot read images.
+    /// Tells the user before the first file when the images of the run will fail, e.g., because no
+    /// model may describe them.
     /// </summary>
     /// <remarks>
     /// Counts only the images which this run still processes. Images done by an earlier run of a
@@ -161,12 +161,16 @@ public partial class AssistantBatchProcessing
     private async Task WarnAboutUnreadableImagesAsync()
     {
         var numImages = this.fileResults.Count(fileResult => fileResult.Status is not BatchProcessingFileStatus.DONE && IsImage(fileResult.FilePath));
-        if (numImages == 0 || this.ProviderSettings.SupportsImageInput())
+        if (numImages == 0)
+            return;
+
+        var check = this.CheckImages();
+        if (check.ReachesTheAI)
             return;
 
         var warning = numImages == 1
-            ? T("The selected model cannot read images, so the image among the selected files will fail. All other files are processed as usual.")
-            : string.Format(T("The selected model cannot read images, so the {0} images among the selected files will fail. All other files are processed as usual."), numImages);
+            ? string.Format(T("The image among the selected files will fail, while all other files are processed as usual. {0}"), check.Issue.Reason)
+            : string.Format(T("The {0} images among the selected files will fail, while all other files are processed as usual. {1}"), numImages, check.Issue.Reason);
 
         await this.MessageBus.SendWarning(new(AppIcons.IMAGE_NOT_SUPPORTED, warning));
     }
@@ -306,11 +310,11 @@ public partial class AssistantBatchProcessing
         }
 
         //
-        // The request reads the image anew in every round with the model, e.g., after each tool
-        // call, and quietly leaves out an image which is gone by then. The answer would be about
+        // A request which sends the image itself reads it anew in every round with the model, e.g., after
+        // each tool call, and quietly leaves out an image which is gone by then. The answer would be about
         // nothing and must not count as a result, so that continuing the run processes the image again:
         //
-        if (input.Value.Image is { Exists: false })
+        if (input.Value is { ImageText: null, Image.Exists: false })
         {
             this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("The image was no longer available while the model was asked about it."));
             return;

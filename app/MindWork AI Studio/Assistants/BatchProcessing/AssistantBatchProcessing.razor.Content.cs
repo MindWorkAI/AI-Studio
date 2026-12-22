@@ -1,5 +1,5 @@
 using AIStudio.Chat;
-using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.Rust;
 
@@ -8,80 +8,127 @@ namespace AIStudio.Assistants.BatchProcessing;
 public partial class AssistantBatchProcessing
 {
     /// <summary>
-    /// What one file of the batch gives to the model: either text or an image.
+    /// What one file of the batch gives to the model: either the text of a document, or an image.
     /// </summary>
-    private readonly record struct BatchInput(string Text, FileAttachmentImage? Image);
+    /// <param name="Text">The text of the document; empty for an image.</param>
+    /// <param name="Image">The image; null for a document.</param>
+    /// <param name="ImageText">What the model gets instead of the image; null when it gets the image itself.</param>
+    private readonly record struct BatchInput(string Text, FileAttachmentImage? Image, AttachedImageText? ImageText)
+    {
+        public static BatchInput OfText(string text) => new(text, null, null);
+    }
+
+    /// <summary>
+    /// Tells what the model gets of the images of a run.
+    /// </summary>
+    private AttachedImageCheck CheckImages() => this.AttachedImageService.Check(this.ProviderSettings, this.RestrictionsOfForm, this.Component);
 
     /// <summary>
     /// Loads a document through the Rust content stream, resolves a persistent
-    /// transcript for an audio or video file, or prepares an image for the model.
+    /// transcript for an audio or video file, or gets an image described or prepared for the model.
     /// </summary>
     /// <returns>The input for the model, or <c>null</c> when the file already got its final status.</returns>
     private async Task<BatchInput?> LoadInputContentAsync(BatchProcessingFileResult fileResult, CancellationToken token)
     {
         if (IsImage(fileResult.FilePath))
-            return await this.LoadImageAsync(fileResult, token) is { } image ? new BatchInput(string.Empty, image) : null;
+            return await this.LoadImageAsync(fileResult, token);
 
         var text = IsTranscribableMedia(fileResult.FilePath)
             ? await this.LoadMediaTranscriptAsync(fileResult, token)
             : await this.LoadDocumentContentAsync(fileResult, token);
 
-        return text is null ? null : new BatchInput(text, null);
+        return text is null ? null : BatchInput.OfText(text);
     }
 
     /// <summary>
-    /// Prepares an image for the model before the request is built.
+    /// Gets an image described, or prepares it for the model, before the request is built.
     /// </summary>
     /// <remarks>
-    /// The request itself would only skip an image it cannot send, with a message, and ask the model
-    /// anyway. The model would then answer about nothing, and the file would count as done, so that
-    /// continuing the run would skip it as well. Preparing the image here lets it fail as a file
-    /// instead, with the reason, e.g., an image format AI Studio cannot decode. The request then finds
-    /// the prepared image in the cache of ModelImageService, so it is not prepared twice. A failed
-    /// image is processed again when the run is continued, e.g., with a model that can read images.
+    /// The app settings decide which of both, see AttachedImageService. By default, another model describes the image, and
+    /// the model of the run gets the filtered description only.<br/><br/>
     ///
-    /// How large an image may be needs no check of its own either: the preparation scales it down
-    /// until it fits the limit of the provider, and fails only when even that is not enough.
-    ///
-    /// How many images a model accepts needs no check of its own: every file gets a thread of its own,
-    /// see CallAIAsync, so each request carries exactly one image, in every round with the model. A
-    /// limit of one image is therefore always met, and SupportsImageInput already refuses a limit of zero.
-    ///
-    /// Unlike the text of documents and transcripts, an image does not pass the prompt injection
-    /// filter of the runtime, which reads text only. Images in a chat do not either. Instructions
-    /// within an image therefore meet only the safeguards behind the filter: the system prompt tells
-    /// the model to ignore them, a thread which read internal content, such as a mailbox, may no
-    /// longer send data out, and without free address choice, its default, the Read Web Page tool
-    /// refuses an address which appears only in the image.
+    /// The request itself would only leave out an image which nobody could describe or prepare, with a
+    /// message, and ask the model anyway. The model would then answer about nothing, and the file would
+    /// count as done, so that continuing the run would skip it as well. Looking at the image here lets it
+    /// fail as a file instead, with the reason, e.g., an image format AI Studio cannot decode. A failed
+    /// image is processed again when the run is continued, e.g., with another model.
     /// </remarks>
-    private async Task<FileAttachmentImage?> LoadImageAsync(BatchProcessingFileResult fileResult, CancellationToken token)
+    private async Task<BatchInput?> LoadImageAsync(BatchProcessingFileResult fileResult, CancellationToken token)
     {
-        if (!this.ProviderSettings.SupportsImageInput())
+        var check = this.CheckImages();
+        if (!check.ReachesTheAI)
         {
-            this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, TA("The selected model cannot read images. Select a model with image support to process this image."));
+            this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, check.Issue.Reason);
             return null;
         }
 
-        PreparedModelImage prepared;
-        FileAttachmentImage image;
+        var isDescribed = check.Delivery is ImageDelivery.DESCRIBED;
         try
         {
-            image = new FileAttachmentImage(fileResult.FileName, fileResult.FilePath, new FileInfo(fileResult.FilePath).Length);
-            prepared = await this.ModelImageService.PrepareAsync(image, this.ProviderSettings, token);
+            var image = new FileAttachmentImage(fileResult.FileName, fileResult.FilePath, new FileInfo(fileResult.FilePath).Length);
+            return isDescribed
+                ? await this.DescribeImageAsync(fileResult, image, check.DescribingProvider, token)
+                : await this.PrepareImageAsync(fileResult, image, token);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             this.FinishFileResult(fileResult, BatchProcessingFileStatus.CANCELED, T("The batch run was canceled."));
             return null;
         }
         catch (Exception e)
         {
-            this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, string.Format(T("Was not able to read the file: {0}"), e.Message), e);
+            this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, string.Format(isDescribed ? T("The image could not be described: {0}") : T("Was not able to read the file: {0}"), e.Message), e);
             return null;
         }
+    }
 
+    /// <summary>
+    /// Lets a model describe an image and answer what the instructions of the run ask for.
+    /// </summary>
+    /// <remarks>
+    /// Both texts are kept for a while, see ImageDescriptionStore, so continuing a run asks no model again about an image
+    /// whose answer failed later on. Like the documents of a run, a filtered text is reported right away instead of when the
+    /// run ends, which may be hours later. A missing answer lets no file fail: the description holds what the image shows,
+    /// its text word by word included.
+    /// </remarks>
+    private async Task<BatchInput?> DescribeImageAsync(BatchProcessingFileResult fileResult, FileAttachmentImage image, AIStudio.Settings.Provider describer, CancellationToken token)
+    {
+        await using var reportingScope = this.PromptInjectionGuard.BeginAction();
+        var outcome = await this.AttachedImageService.DescribeSingleAsync(image.FilePath, this.BuildImageQuestion(), this.ProviderSettings, this.RestrictionsOfForm, this.Component, reportingScope, token);
+        token.ThrowIfCancellationRequested();
+        if (outcome.TextForModel is { } text)
+        {
+            fileResult.ModelName = string.Format(T("{0} (image described by {1})"), fileResult.ModelName, describer.Model);
+            return new BatchInput(string.Empty, image, text);
+        }
+
+        this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, outcome.Issue switch
+        {
+            ImageDescriptionIssue.IMAGE_NOT_PREPARED => outcome.ImageError.ToUserMessage(fileResult.FileName),
+            ImageDescriptionIssue.NO_PROVIDER => AttachedImageIssue.NO_DESCRIBING_MODEL.Reason,
+            _ => T("The AI model wrote no usable description of the image."),
+        });
+        return null;
+    }
+
+    /// <summary>
+    /// Prepares an image which the model gets itself, unfiltered, because the app settings say so.
+    /// </summary>
+    /// <remarks>
+    /// The request then finds the prepared image in the cache of ModelImageService, so it is not prepared twice.
+    ///
+    /// How large an image may be needs no check of its own either: the preparation scales it down
+    /// until it fits the limit of the provider, and fails only when even that is not enough.
+    ///
+    /// How many images a model accepts needs no check of its own: every file gets a thread of its own,
+    /// see CallAIAsync, so each request carries exactly one image, in every round with the model. A
+    /// limit of one image is therefore always met, and the check of the images already refuses a limit of zero.
+    /// </remarks>
+    private async Task<BatchInput?> PrepareImageAsync(BatchProcessingFileResult fileResult, FileAttachmentImage image, CancellationToken token)
+    {
+        var prepared = await this.ModelImageService.PrepareAsync(image, this.ProviderSettings, token);
         if (prepared.IsPrepared)
-            return image;
+            return new BatchInput(string.Empty, image, null);
 
         this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, prepared.ErrorCode.ToUserMessage(fileResult.FileName));
         return null;
