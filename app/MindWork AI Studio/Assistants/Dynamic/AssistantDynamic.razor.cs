@@ -461,19 +461,6 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
     /// </remarks>
     private HashSet<string>? ReadPluginToolIds(PluginAssistants plugin) => plugin.AssistantToolIds is { } toolIds ? this.ToolRegistry.NormalizeSelection(toolIds) : null;
 
-    private string ResolveImageSource(AssistantImage image)
-    {
-        if (string.IsNullOrWhiteSpace(image.Src))
-            return string.Empty;
-
-        if (this.imageCache.TryGetValue(image.Src, out var cached) && !string.IsNullOrWhiteSpace(cached))
-            return cached;
-
-        var resolved = image.ResolveSource(this.pluginPath);
-        this.imageCache[image.Src] = resolved;
-        return resolved;
-    }
-
     private async Task<string> CollectUserPromptAsync()
     {
         if (this.assistantPlugin?.HasCustomPromptBuilder != true) return this.CollectUserPromptFallback();

@@ -1,8 +1,12 @@
 namespace AIStudio.Tools.PluginSystem.Assistants.DataModel;
 
-internal sealed class AssistantImage : AssistantComponentBase
+/// <summary>
+/// A picture which an assistant plugin shows: one of its own files, one embedded into the plugin, or one from the web.
+/// </summary>
+public sealed class AssistantImage : AssistantComponentBase
 {
     private const string PLUGIN_SCHEME = "plugin://";
+    private const string DATA_SCHEME = "data:";
 
     public override AssistantComponentType Type => AssistantComponentType.IMAGE;
     public override Dictionary<string, object> Props { get; set; } = new();
@@ -38,6 +42,19 @@ internal sealed class AssistantImage : AssistantComponentBase
         set => AssistantComponentPropHelper.WriteString(this.Props, nameof(this.Style), value);
     }
 
+    /// <summary>
+    /// The address of a picture from the web, or null when the picture comes with the plugin.
+    /// </summary>
+    /// <remarks>
+    /// The window of the app loads nothing from the web, so AI Studio loads such a picture itself, see AssistantWebImages.
+    /// </remarks>
+    public Uri? WebAddress => Uri.TryCreate(this.Src, UriKind.Absolute, out var address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps) ? address : null;
+
+    /// <summary>
+    /// Gets a picture which comes with the plugin as a data URI.
+    /// </summary>
+    /// <param name="pluginPath">The directory of the plugin.</param>
+    /// <returns>The data URI, or an empty string when there is no such picture or when it comes from the web.</returns>
     public string ResolveSource(string pluginPath)
     {
         if (string.IsNullOrWhiteSpace(this.Src))
@@ -60,10 +77,7 @@ internal sealed class AssistantImage : AssistantComponentBase
             return $"data:{mime};base64,{data}";
         }
 
-        if (!Uri.TryCreate(resolved, UriKind.Absolute, out var uri))
-            return string.Empty;
-
-        return uri.Scheme is "http" or "https" or "data" ? resolved : string.Empty;
+        return resolved.StartsWith(DATA_SCHEME, StringComparison.OrdinalIgnoreCase) ? resolved : string.Empty;
     }
 
     private static string GetImageMimeType(string path)

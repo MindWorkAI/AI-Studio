@@ -119,18 +119,7 @@ else
             case AssistantComponentType.IMAGE:
                 if (component is AssistantImage assistantImage)
                 {
-                    var resolvedSource = this.ResolveImageSource(assistantImage);
-                    if (!string.IsNullOrWhiteSpace(resolvedSource))
-                    {
-                        var image = assistantImage;
-                        <div Class="mb-4">
-                            <MudImage Fluid="true" Src="@resolvedSource" Alt="@image.Alt" Class='@MergeClass(image.Class, "rounded-lg mb-2")' Style="@GetOptionalStyle(image.Style)" Elevation="20" />
-                            @if (!string.IsNullOrWhiteSpace(image.Caption))
-                            {
-                                <MudText Typo="Typo.caption" Align="Align.Center">@image.Caption</MudText>
-                            }
-                        </div>
-                    }
+                    <AssistantPicture Image="@assistantImage" PluginPath="@this.pluginPath" Cache="@this.imageCache"/>
                 }
                 break;
                 

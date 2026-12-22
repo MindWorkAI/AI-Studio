@@ -36,7 +36,7 @@ internal static class ERIServerFiles
         //
         // Markdig reads a formula between $$ as a MathBlock, which is a fenced code block as well:
         //
-        var document = Markdig.Markdown.Parse(answer, Markdown.SAFE_MARKDOWN_PIPELINE);
+        var document = Markdig.Markdown.Parse(answer, Markdown.READING_MARKDOWN_PIPELINE);
         var codeBlock = document.Descendants<FencedCodeBlock>().FirstOrDefault(block => block is not MathBlock && block.ClosingFencedCharCount > 0);
         if (codeBlock is null)
             return string.Empty;

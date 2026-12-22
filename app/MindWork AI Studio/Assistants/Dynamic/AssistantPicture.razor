@@ -1,0 +1,12 @@
+@if (this.source.Length > 0)
+{
+    <div class="mb-4">
+        <MudImage Fluid="@true" Src="@this.source" Alt="@this.Image.Alt" Class="@this.PictureClass" Style="@this.Image.Style" Elevation="20"/>
+        @if (!string.IsNullOrWhiteSpace(this.Image.Caption))
+        {
+            <MudText Typo="Typo.caption" Align="Align.Center">
+                @this.Image.Caption
+            </MudText>
+        }
+    </div>
+}

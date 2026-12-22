@@ -69,7 +69,7 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     /// </summary>
     /// <param name="markdown">The Markdown text.</param>
     /// <returns>The blocks of the text.</returns>
-    public static MarkdownDocument Parse(string markdown) => Markdig.Markdown.Parse(markdown, Markdown.SAFE_MARKDOWN_PIPELINE);
+    public static MarkdownDocument Parse(string markdown) => Markdig.Markdown.Parse(markdown, Markdown.READING_MARKDOWN_PIPELINE);
 
     /// <summary>
     /// Returns the levels of the headings in a Markdown text which become the first heading level of a template.
