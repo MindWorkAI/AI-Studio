@@ -140,12 +140,18 @@ public sealed partial class PandocExportTests
         }
     }
 
-    [TestCase("![A *picture*](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">A <em>picture</em></a>")]
+    [TestCase("![A *picture*](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">A <em>picture</em> (example.org)</a>")]
     [TestCase("![](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">https://example.org/a.png</a>")]
-    [TestCase("![A picture](HTTPS://example.org/a.png)", "<a href=\"HTTPS://example.org/a.png\">A picture</a>")]
-    [TestCase("![A picture][a]\n\n[a]: https://example.org/a.png", "<a href=\"https://example.org/a.png\">A picture</a>")]
+    [TestCase("![A picture](HTTPS://example.org/a.png)", "<a href=\"HTTPS://example.org/a.png\">A picture (example.org)</a>")]
+    [TestCase("![A picture][a]\n\n[a]: https://example.org/a.png", "<a href=\"https://example.org/a.png\">A picture (example.org)</a>")]
+    [TestCase("![A picture](https://known.example:443@Example.org:8080/a.png)", ">A picture (example.org)</a>")]
+    [TestCase("![A picture](https://example.org&#92;@known.example/a.png)", ">A picture (example.org)</a>")]
+    [TestCase("![A picture](https://größe.example/日本.png)", ">A picture (größe.example)</a>")]
+    [TestCase("![A picture](https://ŁÓDŹ.example/a.png)", ">A picture (łódź.example)</a>")]
+    [TestCase("![A picture](https://[2001:db8::1]:443/a.png)", ">A picture ([2001:db8::1])</a>")]
+    [TestCase("![A picture](https:///example.org/a.png)", "<p>A picture</p>")]
     [TestCase("[![A picture](https://example.org/a.png)](https://example.org/b)", "<a href=\"https://example.org/b\">A picture</a>")]
-    [TestCase("![A [link](https://example.org/b)](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">A link</a>")]
+    [TestCase("![A [link](https://example.org/b)](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">A link (example.org)</a>")]
     [TestCase("![größe 日本](local.png)", "<p>größe 日本</p>")]
     [TestCase("![A picture](//example.org/a.png)", "<p>A picture</p>")]
     [TestCase("![A picture](file:///tmp/a.png)", "<p>A picture</p>")]

@@ -42,7 +42,41 @@ public sealed partial class MarkdownPipelineTests
         {
             Assert.That(link.IsImage, Is.False);
             Assert.That(link.Url, Is.EqualTo("https://example.org/a.png?q=1"));
-            Assert.That(PlainFileExport.ToPlainText(link), Is.EqualTo("Größe 日本"));
+            Assert.That(PlainFileExport.ToPlainText(link), Is.EqualTo("Größe 日本 (example.org)"));
+        }
+    }
+
+    [TestCase("https://example.org", "example.org")]
+    [TestCase("HTTPS://Example.ORG:8080/a.png", "example.org")]
+    [TestCase("https://known.example@example.org/a.png", "example.org")]
+    [TestCase("https://known.example:443@example.org/a.png", "example.org")]
+    [TestCase("https://exam&#9;ple.org/a.png", "example.org")]
+    [TestCase("https://größe.example/日本.png", "xn--gre-6ka8i.example")]
+    [TestCase("https://gro\u0308ße.example/a.png", "xn--gre-6ka8i.example")]
+    [TestCase("https://b\u0430nk.example/a.png", "xn--bnk-6cd.example")]
+    [TestCase("https://192.0.2.1/a.png", "192.0.2.1")]
+    [TestCase("https://[2001:db8::1]:443/a.png", "2001:db8::1")]
+    public void ALinkToAnImageNamesTheServerOfTheImage(string address, string expected)
+    {
+        var link = Parse($"![Plan]({address})").Descendants<LinkInline>().Single();
+
+        Assert.That(PlainFileExport.ToPlainText(link), Is.EqualTo($"Plan ({expected})"));
+    }
+
+    [TestCase("https://")]
+    [TestCase("https:///example.org/a.png")]
+    [TestCase("https://exa%20mple.org/a.png")]
+    [TestCase("https://example.org&#92;@known.example/a.png")]
+    [TestCase("https://&#xAD;/a.png")]
+    [TestCase("https://_\u0430/a.png")]
+    public void AnImageWhoseServerNobodyCanTellBecomesItsDescription(string address)
+    {
+        var document = Parse($"![Plan]({address})");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(document.Descendants<LinkInline>(), Is.Empty);
+            Assert.That(PlainFileExport.ToPlainText(document), Is.EqualTo("Plan"));
         }
     }
 
@@ -71,7 +105,7 @@ public sealed partial class MarkdownPipelineTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(links.Where(link => link.IsImage), Is.Empty);
-            Assert.That(links.Select(PlainFileExport.ToPlainText), Is.EquivalentTo(new[] { "a", "b", "c", "d", "e", "f" }));
+            Assert.That(links.Select(PlainFileExport.ToPlainText), Is.EquivalentTo(new[] { "a (example.org)", "b (example.org)", "c (example.org)", "d (example.org)", "e (example.org)", "f (example.org)" }));
         }
     }
 
@@ -133,7 +167,7 @@ public sealed partial class MarkdownPipelineTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(link.Url, Is.EqualTo("https://example.org/a.png"));
-            Assert.That(PlainFileExport.ToPlainText(link), Is.EqualTo("A chart and more"));
+            Assert.That(PlainFileExport.ToPlainText(link), Is.EqualTo("A chart and more (example.org)"));
         }
     }
 

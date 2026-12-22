@@ -9,8 +9,9 @@ namespace AIStudio.Tools;
 /// A web page would do the same when somebody opens it, and run the scripts of the answer as well.
 ///
 /// The rules are those of the chat, see MarkdownDisplayExtension: an embedded image stays, one from the web becomes a
-/// link, any other one its description. A link may also lead to a file or an FTP server, as in a document which is written
-/// into a Word template: the sources of an answer name local documents.
+/// link which names its server, any other one its description. Two things differ. A link may also lead to a file or an FTP
+/// server, as in a document which is written into a Word template: the sources of an answer name local documents. And the
+/// name of a server stays as written, e.g., with its umlauts, because Lua cannot turn it into its ASCII form.
 ///
 /// Pandoc reads a filter from a file only, so this one lies in the temporary folder of AI Studio during the export. When
 /// Pandoc cannot read or run it, Pandoc writes no document.
@@ -36,14 +37,32 @@ public sealed class PandocExportFilter : IDisposable
         -- The metadata which a document may take from an answer; the title of an HTML page comes from AI Studio.
         local METADATA = { title = true, subtitle = true, author = true, date = true, abstract = true, pagetitle = true }
 
-        -- The address as a browser reads it, which skips control characters and white space.
+        -- The address as a browser reads it, which skips control characters and white space. The classes of Lua, such as %c,
+        -- follow the language of the system and take a part of a character beyond ASCII for a control character.
         local function cleaned(address)
-          return (address:gsub('%c', ''):gsub('^%s+', ''))
+          return (address:gsub('[\0-\31\127]', ''):gsub('^ +', ''))
         end
 
         local function scheme_of(address)
           local scheme = cleaned(address):match('^(%a[%w+.-]*):')
           return scheme and scheme:lower()
+        end
+
+        -- The server which a browser would contact for a web address, or nil when we cannot tell. Whatever stands before
+        -- an @ is only the name of a user, and a browser reads a backslash as a slash. Pandoc writes characters beyond ASCII
+        -- as their bytes, such as %C3%B6 for an "ö", and a browser turns these back.
+        local function server_of(address)
+          local authority = cleaned(address):match('^%a+://([^/\\?#]+)')
+          if not authority then
+            return nil
+          end
+
+          local server = authority:gsub('^.*@', ''):gsub(':%d*$', '')
+          server = server:gsub('%%(%x%x)', function(byte) return string.char(tonumber(byte, 16)) end)
+          if server:match('^[%w._\128-\255-]+$') and utf8.len(server) or server:match('^%[[%x:.]+%]$') then
+            -- The lower of Lua itself follows the language of the system as well:
+            return pandoc.text.lower(server)
+          end
         end
 
         local function is_embedded(image)
@@ -105,12 +124,19 @@ public sealed class PandocExportFilter : IDisposable
                 return nil
               end
 
+              local text = text_of(image)
               local scheme = scheme_of(image.src)
-              if scheme == 'http' or scheme == 'https' then
-                return pandoc.Link(text_of(image), image.src)
+              local server = (scheme == 'http' or scheme == 'https') and server_of(image.src)
+              if not server then
+                return text
               end
 
-              return text_of(image)
+              if #image.caption > 0 then
+                text:insert(pandoc.Space())
+                text:insert(pandoc.Str('(' .. server .. ')'))
+              end
+
+              return pandoc.Link(text, image.src)
             end
           },
           {

@@ -77,6 +77,7 @@ public sealed partial class MarkdownRenderingTests
         {
             Assert.That(Sources().Matches(html).Select(match => WebUtility.HtmlDecode(match.Groups[1].Value)), Is.EqualTo(new[] { PIXEL }));
             Assert.That(html, Does.Contain("href=\"https://example.org/a.png\""));
+            Assert.That(WebUtility.HtmlDecode(Tags().Replace(html, string.Empty)).Trim(), Is.EqualTo("web (example.org) local"));
         }
     }
 

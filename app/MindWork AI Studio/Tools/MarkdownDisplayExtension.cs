@@ -13,7 +13,8 @@ namespace AIStudio.Tools;
 /// <remarks>
 /// A model writes the addresses of the images in its answer, and a prompt injection may steer it. Loading such an image
 /// already hands its address to a stranger, and with it whatever the model put there, e.g., a part of the chat. It would
-/// happen without a click, and again with each look at a stored chat. A link leaves that decision to the user.
+/// happen without a click, and again with each look at a stored chat. A link leaves that decision to the user, and names
+/// the server which would get the address, because the description of the image is all they would see otherwise.
 /// Embedded images load nothing; the pages of a document which AI Studio shows are such images.<br/>
 /// <br/>
 /// A link without a scheme would lead into AI Studio itself, e.g., to the endpoint which shows local files, and one with a
@@ -96,21 +97,46 @@ public sealed class MarkdownDisplayExtension : IMarkdownExtension
         // An embedded file which is no image would bring its whole content as its address:
         var address = AsReadByBrowser(image.Url);
         var scheme = SchemeOf(address);
-        if (scheme is not "data" && PlainFileExport.ToPlainText(image).Length is 0)
+        var hasDescription = PlainFileExport.ToPlainText(image).Length > 0;
+        if (scheme is not "data" && !hasDescription)
             image.AppendChild(new LiteralInline(address));
 
-        if (scheme is "http" or "https" && !IsInsideLink(image))
+        if (scheme is not ("http" or "https") || IsInsideLink(image) || ServerOf(address) is not { } server)
         {
-            image.IsImage = false;
-
-            // The description of an image may hold links, but a link cannot:
-            foreach (var inner in image.Descendants<LinkInline>().Where(inner => !inner.IsImage).ToList())
-                ReplaceByContent(inner);
-
+            ReplaceByContent(image);
             return;
         }
 
-        ReplaceByContent(image);
+        image.IsImage = false;
+        if (hasDescription)
+            image.AppendChild(new LiteralInline($" ({server})"));
+
+        // The description of an image may hold links, but a link cannot:
+        foreach (var inner in image.Descendants<LinkInline>().Where(inner => !inner.IsImage).ToList())
+            ReplaceByContent(inner);
+    }
+
+    /// <summary>
+    /// Returns the name of the server which a browser would contact for a web address, or null when we cannot tell.
+    /// </summary>
+    /// <remarks>
+    /// The name comes in its ASCII form, so that one which only looks like a known one, with a Cyrillic letter in it, say,
+    /// shows a name nobody mistakes for it. For a few names, .NET has no such form: it throws, or returns them as written.
+    /// </remarks>
+    private static string? ServerOf(string address)
+    {
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
+            return null;
+
+        try
+        {
+            var server = uri.IdnHost;
+            return server.Length > 0 && server.All(char.IsAscii) ? server : null;
+        }
+        catch (UriFormatException)
+        {
+            return null;
+        }
     }
 
     /// <remarks>
