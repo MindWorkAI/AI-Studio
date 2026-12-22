@@ -19,7 +19,7 @@ public sealed record FilePartRequest(int? From = null, int? To = null, string? S
     /// </summary>
     /// <remarks>
     /// The runtime counts the characters to skip from the start of the part, in UTF-16 code units of the content as its
-    /// filter released it, see skip_characters in runtime/src/file_data.rs. A part which goes on inside the unit it
+    /// filter released it, see skip_characters in runtime/src/file_data/query.rs. A part which goes on inside the unit it
     /// started in therefore skips what this request skipped already as well. A workbook goes on in the sheet named: each
     /// sheet numbers its rows from 1, so the unit alone does not tell where, and the runtime then reads only that sheet.
     /// </remarks>

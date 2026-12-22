@@ -226,7 +226,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// Without a limit, a text file goes as one line, as far as the tests need it. With a limit, it goes line by line, as
     /// the runtime sends it, until the lines fill the limit; the notice that the file holds more follows, if it does. The
     /// runtime counts each line with the line break the app adds, and a line of nothing but whitespace not at all, see
-    /// CharacterBudget in runtime/src/file_data.rs. Pages, see PageBreak, go and count the same way.
+    /// CharacterBudget in runtime/src/file_data/budget.rs. Pages, see PageBreak, go and count the same way.
     /// </remarks>
     private string StreamFile(string streamId, string content, int? maxCharacters)
     {
