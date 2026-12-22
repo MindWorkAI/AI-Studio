@@ -8,6 +8,15 @@ namespace AIStudio.Assistants.MyTasks;
 
 public partial class AssistantMyTasks : AssistantBaseCore<SettingsDialogMyTasks>
 {
+    /// <summary>
+    /// What the search for tasks needs to know about an attached image, e.g., a photographed letter or a screenshot of a mail.
+    /// </summary>
+    private const string IMAGE_QUESTION =
+        """
+        Which tasks, requests, decisions, dates, and deadlines does the image state? Say for each one who shall do it, by
+        when, and for whom, as far as the image tells. Also say who wrote the content and whom it addresses.
+        """;
+
     protected override Tools.Components Component => Tools.Components.MY_TASKS_ASSISTANT;
     
     protected override string Title => T("My Tasks");
@@ -206,7 +215,7 @@ public partial class AssistantMyTasks : AssistantBaseCore<SettingsDialogMyTasks>
             return;
         
         this.CreateChatThread();
-        var time = this.AddUserRequest(this.BuildUserRequest(), false, this.loadedDocumentPaths.ToList());
+        var time = this.AddUserRequest(this.BuildUserRequest(), hideContentFromUser: false, IMAGE_QUESTION, this.loadedDocumentPaths.ToList());
 
         await this.AddAIResponseAsync(time);
     }

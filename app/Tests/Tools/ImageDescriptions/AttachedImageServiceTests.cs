@@ -474,6 +474,25 @@ public sealed partial class AttachedImageServiceTests
         Assert.That(this.questionOperation.Requests.Single().Question, Is.EqualTo("Who has to do what?"));
     }
 
+    /// <summary>
+    /// Checks that an assistant may ask by the rules of a policy, which are longer than a message of a chat may be.
+    /// </summary>
+    [TestCase(0, 1)]
+    [TestCase(1, 0)]
+    public async Task TheQuestionOfAnAssistantMayBeLonger(int charactersTooMany, int expectedQuestions)
+    {
+        var thread = Chat(this.Message("Analyze this.", "photo.png"));
+        ((ContentText)thread.Blocks[0].Content!).RuntimeImageQuestion = new string('a', AttachedImageService.MAX_ASSISTANT_QUESTION_CHARACTERS + charactersTooMany);
+
+        await this.PrepareAsync(thread, this.localProvider);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PreparedOf(thread).Texts.Values.Single().Description, Does.Contain("A photo of a bicycle."));
+            Assert.That(this.questionOperation.Requests, Has.Count.EqualTo(expectedQuestions), "The message of the assistant never replaces a question which is too long: it is no question.");
+        }
+    }
+
     [Test]
     public async Task AHiddenMessageIsNoQuestion()
     {

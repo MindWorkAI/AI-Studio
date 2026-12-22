@@ -740,7 +740,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         // The pictures for the slides come first, in the order of PICTURES, so that the LLM can tell
         // them from the images of the source material which follow:
         //
-        var time = this.AddUserRequest(request, hideContentFromUser: true, [..imageAttachments, ..this.SourceImagesOfRequest()]);
+        var time = this.AddUserRequest(request, hideContentFromUser: true, imageQuestion: string.Empty, [..imageAttachments, ..this.SourceImagesOfRequest()]);
 
         this.planningStep = PlanningStep.PLANNING;
         var answer = await this.AddAIResponseAsync(time, hideContentFromUser: true);

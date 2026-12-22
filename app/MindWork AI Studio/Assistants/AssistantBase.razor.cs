@@ -829,13 +829,22 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         return Task.CompletedTask;
     }
     
-    protected DateTimeOffset AddUserRequest(string request, bool hideContentFromUser = false, params List<FileAttachment> attachments)
+    /// <summary>
+    /// Adds a request to the conversation of this assistant.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <param name="hideContentFromUser">Whether the request is hidden from the user.</param>
+    /// <param name="imageQuestion">What the task needs to know about the attached images, for the model which describes them, see ContentText.RuntimeImageQuestion. Empty for a general description.</param>
+    /// <param name="attachments">The files which go along.</param>
+    /// <returns>When the request was added.</returns>
+    protected DateTimeOffset AddUserRequest(string request, bool hideContentFromUser = false, string imageQuestion = "", params List<FileAttachment> attachments)
     {
         var time = DateTimeOffset.Now;
         this.LastUserPrompt = new ContentText
         {
             Text = request,
             FileAttachments = attachments,
+            RuntimeImageQuestion = imageQuestion.Trim(),
         };
         
         this.ChatThread!.Blocks.Add(new ContentBlock

@@ -61,10 +61,16 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     private const int MAX_IMAGES_AT_ONCE = 3;
 
     /// <summary>
-    /// How long a message may be to go along as the question about its images. A longer one holds more than a question,
-    /// e.g., a pasted document, and the describing model would read all of it once per image.
+    /// How long a message of a chat may be to go along as the question about its images. A longer one holds more than a
+    /// question, e.g., a pasted document, and the describing model would read all of it once per image.
     /// </summary>
     internal const int MAX_QUESTION_CHARACTERS = 4_000;
+
+    /// <summary>
+    /// How long the question of an assistant may be. It names on purpose what its task needs, e.g., the rules of a policy,
+    /// so it gets more room than a message of a chat.
+    /// </summary>
+    internal const int MAX_ASSISTANT_QUESTION_CHARACTERS = 20_000;
 
     /// <summary>
     /// Whether the app settings let a model describe the attached images, rather than sending or dropping them.
@@ -542,10 +548,10 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     /// <returns>The question, or an empty string for a description only.</returns>
     private static string QuestionOf(ChatThread thread, ContentBlock block, ContentText text)
     {
-        var question = text.RuntimeImageQuestion;
-        if (question.Length is 0 && thread.RuntimeUserMessagesAreQuestions && block is { Role: ChatRole.USER, HideFromUser: false })
-            question = text.Text;
+        if (text.RuntimeImageQuestion.Length > 0)
+            return text.RuntimeImageQuestion.Length <= MAX_ASSISTANT_QUESTION_CHARACTERS ? text.RuntimeImageQuestion : string.Empty;
 
-        return question.Length <= MAX_QUESTION_CHARACTERS ? question : string.Empty;
+        var isQuestion = thread.RuntimeUserMessagesAreQuestions && block is { Role: ChatRole.USER, HideFromUser: false } && text.Text.Length <= MAX_QUESTION_CHARACTERS;
+        return isQuestion ? text.Text : string.Empty;
     }
 }
