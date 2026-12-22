@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using AIStudio.AIOperations.ImageDescription;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
@@ -35,31 +35,6 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
 
     private const string PATH_ARGUMENT = FilesToolReading.PATH_ARGUMENT;
     private const string QUESTION_ARGUMENT = "question";
-
-    /// <summary>
-    /// How long a question may be: long enough for a few sentences, too short to hand over a document.
-    /// </summary>
-    private const int MAX_QUESTION_CHARACTERS = 1_000;
-
-    /// <summary>
-    /// The room below which no image is described at all: its description would not fit.
-    /// </summary>
-    private const int LEAST_ROOM_TOKENS = 200;
-
-    /// <summary>
-    /// How many characters a description keeps at least when it is cut to the room: less would tell the model nothing.
-    /// </summary>
-    private const int LEAST_CHARACTERS_OF_A_DESCRIPTION = 200;
-
-    /// <summary>
-    /// How often a description is cut and counted again until it fits into the room.
-    /// </summary>
-    private const int MAX_FITTING_ATTEMPTS = 8;
-
-    /// <summary>
-    /// The share of the characters which a count lets fit that a cut keeps, see ReadFileTool.
-    /// </summary>
-    private const int FITTING_PERCENT = 90;
 
     /// <summary>
     /// What the tool does, before the folders it reaches in a request are listed.
@@ -122,13 +97,12 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
 
     /// <inheritdoc />
     /// <remarks>
-    /// Stays out of the request while reading images is switched off, or while no model which reads images may see what
-    /// the chat works with: the tool could only fail.
+    /// Stays out of the request while the app settings let the AI get no images, or while no model which reads images may
+    /// see what the chat works with: the tool could only fail.
     /// </remarks>
     public async ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default)
     {
-        var settingsValues = await toolSettingsService.GetSettingsAsync(definition);
-        if (!IsSwitchedOn(settingsValues))
+        if (!this.AreImagesAllowed)
             return null;
 
         var restrictions = RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, DataSourceRequirements.NONE);
@@ -203,14 +177,14 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        // Somebody may have switched it off since the tool was offered:
-        if (!IsSwitchedOn(context.SettingsValues))
-            throw new ToolExecutionBlockedException(TB("Reading images is switched off in the settings of the Files tools, so AI Studio did not read the image."));
+        // Somebody may have changed the app settings since the tool was offered:
+        if (!this.AreImagesAllowed)
+            throw new ToolExecutionBlockedException(TB("The app settings let the AI get no images, so AI Studio did not read the image."));
 
         var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
         var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
         var room = await contextWindowRoom.MeasureAsync(context, token);
-        if (room.Tokens < LEAST_ROOM_TOKENS)
+        if (room.Tokens < ImageToolResults.LEAST_ROOM_TOKENS)
             throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
 
         string shownPath;
@@ -221,11 +195,13 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
             outcome = await imageDescriptionService.DescribeAsync(request.File.FullPath, request.Question, context.Provider.ConfiguredProviderId, RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, dataSources), reportingScope, token);
         }
 
-        if (outcome.Issue is not ImageDescriptionIssue.NONE || outcome.Image is not { } image)
+        if (outcome.Image is not { } image)
             throw FailureOf(outcome);
 
-        var kept = await this.FitIntoRoomAsync(context, shownPath, image, outcome.Answer, FilesToolSettings.ReadMaxCharactersPerRead(context.SettingsValues), room.Tokens, token);
-        logger.LogInformation("An image was read through its description. ToolCallId={ToolCallId}, HasQuestion={HasQuestion}, CharacterCount={CharacterCount}, WasCut={WasCut}, RoomTokens={RoomTokens}", context.ToolCallId, request.Question.Length > 0, kept.CharacterCount, kept.Issues.Count > 0, room.Tokens);
+        var isAnswerMissing = outcome.Issue is ImageDescriptionIssue.NO_USABLE_ANSWER;
+        var maxCharacters = FilesToolSettings.ReadMaxCharactersPerRead(context.SettingsValues);
+        var kept = await ImageToolResults.FitIntoRoomAsync(contextWindowRoom, context, maxCharacters, room.Tokens, characters => ImageDescriptionText.KeepWithin(image, outcome.Answer, isAnswerMissing, characters), description => DescribeResult(shownPath, description), logger, token) ?? throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
+        logger.LogInformation("An image was read through its description. ToolCallId={ToolCallId}, HasQuestion={HasQuestion}, IsAnswerMissing={IsAnswerMissing}, CharacterCount={CharacterCount}, IssueCount={IssueCount}, RoomTokens={RoomTokens}", context.ToolCallId, request.Question.Length > 0, isAnswerMissing, kept.CharacterCount, kept.Issues.Count, room.Tokens);
 
         return new ToolExecutionResult
         {
@@ -258,14 +234,18 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
         if (!FileTypes.IsAllowedPath(file.FullPath, FileTypes.MODEL_IMAGE))
             throw new ArgumentException($"Argument '{PATH_ARGUMENT}' must name an image of one of these types: {IMAGE_TYPES}. The file it names is of another type.");
 
-        var question = ToolArgumentReader.ReadOptionalLine(arguments, QUESTION_ARGUMENT, MAX_QUESTION_CHARACTERS, "for a general description");
+        var question = ToolArgumentReader.ReadOptionalLine(arguments, QUESTION_ARGUMENT, ImageToolResults.MAX_QUESTION_CHARACTERS, "for a general description");
         return new ReadImageRequest(file, question ?? string.Empty);
     }
 
     /// <summary>
-    /// Whether the settings let the tools read images.
+    /// Whether the app settings let the AI get images.
     /// </summary>
-    private static bool IsSwitchedOn(IReadOnlyDictionary<string, string> settingsValues) => FilesToolSettings.ReadImageReading(settingsValues.GetValueOrDefault(FilesToolSettings.IMAGE_READING_SETTING)) is ImageReading.ON;
+    /// <remarks>
+    /// Even where the model of the chat gets attached images themselves, this tool describes them: not every provider takes
+    /// an image in the result of a tool, and nobody looked at an image which the model chose.
+    /// </remarks>
+    private bool AreImagesAllowed => settingsManager.ConfigurationData.App.ImageInputMode is not ImageInputMode.DISABLED;
 
     /// <summary>
     /// What the describing model has to meet: everything the chat demands, since the question comes from it, the minimum
@@ -277,41 +257,6 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     private static ChatRestrictions RestrictionsOf(ChatThread chatThread, ConfidenceLevel minimumConfidence, DataSourceRequirements dataSources) => chatThread.CaptureRestrictions()
         .StricterOf(ChatRestrictions.NONE with { ProviderConfidence = minimumConfidence })
         .StricterOf(ChatRestrictions.NONE with { ProviderConfidence = dataSources.Confidence, DataSecurity = dataSources.Security });
-
-    /// <summary>
-    /// Keeps as much of a description and an answer as the setting allows and as fits into the room left in the context window.
-    /// </summary>
-    /// <remarks>
-    /// Counted is the whole result as the model gets it. Each attempt takes away what the last count says is too much, a
-    /// little more, see ReadFileTool.
-    /// </remarks>
-    /// <exception cref="ToolExecutionBlockedException">Not enough of the description fits.</exception>
-    private async Task<KeptImageDescription> FitIntoRoomAsync(ToolExecutionContext context, string shownPath, DescribedImage image, string answer, int maxCharacters, int? roomTokens, CancellationToken token)
-    {
-        var kept = ImageDescriptionText.KeepWithin(image, answer, maxCharacters);
-        if (roomTokens is not { } room)
-            return kept;
-
-        for (var attempt = 0; attempt < MAX_FITTING_ATTEMPTS; attempt++)
-        {
-            var content = DescribeResult(shownPath, kept).ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS);
-            var tokens = await contextWindowRoom.CountAsync(context, content, token);
-
-            // Without a count, a token is taken to hold one character, as Read File does:
-            if ((tokens ?? content.Length) <= room)
-                return kept;
-
-            var fitting = tokens is { } counted ? content.Length * (long)room * FITTING_PERCENT / (100L * counted) : room;
-            var target = kept.CharacterCount - (content.Length - fitting);
-            if (target < LEAST_CHARACTERS_OF_A_DESCRIPTION)
-                throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
-
-            kept = ImageDescriptionText.KeepWithin(image, answer, (int)target);
-        }
-
-        logger.LogWarning("The description of an image did not fit into the context window after {Attempts} attempts to cut it. ToolCallId={ToolCallId}, RoomTokens={RoomTokens}", MAX_FITTING_ATTEMPTS, context.ToolCallId, room);
-        throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
-    }
 
     /// <summary>
     /// Writes the result for the model.
@@ -357,16 +302,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     private static Exception FailureOf(ImageDescriptionOutcome outcome) => outcome.Issue switch
     {
         ImageDescriptionIssue.NO_PROVIDER => new ToolExecutionBlockedException(TB("None of the configured AI models reads images and may see this one, so AI Studio did not read it.")),
-        ImageDescriptionIssue.IMAGE_NOT_PREPARED => new FileUnreadableException(outcome.ImageError switch
-        {
-            ModelImageErrorCode.FILE_NOT_FOUND => "The image was gone by the time it was to be read.",
-            ModelImageErrorCode.FILE_NOT_READABLE => "The image cannot be read, e.g., for lack of permission.",
-            ModelImageErrorCode.UNSUPPORTED_FORMAT => "The tool cannot read images of this type.",
-            ModelImageErrorCode.CONTENT_MISMATCH or ModelImageErrorCode.NOT_DECODABLE => "The image is damaged, or its content does not match its type, so it cannot be read.",
-            ModelImageErrorCode.TOO_MANY_PIXELS or ModelImageErrorCode.BUDGET_NOT_REACHABLE => "The image is too large to be read.",
-            _ => "The image could not be read."
-        }),
-        ImageDescriptionIssue.NO_USABLE_ANSWER => new FileUnreadableException("The AI model which looked at the image gave no usable answer to the question about it."),
+        ImageDescriptionIssue.IMAGE_NOT_PREPARED => ImageToolResults.UnreadableImage(outcome.ImageError),
         _ => new FileUnreadableException("The AI model which looked at the image gave no usable description of it.")
     };
 }

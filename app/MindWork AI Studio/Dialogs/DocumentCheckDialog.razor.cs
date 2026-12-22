@@ -1,6 +1,7 @@
 ﻿using AIStudio.Chat;
 using AIStudio.Components;
 using AIStudio.Tools.Databases;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Services;
 using Microsoft.AspNetCore.Components;
 
@@ -56,6 +57,12 @@ public partial class DocumentCheckDialog : MSGComponentBase
     /// </remarks>
     [Parameter]
     public Func<FileAttachment, string, FileVersion, Task>? KeepReadText { get; set; }
+
+    /// <summary>
+    /// What the AI gets of an image which was not sent yet; null when nobody knows, e.g., for a sent message.
+    /// </summary>
+    [Parameter]
+    public AttachedImageCheck? ImageCheck { get; set; }
 
     /// <summary>
     /// The document we show right now. It starts out as the one we were opened with and changes
@@ -163,15 +170,14 @@ public partial class DocumentCheckDialog : MSGComponentBase
     }
 
     /// <summary>
-    /// Whether the document we show has to be read before we can show anything of it. Images are
-    /// shown as they are, a missing file shows its own message unless the text the AI received from
-    /// it is stored, and content a caller already handed us is reused instead of being extracted a
-    /// second time.
+    /// Whether the document we show has to be read before we can show anything of it. An image is
+    /// shown as it is, together with the texts the AI received about it when they are stored. A missing
+    /// file shows its own message unless the text the AI received from it is stored, and content a
+    /// caller already handed us is reused instead of being extracted a second time.
     /// </summary>
     private bool NeedsExtraction() =>
         this.document is not null &&
-        !this.document.IsImage &&
-        (this.document.ProvenanceId is not null || this.document.Exists) &&
+        (this.document.ProvenanceId is not null || this.document is { Exists: true, IsImage: false }) &&
         string.IsNullOrWhiteSpace(this.fileContent);
 
     /// <summary>
@@ -214,7 +220,7 @@ public partial class DocumentCheckDialog : MSGComponentBase
             //
             if (documentToLoad.ProvenanceId is { } provenanceId)
             {
-                var storedText = await this.ReadStoredTextAsync(provenanceId);
+                var storedText = await this.ReadStoredTextAsync(provenanceId, (documentToLoad as FileAttachmentImage)?.AnswerProvenanceId);
                 if (this.isDisposed || generation != this.loadGeneration)
                     return;
 
@@ -225,8 +231,8 @@ public partial class DocumentCheckDialog : MSGComponentBase
                     return;
                 }
 
-                // Nothing left to read, which the dialog says:
-                if (!documentToLoad.Exists)
+                // Nothing left to read, which the dialog says. An image holds no text to read:
+                if (!documentToLoad.Exists || documentToLoad.IsImage)
                     return;
             }
 
@@ -362,14 +368,18 @@ public partial class DocumentCheckDialog : MSGComponentBase
     /// Reads the text the AI received from a document when it was sent.
     /// </summary>
     /// <param name="provenanceId">The entry of the text.</param>
+    /// <param name="answerId">The entry of what an image contributes to its message; null for none, and for any other document.</param>
     /// <returns>The text, or null when the provenance store no longer holds it, or cannot be read.</returns>
-    private async Task<string?> ReadStoredTextAsync(Guid provenanceId)
+    private async Task<string?> ReadStoredTextAsync(Guid provenanceId, Guid? answerId)
     {
         try
         {
             var store = await this.DatabaseClientProvider.GetProvenanceStoreAsync();
-            var entries = await store.GetEntriesAsync([provenanceId], CancellationToken.None);
-            return entries.GetValueOrDefault(provenanceId)?.Content;
+            var entries = await store.GetEntriesAsync(answerId is { } id ? [provenanceId, id] : [provenanceId], CancellationToken.None);
+            var text = entries.GetValueOrDefault(provenanceId)?.Content;
+            return text is not null && answerId is not null && entries.GetValueOrDefault(answerId.Value)?.Content is { } answer
+                ? $"{text}\n\n**{T("What the image contributes to the message")}**\n\n{answer}"
+                : text;
         }
         catch (Exception exception)
         {
@@ -379,9 +389,37 @@ public partial class DocumentCheckDialog : MSGComponentBase
     }
 
     /// <summary>
-    /// An image is shown as it is; everything else is shown as the text we read from it.
+    /// An image is shown as it is, as long as its file is there; everything else is shown as the text we read from it.
     /// </summary>
-    private ContentViewerKind ViewerKind => (this.document?.IsImage ?? false) ? ContentViewerKind.IMAGE : ContentViewerKind.TEXT;
+    private ContentViewerKind ViewerKind => this.document is { IsImage: true, Exists: true } ? ContentViewerKind.IMAGE : ContentViewerKind.TEXT;
+
+    /// <summary>
+    /// The title above the content.
+    /// </summary>
+    private string ContentTitle => this.ViewerKind switch
+    {
+        ContentViewerKind.IMAGE when this.showsStoredText => T("Image and the text the AI received about it"),
+        ContentViewerKind.IMAGE => T("Attached image"),
+        _ => this.showsStoredText ? T("Text the AI received") : T("Loaded Content"),
+    };
+
+    /// <summary>
+    /// Explains below the content what the user sees.
+    /// </summary>
+    private string HelperText
+    {
+        get
+        {
+            if (this.document is { IsImage: true })
+                return this.showsStoredText
+                    ? TA("The AI received a text about your image instead of the image. You can read it formatted or as plain text.")
+                    : this.ImageCheck?.Notice ?? string.Empty;
+
+            return this.showsStoredText
+                ? TA("This is the text the AI received from your file when you first sent it. Later changes to the file do not reach the AI in this chat.")
+                : TA("This is the content we loaded from your file — including headings, lists, and formatting. Use this to verify your file loads as expected.");
+        }
+    }
 
     /// <summary>
     /// Explains why we show only the beginning of a large document. The preview only answers how we

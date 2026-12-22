@@ -770,7 +770,10 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
         }
 
         this.CreateChatThread();
-        var time = this.AddUserRequest(await this.CollectUserPromptAsync(), false, this.CollectFileAttachments());
+
+        // The plugin alone knows what its task needs of an image, and its prompt says so:
+        var prompt = await this.CollectUserPromptAsync();
+        var time = this.AddUserRequest(prompt, hideContentFromUser: false, imageQuestion: prompt, this.CollectFileAttachments());
         await this.AddAIResponseAsync(time);
     }
 

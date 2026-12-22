@@ -27,7 +27,7 @@ public sealed class SwotSharedResearchTests
             "A regional manufacturer",
             "Support the investment decision",
             "Pay particular attention to staffing",
-            new SwotContextualKnowledge("The annual report names 120 employees.", []));
+            SwotContextualKnowledge.OfDocuments("The annual report names 120 employees."));
 
         using (Assert.EnterMultipleScope())
         {

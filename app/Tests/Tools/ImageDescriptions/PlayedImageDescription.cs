@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ImageDescription;
 using AIStudio.Provider;
@@ -9,11 +11,26 @@ namespace AIStudio.Tests.Tools.ImageDescriptions;
 /// </summary>
 internal sealed class PlayedImageDescription : IAIOperation<ImageDescriptionRequest, ImageDescriptionResult>
 {
-    public List<ImageDescriptionRequest> Requests { get; } = [];
+    private readonly ConcurrentQueue<ImageDescriptionRequest> requests = new();
+
+    /// <summary>
+    /// What the AI task was asked, in order. Several requests may arrive at the same time.
+    /// </summary>
+    public IReadOnlyList<ImageDescriptionRequest> Requests => [..this.requests];
 
     public ImageDescriptionResult Result { get; set; } = ImageDescriptionResult.Answered(new DescribedImage { Description = "A photo of a bicycle." });
 
+    /// <summary>
+    /// What the AI task returns to its first request instead; null for nothing else.
+    /// </summary>
+    public ImageDescriptionResult? FirstResult { get; set; }
+
     public Action? BeforeAnswering { get; set; }
+
+    /// <summary>
+    /// What happens before the AI task answers, with the token of its request.
+    /// </summary>
+    public Func<CancellationToken, Task>? WhileAnswering { get; set; }
 
     public string Id => "Played";
 
@@ -23,10 +40,13 @@ internal sealed class PlayedImageDescription : IAIOperation<ImageDescriptionRequ
 
     public ConfidenceLevel GetRequiredConfidence(ImageDescriptionRequest request) => request.Restrictions.ProviderConfidence;
 
-    public Task<ImageDescriptionResult> RunAsync(ImageDescriptionRequest request, AIOperationContext context, CancellationToken token = default)
+    public async Task<ImageDescriptionResult> RunAsync(ImageDescriptionRequest request, AIOperationContext context, CancellationToken token = default)
     {
-        this.Requests.Add(request);
+        this.requests.Enqueue(request);
         this.BeforeAnswering?.Invoke();
-        return Task.FromResult(this.Result);
+        if (this.WhileAnswering is { } whileAnswering)
+            await whileAnswering(token);
+
+        return this.FirstResult is { } first && this.requests.Count is 1 ? first : this.Result;
     }
 }

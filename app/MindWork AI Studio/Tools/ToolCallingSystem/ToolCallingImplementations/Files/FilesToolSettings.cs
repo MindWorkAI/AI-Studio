@@ -21,7 +21,6 @@ internal sealed record FilesToolSettings(FileSearchScope SearchScope, IReadOnlyL
     internal const string EXCLUSIONS_SETTING = "exclusions";
     internal const string OUTBOUND_DATA_RESTRICTION_SETTING = "outboundDataRestriction";
     internal const string MAX_CHARACTERS_PER_READ_SETTING = "maxCharactersPerRead";
-    internal const string IMAGE_READING_SETTING = "imageReading";
 
     internal const FileSearchScope DEFAULT_SEARCH_SCOPE = FileSearchScope.FIXED_FOLDERS_AND_CHAT_FOLDERS;
 
@@ -37,9 +36,6 @@ internal sealed record FilesToolSettings(FileSearchScope SearchScope, IReadOnlyL
 
     // About 12,500 tokens of English prose, which leaves the context windows of today's models room for several parts:
     internal const int DEFAULT_MAX_CHARACTERS_PER_READ = 50_000;
-
-    // The model of the chat gets the filtered description of an image only, never the image, see ImageReading:
-    internal const ImageReading DEFAULT_IMAGE_READING = ImageReading.ON;
 
     // A smaller part would cut most pages apart:
     internal const int LOWEST_MAX_CHARACTERS_PER_READ = 1_000;
@@ -112,23 +108,6 @@ internal sealed record FilesToolSettings(FileSearchScope SearchScope, IReadOnlyL
     /// <param name="settingsValues">The values of the settings of the tools.</param>
     internal static int ReadMaxCharactersPerRead(IReadOnlyDictionary<string, string> settingsValues) =>
         Math.Clamp(ToolSettingsValueParser.ReadOptionalPositiveInt(settingsValues, MAX_CHARACTERS_PER_READ_SETTING) ?? DEFAULT_MAX_CHARACTERS_PER_READ, LOWEST_MAX_CHARACTERS_PER_READ, HIGHEST_MAX_CHARACTERS_PER_READ);
-
-    /// <summary>
-    /// Reads whether the tools may read images.
-    /// </summary>
-    /// <remarks>
-    /// An unset value reads as the default. Anything else that is not the name of a choice reads as OFF, because an
-    /// organization which misspelled the value most likely meant to change the default. The configuration check reports
-    /// such a value anyway and keeps the tools out of use until somebody corrects it.
-    /// </remarks>
-    /// <param name="configuredValue">The stored value.</param>
-    internal static ImageReading ReadImageReading(string? configuredValue)
-    {
-        if (string.IsNullOrWhiteSpace(configuredValue))
-            return DEFAULT_IMAGE_READING;
-
-        return ImageReading.TryParseName(configuredValue, out var imageReading) ? imageReading : ImageReading.OFF;
-    }
 
     /// <summary>
     /// Reads the level a chat is restricted to once the tools brought the names or the content of files into it.

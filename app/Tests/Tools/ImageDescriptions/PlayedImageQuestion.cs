@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ImageQuestion;
 using AIStudio.Provider;
@@ -9,9 +11,19 @@ namespace AIStudio.Tests.Tools.ImageDescriptions;
 /// </summary>
 internal sealed class PlayedImageQuestion : IAIOperation<ImageQuestionRequest, ImageQuestionResult>
 {
-    public List<ImageQuestionRequest> Requests { get; } = [];
+    private readonly ConcurrentQueue<ImageQuestionRequest> requests = new();
+
+    /// <summary>
+    /// What the AI task was asked, in order. Several requests may arrive at the same time.
+    /// </summary>
+    public IReadOnlyList<ImageQuestionRequest> Requests => [..this.requests];
 
     public ImageQuestionResult Result { get; set; } = ImageQuestionResult.Answered("It is red.");
+
+    /// <summary>
+    /// What the AI task returns to its first request instead; null for nothing else.
+    /// </summary>
+    public ImageQuestionResult? FirstResult { get; set; }
 
     public Action? BeforeAnswering { get; set; }
 
@@ -25,8 +37,8 @@ internal sealed class PlayedImageQuestion : IAIOperation<ImageQuestionRequest, I
 
     public Task<ImageQuestionResult> RunAsync(ImageQuestionRequest request, AIOperationContext context, CancellationToken token = default)
     {
-        this.Requests.Add(request);
+        this.requests.Enqueue(request);
         this.BeforeAnswering?.Invoke();
-        return Task.FromResult(this.Result);
+        return Task.FromResult(this.FirstResult is { } first && this.requests.Count is 1 ? first : this.Result);
     }
 }

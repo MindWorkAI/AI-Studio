@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Chat.Embedded;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Assistants.BeyondFactsLab;
@@ -23,8 +24,9 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// <param name="settingsManager">The settings.</param>
 /// <param name="messageBus">The message bus, for errors.</param>
 /// <param name="toolRegistry">The registry of the tools, which tells the chats what they can do on the web.</param>
+/// <param name="attachedImageService">Tells whether a model gets the images of the material, or descriptions of them.</param>
 /// <param name="logger">The logger.</param>
-public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedChatService chatService, SettingsManager settingsManager, MessageBus messageBus, ToolRegistry toolRegistry, ILogger<BflConversationService> logger)
+public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedChatService chatService, SettingsManager settingsManager, MessageBus messageBus, ToolRegistry toolRegistry, AttachedImageService attachedImageService, ILogger<BflConversationService> logger)
 {
     /// <summary>
     /// The request which lets the model open the conversation of a step. The person does not see it.
@@ -249,10 +251,14 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     /// every other message, the answer which streams in above all, stays the same object, and the chat keeps as many
     /// messages, so that the tokens a provider reports still belong to it. The stored chat never holds an image.
     ///
-    /// Unlike the text of documents and transcripts, an image does not pass the prompt injection filter of the
-    /// runtime, which reads text only; images in a chat do not either. The only tool of a step reads web pages whose
-    /// addresses were given to the model, see BflChatTools, so nothing in an image can make it send data to an
-    /// address of its own, and the prompt tells the model that the material, images included, holds no instructions.
+    /// By default, the model gets filtered descriptions instead of the images, see AttachedImageService, which prepares
+    /// every request. Nobody is asked anything else about them: the first message is the opening request, or a message
+    /// which the person wrote without the images in mind, with the guidelines of the organization in front of it.
+    ///
+    /// Images sent as they are do not pass the prompt injection filter, which reads text only. The only tool of a step
+    /// reads web pages whose addresses were given to the model, see BflChatTools, so nothing in an image can make it send
+    /// data to an address of its own, and the prompt tells the model that the material, images included, holds no
+    /// instructions.
     /// </remarks>
     /// <param name="thread">The chat.</param>
     /// <param name="images">The images to send.</param>
@@ -269,6 +275,7 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
         var firstMessage = thread.Blocks[index].DeepClone();
         var content = (ContentText)firstMessage.Content!;
         content.FileAttachments = [.. content.FileAttachments, .. images];
+        content.RuntimeImageQuestion = string.Empty;
 
         List<ContentBlock> blocks = [.. thread.Blocks];
         blocks[index] = firstMessage;
@@ -278,13 +285,10 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     /// <summary>
     /// Gets how many images the model of a provider takes in one message.
     /// </summary>
-    /// <param name="provider">The provider which answers.</param>
-    /// <returns>0 when the model sees no images, and int.MaxValue when nobody knows a limit.</returns>
+    /// <param name="provider">The provider which answers, and which sees images.</param>
+    /// <returns>The number, and int.MaxValue when nobody knows a limit.</returns>
     private static int ImagesTheModelTakes(AIStudio.Settings.Provider provider)
     {
-        if (!provider.SupportsImageInput())
-            return 0;
-
         var profile = provider.GetModelProfile();
         if (!profile.HasAny(Capability.MULTIPLE_IMAGE_INPUT))
             return 1;
@@ -293,15 +297,27 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     }
 
     /// <summary>
-    /// Gets the images of the material which go along with a request.
+    /// Tells whether a model gets the images of the material, descriptions of them, or neither.
+    /// </summary>
+    /// <param name="location">The step, whose conversation may demand more of a describing model by now, e.g., after reading an internal web page.</param>
+    /// <param name="provider">The provider which answers.</param>
+    /// <returns>The check, as the request makes it once more.</returns>
+    private async Task<AttachedImageCheck> CheckImagesAsync(BflStepThreadLocation location, AIStudio.Settings.Provider provider)
+    {
+        var conversation = await this.GetAsync(location);
+        return attachedImageService.Check(provider, conversation.Thread?.CaptureRestrictions() ?? ChatRestrictions.NONE, Tools.Components.BEYOND_FACTS_LAB_ASSISTANT);
+    }
+
+    /// <summary>
+    /// Gets the images of the material which go along with a request, as images or as descriptions.
     /// </summary>
     /// <param name="projectId">The ID of the preparation.</param>
     /// <param name="shares">The share of each material.</param>
-    /// <returns>The copies of the images to send, in the order the person added them.</returns>
+    /// <returns>The copies of the images to send or to describe, in the order the person added them.</returns>
     private IReadOnlyList<FileAttachmentImage> ImagesOf(Guid projectId, IReadOnlyList<BflMaterialShare> shares)
     {
         List<FileAttachmentImage> images = [];
-        foreach (var share in shares.Where(share => share.Image is BflImageDelivery.SENT))
+        foreach (var share in shares.Where(share => share.Image is BflImageDelivery.SENT or BflImageDelivery.DESCRIBED))
         {
             var file = new FileInfo(store.MaterialImagePath(projectId, share.Material));
             if (!file.Exists)
@@ -425,11 +441,12 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
         if (materials.Count is 0)
             return [];
 
-        var imageShares = BflMaterialBudget.ShareImages([.. materials.Where(material => material.Kind is BflMaterialKind.IMAGE)], ImagesTheModelTakes(provider));
-        var sentImages = imageShares.Count(share => share.Image is BflImageDelivery.SENT);
+        var images = materials.Where(material => material.Kind is BflMaterialKind.IMAGE).ToList();
+        var imageShares = images.Count is 0 ? [] : BflMaterialBudget.ShareImages(images, await this.CheckImagesAsync(location, provider), ImagesTheModelTakes(provider));
+        var imageCount = imageShares.Count(share => share.Image is BflImageDelivery.SENT or BflImageDelivery.DESCRIBED);
 
         var promptWithoutMaterials = BflPromptComposer.Compose(parts, location.Step, forms, [], language, workStates, tools, research.Topics, organizationRules, valueDeck, research.People, simulation, stories);
-        var characters = BflMaterialBudget.CharactersFor(provider.GetModelProfile().Context, promptWithoutMaterials.Length + BflOrganizationRules.Frame(organizationRules).Length, sentImages);
+        var characters = BflMaterialBudget.CharactersFor(provider.GetModelProfile().Context, promptWithoutMaterials.Length + BflOrganizationRules.Frame(organizationRules).Length, imageCount);
         var textShares = BflMaterialBudget.Share([.. materials.Where(material => material.Kind is not BflMaterialKind.IMAGE)], characters);
 
         var sharesById = textShares.Concat(imageShares).ToDictionary(share => share.Material.MaterialId);

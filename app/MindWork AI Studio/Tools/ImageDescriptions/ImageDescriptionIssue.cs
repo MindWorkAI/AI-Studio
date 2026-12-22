@@ -26,7 +26,7 @@ public enum ImageDescriptionIssue
     NO_USABLE_DESCRIPTION,
 
     /// <summary>
-    /// The model said nothing which answers the question about the image.
+    /// The model said nothing which answers the question about the image. The description is there all the same.
     /// </summary>
     NO_USABLE_ANSWER,
 }

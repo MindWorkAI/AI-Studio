@@ -80,6 +80,9 @@ public abstract class AIOperationBase<TRequest, TResult>(ILogger logger, Setting
             SystemPrompt = systemPrompt,
             Blocks = [],
             RuntimeComponent = this.Component,
+
+            // An operation asks about images only where it is the one which looks at them:
+            RuntimeImagesAreNative = images is { Count: > 0 },
         };
 
         if (restrictions is not null)

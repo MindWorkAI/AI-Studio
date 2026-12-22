@@ -723,8 +723,9 @@ public static class BflPromptComposer
                 text.Append(excerpt.Share.Image switch
                 {
                     BflImageDelivery.SENT => "(Ein Bild. Es liegt der ersten Nachricht dieses Gesprächs bei.)",
+                    BflImageDelivery.DESCRIBED => "(Ein Bild. Du siehst es nicht selbst. Der ersten Nachricht dieses Gesprächs liegt eine Beschreibung bei, die ein KI-Modell geschrieben hat.)",
                     BflImageDelivery.OVER_THE_LIMIT => "(Ein Bild. Das Modell nimmt nicht so viele Bilder auf einmal an. Du kennst nur seinen Namen.)",
-                    _ => "(Ein Bild. Das Modell kann keine Bilder sehen. Du kennst nur seinen Namen.)",
+                    _ => "(Ein Bild. Dich erreicht weder das Bild noch eine Beschreibung. Du kennst nur seinen Namen.)",
                 }).Append(LINE_BREAK);
                 continue;
             }

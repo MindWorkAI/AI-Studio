@@ -74,14 +74,14 @@ public record FileAttachment(FileAttachmentType Type, string FileName, string Fi
     public bool Exists => File.Exists(this.FilePath);
 
     /// <summary>
-    /// The entry of the provenance store which holds the text this document was first sent with, or
+    /// The entry of the provenance store which holds the text this attachment was first sent with, or
     /// null while it was never sent, or could not be stored.
     /// </summary>
     /// <remarks>
     /// A document is read from the disk once, see ChatThread.StoreAttachedDocumentsAsync. Every later
     /// request of the chat sends the stored text, also when the file changed or is gone by now, so
-    /// what the AI received stays the same and can be shown as it was. Left out of the chat file, and
-    /// of chat templates, while null.
+    /// what the AI received stays the same and can be shown as it was. For an image, the text is its
+    /// description, see AttachedImageService. Left out of the chat file, and of chat templates, while null.
     /// </remarks>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? ProvenanceId { get; set; }
@@ -109,7 +109,7 @@ public record FileAttachment(FileAttachmentType Type, string FileName, string Fi
     /// <summary>
     /// The same attachment without its stored text, e.g., for a place apart from its chat, where the file is read anew.
     /// </summary>
-    public FileAttachment WithoutStoredText() => this with { ProvenanceId = null, Version = null };
+    public virtual FileAttachment WithoutStoredText() => this with { ProvenanceId = null, Version = null };
 
     /// <summary>
     /// Rebuilds the attachment from its current file path so file type detection uses the latest rules.

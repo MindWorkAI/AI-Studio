@@ -258,6 +258,14 @@ public partial class ContentBlockComponent : MSGComponentBase
     private bool ShowsThinkingStatus => this.Content is ContentText { IsThinking: true, ToolRuntimeStatus.IsRunning: false };
 
     /// <summary>
+    /// What the user reads while the answer waits for its first words.
+    /// </summary>
+    /// <param name="text">The waiting answer.</param>
+    private string GetWaitingText(ContentText text) => text.RuntimeImageDescriber is { } describer
+        ? string.Format(T("The model '{0}' of the provider '{1}' describes the attached images for the AI..."), describer.Model, describer.InstanceName)
+        : T("Processing the prompt...");
+
+    /// <summary>
     /// The files this block holds, tables, code blocks, and formulas, so that the export menu can offer each of them.
     /// </summary>
     /// <remarks>
@@ -492,6 +500,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.IsThinking);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
+                hash.Add(text.RuntimeImageDescriber);
 
                 // The instance, not only whether there is one: a call may wait right after the one before.
                 hash.Add(text.PendingToolApproval);

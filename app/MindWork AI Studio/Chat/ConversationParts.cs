@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Chat;
@@ -58,14 +59,21 @@ public sealed record ConversationParts
     public IReadOnlyList<string> ToolConversation { get; init; } = [];
 
     /// <summary>
-    /// The documents of the conversation whose content is put into the request.
+    /// The documents of the conversation whose content is put into the request, and the images whose stored texts are, see
+    /// FileAttachment.ProvenanceId.
     /// </summary>
     public IReadOnlyList<FileAttachment> Documents { get; init; } = [];
 
     /// <summary>
-    /// How many images of the conversation travel along.
+    /// How many images of the conversation nobody can count: they travel along themselves, or the next request gets a text
+    /// about them first, see ImagesAreDescribed.
     /// </summary>
     public int Images { get; init; }
+
+    /// <summary>
+    /// Whether the model gets texts about the images instead of the images. The images counted here have none yet.
+    /// </summary>
+    public bool ImagesAreDescribed { get; init; }
 
     /// <summary>
     /// What stands in the composer, or an empty string when nothing does.
@@ -76,12 +84,12 @@ public sealed record ConversationParts
     public string DraftText { get; init; } = string.Empty;
 
     /// <summary>
-    /// The documents attached to the composer.
+    /// The documents attached to the composer, and the images with stored texts, e.g., of a message being edited.
     /// </summary>
     public IReadOnlyList<FileAttachment> DraftDocuments { get; init; } = [];
 
     /// <summary>
-    /// How many images attached to the composer travel along.
+    /// How many images attached to the composer nobody can count, in the same way as those of the conversation.
     /// </summary>
     /// <remarks>
     /// Apart from the images of the conversation, because only those can be part of what a
@@ -106,13 +114,16 @@ public sealed record ConversationParts
     /// </param>
     /// <param name="draft">What stands in the composer.</param>
     /// <param name="draftAttachments">What is attached to the composer.</param>
-    /// <param name="imagesAreSent">Whether the model takes images at all. When it does not, none are sent.</param>
+    /// <param name="imageCheck">
+    /// What the next request does with the attached images, see AttachedImageService.Check, or null for a request which
+    /// is running, whose messages already say it, see ContentText.RuntimePreparedImages.
+    /// </param>
     /// <param name="toolDefinitions">
     /// The tools the model may call, filtered for the provider the same way they are before
     /// sending, or null when there are none.
     /// </param>
     /// <returns>The parts of the conversation.</returns>
-    public static ConversationParts Of(ChatThread? thread, string systemPrompt, string draft, IEnumerable<FileAttachment>? draftAttachments, bool imagesAreSent, IEnumerable<ToolDefinition>? toolDefinitions)
+    public static ConversationParts Of(ChatThread? thread, string systemPrompt, string draft, IEnumerable<FileAttachment>? draftAttachments, AttachedImageCheck? imageCheck, IEnumerable<ToolDefinition>? toolDefinitions)
     {
         var texts = new List<string>();
         var growing = new List<string>();
@@ -165,7 +176,7 @@ public sealed record ConversationParts
                 else
                     texts.Add(ToolCallHistoryNote.TextForModel(block, text.Text));
 
-                Sort(text.FileAttachments, documents, ref images);
+                images += Sort(text.FileAttachments, text.RuntimePreparedImages, imageCheck, texts, documents);
             }
         }
 
@@ -173,9 +184,7 @@ public sealed record ConversationParts
         // Sorted the same way as the attachments of the conversation, into lists of their own.
         //
         var draftDocuments = new List<FileAttachment>();
-        var draftImages = 0;
-        if (draftAttachments is not null)
-            Sort(draftAttachments, draftDocuments, ref draftImages);
+        var draftImages = draftAttachments is null ? 0 : Sort(draftAttachments, PreparedImages.NOT_PREPARED, imageCheck, [], draftDocuments);
 
         return new()
         {
@@ -183,10 +192,11 @@ public sealed record ConversationParts
             GrowingTexts = growing,
             ToolConversation = toolConversation,
             Documents = documents,
-            Images = imagesAreSent ? images : 0,
+            Images = images,
+            ImagesAreDescribed = imageCheck is { Delivery: ImageDelivery.DESCRIBED },
             DraftText = string.IsNullOrWhiteSpace(draft) ? string.Empty : draft,
             DraftDocuments = draftDocuments,
-            DraftImages = imagesAreSent ? draftImages : 0,
+            DraftImages = draftImages,
         };
     }
 
@@ -212,31 +222,50 @@ public sealed record ConversationParts
     }
 
     /// <summary>
-    /// Puts attachments into the two groups they are counted in.
+    /// Puts the attachments of one message into the groups they are counted in.
     /// </summary>
     /// <remarks>
-    /// An attachment whose file is gone is left out of both. It is not sent either: the message
+    /// An attachment whose file is gone is left out of all of them. It is not sent either: the message
     /// builder drops it and tells the person about it, so counting it would promise a request which
-    /// is never made. A document which was sent before stays: its stored text goes out whether its
+    /// is never made. An attachment which was sent before stays: its stored text goes out whether its
     /// file is still there or not, see FileAttachment.ProvenanceId, and the count reads that text.
     /// </remarks>
-    private static void Sort(IEnumerable<FileAttachment> attachments, List<FileAttachment> documents, ref int images)
+    /// <param name="attachments">The attachments.</param>
+    /// <param name="prepared">What the last request did with the images of the message.</param>
+    /// <param name="imageCheck">What the next request does with images, or null while a request is running.</param>
+    /// <param name="texts">Takes the texts about images which are at hand.</param>
+    /// <param name="documents">Takes the attachments whose text the count has to read.</param>
+    /// <returns>How many images nobody can count.</returns>
+    private static int Sort(IEnumerable<FileAttachment> attachments, PreparedImages prepared, AttachedImageCheck? imageCheck, List<string> texts, List<FileAttachment> documents)
     {
+        var delivery = imageCheck?.Delivery ?? prepared.Delivery;
+        var textsReachTheAI = imageCheck?.KeptTextsReachTheAI ?? prepared.Delivery is ImageDelivery.DESCRIBED;
+        var images = 0;
         foreach (var attachment in attachments)
         {
-            if (!attachment.Exists && attachment is not { Type: FileAttachmentType.DOCUMENT, ProvenanceId: not null })
-                continue;
-
             switch (attachment.Type)
             {
-                case FileAttachmentType.DOCUMENT:
+                case FileAttachmentType.DOCUMENT when attachment.Exists || attachment.ProvenanceId is not null:
                     documents.Add(attachment);
                     break;
 
-                case FileAttachmentType.IMAGE:
+                case FileAttachmentType.IMAGE when textsReachTheAI && prepared.Texts.TryGetValue(attachment.FilePath, out var imageText):
+                    texts.Add(imageText.Description);
+                    if (imageText.Answer.Length > 0)
+                        texts.Add(imageText.Answer);
+                    break;
+
+                case FileAttachmentType.IMAGE when textsReachTheAI && attachment.ProvenanceId is not null:
+                    documents.Add(attachment);
+                    break;
+
+                // In a running request, an image without a text about it stays out for good:
+                case FileAttachmentType.IMAGE when attachment.Exists && (delivery is ImageDelivery.NATIVE || imageCheck is not null && delivery is ImageDelivery.DESCRIBED):
                     images++;
                     break;
             }
         }
+
+        return images;
     }
 }

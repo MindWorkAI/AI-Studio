@@ -15,6 +15,7 @@ using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.Services;
@@ -86,6 +87,9 @@ public partial class ChatComponent : MSGComponentBase
 
     [Inject]
     private ChatCompressionService CompressionService { get; init; } = null!;
+
+    [Inject]
+    private AttachedImageService AttachedImageService { get; init; } = null!;
     
     [Inject]
     private IJSRuntime JsRuntime { get; init; } = null!;
@@ -313,7 +317,7 @@ public partial class ChatComponent : MSGComponentBase
             if (this.conversationTokens.UncountedImages is 0)
                 return budget;
 
-            return $"{budget} {string.Format(this.T("plus {0} image(s), which cannot be counted"), this.conversationTokens.UncountedImages)}";
+            return $"{budget} {string.Format(this.conversationTokens.ImagesAreDescribed ? this.T("plus {0} image(s), which count once they are described") : this.T("plus {0} image(s), which cannot be counted"), this.conversationTokens.UncountedImages)}";
         }
     }
 
@@ -3095,6 +3099,9 @@ public partial class ChatComponent : MSGComponentBase
         //
         var offersSemanticSearch = await this.OffersSemanticSearchAsync();
 
+        // Ask About Attached Image offers itself as well, once there is an image, which is checked below:
+        var mayAskAboutImages = await this.ToolRegistry.GetOfferBlockReasonAsync(ToolSelectionRules.ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID, this.Provider, Tools.Components.CHAT) is ToolOfferBlockReason.NONE;
+
         //
         // Collected on the render thread, counted off it. Counting may take an IPC call per text,
         // and while it runs, the background job which writes the answer appends to the very list
@@ -3109,9 +3116,10 @@ public partial class ChatComponent : MSGComponentBase
             // of it would tell a person their window is empty while their first message is not.
             //
             var thread = this.ChatThread ?? this.NewChatThread(string.Empty, this.currentWorkspaceId);
-            var toolDefinitions = this.GetRunnableToolDefinitions(thread, offersSemanticSearch);
             provider = this.Provider;
-            parts = ConversationParts.Of(thread, this.BuildSystemPromptFor(thread, toolDefinitions), this.UserInput, this.ComposerState.FileAttachments, provider.SupportsImageInput(), toolDefinitions);
+            var asksAboutImages = mayAskAboutImages && this.AttachedImageService.AnswersQuestions(provider, thread, Tools.Components.CHAT, this.ComposerState.FileAttachments);
+            var toolDefinitions = this.GetRunnableToolDefinitions(thread, offersSemanticSearch, asksAboutImages);
+            parts = ConversationParts.Of(thread, this.BuildSystemPromptFor(thread, toolDefinitions), this.UserInput, this.ComposerState.FileAttachments, this.AttachedImageService.Check(provider, thread.CaptureRestrictions(), Tools.Components.CHAT), toolDefinitions);
             reported = thread.ReportedHistoryFor(provider.Model);
         });
 
@@ -3184,7 +3192,8 @@ public partial class ChatComponent : MSGComponentBase
     ///
     /// Semantic Search is no selected tool, so it comes on top when it is offered. It counts with
     /// its static definition: the one a request offers lists the data sources as well, which only
-    /// the request asks for.
+    /// the request asks for. Ask About Attached Image comes on top the same way, once the chat or the
+    /// message being written has an image to ask about.
     ///
     /// Read Web Page, Search Confluence, Search Mails, and Semantic Search likewise count with their
     /// registered instructions, which assume the default settings and a chat which holds no internal
@@ -3196,8 +3205,9 @@ public partial class ChatComponent : MSGComponentBase
     /// </remarks>
     /// <param name="thread">The thread the next request continues.</param>
     /// <param name="offersSemanticSearch">Whether the next request offers Semantic Search, see OffersSemanticSearchAsync.</param>
-    /// <returns>The definitions of the selected tools, and of Semantic Search when it is offered.</returns>
-    private IReadOnlyList<ToolDefinition> GetRunnableToolDefinitions(ChatThread thread, bool offersSemanticSearch)
+    /// <param name="asksAboutImages">Whether the next request lets the model ask about the attached images, see AttachedImageService.AnswersQuestions.</param>
+    /// <returns>The definitions of the selected tools, and of those which offer themselves.</returns>
+    private IReadOnlyList<ToolDefinition> GetRunnableToolDefinitions(ChatThread thread, bool offersSemanticSearch, bool asksAboutImages)
     {
         var definitions = this.GetSelectedToolIdsForRequest(thread)
             .Select(this.ToolRegistry.GetDefinition)
@@ -3207,6 +3217,9 @@ public partial class ChatComponent : MSGComponentBase
 
         if (offersSemanticSearch && this.ToolRegistry.GetDefinition(ToolSelectionRules.SEMANTIC_SEARCH_TOOL_ID) is { } semanticSearch)
             definitions.Add(semanticSearch);
+
+        if (asksAboutImages && this.ToolRegistry.GetDefinition(ToolSelectionRules.ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID) is { } askAboutAttachedImage)
+            definitions.Add(askAboutAttachedImage);
 
         return definitions;
     }

@@ -43,7 +43,7 @@ internal sealed class VisualBriefingPresentationStage(StructuredLlmStageRunner s
         progressService.Publish(build);
 
         var run = await stageRunner.RunAsync<VisualBriefingDesignResponse>(provider, profile, manifest.Restrictions, BuildSystemContract(),
-            BuildPrompt(manifest, plan, parentPresentation), [], VisualBriefingBuildStage.DESIGN, build.OperationId, build.BuildId,
+            BuildPrompt(manifest, plan, parentPresentation), [], string.Empty, VisualBriefingBuildStage.DESIGN, build.OperationId, build.BuildId,
             response => ValidateDesign(manifest, plan, content, response), token);
         
         stage.Attempts = run.Attempts;

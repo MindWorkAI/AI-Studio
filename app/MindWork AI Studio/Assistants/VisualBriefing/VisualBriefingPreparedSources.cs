@@ -18,6 +18,11 @@ internal sealed class VisualBriefingPreparedSources : IAsyncDisposable
     internal IReadOnlyList<FileAttachment> Attachments { get; init; } = [];
 
     /// <summary>
+    /// Gets or initializes the numbers of the attached images keyed by stable source ID, as the model counts them.
+    /// </summary>
+    internal IReadOnlyDictionary<Guid, int> ImageNumbers { get; init; } = new Dictionary<Guid, int>();
+
+    /// <summary>
     /// Gets or initializes transcript sections keyed by stable source ID.
     /// </summary>
     internal IReadOnlyDictionary<Guid, string> Transcripts { get; init; } = new Dictionary<Guid, string>();

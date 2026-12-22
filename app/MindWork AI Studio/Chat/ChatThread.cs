@@ -304,6 +304,40 @@ public sealed record ChatThread
     public bool RuntimeAsksForToolApproval { get; set; }
 
     /// <summary>
+    /// Whether the visible messages of the user in this thread are what the user wrote, so that each one is the question
+    /// about the images attached to it, see AttachedImageService.
+    /// </summary>
+    /// <remarks>
+    /// Set by the chat and by the chats inside other pages. An assistant builds its prompts from its settings, and names a
+    /// question of its own instead, see ContentText.RuntimeImageQuestion.
+    /// </remarks>
+    [JsonIgnore]
+    public bool RuntimeUserMessagesAreQuestions { get; set; }
+
+    /// <summary>
+    /// Whether the model gets the images of this thread themselves, whatever the settings say.
+    /// </summary>
+    /// <remarks>
+    /// Only for the AI operations which look at an image, see AIOperationBase: describing one would never end otherwise.
+    /// Such a model has no tools and no conversation, and the filter against prompt injections checks what it writes.
+    /// Never set this for a chat or an assistant: their images would reach the model unfiltered.
+    /// </remarks>
+    [JsonIgnore]
+    public bool RuntimeImagesAreNative { get; internal set; }
+
+    /// <summary>
+    /// Whether somebody decided already what the model gets of the images of this thread, so that its requests take that
+    /// over instead of asking AttachedImageService anew.
+    /// </summary>
+    /// <remarks>
+    /// For an assistant which sends the same images with several requests, each in a thread of its own: it prepares the
+    /// images once, so that a failure and a finding of the filter reach the user once. The result lies on the messages, see
+    /// ContentText.RuntimePreparedImages; an image of a message without one never leaves AI Studio.
+    /// </remarks>
+    [JsonIgnore]
+    public bool RuntimeImagesArePrepared { get; internal set; }
+
+    /// <summary>
     /// The tool collections the user allowed for the rest of this chat, so their calls run without asking.
     /// </summary>
     /// <remarks>
@@ -722,7 +756,8 @@ public sealed record ChatThread
     /// available, is read when the message is built, as every request did before.
     /// </remarks>
     /// <param name="readChangedAgain">Whether documents whose files changed since they were stored are read again, see DataChat.ReadChangedAttachmentsAgain.</param>
-    public async Task StoreAttachedDocumentsAsync(bool readChangedAgain)
+    /// <param name="within">The action the request belongs to, which reports what the filter removed; null when storing is one of its own.</param>
+    public async Task StoreAttachedDocumentsAsync(bool readChangedAgain, PromptInjectionReportingScope? within = null)
     {
         var messages = this.Blocks.Select(block => block.Content).OfType<ContentText>().Where(text => text.HasDocumentsToStore(readChangedAgain)).ToList();
         if (messages.Count is 0)
@@ -734,7 +769,7 @@ public sealed record ChatThread
                 return;
 
             // One report for everything filtered out of the documents, as for the request itself:
-            await using var reportingScope = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>().BeginAction();
+            await using var reportingScope = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>().BeginAction(within);
             foreach (var message in messages)
                 await message.StoreAttachedDocumentsAsync(store, this.ChatId, Program.RUST_SERVICE, reportingScope, readChangedAgain);
         }

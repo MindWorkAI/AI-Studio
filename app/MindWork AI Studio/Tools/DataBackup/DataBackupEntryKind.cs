@@ -67,7 +67,8 @@ public enum DataBackupEntryKind
     MEDIA_TRANSCRIPTS,
 
     /// <summary>
-    /// The descriptions of the images which the AI read in the folders of the user. Making them again costs money.
+    /// The descriptions of the images which users attached or which the AI read in their folders, and the answers about
+    /// them. Making them again costs money.
     /// </summary>
     IMAGE_DESCRIPTIONS,
 

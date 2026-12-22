@@ -55,7 +55,7 @@ public sealed class ContextWindowRoom(ConversationTokenCounter tokenCounter, ILo
             //
             var thread = context.ChatThread;
             var systemPrompt = thread.BuildSystemPrompt(context.SettingsManager, context.OfferedToolDefinitions).Text;
-            var parts = ConversationParts.Of(thread, systemPrompt, string.Empty, null, provider.SupportsImageInput(), context.OfferedToolDefinitions);
+            var parts = ConversationParts.Of(thread, systemPrompt, string.Empty, null, imageCheck: null, context.OfferedToolDefinitions);
             var counted = await tokenCounter.CountAsync(provider, parts, ReportedHistory.UNKNOWN, token);
             if (!counted.IsKnown)
                 return MeasuredRoom.Unmeasured(UnmeasuredRoomReason.NOT_COUNTED);

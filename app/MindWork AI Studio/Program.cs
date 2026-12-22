@@ -224,6 +224,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IWebSearchBackend, TavilySearchBackend>();
         builder.Services.AddSingleton<IToolImplementation, WebSearchTool>();
         builder.Services.AddSingleton<IToolImplementation, SemanticSearchTool>();
+        builder.Services.AddSingleton<IToolImplementation, AskAboutAttachedImageTool>();
         builder.Services.AddSingleton<IToolImplementation, SearchMailsTool>();
         builder.Services.AddSingleton<IToolImplementation, ReadMailTool>();
         builder.Services.AddSingleton<IToolImplementation, CountMailsTool>();
@@ -303,6 +304,7 @@ internal sealed class Program
         builder.Services.AddSingleton<ImageQuestionOperation>();
         builder.Services.AddSingleton<IAIOperation<ImageQuestionRequest, ImageQuestionResult>>(services => services.GetRequiredService<ImageQuestionOperation>());
         builder.Services.AddSingleton<ImageDescriptionService>();
+        builder.Services.AddSingleton<AttachedImageService>();
         builder.Services.AddSingleton<DocumentTemplateStructureService>();
         builder.Services.AddSingleton<DocumentTemplateFillingService>();
         builder.Services.AddTransient<AssistantPluginAuditService>();

@@ -86,7 +86,7 @@ else
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="attach-documents-row mt-2">
             @if (this.AllowsAttachments)
             {
-                <AttachDocuments Name="File Attachments" DocumentPaths="@this.attachments" DocumentPathsChanged="@this.AttachmentsChanged" CatchAllDocuments="true" UseSmallForm="true" ShowMediaStatus="false" Provider="@this.Provider" AllowedFileTypes="@this.AllowedFileTypes" Disabled="@(!this.CanSend)"/>
+                <AttachDocuments Name="File Attachments" DocumentPaths="@this.attachments" DocumentPathsChanged="@this.AttachmentsChanged" CatchAllDocuments="true" UseSmallForm="true" ShowMediaStatus="false" Provider="@this.Provider" Restrictions="@(this.conversation.Thread?.CaptureRestrictions() ?? ChatRestrictions.NONE)" HidesModelIdentity="@this.HidesModelIdentity" AllowedFileTypes="@this.AllowedFileTypes" Disabled="@(!this.CanSend)"/>
             }
             @if (this.QuickMessage is { } quickMessage && this.conversation.HasAnswer)
             {

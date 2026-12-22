@@ -2,6 +2,7 @@ using System.Diagnostics;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 
 using ProviderSettings = AIStudio.Settings.Provider;
 
@@ -10,7 +11,10 @@ namespace AIStudio.Assistants.VisualBriefing;
 /// <summary>
 /// Implements structured model stages on the existing provider and hidden-chat primitives.
 /// </summary>
+/// <param name="attachedImageService">Decides what the model gets of the attached images.</param>
+/// <param name="logger">The logger of the stages.</param>
 internal sealed class StructuredLlmStageRunner(
+    AttachedImageService attachedImageService,
     ILogger<StructuredLlmStageRunner> logger)
 {
     /// <summary>
@@ -23,6 +27,7 @@ internal sealed class StructuredLlmStageRunner(
     /// <param name="systemContract">The stage-specific system contract.</param>
     /// <param name="prompt">The user prompt containing stage inputs.</param>
     /// <param name="attachments">The first-turn attachments.</param>
+    /// <param name="imageQuestion">What a model which describes the attached images is asked about them; empty without images.</param>
     /// <param name="stage">The build stage.</param>
     /// <param name="operationId">The operation identifier.</param>
     /// <param name="buildId">The build identifier.</param>
@@ -36,6 +41,7 @@ internal sealed class StructuredLlmStageRunner(
         string systemContract,
         string prompt,
         IReadOnlyList<FileAttachment> attachments,
+        string imageQuestion,
         VisualBriefingBuildStage stage,
         Guid operationId,
         Guid buildId,
@@ -65,6 +71,7 @@ internal sealed class StructuredLlmStageRunner(
         {
             Text = prompt,
             FileAttachments = [.. attachments],
+            RuntimeImageQuestion = imageQuestion,
         };
         
         var thread = new ChatThread
@@ -84,6 +91,7 @@ internal sealed class StructuredLlmStageRunner(
         // The thread of the stage holds what the briefing holds. The orchestrator checked the provider before the
         // build started; the provider call checks it against the thread once more:
         thread.RequireRestrictions(restrictions);
+        await this.PrepareImagesAsync(thread, initialPrompt, provider, stage, token);
 
         VisualBriefingContractIssue? repairIssue = null;
         for (var attempt = 1; attempt <= 2; attempt++)
@@ -232,6 +240,36 @@ internal sealed class StructuredLlmStageRunner(
         }
 
         throw new UnreachableException();
+    }
+
+    /// <summary>
+    /// Gets what the model learns about the attached images, once for both attempts.
+    /// </summary>
+    /// <remarks>
+    /// A chat answers without an image nobody could describe. A stage stops instead: its result is stored and reused, so
+    /// what the model made up about the image would stay in the briefing.
+    /// </remarks>
+    /// <param name="thread">The thread of the stage.</param>
+    /// <param name="prompt">The first message, which holds the attachments.</param>
+    /// <param name="provider">The provider of the stage.</param>
+    /// <param name="stage">The build stage.</param>
+    /// <param name="token">The cancellation token.</param>
+    private async Task PrepareImagesAsync(ChatThread thread, ContentText prompt, ProviderSettings provider, VisualBriefingBuildStage stage, CancellationToken token)
+    {
+        var images = prompt.AttachedImages;
+        if (images.Count is 0)
+            return;
+
+        await attachedImageService.PrepareAsync(thread, provider, token: token);
+        thread.RuntimeImagesArePrepared = true;
+        if (prompt.RuntimePreparedImages.ReachesTheAI(images))
+            return;
+
+        throw new VisualBriefingBuildException(
+            VisualBriefingFailureCode.IMAGES_UNAVAILABLE,
+            stage,
+            "The model did not get every image of the briefing.",
+            $"ImageCount={images.Count}; Delivery={prompt.RuntimePreparedImages.Delivery}; DescribedImageCount={prompt.RuntimePreparedImages.Texts.Count}.");
     }
 
     /// <summary>

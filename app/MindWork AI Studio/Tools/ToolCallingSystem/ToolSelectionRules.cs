@@ -11,6 +11,7 @@ public static class ToolSelectionRules
     public const string READ_WEB_PAGE_TOOL_ID = "read_web_page";
     public const string SEARCH_CONFLUENCE_TOOL_ID = "search_confluence";
     public const string SEMANTIC_SEARCH_TOOL_ID = "semantic_search";
+    public const string ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID = "ask_about_attached_image";
     public const string SEARCH_MAILS_TOOL_ID = "search_mails";
     public const string READ_MAIL_TOOL_ID = "read_mail";
     public const string COUNT_MAILS_TOOL_ID = "count_mails";

@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Dialogs;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
@@ -69,16 +70,33 @@ public partial class AttachDocuments : MSGComponentBase
     public bool Disabled { get; set; }
 
     /// <summary>
-    /// When true, validate media file types before attaching. Default is true. That means that
-    /// the user cannot attach unsupported media file types when the provider or model does not
-    /// support them. Set it to false in order to disable this validation. This is useful for places
-    /// where the user might want to prepare a template.
+    /// When true, the user cannot attach an image which the AI would learn nothing about, see
+    /// AttachedImageService.Check. Default is true. Set it to false for places where nobody knows yet
+    /// which model gets the image, e.g., while the user prepares a template, or where the image serves
+    /// more than the AI, e.g., as a picture for a slide.
     /// </summary>
     [Parameter]
     public bool ValidateMediaFileTypes { get; set; } = true;
 
+    /// <summary>
+    /// The provider which gets the attachments.
+    /// </summary>
     [Parameter]
     public AIStudio.Settings.Provider? Provider { get; set; }
+
+    /// <summary>
+    /// What the chat or the assistant demands of a provider which sees its content. A model which describes an image has
+    /// to meet it as well.
+    /// </summary>
+    [Parameter]
+    public ChatRestrictions Restrictions { get; set; } = ChatRestrictions.NONE;
+
+    /// <summary>
+    /// Whether nobody may learn which model answers, so that nothing here names the one which describes the images, see
+    /// AttachedImageCheck.HidesDescribingModel.
+    /// </summary>
+    [Parameter]
+    public bool HidesModelIdentity { get; set; }
 
     /// <summary>
     /// Gets or sets the optional picker and drop filter applied before standard attachment validation.
@@ -133,6 +151,9 @@ public partial class AttachDocuments : MSGComponentBase
 
     [Inject]
     private MediaTranscriptionService MediaTranscriptionService { get; init; } = null!;
+
+    [Inject]
+    private AttachedImageService AttachedImageService { get; init; } = null!;
 
     private const Placement TOOLBAR_TOOLTIP_PLACEMENT = Placement.Top;
     private static readonly string DROP_FILES_HERE_TEXT = TB("Drop files here to attach them.");
@@ -308,7 +329,7 @@ public partial class AttachDocuments : MSGComponentBase
             return;
 
         var previousAttachments = this.DocumentPaths.ToHashSet();
-        this.DocumentPaths = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.DocumentPaths, this.AttachDroppedPathsAsync, () => this.IsUnavailable, this.KeepPreviewedText);
+        this.DocumentPaths = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.DocumentPaths, this.AttachDroppedPathsAsync, () => this.IsUnavailable, this.KeepPreviewedText, imageCheck: this.CheckImages());
         var removedAttachments = previousAttachments.Except(this.DocumentPaths).ToList();
         foreach (var removedAttachment in removedAttachments)
             ManagedAttachment.TryDeleteOwnedFile(removedAttachment, this.OwnerChat?.ChatId);
@@ -429,6 +450,7 @@ public partial class AttachDocuments : MSGComponentBase
             canAddPandocFiles = pandocState.IsAvailable;
         }
 
+        var imageCheck = this.ValidateMediaFileTypes ? this.CheckImages() : null;
         foreach (var path in regularPaths)
         {
             if (!canAddPandocFiles && FileTypes.RequiresPandoc(path))
@@ -437,7 +459,7 @@ public partial class AttachDocuments : MSGComponentBase
                 continue;
             }
 
-            if (!await FileExtensionValidation.IsExtensionValidWithNotifyAsync(FileExtensionValidation.UseCase.ATTACHING_CONTENT, path, this.ValidateMediaFileTypes, this.Provider))
+            if (!await FileExtensionValidation.IsExtensionValidWithNotifyAsync(FileExtensionValidation.UseCase.ATTACHING_CONTENT, path, imageCheck))
                 continue;
 
             //
@@ -508,6 +530,18 @@ public partial class AttachDocuments : MSGComponentBase
         return attached;
     }
 
+    /// <summary>
+    /// Tells what the AI gets of the attached images.
+    /// </summary>
+    /// <remarks>
+    /// The provider was selected for its place, so its confidence covers the minimum of that place, and no component is
+    /// needed here.
+    /// </remarks>
+    /// <returns>The check, or null where nobody knows yet, see ValidateMediaFileTypes.</returns>
+    private AttachedImageCheck? CheckImages() => this.ValidateMediaFileTypes || this.Provider is not null
+        ? this.AttachedImageService.Check(this.Provider ?? AIStudio.Settings.Provider.NONE, this.Restrictions, Tools.Components.NONE) with { HidesDescribingModel = this.HidesModelIdentity }
+        : null;
+
     private static bool IsTranscribableMedia(string path) => FileTypes.IsAllowedPath(path, FileTypes.AUDIO) || FileTypes.IsAllowedPath(path, FileTypes.VIDEO);
 
     /// <summary>
@@ -522,6 +556,7 @@ public partial class AttachDocuments : MSGComponentBase
             { x => x.AttachPaths, this.AttachDroppedPathsAsync },
             { x => x.IsAttachingUnavailable, () => this.IsUnavailable },
             { x => x.KeepReadText, this.KeepPreviewedText },
+            { x => x.ImageCheck, this.CheckImages() },
         };
 
         await this.DialogService.ShowAsync<DocumentCheckDialog>(T("Document Preview"), dialogParameters, DialogOptions.FULLSCREEN);

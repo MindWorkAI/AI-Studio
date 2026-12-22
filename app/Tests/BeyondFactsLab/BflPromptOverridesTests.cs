@@ -198,7 +198,7 @@ public sealed class BflPromptOverridesTests
     {
         var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
         var store = new BeyondFactsLabStore(NullLogger<BeyondFactsLabStore>.Instance, new BflStorageOptions { DataDirectory = this.directory });
-        var service = new BflConversationService(store, null!, settingsManager, null!, null!, NullLogger<BflConversationService>.Instance);
+        var service = new BflConversationService(store, null!, settingsManager, null!, null!, null!, NullLogger<BflConversationService>.Instance);
         await BflPromptOverrides.CopyBuiltInAsync(store.PromptOverridesDirectory);
 
         settingsManager.ConfigurationData.BeyondFactsLab.AllowPromptOverrides = true;
@@ -253,7 +253,7 @@ public sealed class BflPromptOverridesTests
     {
         var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
         var store = new BeyondFactsLabStore(NullLogger<BeyondFactsLabStore>.Instance, new BflStorageOptions { DataDirectory = this.directory });
-        var service = new BflConversationService(store, null!, settingsManager, null!, null!, NullLogger<BflConversationService>.Instance);
+        var service = new BflConversationService(store, null!, settingsManager, null!, null!, null!, NullLogger<BflConversationService>.Instance);
         Directory.CreateDirectory(Path.Combine(store.PromptOverridesDirectory, "Prompts", "steps"));
         await File.WriteAllTextAsync(Path.Combine(store.PromptOverridesDirectory, "Prompts", "steps", "03-goals.md"), "Ein Schritt unter seinem alten Namen.");
 
