@@ -2334,6 +2334,17 @@ CONFIG["SETTINGS"] = {}
 --                 300000. Default: 50000. When the context window of the model has less room
 --                 left, the AI reads less. A value outside of this range keeps the tools from
 --                 running.
+--   imageReading  Whether the AI may read images from the folders of the user. The AI never sees
+--                 such an image itself: AI Studio sends it to a model which accepts images and
+--                 describes it in words, and the AI receives only this description. Which model
+--                 that is, and the confidence it needs, is set by DataImageDescription. The
+--                 protection against prompt injection checks the description, but it cannot
+--                 check the image itself, so a manipulated image might lead that model to a
+--                 wrong description. Allowed values are:
+--                   ON  -> the AI may read images. This is the default.
+--                   OFF -> the AI reads no images. Images which the user attaches to a chat are
+--                          not affected.
+--                 A misspelled value keeps the tools from running.
 --
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
@@ -2348,7 +2359,8 @@ CONFIG["SETTINGS"] = {}
 --     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/",
 --     ["files.searchScope"] = "CHAT_FOLDERS_ONLY",
 --     ["files.exclusions"] = "*finances*/; *salary*; *.kdbx",
---     ["files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT"
+--     ["files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
+--     ["files.imageReading"] = "OFF"
 -- }
 --
 -- CONFIG["SETTINGS"]["DataTools.DefaultToolSettings"] = {

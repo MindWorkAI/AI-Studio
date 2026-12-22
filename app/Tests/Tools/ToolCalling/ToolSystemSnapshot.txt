@@ -86,6 +86,7 @@ function parameters: {"type":"object","properties":{"path":{"type":"string","des
 settings schema: type=object, required=[]
 - exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, option source=, enum=[], description=
 - fixedFolders: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=True, option source=, enum=[], description=
+- imageReading: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=image_reading, enum=[], description=
 - maxCharactersPerRead: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
 - outboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=outbound_data_restriction, enum=[], description=
 - searchScope: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=file_search_scope, enum=[], description=
@@ -112,6 +113,7 @@ function parameters: {"type":"object","properties":{"name_patterns":{"type":"str
 settings schema: type=object, required=[]
 - exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, option source=, enum=[], description=
 - fixedFolders: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=True, option source=, enum=[], description=
+- imageReading: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=image_reading, enum=[], description=
 - maxCharactersPerRead: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
 - outboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=outbound_data_restriction, enum=[], description=
 - searchScope: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=file_search_scope, enum=[], description=
@@ -141,6 +143,7 @@ function parameters: {"type":"object","properties":{"path":{"type":"string","des
 settings schema: type=object, required=[]
 - exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, option source=, enum=[], description=
 - fixedFolders: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=True, option source=, enum=[], description=
+- imageReading: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=image_reading, enum=[], description=
 - maxCharactersPerRead: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
 - outboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=outbound_data_restriction, enum=[], description=
 - searchScope: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=file_search_scope, enum=[], description=
@@ -256,6 +259,7 @@ function parameters: {"type":"object","properties":{"path":{"type":"string","des
 settings schema: type=object, required=[]
 - exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, option source=, enum=[], description=
 - fixedFolders: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=True, option source=, enum=[], description=
+- imageReading: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=image_reading, enum=[], description=
 - maxCharactersPerRead: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
 - outboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=outbound_data_restriction, enum=[], description=
 - searchScope: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=file_search_scope, enum=[], description=
@@ -400,6 +404,7 @@ MODEL_COMPARISON_ASSISTANT: calculate, compute_symbolically, count_mails, read_m
 AI_TASK_CHAT_COMPRESSION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_IMAGE_DESCRIPTION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 
 ## Catalog of all definitions
 ### files
