@@ -2,6 +2,7 @@ using AIStudio.AIOperations;
 using AIStudio.AIOperations.DataSourceChoice;
 using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.DocumentTemplateFilling;
+using AIStudio.AIOperations.ImageDescription;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.Assistants.BeyondFactsLab;
@@ -27,12 +28,13 @@ public static partial class JsonTestRoots
     {
         TestHost.PrepareStaticState();
 
-        // The AI operations, which select data sources, check retrieved passages, and audit assistant plugins:
+        // The AI operations, which, e.g., select data sources, audit assistant plugins, and describe images:
         yield return Case(new(typeof(List<SelectedDataSource>), AIOperationsJson.OPTIONS));
         yield return Case(new(typeof(RetrievalContextValidationAnswer), AIOperationsJson.OPTIONS));
         yield return Case(new(typeof(PluginAuditResult), AIOperationsJson.OPTIONS));
         yield return Case(new(typeof(DocumentStructureAnswer), AIOperationsJson.OPTIONS));
         yield return Case(new(typeof(DocumentTemplateFillingAnswer), AIOperationsJson.OPTIONS));
+        yield return Case(new(typeof(ImageDescriptionAnswer), AIOperationsJson.OPTIONS));
 
         // The Assistant Builder, for assistant plugins and for direct chat launchers:
         yield return Case(new(typeof(LuaResponse), LuaResponse.JSON_OPTIONS));

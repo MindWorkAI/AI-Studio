@@ -3,6 +3,7 @@ using AIStudio.AIOperations.ConversationSummary;
 using AIStudio.AIOperations.DataSourceChoice;
 using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.DocumentTemplateFilling;
+using AIStudio.AIOperations.ImageDescription;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.AIOperations.TextContentCleaning;
@@ -294,6 +295,7 @@ internal sealed class Program
         builder.Services.AddSingleton<ConversationSummaryOperation>();
         builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
         builder.Services.AddSingleton<DocumentTemplateFillingOperation>();
+        builder.Services.AddSingleton<ImageDescriptionOperation>();
         builder.Services.AddSingleton<DocumentTemplateStructureService>();
         builder.Services.AddSingleton<DocumentTemplateFillingService>();
         builder.Services.AddTransient<AssistantPluginAuditService>();

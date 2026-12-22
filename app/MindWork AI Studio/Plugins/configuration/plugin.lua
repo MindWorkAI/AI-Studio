@@ -2774,6 +2774,27 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent.AllowUserOverride"] = true
 
+-- Configure the AI task which describes images in words. The tool "Read Image" of the collection
+-- "Files" uses it: a model with image input describes the image, and the AI of the chat receives
+-- the description only. To keep the AI from reading images at all, set files.imageReading, see
+-- "DataTools.DefaultToolSettings" and "DataTools.LockedToolSettings" above.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Configure a dedicated provider which describes the images.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"], and its model has to
+-- accept images. Without one, the provider selected in the chat describes the image, or else the
+-- app-wide default. A provider which must not see the content of the chat never describes one.
+-- CONFIG["SETTINGS"]["DataImageDescription.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of every provider which describes an image, also of those
+-- AI Studio falls back to.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataImageDescription.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataImageDescription.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataImageDescription.MinimumProviderConfidence.AllowUserOverride"] = true
+
 -- Example chat templates for this configuration:
 CONFIG["CHAT_TEMPLATES"] = {}
 

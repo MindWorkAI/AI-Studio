@@ -8,7 +8,8 @@ These instructions cover the AI operations in `app/MindWork AI Studio/AIOperatio
 An AI operation is a task which AI Studio hands to a model on its own: one request in, one result out, without
 a loop. The text content cleaner, the data source selection and the retrieval context validation of the
 classic RAG process, the security audit of plugins, the summary which compresses a chat, the analysis of the
-structure of a document template, and the filling of a document template are AI operations.
+structure of a document template, the filling of a document template, and the description of an image are AI
+operations.
 A conversation with the user, a loop of tool calls, or an agent which plans its own steps is not one.
 
 The common types live in this folder; each operation lives in a folder of its own, `AIOperations/<Name>/`,
