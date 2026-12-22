@@ -441,6 +441,9 @@ internal sealed class Program
         app.UseHostFiltering();
         app.UseMiddleware<AppAccessMiddleware>();
 
+        // Comes next, so that every page and every file carries the policy:
+        app.UseMiddleware<AppContentSecurityMiddleware>();
+
         programLogger.LogInformation("Initialize internal file system.");
         app.Use(Redirect.HandlerContentAsync);
         app.Use(FileHandler.HandlerAsync);

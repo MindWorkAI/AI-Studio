@@ -72,6 +72,10 @@ internal static class FileHandler
         context.Response.ContentType = contentType;
         context.Response.Headers.ContentDisposition = $"inline; filename=\"{Path.GetFileName(filePath)}\"";
 
+        // The window shows local files only as images. Should one ever open as a page, e.g., an HTML file, this keeps
+        // its scripts from running with the rights of the app:
+        context.Response.Headers.ContentSecurityPolicy = "sandbox";
+
         // Stream the file to the response:
         await using var fileStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024, useAsync: true);
         context.Response.ContentLength = fileStream.Length;
