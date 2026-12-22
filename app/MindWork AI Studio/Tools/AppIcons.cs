@@ -617,6 +617,9 @@ public static class AppIcons
     /// <summary>Reports that an image could not be read or prepared.</summary>
     public const string IMAGE_BROKEN = LucideIcons.IMAGE_OFF;
 
+    /// <summary>Marks the AI task which describes images in words, or its settings.</summary>
+    public const string IMAGE_DESCRIPTION = LucideIcons.SCAN_EYE;
+
     /// <summary>Signals that an image cannot be used, such as an unsupported format or a model that cannot read images.</summary>
     public const string IMAGE_NOT_SUPPORTED = LucideIcons.IMAGE_OFF;
 
