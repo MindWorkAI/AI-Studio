@@ -303,6 +303,7 @@ internal sealed class Program
         builder.Services.AddSingleton<ImageQuestionOperation>();
         builder.Services.AddSingleton<IAIOperation<ImageQuestionRequest, ImageQuestionResult>>(services => services.GetRequiredService<ImageQuestionOperation>());
         builder.Services.AddSingleton<ImageDescriptionService>();
+        builder.Services.AddSingleton<AttachedImageService>();
         builder.Services.AddSingleton<DocumentTemplateStructureService>();
         builder.Services.AddSingleton<DocumentTemplateFillingService>();
         builder.Services.AddTransient<AssistantPluginAuditService>();

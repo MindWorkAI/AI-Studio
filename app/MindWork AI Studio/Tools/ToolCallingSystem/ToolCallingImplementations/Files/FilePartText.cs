@@ -248,7 +248,7 @@ internal static class FilePartText
     /// </summary>
     private static string WriteNumbered(FileFacts facts, IReadOnlyList<FilePartSegment> segments, FilePartRequest request, string language)
     {
-        var fence = FenceAround(segments.Select(segment => segment.Content));
+        var fence = MarkdownFence.Around(segments.Select(segment => segment.Content));
         var text = new StringBuilder();
         text.Append(fence).AppendLineLF(language);
         foreach (var segment in segments)
@@ -294,25 +294,5 @@ internal static class FilePartText
         }
 
         return text.ToString();
-    }
-
-    /// <summary>
-    /// The fence of a code block which holds texts nobody checked: longer than every run of backticks in them, so that no
-    /// text closes it.
-    /// </summary>
-    /// <param name="contents">The texts of the block.</param>
-    public static string FenceAround(IEnumerable<string> contents) => new('`', Math.Max(3, contents.Select(LongestBacktickRun).DefaultIfEmpty(0).Max() + 1));
-
-    private static int LongestBacktickRun(string text)
-    {
-        var longest = 0;
-        var run = 0;
-        foreach (var character in text)
-        {
-            run = character == '`' ? run + 1 : 0;
-            longest = Math.Max(longest, run);
-        }
-
-        return longest;
     }
 }

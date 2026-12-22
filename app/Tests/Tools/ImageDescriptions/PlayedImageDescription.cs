@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ImageDescription;
 using AIStudio.Provider;
@@ -9,7 +11,12 @@ namespace AIStudio.Tests.Tools.ImageDescriptions;
 /// </summary>
 internal sealed class PlayedImageDescription : IAIOperation<ImageDescriptionRequest, ImageDescriptionResult>
 {
-    public List<ImageDescriptionRequest> Requests { get; } = [];
+    private readonly ConcurrentQueue<ImageDescriptionRequest> requests = new();
+
+    /// <summary>
+    /// What the AI task was asked, in order. Several requests may arrive at the same time.
+    /// </summary>
+    public IReadOnlyList<ImageDescriptionRequest> Requests => [..this.requests];
 
     public ImageDescriptionResult Result { get; set; } = ImageDescriptionResult.Answered(new DescribedImage { Description = "A photo of a bicycle." });
 
@@ -30,7 +37,7 @@ internal sealed class PlayedImageDescription : IAIOperation<ImageDescriptionRequ
 
     public async Task<ImageDescriptionResult> RunAsync(ImageDescriptionRequest request, AIOperationContext context, CancellationToken token = default)
     {
-        this.Requests.Add(request);
+        this.requests.Enqueue(request);
         this.BeforeAnswering?.Invoke();
         if (this.WhileAnswering is { } whileAnswering)
             await whileAnswering(token);

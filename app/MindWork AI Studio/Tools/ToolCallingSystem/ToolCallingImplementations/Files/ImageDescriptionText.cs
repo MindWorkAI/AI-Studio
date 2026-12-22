@@ -74,7 +74,7 @@ internal static class ImageDescriptionText
 
         if (image.Text.Length > 0)
         {
-            var fence = FilePartText.FenceAround([image.Text]);
+            var fence = MarkdownFence.Around([image.Text]);
             parts.Add($"**{TB("Text in the image")}**\n\n{fence}\n{image.Text}\n{fence}");
         }
 

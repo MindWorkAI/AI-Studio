@@ -6,7 +6,9 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.AIJobs;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.RAG;
+using AIStudio.Tools.Security;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -285,7 +287,10 @@ public sealed class AIJobServiceChatStorageTests
         MessageBus.INSTANCE.ApplyFilters(finishedJob, [], [Event.AI_JOB_FINISHED]);
         this.registeredReceivers.Add(finishedJob);
 
-        var aiJobService = new AIJobService(settingsManager, MessageBus.INSTANCE, NullLogger<AIJobService>.Instance);
+        // None of these chats has an image, so nothing asks for a description:
+        var guardService = new PromptInjectionGuardService(null!, settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
+        var attachedImageService = new AttachedImageService(settingsManager, null!, guardService, MessageBus.INSTANCE, NullLogger<AttachedImageService>.Instance);
+        var aiJobService = new AIJobService(settingsManager, attachedImageService, guardService, MessageBus.INSTANCE, NullLogger<AIJobService>.Instance);
         var snapshot = await aiJobService.TryStartChatGenerationAsync(new ChatGenerationRequest
         {
             ChatThread = chat,
