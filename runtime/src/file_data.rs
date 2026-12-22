@@ -7075,4 +7075,39 @@ mod tests {
         assert_eq!(check_with_signature_at(1024), Ok(()));
         assert_eq!(check_with_signature_at(1025), Err(ExtractionErrorCode::NotAValidPdf));
     }
+
+    /// Lets the tests find Pandoc: the one in the data directory which `AI_STUDIO_TEST_DATA_DIRECTORY`
+    /// names, or without it, the one the system has installed.
+    fn use_pandoc_of_test() {
+        let data_directory = std::env::var("AI_STUDIO_TEST_DATA_DIRECTORY")
+            .unwrap_or_else(|_| std::env::temp_dir().join("ai-studio-test-without-data").to_string_lossy().to_string());
+
+        crate::environment::DATA_DIRECTORY.get_or_init(|| data_directory);
+    }
+
+    /// The tests which read a web page need Pandoc, see `use_pandoc_of_test`, so they run only when
+    /// asked for: `cargo test pandoc -- --include-ignored`.
+    #[tokio::test]
+    #[ignore]
+    async fn pandoc_turns_a_web_page_into_markdown() {
+        use_pandoc_of_test();
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("Seite ä 日本.html");
+        let page = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Titel</title></head><body><h1>Ärger ß €</h1><p>é ø ş ł <strong>ж 日本 한</strong> a\u{0308}</p></body></html>";
+        std::fs::write(&path, page).expect("the web page must be writable");
+
+        let events = events_of_part(&path, |_| {}).await;
+        assert_eq!(summary_of(&events), vec!["Facts html character null", "Page null", "PartEnd complete=true resume=null more=false last=null"]);
+        assert_eq!(unit_texts_of(&events), vec!["# Ärger ß €\n\né ø ş ł **ж 日本 한** a\u{0308}\n"]);
+    }
+
+    /// A page which builds its text with scripts converts into structure without any text, which must
+    /// not reach the AI as the content of the page.
+    #[tokio::test]
+    #[ignore]
+    async fn pandoc_finds_no_text_in_a_web_page_of_scripts() {
+        use_pandoc_of_test();
+        let page = "<!DOCTYPE html><html><body><div id=\"app\" class=\"root\"><div class=\"menu\"></div></div><script>start();</script></body></html>";
+        assert_eq!(error_codes_of("app.html", page.as_bytes()).await, vec!["NO_TEXT_EXTRACTED"]);
+    }
 }
