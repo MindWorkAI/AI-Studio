@@ -5519,19 +5519,28 @@ mod tests {
 
     /// Writes a minimal Word file with the given title and the given XML of its body.
     pub(crate) fn write_word_document(path: &Path, title: &str, body: &str) {
+        write_word_document_with_parts(path, title, body, &[]);
+    }
+
+    /// Writes a minimal Word file like `write_word_document`, with further parts, each with its name
+    /// and its content, such as an image and the relationship which leads to it.
+    fn write_word_document_with_parts(path: &Path, title: &str, body: &str, further_parts: &[(&str, &[u8])]) {
         use zip::CompressionMethod::Deflated;
 
-        let content_types = r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>"#;
+        let content_types = r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>"#;
         let package_relationships = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>"#;
         let document = format!(r#"<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>"#);
         let core = core_properties(title);
 
-        crate::office_package::tests::write_package(path, &[
+        let mut parts: Vec<(&str, &[u8], zip::CompressionMethod)> = vec![
             ("[Content_Types].xml", content_types.as_bytes(), Deflated),
             ("_rels/.rels", package_relationships.as_bytes(), Deflated),
             ("word/document.xml", document.as_bytes(), Deflated),
             ("docProps/core.xml", core.as_bytes(), Deflated),
-        ]);
+        ];
+
+        parts.extend(further_parts.iter().map(|&(name, part)| (name, part, Deflated)));
+        crate::office_package::tests::write_package(path, &parts);
     }
 
     /// Writes a minimal PowerPoint file with the given title and slides, each with one text box.
@@ -5550,6 +5559,12 @@ mod tests {
     /// Writes a minimal PowerPoint file with the given title and slides, each holding the given
     /// shapes, see `slide_shape`.
     pub(crate) fn write_presentation_of_shapes(path: &Path, title: &str, slides: &[String]) {
+        write_presentation_with_parts(path, title, slides, &[]);
+    }
+
+    /// Writes a minimal PowerPoint file like `write_presentation_of_shapes`, with further parts, each
+    /// with its name and its content, such as an image and the relationship which leads to it.
+    fn write_presentation_with_parts(path: &Path, title: &str, slides: &[String], further_parts: &[(&str, &[u8])]) {
         use zip::CompressionMethod::Deflated;
 
         let slide_types: String = (1..=slides.len())
@@ -5561,7 +5576,7 @@ mod tests {
             .map(|number| format!(r#"<Relationship Id="rId{number}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide{number}.xml"/>"#))
             .collect();
 
-        let content_types = format!(r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>{slide_types}</Types>"#);
+        let content_types = format!(r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>{slide_types}</Types>"#);
         let package_relationships = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>"#;
         let presentation = format!(r#"<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst>{slide_ids}</p:sldIdLst></p:presentation>"#);
         let presentation_relationships = format!(r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{slide_relationships}</Relationships>"#);
@@ -5581,6 +5596,7 @@ mod tests {
         ];
 
         parts.extend(slide_names.iter().zip(&slide_parts).map(|(name, part)| (name.as_str(), part.as_bytes(), Deflated)));
+        parts.extend(further_parts.iter().map(|&(name, part)| (name, part, Deflated)));
         crate::office_package::tests::write_package(path, &parts);
     }
 
@@ -6610,5 +6626,277 @@ mod tests {
         let (pages, codes) = extract_onenote_section(&path).await;
         assert!(pages.is_empty(), "got: {pages:?}");
         assert_eq!(codes, vec!["NOT_A_VALID_DOCUMENT"]);
+    }
+
+    #[tokio::test]
+    async fn a_tsv_file_arrives_inside_a_csv_fence() {
+        let extracted = extract_text_file_of_bytes("values.tsv", "name\tcity\nAda\tKöln\n".as_bytes()).await;
+        assert_eq!(extracted.lines, vec!["```csv", "name\tcity", "Ada\tKöln", "```\n"]);
+    }
+
+    #[tokio::test]
+    async fn the_first_line_comes_along_with_a_range_of_a_tsv_file() {
+        let summary = summary_of_part("people.tsv", "name\tcity\nAda\tKöln\nGrace\tZürich\nMargaret\t東京\n", |query| {
+            query.from = unit(3);
+            query.to = unit(3);
+            query.with_first_line = true;
+        }).await;
+
+        assert_eq!(summary, vec![
+            "Facts csv line null",
+            "Text 1 name\tcity",
+            "Text 3 Grace\tZürich",
+            "PartEnd complete=true resume=null more=true last=null",
+        ]);
+    }
+
+    /// The edge length of the image `noisy_png` makes, in pixels.
+    const NOISY_IMAGE_SIZE: u32 = 128;
+
+    /// A PNG file without any pattern, so that it stays larger than one segment of an image, also once
+    /// a reader compressed it.
+    fn noisy_png() -> Vec<u8> {
+        let mut state = 0x2545_F491_u32;
+        let picture = image::RgbImage::from_fn(NOISY_IMAGE_SIZE, NOISY_IMAGE_SIZE, |_, _| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            let [red, green, blue, _] = state.to_le_bytes();
+            image::Rgb([red, green, blue])
+        });
+
+        let mut bytes = Vec::new();
+        picture.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).expect("the image must be encodable");
+        bytes
+    }
+
+    #[tokio::test]
+    async fn an_image_arrives_whole_when_the_app_asks_for_images() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("photo ä 日本.png");
+        let png = noisy_png();
+        std::fs::write(&path, &png).expect("the image must be writable");
+
+        let events = extracted_events(&path, true).await;
+        assert_eq!(events.len(), 1, "got: {events:?}");
+        assert!(events[0]["metadata"].get("Image").is_some(), "got: {}", events[0]["metadata"]);
+        assert_eq!(events[0]["content"], general_purpose::STANDARD.encode(&png));
+    }
+
+    #[tokio::test]
+    async fn an_image_is_refused_when_the_app_asks_for_no_images() {
+        assert_eq!(error_codes_of("photo.png", &noisy_png()).await, vec!["UNSUPPORTED"]);
+    }
+
+    /// The relationships of a part of an Office file which holds the image at `target` as `rId1`.
+    fn relationships_to_image(target: &str) -> String {
+        format!(r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="{target}"/></Relationships>"#)
+    }
+
+    /// An image embedded in a document or a presentation, put together from its segments.
+    struct EmbeddedImage {
+        id: String,
+        bytes: Vec<u8>,
+        number_of_segments: usize,
+        media_type: Option<String>,
+    }
+
+    /// Reads a file through `extract_data` and puts its only embedded image together, as the app does,
+    /// or returns `None` for a file which arrives without images.
+    async fn embedded_image_of(path: &Path, extract_images: bool) -> Option<EmbeddedImage> {
+        let events = extracted_events(path, extract_images).await;
+        let segments: Vec<&serde_json::Value> = events.iter()
+            .filter_map(|event| ["Document", "Presentation"].iter().find_map(|kind| event["metadata"].get(kind)))
+            .map(|metadata| &metadata["image"])
+            .filter(|image| !image.is_null())
+            .collect();
+
+        let first = segments.first()?;
+        for (index, segment) in segments.iter().enumerate() {
+            assert_eq!(segment["id"], first["id"], "the segments belong to one image");
+            assert_eq!(segment["segment"], index, "the segments arrive in order");
+            assert_eq!(segment["is_end"], index + 1 == segments.len(), "only the last segment ends the image");
+        }
+
+        let base64: String = segments.iter().map(|segment| segment["content"].as_str().expect("a segment must carry data")).collect();
+        Some(EmbeddedImage {
+            id: first["id"].as_str().expect("an image must carry its ID").to_string(),
+            bytes: general_purpose::STANDARD.decode(base64).expect("the segments must add up to base64"),
+            number_of_segments: segments.len(),
+            media_type: first["media_type"].as_str().map(str::to_string),
+        })
+    }
+
+    /// Checks an image which a reader compressed: it arrived in several segments, whose ID starts with
+    /// the ID of the stream, and is the JPEG of an image of the size `noisy_png` makes.
+    fn assert_noisy_image_arrived(embedded: &EmbeddedImage, media_type: Option<&str>) {
+        assert!(embedded.id.starts_with("test-1-"), "the ID names the stream and the page or slide, got: {}", embedded.id);
+        assert!(embedded.number_of_segments > 1, "the image must take several segments");
+        assert_eq!(embedded.media_type.as_deref(), media_type);
+
+        let picture = image::load_from_memory_with_format(&embedded.bytes, image::ImageFormat::Jpeg).expect("the image must be a JPEG");
+        assert_eq!((picture.width(), picture.height()), (NOISY_IMAGE_SIZE, NOISY_IMAGE_SIZE));
+    }
+
+    #[tokio::test]
+    async fn an_image_of_a_word_file_arrives_only_when_the_app_asks_for_images() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("report.docx");
+        let body = r#"<w:p><w:r><w:t>Ärger ß €</w:t></w:r></w:p><w:p><w:r><w:drawing><a:blip xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1"/></w:drawing></w:r></w:p>"#;
+        write_word_document_with_parts(&path, "Bericht", body, &[
+            ("word/_rels/document.xml.rels", relationships_to_image("media/image1.png").as_bytes()),
+            ("word/media/image1.png", &noisy_png()),
+        ]);
+
+        let embedded = embedded_image_of(&path, true).await.expect("the image must arrive");
+        assert_noisy_image_arrived(&embedded, Some("image/jpeg"));
+        assert!(embedded_image_of(&path, false).await.is_none());
+    }
+
+    #[tokio::test]
+    async fn an_image_of_a_presentation_arrives_only_when_the_app_asks_for_images() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("deck.pptx");
+        let picture = r#"<p:pic><p:nvPicPr><p:cNvPr id="3" name="Bild"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1"/></p:blipFill><p:spPr><a:xfrm><a:off x="0" y="900"/><a:ext cx="100" cy="100"/></a:xfrm></p:spPr></p:pic>"#;
+        write_presentation_with_parts(&path, "Bericht", &[format!("{}{picture}", slide_shape(2, "Ärger ß €", false))], &[
+            ("ppt/slides/_rels/slide1.xml.rels", relationships_to_image("../media/image1.png").as_bytes()),
+            ("ppt/media/image1.png", &noisy_png()),
+        ]);
+
+        let embedded = embedded_image_of(&path, true).await.expect("the image must arrive");
+        assert_noisy_image_arrived(&embedded, None);
+        assert!(embedded_image_of(&path, false).await.is_none());
+    }
+
+    /// Writes an Office file with the given function, cuts its end off, as a stopped download does, and
+    /// returns the codes of the errors which reading it reports.
+    async fn error_codes_of_cut_file(file_name: &str, write: impl FnOnce(&Path)) -> Vec<String> {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join(file_name);
+        write(&path);
+
+        let bytes = std::fs::read(&path).expect("the file must be readable");
+        error_codes_of(file_name, &bytes[..bytes.len() / 2]).await
+    }
+
+    /// A broken file is a property of the file, so it gets a code of its own instead of the general one
+    /// for failures nobody expected.
+    #[tokio::test]
+    async fn an_office_file_whose_end_is_missing_is_reported_as_invalid() {
+        assert_eq!(error_codes_of_cut_file("report.docx", |path| write_word_file(path, "Bericht", &["Ärger ß €"])).await, vec!["NOT_A_VALID_DOCUMENT"]);
+        assert_eq!(error_codes_of_cut_file("deck.pptx", |path| write_presentation(path, "Bericht", &["é ø ş ł"])).await, vec!["NOT_A_VALID_DOCUMENT"]);
+        assert_eq!(error_codes_of_cut_file("deck.odp", |path| write_open_document_presentation(path, &["ж 日本 한"])).await, vec!["NOT_A_VALID_DOCUMENT"]);
+        assert_eq!(error_codes_of_cut_file("people.xlsx", write_people_workbook).await, vec!["NOT_A_VALID_SPREADSHEET"]);
+    }
+
+    #[tokio::test]
+    async fn a_document_or_a_presentation_with_broken_xml_is_reported_as_invalid() {
+        const BROKEN_XML: &str = "<broken><xml></broken>";
+
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let document = directory.path().join("report.docx");
+        write_word_document(&document, "Bericht", BROKEN_XML);
+        assert_eq!(summary_of(&extracted_events(&document, false).await), vec!["Error NOT_A_VALID_DOCUMENT"]);
+
+        let presentation = directory.path().join("deck.pptx");
+        write_presentation_of_shapes(&presentation, "Bericht", &[BROKEN_XML.to_string()]);
+        assert_eq!(summary_of(&extracted_events(&presentation, false).await), vec!["Error NOT_A_VALID_DOCUMENT"]);
+    }
+
+    /// A sheet which cannot be read is reported, and the sheets behind it still arrive.
+    #[tokio::test]
+    async fn a_broken_sheet_does_not_end_the_workbook() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("people.xlsx");
+        write_workbook(&path, &[
+            ("Defekt", r#"<row r="1"><c r="no cell"><v>1</v></c></row>"#),
+            ("Daten", &row_of_strings(1, &["Köln", "東京"])),
+        ]);
+
+        assert_eq!(summary_of(&extracted_events(&path, false).await), vec![
+            "Error NOT_A_VALID_SPREADSHEET",
+            "Row Daten 0 ```csv",
+            "Row Daten 1 Köln,東京",
+            "Row Daten 1 ```",
+        ]);
+    }
+
+    #[test]
+    fn a_failure_of_the_file_system_keeps_its_own_code_in_every_reader() {
+        let not_found = || std::io::Error::from(std::io::ErrorKind::NotFound);
+        assert_eq!(classify_spreadsheet_error_code(&CalamineError::Io(not_found())), ExtractionErrorCode::FileNotFound);
+        assert_eq!(classify_document_error(&DocumentError::Io(not_found())), ExtractionErrorCode::FileNotFound);
+        assert_eq!(classify_presentation_error(&PresentationError::Io(not_found())), ExtractionErrorCode::FileNotFound);
+
+        let timed_out = std::io::Error::from(std::io::ErrorKind::TimedOut);
+        assert_eq!(classify_document_error(&DocumentError::Io(timed_out)), ExtractionErrorCode::FileNotReadable);
+    }
+
+    #[test]
+    fn a_failure_which_is_a_property_of_the_file_is_told_apart_from_a_failure_of_an_image() {
+        assert_eq!(classify_spreadsheet_error_code(&CalamineError::Msg("broken")), ExtractionErrorCode::NotAValidSpreadsheet);
+        assert_eq!(classify_document_error(&DocumentError::MissingPart("content.xml".to_string())), ExtractionErrorCode::NotAValidDocument);
+        assert_eq!(classify_document_error(&DocumentError::ImageConversion("broken".to_string())), ExtractionErrorCode::Internal);
+        assert_eq!(classify_presentation_error(&PresentationError::SlideNotFound), ExtractionErrorCode::NotAValidDocument);
+        assert_eq!(classify_presentation_error(&PresentationError::ImageNotFound), ExtractionErrorCode::Internal);
+    }
+
+    /// Root reads every file whatever its permissions say, so the test proves nothing for root.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_file_the_user_may_not_read_is_reported_as_not_readable() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("notes.txt");
+        std::fs::write(&path, "Ärger ß €").expect("the file must be writable");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).expect("the permissions must be settable");
+        if std::fs::File::open(&path).is_ok() {
+            return;
+        }
+
+        assert_eq!(summary_of(&extracted_events(&path, false).await), vec!["Error FILE_NOT_READABLE"]);
+    }
+
+    /// A tokenizer without a vocabulary, which counts every word and every punctuation mark as one
+    /// token.
+    const TOKENIZER_OF_WORDS: &str = r#"{"version":"1.0","truncation":null,"padding":null,"added_tokens":[],"normalizer":null,"pre_tokenizer":{"type":"Whitespace"},"post_processor":null,"decoder":null,"model":{"type":"WordLevel","vocab":{"<unk>":0},"unk_token":"<unk>"}}"#;
+
+    /// Reads a text file and counts its tokens with the tokenizer at `tokenizer_path`.
+    async fn events_with_token_counts(text: &str, tokenizer_path: &Path) -> Vec<serde_json::Value> {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("notes.txt");
+        std::fs::write(&path, text).expect("the text file must be writable");
+
+        let query = ExtractDataQuery {
+            path: path.to_string_lossy().to_string(),
+            stream_id: "test".to_string(),
+            include_token_count: true,
+            tokenizer_path: tokenizer_path.to_string_lossy().to_string(),
+            ..ExtractDataQuery::default()
+        };
+
+        events_of(extract_data(Ok(Query(query))).await.into_response()).await
+    }
+
+    #[tokio::test]
+    async fn every_chunk_carries_its_token_count_when_the_app_asks_for_it() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let tokenizer_path = directory.path().join("tokenizer.json");
+        std::fs::write(&tokenizer_path, TOKENIZER_OF_WORDS).expect("the tokenizer must be writable");
+
+        let events = events_with_token_counts("Ärger mit Straßen\n\n日本 한", &tokenizer_path).await;
+        let counts: Vec<(&str, Option<u64>)> = events.iter()
+            .map(|event| (event["content"].as_str().expect("a line must carry text"), event["token_count"].as_u64()))
+            .collect();
+
+        assert_eq!(counts, vec![("Ärger mit Straßen", Some(3)), ("", Some(0)), ("日本 한", Some(2))]);
+    }
+
+    #[tokio::test]
+    async fn a_request_with_a_tokenizer_which_does_not_exist_is_refused() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let events = events_with_token_counts("Ärger", &directory.path().join("missing.json")).await;
+        assert_eq!(summary_of(&events), vec!["Error INVALID_REQUEST"]);
     }
 }
