@@ -6,14 +6,14 @@ using AIStudio.Tools.PluginSystem;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 /// <summary>
-/// Shortens the description of an image to what a result of Read Image may hold, and writes it for the user.
+/// Shortens what a model said about an image to what a result of Read Image may hold, and writes it for the user.
 /// </summary>
 internal static class ImageDescriptionText
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ImageDescriptionText).Namespace, nameof(ImageDescriptionText));
 
     /// <summary>
-    /// Keeps as much of a description as fits into a number of characters.
+    /// Keeps as much of a description and an answer as fits into a number of characters.
     /// </summary>
     /// <remarks>
     /// What the model asked for comes first: the answer to its question, then the description, then the objects, and the
@@ -21,13 +21,14 @@ internal static class ImageDescriptionText
     /// what the cut left out. An object stays whole or goes, since half of its details may say the opposite.
     /// </remarks>
     /// <param name="image">The description, after the filter against prompt injections.</param>
-    /// <param name="maxCharacters">How many characters its texts may have together.</param>
+    /// <param name="answer">The answer to the question of the model, after the filter as well; empty for none.</param>
+    /// <param name="maxCharacters">How many characters the texts may have together.</param>
     /// <returns>What was kept, and what was left out.</returns>
-    public static KeptImageDescription KeepWithin(DescribedImage image, int maxCharacters)
+    public static KeptImageDescription KeepWithin(DescribedImage image, string answer, int maxCharacters)
     {
         List<string> issues = [];
         var room = maxCharacters;
-        var answer = Cut(image.Answer, "answer", ref room, issues);
+        var keptAnswer = Cut(answer, "answer", ref room, issues);
         var description = Cut(image.Description, "description", ref room, issues);
 
         List<DescribedObject> objects = [];
@@ -45,20 +46,21 @@ internal static class ImageDescriptionText
             issues.Add($"'objects' holds only the first {objects.Count} of {image.Objects.Count} entries, since more do not fit.");
 
         var text = Cut(image.Text, "text", ref room, issues);
-        return new KeptImageDescription(new DescribedImage { Answer = answer, Description = description, Objects = objects, Text = text }, maxCharacters - room, issues);
+        return new KeptImageDescription(new DescribedImage { Description = description, Objects = objects, Text = text }, keptAnswer, maxCharacters - room, issues);
     }
 
     /// <summary>
-    /// Writes a description as the user reads it below the answer: everything the AI received, in the order of the result.
+    /// Writes a result as the user reads it below the answer of the AI: everything the AI received, in the order of the result.
     /// </summary>
     /// <remarks>
     /// The text in the image stands in a code block: it comes from the image as it is, so nothing in it should turn into
     /// a heading, a link, or an image to load.
     /// </remarks>
-    /// <param name="image">The description the AI received.</param>
-    /// <returns>The description as Markdown.</returns>
-    public static string WriteForUser(DescribedImage image)
+    /// <param name="kept">What the AI received.</param>
+    /// <returns>The result as Markdown.</returns>
+    public static string WriteForUser(KeptImageDescription kept)
     {
+        var image = kept.Image;
         List<string> parts = [];
         if (image.Description.Length > 0)
             parts.Add(image.Description);
@@ -72,8 +74,8 @@ internal static class ImageDescriptionText
             parts.Add($"**{TB("Text in the image")}**\n\n{fence}\n{image.Text}\n{fence}");
         }
 
-        if (image.Answer.Length > 0)
-            parts.Add($"**{TB("Answer to the question of the AI")}**\n\n{image.Answer}");
+        if (kept.Answer.Length > 0)
+            parts.Add($"**{TB("Answer to the question of the AI")}**\n\n{kept.Answer}");
 
         return string.Join("\n\n", parts);
     }

@@ -3,6 +3,7 @@ using AIStudio.AIOperations.DataSourceChoice;
 using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.DocumentTemplateFilling;
 using AIStudio.AIOperations.ImageDescription;
+using AIStudio.AIOperations.ImageQuestion;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.Assistants.BeyondFactsLab;
@@ -35,6 +36,7 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(DocumentStructureAnswer), AIOperationsJson.OPTIONS));
         yield return Case(new(typeof(DocumentTemplateFillingAnswer), AIOperationsJson.OPTIONS));
         yield return Case(new(typeof(ImageDescriptionAnswer), AIOperationsJson.OPTIONS));
+        yield return Case(new(typeof(ImageQuestionAnswer), AIOperationsJson.OPTIONS));
 
         // The Assistant Builder, for assistant plugins and for direct chat launchers:
         yield return Case(new(typeof(LuaResponse), LuaResponse.JSON_OPTIONS));

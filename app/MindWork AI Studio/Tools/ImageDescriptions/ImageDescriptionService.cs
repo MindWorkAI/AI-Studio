@@ -1,5 +1,6 @@
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ImageDescription;
+using AIStudio.AIOperations.ImageQuestion;
 using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Tools.Rust;
@@ -17,10 +18,15 @@ namespace AIStudio.Tools.ImageDescriptions;
 /// a tool. The filter finds an instruction which the image spells out, since the AI task copies it word by word. It may
 /// miss one which the AI task put into its own words, or which made it describe something else.<br/><br/>
 ///
-/// A description is made once per image, question, and model, and kept for a while, see ImageDescriptionStore. The
-/// service keeps nothing of a call itself, so one instance serves every chat at once.
+/// A description is made once per image and model, and an answer once per question on top of that. Both are kept for a
+/// while, see ImageDescriptionStore. Another question about the same image therefore sends the image again, but the model
+/// writes only the answer. The first question costs two requests for that. A single one for both would be cheaper then,
+/// but its description would have read the question, which comes from a chat, and every other chat which comes back to the
+/// image would get that description.<br/><br/>
+///
+/// The service keeps nothing of a call itself, so one instance serves every chat at once.
 /// </remarks>
-public sealed class ImageDescriptionService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, IAIOperation<ImageDescriptionRequest, ImageDescriptionResult> operation, PromptInjectionGuardService guardService, ILogger<ImageDescriptionService> logger)
+public sealed class ImageDescriptionService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, IAIOperation<ImageDescriptionRequest, ImageDescriptionResult> descriptionOperation, IAIOperation<ImageQuestionRequest, ImageQuestionResult> questionOperation, PromptInjectionGuardService guardService, ILogger<ImageDescriptionService> logger)
 {
     /// <summary>
     /// The providers which may describe an image, besides the one of the AI task: the one of the chat, then the
@@ -58,30 +64,35 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
         providerResolver.Preview(ImageDescriptionOperation.GetProviderSettings(settingsManager), restrictions.ProviderConfidence, GetProviderOptions(chatProviderId, restrictions, settingsManager));
 
     /// <summary>
-    /// Describes an image, or takes the stored description of the same image, question, and model.
+    /// Describes an image and answers a question about it, or takes what is stored about both.
     /// </summary>
+    /// <remarks>
+    /// The description comes along with every answer, also when it is stored: it holds the text of the image word for word,
+    /// where the filter finds an instruction which the answer alone may only paraphrase.
+    /// </remarks>
     /// <param name="imagePath">The full path of the image.</param>
     /// <param name="question">What somebody wants to know about the image besides its description; empty for nothing in particular.</param>
     /// <param name="chatProviderId">The ID of the provider of the chat; null or empty for none.</param>
     /// <param name="restrictions">What the chat and the place of the image demand of a provider which sees them.</param>
     /// <param name="reportingScope">The action the image belongs to, which reports what the filter removed.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>The filtered description, or why there is none.</returns>
+    /// <returns>The filtered description and answer, or why there is none.</returns>
     public async Task<ImageDescriptionOutcome> DescribeAsync(string imagePath, string question, string? chatProviderId, ChatRestrictions restrictions, PromptInjectionReportingScope reportingScope, CancellationToken token = default)
     {
         var file = new FileInfo(imagePath);
         if (!file.Exists)
             return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, ModelImageErrorCode.FILE_NOT_FOUND);
 
-        var request = new ImageDescriptionRequest(new FileAttachmentImage(file.Name, file.FullName, file.Length), question, restrictions);
-        var choice = providerResolver.Resolve(operation, request, ImageDescriptionOperation.GetProviderSettings(settingsManager), GetProviderOptions(chatProviderId, restrictions, settingsManager));
+        var image = new FileAttachmentImage(file.Name, file.FullName, file.Length);
+        var request = new ImageDescriptionRequest(image, restrictions);
+        var choice = providerResolver.Resolve(descriptionOperation, request, ImageDescriptionOperation.GetProviderSettings(settingsManager), GetProviderOptions(chatProviderId, restrictions, settingsManager));
         if (!choice.HasProvider)
             return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_PROVIDER);
 
-        string key;
+        string contentHash;
         try
         {
-            key = ImageDescriptionKey.Of(await FileContentHash.ComputeAsync(file.FullName, token), question, choice.Provider);
+            contentHash = await FileContentHash.ComputeAsync(file.FullName, token);
         }
         catch (FileNotFoundException)
         {
@@ -93,27 +104,81 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
             return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, ModelImageErrorCode.FILE_NOT_READABLE);
         }
 
+        var described = await this.DescribeOrLoadAsync(request, choice.Provider, file, contentHash, token);
+        if (described.ImageError is not ModelImageErrorCode.NONE)
+            return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, described.ImageError);
+
+        if (!described.IsAnswered || described.Image is null)
+            return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_USABLE_DESCRIPTION);
+
+        if (string.IsNullOrWhiteSpace(question))
+            return await this.FilterAsync(described.Image, string.Empty, imagePath, reportingScope);
+
+        var answered = await this.AnswerOrLoadAsync(new ImageQuestionRequest(image, question.Trim(), restrictions), choice.Provider, file, contentHash, token);
+        if (answered.ImageError is not ModelImageErrorCode.NONE)
+            return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, answered.ImageError);
+
+        return answered.IsAnswered
+            ? await this.FilterAsync(described.Image, answered.Answer, imagePath, reportingScope)
+            : ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_USABLE_ANSWER);
+    }
+
+    /// <summary>
+    /// Takes the stored description of an image, or lets the model describe it and stores what it says.
+    /// </summary>
+    /// <param name="request">The image.</param>
+    /// <param name="provider">The provider whose model describes it.</param>
+    /// <param name="file">The image file as it was before its content was hashed.</param>
+    /// <param name="contentHash">The SHA-256 of the image file.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The result, unfiltered.</returns>
+    private async Task<ImageDescriptionResult> DescribeOrLoadAsync(ImageDescriptionRequest request, AIStudio.Settings.Provider provider, FileInfo file, string contentHash, CancellationToken token)
+    {
         var dataDirectory = SettingsManager.DataDirectory;
-        if (!string.IsNullOrWhiteSpace(dataDirectory) && await ImageDescriptionStore.TryLoadAsync(dataDirectory, key, DateTimeOffset.UtcNow, logger, token) is { } stored)
+        var key = ImageDescriptionKey.OfDescription(contentHash, provider);
+        if (!string.IsNullOrWhiteSpace(dataDirectory) && await ImageDescriptionStore.TryLoadDescriptionAsync(dataDirectory, key, DateTimeOffset.UtcNow, logger, token) is { } stored)
         {
             logger.LogInformation("Took the stored description of an image.");
-            return new(ImageDescriptionIssue.NONE, ModelImageErrorCode.NONE, await this.FilterAsync(stored, imagePath, reportingScope), true);
+            return ImageDescriptionResult.Answered(stored);
         }
 
-        var result = await operation.RunAsync(request, new AIOperationContext(choice.Provider), token);
+        var result = await descriptionOperation.RunAsync(request, new AIOperationContext(provider), token);
 
         // An operation which was canceled answers like one whose model did not:
         token.ThrowIfCancellationRequested();
-        if (result.ImageError is not ModelImageErrorCode.NONE)
-            return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, result.ImageError);
+        if (result is { IsAnswered: true, Image: { } described } && !string.IsNullOrWhiteSpace(dataDirectory) && IsUnchanged(file))
+            await ImageDescriptionStore.SaveDescriptionAsync(dataDirectory, key, new StoredImageDescription { Model = provider.Model.Id, Image = described }, logger, token);
 
-        if (!result.IsAnswered || result.Image is null)
-            return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_USABLE_ANSWER);
+        return result;
+    }
 
-        if (!string.IsNullOrWhiteSpace(dataDirectory) && IsUnchanged(file))
-            await ImageDescriptionStore.SaveAsync(dataDirectory, key, new StoredImageDescription { Model = choice.Provider.Model.Id, Question = question.Trim(), Image = result.Image }, logger, token);
+    /// <summary>
+    /// Takes the stored answer to a question about an image, or asks the model and stores what it says.
+    /// </summary>
+    /// <param name="request">The image and the question.</param>
+    /// <param name="provider">The provider whose model answers it.</param>
+    /// <param name="file">The image file as it was before its content was hashed.</param>
+    /// <param name="contentHash">The SHA-256 of the image file.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The result, unfiltered.</returns>
+    private async Task<ImageQuestionResult> AnswerOrLoadAsync(ImageQuestionRequest request, AIStudio.Settings.Provider provider, FileInfo file, string contentHash, CancellationToken token)
+    {
+        var dataDirectory = SettingsManager.DataDirectory;
+        var key = ImageDescriptionKey.OfAnswer(contentHash, request.Question, provider);
+        if (!string.IsNullOrWhiteSpace(dataDirectory) && await ImageDescriptionStore.TryLoadAnswerAsync(dataDirectory, key, DateTimeOffset.UtcNow, logger, token) is { } stored)
+        {
+            logger.LogInformation("Took the stored answer to a question about an image.");
+            return ImageQuestionResult.Answered(stored);
+        }
 
-        return new(ImageDescriptionIssue.NONE, ModelImageErrorCode.NONE, await this.FilterAsync(result.Image, imagePath, reportingScope), false);
+        var result = await questionOperation.RunAsync(request, new AIOperationContext(provider), token);
+
+        // An operation which was canceled answers like one whose model did not:
+        token.ThrowIfCancellationRequested();
+        if (result.IsAnswered && !string.IsNullOrWhiteSpace(dataDirectory) && IsUnchanged(file))
+            await ImageDescriptionStore.SaveAnswerAsync(dataDirectory, key, new StoredImageAnswer { Model = provider.Model.Id, Question = request.Question, Answer = result.Answer }, logger, token);
+
+        return result;
     }
 
     /// <summary>
@@ -131,28 +196,28 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
     }
 
     /// <summary>
-    /// Filters every text of a description for prompt injections, in one request.
+    /// Filters every text of a description and the answer for prompt injections, in one request.
     /// </summary>
     /// <remarks>
     /// The source is the image file, since whatever the filter finds was written into the image.
     /// </remarks>
     /// <param name="image">The description, as the model wrote it.</param>
+    /// <param name="answer">The answer to the question, as the model wrote it; empty for none.</param>
     /// <param name="imagePath">The full path of the image, for the report to the user.</param>
     /// <param name="reportingScope">The action the image belongs to.</param>
-    /// <returns>The description with any suspicious passages removed.</returns>
-    private async Task<DescribedImage> FilterAsync(DescribedImage image, string imagePath, PromptInjectionReportingScope reportingScope)
+    /// <returns>The outcome with any suspicious passages removed.</returns>
+    private async Task<ImageDescriptionOutcome> FilterAsync(DescribedImage image, string answer, string imagePath, PromptInjectionReportingScope reportingScope)
     {
         var source = PromptInjectionSource.FileContent(imagePath);
-        List<string> texts = [image.Description, image.Text, image.Answer, ..image.Objects.SelectMany(entry => new[] { entry.Name, entry.Count, entry.Details })];
+        List<string> texts = [image.Description, image.Text, answer, ..image.Objects.SelectMany(entry => new[] { entry.Name, entry.Count, entry.Details })];
         var filtered = await guardService.SanitizeAsync(texts.Select(text => new PromptInjectionText(text, source)).ToList(), reportingScope);
 
         const int FIRST_OBJECT = 3;
         const int TEXTS_PER_OBJECT = 3;
-        return new DescribedImage
+        var filteredImage = new DescribedImage
         {
             Description = filtered[0],
             Text = filtered[1],
-            Answer = filtered[2],
             Objects = Enumerable.Range(0, image.Objects.Count).Select(index => FIRST_OBJECT + index * TEXTS_PER_OBJECT).Select(start => new DescribedObject
             {
                 Name = filtered[start],
@@ -160,5 +225,7 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
                 Details = filtered[start + 2],
             }).ToList(),
         };
+
+        return new(ImageDescriptionIssue.NONE, ModelImageErrorCode.NONE, filteredImage, filtered[2]);
     }
 }

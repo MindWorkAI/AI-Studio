@@ -40,7 +40,7 @@ public sealed class ImageDescriptionStoreTests
     [Test]
     public async Task AStoredDescriptionComesBackAsItWas()
     {
-        var key = ImageDescriptionKey.Of(CONTENT_HASH, string.Empty, PROVIDER);
+        var key = ImageDescriptionKey.OfDescription(CONTENT_HASH, PROVIDER);
         await this.SaveAsync(key);
 
         var image = await this.LoadAsync(key);
@@ -51,15 +51,44 @@ public sealed class ImageDescriptionStoreTests
             Assert.That(image!.Description, Is.EqualTo("Ein Straßenschild „Łódź“ vor einem Café."));
             Assert.That(image.Objects.Single(), Is.EqualTo(new DescribedObject { Name = "Schild", Count = "1", Details = "grün" }));
             Assert.That(image.Text, Is.EqualTo("Łódź\n東京 서울"));
-            Assert.That(image.Answer, Is.Empty);
             Assert.That(File.ReadAllText(this.PathOf(key)), Does.Contain("Straßenschild").And.Contain("東京"), "People who look into the data folder can read the file.");
         }
     }
 
     [Test]
+    public async Task AStoredAnswerComesBackAsItWas()
+    {
+        var key = ImageDescriptionKey.OfAnswer(CONTENT_HASH, "Was steht auf dem Schild?", PROVIDER);
+        await ImageDescriptionStore.SaveAnswerAsync(this.dataDirectory, key, new StoredImageAnswer { Model = "vision-model", Question = "Was steht auf dem Schild?", Answer = "„Łódź“ und 東京." }, NullLogger.Instance, CancellationToken.None);
+        File.SetLastWriteTimeUtc(this.PathOf(key), NOW.AddDays(-20).UtcDateTime);
+
+        var answer = await this.LoadAnswerAsync(key);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer, Is.EqualTo("„Łódź“ und 東京."));
+            Assert.That(File.GetLastWriteTimeUtc(this.PathOf(key)), Is.EqualTo(NOW.UtcDateTime).Within(TimeSpan.FromSeconds(2)), "A use lets the answer stay.");
+            Assert.That(await File.ReadAllTextAsync(this.PathOf(key)), Does.Contain("Was steht auf dem Schild?"), "People who look into the data folder see which question it answers.");
+        }
+    }
+
+    [TestCase("{ not JSON")]
+    [TestCase("null")]
+    [TestCase("""{ "answer": null }""")]
+    [TestCase("""{ "answer": " " }""")]
+    public async Task ABrokenAnswerIsNotUsed(string content)
+    {
+        var key = ImageDescriptionKey.OfAnswer(CONTENT_HASH, "Is it red?", PROVIDER);
+        await this.SaveAsync(key);
+        await File.WriteAllTextAsync(this.PathOf(key), content);
+
+        Assert.That(await this.LoadAnswerAsync(key), Is.Null, "The model gets asked again rather than the request failing.");
+    }
+
+    [Test]
     public async Task AUseLetsADescriptionStay()
     {
-        var key = ImageDescriptionKey.Of(CONTENT_HASH, string.Empty, PROVIDER);
+        var key = ImageDescriptionKey.OfDescription(CONTENT_HASH, PROVIDER);
         await this.SaveAsync(key);
         File.SetLastWriteTimeUtc(this.PathOf(key), NOW.AddDays(-20).UtcDateTime);
 
@@ -71,13 +100,13 @@ public sealed class ImageDescriptionStoreTests
     [TestCase("{ not JSON")]
     [TestCase("null")]
     [TestCase("""{ "image": null }""")]
-    [TestCase("""{ "image": { "description": "A photo.", "objects": null, "text": "", "answer": "" } }""")]
-    [TestCase("""{ "image": { "description": "A photo.", "objects": [null], "text": "", "answer": "" } }""")]
-    [TestCase("""{ "image": { "description": "A photo.", "objects": [], "text": null, "answer": "" } }""")]
-    [TestCase("""{ "image": { "description": " ", "objects": [], "text": "", "answer": "" } }""")]
+    [TestCase("""{ "image": { "description": "A photo.", "objects": null, "text": "" } }""")]
+    [TestCase("""{ "image": { "description": "A photo.", "objects": [null], "text": "" } }""")]
+    [TestCase("""{ "image": { "description": "A photo.", "objects": [], "text": null } }""")]
+    [TestCase("""{ "image": { "description": " ", "objects": [], "text": "" } }""")]
     public async Task ABrokenDescriptionIsNotUsed(string content)
     {
-        var key = ImageDescriptionKey.Of(CONTENT_HASH, string.Empty, PROVIDER);
+        var key = ImageDescriptionKey.OfDescription(CONTENT_HASH, PROVIDER);
         await this.SaveAsync(key);
         await File.WriteAllTextAsync(this.PathOf(key), content);
 
@@ -89,13 +118,15 @@ public sealed class ImageDescriptionStoreTests
     {
         var keys = new[]
         {
-            ImageDescriptionKey.Of(CONTENT_HASH, string.Empty, PROVIDER),
-            ImageDescriptionKey.Of(OTHER_CONTENT_HASH, string.Empty, PROVIDER),
-            ImageDescriptionKey.Of(CONTENT_HASH, "How many people are there?", PROVIDER),
-            ImageDescriptionKey.Of(CONTENT_HASH, string.Empty, PROVIDER with { UsedLLMProvider = LLMProviders.OPEN_AI }),
-            ImageDescriptionKey.Of(CONTENT_HASH, string.Empty, PROVIDER with { Host = Host.LM_STUDIO }),
-            ImageDescriptionKey.Of(CONTENT_HASH, string.Empty, PROVIDER with { Hostname = "http://gpu.example.com:11434" }),
-            ImageDescriptionKey.Of(CONTENT_HASH, string.Empty, PROVIDER with { Model = new Model("another-model", null) }),
+            ImageDescriptionKey.OfDescription(CONTENT_HASH, PROVIDER),
+            ImageDescriptionKey.OfDescription(OTHER_CONTENT_HASH, PROVIDER),
+            ImageDescriptionKey.OfAnswer(CONTENT_HASH, "How many people are there?", PROVIDER),
+            ImageDescriptionKey.OfAnswer(CONTENT_HASH, "Who wears a helmet?", PROVIDER),
+            ImageDescriptionKey.OfAnswer(OTHER_CONTENT_HASH, "Who wears a helmet?", PROVIDER),
+            ImageDescriptionKey.OfDescription(CONTENT_HASH, PROVIDER with { UsedLLMProvider = LLMProviders.OPEN_AI }),
+            ImageDescriptionKey.OfDescription(CONTENT_HASH, PROVIDER with { Host = Host.LM_STUDIO }),
+            ImageDescriptionKey.OfDescription(CONTENT_HASH, PROVIDER with { Hostname = "http://gpu.example.com:11434" }),
+            ImageDescriptionKey.OfDescription(CONTENT_HASH, PROVIDER with { Model = new Model("another-model", null) }),
         };
 
         Assert.That(keys, Is.Unique);
@@ -104,12 +135,12 @@ public sealed class ImageDescriptionStoreTests
     [Test]
     public void TheKeyIgnoresWhatDoesNotChangeTheAnswer()
     {
-        var key = ImageDescriptionKey.Of(CONTENT_HASH, "How many people are there?", PROVIDER);
+        var key = ImageDescriptionKey.OfAnswer(CONTENT_HASH, "How many people are there?", PROVIDER);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ImageDescriptionKey.Of(CONTENT_HASH, " How many people are there?\n", PROVIDER), Is.EqualTo(key));
-            Assert.That(ImageDescriptionKey.Of(CONTENT_HASH, "How many people are there?", PROVIDER with { Id = "provider-2", InstanceName = "Renamed" }), Is.EqualTo(key), "The same model at the same place answers alike, whatever the user calls it.");
+            Assert.That(ImageDescriptionKey.OfAnswer(CONTENT_HASH, " How many people are there?\n", PROVIDER), Is.EqualTo(key));
+            Assert.That(ImageDescriptionKey.OfAnswer(CONTENT_HASH, "How many people are there?", PROVIDER with { Id = "provider-2", InstanceName = "Renamed" }), Is.EqualTo(key), "The same model at the same place answers alike, whatever the user calls it.");
         }
     }
 
@@ -119,9 +150,11 @@ public sealed class ImageDescriptionStoreTests
     public void AnythingElseThanAKeyNamesNoFile(string key) =>
         Assert.That(async () => await this.LoadAsync(key), Throws.ArgumentException);
 
-    private Task<DescribedImage?> LoadAsync(string key) => ImageDescriptionStore.TryLoadAsync(this.dataDirectory, key, NOW, NullLogger.Instance, CancellationToken.None);
+    private Task<DescribedImage?> LoadAsync(string key) => ImageDescriptionStore.TryLoadDescriptionAsync(this.dataDirectory, key, NOW, NullLogger.Instance, CancellationToken.None);
 
-    private Task SaveAsync(string key) => ImageDescriptionStore.SaveAsync(this.dataDirectory, key, new StoredImageDescription
+    private Task<string?> LoadAnswerAsync(string key) => ImageDescriptionStore.TryLoadAnswerAsync(this.dataDirectory, key, NOW, NullLogger.Instance, CancellationToken.None);
+
+    private Task SaveAsync(string key) => ImageDescriptionStore.SaveDescriptionAsync(this.dataDirectory, key, new StoredImageDescription
     {
         Model = "vision-model",
         Image = new DescribedImage

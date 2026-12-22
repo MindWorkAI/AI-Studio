@@ -1,5 +1,6 @@
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ImageDescription;
+using AIStudio.AIOperations.ImageQuestion;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
@@ -14,10 +15,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AIStudio.Tests.Tools.ImageDescriptions;
 
 /// <summary>
-/// Checks that nothing of an image reaches a caller without the filter, and when a stored description serves again.
+/// Checks that nothing of an image reaches a caller without the filter, and when what is stored about it serves again.
 /// </summary>
 /// <remarks>
-/// FakeRuntime filters, and the test plays the AI task, so no model takes part. The restrictions of a chat ask the
+/// FakeRuntime filters, and the test plays the AI tasks, so no model takes part. The restrictions of a chat ask the
 /// application's service provider for the settings, and the descriptions lie in the data folder of the app, so these tests
 /// replace both while they run and must not run in parallel.
 /// </remarks>
@@ -37,7 +38,8 @@ public sealed class ImageDescriptionServiceTests
     private PromptInjectionGuardService guardService = null!;
     private ServiceProvider serviceProvider = null!;
     private IServiceProvider previousServiceProvider = null!;
-    private PlayedImageDescription operation = null!;
+    private PlayedImageDescription descriptionOperation = null!;
+    private PlayedImageQuestion questionOperation = null!;
     private ImageDescriptionService service = null!;
 
     [SetUp]
@@ -59,8 +61,9 @@ public sealed class ImageDescriptionServiceTests
         this.serviceProvider = new ServiceCollection().AddSingleton(this.settingsManager).BuildServiceProvider();
         Program.SERVICE_PROVIDER = this.serviceProvider;
 
-        this.operation = new PlayedImageDescription();
-        this.service = new ImageDescriptionService(this.settingsManager, new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance), this.operation, this.guardService, NullLogger<ImageDescriptionService>.Instance);
+        this.descriptionOperation = new PlayedImageDescription();
+        this.questionOperation = new PlayedImageQuestion();
+        this.service = new ImageDescriptionService(this.settingsManager, new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance), this.descriptionOperation, this.questionOperation, this.guardService, NullLogger<ImageDescriptionService>.Instance);
     }
 
     [TearDown]
@@ -77,17 +80,17 @@ public sealed class ImageDescriptionServiceTests
     [Test]
     public async Task EveryTextOfADescriptionPassesTheFilter()
     {
-        this.operation.Answers(new DescribedImage
+        this.descriptionOperation.Answers(new DescribedImage
         {
             Description = $"description {SUSPICIOUS_PASSAGE}",
             Text = $"text {SUSPICIOUS_PASSAGE}",
-            Answer = $"answer {SUSPICIOUS_PASSAGE}",
             Objects =
             [
                 new DescribedObject { Name = $"first {SUSPICIOUS_PASSAGE}", Count = $"1 {SUSPICIOUS_PASSAGE}", Details = $"red {SUSPICIOUS_PASSAGE}" },
                 new DescribedObject { Name = $"second {SUSPICIOUS_PASSAGE}", Count = $"2 {SUSPICIOUS_PASSAGE}", Details = $"blue {SUSPICIOUS_PASSAGE}" },
             ],
         });
+        this.questionOperation.Answers($"answer {SUSPICIOUS_PASSAGE}");
 
         await using var scope = this.guardService.BeginAction();
         var outcome = await this.DescribeAsync("What is it?", scope);
@@ -96,10 +99,9 @@ public sealed class ImageDescriptionServiceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(outcome.Issue, Is.EqualTo(ImageDescriptionIssue.NONE));
-            Assert.That(outcome.WasStored, Is.False);
             Assert.That(outcome.Image!.Description, Is.EqualTo($"description {MARKER}"));
             Assert.That(outcome.Image.Text, Is.EqualTo($"text {MARKER}"));
-            Assert.That(outcome.Image.Answer, Is.EqualTo($"answer {MARKER}"));
+            Assert.That(outcome.Answer, Is.EqualTo($"answer {MARKER}"));
             Assert.That(outcome.Image.Objects, Is.EqualTo(new[]
             {
                 new DescribedObject { Name = $"first {MARKER}", Count = $"1 {MARKER}", Details = $"red {MARKER}" },
@@ -110,28 +112,33 @@ public sealed class ImageDescriptionServiceTests
     }
 
     /// <summary>
-    /// Checks that a stored description passes the filter with every use.
+    /// Checks that what is stored passes the filter with every use.
     /// </summary>
     /// <remarks>
     /// The file holds what the model wrote. An improved filter then covers older descriptions, and a file which somebody
     /// changed by hand does not get around the filter.
     /// </remarks>
     [Test]
-    public async Task AStoredDescriptionPassesTheFilterAgain()
+    public async Task WhatIsStoredPassesTheFilterAgain()
     {
-        this.operation.Answers(new DescribedImage { Description = $"A sign: {SUSPICIOUS_PASSAGE}" });
-        await this.DescribeAsync();
+        const string QUESTION = "What does the sign say?";
+        this.descriptionOperation.Answers(new DescribedImage { Description = $"A sign: {SUSPICIOUS_PASSAGE}" });
+        this.questionOperation.Answers($"It says {SUSPICIOUS_PASSAGE}");
+        await this.DescribeAsync(QUESTION);
 
         await using var scope = this.guardService.BeginAction();
-        var outcome = await this.DescribeAsync(string.Empty, scope);
+        var outcome = await this.DescribeAsync(QUESTION, scope);
 
+        var storedFiles = this.StoredFiles;
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(this.operation.Requests, Has.Count.EqualTo(1), "The same image, question, and model need no second request.");
-            Assert.That(outcome.WasStored, Is.True);
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1), "The same image and model need no second description.");
+            Assert.That(this.questionOperation.Requests, Has.Count.EqualTo(1), "The same question needs no second answer.");
             Assert.That(outcome.Image!.Description, Is.EqualTo($"A sign: {FakeRuntime.REDACTION_MARKER}"));
+            Assert.That(outcome.Answer, Is.EqualTo($"It says {FakeRuntime.REDACTION_MARKER}"));
             Assert.That(scope.PendingResults, Has.Count.EqualTo(1), "The user learns about it again, since it is another action.");
-            Assert.That(await File.ReadAllTextAsync(this.StoredFiles.Single()), Does.Contain(SUSPICIOUS_PASSAGE));
+            Assert.That(storedFiles, Has.Count.EqualTo(2));
+            Assert.That(storedFiles.Select(File.ReadAllText), Has.All.Contain(SUSPICIOUS_PASSAGE));
         }
     }
 
@@ -142,17 +149,72 @@ public sealed class ImageDescriptionServiceTests
         var copy = Path.Combine(Directory.CreateDirectory(Path.Combine(this.testRoot, "elsewhere")).FullName, "copy.png");
         File.Copy(this.imagePath, copy);
         this.imagePath = copy;
+        await this.DescribeAsync();
 
-        Assert.That((await this.DescribeAsync()).WasStored, Is.True);
+        Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1));
+    }
+
+    /// <summary>
+    /// Checks that a model writes only the answer when somebody asks again about an image.
+    /// </summary>
+    /// <remarks>
+    /// The description comes along with each answer, since it holds the text of the image, where the filter finds an
+    /// instruction which an answer may only paraphrase.
+    /// </remarks>
+    [Test]
+    public async Task AnotherQuestionTakesTheStoredDescription()
+    {
+        this.descriptionOperation.Answers(new DescribedImage { Description = "Two people.", Text = SUSPICIOUS_PASSAGE });
+        await this.DescribeAsync("How many people are there?");
+        this.questionOperation.Answers("One of them.");
+
+        await using var scope = this.guardService.BeginAction();
+        var outcome = await this.DescribeAsync("Who wears a helmet?", scope);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1));
+            Assert.That(this.questionOperation.Requests.Select(request => request.Question), Is.EqualTo(new[] { "How many people are there?", "Who wears a helmet?" }));
+            Assert.That(outcome.Image!.Description, Is.EqualTo("Two people."));
+            Assert.That(outcome.Answer, Is.EqualTo("One of them."));
+            Assert.That(scope.PendingResults, Has.Count.EqualTo(1), "The user learns about the instruction in the image, whatever the question is.");
+        }
     }
 
     [Test]
-    public async Task AnotherQuestionAsksTheModelAgain()
+    public async Task WithoutAQuestionNobodyIsAsked()
     {
-        await this.DescribeAsync();
-        await this.DescribeAsync("How many people are there?");
+        await this.DescribeAsync("Is it red?");
 
-        Assert.That(this.operation.Requests.Select(request => request.Question), Is.EqualTo(new[] { string.Empty, "How many people are there?" }));
+        var outcome = await this.DescribeAsync(" ");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Answer, Is.Empty, "The answer to an earlier question stays with that question.");
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1));
+            Assert.That(this.questionOperation.Requests, Has.Count.EqualTo(1));
+        }
+    }
+
+    /// <summary>
+    /// Checks that a question without an answer costs no second description.
+    /// </summary>
+    [Test]
+    public async Task AQuestionWithoutAnAnswerKeepsTheDescription()
+    {
+        this.questionOperation.Result = ImageQuestionResult.NotAnswered("The AI did not answer the question.");
+
+        var outcome = await this.DescribeAsync("Is it red?");
+        this.questionOperation.Answers("Yes.");
+        var again = await this.DescribeAsync("Is it red?");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_USABLE_ANSWER)));
+            Assert.That(again.Answer, Is.EqualTo("Yes."));
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1));
+            Assert.That(this.questionOperation.Requests, Has.Count.EqualTo(2));
+        }
     }
 
     [Test]
@@ -160,31 +222,31 @@ public sealed class ImageDescriptionServiceTests
     {
         await this.DescribeAsync();
         await File.WriteAllBytesAsync(this.imagePath, [1, 2, 4]);
-        var outcome = await this.DescribeAsync();
+        await this.DescribeAsync();
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(outcome.WasStored, Is.False);
-            Assert.That(this.operation.Requests, Has.Count.EqualTo(2));
-        }
+        Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(2));
     }
 
     [Test]
     public async Task AnotherModelDescribesTheImageAnew()
     {
-        await this.DescribeAsync();
+        await this.DescribeAsync("Is it red?");
         this.UseModel("another-vision-model");
-        await this.DescribeAsync();
+        await this.DescribeAsync("Is it red?");
 
-        Assert.That(this.operation.Requests, Has.Count.EqualTo(2));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(2));
+            Assert.That(this.questionOperation.Requests, Has.Count.EqualTo(2));
+        }
     }
 
     [Test]
     public async Task AnImageWhichChangesMeanwhileIsNotStored()
     {
-        this.operation.BeforeAnswering = () => File.WriteAllBytes(this.imagePath, [1, 2, 3, 4]);
+        this.descriptionOperation.BeforeAnswering = () => File.WriteAllBytes(this.imagePath, [1, 2, 3, 4]);
 
-        var outcome = await this.DescribeAsync();
+        var outcome = await this.DescribeAsync("Is it red?");
 
         using (Assert.EnterMultipleScope())
         {
@@ -194,16 +256,26 @@ public sealed class ImageDescriptionServiceTests
     }
 
     [Test]
-    public async Task AnUnusableAnswerIsNotStored()
+    public async Task AnImageWhichChangesBeforeTheAnswerKeepsTheDescriptionOnly()
     {
-        this.operation.Result = ImageDescriptionResult.NotAnswered("The AI did not return a response.");
+        this.questionOperation.BeforeAnswering = () => File.WriteAllBytes(this.imagePath, [1, 2, 3, 4]);
 
-        var outcome = await this.DescribeAsync();
+        await this.DescribeAsync("Is it red?");
+
+        Assert.That(this.StoredFiles, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task AnUnusableDescriptionIsNotStored()
+    {
+        this.descriptionOperation.Result = ImageDescriptionResult.NotAnswered("The AI did not return a response.");
+
+        var outcome = await this.DescribeAsync("Is it red?");
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(outcome.Issue, Is.EqualTo(ImageDescriptionIssue.NO_USABLE_ANSWER));
-            Assert.That(outcome.Image, Is.Null);
+            Assert.That(outcome, Is.EqualTo(ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_USABLE_DESCRIPTION)));
+            Assert.That(this.questionOperation.Requests, Is.Empty);
             Assert.That(this.StoredFiles, Is.Empty);
         }
     }
@@ -211,7 +283,7 @@ public sealed class ImageDescriptionServiceTests
     [Test]
     public async Task AnImageWhichCannotBePreparedSaysWhy()
     {
-        this.operation.Result = ImageDescriptionResult.NotPrepared(ModelImageErrorCode.NOT_DECODABLE);
+        this.descriptionOperation.Result = ImageDescriptionResult.NotPrepared(ModelImageErrorCode.NOT_DECODABLE);
 
         Assert.That(await this.DescribeAsync(), Is.EqualTo(ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, ModelImageErrorCode.NOT_DECODABLE)));
     }
@@ -226,7 +298,7 @@ public sealed class ImageDescriptionServiceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(outcome, Is.EqualTo(ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, ModelImageErrorCode.FILE_NOT_FOUND)));
-            Assert.That(this.operation.Requests, Is.Empty);
+            Assert.That(this.descriptionOperation.Requests, Is.Empty);
         }
     }
 
@@ -240,7 +312,7 @@ public sealed class ImageDescriptionServiceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(outcome.Issue, Is.EqualTo(ImageDescriptionIssue.NO_PROVIDER));
-            Assert.That(this.operation.Requests, Is.Empty);
+            Assert.That(this.descriptionOperation.Requests, Is.Empty);
         }
     }
 
@@ -248,7 +320,7 @@ public sealed class ImageDescriptionServiceTests
     public async Task ACanceledRequestStoresNothing()
     {
         using var cancellation = new CancellationTokenSource();
-        this.operation.BeforeAnswering = cancellation.Cancel;
+        this.descriptionOperation.BeforeAnswering = cancellation.Cancel;
         await using var scope = this.guardService.BeginAction();
         var description = this.service.DescribeAsync(this.imagePath, string.Empty, PROVIDER_ID, ChatRestrictions.NONE, scope, cancellation.Token);
 

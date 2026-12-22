@@ -3,7 +3,7 @@
 
 <ExpansionPanel HeaderIcon="@AppIcons.IMAGE_DESCRIPTION" HeaderText="@T("AI Task: Image Description")">
     <MudJustifiedText Typo="Typo.body1" Class="mb-3">
-        @TA("The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words, and the AI receives only this description. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second request.")
+        @TA("The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words, and the AI receives only this description. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description.")
     </MudJustifiedText>
     <MudPaper Class="pa-3 mb-8 border-dashed border rounded-lg">
         <ConfigurationMinConfidenceSelection RestrictToGlobalMinimumConfidence="@true" SelectedValue="@(() => this.SettingsManager.ConfigurationData.ImageDescription.MinimumProviderConfidence)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.ImageDescription.MinimumProviderConfidence = selectedValue)" IsLocked="() => ManagedConfiguration.TryGet(x => x.ImageDescription, x => x.MinimumProviderConfidence, out var meta) && meta.IsLocked"/>

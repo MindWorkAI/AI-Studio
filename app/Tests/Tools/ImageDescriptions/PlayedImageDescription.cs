@@ -1,7 +1,6 @@
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ImageDescription;
 using AIStudio.Provider;
-using AIStudio.Tools.Rust;
 
 namespace AIStudio.Tests.Tools.ImageDescriptions;
 
@@ -12,7 +11,7 @@ internal sealed class PlayedImageDescription : IAIOperation<ImageDescriptionRequ
 {
     public List<ImageDescriptionRequest> Requests { get; } = [];
 
-    public ImageDescriptionResult Result { get; set; } = new(true, string.Empty, ModelImageErrorCode.NONE, new DescribedImage { Description = "A photo of a bicycle." });
+    public ImageDescriptionResult Result { get; set; } = ImageDescriptionResult.Answered(new DescribedImage { Description = "A photo of a bicycle." });
 
     public Action? BeforeAnswering { get; set; }
 
@@ -20,7 +19,7 @@ internal sealed class PlayedImageDescription : IAIOperation<ImageDescriptionRequ
 
     public AIStudio.Tools.Components Component => AIStudio.Tools.Components.NONE;
 
-    public void Answers(DescribedImage image) => this.Result = new(true, string.Empty, ModelImageErrorCode.NONE, image);
+    public void Answers(DescribedImage image) => this.Result = ImageDescriptionResult.Answered(image);
 
     public ConfidenceLevel GetRequiredConfidence(ImageDescriptionRequest request) => request.Restrictions.ProviderConfidence;
 

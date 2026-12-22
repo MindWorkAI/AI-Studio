@@ -1,12 +1,12 @@
 namespace AIStudio.Tools.ImageDescriptions;
 
 /// <summary>
-/// Why an image could not be described.
+/// Why an image could not be described, or a question about it not be answered.
 /// </summary>
 public enum ImageDescriptionIssue
 {
     /// <summary>
-    /// Nothing: the image is described.
+    /// Nothing: the image is described, and the question is answered when there was one.
     /// </summary>
     NONE,
 
@@ -21,7 +21,12 @@ public enum ImageDescriptionIssue
     IMAGE_NOT_PREPARED,
 
     /// <summary>
-    /// The model gave no answer, or none which describes the image.
+    /// The model said nothing, or nothing which describes the image.
+    /// </summary>
+    NO_USABLE_DESCRIPTION,
+
+    /// <summary>
+    /// The model said nothing which answers the question about the image.
     /// </summary>
     NO_USABLE_ANSWER,
 }

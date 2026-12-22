@@ -23,8 +23,9 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// the result, see ImageDescriptionService. The chat may even run with a model which reads no images, as long as another
 /// one may describe them.<br/><br/>
 /// The image leaves AI Studio for the provider of the describing model. That provider has to meet everything the chat,
-/// the collection, and the data sources which hold the image demand, and the confirmation names it. A description is
-/// kept for a while, so the same question about the same image reaches no model twice, see ImageDescriptionStore.
+/// the collection, and the data sources which hold the image demand, and the confirmation names it. Descriptions and
+/// answers are kept for a while, so the same question about the same image reaches no model twice, and another question
+/// lets the model write only the answer, see ImageDescriptionService.
 /// </remarks>
 public sealed class ReadImageTool(ToolSettingsService toolSettingsService, SettingsManager settingsManager, ImageDescriptionService imageDescriptionService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<ReadImageTool> logger) : IToolImplementation
 {
@@ -178,8 +179,8 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     /// <inheritdoc />
     /// <remarks>
     /// Names the image by its full path, which the model never sees, and the model which describes it: the image leaves
-    /// AI Studio for that one. A description which AI Studio kept from an earlier call reaches no model again, but
-    /// finding that out would take reading the whole image, so the user confirms the call as if it did.
+    /// AI Studio for that one. What AI Studio kept from an earlier call reaches no model again, but finding that out would
+    /// take reading the whole image, so the user confirms the call as if it did.
     /// </remarks>
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
@@ -222,21 +223,21 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
         if (outcome.Issue is not ImageDescriptionIssue.NONE || outcome.Image is not { } image)
             throw FailureOf(outcome);
 
-        var kept = await this.FitIntoRoomAsync(context, shownPath, image, FilesToolSettings.ReadMaxCharactersPerRead(context.SettingsValues), room.Tokens, token);
-        logger.LogInformation("An image was read through its description. ToolCallId={ToolCallId}, HasQuestion={HasQuestion}, WasStored={WasStored}, CharacterCount={CharacterCount}, WasCut={WasCut}, RoomTokens={RoomTokens}", context.ToolCallId, request.Question.Length > 0, outcome.WasStored, kept.CharacterCount, kept.Issues.Count > 0, room.Tokens);
+        var kept = await this.FitIntoRoomAsync(context, shownPath, image, outcome.Answer, FilesToolSettings.ReadMaxCharactersPerRead(context.SettingsValues), room.Tokens, token);
+        logger.LogInformation("An image was read through its description. ToolCallId={ToolCallId}, HasQuestion={HasQuestion}, CharacterCount={CharacterCount}, WasCut={WasCut}, RoomTokens={RoomTokens}", context.ToolCallId, request.Question.Length > 0, kept.CharacterCount, kept.Issues.Count > 0, room.Tokens);
 
         return new ToolExecutionResult
         {
             JsonContent = DescribeResult(shownPath, kept),
             Sources = [new Source(shownPath, SourceExtensions.CreateFileSourceUrl(request.File.FullPath), SourceOrigin.TOOL)],
-            Passages = [FilePassages.PassageOfImage(shownPath, request.File.FullPath, ImageDescriptionText.WriteForUser(kept.Image))],
+            Passages = [FilePassages.PassageOfImage(shownPath, request.File.FullPath, ImageDescriptionText.WriteForUser(kept))],
             RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(dataSources, context),
             RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(dataSources, context),
 
             //
-            // The describing model read the question, which the model of the chat wrote. An image could make it put that
-            // question into a web address. Without a question, it saw nothing of the chat, and an address on a photographed
-            // sign counts like one in any other file:
+            // The model which looked at the image read the question, which the model of the chat wrote. An image could make it
+            // put that question into a web address. Without a question, it saw nothing of the chat, since the description
+            // never sees one, and an address on a photographed sign counts like one in any other file:
             //
             WebAddressesCountAsGiven = request.Question.Length == 0
         };
@@ -277,16 +278,16 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
         .StricterOf(ChatRestrictions.NONE with { ProviderConfidence = dataSources.Confidence, DataSecurity = dataSources.Security });
 
     /// <summary>
-    /// Keeps as much of a description as the setting allows and as fits into the room left in the context window.
+    /// Keeps as much of a description and an answer as the setting allows and as fits into the room left in the context window.
     /// </summary>
     /// <remarks>
     /// Counted is the whole result as the model gets it. Each attempt takes away what the last count says is too much, a
     /// little more, see ReadFileTool.
     /// </remarks>
     /// <exception cref="ToolExecutionBlockedException">Not enough of the description fits.</exception>
-    private async Task<KeptImageDescription> FitIntoRoomAsync(ToolExecutionContext context, string shownPath, DescribedImage image, int maxCharacters, int? roomTokens, CancellationToken token)
+    private async Task<KeptImageDescription> FitIntoRoomAsync(ToolExecutionContext context, string shownPath, DescribedImage image, string answer, int maxCharacters, int? roomTokens, CancellationToken token)
     {
-        var kept = ImageDescriptionText.KeepWithin(image, maxCharacters);
+        var kept = ImageDescriptionText.KeepWithin(image, answer, maxCharacters);
         if (roomTokens is not { } room)
             return kept;
 
@@ -304,7 +305,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
             if (target < LEAST_CHARACTERS_OF_A_DESCRIPTION)
                 throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
 
-            kept = ImageDescriptionText.KeepWithin(image, (int)target);
+            kept = ImageDescriptionText.KeepWithin(image, answer, (int)target);
         }
 
         logger.LogWarning("The description of an image did not fit into the context window after {Attempts} attempts to cut it. ToolCallId={ToolCallId}, RoomTokens={RoomTokens}", MAX_FITTING_ATTEMPTS, context.ToolCallId, room);
@@ -315,7 +316,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     /// Writes the result for the model.
     /// </summary>
     /// <param name="shownPath">The path of the image as the model may read it.</param>
-    /// <param name="kept">The description.</param>
+    /// <param name="kept">The description and the answer.</param>
     private static JsonObject DescribeResult(string shownPath, KeptImageDescription kept)
     {
         var objects = new JsonArray();
@@ -339,8 +340,8 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
             ["text"] = kept.Image.Text
         };
 
-        if (kept.Image.Answer.Length > 0)
-            result["answer"] = kept.Image.Answer;
+        if (kept.Answer.Length > 0)
+            result["answer"] = kept.Answer;
 
         if (kept.Issues.Count > 0)
             result["issues"] = new JsonArray([..kept.Issues.Select(issue => JsonValue.Create(issue))]);
@@ -364,6 +365,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
             ModelImageErrorCode.TOO_MANY_PIXELS or ModelImageErrorCode.BUDGET_NOT_REACHABLE => "The image is too large to be read.",
             _ => "The image could not be read."
         }),
+        ImageDescriptionIssue.NO_USABLE_ANSWER => new FileUnreadableException("The AI model which looked at the image gave no usable answer to the question about it."),
         _ => new FileUnreadableException("The AI model which looked at the image gave no usable description of it.")
     };
 }

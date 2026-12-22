@@ -16,10 +16,4 @@ public sealed record ImageDescriptionAnswer
     /// </summary>
     [JsonConverter(typeof(ModelAnswerTextConverter))]
     public string? Text { get; set; }
-
-    /// <summary>
-    /// The answer to the question, which may be a number or a yes or no.
-    /// </summary>
-    [JsonConverter(typeof(ModelAnswerTextConverter))]
-    public string? Answer { get; set; }
 }

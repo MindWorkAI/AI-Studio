@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ImageDescription;
+using AIStudio.AIOperations.ImageQuestion;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
@@ -27,7 +28,7 @@ namespace AIStudio.Tests.Tools.FileSearch;
 /// </summary>
 /// <remarks>
 /// The images are files of a few bytes below a temporary folder, chosen as the folder of the chat: the test plays the AI
-/// task which describes them, and FakeRuntime filters and counts four characters as a token. The descriptions lie in the
+/// tasks which look at them, and FakeRuntime filters and counts four characters as a token. The descriptions lie in the
 /// data folder of the app, and the restrictions of a chat ask the application's service provider for the settings, so
 /// these tests replace both while they run and must not run in parallel.
 /// </remarks>
@@ -56,7 +57,8 @@ public sealed class ReadImageToolTests
     private ContextWindowRoom contextWindowRoom = null!;
     private ServiceProvider serviceProvider = null!;
     private IServiceProvider previousServiceProvider = null!;
-    private PlayedImageDescription operation = null!;
+    private PlayedImageDescription descriptionOperation = null!;
+    private PlayedImageQuestion questionOperation = null!;
     private ReadImageTool tool = null!;
 
     [SetUp]
@@ -78,8 +80,9 @@ public sealed class ReadImageToolTests
         this.serviceProvider = new ServiceCollection().AddSingleton(this.settingsManager).AddSingleton(guardService).BuildServiceProvider();
         Program.SERVICE_PROVIDER = this.serviceProvider;
 
-        this.operation = new PlayedImageDescription();
-        var descriptionService = new ImageDescriptionService(this.settingsManager, new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance), this.operation, guardService, NullLogger<ImageDescriptionService>.Instance);
+        this.descriptionOperation = new PlayedImageDescription();
+        this.questionOperation = new PlayedImageQuestion();
+        var descriptionService = new ImageDescriptionService(this.settingsManager, new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance), this.descriptionOperation, this.questionOperation, guardService, NullLogger<ImageDescriptionService>.Instance);
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         this.contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
         this.tool = new ReadImageTool(new ToolSettingsService(this.settingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance), this.settingsManager, descriptionService, this.contextWindowRoom, guardService, NullLogger<ReadImageTool>.Instance);
@@ -99,7 +102,7 @@ public sealed class ReadImageToolTests
     [Test]
     public async Task TheModelGetsTheDescriptionAndTheUserReadsTheSame()
     {
-        this.operation.Answers(new DescribedImage
+        this.descriptionOperation.Answers(new DescribedImage
         {
             Description = "A photo of a street.",
             Objects = [new DescribedObject { Name = "bicycle", Count = "2", Details = "both red" }, new DescribedObject { Name = "tree" }],
@@ -133,7 +136,8 @@ public sealed class ReadImageToolTests
     public async Task EveryTextFromTheImagePassesTheFilter()
     {
         this.WriteImage($"{SUSPICIOUS_PASSAGE}.png");
-        this.operation.Answers(new DescribedImage { Description = $"A sign: {SUSPICIOUS_PASSAGE}", Text = SUSPICIOUS_PASSAGE, Objects = [new DescribedObject { Name = SUSPICIOUS_PASSAGE }], Answer = SUSPICIOUS_PASSAGE });
+        this.descriptionOperation.Answers(new DescribedImage { Description = $"A sign: {SUSPICIOUS_PASSAGE}", Text = SUSPICIOUS_PASSAGE, Objects = [new DescribedObject { Name = SUSPICIOUS_PASSAGE }] });
+        this.questionOperation.Answers(SUSPICIOUS_PASSAGE);
 
         var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/{{SUSPICIOUS_PASSAGE}}.png","question":"What does it say?"}""");
 
@@ -150,20 +154,21 @@ public sealed class ReadImageToolTests
     /// Checks that a web address in an answer does not count as given to the model.
     /// </summary>
     /// <remarks>
-    /// The describing model read the question, which may hold something of the chat. An image could make it put that into
+    /// The model which answers read the question, which may hold something of the chat. An image could make it put that into
     /// an address, which Read Web Page would then open.
     /// </remarks>
     [Test]
     public async Task AWebAddressCountsAsGivenOnlyWithoutAQuestion()
     {
-        this.operation.Answers(new DescribedImage { Description = "A poster.", Text = "https://example.org/program", Answer = "See https://example.org/?q=red" });
+        this.descriptionOperation.Answers(new DescribedImage { Description = "A poster.", Text = "https://example.org/program" });
+        this.questionOperation.Answers("See https://example.org/?q=red");
 
-        var described = await this.ReadAsync(PATH_ONLY);
         var asked = await this.ReadAsync(WITH_QUESTION);
+        var described = await this.ReadAsync(PATH_ONLY);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(described.WebAddressesCountAsGiven, Is.True, "The describing model saw nothing of the chat.");
+            Assert.That(described.WebAddressesCountAsGiven, Is.True, "The describing model saw nothing of the chat, also when a question came first.");
             Assert.That(asked.WebAddressesCountAsGiven, Is.False);
             Assert.That(asked.JsonContent!["answer"]!.GetValue<string>(), Is.EqualTo("See https://example.org/?q=red"));
             Assert.That(asked.Passages.Single().Text, Does.Contain("**Answer to the question of the AI**\n\nSee https://example.org/?q=red"));
@@ -171,18 +176,25 @@ public sealed class ReadImageToolTests
     }
 
     [Test]
-    public async Task TheSameCallTakesTheKeptDescription()
+    public async Task AnotherQuestionLetsTheModelWriteOnlyTheAnswer()
     {
         await this.ReadAsync(WITH_QUESTION);
         await this.ReadAsync(WITH_QUESTION);
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Fahrrad.png","question":"Hat es einen Korb?"}""");
 
-        Assert.That(this.operation.Requests.Select(request => request.Question), Is.EqualTo(new[] { "Welche Farbe hat es?" }));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1));
+            Assert.That(this.questionOperation.Requests.Select(request => request.Question), Is.EqualTo(new[] { "Welche Farbe hat es?", "Hat es einen Korb?" }), "The same question takes the kept answer.");
+            Assert.That(result.JsonContent!["description"]!.GetValue<string>(), Is.EqualTo("A photo of a bicycle."), "The result says what the image shows, whatever the model asks.");
+        }
     }
 
     [Test]
     public async Task TheSettingBoundsTheDescriptionAndItsTextGoesFirst()
     {
-        this.operation.Answers(new DescribedImage { Description = new string('d', 300), Objects = [new DescribedObject { Name = "tree", Details = new string('o', 296) }], Text = new string('t', 2_000), Answer = new string('a', 200) });
+        this.descriptionOperation.Answers(new DescribedImage { Description = new string('d', 300), Objects = [new DescribedObject { Name = "tree", Details = new string('o', 296) }], Text = new string('t', 2_000) });
+        this.questionOperation.Answers(new string('a', 200));
 
         var result = await this.ReadAsync(WITH_QUESTION, new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["maxCharactersPerRead"] = "1000" });
 
@@ -202,7 +214,7 @@ public sealed class ReadImageToolTests
     {
         var image = new DescribedImage { Description = "A street with trees.", Objects = [new DescribedObject { Name = "tree", Details = "green" }, new DescribedObject { Name = "bicycle", Details = "red" }], Text = "No parking" };
 
-        var kept = ImageDescriptionText.KeepWithin(image, 34);
+        var kept = ImageDescriptionText.KeepWithin(image, string.Empty, 34);
 
         using (Assert.EnterMultipleScope())
         {
@@ -216,7 +228,7 @@ public sealed class ReadImageToolTests
     [Test]
     public async Task TheRoomOfTheContextWindowBoundsTheDescription()
     {
-        this.operation.Answers(new DescribedImage { Description = "A scanned letter.", Text = string.Join('\n', Enumerable.Repeat("Sehr geehrte Damen und Herren \"ä ß 日本\"", 800)) });
+        this.descriptionOperation.Answers(new DescribedImage { Description = "A scanned letter.", Text = string.Join('\n', Enumerable.Repeat("Sehr geehrte Damen und Herren \"ä ß 日本\"", 800)) });
         var context = this.Context(CHAT_FOLDERS_ONLY, KnownWindow(4_000));
         var room = (await this.contextWindowRoom.MeasureAsync(context, CancellationToken.None)).Tokens!.Value;
 
@@ -243,7 +255,7 @@ public sealed class ReadImageToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Does.StartWith("The context window of the current AI model is nearly full"));
-            Assert.That(this.operation.Requests, Is.Empty);
+            Assert.That(this.descriptionOperation.Requests, Is.Empty);
         }
     }
 
@@ -261,7 +273,7 @@ public sealed class ReadImageToolTests
         {
             Assert.That(described.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
             Assert.That(described.RequiredOutboundDataRestriction.Restriction, Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES));
-            Assert.That(this.operation.Requests.Single().Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
+            Assert.That(this.descriptionOperation.Requests.Single().Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
             Assert.That(exception!.Message, Is.EqualTo("None of the configured AI models reads images and may see this one, so AI Studio did not read it."));
             Assert.That(description.Sentences[1].Template, Is.EqualTo("None of the configured AI models reads images and may see this one, so AI Studio will not read it."));
         }
@@ -320,7 +332,7 @@ public sealed class ReadImageToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Is.EqualTo("Reading images is switched off in the settings of the Files tools, so AI Studio did not read the image."));
-            Assert.That(this.operation.Requests, Is.Empty);
+            Assert.That(this.descriptionOperation.Requests, Is.Empty);
         }
     }
 
@@ -341,7 +353,7 @@ public sealed class ReadImageToolTests
     [TestCase(ModelImageErrorCode.INTERNAL, "The image could not be read.")]
     public async Task TheModelLearnsWhyAnImageCannotBeRead(ModelImageErrorCode code, string expectedMessage)
     {
-        this.operation.Result = new(false, string.Empty, code, null);
+        this.descriptionOperation.Result = new(false, string.Empty, code, null);
 
         var exception = await Assert.ThrowsAsync<FileUnreadableException>(() => this.ReadAsync(PATH_ONLY));
 
@@ -351,11 +363,18 @@ public sealed class ReadImageToolTests
     [Test]
     public async Task AnUnusableAnswerIsReported()
     {
-        this.operation.Result = new(false, string.Empty, ModelImageErrorCode.NONE, null);
+        this.questionOperation.Result = ImageQuestionResult.NotAnswered("The AI did not answer the question.");
+        var withoutAnswer = await Assert.ThrowsAsync<FileUnreadableException>(() => this.ReadAsync(WITH_QUESTION));
 
-        var exception = await Assert.ThrowsAsync<FileUnreadableException>(() => this.ReadAsync(PATH_ONLY));
+        this.WriteImage("Baum.png", 4);
+        this.descriptionOperation.Result = ImageDescriptionResult.NotAnswered("The AI answered without a description.");
+        var withoutDescription = await Assert.ThrowsAsync<FileUnreadableException>(() => this.ReadAsync($$"""{"path":"{{FOLDER}}/Baum.png"}"""));
 
-        Assert.That(exception!.Message, Is.EqualTo("The AI model which looked at the image gave no usable description of it."));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(withoutAnswer!.Message, Is.EqualTo("The AI model which looked at the image gave no usable answer to the question about it."));
+            Assert.That(withoutDescription!.Message, Is.EqualTo("The AI model which looked at the image gave no usable description of it."));
+        }
     }
 
     /// <summary>
@@ -402,10 +421,10 @@ public sealed class ReadImageToolTests
         CapabilityOverrides = new ProviderCapabilityOverrides { ContextWindowTokens = contextWindowTokens }
     };
 
-    private string WriteImage(string name)
+    private string WriteImage(string name, byte content = 3)
     {
         var path = Path.Combine(this.photos, name);
-        File.WriteAllBytes(path, [1, 2, 3]);
+        File.WriteAllBytes(path, [1, 2, content]);
         return path;
     }
 

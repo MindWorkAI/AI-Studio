@@ -12,6 +12,13 @@ namespace AIStudio.AIOperations.ImageDescription;
 public sealed record ImageDescriptionResult(bool IsAnswered, string Reason, ModelImageErrorCode ImageError, DescribedImage? Image)
 {
     /// <summary>
+    /// A result with a description.
+    /// </summary>
+    /// <param name="image">What the model saw.</param>
+    /// <returns>The result, with IsAnswered being true.</returns>
+    public static ImageDescriptionResult Answered(DescribedImage image) => new(true, string.Empty, ModelImageErrorCode.NONE, image);
+
+    /// <summary>
     /// A result without a usable answer, e.g., because the model gave none or its JSON was not what the prompt asks for.
     /// </summary>
     /// <param name="reason">Why there is no usable answer.</param>

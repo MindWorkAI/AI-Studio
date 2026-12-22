@@ -3,17 +3,18 @@ using System.Security.Cryptography;
 using System.Text;
 
 using AIStudio.AIOperations.ImageDescription;
+using AIStudio.AIOperations.ImageQuestion;
 
 namespace AIStudio.Tools.ImageDescriptions;
 
 /// <summary>
-/// Names the stored description which answers a request about an image.
+/// Names the stored description of an image, and the stored answer to a question about it.
 /// </summary>
 /// <remarks>
-/// The key stands for everything the answer depends on: the content of the image, the question, the model with the
-/// place where it runs, and the instructions AI Studio gives it. Should any of it change, AI Studio finds no stored
-/// description and asks again. The path of the image is no part of it, so a description also counts for a copy of the
-/// image, for a moved one, and on the next computer.<br/><br/>
+/// A key stands for everything the text depends on: the content of the image, the model with the place where it runs, the
+/// instructions AI Studio gives it, and the question for an answer. Should any of it change, AI Studio finds nothing
+/// stored and asks again. The path of the image is no part of it, so a description also counts for a copy of the image,
+/// for a moved one, and on the next computer.<br/><br/>
 ///
 /// A host which picks its model itself, e.g., llama.cpp, tells no ID. A description stays there when the host changes
 /// the model.
@@ -21,22 +22,33 @@ namespace AIStudio.Tools.ImageDescriptions;
 internal static class ImageDescriptionKey
 {
     /// <summary>
-    /// Creates the key of a request.
+    /// Creates the key of the description of an image.
     /// </summary>
     /// <param name="contentHash">The SHA-256 of the image file, see FileContentHash.</param>
-    /// <param name="question">The question about the image; empty for none.</param>
     /// <param name="provider">The provider whose model describes the image.</param>
     /// <returns>The key, a SHA-256 in lowercase hexadecimal digits.</returns>
-    public static string Of(string contentHash, string question, AIStudio.Settings.Provider provider)
+    public static string OfDescription(string contentHash, AIStudio.Settings.Provider provider) => Of(contentHash, provider, ImageDescriptionOperation.JOB_DESCRIPTION);
+
+    /// <summary>
+    /// Creates the key of the answer to a question about an image.
+    /// </summary>
+    /// <param name="contentHash">The SHA-256 of the image file, see FileContentHash.</param>
+    /// <param name="question">The question about the image.</param>
+    /// <param name="provider">The provider whose model answers the question.</param>
+    /// <returns>The key, a SHA-256 in lowercase hexadecimal digits.</returns>
+    public static string OfAnswer(string contentHash, string question, AIStudio.Settings.Provider provider) => Of(contentHash, provider, ImageQuestionOperation.JOB_DESCRIPTION, question.Trim());
+
+    private static string Of(string contentHash, AIStudio.Settings.Provider provider, params ReadOnlySpan<string> instructions)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         Append(hash, contentHash);
-        Append(hash, question.Trim());
         Append(hash, provider.UsedLLMProvider.ToString());
         Append(hash, provider.Host.ToString());
         Append(hash, provider.Hostname);
         Append(hash, provider.Model.Id);
-        Append(hash, ImageDescriptionOperation.JOB_DESCRIPTION);
+        foreach (var instruction in instructions)
+            Append(hash, instruction);
+
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 

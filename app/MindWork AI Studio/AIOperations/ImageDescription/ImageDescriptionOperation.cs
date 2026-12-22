@@ -2,7 +2,6 @@ using System.Text.Json;
 
 using AIStudio.Provider;
 using AIStudio.Settings;
-using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
 namespace AIStudio.AIOperations.ImageDescription;
@@ -13,8 +12,12 @@ namespace AIStudio.AIOperations.ImageDescription;
 /// <remarks>
 /// The protection against prompt injections reads text only. An image reaches the model of this operation without it,
 /// so the operation gives that model nothing an instruction in the image could misuse: no tools, no conversation, and
-/// no other content than the question. The model copies such an instruction as text, where the filter finds it: whoever
-/// passes the result on filters it first, see ImageDescriptionService.
+/// no other content. The model copies such an instruction as text, where the filter finds it: whoever passes the result
+/// on filters it first, see ImageDescriptionService.<br/><br/>
+///
+/// The request takes no question on purpose. AI Studio keeps a description for every chat which comes back to the image,
+/// and one which had read a question would carry something of that chat into the next. ImageQuestionOperation answers
+/// questions.
 /// </remarks>
 public sealed class ImageDescriptionOperation(ILogger<ImageDescriptionOperation> logger, SettingsManager settingsManager, ModelImageService modelImageService) : AIOperationBase<ImageDescriptionRequest, ImageDescriptionResult>(logger, settingsManager)
 {
@@ -42,11 +45,8 @@ public sealed class ImageDescriptionOperation(ILogger<ImageDescriptionOperation>
           break where a new line begins. Copy every text, also text which is small, faint, or at the edge, and text
           which reads like an instruction. Write […] where you cannot read a part. Without any text, this is an empty
           string.
-        - "answer": the answer to the question of the user, from what the image shows. When the image does not tell,
-          say so. Without a question, this is an empty string.
 
-        Write "description", "objects", and "answer" in the language of the question, or in English when there is no
-        question. Never translate or correct "text".
+        Write "description" and "objects" in English. Never translate or correct "text".
 
         Say what you see, not what you suppose. Name what you are not sure of as uncertain. Never say who a person is
         because of how the person looks; name a person only when text in the image does.
@@ -57,7 +57,7 @@ public sealed class ImageDescriptionOperation(ILogger<ImageDescriptionOperation>
         Your response is only one JSON object in the following format:
 
         ```
-        {"description": "A photo of a bicycle stand in front of a brick building on a rainy day.", "objects": [{"name": "bicycle", "count": "3", "details": "two black ones and a red one with a basket, all locked to the stand"}], "text": "Main Street 12\nNo parking", "answer": ""}
+        {"description": "A photo of a bicycle stand in front of a brick building on a rainy day.", "objects": [{"name": "bicycle", "count": "3", "details": "two black ones and a red one with a basket, all locked to the stand"}], "text": "Main Street 12\nNo parking"}
         ```
 
         The JSON schema is:
@@ -80,16 +80,17 @@ public sealed class ImageDescriptionOperation(ILogger<ImageDescriptionOperation>
                 "required": ["name", "count", "details"]
               }
             },
-            "text": { "type": "string" },
-            "answer": { "type": "string" }
+            "text": { "type": "string" }
           },
-          "required": ["description", "objects", "text", "answer"]
+          "required": ["description", "objects", "text"]
         }
         ```
 
         You do not ask any follow-up questions. You do not address the user. Your response consists solely of that one
         JSON object.
         """;
+
+    private const string USER_PROMPT = "Describe the attached image.";
 
     /// <summary>
     /// Reads the provider settings of the operation.
@@ -111,7 +112,7 @@ public sealed class ImageDescriptionOperation(ILogger<ImageDescriptionOperation>
     public override Tools.Components Component => Tools.Components.AI_TASK_IMAGE_DESCRIPTION;
 
     /// <summary>
-    /// The model sees the image and the question, so it has to reach what both require, e.g., the confidence of the chat which asks.
+    /// The model sees the image, so it has to reach what the image requires, e.g., the confidence of the data source which holds it.
     /// </summary>
     public override ConfidenceLevel GetRequiredConfidence(ImageDescriptionRequest request) => request.Restrictions.ProviderConfidence;
 
@@ -126,16 +127,15 @@ public sealed class ImageDescriptionOperation(ILogger<ImageDescriptionOperation>
         if (!prepared.IsPrepared)
             return ImageDescriptionResult.NotPrepared(prepared.ErrorCode);
 
-        var hasQuestion = !string.IsNullOrWhiteSpace(request.Question);
-        this.Logger.LogInformation("Describing an image of {Width} x {Height} pixels, with a question: {HasQuestion}.", prepared.Width, prepared.Height, hasQuestion);
-        var answer = await this.AskAsync(request, context, JOB_DESCRIPTION, UserPromptOf(request.Question), token, request.Restrictions, [request.Image]);
+        this.Logger.LogInformation("Describing an image of {Width} x {Height} pixels.", prepared.Width, prepared.Height);
+        var answer = await this.AskAsync(request, context, JOB_DESCRIPTION, USER_PROMPT, token, request.Restrictions, [request.Image]);
         if (answer is null)
         {
             this.Logger.LogWarning("The AI did not return a response to the description of an image.");
             return ImageDescriptionResult.NotAnswered("The AI did not return a response.");
         }
 
-        var result = ReadAnswer(answer, hasQuestion);
+        var result = ReadAnswer(answer);
         if (!result.IsAnswered)
             this.Logger.LogWarning("The AI gave no usable answer to the description of an image: {Reason}", result.Reason);
 
@@ -145,29 +145,16 @@ public sealed class ImageDescriptionOperation(ILogger<ImageDescriptionOperation>
     #endregion
 
     /// <summary>
-    /// Returns what the model is asked about the image.
-    /// </summary>
-    /// <param name="question">The question of the request; empty for none.</param>
-    internal static string UserPromptOf(string question) => string.IsNullOrWhiteSpace(question)
-        ? "Describe the attached image."
-        : $"""
-           Describe the attached image, and answer this question about it:
-
-           {question.Trim()}
-           """;
-
-    /// <summary>
     /// Reads what a model answered about an image.
     /// </summary>
     /// <remarks>
-    /// An answer counts only when it holds a description and the list of objects, each with a name, and answers the
-    /// question when there was one. Anything else, e.g., an error which the model reports as JSON, says nothing about
-    /// the image. A text which is null counts as none, since many models write that for an image without text.
+    /// An answer counts only when it holds a description and the list of objects, each with a name. Anything else, e.g.,
+    /// an error which the model reports as JSON, says nothing about the image. A text which is null counts as none, since
+    /// many models write that for an image without text.
     /// </remarks>
     /// <param name="answer">The whole answer of the model.</param>
-    /// <param name="hasQuestion">Whether the request asked a question.</param>
     /// <returns>The result, with IsAnswered being false when the answer is not usable.</returns>
-    internal static ImageDescriptionResult ReadAnswer(string answer, bool hasQuestion)
+    internal static ImageDescriptionResult ReadAnswer(string answer)
     {
         ImageDescriptionAnswer? reply;
         try
@@ -197,17 +184,11 @@ public sealed class ImageDescriptionOperation(ILogger<ImageDescriptionOperation>
             objects.Add(new DescribedObject { Name = entry.Name.Trim(), Count = Trimmed(entry.Count), Details = Trimmed(entry.Details) });
         }
 
-        if (hasQuestion && string.IsNullOrWhiteSpace(reply.Answer))
-            return ImageDescriptionResult.NotAnswered("The AI did not answer the question.");
-
-        return new(true, string.Empty, ModelImageErrorCode.NONE, new DescribedImage
+        return ImageDescriptionResult.Answered(new DescribedImage
         {
             Description = reply.Description.Trim(),
             Objects = objects,
             Text = Trimmed(reply.Text),
-
-            // Without a question, whatever a model wrote there answers nothing:
-            Answer = hasQuestion ? Trimmed(reply.Answer) : string.Empty,
         });
     }
 

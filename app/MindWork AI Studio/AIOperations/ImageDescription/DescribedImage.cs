@@ -23,9 +23,4 @@ public sealed record DescribedImage
     /// The text in the image, word for word; empty when there is none.
     /// </summary>
     public string Text { get; set; } = string.Empty;
-
-    /// <summary>
-    /// The answer to the question of the request; empty when nobody asked one.
-    /// </summary>
-    public string Answer { get; set; } = string.Empty;
 }
