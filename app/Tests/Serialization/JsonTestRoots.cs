@@ -89,7 +89,7 @@ public static partial class JsonTestRoots
         // The analyses of Word templates, which an export fills:
         yield return Case(new(typeof(DocumentTemplateAnalysis), DocumentTemplateAnalysisStore.OPTIONS));
 
-        // The descriptions of the images which the AI read in the folders of the user, and the answers about them:
+        // The descriptions of the images which users attached or the AI read in their folders, and the answers about them:
         yield return Case(new(typeof(StoredImageDescription), ImageDescriptionStore.OPTIONS));
         yield return Case(new(typeof(StoredImageAnswer), ImageDescriptionStore.OPTIONS));
     }
