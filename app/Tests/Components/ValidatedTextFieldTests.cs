@@ -77,7 +77,7 @@ public sealed partial class ValidatedTextFieldTests
     {
         foreach (Match start in TextFieldStartRegex().Matches(razor))
         {
-            var tag = razor[start.Index..(TagEnd(razor, start.Index + start.Length) + 1)];
+            var tag = razor[start.Index..(RazorMarkup.TagEnd(razor, start.Index + start.Length) + 1)];
             if (!ValidationRegex().IsMatch(tag))
                 continue;
 
@@ -101,65 +101,6 @@ public sealed partial class ValidatedTextFieldTests
 
         if (isDebounced && TextBindingRegex().IsMatch(field.Source))
             yield return DEBOUNCED_BY_TEXT;
-    }
-
-    /// <summary>
-    /// Finds the angle bracket which closes a tag.
-    /// </summary>
-    /// <remarks>
-    /// An attribute value may hold an angle bracket of its own, e.g., in a lambda or a comparison, and the C# code
-    /// inside its parentheses may hold strings with quotes, as @T("…") does. So the search skips attribute values,
-    /// counts parentheses, and skips the strings inside them.
-    /// </remarks>
-    private static int TagEnd(string razor, int position)
-    {
-        var depth = 0;
-        var isInsideValue = false;
-        for (; position < razor.Length; position++)
-        {
-            var character = razor[position];
-            if (depth > 0 && character == '"')
-            {
-                position = StringEnd(razor, position);
-                continue;
-            }
-
-            switch (character)
-            {
-                case '(' or '[' or '{':
-                    depth++;
-                    break;
-
-                case ')' or ']' or '}':
-                    depth--;
-                    break;
-
-                case '"' when depth == 0:
-                    isInsideValue = !isInsideValue;
-                    break;
-
-                case '>' when depth == 0 && !isInsideValue:
-                    return position;
-            }
-        }
-
-        throw new InvalidOperationException("A MudTextField has no end.");
-    }
-
-    /// <summary>
-    /// Finds the quote which closes a C# string, skipping escaped characters.
-    /// </summary>
-    private static int StringEnd(string razor, int openingQuote)
-    {
-        for (var position = openingQuote + 1; position < razor.Length; position++)
-        {
-            if (razor[position] == '\\')
-                position++;
-            else if (razor[position] == '"')
-                return position;
-        }
-
-        throw new InvalidOperationException("A string inside a MudTextField has no end.");
     }
 
     private static IEnumerable<string> RazorFiles(string appDirectory) => Directory.EnumerateFiles(appDirectory, "*.razor", SearchOption.AllDirectories)

@@ -452,6 +452,7 @@ html[data-resizing-sidebar] * {
     word-break: auto-phrase;
 }
 
+/* Design exception C8: the colors of code form a theme of their own, not a state. */
 .code-block {
     background-color: #2d2d2d;
     color: #f8f8f2;
@@ -609,7 +610,8 @@ html[data-resizing-sidebar] * {
    hardly show on white. The sign of the search, see SearchFoundIcon, takes a fourth one instead: amber,
    the warm color which also marks a default with its star, so that found and default share one color
    and differ by their shape. Chosen for its look: on white it reaches 2.0:1, below the 3:1 an icon
-   should reach. Dark mode takes a lighter amber, see MainLayout.razor. */
+   should reach. Dark mode takes a lighter amber, see MainLayout.razor.
+   Design exception C11: the amber sign keeps its look; the shape of the magnifier carries the meaning. */
 :root {
     --chat-search-yellow: #ffeb3b;
     --chat-search-highlight: color-mix(in srgb, var(--chat-search-yellow) 45%, var(--mud-palette-surface));

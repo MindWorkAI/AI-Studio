@@ -4,6 +4,18 @@ These rules keep AI Studio calm, consistent, and easy to learn: the same thing l
 
 Every rule has an ID, such as C3. Cite it in plans, reviews, pull requests, and code comments. A rule never changes its ID; a rule which is dropped or replaced keeps its ID, marked "Dropped" or "Replaced by <ID>", so that older references still lead somewhere.
 
+## The Aim
+
+AI Studio works for everyone from the first minute, also for someone who has never used an AI before, and makes them want to stay. A user first gets something which works; the app teaches what else is there afterwards, while they use it.
+
+- **It works right away**, with as little setup as possible.
+- **Nothing overwhelms.** A user never faces a pile of choices, windows, or tasks which they do not understand yet.
+- **Exploring reveals more.** Advanced functions show themselves step by step, where the user looks for them.
+- **It feels familiar.** What users know from other apps works the same way here.
+- **Nobody wonders what to do now.** Every view shows its next step.
+
+Every rule below serves this aim. Consistency, calm, and the scales exist so that each thing has to be learned only once. When a rule and the aim pull apart, the aim wins: change the rule, with its reason.
+
 ## How These Rules Work
 
 **Scope.** The rules on placement, color, icons, navigation, feedback, and wording apply to the whole app. The scales of text and control sizes (T, S) apply to the chat view and to everything which opens over it; the rest of the app keeps MudBlazor's sizes until it is redesigned. Text which a model wrote, such as the headings and tables of an answer, is content: it follows the Markdown renderer, not these scales.
@@ -19,13 +31,15 @@ Every rule has an ID, such as C3. Cite it in plans, reviews, pull requests, and 
 
 1. The change adapts and keeps the rule.
 2. The rule does not fit in general: change or replace it, see "Changing a rule".
-3. The case is a true exception: build it, put the comment `Design exception <ID>: <reason>` at the code, and add a line to "Exceptions" with the place, the reason, and the date.
+3. The case is a true exception: build it, put the comment `Design exception <ID>: <reason>` at the code, right above the place, and add a line to "Exceptions" with the file, the reason, and the date. The comment covers the lines from where it starts to the next comment of its file.
 
 An exception with only one of its two entries counts as a violation. A rule which keeps collecting exceptions gets reconsidered, not stretched.
 
 **Changing a rule.** The rules are not set in stone: anyone may change or replace one, with a reason which a later developer can follow. Write the new wording in place of the old one and keep the ID; a rule which now says something else entirely gets a new ID, and the old one stays, marked "Replaced by <ID>". Add a line to "Rule History" with the date, the rule, what changed, and why. A change without a reason does not pass review. An agent changes a rule only after the developer agreed.
 
 **After you build.** Go through "Before You Hand Over". Add every size, color, and icon which the change uses for a new kind of element to the registry, so that the next feature can compare. The description of the pull request gets a section "Design": the rules the change breaks, with their reasons; the registry entries it adds; and screenshots of each of its states in light and dark mode. Write "none" for a change which nobody sees.
+
+**Checked by a test.** `DesignRulesTests` in `app/Tests/Design/` checks what a machine can check in the chat view: the text sizes (T1), alerts (F2), spinners and progress bars (I8), justified text (W7), the `title` attribute (W8), the colors of buttons (C7), and colors which are not named (C8). It also checks that every exception has both of its entries. Places which broke a rule before the test existed are listed in it, with their count. That list only shrinks: never add a place to it.
 
 **Older code.** Much of the app predates these rules. Never copy a pattern from older code; take the one this document names. A change which touches a place that breaks a rule does not extend the break and names it in the pull request; the fix is a change of its own.
 
@@ -43,6 +57,10 @@ An exception with only one of its two entries counts as a violation. A rule whic
 - **P8 Nothing important disappears.** Whatever the user may need later, such as why an answer stopped, stays where it happened and is stored with it. A snackbar or a popup is never the only record.
 - **P9 A beginner understands it.** Every control and every state explains itself to someone who uses AI Studio for the first time, through its words, its icon, or its tooltip, without a manual.
 - **P10 Draw first, build as drawn.** A visible change is drawn and agreed before it is built, and the build matches the drawing in icon, color, size, and behavior. A change meant to be visual only never changes behavior.
+- **P11 It works right away.** Every setting has a default which works, so a new feature runs without being set up first. The app asks only for what it cannot know, such as a provider and its key, and only at the moment it is needed, never as a hurdle before the first result.
+- **P12 Few choices at a time.** A view or a dialog offers only the choices needed now, with a sensible one preselected. Advanced options wait behind "More settings" or in the settings window (G). Never ask a user to decide something they cannot understand yet; decide it for them with a default which they can change later.
+- **P13 Familiar from other apps.** Where users know a concept from other apps, such as the list of chats on the left, the message field at the bottom, Enter to send, ⋯ for more, a trash can to delete, or Ctrl+F to find, AI Studio uses the same concept, word, and icon (I3). A concept of its own comes only where no known one fits, and it then explains itself (P9).
+- **P14 Always a next step.** An empty view says what belongs there and offers the first step. A blocked action says why and how to get past it (D6), and an error says what helps (F10). Nothing ends in a dead end.
 
 ## Placement: Where Something New Goes
 
@@ -263,7 +281,8 @@ Each part of the chat view holds one kind of thing. A new piece goes into the pa
 7. Do states show where they happen, stored, without an alert in the chat view, with every step once (F)? Is gray used only where D6 allows it?
 8. Are the texts short, neutral, left-aligned, and passed through `T()` (W)?
 9. Keyboard, focus, reduced motion, and both color modes checked (X, C12)?
-10. Is every broken rule agreed, commented at the code, and listed under "Exceptions", every changed rule listed under "Rule History" with its reason, and does the pull request have its section "Design"?
+10. Is every broken rule agreed, commented at the code, and listed under "Exceptions", every changed rule listed under "Rule History" with its reason, and does the pull request have its section "Design"? Does `DesignRulesTests` pass?
+11. Does a beginner get a working result without setting anything up, with few choices at a time, familiar concepts, and a next step in every state (P11 to P14)?
 
 ## Registry
 
@@ -355,13 +374,13 @@ What the app uses, per kind of element. Before choosing a size or a color for so
 
 ## Exceptions
 
-Every agreed break of a rule, with its comment `Design exception <ID>: <reason>` at the code. The exceptions below predate the comment; their code explains them in comments of its own, and the marker joins them when the place is next changed.
+Every agreed break of a rule. Each has two entries: the comment `Design exception <ID>: <reason>` at the code, and a line here which names its file. `DesignRulesTests` checks that both exist.
 
 | Rule | Where | Why | Decided |
 |---|---|---|---|
 | C11 | The amber sign of the search, `--chat-search-sign` in `app.css` | It reaches 2.0:1 on white, chosen for its look; the shape of the magnifier carries the meaning | Nov 2026 |
 | C8 | The tints of the prompt bubble and of its quotes, `ContentBlockComponent.razor.css` | No color of the palette fits; each has a value for light and one for dark mode beside it | Nov 2026 |
-| C8 | The trust colors, `ConfidenceLevelExtensions` | The trust levels have a palette of their own, with values for light and dark mode | Before the redesign |
+| C8 | The trust colors, `ConfidenceLevelExtensions.cs` | The trust levels have a palette of their own, with values for light and dark mode | Before the redesign |
 | C8 | The colors of code and its syntax, `app.css` | A code theme is not a state | Before the redesign |
 
 ## Rule History
@@ -370,6 +389,7 @@ Every change of a rule, with its reason, newest first, so that a later developer
 
 | Date | Rule | Change | Why |
 |---|---|---|---|
+| 2026-12-22 | The Aim, P11 to P14 | Added | The developer stated the aim behind all rules: a result which works right away, few choices, more on exploration, familiar concepts, and always a next step |
 | 2026-12-22 | All | First version | Collected from the decisions of the redesign of the chat page and from the guidelines under "Sources" |
 
 ## Sources

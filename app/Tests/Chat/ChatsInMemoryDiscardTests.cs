@@ -1,5 +1,8 @@
 using AIStudio.Chat;
 using AIStudio.Settings;
+using AIStudio.Tools;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Chat;
 
@@ -26,12 +29,17 @@ public sealed class ChatsInMemoryDiscardTests
         this.testDirectory = Path.Combine(Path.GetTempPath(), $"ai-studio-chats-in-memory-{Guid.NewGuid():N}");
         Directory.CreateDirectory(this.testDirectory);
         SettingsManager.DataDirectory = this.testDirectory;
+
+        // The app sets its temporary folder, where transcripts are staged, below the same data directory:
+        TemporaryFiles.Initialize(this.testDirectory, NullLogger.Instance);
     }
 
     [TearDown]
     public void RemoveDataDirectory()
     {
         SettingsManager.DataDirectory = this.previousDataDirectory;
+        TemporaryFiles.Initialize(TestHost.DATA_DIRECTORY, NullLogger.Instance);
+
         try
         {
             Directory.Delete(this.testDirectory, true);

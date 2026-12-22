@@ -46,6 +46,9 @@
  * the direction which lifts it off the page: darker than white, lighter than the dark background. A
  * bubble darker than the dark background reads as a hole in it. MudCard renders the bubble, so its
  * element carries no scope of this component.
+ *
+ * Design exception C8: no color of the palette fits the bubble; each tint has its value for light and
+ * one for dark mode.
  */
 .message-block {
     --prompt-bubble-color: #eaf0f5;
@@ -182,6 +185,9 @@
  * A quote inside the bubble takes the blue-gray of the bubble, a step darker in light and a step lighter
  * in dark, so its line and its fill read as part of the bubble rather than as the neutral gray of
  * MudMarkdown. Quotes in answers keep MudMarkdown's look.
+ *
+ * Design exception C8: the tints of the quotes follow the tint of the bubble, with a value for light and
+ * one for dark mode.
  */
 .message-block ::deep .prompt-bubble blockquote {
     border-left-color: #9aaec4;
