@@ -72,12 +72,18 @@ public sealed class SqliteProvenanceStoreClientImplementation(string name, strin
 
             var databasePath = Path.Combine(basePath, DATABASE_FILENAME);
             var client = new SqliteProvenanceStoreClientImplementation(DATABASE_NAME, databasePath, basePath, string.Empty);
-            await client.InitializeAsync(cancellationToken);
+            await client.InitializeAsync(logger, cancellationToken);
             var version = await client.GetSqliteVersionAsync(cancellationToken);
 
             client = new SqliteProvenanceStoreClientImplementation(DATABASE_NAME, databasePath, basePath, version);
             client.SetLogger(databaseClientLogger);
             return client;
+        }
+        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // Nothing is wrong with the store, e.g., when the user stopped an answer which waited for it:
+            logger.LogInformation("Opening the provenance store ({DatabaseName}) was cancelled. The next access opens it.", DATABASE_NAME);
+            return CreateNoProvenanceStoreClient(DATABASE_NAME, exception.Message, DatabaseClientStatus.UNAVAILABLE, databaseClientLogger);
         }
         catch (Exception exception)
         {
@@ -437,10 +443,10 @@ public sealed class SqliteProvenanceStoreClientImplementation(string name, strin
         }
     }
 
-    private async Task InitializeAsync(CancellationToken token)
+    private async Task InitializeAsync(ILogger logger, CancellationToken token)
     {
         await using var context = this.CreateContext();
-        await ProvenanceStoreSchemaMigrator.MigrateAsync(context, token);
+        await ProvenanceStoreSchemaMigrator.MigrateAsync(context, logger, token);
     }
 
     private async Task<string> GetSqliteVersionAsync(CancellationToken token)

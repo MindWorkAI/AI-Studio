@@ -4,6 +4,7 @@ using AIStudio.Tools.Services.Indexing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.Databases;
 
@@ -46,7 +47,7 @@ internal sealed class TemporaryIndexStore(string directory, string databasePath)
     public async Task MigrateAsync()
     {
         await using var context = this.CreateContext();
-        await IndexStoreSchemaMigrator.MigrateAsync(context, CancellationToken.None);
+        await IndexStoreSchemaMigrator.MigrateAsync(context, NullLogger.Instance, CancellationToken.None);
     }
 
     private static TemporaryIndexStore Create()

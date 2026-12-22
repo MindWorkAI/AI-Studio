@@ -31,9 +31,17 @@ internal sealed class TemporaryProvenanceStore(string directory, string database
         Directory.CreateDirectory(directory);
 
         var store = new TemporaryProvenanceStore(directory, Path.Combine(directory, "provenance.sqlite3"));
-        await using var context = store.CreateContext();
-        await ProvenanceStoreSchemaMigrator.MigrateAsync(context, CancellationToken.None);
+        await store.MigrateAsync();
         return store;
+    }
+
+    /// <summary>
+    /// Applies every migration which is still missing, the way the app does when it starts.
+    /// </summary>
+    public async Task MigrateAsync()
+    {
+        await using var context = this.CreateContext();
+        await ProvenanceStoreSchemaMigrator.MigrateAsync(context, NullLogger.Instance, CancellationToken.None);
     }
 
     /// <summary>

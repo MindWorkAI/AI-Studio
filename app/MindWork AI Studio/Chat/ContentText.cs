@@ -949,7 +949,7 @@ public sealed class ContentText : IContent
     /// </summary>
     /// <param name="reportingScope">The request this message is part of, which tells the user once about everything filtered out of its attachments, or null when the request reads no documents.</param>
     /// <returns>The text for the AI.</returns>
-    public Task<string> PrepareTextContentForAI(PromptInjectionReportingScope? reportingScope) => this.PrepareTextContentForAI(reportingScope, Program.RUST_SERVICE, ChatProvenance.GetStoreAsync, () => Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>());
+    public Task<string> PrepareTextContentForAI(PromptInjectionReportingScope? reportingScope) => this.PrepareTextContentForAI(reportingScope, Program.RUST_SERVICE, () => ChatProvenance.GetStoreAsync(), () => Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>());
 
     /// <summary>
     /// Builds the text the AI gets for this message, with the content of its attached documents.
