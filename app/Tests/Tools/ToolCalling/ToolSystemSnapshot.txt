@@ -167,8 +167,8 @@ activation: SELECTION
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[CHAT], denied=[]
 function: read_image, strict=True
-function description: Learn what an image on the computer of the user shows, e.g., a photo, a screenshot, a scanned page, a diagram, or a chart. Another AI model looks at the image. Returns its description of the image, the objects in it with their number, the text in it word for word, and the answer to a question about it.
-function parameters: {"type":"object","properties":{"path":{"type":"string","description":"The path of the file: the label of its folder, a slash, and the path inside the folder, with / between the names, as find_files writes it, e.g., ~/Documents/Offer.pdf. The file has to be an image of one of these types: jpg, jpeg, png, webp, gif, bmp, tif, tiff."},"question":{"type":"string","description":"Optional question about the image, as a single line, e.g., \u0027How many people wear a helmet?\u0027. Leave it out for a general description."}},"required":["path"],"additionalProperties":false}
+function description: Learn what an image on the computer of the user shows, e.g., a photo, a screenshot, a scanned page, a diagram, or a chart. Another AI model looks at the image. Always returns its description of the image, the objects in it with their number, and the text in it word for word, and also an answer when you pass a question.
+function parameters: {"type":"object","properties":{"path":{"type":"string","description":"The path of the file: the label of its folder, a slash, and the path inside the folder, with / between the names, as find_files writes it, e.g., ~/Documents/Offer.pdf. The file has to be an image of one of these types: jpg, jpeg, png, webp, gif, bmp, tif, tiff."},"question":{"type":"string","description":"Optional question about a detail of the image, as a single line, e.g., \u0027How many people wear a helmet?\u0027. Leave it out when you want the image described or its text, since every result holds both."}},"required":["path"],"additionalProperties":false}
 settings schema: type=object, required=[]
 - exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, option source=, enum=[], description=
 - fixedFolders: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=True, option source=, enum=[], description=
@@ -181,7 +181,8 @@ outbound data: CONFIGURED_SERVICE, enforces outbound data restriction: False, ap
 system prompt instructions:
 Use `read_image` to learn what an image on the computer of the user shows, e.g., one which `find_files` found or one the user named, when a request of the user calls for it.
 - You never see the image itself. Another AI model describes it, and may miss or misread a detail. Say so when your answer depends on one.
-- Pass `question` when the request needs something a general description may leave out, e.g., a value in a chart or whether a signature is there. The result then holds an `answer`. For another question about the same image, call the tool again.
+- Every result describes the image, lists its objects, and holds the text in it word for word. So leave `question` out when you want the image described or its text: asking for them again only costs the user time.
+- Pass `question` only for a detail which such a result may leave out, e.g., a value in a chart or whether a signature is there. The result then holds an `answer`. For another question about the same image, call the tool again.
 - When `issues` says that a part of the result does not fit, ask for what you need of it in `question`.
 - Of an animated image and of a file with several pages, the tool reads the first picture only.
 - Name the image which your answer draws on.
@@ -597,7 +598,8 @@ Use `search_in_file` to find where a file on the computer of the user mentions s
 ## Tool `read_image`
 Use `read_image` to learn what an image on the computer of the user shows, e.g., one which `find_files` found or one the user named, when a request of the user calls for it.
 - You never see the image itself. Another AI model describes it, and may miss or misread a detail. Say so when your answer depends on one.
-- Pass `question` when the request needs something a general description may leave out, e.g., a value in a chart or whether a signature is there. The result then holds an `answer`. For another question about the same image, call the tool again.
+- Every result describes the image, lists its objects, and holds the text in it word for word. So leave `question` out when you want the image described or its text: asking for them again only costs the user time.
+- Pass `question` only for a detail which such a result may leave out, e.g., a value in a chart or whether a signature is there. The result then holds an `answer`. For another question about the same image, call the tool again.
 - When `issues` says that a part of the result does not fit, ask for what you need of it in `question`.
 - Of an animated image and of a file with several pages, the tool reads the first picture only.
 - Name the image which your answer draws on.

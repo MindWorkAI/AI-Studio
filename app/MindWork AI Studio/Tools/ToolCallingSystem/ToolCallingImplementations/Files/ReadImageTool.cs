@@ -64,7 +64,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     /// <summary>
     /// What the tool does, before the folders it reaches in a request are listed.
     /// </summary>
-    private const string DESCRIPTION = "Learn what an image on the computer of the user shows, e.g., a photo, a screenshot, a scanned page, a diagram, or a chart. Another AI model looks at the image. Returns its description of the image, the objects in it with their number, the text in it word for word, and the answer to a question about it.";
+    private const string DESCRIPTION = "Learn what an image on the computer of the user shows, e.g., a photo, a screenshot, a scanned page, a diagram, or a chart. Another AI model looks at the image. Always returns its description of the image, the objects in it with their number, and the text in it word for word, and also an answer when you pass a question.";
 
     /// <summary>
     /// The types of images the tool reads, as a text for the model.
@@ -85,7 +85,8 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
         return $"""
                 Use `read_image` to learn what an image on the computer of the user shows, e.g., one which `find_files` found or one the user named, when a request of the user calls for it.
                 - You never see the image itself. Another AI model describes it, and may miss or misread a detail. Say so when your answer depends on one.
-                - Pass `question` when the request needs something a general description may leave out, e.g., a value in a chart or whether a signature is there. The result then holds an `answer`. For another question about the same image, call the tool again.
+                - Every result describes the image, lists its objects, and holds the text in it word for word. So leave `question` out when you want the image described or its text: asking for them again only costs the user time.
+                - Pass `question` only for a detail which such a result may leave out, e.g., a value in a chart or whether a signature is there. The result then holds an `answer`. For another question about the same image, call the tool again.
                 - When `issues` says that a part of the result does not fit, ask for what you need of it in `question`.
                 - Of an animated image and of a file with several pages, the tool reads the first picture only.
                 - Name the image which your answer draws on.{webSearchRule}
@@ -143,7 +144,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
 
     private static JsonElement BuildParameters() => ToolParameterSchemaBuilder.Create()
         .RequiredString(PATH_ARGUMENT, $"{FilesToolReading.PATH_DESCRIPTION} The file has to be an image of one of these types: {IMAGE_TYPES}.")
-        .OptionalString(QUESTION_ARGUMENT, "Optional question about the image, as a single line, e.g., 'How many people wear a helmet?'. Leave it out for a general description.")
+        .OptionalString(QUESTION_ARGUMENT, "Optional question about a detail of the image, as a single line, e.g., 'How many people wear a helmet?'. Leave it out when you want the image described or its text, since every result holds both.")
         .Build();
 
     public string Icon => AppIcons.READ_IMAGE;
