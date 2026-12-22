@@ -11,6 +11,7 @@ using AIStudio.Tools;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.DataBackup;
 using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.ImageDescriptions;
 
 namespace AIStudio.Tests.Serialization;
 
@@ -87,6 +88,9 @@ public static partial class JsonTestRoots
 
         // The analyses of Word templates, which an export fills:
         yield return Case(new(typeof(DocumentTemplateAnalysis), DocumentTemplateAnalysisStore.OPTIONS));
+
+        // The descriptions of the images which the AI read in the folders of the user:
+        yield return Case(new(typeof(StoredImageDescription), ImageDescriptionStore.OPTIONS));
     }
 
     private static TestCaseData Case(JsonTestRoot root, string? purpose = null)

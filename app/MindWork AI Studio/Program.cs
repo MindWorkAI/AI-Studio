@@ -303,6 +303,7 @@ internal sealed class Program
         builder.Services.AddHostedService<TemporaryChatService>();
         builder.Services.AddHostedService<ProvenanceCleanupService>();
         builder.Services.AddHostedService<DocumentTemplateAnalysisCleanupService>();
+        builder.Services.AddHostedService<UnusedFilesCleanupService>();
         builder.Services.AddHostedService<DataRestoreFollowUpService>();
 
         // Compatibility shim, see documentation/compatibility-shims/2026-10-relative-data-paths.md. Remove after 2027-04-14:

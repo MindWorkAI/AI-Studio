@@ -67,6 +67,11 @@ public enum DataBackupEntryKind
     MEDIA_TRANSCRIPTS,
 
     /// <summary>
+    /// The descriptions of the images which the AI read in the folders of the user. Making them again costs money.
+    /// </summary>
+    IMAGE_DESCRIPTIONS,
+
+    /// <summary>
     /// The copies of the settings which every version of AI Studio keeps for itself.
     /// </summary>
     SETTINGS_OF_OTHER_VERSIONS,

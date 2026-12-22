@@ -12,20 +12,20 @@ public sealed record DescribedImage
     /// <summary>
     /// What the image shows as a whole.
     /// </summary>
-    public string Description { get; init; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
 
     /// <summary>
     /// The things in the image; empty when it shows none worth naming, e.g., in a scanned letter.
     /// </summary>
-    public IReadOnlyList<DescribedObject> Objects { get; init; } = [];
+    public IReadOnlyList<DescribedObject> Objects { get; set; } = [];
 
     /// <summary>
     /// The text in the image, word for word; empty when there is none.
     /// </summary>
-    public string Text { get; init; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
 
     /// <summary>
     /// The answer to the question of the request; empty when nobody asked one.
     /// </summary>
-    public string Answer { get; init; } = string.Empty;
+    public string Answer { get; set; } = string.Empty;
 }
