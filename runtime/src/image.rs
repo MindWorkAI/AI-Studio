@@ -7,7 +7,10 @@
 //! Images for AI models take a route of their own, see [`prepare_image_for_model`]: they always
 //! leave as JPEG or PNG and have to fit into the byte budget of the provider.
 
-use std::io::Cursor;
+mod file_source;
+
+use std::fs::File;
+use std::io::{Cursor, Read, Seek};
 use std::path::Path;
 
 use axum::Json;
@@ -19,6 +22,8 @@ use image::{DynamicImage, ImageDecoder, ImageError, ImageFormat, ImageReader, Li
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
+
+use file_source::FileSource;
 
 /// The longest edge an optimized image may have. Larger images are scaled down proportionally.
 const MAX_EDGE_PIXELS: u32 = 2_560;
@@ -486,9 +491,36 @@ fn model_input_format(path: &Path) -> Result<ImageFormat, ImageFailure> {
 /// because the new file no longer carries the note. The content has to match the expected format,
 /// so that a file which merely claims to be an image is not decoded as one.
 fn decode_oriented(path: &Path, format: ImageFormat) -> Result<DynamicImage, ImageFailure> {
-    let reader = ImageReader::open(path)
-        .and_then(|reader| reader.with_guessed_format())
+    let source = File::open(path)
+        .and_then(FileSource::new)
         .map_err(|error| ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be opened: {error}")))?;
+
+    decode_oriented_from(source, format)
+}
+
+/// Performs the work of [`decode_oriented`] on an open file.
+fn decode_oriented_from<R: Read + Seek>(mut source: FileSource<R>, format: ImageFormat) -> Result<DynamicImage, ImageFailure> {
+    let decoded = decode_source(&mut source, format);
+
+    //
+    // A decoder may take a failed read for the end of the file, or for a damaged one. Therefore,
+    // the source has the last word:
+    //
+    match source.into_failure() {
+        Some(error) => Err(ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be read: {error}"))),
+        None => decoded,
+    }
+}
+
+/// Decodes the image in the source. The caller has to check the source for a failure afterward.
+fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat) -> Result<DynamicImage, ImageFailure> {
+    //
+    // The expected format stays in place when the content fits none, so that such a file counts as
+    // a damaged one rather than as one of another format:
+    //
+    let reader = ImageReader::with_format(source, format)
+        .with_guessed_format()
+        .map_err(|error| ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be read: {error}")))?;
 
     if reader.format() != Some(format) {
         return Err(ImageFailure::new(ImageErrorCode::ContentMismatch, "The image content does not match its file extension."));
@@ -638,6 +670,7 @@ fn encode_model_image(image: &DynamicImage, encoding: ModelEncoding, jpeg_qualit
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::file_source::tests::CountingFile;
 
     /// A path no other test works on.
     ///
@@ -922,6 +955,25 @@ mod tests {
         let failure = prepare_for_model(&damaged, u64::MAX).err().unwrap();
         assert_eq!(failure.code, ImageErrorCode::NotDecodable);
         std::fs::remove_file(damaged).unwrap();
+    }
+
+    #[test]
+    fn a_file_which_breaks_off_while_reading_is_not_readable_in_any_format() {
+        let image = DynamicImage::ImageRgb8(noise_image(300, 300));
+        for format in [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP, ImageFormat::Gif, ImageFormat::Bmp, ImageFormat::Tiff] {
+            let mut encoded = Cursor::new(Vec::new());
+            image.write_to(&mut encoded, format).unwrap();
+            let encoded = encoded.into_inner();
+            let half = encoded.len() as u64 / 2;
+
+            let intact = FileSource::new(CountingFile::new(encoded.clone())).unwrap();
+            assert_eq!(decode_oriented_from(intact, format).unwrap().width(), 300, "{format:?}");
+
+            let breaking = FileSource::new(CountingFile::breaking_at(encoded, half)).unwrap();
+            let failure = decode_oriented_from(breaking, format).err().unwrap();
+            assert_eq!(failure.code, ImageErrorCode::FileNotReadable, "{format:?}");
+            assert!(failure.message.contains("The drive is gone."), "{format:?}: {}", failure.message);
+        }
     }
 
     #[test]
