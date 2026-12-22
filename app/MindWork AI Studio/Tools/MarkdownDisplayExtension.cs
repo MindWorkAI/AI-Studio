@@ -46,7 +46,11 @@ public sealed class MarkdownDisplayExtension : IMarkdownExtension
 
     private static void ApplyRules(MarkdownDocument document)
     {
-        // The rules move and remove elements, so they need a list of their own to walk along:
+        // The rules move and remove elements, so they need a list of their own to walk along. MudMarkdown leaves out a
+        // character written as an entity, such as "&amp;", so it becomes the character itself:
+        foreach (var entity in document.Descendants<HtmlEntityInline>().ToList())
+            entity.ReplaceBy(new LiteralInline(entity.Transcoded));
+
         foreach (var autolink in document.Descendants<AutolinkInline>().ToList())
             ReplaceByLink(autolink);
 
