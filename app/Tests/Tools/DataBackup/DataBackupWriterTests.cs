@@ -29,6 +29,8 @@ public sealed class DataBackupWriterTests
 
     private const string IMAGE_DESCRIPTION = "imageDescriptions/fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210.json";
 
+    private const string DOCUMENT_TEMPLATE_ANALYSIS = "documentTemplateAnalyses/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.json";
+
     private string testDirectory = string.Empty;
 
     private string DataDirectory => Path.Combine(this.testDirectory, "data");
@@ -59,6 +61,7 @@ public sealed class DataBackupWriterTests
         this.WriteDataFile("beyondFactsLab/preparation/project.json", "{}");
         this.WriteDataFile("modelComparisons/presets/preset.json", "{}");
         this.WriteDataFile(IMAGE_DESCRIPTION, "{}");
+        this.WriteDataFile(DOCUMENT_TEMPLATE_ANALYSIS, "{}");
         this.WriteDataFile("tmp/operation/transcript.md", "temporary");
         this.WriteDataFile("databases/sqlite/rag-index.sqlite3", "the index while AI Studio writes to it");
         this.WriteDataFile("databases/provenance/provenance.sqlite3", "the provenance store while AI Studio writes to it");
@@ -99,6 +102,7 @@ public sealed class DataBackupWriterTests
             "data/beyondFactsLab/preparation/project.json",
             "data/modelComparisons/presets/preset.json",
             $"data/{IMAGE_DESCRIPTION}",
+            $"data/{DOCUMENT_TEMPLATE_ANALYSIS}",
             "data/databases/provenance/provenance.sqlite3",
             "data/databases/sqlite/rag-index.sqlite3",
             "data/databases/vector_database/stores/store_1/segments/segment",
