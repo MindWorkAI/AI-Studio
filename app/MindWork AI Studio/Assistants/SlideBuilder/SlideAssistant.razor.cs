@@ -546,6 +546,11 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         return string.Join('\n',prompts.Select(prompt => $"            - {prompt}"));
     }
     
+    /// <summary>
+    /// How an attached image reaches the model, for the system prompt: the app settings decide, see AttachedImageService.
+    /// </summary>
+    private const string IMAGE_FORMS = "either as it is or as a text which describes it";
+
     private string GetDocumentTaskDescription()
     {
         var numDocuments = this.loadedDocumentPaths.Count(x => x is { Exists: true, IsImage: false });
@@ -553,16 +558,16 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         
         return (numDocuments, numImages) switch
         {
-            (0, 1) => "Your task is to analyze a single image file attached as a document.",
-            (0, > 1) => $"Your task is to analyze {numImages} image file(s) attached as documents.",
+            (0, 1) => $"Your task is to analyze a single image file attached as a document, {IMAGE_FORMS}.",
+            (0, > 1) => $"Your task is to analyze {numImages} image file(s) attached as documents, {IMAGE_FORMS}.",
             
             (1, 0) => "Your task is to analyze a single DOCUMENT.",
-            (1, 1) => "Your task is to analyze a single DOCUMENT and 1 image file attached as a document.",
-            (1, > 1) => $"Your task is to analyze a single DOCUMENT and {numImages} image file(s) attached as documents.",
+            (1, 1) => $"Your task is to analyze a single DOCUMENT and 1 image file attached as a document, {IMAGE_FORMS}.",
+            (1, > 1) => $"Your task is to analyze a single DOCUMENT and {numImages} image file(s) attached as documents, {IMAGE_FORMS}.",
             
             (> 0, 0) => $"Your task is to analyze {numDocuments} DOCUMENTS. Different DOCUMENTS are divided by a horizontal rule in markdown formatting followed by the name of the document.",
-            (> 0, 1) => $"Your task is to analyze {numDocuments} DOCUMENTS and 1 image file attached as a document. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
-            (> 0, > 0) => $"Your task is to analyze {numDocuments} DOCUMENTS and {numImages} image file(s) attached as documents. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
+            (> 0, 1) => $"Your task is to analyze {numDocuments} DOCUMENTS and 1 image file attached as a document, {IMAGE_FORMS}. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
+            (> 0, > 0) => $"Your task is to analyze {numDocuments} DOCUMENTS and {numImages} image file(s) attached as documents, {IMAGE_FORMS}. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
             
             _ => "Your task is to analyze a single DOCUMENT."
         };
@@ -637,7 +642,8 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             {
                 sb.AppendLineLF($"""
 
-                               There are {numImages} image file(s) attached as source material.
+                               There are {numImages} image file(s) attached as source material,
+                               {IMAGE_FORMS}.
                                Please consider them as documents as well and use them to
                                answer accordingly, but never place them on a slide.
 
@@ -647,7 +653,8 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             {
                 sb.AppendLineLF($"""
 
-                               Additionally, there are {numImages} image file(s) attached as source material.
+                               Additionally, there are {numImages} image file(s) attached as source material,
+                               {IMAGE_FORMS}.
                                Please consider them as documents as well and use them to
                                answer accordingly, but never place them on a slide.
 
@@ -730,7 +737,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
              
              {documentContent}
              {layouts}
-             {PromptPictureList(imageAttachments, this.ProviderSettings.SupportsImageInput())}
+             {PromptPictureList(imageAttachments, this.AttachedImageService.Check(this.ProviderSettings, this.RestrictionsOfForm, this.Component).Delivery)}
              {pictureLibrary}
              {templateSlides}
              {PromptPlaceholderList(placeholders)}
@@ -738,9 +745,10 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
 
         //
         // The pictures for the slides come first, in the order of PICTURES, so that the LLM can tell
-        // them from the images of the source material which follow:
+        // them from the images of the source material which follow. A repair round sends them again, but
+        // their descriptions are stored by then, so no model looks at them twice:
         //
-        var time = this.AddUserRequest(request, hideContentFromUser: true, imageQuestion: string.Empty, [..imageAttachments, ..this.SourceImagesOfRequest()]);
+        var time = this.AddUserRequest(request, hideContentFromUser: true, imageQuestion: this.BuildImageQuestion(), [..imageAttachments, ..this.SourceImagesOfRequest()]);
 
         this.planningStep = PlanningStep.PLANNING;
         var answer = await this.AddAIResponseAsync(time, hideContentFromUser: true);

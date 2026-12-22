@@ -72,7 +72,8 @@ public partial class AttachDocuments : MSGComponentBase
     /// <summary>
     /// When true, the user cannot attach an image which the AI would learn nothing about, see
     /// AttachedImageService.Check. Default is true. Set it to false for places where nobody knows yet
-    /// which model gets the image, e.g., while the user prepares a template.
+    /// which model gets the image, e.g., while the user prepares a template, or where the image serves
+    /// more than the AI, e.g., as a picture for a slide.
     /// </summary>
     [Parameter]
     public bool ValidateMediaFileTypes { get; set; } = true;
@@ -442,7 +443,7 @@ public partial class AttachDocuments : MSGComponentBase
             canAddPandocFiles = pandocState.IsAvailable;
         }
 
-        var imageCheck = this.CheckImages();
+        var imageCheck = this.ValidateMediaFileTypes ? this.CheckImages() : null;
         foreach (var path in regularPaths)
         {
             if (!canAddPandocFiles && FileTypes.RequiresPandoc(path))
@@ -530,7 +531,7 @@ public partial class AttachDocuments : MSGComponentBase
     /// needed here.
     /// </remarks>
     /// <returns>The check, or null where nobody knows yet, see ValidateMediaFileTypes.</returns>
-    private AttachedImageCheck? CheckImages() => this.ValidateMediaFileTypes
+    private AttachedImageCheck? CheckImages() => this.ValidateMediaFileTypes || this.Provider is not null
         ? this.AttachedImageService.Check(this.Provider ?? AIStudio.Settings.Provider.NONE, this.Restrictions, Tools.Components.NONE)
         : null;
 
