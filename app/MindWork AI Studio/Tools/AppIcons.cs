@@ -518,6 +518,12 @@ public static class AppIcons
     /// <summary>Reports that a file, or a part of it, could not be found, such as after it was deleted, renamed, or moved.</summary>
     public const string FILE_NOT_FOUND = LucideIcons.FILE_QUESTION_MARK;
 
+    /// <summary>Stands for the tool that shows what a file on the computer of the user holds and where, such as its headings.</summary>
+    public const string FILE_OUTLINE = LucideIcons.TABLE_OF_CONTENTS;
+
+    /// <summary>Stands for the tool that searches a file on the computer of the user for words and phrases.</summary>
+    public const string SEARCH_IN_FILE = LucideIcons.FILE_SEARCH;
+
     /// <summary>Marks the size of files, such as a file size, the total size of matching files, or the size limit of a data source.</summary>
     public const string FILE_SIZE = LucideIcons.RULER_DIMENSION_LINE;
 
@@ -964,6 +970,9 @@ public static class AppIcons
 
     /// <summary>Stands for the quick start guide.</summary>
     public const string QUICK_START = LucideIcons.ROCKET;
+
+    /// <summary>Stands for the tool that reads a file on the computer of the user in parts.</summary>
+    public const string READ_FILE = LucideIcons.FILE_TEXT;
 
     /// <summary>Lets the AI tell a story from a perspective, such as in the window "Another reality" of the BeyondFacts Lab.</summary>
     public const string READ_STORY = LucideIcons.BOOK_OPEN;

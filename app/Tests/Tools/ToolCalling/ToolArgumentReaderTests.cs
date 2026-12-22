@@ -13,7 +13,7 @@ namespace AIStudio.Tests.Tools.ToolCalling;
 /// arguments of that tool. What is left are a required string which arrives empty and a list of
 /// choices, which the web search does not have: a data source a model names has to be one the
 /// tool offered, and the refusal has to say which ones those are. The mail tools add booleans,
-/// dates, and single lines which go into a search.
+/// dates, and single lines which go into a search, and the search in a file a list of such lines.
 /// </remarks>
 [TestFixture]
 public sealed class ToolArgumentReaderTests
@@ -151,6 +151,34 @@ public sealed class ToolArgumentReaderTests
         var message = Refusal(() => ToolArgumentReader.ReadOptionalLine(Arguments($$"""{"from":{{value}}}"""), "from", 20, WHEN_LEFT_OUT));
 
         Assert.That(message, Does.Contain($"'from' {expectedReason}").And.Contain($"Leave it out {WHEN_LEFT_OUT}."), "In a search, an empty line would match everything. Whatever was wrong, leaving the argument out is always a way out.");
+    }
+
+    [Test]
+    public void LinesComeThroughTrimmedOnceEachInTheirOrder()
+    {
+        var lines = ToolArgumentReader.ReadRequiredLines(Arguments("""{"phrases":[" Kündigung ","日本","Kündigung","Ж ж"]}"""), "phrases", 5, 20);
+
+        Assert.That(lines, Is.EqualTo(new[] { "Kündigung", "日本", "Ж ж" }));
+    }
+
+    [TestCase("""{}""", "Missing required argument 'phrases'")]
+    [TestCase("""{"phrases":null}""", "Missing required argument 'phrases'")]
+    [TestCase("""{"phrases":[]}""", "'phrases' must be a list of 1 to 3 strings")]
+    [TestCase("""{"phrases":"Kündigung"}""", "'phrases' must be a list of 1 to 3 strings")]
+    [TestCase("""{"phrases":["a","b","c","d"]}""", "'phrases' must hold at most 3 values, but held 4")]
+    [TestCase("""{"phrases":["a","  "]}""", "Every value of argument 'phrases' must be a non-empty string, but one was \"  \"")]
+    [TestCase("""{"phrases":["a",5]}""", "Every value of argument 'phrases' must be a non-empty string, but one was 5")]
+    [TestCase("""{"phrases":["a much longer phrase than allowed"]}""", "Every value of argument 'phrases' must be at most 20 characters long, but one had 33")]
+    [TestCase("""{"phrases":["a\nb"]}""", "Every value of argument 'phrases' must be a single line")]
+    public void AMissingOrBrokenListOfLinesIsRefused(string json, string expectedReason)
+    {
+        var message = Refusal(() => ToolArgumentReader.ReadRequiredLines(Arguments(json), "phrases", 3, 20));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(message, Does.Contain(expectedReason));
+            Assert.That(message, Does.Not.Contain("Leave it out"), "The argument is required, so leaving it out is no way out.");
+        }
     }
 
     private static JsonElement Arguments(string json) => JsonSerializer.Deserialize<JsonElement>(json);

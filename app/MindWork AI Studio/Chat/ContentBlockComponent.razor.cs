@@ -555,6 +555,18 @@ public partial class ContentBlockComponent : MSGComponentBase
         ? textContent.ToolInvocations.OrderBy(x => x.Order).ToList()
         : [];
 
+    /// <summary>
+    /// The margin of the confirmation of a tool call, which keeps its distance to whatever stands above it.
+    /// </summary>
+    /// <remarks>
+    /// Above it stands the answer so far or a notice about the calls the user already confirmed, see
+    /// ToolApprovalNotices. Without either, it is the first thing in the answer and needs no margin.
+    /// </remarks>
+    /// <param name="textContent">The answer which waits for the confirmation.</param>
+    private static string GetToolCallApprovalClass(ContentText textContent) => string.IsNullOrWhiteSpace(textContent.Text) && ToolApprovalNoticeBuilder.Build(textContent.ToolInvocations).Count == 0
+        ? string.Empty
+        : "mt-4";
+
     private string GetToolTraceTooltip()
     {
         var invocations = this.GetToolInvocations();

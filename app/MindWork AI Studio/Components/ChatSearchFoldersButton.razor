@@ -1,0 +1,29 @@
+@inherits MSGComponentBase
+
+@if (this.IsShown)
+{
+    <div class="d-flex">
+        <MudTooltip Text="@this.ButtonTooltip" Placement="Placement.Top">
+            <MudBadge Content="@this.Folders.Count" Color="Color.Primary" Overlap="@true" Visible="@(this.Folders.Count > 0)">
+                <MudIconButton Icon="@AppIcons.FIND_FILES" OnClick="@this.ToggleList"/>
+            </MudBadge>
+        </MudTooltip>
+
+        <MudPopover Open="@this.isListOpen" AnchorOrigin="Origin.TopLeft" TransformOrigin="Origin.BottomLeft" DropShadow="@true" Class="border-solid border-4 rounded-lg">
+            <MudCard>
+                <MudCardHeader Class="pa-2 pb-0">
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h5">@T("Folders of this chat")</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent Class="pa-2" Style="min-width: 22em; max-height: 60vh; max-width: 34vw; overflow: auto;">
+                    <ChatSearchFolderSelection Folders="@this.Folders" FoldersChanged="@this.FoldersChanged" Disabled="@this.Disabled" Class="mt-1"/>
+                </MudCardContent>
+                <MudCardActions>
+                    <MudSpacer />
+                    <MudButton Variant="Variant.Filled" OnClick="@this.Hide">@T("Close")</MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudPopover>
+    </div>
+}

@@ -29,6 +29,16 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
 {
     private const string RESULT = "The search found three pages.";
 
+    /// <summary>
+    /// The collection of the tool, where a test needs one other than the tool itself.
+    /// </summary>
+    private const string COLLECTION_ID = "test_collection";
+
+    /// <summary>
+    /// Another tool of that collection.
+    /// </summary>
+    private const string OTHER_TOOL_ID = "other_test_tool";
+
     [Test]
     public async Task ADeclinedCallDoesNotRun()
     {
@@ -270,6 +280,67 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
             Assert.That(ran(), Is.EqualTo(2));
             Assert.That(run.Questions, Is.EqualTo(1), "Asking always means asking in every mode, not asking for every call.");
             Assert.That(run.QuestionsOfferedTheAllowance, Is.True);
+        }
+    }
+
+    [Test]
+    public async Task AnAllowanceForTheChatOfAToolWhichAlwaysAsksHoldsOnlyForThatTool()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS);
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2, collectionId: COLLECTION_ID);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(2));
+            Assert.That(run.Questions, Is.EqualTo(1), "Allowed for the chat, the tool runs on without asking.");
+            Assert.That(run.Thread.ApprovedToolIds, Is.EquivalentTo(new[] { TOOL_ID }));
+            Assert.That(run.Thread.ApprovedToolCollectionIds, Is.Empty, "Whoever lets the AI find files has not let it read them, so the other tools of the collection still ask.");
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichAlwaysAsksAsksAlsoWhenAnotherToolOfItsCollectionWasAllowedForTheChat()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS);
+        var thread = new ChatThread { RuntimeAsksForToolApproval = true };
+        thread.ApprovedToolIds.Add(OTHER_TOOL_ID);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, thread, collectionId: COLLECTION_ID);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.Zero);
+            Assert.That(run.Questions, Is.EqualTo(1), "The allowance names another tool of the collection, not this one.");
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichAlwaysAsksRunsOutOfSightWhenItsCollectionWasAllowedBeforehand()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS);
+        var thread = new ChatThread { RuntimeAsksForToolApproval = false };
+        thread.ApprovedToolCollectionIds.Add(COLLECTION_ID);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, thread, collectionId: COLLECTION_ID);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1), "The user allowed the collection before the run started, see ToolRunConsentService.");
+            Assert.That(run.Questions, Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task AnAllowanceForTheChatOfAToolWhichFollowsTheModeHoldsForItsCollection()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2, collectionId: COLLECTION_ID);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(2));
+            Assert.That(run.Thread.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { COLLECTION_ID }));
+            Assert.That(run.Thread.ApprovedToolIds, Is.Empty);
         }
     }
 
@@ -525,7 +596,8 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     /// <param name="mode">How much the user wants to be asked.</param>
     /// <param name="needs">What the user and the organization decided per collection; when left out, nothing.</param>
     /// <param name="adjustTo">What the user chooses on the confirmation before answering, such as a folder; null to change nothing.</param>
-    private async Task<Run> RunAsync(TestTool tool, ToolApprovalDecision decision, int calls, ChatThread? thread = null, bool mayApproveForWholeChat = true, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null, string? adjustTo = null)
+    /// <param name="collectionId">The collection of the tool; when left out, the tool forms one of its own.</param>
+    private async Task<Run> RunAsync(TestTool tool, ToolApprovalDecision decision, int calls, ChatThread? thread = null, bool mayApproveForWholeChat = true, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null, string? adjustTo = null, string? collectionId = null)
     {
         thread ??= new ChatThread { RuntimeAsksForToolApproval = true };
         var answer = new ContentText();
@@ -553,11 +625,11 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
             }
         };
 
-        await Drain(new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(adapter, this.Context(tool, thread, answer, mayApproveForWholeChat, mode, needs)));
+        await Drain(new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(adapter, this.Context(tool, thread, answer, mayApproveForWholeChat, mode, needs, collectionId)));
         return new Run(adapter, answer, thread, questions, offeredTheAllowance, saidTheToolAlwaysAsks, descriptions, adjustments, refusals);
     }
 
-    private ToolCallingLoopContext Context(TestTool tool, ChatThread thread, ContentText answer, bool mayApproveForWholeChat, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null) => new()
+    private ToolCallingLoopContext Context(TestTool tool, ChatThread thread, ContentText answer, bool mayApproveForWholeChat, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null, string? collectionId = null) => new()
     {
         ChatThread = thread,
         RunnableTools = [(tool.GetDefinition(), tool)],
@@ -567,7 +639,13 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         ProviderInstanceName = "Test provider",
         ProviderType = LLMProviders.NONE,
         ModelId = "test-model",
-        ToolApproval = ToolApprovalPolicy.DEFAULT with { Mode = mode, MayApproveForWholeChat = mayApproveForWholeChat, NeedByCollectionId = needs ?? ToolApprovalPolicy.DEFAULT.NeedByCollectionId },
+        ToolApproval = ToolApprovalPolicy.DEFAULT with
+        {
+            Mode = mode,
+            MayApproveForWholeChat = mayApproveForWholeChat,
+            NeedByCollectionId = needs ?? ToolApprovalPolicy.DEFAULT.NeedByCollectionId,
+            GetCollectionId = collectionId is null ? ToolApprovalPolicy.DEFAULT.GetCollectionId : toolId => toolId is TOOL_ID or OTHER_TOOL_ID ? collectionId : toolId
+        },
     };
 
     private static async Task Drain(IAsyncEnumerable<ContentStreamChunk> chunks)

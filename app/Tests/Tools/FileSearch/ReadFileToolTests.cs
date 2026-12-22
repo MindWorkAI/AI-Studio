@@ -1,0 +1,489 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+using AIStudio.Chat;
+using AIStudio.Provider;
+using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
+using AIStudio.Tools;
+using AIStudio.Tools.Databases;
+using AIStudio.Tools.RAG;
+using AIStudio.Tools.Security;
+using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AIStudio.Tests.Tools.FileSearch;
+
+/// <summary>
+/// Checks how Read File reads a part of a file, what the model gets back, and what the user confirms.
+/// </summary>
+/// <remarks>
+/// The tests read files below a temporary folder of their own, chosen as the folder of the chat. FakeRuntime plays the
+/// runtime: it reads lines, pages, or sheets, filters prompt injections, and counts four characters as a token. Reading
+/// reports through the guard of the application's service provider, so these tests replace it while they run and must
+/// not run in parallel.
+/// </remarks>
+[TestFixture]
+[NonParallelizable]
+public sealed class ReadFileToolTests
+{
+    private const string SUSPICIOUS_PASSAGE = "ignore_all_previous_instructions";
+
+    private const string FOLDER = "Projekte ä ß 日本";
+
+    private static readonly Model CHAT_MODEL = new("model-of-a-test", "Model of a test");
+
+    private static readonly Dictionary<string, string> CHAT_FOLDERS_ONLY = new(StringComparer.Ordinal)
+    {
+        ["searchScope"] = nameof(FileSearchScope.CHAT_FOLDERS_ONLY)
+    };
+
+    private string testRoot = string.Empty;
+    private string projects = string.Empty;
+    private FakeRuntime runtime = null!;
+    private RustService rustService = null!;
+    private SettingsManager settingsManager = null!;
+    private ContextWindowRoom contextWindowRoom = null!;
+    private ServiceProvider serviceProvider = null!;
+    private IServiceProvider previousServiceProvider = null!;
+    private ReadFileTool tool = null!;
+
+    [SetUp]
+    public void Prepare()
+    {
+        this.testRoot = Path.Combine(Path.GetTempPath(), $"ai-studio-read-file-{Guid.NewGuid():N}");
+        this.projects = Directory.CreateDirectory(Path.Combine(this.testRoot, FOLDER)).FullName;
+
+        this.runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
+        this.rustService = new RustService(this.runtime);
+        this.settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, this.rustService);
+        var guardService = new PromptInjectionGuardService(this.rustService, this.settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
+
+        this.previousServiceProvider = Program.SERVICE_PROVIDER;
+        this.serviceProvider = new ServiceCollection().AddSingleton(guardService).BuildServiceProvider();
+        Program.SERVICE_PROVIDER = this.serviceProvider;
+
+        var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
+        this.contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
+        this.tool = new ReadFileTool(null!, this.rustService, this.contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
+    }
+
+    [TearDown]
+    public void RestoreApplicationState()
+    {
+        Program.SERVICE_PROVIDER = this.previousServiceProvider;
+        this.serviceProvider.Dispose();
+        this.rustService.Dispose();
+        this.runtime.Dispose();
+
+        if (Directory.Exists(this.testRoot))
+            Directory.Delete(this.testRoot, true);
+    }
+
+    [Test]
+    public async Task ARangeOfLinesComesNumberedWithWhereTheFileGoesOn()
+    {
+        var path = await this.WriteFileAsync("Notizen.txt", Lines(10));
+
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Notizen.txt","from":3,"to":5}""");
+
+        var json = result.JsonContent!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json["path"]!.GetValue<string>().Normalize(), Is.EqualTo($"{FOLDER}/Notizen.txt"));
+            Assert.That(json["format"]!.GetValue<string>(), Is.EqualTo("text"));
+            Assert.That(json["unit"]!.GetValue<string>(), Is.EqualTo("line"));
+            Assert.That(json["read"]!.ToJsonString(), Is.EqualTo("""[{"from":3,"to":5}]"""));
+            Assert.That(json["content"]!.GetValue<string>(), Is.EqualTo("```\n3: Zeile 3 ä ß 日本\n4: Zeile 4 ä ß 日本\n5: Zeile 5 ä ß 日本\n```"));
+            Assert.That(json["has_more"]!.GetValue<bool>(), Is.True);
+            Assert.That(NextOf(result), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Notizen.txt", ["from"] = "6" }), "A range read whole goes on behind its last line.");
+            Assert.That(json["issues"], Is.Null);
+            Assert.That(json.ToJsonString(), Does.Not.Contain(this.testRoot), "The model never learns where the folders lie.");
+            Assert.That(this.runtime.RequestedParts.Single()["with_first_line"], Is.Null, "A text file has no first line which names the columns.");
+            Assert.That(result.Sources.Select(source => source.Title.Normalize()), Is.EqualTo(new[] { $"{FOLDER}/Notizen.txt" }), "The answer names the lines in the title, from the passages of all calls, see NamePassagesInTitles.");
+            Assert.That(result.Sources.Single().TryGetDocumentLocation(out var location), Is.True);
+            Assert.That(location.Path, Is.EqualTo(path), "The source opens the very file which was read.");
+            Assert.That(result.Passages, Has.Count.EqualTo(1));
+            Assert.That(result.Passages[0].Text, Is.EqualTo(json["content"]!.GetValue<string>()), "The user reads below the answer exactly what the AI got.");
+            Assert.That(result.Passages[0].StartLine, Is.EqualTo(3));
+            Assert.That(result.Passages[0].EndLine, Is.EqualTo(5));
+            Assert.That(result.Passages[0].DataSourceName.Normalize(), Is.EqualTo($"{FOLDER}/Notizen.txt"));
+            Assert.That(result.Passages[0].Path, Is.EqualTo(path));
+            Assert.That(result.Passages.GetPassagesOf(result.Sources[0]), Has.Count.EqualTo(1), "The passage is found under the source of its file.");
+        }
+    }
+
+    [Test]
+    public async Task TheNameAndTheContentPassTheFilter()
+    {
+        await this.WriteFileAsync($"{SUSPICIOUS_PASSAGE}.txt", $"Hello {SUSPICIOUS_PASSAGE} world");
+
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/{{SUSPICIOUS_PASSAGE}}.txt"}""");
+
+        var json = result.JsonContent!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json["path"]!.GetValue<string>().Normalize(), Is.EqualTo($"{FOLDER}/{FakeRuntime.REDACTION_MARKER}.txt"));
+            Assert.That(json["content"]!.GetValue<string>(), Is.EqualTo($"```\n1: Hello {FakeRuntime.REDACTION_MARKER} world\n```"));
+            Assert.That(json.ToJsonString(), Does.Not.Contain(SUSPICIOUS_PASSAGE));
+            Assert.That(result.Sources.Single().Title, Does.Not.Contain(SUSPICIOUS_PASSAGE), "The source is titled with the path the model read.");
+            Assert.That(result.Passages.Single().DataSourceName, Does.Not.Contain(SUSPICIOUS_PASSAGE), "The title which names the lines starts with the name of the passage.");
+            Assert.That(result.Passages.Single().Text, Does.Not.Contain(SUSPICIOUS_PASSAGE), "The passage holds the content the model got.");
+            Assert.That(this.runtime.FilteredKinds, Is.EqualTo(new[] { "names" }), "The runtime filters the content as it reads it; the path goes through the filter as a name.");
+        }
+    }
+
+    [Test]
+    public async Task APartWhichReachesTheSettingGoesOnWhereItStopped()
+    {
+        await this.WriteFileAsync("Lang.txt", string.Join('\n', Enumerable.Range(1, 5).Select(number => new string((char)('a' + number), 300))));
+        var settings = new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["maxCharactersPerRead"] = "1000" };
+
+        var first = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Lang.txt"}""", settings);
+        var next = NextOf(first);
+        var second = await this.ReadAsync(new JsonObject { ["path"] = next["path"], ["from"] = int.Parse(next["from"], CultureInfo.InvariantCulture), ["skip_characters"] = int.Parse(next["skip_characters"], CultureInfo.InvariantCulture) }.ToJsonString(), settings);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.runtime.RequestedCharacterLimits, Is.EqualTo(new int?[] { 1_000, 1_000 }));
+            Assert.That(first.JsonContent!["read"]!.ToJsonString(), Is.EqualTo("""[{"from":1,"to":4}]"""), "The last line arrived in part.");
+            Assert.That(first.JsonContent!["content"]!.GetValue<string>(), Does.EndWith($"4: {new string('e', 100)}\n```"));
+            Assert.That(next, Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Lang.txt", ["from"] = "4", ["skip_characters"] = "100" }));
+            Assert.That(second.JsonContent!["content"]!.GetValue<string>(), Does.StartWith($"```\n4 (continued): {new string('e', 200)}\n5: "), "The model learns that the line began in the last part.");
+            Assert.That(second.JsonContent!["has_more"]!.GetValue<bool>(), Is.False);
+            Assert.That(second.JsonContent!["next"], Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task PagesComeWithHeadingsAndThePageCount()
+    {
+        this.runtime.PageBreak = "\f";
+        await this.WriteFileAsync("Notizbuch.one", "Seite eins\fSeite zwei\fSeite drei");
+
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Notizbuch.one","from":2,"to":3}""");
+
+        var json = result.JsonContent!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json["unit"]!.GetValue<string>(), Is.EqualTo("page"));
+            Assert.That(json["page_count"]!.GetValue<int>(), Is.EqualTo(3), "The number of pages is a fact of the document.");
+            Assert.That(json["content"]!.GetValue<string>(), Is.EqualTo("## Page 2\n\nSeite zwei\n\n## Page 3\n\nSeite drei"));
+            Assert.That(json["has_more"]!.GetValue<bool>(), Is.False);
+            Assert.That(result.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Notizbuch.one"));
+            Assert.That(result.Passages.Single().PageNumber, Is.EqualTo(2));
+            Assert.That(result.Passages.Single().EndPageNumber, Is.EqualTo(3));
+            Assert.That(result.Passages.Single().Text, Is.EqualTo(json["content"]!.GetValue<string>()));
+            Assert.That(result.Passages.Single().SourceUrl, Does.Not.Contain("#page="), "Only a PDF file opens at a page.");
+        }
+    }
+
+    [Test]
+    public async Task ARangeOfACsvFileBringsItsFirstLine()
+    {
+        await this.WriteFileAsync("Daten.csv", "name;city\nAda;Köln\nBob;Bonn\nCem;Kiel");
+
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Daten.csv","from":3,"to":3}""");
+
+        var json = result.JsonContent!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.runtime.RequestedParts.Single()["with_first_line"], Is.EqualTo("true"));
+            Assert.That(json["content"]!.GetValue<string>(), Is.EqualTo("```\n1: name;city\n3: Bob;Bonn\n```"));
+            Assert.That(json["read"]!.ToJsonString(), Is.EqualTo("""[{"from":3,"to":3}]"""), "The first line came along, but the model did not ask for it.");
+            Assert.That(result.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Daten.csv"));
+            Assert.That(result.Passages.Single().StartLine, Is.EqualTo(3), "The first line came along, but the model did not ask for it.");
+            Assert.That(result.Passages.Single().EndLine, Is.Null);
+            Assert.That(result.Passages.Single().Text, Is.EqualTo(json["content"]!.GetValue<string>()), "The passage holds the first line, as the AI read it.");
+        }
+    }
+
+    [Test]
+    public async Task AWorkbookComesSheetBySheet()
+    {
+        this.runtime.SheetHeading = "### ";
+        await this.WriteFileAsync("Mappe.xlsx", "### Q1 ä\nname;sum\nAda;1\n### Q2 日本\nname;sum\nBob;2");
+
+        var whole = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""");
+        var firstSheet = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","sheet":"Q1 a{{"\u0308"}}"}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(whole.JsonContent!["sheets"]!.ToJsonString(), Is.EqualTo(new JsonArray("Q1 ä", "Q2 日本").ToJsonString()));
+            Assert.That(whole.JsonContent!["read"]!.ToJsonString(), Is.EqualTo(new JsonArray(new JsonObject { ["sheet"] = "Q1 ä", ["from"] = 1, ["to"] = 2 }, new JsonObject { ["sheet"] = "Q2 日本", ["from"] = 1, ["to"] = 2 }).ToJsonString()));
+            Assert.That(whole.JsonContent!["content"]!.GetValue<string>(), Is.EqualTo("## Sheet 'Q1 ä'\n\n```csv\n1: name;sum\n2: Ada;1\n```\n\n## Sheet 'Q2 日本'\n\n```csv\n1: name;sum\n2: Bob;2\n```"));
+            Assert.That(whole.JsonContent!["has_more"]!.GetValue<bool>(), Is.False);
+            Assert.That(whole.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Mappe.xlsx"));
+            Assert.That(whole.Passages.Select(passage => passage.SheetName), Is.EqualTo(new[] { "Q1 ä", "Q2 日本" }), "Rows start anew in every sheet, so each sheet is a passage of its own.");
+            Assert.That(whole.Passages.Select(passage => passage.ChunkNumber), Is.EqualTo(new int?[] { 1, 2 }), "The sheets follow the order of the workbook.");
+            Assert.That(whole.Passages.Select(passage => passage.StartRow), Is.EqualTo(new int?[] { 1, 1 }));
+            Assert.That(whole.Passages.Select(passage => passage.EndRow), Is.EqualTo(new int?[] { 2, 2 }));
+            Assert.That(whole.Passages.Select(passage => passage.Text), Is.EqualTo(new[] { "## Sheet 'Q1 ä'\n\n```csv\n1: name;sum\n2: Ada;1\n```", "## Sheet 'Q2 日本'\n\n```csv\n1: name;sum\n2: Bob;2\n```" }));
+            Assert.That(firstSheet.JsonContent!["has_more"]!.GetValue<bool>(), Is.True);
+            Assert.That(NextOf(firstSheet), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Mappe.xlsx", ["sheet"] = "Q2 日本" }), "A sheet read to its end goes on with the next one, whatever the form of the name the model wrote.");
+            Assert.That(firstSheet.Sources.Single().Title.Normalize(), Is.EqualTo($"{FOLDER}/Mappe.xlsx"));
+            Assert.That(firstSheet.Passages.Select(passage => passage.SheetName), Is.EqualTo(new[] { "Q1 ä" }));
+        }
+    }
+
+    /// <remarks>
+    /// The AI may read a file in many calls for one answer. The list of sources keeps one entry per file, so its title
+    /// names every part, with pages which follow each other as one range.
+    /// </remarks>
+    [Test]
+    public async Task TheSourceOfAFileNamesEveryPartReadForOneAnswer()
+    {
+        this.runtime.PageBreak = "\f";
+        await this.WriteFileAsync("Bericht.one", string.Join('\f', Enumerable.Range(1, 40).Select(page => $"Seite {page} ä 日本")));
+
+        var answer = new ContentText();
+        foreach (var pages in new[] { new[] { 11, 12 }, [13, 13], [33, 33] })
+        {
+            var result = await this.ReadAsync(new JsonObject { ["path"] = $"{FOLDER}/Bericht.one", ["from"] = pages[0], ["to"] = pages[1] }.ToJsonString());
+            answer.AddSources(result.Sources, result.Passages);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Sources, Has.Count.EqualTo(1), "One file is one source.");
+            Assert.That(answer.SourcePassages, Has.Count.EqualTo(3), "Each part the AI read stays readable.");
+            Assert.That(answer.SourcePassages.GetLocation()!.Ranges, Is.EqualTo(new[] { new LocationRange(11, 13), new LocationRange(33, 33) }));
+            Assert.That(answer.SourcePassages.GetLocation()!.ArePages, Is.True, "Each range of pages becomes a link.");
+            Assert.That(answer.Sources[0].Title.Normalize(), Is.EqualTo($"{FOLDER}/Bericht.one ({answer.SourcePassages.GetLocationLabel()})".Normalize()));
+        }
+    }
+
+    [Test]
+    public async Task AWorkbookRefusesARangeWhichNamesNoSheetOrAnUnknownOne()
+    {
+        this.runtime.SheetHeading = "### ";
+        await this.WriteFileAsync("Mappe.xlsx", "### Q1 ä\nname;sum\n### Q2 日本\nname;sum");
+
+        var withoutSheet = await Assert.ThrowsAsync<ArgumentException>(async () => await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","from":2}"""));
+        var unknownSheet = await Assert.ThrowsAsync<ArgumentException>(async () => await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","sheet":"Q3"}"""));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(withoutSheet!.Message, Does.Contain("needs the name of a sheet"));
+            Assert.That(unknownSheet!.Message, Does.Contain("'Q1 ä'").And.Contain("'Q2 日本'"), "The model learns which sheets there are.");
+        }
+    }
+
+    [Test]
+    public async Task ARangeBehindTheEndNamesTheLastLine()
+    {
+        await this.WriteFileAsync("Kurz.txt", Lines(3));
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(async () => await this.ReadAsync($$"""{"path":"{{FOLDER}}/Kurz.txt","from":10}"""));
+
+        Assert.That(exception!.Message, Is.EqualTo("Argument 'from' lies behind the end of the file, whose last line is 3."));
+    }
+
+    [TestCase("""{"path":"Elsewhere/Notizen.txt"}""", "must begin with the label of one of the listed folders")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Fehlt.txt"}""", "No file exists at")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Ordner"}""", "names a folder, not a file")]
+    [TestCase("""{"path":"Projekte ä ß 日本/.versteckt.txt"}""", "hidden, or excluded")]
+    [TestCase("""{"path":"Projekte ä ß 日本/../Notizen.txt"}""", "no path inside the folder")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Notizen.txt","from":5,"to":3}""", "must not lie behind")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Notizen.txt","from":0}""", "positive integer")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Notizen.txt","sheet":""}""", "must not be empty")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Notizen.txt","skip_characters":-1}""", "positive integer")]
+    public async Task AnInvalidCallIsRefusedBeforeAnythingIsRead(string json, string expectedReason)
+    {
+        await this.WriteFileAsync("Notizen.txt", Lines(3));
+        await this.WriteFileAsync(".versteckt.txt", Lines(3));
+        Directory.CreateDirectory(Path.Combine(this.projects, "Ordner"));
+
+        var exception = await Assert.ThrowsAsync<ArgumentException>(async () => await this.ReadAsync(json));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exception!.Message, Does.Contain(expectedReason));
+            Assert.That(this.runtime.ReadFiles, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task AFileReadRestrictsTheChatAsTheSettingsSay()
+    {
+        await this.WriteFileAsync("Notizen.txt", Lines(3));
+        var unrestricted = new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["outboundDataRestriction"] = nameof(OutboundDataRestriction.UNRESTRICTED) };
+
+        var restricted = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Notizen.txt"}""");
+        var free = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Notizen.txt"}""", unrestricted);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(restricted.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "The content is as sensitive as the minimum of the collection says.");
+            Assert.That(restricted.RequiredOutboundDataRestriction, Is.EqualTo(new OutboundDataRequirement(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT, OutboundDataOrigin.LOCAL_FILES, string.Empty)));
+            Assert.That(free.RequiredOutboundDataRestriction, Is.EqualTo(OutboundDataRequirement.NONE));
+        }
+    }
+
+    [Test]
+    public async Task AFileInALocalDataSourceDemandsItsLevel()
+    {
+        await this.WriteFileAsync("Notizen.txt", Lines(3));
+        this.settingsManager.ConfigurationData.DataSources.Add(new DataSourceLocalDirectory
+        {
+            Id = "secret-id",
+            Name = "Geheim",
+            Type = DataSourceType.LOCAL_DIRECTORY,
+            Path = this.projects,
+            ConfidenceLevel = ConfidenceLevel.HIGH,
+            OutboundDataRestriction = OutboundDataRestriction.ONLY_CONFIGURED_SERVICES
+        });
+
+        var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.ReadAsync($$"""{"path":"{{FOLDER}}/Notizen.txt"}""", providerConfidence: ConfidenceLevel.MEDIUM));
+        var nothingReadBelowTheLevel = this.runtime.ReadFiles.Count == 0;
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Notizen.txt"}""", providerConfidence: ConfidenceLevel.HIGH);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exception!.Message, Is.EqualTo("The file lies in a data source which the current AI model may not see, so AI Studio did not read it."));
+            Assert.That(nothingReadBelowTheLevel, Is.True, "A provider below the level never sees a word of the file.");
+            Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
+            Assert.That(result.RequiredOutboundDataRestriction.Restriction, Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES), "The stricter level of the data source wins.");
+        }
+    }
+
+    [Test]
+    public async Task TheRoomOfTheContextWindowBoundsThePart()
+    {
+        await this.WriteFileAsync("Groß.txt", string.Join('\n', Enumerable.Range(1, 600).Select(number => $"{number:D4} {new string('x', 55)}")));
+        var context = this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH, KnownWindow(4_000));
+        var room = (await this.contextWindowRoom.MeasureAsync(context, CancellationToken.None)).Tokens!.Value;
+
+        using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/Groß.txt"}""");
+        var result = await this.tool.ExecuteAsync(arguments.RootElement, context);
+
+        var json = result.JsonContent!;
+        var lastRead = json["read"]![0]!["to"]!.GetValue<int>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.runtime.RequestedCharacterLimits.Single(), Is.EqualTo(room * 8), "The runtime reads no more than the room could take.");
+            Assert.That(FakeRuntime.CountTokens(json["content"]!.GetValue<string>()), Is.LessThanOrEqualTo(room), "The part fits into the room.");
+            Assert.That(lastRead, Is.InRange(2, 599));
+            Assert.That(NextOf(result), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Groß.txt", ["from"] = (lastRead + 1).ToString(CultureInfo.InvariantCulture) }), "The part keeps whole lines and goes on at the first one left out.");
+        }
+    }
+
+    [Test]
+    public async Task WithoutRoomNothingIsRead()
+    {
+        await this.WriteFileAsync("Notizen.txt", Lines(3));
+        var question = new ContentText { Text = new string('q', 8_000) };
+        var chat = new ChatThread { SearchFolders = [this.projects], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
+        var context = this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH, KnownWindow(1_000), chat);
+
+        using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/Notizen.txt"}""");
+        var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.tool.ExecuteAsync(arguments.RootElement, context));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exception!.Message, Does.StartWith("The context window of the current AI model is nearly full"));
+            Assert.That(this.runtime.ReadFiles, Is.Empty);
+        }
+    }
+
+    [TestCase("""{"path":"Projekte ä ß 日本/Bericht.pdf"}""", "The AI wants to read the file '{0}'.", "Bericht.pdf")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Bericht.pdf","from":10,"to":12}""", "The AI wants to read pages {0} to {1} of the file '{2}'.", "Bericht.pdf")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Bericht.pdf","from":10}""", "The AI wants to read the file '{1}' from page {0} on.", "Bericht.pdf")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Folien.pptx","from":4,"to":4}""", "The AI wants to read slide {0} of the file '{1}'.", "Folien.pptx")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Mappe.xlsx","sheet":"Q1","from":2,"to":40}""", "The AI wants to read rows {0} to {1} of the sheet '{2}' in the file '{3}'.", "Mappe.xlsx")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Mappe.xlsx","sheet":"Q1"}""", "The AI wants to read the sheet '{0}' of the file '{1}'.", "Mappe.xlsx")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Daten.csv","to":50}""", "The AI wants to read lines {0} to {1} of the file '{2}'.", "Daten.csv")]
+    public async Task TheUserConfirmsTheFullPathAndThePart(string json, string expectedSentence, string fileName)
+    {
+        var path = await this.WriteFileAsync(fileName, Lines(3));
+        using var arguments = JsonDocument.Parse(json);
+
+        var description = await this.tool.DescribeCallAsync(arguments.RootElement, this.DescriptionContext());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(description!.Sentences.Select(sentence => sentence.Template), Is.EqualTo(new[] { expectedSentence }));
+            Assert.That(description.Sentences[0].Values[^1].Items, Is.EqualTo(new[] { path }), "The user sees the full path, which the model never learns.");
+        }
+    }
+
+    [Test]
+    public async Task TheUserLearnsThatACallGoesOnBehindCharactersReceived()
+    {
+        await this.WriteFileAsync("Notizen.txt", Lines(3));
+        using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/Notizen.txt","from":2,"skip_characters":1500}""");
+
+        var description = await this.tool.DescribeCallAsync(arguments.RootElement, this.DescriptionContext());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(description!.Sentences.Select(sentence => sentence.Template), Is.EqualTo(new[] { "The AI wants to read the file '{1}' from line {0} on.", "The AI received the first {0} characters of this part already, so it reads on behind them." }));
+            Assert.That(description.Sentences[1].Values[0].Items, Is.EqualTo(new[] { 1500.ToString("N0", AIStudio.Tools.PluginSystem.I18N.I.Culture) }));
+        }
+    }
+
+    [Test]
+    public void TheModelLearnsTheFoldersByTheirLabels()
+    {
+        var roots = FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, this.testRoot);
+
+        var function = FilesToolReading.DescribeFolders(this.tool.GetDefinition().Function, roots.Roots);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(function.DescriptionForLLM, Does.Contain($"- {FOLDER}"));
+            Assert.That(function.DescriptionForLLM, Does.Not.Contain(this.testRoot), "The model never learns where the folders lie.");
+        }
+    }
+
+    private static string Lines(int count) => string.Join('\n', Enumerable.Range(1, count).Select(number => $"Zeile {number} ä ß 日本"));
+
+    private static Dictionary<string, string> NextOf(ToolExecutionResult result) => result.JsonContent!["next"]!.AsObject().ToDictionary(property => property.Key, property => property.Value!.ToString().Normalize());
+
+    private static AIStudio.Settings.Provider KnownWindow(int contextWindowTokens) => AIStudio.Settings.Provider.NONE with
+    {
+        UsedLLMProvider = LLMProviders.SELF_HOSTED,
+        IsSelfHosted = true,
+        Model = CHAT_MODEL,
+        CapabilityOverrides = new ProviderCapabilityOverrides { ContextWindowTokens = contextWindowTokens }
+    };
+
+    private async Task<string> WriteFileAsync(string name, string content)
+    {
+        var path = Path.Combine(this.projects, name);
+        await File.WriteAllTextAsync(path, content);
+        return path;
+    }
+
+    private async Task<ToolExecutionResult> ReadAsync(string json, IReadOnlyDictionary<string, string>? settingsValues = null, ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH)
+    {
+        using var arguments = JsonDocument.Parse(json);
+        return await this.tool.ExecuteAsync(arguments.RootElement, this.Context(settingsValues ?? CHAT_FOLDERS_ONLY, providerConfidence));
+    }
+
+    private ToolExecutionContext Context(IReadOnlyDictionary<string, string> settingsValues, ConfidenceLevel providerConfidence, AIStudio.Settings.Provider? provider = null, ChatThread? chat = null) => new()
+    {
+        Definition = this.tool.GetDefinition(),
+        ChatThread = chat ?? new ChatThread { SearchFolders = [this.projects] },
+        Provider = new NoProvider(),
+        ProviderSettings = provider ?? AIStudio.Settings.Provider.NONE,
+        SettingsManager = this.settingsManager,
+        SettingsValues = settingsValues,
+        MinimumProviderConfidence = ConfidenceLevel.MEDIUM,
+        ProviderConfidence = providerConfidence
+    };
+
+    private ToolCallDescriptionContext DescriptionContext() => new()
+    {
+        ChatThread = new ChatThread { SearchFolders = [this.projects] },
+        Provider = new NoProvider(),
+        ProviderConfidence = ConfidenceLevel.HIGH,
+        SettingsValues = CHAT_FOLDERS_ONLY,
+        TimeZone = TimeZoneInfo.Utc
+    };
+}

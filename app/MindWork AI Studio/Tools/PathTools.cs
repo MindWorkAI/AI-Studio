@@ -142,6 +142,69 @@ public static class PathTools
     }
 
     /// <summary>
+    /// How many links ResolveLinks follows along one path before it gives up, as Linux does.
+    /// </summary>
+    private const int MAX_FOLLOWED_LINKS = 40;
+
+    /// <summary>
+    /// Follows every link along a path to the place it leads to.
+    /// </summary>
+    /// <remarks>
+    /// A symbolic link, and on Windows a junction as well, may stand anywhere along a path, also in a folder of the
+    /// system, such as /var on macOS, which leads to /private/var. Two paths to the same file therefore compare equal
+    /// only once both are resolved. Each link is replaced by its target, and the links along that target are followed
+    /// as well. The part of the path which does not exist stays as it is, since nothing there can be a link. A path
+    /// which cannot be resolved, e.g., because its links form a cycle or a folder cannot be read, comes back as a full
+    /// path with its links left in place.
+    /// </remarks>
+    /// <param name="path">The path.</param>
+    /// <returns>The full path with every link along it resolved.</returns>
+    public static string ResolveLinks(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        try
+        {
+            var resolvedPath = Path.GetPathRoot(fullPath) ?? string.Empty;
+            var segments = SegmentsOf(fullPath[resolvedPath.Length..]);
+            var followedLinks = 0;
+            for (var index = 0; index < segments.Count; index++)
+            {
+                var currentPath = Path.Combine(resolvedPath, segments[index]);
+                FileSystemInfo pathInfo = Directory.Exists(currentPath) ? new DirectoryInfo(currentPath) : new FileInfo(currentPath);
+                if (pathInfo.LinkTarget is not { } linkTarget)
+                {
+                    resolvedPath = currentPath;
+                    if (pathInfo.Exists)
+                        continue;
+
+                    // Nothing below a path which does not exist can be a link:
+                    return segments.Count > index + 1 ? Path.Combine([resolvedPath, ..segments.Skip(index + 1)]) : resolvedPath;
+                }
+
+                if (++followedLinks > MAX_FOLLOWED_LINKS)
+                    return fullPath;
+
+                //
+                // The target may be relative to the folder of the link, and links may stand along it as
+                // well, so the walk starts over at its root with the rest of the path behind it:
+                //
+                var targetPath = Path.GetFullPath(linkTarget, resolvedPath);
+                resolvedPath = Path.GetPathRoot(targetPath) ?? string.Empty;
+                segments = [..SegmentsOf(targetPath[resolvedPath.Length..]), ..segments.Skip(index + 1)];
+                index = -1;
+            }
+
+            return resolvedPath;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return fullPath;
+        }
+
+        static List<string> SegmentsOf(string relativePath) => [..relativePath.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries)];
+    }
+
+    /// <summary>
     /// Finds the place where a file dialog opens for a path which may no longer exist.
     /// </summary>
     /// <remarks>

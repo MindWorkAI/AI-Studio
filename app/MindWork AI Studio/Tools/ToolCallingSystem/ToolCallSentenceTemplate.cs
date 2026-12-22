@@ -118,7 +118,7 @@ public static class ToolCallSentenceTemplate
             if (itemIndex > 0)
                 parts.Add(new ToolCallTextPart(ITEM_SEPARATOR, false));
 
-            parts.Add(new ToolCallTextPart(value.Items[itemIndex], true));
+            parts.Add(new ToolCallTextPart(value.Items[itemIndex], true, value.BreaksAnywhere));
         }
     }
 }

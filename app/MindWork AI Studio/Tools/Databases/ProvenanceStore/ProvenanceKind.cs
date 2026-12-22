@@ -16,7 +16,8 @@ public enum ProvenanceKind
 
     /// <summary>
     /// A passage a data source handed to the AI: a local one or an ERI server, through the classic
-    /// process or the semantic search.
+    /// process or the semantic search. Also a part of a file which a tool of the collection "files"
+    /// read or found for the AI, see FilePassages.
     /// </summary>
     DATA_SOURCE_PASSAGE,
 

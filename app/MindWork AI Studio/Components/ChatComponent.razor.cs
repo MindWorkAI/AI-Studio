@@ -12,7 +12,7 @@ using AIStudio.Tools.Databases;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.ToolCallingSystem;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.Imports;
@@ -115,7 +115,7 @@ public partial class ChatComponent : MSGComponentBase
     private DataSourceOptions earlyDataSourceOptions = new();
 
     /// <summary>
-    /// The folders Find Files searches, chosen before the chat has a thread, see CurrentSearchFolders.
+    /// The folders the Files tools reach, chosen before the chat has a thread, see CurrentSearchFolders.
     /// </summary>
     private List<string> earlySearchFolders = [];
     private DataSourceOptions lastAppliedAutomaticDataSourceOptions = new();
@@ -2086,7 +2086,7 @@ public partial class ChatComponent : MSGComponentBase
             ? this.ToolRegistry.NormalizeSelection(storedToolIds)
             : this.ToolRegistry.GetDefaultToolIds(Tools.Components.CHAT);
 
-    private void SelectedToolIdsChanged(HashSet<string> updatedToolIds)
+    private async Task SelectedToolIdsChanged(HashSet<string> updatedToolIds)
     {
         this.selectedToolIds = this.ToolRegistry.NormalizeSelection(updatedToolIds);
 
@@ -2099,16 +2099,16 @@ public partial class ChatComponent : MSGComponentBase
         if (this.ChatThread is not null)
         {
             this.ChatThread.SelectedToolIds = [..this.selectedToolIds];
-            this.hasUnsavedChanges = true;
+            await this.StoreChangeOfThreadAsync();
         }
     }
     
     /// <summary>
-    /// The folders Find Files searches in this chat: those of its thread, or those chosen before it has one.
+    /// The folders the Files tools reach in this chat: those of its thread, or those chosen before it has one.
     /// </summary>
     private IReadOnlyList<string> CurrentSearchFolders => this.ChatThread?.SearchFolders ?? this.earlySearchFolders;
 
-    private void SearchFoldersChanged(List<string> updatedFolders)
+    private async Task SearchFoldersChanged(List<string> updatedFolders)
     {
         if (this.ChatThread is null)
         {
@@ -2117,7 +2117,7 @@ public partial class ChatComponent : MSGComponentBase
         }
 
         this.ChatThread.SearchFolders = updatedFolders;
-        this.hasUnsavedChanges = true;
+        await this.StoreChangeOfThreadAsync();
     }
 
     /// <summary>
@@ -2130,31 +2130,47 @@ public partial class ChatComponent : MSGComponentBase
     }
 
     /// <summary>
-    /// Whether a folder dropped onto the chat goes to Find Files: only while the user selected the tool and may use it.
+    /// Whether a folder dropped onto the chat goes to the Files tools: only while the user selected them and may use them.
     /// </summary>
     private bool TakesDroppedFolders => this.SettingsManager.AreToolsEnabled()
-        && this.selectedToolIds.Contains(ToolSelectionRules.FIND_FILES_TOOL_ID)
-        && this.ToolRegistry.IsToolActive(ToolSelectionRules.FIND_FILES_TOOL_ID);
+        && this.selectedToolIds.Contains(ToolSelectionRules.FILES_COLLECTION_ID)
+        && this.ToolRegistry.IsToolActive(ToolSelectionRules.FILES_COLLECTION_ID);
 
     private EventCallback<IReadOnlyList<string>> FoldersDroppedCallback => this.TakesDroppedFolders
         ? EventCallback.Factory.Create<IReadOnlyList<string>>(this, this.AddDroppedSearchFoldersAsync)
         : default;
 
     /// <summary>
-    /// How the user can make use of a dropped folder which the chat refused: by selecting Find Files,
-    /// unless the organization or the user switched it off.
+    /// How the user can make use of a dropped folder which the chat refused: by selecting the Files tools,
+    /// unless the organization or the user switched them off.
     /// </summary>
-    private string DroppedFoldersHint => !this.TakesDroppedFolders && this.SettingsManager.AreToolsEnabled() && this.ToolRegistry.IsToolActive(ToolSelectionRules.FIND_FILES_TOOL_ID)
-        ? TA("To let the AI search them, select Find Files in the tool selection, then drop them again.")
+    private string DroppedFoldersHint => !this.TakesDroppedFolders && this.SettingsManager.AreToolsEnabled() && this.ToolRegistry.IsToolActive(ToolSelectionRules.FILES_COLLECTION_ID)
+        ? TA("To let the AI find and read files in them, select the Files tools in the tool selection, then drop them again.")
         : string.Empty;
 
     private async Task AddDroppedSearchFoldersAsync(IReadOnlyList<string> droppedFolders)
     {
-        var settings = await FindFilesTool.LoadSettingsAsync(this.ToolRegistry, this.ToolSettingsService);
+        var settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
         var additions = ChatSearchFolders.Add(this.CurrentSearchFolders, droppedFolders, FolderList.HomeFolder, settings.Exclusions);
         await ChatSearchFolderNotices.ReportAsync(this.MessageBus, additions);
         if (additions.Added.Count > 0)
-            this.SearchFoldersChanged([..additions.Folders]);
+            await this.SearchFoldersChanged([..additions.Folders]);
+    }
+
+    /// <summary>
+    /// Notes that the open chat changed, and stores it right away while chats are stored automatically.
+    /// </summary>
+    /// <remarks>
+    /// A change which stays in memory only is lost when the user opens another chat before sending a
+    /// message, since leaving a chat stores no more than the message being written, see FlushDraftAsync.
+    /// A chat without any message is not stored here: it reaches the disk with its first message, and
+    /// the change along with it, see CanThreadBeSaved.
+    /// </remarks>
+    private async Task StoreChangeOfThreadAsync()
+    {
+        this.hasUnsavedChanges = true;
+        if (this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
+            await this.SaveThread();
     }
 
     private async Task SaveThread()
@@ -2935,9 +2951,7 @@ public partial class ChatComponent : MSGComponentBase
             return;
 
         // Like every other change, stored right away only while chats are stored automatically:
-        this.hasUnsavedChanges = true;
-        if (this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
-            await this.SaveThread();
+        await this.StoreChangeOfThreadAsync();
 
         this.StateHasChanged();
     }
@@ -2949,9 +2963,7 @@ public partial class ChatComponent : MSGComponentBase
             return;
 
         // Like every other change, stored right away only while chats are stored automatically:
-        this.hasUnsavedChanges = true;
-        if (this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
-            await this.SaveThread();
+        await this.StoreChangeOfThreadAsync();
 
         // The chat no longer names these files, so they go, unless another message or the draft still holds them:
         chat.DeleteManagedAttachmentsNoLongerReferenced(removedAttachments.OfType<ManagedAttachment>());
@@ -2982,9 +2994,7 @@ public partial class ChatComponent : MSGComponentBase
         this.dataSourceSelectionComponent?.ChangeOptionWithoutSaving(this.ChatThread.DataSourceOptions, this.ChatThread.AISelectedDataSources);
 
         // Like every other change, stored right away only while chats are stored automatically:
-        this.hasUnsavedChanges = true;
-        if (this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
-            await this.SaveThread();
+        await this.StoreChangeOfThreadAsync();
 
         this.tokenTracker?.Nudge();
         this.StateHasChanged();

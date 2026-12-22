@@ -128,19 +128,13 @@ internal static class LocalFileSearch
             if (request.ModifiedUntilUtc is { } modifiedUntilUtc && lastModifiedUtc >= modifiedUntilUtc)
                 return null;
 
-            return new FileSearchHit(root, DisplayPathOf(root, entry.FullName), entry.FullName, entry.Length, lastModifiedUtc);
+            return new FileSearchHit(root, FileSearchRoots.DisplayPathOf(root, entry.FullName), entry.FullName, entry.Length, lastModifiedUtc);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // The file vanished meanwhile, or it is a link to a file which does not exist:
             return null;
         }
-    }
-
-    private static string DisplayPathOf(FileSearchRoot root, string fullPath)
-    {
-        var relativePath = Path.GetRelativePath(root.FolderPath, fullPath).Replace(Path.DirectorySeparatorChar, '/');
-        return root.Label.EndsWith('/') ? root.Label + relativePath : $"{root.Label}/{relativePath}";
     }
 
     private static int CompareNewestFirst(FileSearchHit first, FileSearchHit second)

@@ -30,7 +30,7 @@
 pub mod api;
 
 mod decode;
-mod normalize;
+pub(crate) mod normalize;
 mod rules;
 
 use normalize::MappedText;
@@ -44,7 +44,7 @@ use std::time::{Duration, Instant};
 /// The wording is deliberately plain: the marker travels on to the model as part of the
 /// document, and words like "injection" or "ignore" would make the marker itself look like
 /// an attack to the next scan.
-const REDACTION_MARKER: &str = "[AI Studio removed suspicious content here]";
+pub(crate) const REDACTION_MARKER: &str = "[AI Studio removed suspicious content here]";
 
 /// What the scan puts between two chunks.
 ///
@@ -59,6 +59,10 @@ const CHUNK_SEPARATOR: &str = "\n";
 /// Comfortably above the longest pattern any rule can match, which is bounded by the
 /// `{0,300}` spans in the markup rules.
 const OVERLAP_BYTES: usize = 4_096;
+
+/// How much text around a part of a document the scan needs to read, so that it finds a passage
+/// which crosses the edges of the part, see `Sanitizer::push_context`.
+pub const CONTEXT_BYTES: usize = OVERLAP_BYTES;
 
 /// How much new text has to arrive before the held-back buffer is scanned again.
 ///
@@ -159,6 +163,9 @@ struct Part {
     /// would put `# Page 41` in front of page 42's text.
     id: u64,
     text: String,
+
+    /// Whether the caller drops the chunk instead of passing it on, see `Sanitizer::push_context`.
+    is_context: bool,
 }
 
 /// Filters prompt injections out of a document as it streams past.
@@ -179,6 +186,10 @@ pub struct Sanitizer {
     findings: Vec<Finding>,
     seen: HashSet<(String, String)>,
     redacted_count: usize,
+
+    /// The byte ranges of the scan buffer which the caller passes on, while a scan runs. A passage
+    /// outside of all of them lies in context alone, see `push_context`.
+    passed_on_spans: Vec<(usize, usize)>,
 
     /// How much text was scanned and how long it took, for the log line the extraction writes
     /// when it is done. Without it, a slow scan is only visible by reproducing it.
@@ -206,6 +217,7 @@ impl Sanitizer {
             findings: Vec::new(),
             seen: HashSet::new(),
             redacted_count: 0,
+            passed_on_spans: Vec::new(),
             scanned_bytes: 0,
             scan_duration: Duration::ZERO,
         }
@@ -219,9 +231,24 @@ impl Sanitizer {
     /// Usually returns nothing: chunks are held until enough text has arrived to scan across
     /// their boundaries. Call `flush` to release what is left.
     pub fn push(&mut self, id: u64, text: &str) -> Vec<(u64, String)> {
+        self.push_part(id, text, false)
+    }
+
+    /// Takes a chunk which the caller drops instead of passing it on, but which lies around what it
+    /// passes on, e.g. the page in front of a part of a document, and returns what `push` returns.
+    ///
+    /// The scan reads the chunk, so a passage which crosses into the text passed on is removed
+    /// there as well, and its marker goes into the first chunk passed on which the passage touches.
+    /// A passage inside such chunks alone is no finding of the text passed on: neither reported nor
+    /// counted.
+    pub fn push_context(&mut self, id: u64, text: &str) -> Vec<(u64, String)> {
+        self.push_part(id, text, true)
+    }
+
+    fn push_part(&mut self, id: u64, text: &str, is_context: bool) -> Vec<(u64, String)> {
         self.pending_bytes += text.len();
         self.unscanned_bytes += text.len();
-        self.pending.push(Part { id, text: text.to_string() });
+        self.pending.push(Part { id, text: text.to_string(), is_context });
 
         if self.unscanned_bytes < SCAN_BATCH_BYTES {
             return Vec::new();
@@ -243,7 +270,19 @@ impl Sanitizer {
     /// `extract_data` asks once it stopped at the character limit of the app: what is held back
     /// then never reaches the app, and only readable text makes that worth telling.
     pub fn holds_readable_text(&self) -> bool {
-        self.pending.iter().any(|part| part.text.chars().any(|character| !character.is_whitespace()))
+        self.first_readable_held_id().is_some()
+    }
+
+    /// The id of the first chunk held back which carries readable text, see `holds_readable_text`.
+    /// Chunks of context do not count, see `push_context`.
+    ///
+    /// `extract_data` asks when it stopped in the middle of a part of a file: the chunk tells the
+    /// app where the part goes on.
+    pub fn first_readable_held_id(&self) -> Option<u64> {
+        self.pending
+            .iter()
+            .find(|part| !part.is_context && part.text.chars().any(|character| !character.is_whitespace()))
+            .map(|part| part.id)
     }
 
     /// Releases every chunk still held back.
@@ -260,6 +299,21 @@ impl Sanitizer {
     /// with the chunk that follows it.
     pub fn scan_stats(&self) -> (usize, Duration) {
         (self.scanned_bytes, self.scan_duration)
+    }
+
+    /// Takes the findings of a text which was filtered on its own into the report of this document.
+    ///
+    /// Some texts of a document never stream past with its content, such as the names of the sheets
+    /// of a workbook, which travel as metadata. Their reader filters them by themselves, and what it
+    /// found still belongs to the one report the user hears about once the document is read.
+    pub fn absorb(&mut self, report: Report) {
+        self.redacted_count += report.redacted_count;
+        for finding in report.findings {
+            let key = (finding.rule_id.clone(), finding.snippet.clone());
+            if self.seen.insert(key) && self.findings.len() < MAX_FINDINGS {
+                self.findings.push(finding);
+            }
+        }
     }
 
     /// What was found across the whole document.
@@ -285,12 +339,15 @@ impl Sanitizer {
 
             let start = buffer.len();
             buffer.push_str(&part.text);
-            spans.push((part.id, start, buffer.len()));
+            spans.push(Span { id: part.id, start, end: buffer.len(), is_context: part.is_context });
         }
+
+        self.passed_on_spans = spans.iter().filter(|span| !span.is_context).map(|span| (span.start, span.end)).collect();
 
         let scan_start = Instant::now();
         let redactions = self.collect_redactions(&buffer, is_final);
         let mut parts = apply_to_parts(&buffer, &spans, redactions);
+        self.passed_on_spans.clear();
         self.scan_duration += scan_start.elapsed();
         self.scanned_bytes += buffer.len();
 
@@ -311,7 +368,7 @@ impl Sanitizer {
 
         let held = parts.split_off(first_held);
         self.pending_bytes = held.iter().map(|(_, text)| text.len()).sum();
-        self.pending = held.into_iter().map(|(id, text)| Part { id, text }).collect();
+        self.pending = held.into_iter().zip(&spans[first_held..]).map(|((id, text), span)| Part { id, text, is_context: span.is_context }).collect();
 
         parts
     }
@@ -502,7 +559,7 @@ impl Sanitizer {
             // The decoded phrase exists nowhere in the document, so the encoded block is
             // what has to go. The snippet quotes the decoded text, because that is what
             // explains to the user why the block was removed.
-            self.push_finding(&rule_id, category, snippet_of(&block.text, 0, block.text.len()));
+            self.push_finding(&rule_id, category, snippet_of(&block.text, 0, block.text.len()), block.start, block.end);
             redactions.push(Redactable {
                 start: block.start,
                 end: block.end,
@@ -552,6 +609,8 @@ impl Sanitizer {
                 &format!("typoglycemia:{keyword}"),
                 FindingCategory::Evasion,
                 snippet_of(text, start, end),
+                start,
+                end,
             );
 
             redactions.push(Redactable { start, end, redaction: Redaction::Marker });
@@ -559,10 +618,16 @@ impl Sanitizer {
     }
 
     fn record(&mut self, text: &str, start: usize, end: usize, rule_id: &str, category: FindingCategory) {
-        self.push_finding(rule_id, category, snippet_of(text, start, end));
+        self.push_finding(rule_id, category, snippet_of(text, start, end), start, end);
     }
 
-    fn push_finding(&mut self, rule_id: &str, category: FindingCategory, snippet: String) {
+    /// Notes a finding at the given byte range of the scan buffer. A passage in context alone is
+    /// no finding of the text passed on, see `push_context`.
+    fn push_finding(&mut self, rule_id: &str, category: FindingCategory, snippet: String, start: usize, end: usize) {
+        if !self.passed_on_spans.iter().any(|&(span_start, span_end)| start < span_end && end > span_start) {
+            return;
+        }
+
         self.redacted_count += 1;
 
         let key = (rule_id.to_string(), snippet.clone());
@@ -586,22 +651,34 @@ impl Sanitizer {
 
 }
 
+/// Which byte range of the scan buffer belongs to which chunk.
+struct Span {
+    id: u64,
+    start: usize,
+    end: usize,
+
+    /// Whether the caller drops the chunk, see `Sanitizer::push_context`.
+    is_context: bool,
+}
+
 /// Applies every redaction to the joined buffer and hands each chunk back separately.
 ///
 /// `spans` says which byte range of `buffer` belongs to which chunk. A redaction may cross
 /// a chunk boundary — that is the whole reason the chunks were joined — so the text it
 /// removes is taken out of every chunk it touches, while the marker replacing it goes into
-/// the chunk where the match began. The separators between the chunks belong to none of
-/// them, so they are never handed back.
+/// the chunk where the match began. A match which begins in context goes on in the first chunk
+/// passed on which it touches, so its marker goes there: the context is dropped, and the text
+/// passed on must still show where something was removed. The separators between the chunks
+/// belong to none of them, so they are never handed back.
 fn apply_to_parts(
     buffer: &str,
-    spans: &[(u64, usize, usize)],
+    spans: &[Span],
     mut redactions: Vec<Redactable>,
 ) -> Vec<(u64, String)> {
-    let mut parts: Vec<(u64, String)> = spans.iter().map(|(id, _, _)| (*id, String::new())).collect();
+    let mut parts: Vec<(u64, String)> = spans.iter().map(|span| (span.id, String::new())).collect();
     if redactions.is_empty() {
-        for (index, (_, start, end)) in spans.iter().enumerate() {
-            parts[index].1.push_str(&buffer[*start..*end]);
+        for (index, span) in spans.iter().enumerate() {
+            parts[index].1.push_str(&buffer[span.start..span.end]);
         }
 
         return parts;
@@ -611,23 +688,32 @@ fn apply_to_parts(
 
     // Copies a byte range of the buffer into the chunks it belongs to.
     let copy = |from: usize, to: usize, parts: &mut Vec<(u64, String)>| {
-        for (index, (_, span_start, span_end)) in spans.iter().enumerate() {
-            let start = from.max(*span_start);
-            let end = to.min(*span_end);
+        for (index, span) in spans.iter().enumerate() {
+            let start = from.max(span.start);
+            let end = to.min(span.end);
             if start < end {
                 parts[index].1.push_str(&buffer[start..end]);
             }
         }
     };
 
-    // Which chunk a position belongs to, for placing the marker. A match may begin on the
-    // separator in front of a chunk, as one does that is anchored at the start of a line, and
-    // its marker then belongs to the chunk whose line it starts.
-    let chunk_of = |position: usize| {
+    // Which chunk the marker of a match goes into. A match may begin on the separator in front
+    // of a chunk, as one does that is anchored at the start of a line, and its marker then
+    // belongs to the chunk whose line it starts.
+    let marker_chunk_of = |start: usize, end: usize| {
+        let first = spans
+            .iter()
+            .position(|span| start < span.end)
+            .unwrap_or(spans.len().saturating_sub(1));
+
+        if spans.get(first).is_none_or(|span| !span.is_context) {
+            return first;
+        }
+
         spans
             .iter()
-            .position(|(_, _, end)| position < *end)
-            .unwrap_or(spans.len().saturating_sub(1))
+            .position(|span| !span.is_context && start < span.end && end > span.start)
+            .unwrap_or(first)
     };
 
     let mut cursor = 0;
@@ -646,7 +732,7 @@ fn apply_to_parts(
 
         copy(cursor, start, &mut parts);
         if redaction.redaction == Redaction::Marker {
-            parts[chunk_of(start)].1.push_str(REDACTION_MARKER);
+            parts[marker_chunk_of(start, end)].1.push_str(REDACTION_MARKER);
         }
 
         cursor = end;

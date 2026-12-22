@@ -681,7 +681,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         var url = ReadUrl(arguments);
         return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription(
         [
-            new(TB("The AI wants to read the web page '{0}'."), [ToolCallValue.Of(url.OriginalString)]),
+            new(TB("The AI wants to read the web page '{0}'."), [ToolCallValue.OfAddress(url.OriginalString)]),
             new(TB("To do so, AI Studio contacts the server '{0}'."), [ToolCallValue.Of(url.IdnHost)])
         ]));
     }

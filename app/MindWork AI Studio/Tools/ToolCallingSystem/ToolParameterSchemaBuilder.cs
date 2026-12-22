@@ -64,6 +64,25 @@ public sealed class ToolParameterSchemaBuilder
     }
 
     /// <summary>
+    /// An argument the model always has to pass, as a list of strings, such as the phrases of a search.
+    /// </summary>
+    /// <remarks>
+    /// How many entries the list holds is for the tool to check, like everything else a model passes.
+    /// </remarks>
+    public ToolParameterSchemaBuilder RequiredStringArray(string name, string description)
+    {
+        this.properties[name] = new JsonObject
+        {
+            ["type"] = "array",
+            ["description"] = description,
+            ["items"] = new JsonObject { ["type"] = "string" }
+        };
+
+        this.requiredNames.Add(name);
+        return this;
+    }
+
+    /// <summary>
     /// Produces the finished schema.
     /// </summary>
     /// <remarks>

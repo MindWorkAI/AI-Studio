@@ -164,6 +164,7 @@ public sealed class BflThreadTests
     {
         var conversation = BflThreadFactory.Create(new BflStepThreadLocation(PROJECT_ID, BflStep.KNOWLEDGE));
         conversation.ApprovedToolCollectionIds.Add("read_web_page");
+        conversation.ApprovedToolIds.Add("find_files");
         var hidden = conversation with { Blocks = [] };
         var provider = new AIStudio.Settings.Provider(1, "provider-1", "Test", LLMProviders.SELF_HOSTED, new Model("model", null));
 
@@ -172,7 +173,9 @@ public sealed class BflThreadTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(hidden.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { "web_search" }), "What the person allowed in the conversation is not what they allowed for this run.");
+            Assert.That(hidden.ApprovedToolIds, Is.Empty, "Neither is a single tool the person allowed in the conversation.");
             Assert.That(conversation.ApprovedToolCollectionIds, Is.EquivalentTo(new[] { "read_web_page" }), "The lab stores the conversation, which must not keep the consent for a run.");
+            Assert.That(conversation.ApprovedToolIds, Is.EquivalentTo(new[] { "find_files" }), "Readying the hidden copy must not take back what the person allowed in the conversation.");
         }
     }
 }
