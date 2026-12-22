@@ -96,6 +96,31 @@ public sealed class AppContentSecurityTests
         }
     }
 
+    [TestCase("größe ß € é ø ş ł ж 日本 한.png")]
+    [TestCase("gro\u0308ße.png")]
+    [TestCase("100% & 'more'.png")]
+    public async Task ALocalFileArrivesWhateverItsNameContains(string fileName)
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(TestContext.CurrentContext.WorkDirectory, $"{Guid.NewGuid():N}"));
+        try
+        {
+            var path = Path.Combine(directory.FullName, fileName);
+            await File.WriteAllBytesAsync(path, [0x89, 0x50, 0x4E, 0x47]);
+            using var response = await this.client.GetAsync(FileHandler.CreateFileUrl(path));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(await response.Content.ReadAsByteArrayAsync(), Has.Length.EqualTo(4));
+                Assert.That(response.Content.Headers.ContentDisposition?.FileNameStar, Is.EqualTo(fileName));
+            }
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
     [Test]
     public async Task AnAnswerWithoutContentCarriesThePolicyAsWell()
     {

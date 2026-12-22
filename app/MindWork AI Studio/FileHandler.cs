@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Net.Http.Headers;
 
 namespace AIStudio;
 
@@ -70,7 +71,11 @@ internal static class FileHandler
 
         // Set response headers:
         context.Response.ContentType = contentType;
-        context.Response.Headers.ContentDisposition = $"inline; filename=\"{Path.GetFileName(filePath)}\"";
+
+        // A header holds only ASCII characters, so the header value encodes any other one of the file name:
+        var disposition = new ContentDispositionHeaderValue("inline");
+        disposition.SetHttpFileName(Path.GetFileName(filePath));
+        context.Response.Headers.ContentDisposition = disposition.ToString();
 
         // The window shows local files only as images. Should one ever open as a page, e.g., an HTML file, this keeps
         // its scripts from running with the rights of the app:
