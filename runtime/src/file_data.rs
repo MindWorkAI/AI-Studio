@@ -7117,114 +7117,24 @@ mod tests {
         assert_eq!(error_codes_of("app.html", page.as_bytes()).await, vec!["NO_TEXT_EXTRACTED"]);
     }
 
-    /// The bytes of a record of an XLSB file: its type and the length of its content, each stored seven
-    /// bits at a time, then the content.
-    fn xlsb_record(record_type: usize, content: &[u8]) -> Vec<u8> {
-        let mut bytes = Vec::new();
-        for mut number in [record_type, content.len()] {
-            while number >= 0x80 {
-                bytes.push((number & 0x7F) as u8 | 0x80);
-                number >>= 7;
-            }
-
-            bytes.push(number as u8);
-        }
-
-        bytes.extend(content);
-        bytes
+    /// The path of a workbook which a spreadsheet app saved in the given format. It holds the rows of
+    /// `write_people_workbook`, but its first sheet has the name "Data".
+    fn people_workbook_saved_as(format: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spreadsheets/people").with_extension(format)
     }
 
-    /// A text as an XLSB file stores it: the number of its UTF-16 code units, then the units.
-    fn xlsb_text(text: &str) -> Vec<u8> {
-        let units: Vec<u16> = text.encode_utf16().collect();
-        (units.len() as u32).to_le_bytes().into_iter().chain(units.into_iter().flat_map(u16::to_le_bytes)).collect()
-    }
-
-    /// Writes a minimal XLSB file of the given sheets, each with its name and its rows of texts, the
-    /// first of which is the first row of the sheet. The records are those of MS-XLSB 2.3.
-    fn write_xlsb_workbook(path: &Path, sheets: &[(&str, &[&[&str]])]) {
-        use zip::CompressionMethod::Deflated;
-
-        const ROW_HEADER: usize = 0x00;
-        const CELL_TEXT: usize = 0x06;
-        const BEGIN_SHEET: usize = 0x81;
-        const END_SHEET: usize = 0x82;
-        const BEGIN_BOOK: usize = 0x83;
-        const END_BOOK: usize = 0x84;
-        const BEGIN_SHEETS: usize = 0x8F;
-        const END_SHEETS: usize = 0x90;
-        const BEGIN_SHEET_DATA: usize = 0x91;
-        const END_SHEET_DATA: usize = 0x92;
-        const SHEET_DIMENSIONS: usize = 0x94;
-        const SHEET_OF_BOOK: usize = 0x9C;
-
-        let mut workbook = [xlsb_record(BEGIN_BOOK, &[]), xlsb_record(BEGIN_SHEETS, &[])].concat();
-        let mut parts = Vec::new();
-        for (id, (name, rows)) in (1_u32..).zip(sheets) {
-            let is_visible = 0_u32;
-            workbook.extend(xlsb_record(SHEET_OF_BOOK, &[is_visible.to_le_bytes().to_vec(), id.to_le_bytes().to_vec(), xlsb_text(&format!("rId{id}")), xlsb_text(name)].concat()));
-
-            let last_row = rows.len() as u32 - 1;
-            let last_column = rows.iter().map(|cells| cells.len()).max().unwrap_or(1) as u32 - 1;
-            let dimensions: Vec<u8> = [0, last_row, 0, last_column].into_iter().flat_map(u32::to_le_bytes).collect();
-
-            let mut sheet = [xlsb_record(BEGIN_SHEET, &[]), xlsb_record(SHEET_DIMENSIONS, &dimensions), xlsb_record(BEGIN_SHEET_DATA, &[])].concat();
-            for (row, cells) in (0_u32..).zip(*rows) {
-                sheet.extend(xlsb_record(ROW_HEADER, &row.to_le_bytes()));
-                for (column, text) in (0_u32..).zip(*cells) {
-                    let style = 0_u32;
-                    sheet.extend(xlsb_record(CELL_TEXT, &[column.to_le_bytes().to_vec(), style.to_le_bytes().to_vec(), xlsb_text(text)].concat()));
-                }
-            }
-
-            sheet.extend([xlsb_record(END_SHEET_DATA, &[]), xlsb_record(END_SHEET, &[])].concat());
-            parts.push((format!("xl/worksheets/sheet{id}.bin"), sheet));
-        }
-
-        workbook.extend([xlsb_record(END_SHEETS, &[]), xlsb_record(END_BOOK, &[])].concat());
-
-        let sheet_relationships: String = (1..=sheets.len())
-            .map(|id| format!(r#"<Relationship Id="rId{id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{id}.bin"/>"#))
-            .collect();
-
-        let content_types = r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="bin" ContentType="application/vnd.ms-excel.worksheet"/><Override PartName="/xl/workbook.bin" ContentType="application/vnd.ms-excel.sheet.binary.macroEnabled.main"/></Types>"#;
-        let package_relationships = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.bin"/></Relationships>"#;
-        let workbook_relationships = format!(r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{sheet_relationships}</Relationships>"#);
-
-        let mut package: Vec<(&str, &[u8], zip::CompressionMethod)> = vec![
-            ("[Content_Types].xml", content_types.as_bytes(), Deflated),
-            ("_rels/.rels", package_relationships.as_bytes(), Deflated),
-            ("xl/workbook.bin", &workbook, Deflated),
-            ("xl/_rels/workbook.bin.rels", workbook_relationships.as_bytes(), Deflated),
-        ];
-
-        package.extend(parts.iter().map(|(name, sheet)| (name.as_str(), sheet.as_slice(), Deflated)));
-        crate::office_package::tests::write_package(path, &package);
-    }
-
-    /// Writes the workbook of `write_people_workbook` as an XLSB file.
-    fn write_people_xlsb_workbook(path: &Path) {
-        let people: Vec<&[&str]> = PEOPLE.iter().map(|cells| cells.as_slice()).collect();
-        write_xlsb_workbook(path, &[("Daten", &people), (SHEET_IN_SEVERAL_SCRIPTS, &[&["7"]])]);
-    }
-
-    /// The path of the workbook of `write_people_workbook` as an XLS file (Excel 97 to 2003), which
-    /// LibreOffice saved.
-    fn people_xls_workbook() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spreadsheets/people.xls")
-    }
-
-    /// Reads the workbook of `write_people_workbook`, saved in the given format, whole and in parts, and
-    /// checks what arrives, which is the same for every format.
-    async fn assert_people_workbook_is_read(path: &Path, format: &str) {
+    /// Reads the workbook of `people_workbook_saved_as` whole and in parts, and checks what arrives,
+    /// which is the same for every format.
+    async fn assert_people_workbook_is_read(format: &str) {
+        let path = &people_workbook_saved_as(format);
         let facts = format!("Facts {format} row null");
         let row_of_second_sheet = format!("Row {SHEET_IN_SEVERAL_SCRIPTS} 1 7");
 
         let events = events_of_part(path, |_| {}).await;
-        assert_eq!(events[0]["metadata"]["Facts"]["sheet_names"], serde_json::json!(["Daten", SHEET_IN_SEVERAL_SCRIPTS]));
+        assert_eq!(events[0]["metadata"]["Facts"]["sheet_names"], serde_json::json!(["Data", SHEET_IN_SEVERAL_SCRIPTS]));
 
         let mut whole = vec![facts.clone()];
-        whole.extend(PEOPLE.iter().zip(1..).map(|(cells, number)| format!("Row Daten {number} {}", cells.join(","))));
+        whole.extend(PEOPLE.iter().zip(1..).map(|(cells, number)| format!("Row Data {number} {}", cells.join(","))));
         whole.push(row_of_second_sheet.clone());
 
         // Across several sheets, the last unit is the highest number of a row in any of them:
@@ -7232,7 +7142,7 @@ mod tests {
         assert_eq!(summary_of(&events), whole);
 
         let events = events_of_part(path, |query| {
-            query.sheet = Some("Daten".to_string());
+            query.sheet = Some("Data".to_string());
             query.from = unit(3);
             query.to = unit(4);
             query.with_first_line = true;
@@ -7240,9 +7150,9 @@ mod tests {
 
         assert_eq!(summary_of(&events), vec![
             facts.as_str(),
-            "Row Daten 1 Name,Stadt",
-            "Row Daten 3 Grace,Zürich",
-            "Row Daten 4 Katherine,Łódź",
+            "Row Data 1 Name,Stadt",
+            "Row Data 3 Grace,Zürich",
+            "Row Data 4 Katherine,Łódź",
             "PartEnd complete=true resume=null more=true last=null",
         ]);
 
@@ -7253,7 +7163,7 @@ mod tests {
         assert_eq!(summary_of(&events), vec![facts.as_str(), "Error SHEET_NOT_FOUND", "PartEnd complete=true resume=null more=false last=null"]);
 
         let events = events_of_part(path, |query| {
-            query.sheet = Some("Daten".to_string());
+            query.sheet = Some("Data".to_string());
             query.from = unit(20);
         }).await;
 
@@ -7262,44 +7172,34 @@ mod tests {
 
     #[tokio::test]
     async fn an_xlsx_workbook_is_read_whole_and_in_parts() {
-        let directory = tempfile::tempdir().expect("a temporary directory must be available");
-        let path = directory.path().join("people.xlsx");
-        write_people_workbook(&path);
-        assert_people_workbook_is_read(&path, "xlsx").await;
+        assert_people_workbook_is_read("xlsx").await;
     }
 
     #[tokio::test]
     async fn an_xls_workbook_is_read_like_an_xlsx_workbook() {
-        let path = people_xls_workbook();
-        assert_people_workbook_is_read(&path, "xls").await;
+        assert_people_workbook_is_read("xls").await;
 
         // Its sheets are always read whole:
-        let mut workbook = open_workbook_auto(&path).expect("the workbook must open");
+        let mut workbook = open_workbook_auto(people_workbook_saved_as("xls")).expect("the workbook must open");
         assert!(cell_by_cell(&mut workbook).is_none());
     }
 
     #[tokio::test]
     async fn an_xlsb_workbook_is_read_like_an_xlsx_workbook() {
-        let directory = tempfile::tempdir().expect("a temporary directory must be available");
-        let path = directory.path().join("people.xlsb");
-        write_people_xlsb_workbook(&path);
-        assert_people_workbook_is_read(&path, "xlsb").await;
+        assert_people_workbook_is_read("xlsb").await;
     }
 
     /// The same check as for an XLSX file, see `a_sheet_read_row_by_row_arrives_as_calamine_reads_it_whole`.
     #[test]
     fn a_sheet_of_an_xlsb_workbook_read_row_by_row_arrives_as_calamine_reads_it_whole() {
-        let directory = tempfile::tempdir().expect("a temporary directory must be available");
-        let path = directory.path().join("people.xlsb");
-        write_people_xlsb_workbook(&path);
-
+        let path = people_workbook_saved_as("xlsb");
         let mut workbook = open_workbook_auto(&path).expect("the workbook must open");
         let cells = cell_by_cell(&mut workbook).expect("an XLSB file must be readable cell by cell");
-        let layout = sheet_layout(cells, "Daten").expect("the sheet must be readable");
+        let layout = sheet_layout(cells, "Data").expect("the sheet must be readable");
         assert_eq!(layout, Some(SheetLayout { first_row: 0, last_row: 5, first_column: 0, last_column: 1, in_order: true }));
 
         let row_by_row = chunks_of_sheets(&path, true);
         assert_eq!(row_by_row, chunks_of_sheets(&path, false));
-        assert!(row_by_row.contains(&("Daten".to_string(), 5, "Margaret,東京".to_string())), "got: {row_by_row:?}");
+        assert!(row_by_row.contains(&("Data".to_string(), 5, "Margaret,東京".to_string())), "got: {row_by_row:?}");
     }
 }
