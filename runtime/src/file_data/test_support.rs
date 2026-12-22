@@ -3,7 +3,7 @@
 
 use std::num::NonZeroUsize;
 use std::path::Path;
-use crate::file_data::extract_data;
+use crate::file_data::pipeline::extract_data;
 use crate::file_data::query::ExtractDataQuery;
 use axum::extract::Query;
 use axum::response::IntoResponse;
