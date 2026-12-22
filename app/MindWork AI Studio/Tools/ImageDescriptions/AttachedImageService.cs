@@ -119,7 +119,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
 
         // Texts which the chat kept need no model anymore, e.g., after the user chose a provider which no other one is trusted as much as:
         var hasDescribingModel = check.Delivery is ImageDelivery.DESCRIBED;
-        if (hasDescribingModel || check.Issue is AttachedImageIssue.NO_DESCRIBING_MODEL && blocks.SelectMany(block => TextOf(block).AttachedImages).Any(image => image.ProvenanceId is not null))
+        if (hasDescribingModel || check.KeptTextsReachTheAI && blocks.SelectMany(block => TextOf(block).AttachedImages).Any(image => image.ProvenanceId is not null))
         {
             await using var reportingScope = guardService.BeginAction(within);
             using var slots = new SemaphoreSlim(MAX_IMAGES_AT_ONCE);

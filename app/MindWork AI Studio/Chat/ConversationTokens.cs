@@ -117,9 +117,14 @@ public readonly record struct ConversationTokens
     public ContextWindow Window { get; init; }
 
     /// <summary>
-    /// How many images travel along, those of the conversation and those of the draft.
+    /// How many images travel along, or are about to be described, those of the conversation and those of the draft.
     /// </summary>
     public int Images { get; init; }
+
+    /// <summary>
+    /// Whether the model gets texts about the images instead of the images, see ConversationParts.ImagesAreDescribed.
+    /// </summary>
+    public bool ImagesAreDescribed { get; init; }
 
     /// <summary>
     /// How many of those images are attached to the message being written right now.
@@ -157,7 +162,7 @@ public readonly record struct ConversationTokens
     ///
     /// False whenever nobody stated a limit, which is most models. An invented ceiling would refuse
     /// something that works. Whether anybody counted the pictures plays no part: the limit is on
-    /// how many travel, not on what they cost.
+    /// how many travel, not on what they cost. An image which the model gets as a text does not travel.
     /// </remarks>
-    public bool TooManyImages => this.ImageLimits.MaxInOneMessage is { } allowed && this.Images > allowed;
+    public bool TooManyImages => !this.ImagesAreDescribed && this.ImageLimits.MaxInOneMessage is { } allowed && this.Images > allowed;
 }

@@ -119,7 +119,7 @@
                 <MudIconButton Icon="@AppIcons.COMPRESS_CHAT" Disabled="@(!this.CanThreadBeCompressed)" OnClick="@this.CompressFromButtonAsync"/>
             </MudTooltip>
             
-            <AttachDocuments Name="File Attachments" DocumentPaths="@this.ComposerState.FileAttachments" DocumentPathsChanged="@this.ComposerAttachmentsChanged" CatchAllDocuments="true" UseSmallForm="true" ShowMediaStatus="false" Provider="@this.Provider" OwnerChat="@this.ChatThread" EnsureOwnerChatAsync="@this.EnsureMediaImportChatAsync" KeepPreviewedText="@this.KeepPreviewedTextAsync" FoldersDropped="@this.FoldersDroppedCallback" FoldersRefusedHint="@this.DroppedFoldersHint" Disabled="@(!this.CanAttachFiles)"/>
+            <AttachDocuments Name="File Attachments" DocumentPaths="@this.ComposerState.FileAttachments" DocumentPathsChanged="@this.ComposerAttachmentsChanged" CatchAllDocuments="true" UseSmallForm="true" ShowMediaStatus="false" Provider="@this.Provider" Restrictions="@(this.ChatThread?.CaptureRestrictions() ?? ChatRestrictions.NONE)" OwnerChat="@this.ChatThread" EnsureOwnerChatAsync="@this.EnsureMediaImportChatAsync" KeepPreviewedText="@this.KeepPreviewedTextAsync" FoldersDropped="@this.FoldersDroppedCallback" FoldersRefusedHint="@this.DroppedFoldersHint" Disabled="@(!this.CanAttachFiles)"/>
 
             @if (this.TakesDroppedFolders)
             {

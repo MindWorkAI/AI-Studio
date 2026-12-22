@@ -76,7 +76,7 @@ else
             @T("Documents for the analysis")
         </MudText>
 
-        <AttachDocuments Name="Document Analysis Files" @bind-DocumentPaths="@this.loadedDocumentPaths" CatchAllDocuments="true" UseSmallForm="false" Provider="@this.ProviderSettings"/>
+        <AttachDocuments Name="Document Analysis Files" @bind-DocumentPaths="@this.loadedDocumentPaths" CatchAllDocuments="true" UseSmallForm="false" Provider="@this.ProviderSettings" Restrictions="@this.RestrictionsOfForm"/>
     </div>
 }
 else
@@ -173,7 +173,7 @@ else
             @* The whole assistant catches drops, but only while this panel is the open one. A
                collapsed panel keeps its content in the DOM with a height of zero, so without this
                the invisible zone would swallow the drops meant for the policy definition. *@
-            <AttachDocuments Name="Document Analysis Files" @bind-DocumentPaths="@this.loadedDocumentPaths" CatchAllDocuments="@this.documentSelectionExpanded" UseSmallForm="false" Provider="@this.ProviderSettings"/>
+            <AttachDocuments Name="Document Analysis Files" @bind-DocumentPaths="@this.loadedDocumentPaths" CatchAllDocuments="@this.documentSelectionExpanded" UseSmallForm="false" Provider="@this.ProviderSettings" Restrictions="@this.RestrictionsOfForm"/>
 
         </ExpansionPanel>
     </MudExpansionPanels>

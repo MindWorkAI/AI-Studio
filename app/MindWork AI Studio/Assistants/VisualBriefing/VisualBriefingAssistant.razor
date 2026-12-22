@@ -132,6 +132,7 @@
                                                          OnChange="@this.EnforceSourceExclusivityAsync"
                                                          UseSmallForm="false"
                                                          Provider="@this.editor.Provider"
+                                                         Restrictions="@this.selectedBriefing.Restrictions"
                                                          Disabled="@this.IsCurrentBusy"/>
                                     </MudPaper>
                                 </MudItem>
@@ -146,6 +147,7 @@
                                                          UseSmallForm="false"
                                                          AllowedFileTypes="@(new[] { FileTypes.VISUAL_BRIEFING_IMAGE })"
                                                          Provider="@this.editor.Provider"
+                                                         Restrictions="@this.selectedBriefing.Restrictions"
                                                          Disabled="@this.IsCurrentBusy"/>
                                     </MudPaper>
                                 </MudItem>

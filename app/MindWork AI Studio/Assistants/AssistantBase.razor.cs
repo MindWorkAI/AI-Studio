@@ -8,6 +8,7 @@ using AIStudio.Dialogs.Settings;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.Services;
@@ -61,6 +62,9 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
 
     [Inject]
     private ConversationTokenCounter TokenCounter { get; init; } = null!;
+
+    [Inject]
+    protected AttachedImageService AttachedImageService { get; init; } = null!;
 
     /// <summary>
     /// Gets the job service used to run assistant-created chats independently from the assistant UI.
@@ -251,6 +255,11 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
     /// They stay until the form is reset, which removes the text as well.
     /// </remarks>
     private ChatRestrictions transferredRestrictions = ChatRestrictions.NONE;
+
+    /// <summary>
+    /// What the content of the form demands of a provider which sees it, for a run which has not started yet.
+    /// </summary>
+    protected ChatRestrictions RestrictionsOfForm => this.transferredRestrictions;
 
     /// <summary>
     /// The prompt this assistant wrote for a chat which continues its conversation, built when that
@@ -1020,7 +1029,8 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
         if (this.askedAboutContextWindow || this.ChatThread is not { } thread)
             return true;
 
-        var parts = ConversationParts.Of(thread, thread.SystemPrompt, string.Empty, null, this.ProviderSettings.SupportsImageInput(), null);
+        var imageCheck = this.AttachedImageService.Check(this.ProviderSettings, thread.CaptureRestrictions(), this.Component);
+        var parts = ConversationParts.Of(thread, thread.SystemPrompt, string.Empty, null, imageCheck, null);
         var tokens = await this.TokenCounter.CountAsync(this.ProviderSettings, parts, thread.ReportedHistoryFor(this.ProviderSettings.Model), this.CancellationTokenSource?.Token ?? CancellationToken.None);
         var options = ChatCompressionOptions.Of(this.SettingsManager.ConfigurationData.ChatCompression);
         if (!tokens.AsksBeforeSending(options.ShareToAsk))

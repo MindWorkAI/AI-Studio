@@ -2,6 +2,7 @@ using AIStudio.AIOperations;
 using AIStudio.AIOperations.ConversationSummary;
 using AIStudio.Models;
 using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Services;
 
 namespace AIStudio.Chat.Compression;
@@ -18,7 +19,8 @@ namespace AIStudio.Chat.Compression;
 /// <param name="tokenCounter">Counts the tokens of the messages, with the tokenizer of the provider.</param>
 /// <param name="providerResolver">Chooses the model which writes the summary.</param>
 /// <param name="settingsManager">The settings, for the model picked for compressing.</param>
-public sealed class ChatCompressionService(ConversationTokenCounter tokenCounter, AIOperationProviderResolver providerResolver, SettingsManager settingsManager)
+/// <param name="attachedImageService">Tells what the chat sends of its images, for the count.</param>
+public sealed class ChatCompressionService(ConversationTokenCounter tokenCounter, AIOperationProviderResolver providerResolver, SettingsManager settingsManager, AttachedImageService attachedImageService)
 {
     /// <summary>
     /// What compressing a chat adds to the choice of the model which writes the summary.
@@ -116,7 +118,8 @@ public sealed class ChatCompressionService(ConversationTokenCounter tokenCounter
         if (offer is not ChatCompressionOffer.OFFERED || plan is null || writerWindow is not { } window)
             return offer;
 
-        var summarizedParts = ConversationParts.Of(new ChatThread { Blocks = [.. plan.ToSummarize] }, string.Empty, string.Empty, null, false, null);
+        var imageCheck = attachedImageService.Check(chatProvider, chat.CaptureRestrictions(), chat.RuntimeComponent);
+        var summarizedParts = ConversationParts.Of(new ChatThread { Blocks = [.. plan.ToSummarize] }, string.Empty, string.Empty, null, imageCheck, null);
         var summarized = await tokenCounter.CountAsync(chatProvider, summarizedParts, ReportedHistory.UNKNOWN, token);
         if (!summarized.IsKnown)
             return ChatCompressionOffer.OFFERED;

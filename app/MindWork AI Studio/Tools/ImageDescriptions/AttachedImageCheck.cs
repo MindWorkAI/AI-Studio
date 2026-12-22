@@ -16,6 +16,12 @@ public sealed record AttachedImageCheck(ImageDelivery Delivery, AttachedImageIss
     public bool ReachesTheAI => this.Issue is AttachedImageIssue.NONE;
 
     /// <summary>
+    /// Whether the AI still gets the texts which the chat kept about its images. Without a model which describes further
+    /// images, it gets those of the earlier ones all the same.
+    /// </summary>
+    public bool KeptTextsReachTheAI => this.Delivery is ImageDelivery.DESCRIBED || this.Issue is AttachedImageIssue.NO_DESCRIBING_MODEL;
+
+    /// <summary>
     /// The model gets neither the images nor a text about them.
     /// </summary>
     /// <param name="issue">Why.</param>

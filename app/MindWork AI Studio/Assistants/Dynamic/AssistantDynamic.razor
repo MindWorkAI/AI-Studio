@@ -174,7 +174,8 @@ else
                                              @bind-DocumentPaths="@fileState.DocumentPaths"
                                              CatchAllDocuments="@(this.HasSingleDropZone && fileAttachment.CatchAllDocuments)"
                                              UseSmallForm="@fileAttachment.UseSmallForm"
-                                             Provider="@this.ProviderSettings"/>
+                                             Provider="@this.ProviderSettings"
+                                             Restrictions="@this.RestrictionsOfForm"/>
                             </div>
                     </div>
                 }
