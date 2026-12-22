@@ -22,11 +22,15 @@ internal static class ImageDescriptionText
     /// </remarks>
     /// <param name="image">The description, after the filter against prompt injections.</param>
     /// <param name="answer">The answer to the question of the model, after the filter as well; empty for none.</param>
+    /// <param name="isAnswerMissing">Whether the model asked a question which got no usable answer.</param>
     /// <param name="maxCharacters">How many characters the texts may have together.</param>
-    /// <returns>What was kept, and what was left out.</returns>
-    public static KeptImageDescription KeepWithin(DescribedImage image, string answer, int maxCharacters)
+    /// <returns>What was kept, and what is missing.</returns>
+    public static KeptImageDescription KeepWithin(DescribedImage image, string answer, bool isAnswerMissing, int maxCharacters)
     {
         List<string> issues = [];
+        if (isAnswerMissing)
+            issues.Add("There is no 'answer', since the AI model which looked at the image gave no usable one to the question about it.");
+
         var room = maxCharacters;
         var keptAnswer = Cut(answer, "answer", ref room, issues);
         var description = Cut(image.Description, "description", ref room, issues);

@@ -6,10 +6,10 @@ namespace AIStudio.Tools.ImageDescriptions;
 /// <summary>
 /// What a caller learns about an image, or why it learns nothing.
 /// </summary>
-/// <param name="Issue">Why the caller learns nothing; NONE when it does.</param>
+/// <param name="Issue">What is missing; NONE when nothing is. Only NO_USABLE_ANSWER comes with a description.</param>
 /// <param name="ImageError">Why the image could not be prepared; NONE for any other issue.</param>
 /// <param name="Image">The description, after the filter against prompt injections; null when there is none.</param>
-/// <param name="Answer">The answer to the question, after the filter as well; empty when nobody asked one.</param>
+/// <param name="Answer">The answer to the question, after the filter as well; empty when nobody asked one, or when there is no usable one.</param>
 public sealed record ImageDescriptionOutcome(ImageDescriptionIssue Issue, ModelImageErrorCode ImageError, DescribedImage? Image, string Answer)
 {
     /// <summary>

@@ -214,7 +214,7 @@ public sealed class ReadImageToolTests
     {
         var image = new DescribedImage { Description = "A street with trees.", Objects = [new DescribedObject { Name = "tree", Details = "green" }, new DescribedObject { Name = "bicycle", Details = "red" }], Text = "No parking" };
 
-        var kept = ImageDescriptionText.KeepWithin(image, string.Empty, 34);
+        var kept = ImageDescriptionText.KeepWithin(image, string.Empty, false, 34);
 
         using (Assert.EnterMultipleScope())
         {
@@ -367,7 +367,7 @@ public sealed class ReadImageToolTests
     public async Task AnUnusableAnswerIsReported()
     {
         this.questionOperation.Result = ImageQuestionResult.NotAnswered("The AI did not answer the question.");
-        var withoutAnswer = await Assert.ThrowsAsync<FileUnreadableException>(() => this.ReadAsync(WITH_QUESTION));
+        var withoutAnswer = await this.ReadAsync(WITH_QUESTION);
 
         this.WriteImage("Baum.png", 4);
         this.descriptionOperation.Result = ImageDescriptionResult.NotAnswered("The AI answered without a description.");
@@ -375,7 +375,9 @@ public sealed class ReadImageToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(withoutAnswer!.Message, Is.EqualTo("The AI model which looked at the image gave no usable answer to the question about it."));
+            Assert.That(withoutAnswer.JsonContent!["description"]!.GetValue<string>(), Is.EqualTo("A photo of a bicycle."), "What the image shows may be enough.");
+            Assert.That(withoutAnswer.JsonContent["answer"], Is.Null);
+            Assert.That(withoutAnswer.JsonContent["issues"]!.AsArray().Select(issue => issue!.GetValue<string>()), Is.EqualTo(new[] { "There is no 'answer', since the AI model which looked at the image gave no usable one to the question about it." }));
             Assert.That(withoutDescription!.Message, Is.EqualTo("The AI model which looked at the image gave no usable description of it."));
         }
     }

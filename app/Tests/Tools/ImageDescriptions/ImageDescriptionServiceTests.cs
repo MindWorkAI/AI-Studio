@@ -197,7 +197,7 @@ public sealed class ImageDescriptionServiceTests
     }
 
     /// <summary>
-    /// Checks that a question without an answer costs no second description.
+    /// Checks that a question without an answer still tells the caller what the image shows, and costs no second description.
     /// </summary>
     [Test]
     public async Task AQuestionWithoutAnAnswerKeepsTheDescription()
@@ -210,10 +210,33 @@ public sealed class ImageDescriptionServiceTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(outcome, Is.EqualTo(ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_USABLE_ANSWER)));
+            Assert.That(outcome.Issue, Is.EqualTo(ImageDescriptionIssue.NO_USABLE_ANSWER));
+            Assert.That(outcome.Image!.Description, Is.EqualTo("A photo of a bicycle."));
+            Assert.That(outcome.Answer, Is.Empty);
+            Assert.That(again.Issue, Is.EqualTo(ImageDescriptionIssue.NONE));
             Assert.That(again.Answer, Is.EqualTo("Yes."));
             Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1));
             Assert.That(this.questionOperation.Requests, Has.Count.EqualTo(2));
+        }
+    }
+
+    /// <summary>
+    /// Checks that several chats or runs which need the same at once cost one request each for the description and the answer.
+    /// </summary>
+    [Test]
+    public async Task WhoAsksForTheSameMeanwhileSharesTheRequests()
+    {
+        // Answering takes long enough for all of them to ask:
+        this.descriptionOperation.BeforeAnswering = () => Thread.Sleep(300);
+        this.questionOperation.BeforeAnswering = () => Thread.Sleep(300);
+
+        var outcomes = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => this.DescribeAsync("Is it red?")));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcomes.Select(outcome => outcome.Answer), Is.All.EqualTo("It is red."));
+            Assert.That(this.descriptionOperation.Requests, Has.Count.EqualTo(1));
+            Assert.That(this.questionOperation.Requests, Has.Count.EqualTo(1));
         }
     }
 
@@ -246,7 +269,7 @@ public sealed class ImageDescriptionServiceTests
     {
         this.descriptionOperation.BeforeAnswering = () => File.WriteAllBytes(this.imagePath, [1, 2, 3, 4]);
 
-        var outcome = await this.DescribeAsync("Is it red?");
+        var outcome = await this.DescribeAsync();
 
         using (Assert.EnterMultipleScope())
         {
@@ -258,6 +281,7 @@ public sealed class ImageDescriptionServiceTests
     [Test]
     public async Task AnImageWhichChangesBeforeTheAnswerKeepsTheDescriptionOnly()
     {
+        await this.DescribeAsync();
         this.questionOperation.BeforeAnswering = () => File.WriteAllBytes(this.imagePath, [1, 2, 3, 4]);
 
         await this.DescribeAsync("Is it red?");
@@ -274,9 +298,8 @@ public sealed class ImageDescriptionServiceTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(outcome, Is.EqualTo(ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_USABLE_DESCRIPTION)));
-            Assert.That(this.questionOperation.Requests, Is.Empty);
-            Assert.That(this.StoredFiles, Is.Empty);
+            Assert.That(outcome, Is.EqualTo(ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_USABLE_DESCRIPTION)), "An answer alone may paraphrase what the filter would find in the text of the image.");
+            Assert.That(this.StoredFiles, Has.Count.EqualTo(1), "The answer serves once a description comes along.");
         }
     }
 
@@ -316,19 +339,36 @@ public sealed class ImageDescriptionServiceTests
         }
     }
 
+    /// <summary>
+    /// Checks that nothing of a canceled request is stored.
+    /// </summary>
+    /// <remarks>
+    /// A canceled AI task does not throw, but answers with what it has so far, see AIOperationBase.
+    /// </remarks>
     [Test]
     public async Task ACanceledRequestStoresNothing()
     {
+        var isAsking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var isCanceled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        this.descriptionOperation.WhileAnswering = async token =>
+        {
+            await using var registration = token.Register(isCanceled.SetResult);
+            isAsking.SetResult();
+            await isCanceled.Task;
+        };
+
         using var cancellation = new CancellationTokenSource();
-        this.descriptionOperation.BeforeAnswering = cancellation.Cancel;
         await using var scope = this.guardService.BeginAction();
         var description = this.service.DescribeAsync(this.imagePath, string.Empty, PROVIDER_ID, ChatRestrictions.NONE, scope, cancellation.Token);
+        await isAsking.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await cancellation.CancelAsync();
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(async () => await description, Throws.InstanceOf<OperationCanceledException>());
-            Assert.That(this.StoredFiles, Is.Empty);
-        }
+        Assert.That(async () => await description, Throws.InstanceOf<OperationCanceledException>());
+        await isCanceled.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        // Nobody waits for the request anymore, so it would store its result a moment later, if it did:
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+        Assert.That(this.StoredFiles, Is.Empty);
     }
 
     private IReadOnlyList<string> StoredFiles

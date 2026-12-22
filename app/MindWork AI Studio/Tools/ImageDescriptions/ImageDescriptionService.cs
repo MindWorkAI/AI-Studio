@@ -20,14 +20,18 @@ namespace AIStudio.Tools.ImageDescriptions;
 ///
 /// A description is made once per image and model, and an answer once per question on top of that. Both are kept for a
 /// while, see ImageDescriptionStore. Another question about the same image therefore sends the image again, but the model
-/// writes only the answer. The first question costs two requests for that. A single one for both would be cheaper then,
-/// but its description would have read the question, which comes from a chat, and every other chat which comes back to the
-/// image would get that description.<br/><br/>
+/// writes only the answer. The first question costs two requests for that, which run at the same time. A single one for
+/// both would be cheaper then, but its description would have read the question, which comes from a chat, and every other
+/// chat which comes back to the image would get that description.<br/><br/>
 ///
-/// The service keeps nothing of a call itself, so one instance serves every chat at once.
+/// One instance serves every chat at once. Whoever asks for the same while a model still works on it waits for that
+/// request instead of sending another one, see SharedRequests.
 /// </remarks>
 public sealed class ImageDescriptionService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, IAIOperation<ImageDescriptionRequest, ImageDescriptionResult> descriptionOperation, IAIOperation<ImageQuestionRequest, ImageQuestionResult> questionOperation, PromptInjectionGuardService guardService, ILogger<ImageDescriptionService> logger)
 {
+    private readonly SharedRequests<string, ImageDescriptionResult> runningDescriptions = new();
+    private readonly SharedRequests<string, ImageQuestionResult> runningQuestions = new();
+
     /// <summary>
     /// The providers which may describe an image, besides the one of the AI task: the one of the chat, then the
     /// app-wide default.
@@ -68,7 +72,8 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
     /// </summary>
     /// <remarks>
     /// The description comes along with every answer, also when it is stored: it holds the text of the image word for word,
-    /// where the filter finds an instruction which the answer alone may only paraphrase.
+    /// where the filter finds an instruction which the answer alone may only paraphrase. An answer without a description is
+    /// therefore worth nothing. A description without the answer still tells what the image shows, so it reaches the caller.
     /// </remarks>
     /// <param name="imagePath">The full path of the image.</param>
     /// <param name="question">What somebody wants to know about the image besides its description; empty for nothing in particular.</param>
@@ -76,7 +81,7 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
     /// <param name="restrictions">What the chat and the place of the image demand of a provider which sees them.</param>
     /// <param name="reportingScope">The action the image belongs to, which reports what the filter removed.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>The filtered description and answer, or why there is none.</returns>
+    /// <returns>The filtered description and answer, and what is missing of them.</returns>
     public async Task<ImageDescriptionOutcome> DescribeAsync(string imagePath, string question, string? chatProviderId, ChatRestrictions restrictions, PromptInjectionReportingScope reportingScope, CancellationToken token = default)
     {
         var file = new FileInfo(imagePath);
@@ -104,23 +109,23 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
             return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, ModelImageErrorCode.FILE_NOT_READABLE);
         }
 
-        var described = await this.DescribeOrLoadAsync(request, choice.Provider, file, contentHash, token);
+        var isQuestion = !string.IsNullOrWhiteSpace(question);
+        var describing = this.DescribeOrLoadAsync(request, choice.Provider, file, contentHash, token);
+        var answering = isQuestion
+            ? this.AnswerOrLoadAsync(new ImageQuestionRequest(image, question.Trim(), restrictions), choice.Provider, file, contentHash, token)
+            : Task.FromResult(ImageQuestionResult.Answered(string.Empty));
+
+        await Task.WhenAll(describing, answering);
+        var described = await describing;
+        var answered = await answering;
         if (described.ImageError is not ModelImageErrorCode.NONE)
             return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, described.ImageError);
 
         if (!described.IsAnswered || described.Image is null)
             return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_USABLE_DESCRIPTION);
 
-        if (string.IsNullOrWhiteSpace(question))
-            return await this.FilterAsync(described.Image, string.Empty, imagePath, reportingScope);
-
-        var answered = await this.AnswerOrLoadAsync(new ImageQuestionRequest(image, question.Trim(), restrictions), choice.Provider, file, contentHash, token);
-        if (answered.ImageError is not ModelImageErrorCode.NONE)
-            return ImageDescriptionOutcome.Failed(ImageDescriptionIssue.IMAGE_NOT_PREPARED, answered.ImageError);
-
-        return answered.IsAnswered
-            ? await this.FilterAsync(described.Image, answered.Answer, imagePath, reportingScope)
-            : ImageDescriptionOutcome.Failed(ImageDescriptionIssue.NO_USABLE_ANSWER);
+        var outcome = await this.FilterAsync(described.Image, answered.Answer, imagePath, reportingScope);
+        return answered.IsAnswered ? outcome : outcome with { Issue = ImageDescriptionIssue.NO_USABLE_ANSWER };
     }
 
     /// <summary>
@@ -132,10 +137,15 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
     /// <param name="contentHash">The SHA-256 of the image file.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The result, unfiltered.</returns>
-    private async Task<ImageDescriptionResult> DescribeOrLoadAsync(ImageDescriptionRequest request, AIStudio.Settings.Provider provider, FileInfo file, string contentHash, CancellationToken token)
+    private Task<ImageDescriptionResult> DescribeOrLoadAsync(ImageDescriptionRequest request, AIStudio.Settings.Provider provider, FileInfo file, string contentHash, CancellationToken token)
+    {
+        var key = ImageDescriptionKey.OfDescription(contentHash, provider);
+        return this.runningDescriptions.RunAsync(key, sharedToken => this.DescribeOrLoadAsync(key, request, provider, file, sharedToken), token);
+    }
+
+    private async Task<ImageDescriptionResult> DescribeOrLoadAsync(string key, ImageDescriptionRequest request, AIStudio.Settings.Provider provider, FileInfo file, CancellationToken token)
     {
         var dataDirectory = SettingsManager.DataDirectory;
-        var key = ImageDescriptionKey.OfDescription(contentHash, provider);
         if (!string.IsNullOrWhiteSpace(dataDirectory) && await ImageDescriptionStore.TryLoadDescriptionAsync(dataDirectory, key, DateTimeOffset.UtcNow, logger, token) is { } stored)
         {
             logger.LogInformation("Took the stored description of an image.");
@@ -161,10 +171,15 @@ public sealed class ImageDescriptionService(SettingsManager settingsManager, AIO
     /// <param name="contentHash">The SHA-256 of the image file.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The result, unfiltered.</returns>
-    private async Task<ImageQuestionResult> AnswerOrLoadAsync(ImageQuestionRequest request, AIStudio.Settings.Provider provider, FileInfo file, string contentHash, CancellationToken token)
+    private Task<ImageQuestionResult> AnswerOrLoadAsync(ImageQuestionRequest request, AIStudio.Settings.Provider provider, FileInfo file, string contentHash, CancellationToken token)
+    {
+        var key = ImageDescriptionKey.OfAnswer(contentHash, request.Question, provider);
+        return this.runningQuestions.RunAsync(key, sharedToken => this.AnswerOrLoadAsync(key, request, provider, file, sharedToken), token);
+    }
+
+    private async Task<ImageQuestionResult> AnswerOrLoadAsync(string key, ImageQuestionRequest request, AIStudio.Settings.Provider provider, FileInfo file, CancellationToken token)
     {
         var dataDirectory = SettingsManager.DataDirectory;
-        var key = ImageDescriptionKey.OfAnswer(contentHash, request.Question, provider);
         if (!string.IsNullOrWhiteSpace(dataDirectory) && await ImageDescriptionStore.TryLoadAnswerAsync(dataDirectory, key, DateTimeOffset.UtcNow, logger, token) is { } stored)
         {
             logger.LogInformation("Took the stored answer to a question about an image.");

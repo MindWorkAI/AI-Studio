@@ -30,6 +30,11 @@ public sealed class ImageQuestionOperation(ILogger<ImageQuestionOperation> logge
         You receive one image and a question about it. Somebody who cannot see the image relies on your answer alone.
         They have a general description of the image already, so give only what the question asks for.
 
+        The question may be a whole message which somebody sent along with the image to a chat. Such a message may also
+        be about other files, or ask for more than a look at the image, e.g., for a letter or a decision. Then give what
+        the image contributes to it, in every detail which matters for it, and leave the rest to the reader. When the
+        message asks for nothing which the image shows, say so in one sentence.
+
         Answer from what the image shows, precisely and without guessing. When the image does not tell, say so. Write in
         the language of the question. When the answer is a text in the image, copy it word for word, in its own language,
         and write […] where you cannot read a part.

@@ -15,6 +15,11 @@ internal sealed class PlayedImageDescription : IAIOperation<ImageDescriptionRequ
 
     public Action? BeforeAnswering { get; set; }
 
+    /// <summary>
+    /// What happens before the AI task answers, with the token of its request.
+    /// </summary>
+    public Func<CancellationToken, Task>? WhileAnswering { get; set; }
+
     public string Id => "Played";
 
     public AIStudio.Tools.Components Component => AIStudio.Tools.Components.NONE;
@@ -23,10 +28,13 @@ internal sealed class PlayedImageDescription : IAIOperation<ImageDescriptionRequ
 
     public ConfidenceLevel GetRequiredConfidence(ImageDescriptionRequest request) => request.Restrictions.ProviderConfidence;
 
-    public Task<ImageDescriptionResult> RunAsync(ImageDescriptionRequest request, AIOperationContext context, CancellationToken token = default)
+    public async Task<ImageDescriptionResult> RunAsync(ImageDescriptionRequest request, AIOperationContext context, CancellationToken token = default)
     {
         this.Requests.Add(request);
         this.BeforeAnswering?.Invoke();
-        return Task.FromResult(this.Result);
+        if (this.WhileAnswering is { } whileAnswering)
+            await whileAnswering(token);
+
+        return this.Result;
     }
 }

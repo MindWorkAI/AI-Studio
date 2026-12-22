@@ -221,11 +221,12 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
             outcome = await imageDescriptionService.DescribeAsync(request.File.FullPath, request.Question, context.Provider.ConfiguredProviderId, RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, dataSources), reportingScope, token);
         }
 
-        if (outcome.Issue is not ImageDescriptionIssue.NONE || outcome.Image is not { } image)
+        if (outcome.Image is not { } image)
             throw FailureOf(outcome);
 
-        var kept = await this.FitIntoRoomAsync(context, shownPath, image, outcome.Answer, FilesToolSettings.ReadMaxCharactersPerRead(context.SettingsValues), room.Tokens, token);
-        logger.LogInformation("An image was read through its description. ToolCallId={ToolCallId}, HasQuestion={HasQuestion}, CharacterCount={CharacterCount}, WasCut={WasCut}, RoomTokens={RoomTokens}", context.ToolCallId, request.Question.Length > 0, kept.CharacterCount, kept.Issues.Count > 0, room.Tokens);
+        var isAnswerMissing = outcome.Issue is ImageDescriptionIssue.NO_USABLE_ANSWER;
+        var kept = await this.FitIntoRoomAsync(context, shownPath, image, outcome.Answer, isAnswerMissing, FilesToolSettings.ReadMaxCharactersPerRead(context.SettingsValues), room.Tokens, token);
+        logger.LogInformation("An image was read through its description. ToolCallId={ToolCallId}, HasQuestion={HasQuestion}, IsAnswerMissing={IsAnswerMissing}, CharacterCount={CharacterCount}, IssueCount={IssueCount}, RoomTokens={RoomTokens}", context.ToolCallId, request.Question.Length > 0, isAnswerMissing, kept.CharacterCount, kept.Issues.Count, room.Tokens);
 
         return new ToolExecutionResult
         {
@@ -290,9 +291,9 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     /// little more, see ReadFileTool.
     /// </remarks>
     /// <exception cref="ToolExecutionBlockedException">Not enough of the description fits.</exception>
-    private async Task<KeptImageDescription> FitIntoRoomAsync(ToolExecutionContext context, string shownPath, DescribedImage image, string answer, int maxCharacters, int? roomTokens, CancellationToken token)
+    private async Task<KeptImageDescription> FitIntoRoomAsync(ToolExecutionContext context, string shownPath, DescribedImage image, string answer, bool isAnswerMissing, int maxCharacters, int? roomTokens, CancellationToken token)
     {
-        var kept = ImageDescriptionText.KeepWithin(image, answer, maxCharacters);
+        var kept = ImageDescriptionText.KeepWithin(image, answer, isAnswerMissing, maxCharacters);
         if (roomTokens is not { } room)
             return kept;
 
@@ -310,7 +311,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
             if (target < LEAST_CHARACTERS_OF_A_DESCRIPTION)
                 throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
 
-            kept = ImageDescriptionText.KeepWithin(image, answer, (int)target);
+            kept = ImageDescriptionText.KeepWithin(image, answer, isAnswerMissing, (int)target);
         }
 
         logger.LogWarning("The description of an image did not fit into the context window after {Attempts} attempts to cut it. ToolCallId={ToolCallId}, RoomTokens={RoomTokens}", MAX_FITTING_ATTEMPTS, context.ToolCallId, room);
@@ -370,7 +371,6 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
             ModelImageErrorCode.TOO_MANY_PIXELS or ModelImageErrorCode.BUDGET_NOT_REACHABLE => "The image is too large to be read.",
             _ => "The image could not be read."
         }),
-        ImageDescriptionIssue.NO_USABLE_ANSWER => new FileUnreadableException("The AI model which looked at the image gave no usable answer to the question about it."),
         _ => new FileUnreadableException("The AI model which looked at the image gave no usable description of it.")
     };
 }
