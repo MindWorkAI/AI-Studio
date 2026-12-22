@@ -294,14 +294,15 @@ public sealed class ReadImageToolTests
         }
     }
 
-    [TestCase(null, true, true)]
-    [TestCase("ON", true, true)]
-    [TestCase("OFF", true, false)]
-    [TestCase(null, false, false)]
-    public async Task TheToolIsOfferedWhenItIsSwitchedOnAndAModelReadsImages(string? imageReading, bool readsImages, bool isOffered)
+    [TestCase(ImageInputMode.DESCRIBE, true, true)]
+    [TestCase(ImageInputMode.NATIVE, true, true, TestName = "The tool describes images also where the AI gets attached images themselves")]
+    [TestCase(ImageInputMode.DISABLED, true, false)]
+    [TestCase(ImageInputMode.DESCRIBE, false, false)]
+    public async Task TheToolIsOfferedWhenTheAIMayGetImagesAndAModelReadsThem(ImageInputMode mode, bool readsImages, bool isOffered)
     {
         this.UseModel(LLMProviders.SELF_HOSTED, readsImages);
-        this.UseSettings(imageReading);
+        this.UseChatFoldersOnly();
+        this.settingsManager.ConfigurationData.App.ImageInputMode = mode;
 
         var function = await this.OfferAsync(ConfidenceLevel.MEDIUM);
 
@@ -312,7 +313,7 @@ public sealed class ReadImageToolTests
     public async Task TheToolIsNotOfferedWhenTheModelMissesTheLevelOfTheCollection()
     {
         this.UseModel(LLMProviders.OPEN_AI, readsImages: true);
-        this.UseSettings(null);
+        this.UseChatFoldersOnly();
 
         var atItsLevel = await this.OfferAsync(ConfidenceLevel.MEDIUM);
         var aboveItsLevel = await this.OfferAsync(ConfidenceLevel.HIGH);
@@ -325,13 +326,15 @@ public sealed class ReadImageToolTests
     }
 
     [Test]
-    public async Task ACallStopsWhenSomebodySwitchedReadingImagesOff()
+    public async Task ACallStopsWhenSomebodyDisabledImagesMeanwhile()
     {
-        var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.ReadAsync(PATH_ONLY, new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["imageReading"] = "OFF" }));
+        this.settingsManager.ConfigurationData.App.ImageInputMode = ImageInputMode.DISABLED;
+
+        var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.ReadAsync(PATH_ONLY));
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(exception!.Message, Is.EqualTo("Reading images is switched off in the settings of the Files tools, so AI Studio did not read the image."));
+            Assert.That(exception!.Message, Is.EqualTo("The app settings let the AI get no images, so AI Studio did not read the image."));
             Assert.That(this.descriptionOperation.Requests, Is.Empty);
         }
     }
@@ -380,16 +383,14 @@ public sealed class ReadImageToolTests
     /// <summary>
     /// Checks that the tools which read text say how images are read, or why they are not.
     /// </summary>
-    [TestCase(true, null, "The file is an image, which this tool does not read. read_image reads images.")]
-    [TestCase(false, "OFF", "The file is an image, and reading images is switched off in the settings of the Files tools.")]
-    [TestCase(false, null, "The file is an image, and none of the AI models configured in AI Studio reads images and may see what this chat works with.")]
-    public async Task TheOtherToolsSayWhyTheyRefuseAnImage(bool isOffered, string? imageReading, string expectedMessage)
+    [TestCase(true, ImageInputMode.DESCRIBE, "The file is an image, which this tool does not read. read_image reads images.")]
+    [TestCase(false, ImageInputMode.DISABLED, "The file is an image, and the app settings let the AI get no images.")]
+    [TestCase(false, ImageInputMode.DESCRIBE, "The file is an image, and none of the AI models configured in AI Studio reads images and may see what this chat works with.")]
+    public async Task TheOtherToolsSayWhyTheyRefuseAnImage(bool isOffered, ImageInputMode mode, string expectedMessage)
     {
-        var settingsValues = new Dictionary<string, string>(CHAT_FOLDERS_ONLY);
-        if (imageReading is not null)
-            settingsValues["imageReading"] = imageReading;
+        this.settingsManager.ConfigurationData.App.ImageInputMode = mode;
 
-        var context = this.Context(settingsValues, offeredTools: isOffered ? [this.tool.GetDefinition()] : []);
+        var context = this.Context(CHAT_FOLDERS_ONLY, offeredTools: isOffered ? [this.tool.GetDefinition()] : []);
         var readFile = new ReadFileTool(null!, this.rustService, this.contextWindowRoom, null!, NullLogger<ReadFileTool>.Instance);
         var fileOutline = new GetFileOutlineTool(null!, this.rustService, this.contextWindowRoom, null!, NullLogger<GetFileOutlineTool>.Instance);
         var searchInFile = new SearchInFileTool(null!, this.rustService, this.contextWindowRoom, null!, NullLogger<SearchInFileTool>.Instance);
@@ -438,14 +439,7 @@ public sealed class ReadImageToolTests
         });
     }
 
-    private void UseSettings(string? imageReading)
-    {
-        var settings = new Dictionary<string, string>(CHAT_FOLDERS_ONLY);
-        if (imageReading is not null)
-            settings["imageReading"] = imageReading;
-
-        this.settingsManager.ConfigurationData.Tools.Settings[ToolSelectionRules.FILES_COLLECTION_ID] = settings;
-    }
+    private void UseChatFoldersOnly() => this.settingsManager.ConfigurationData.Tools.Settings[ToolSelectionRules.FILES_COLLECTION_ID] = new(CHAT_FOLDERS_ONLY);
 
     private async Task<ToolFunctionDefinition?> OfferAsync(ConfidenceLevel minimumConfidence) => await this.tool.ResolveFunctionAsync(this.tool.GetDefinition(), new ToolResolutionContext
     {

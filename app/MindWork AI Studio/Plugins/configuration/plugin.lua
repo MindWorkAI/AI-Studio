@@ -472,6 +472,25 @@ CONFIG["SETTINGS"] = {}
 -- A short notification is still shown when this setting is disabled.
 -- CONFIG["SETTINGS"]["DataApp.ShowPromptInjectionAlert"] = true
 
+-- Configure how the AI gets images, no matter whether users attach them to a chat or an assistant, or
+-- whether the tool "Read Image" reads them in the folders of the users. Somebody may hide instructions
+-- to the AI in an image (prompt injection). AI Studio finds such instructions in texts, but not in
+-- images. Allowed values are:
+--   DESCRIBE  -> a model which accepts images describes each image in words and answers questions about
+--                it. The AI gets only these texts, after AI Studio checked them. This is the default.
+--                DataImageDescription sets which model that is, and the confidence it needs. That model
+--                sees the image unchecked, so a manipulated image might lead it to a wrong description.
+--   DISABLED  -> the AI gets no images, and no descriptions of them either.
+--   NATIVE    -> the AI gets attached images themselves, without any check. Images in the folders of the
+--                users still reach it as a description.
+-- This setting needs AI Studio v26.12.2 or newer; older versions ignore it and always send attached
+-- images themselves.
+-- CONFIG["SETTINGS"]["DataApp.ImageInputMode"] = "DESCRIBE"
+--
+-- Allow users to change how the AI gets images.
+-- Allowed values are: true, false
+-- CONFIG["SETTINGS"]["DataApp.ImageInputMode.AllowUserOverride"] = true
+
 -- Configure the master permission to add providers. When set to false, the add
 -- buttons stay visible but are disabled regardless of the provider-specific settings.
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToAddProvider"] = false
@@ -2334,17 +2353,7 @@ CONFIG["SETTINGS"] = {}
 --                 300000. Default: 50000. When the context window of the model has less room
 --                 left, the AI reads less. A value outside of this range keeps the tools from
 --                 running.
---   imageReading  Whether the AI may read images from the folders of the user. The AI never sees
---                 such an image itself: AI Studio sends it to a model which accepts images,
---                 describes it in words, and answers questions of the AI about it. The AI
---                 receives only these texts. Which model that is, and the confidence it needs, is
---                 set by DataImageDescription. The protection against prompt injection checks these
---                 texts, but it cannot check the image itself, so a manipulated image might lead
---                 that model to a wrong description. Allowed values are:
---                   ON  -> the AI may read images. This is the default.
---                   OFF -> the AI reads no images. Images which the user attaches to a chat are
---                          not affected.
---                 A misspelled value keeps the tools from running.
+--   Whether the AI may read images in these folders is set by DataApp.ImageInputMode.
 --
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
@@ -2359,8 +2368,7 @@ CONFIG["SETTINGS"] = {}
 --     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/",
 --     ["files.searchScope"] = "CHAT_FOLDERS_ONLY",
 --     ["files.exclusions"] = "*finances*/; *salary*; *.kdbx",
---     ["files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
---     ["files.imageReading"] = "OFF"
+--     ["files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT"
 -- }
 --
 -- CONFIG["SETTINGS"]["DataTools.DefaultToolSettings"] = {
@@ -2786,11 +2794,10 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent.AllowUserOverride"] = true
 
--- Configure the AI task which describes images in words and answers questions about them. The tool
--- "Read Image" of the collection "Files" uses it: a model with image input writes the description
--- and the answers, and the AI of the chat receives only these texts. The settings below count for
--- both. To keep the AI from reading images at all, set files.imageReading, see
--- "DataTools.DefaultToolSettings" and "DataTools.LockedToolSettings" above.
+-- Configure the AI task which describes images in words and answers questions about them: a model with
+-- image input writes the description and the answers, and the AI of the chat or the assistant receives
+-- only these texts. The settings below count for both. DataApp.ImageInputMode above sets whether the AI
+-- gets images this way, for images which users attach and for those which the tool "Read Image" reads.
 -- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
 -- Configure a dedicated provider which describes the images.

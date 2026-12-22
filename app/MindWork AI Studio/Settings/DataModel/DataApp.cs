@@ -121,6 +121,14 @@ public sealed class DataApp(Expression<Func<Data, DataApp>>? configSelection = n
     public bool ShowPromptInjectionAlert { get; set; } = ManagedConfiguration.Register(configSelection, n => n.ShowPromptInjectionAlert, true);
 
     /// <summary>
+    /// How the AI gets images: described by a model, not at all, or the images themselves.
+    /// </summary>
+    /// <remarks>
+    /// Counts for images which somebody attaches to a chat or an assistant as well as for those which a tool reads.
+    /// </remarks>
+    public ImageInputMode ImageInputMode { get; set; } = ManagedConfiguration.Register(configSelection, n => n.ImageInputMode, ImageInputMode.DESCRIBE);
+
+    /// <summary>
     /// Should the built-in introduction be visible on the home page?
     /// </summary>
     public bool ShowIntroduction { get; set; } = ManagedConfiguration.Register(configSelection, n => n.ShowIntroduction, true);

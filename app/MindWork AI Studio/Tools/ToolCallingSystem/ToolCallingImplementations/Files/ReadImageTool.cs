@@ -5,6 +5,7 @@ using AIStudio.AIOperations.ImageDescription;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
@@ -122,13 +123,12 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
 
     /// <inheritdoc />
     /// <remarks>
-    /// Stays out of the request while reading images is switched off, or while no model which reads images may see what
-    /// the chat works with: the tool could only fail.
+    /// Stays out of the request while the app settings let the AI get no images, or while no model which reads images may
+    /// see what the chat works with: the tool could only fail.
     /// </remarks>
     public async ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default)
     {
-        var settingsValues = await toolSettingsService.GetSettingsAsync(definition);
-        if (!IsSwitchedOn(settingsValues))
+        if (!this.AreImagesAllowed)
             return null;
 
         var restrictions = RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, DataSourceRequirements.NONE);
@@ -203,9 +203,9 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        // Somebody may have switched it off since the tool was offered:
-        if (!IsSwitchedOn(context.SettingsValues))
-            throw new ToolExecutionBlockedException(TB("Reading images is switched off in the settings of the Files tools, so AI Studio did not read the image."));
+        // Somebody may have changed the app settings since the tool was offered:
+        if (!this.AreImagesAllowed)
+            throw new ToolExecutionBlockedException(TB("The app settings let the AI get no images, so AI Studio did not read the image."));
 
         var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
         var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
@@ -263,9 +263,13 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     }
 
     /// <summary>
-    /// Whether the settings let the tools read images.
+    /// Whether the app settings let the AI get images.
     /// </summary>
-    private static bool IsSwitchedOn(IReadOnlyDictionary<string, string> settingsValues) => FilesToolSettings.ReadImageReading(settingsValues.GetValueOrDefault(FilesToolSettings.IMAGE_READING_SETTING)) is ImageReading.ON;
+    /// <remarks>
+    /// Even where the model of the chat gets attached images themselves, this tool describes them: not every provider takes
+    /// an image in the result of a tool, and nobody looked at an image which the model chose.
+    /// </remarks>
+    private bool AreImagesAllowed => settingsManager.ConfigurationData.App.ImageInputMode is not ImageInputMode.DISABLED;
 
     /// <summary>
     /// What the describing model has to meet: everything the chat demands, since the question comes from it, the minimum

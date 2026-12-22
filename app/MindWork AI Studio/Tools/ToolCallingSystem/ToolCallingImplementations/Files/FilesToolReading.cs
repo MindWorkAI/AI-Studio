@@ -193,8 +193,8 @@ internal static class FilesToolReading
         if (context.OfferedToolDefinitions.Any(definition => definition.Id is ToolSelectionRules.READ_IMAGE_TOOL_ID))
             throw new FileUnreadableException($"The file is an image, which this tool does not read. {ToolSelectionRules.READ_IMAGE_TOOL_ID} reads images.");
 
-        throw new FileUnreadableException(FilesToolSettings.ReadImageReading(context.SettingsValues.GetValueOrDefault(FilesToolSettings.IMAGE_READING_SETTING)) is ImageReading.OFF
-            ? "The file is an image, and reading images is switched off in the settings of the Files tools."
+        throw new FileUnreadableException(context.SettingsManager.ConfigurationData.App.ImageInputMode is ImageInputMode.DISABLED
+            ? "The file is an image, and the app settings let the AI get no images."
             : "The file is an image, and none of the AI models configured in AI Studio reads images and may see what this chat works with.");
     }
 

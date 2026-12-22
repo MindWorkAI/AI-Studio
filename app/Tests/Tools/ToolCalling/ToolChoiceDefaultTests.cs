@@ -28,7 +28,6 @@ public sealed class ToolChoiceDefaultTests
         {
             Assert.That(DefaultOf(tool, "searchScope"), Is.EqualTo(FilesToolSettings.ReadSearchScope(null).ToString()));
             Assert.That(DefaultOf(tool, "outboundDataRestriction"), Is.EqualTo(FilesToolSettings.ReadOutboundDataRestriction(null).ToString()));
-            Assert.That(DefaultOf(tool, "imageReading"), Is.EqualTo(FilesToolSettings.ReadImageReading(null).ToString()));
         }
     }
 
