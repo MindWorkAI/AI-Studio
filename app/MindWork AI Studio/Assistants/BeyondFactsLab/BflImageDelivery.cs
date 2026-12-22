@@ -16,9 +16,14 @@ public enum BflImageDelivery
     SENT,
 
     /// <summary>
-    /// The model cannot see images; it learns only the name of the image.
+    /// A description of the image goes along with the first message of the conversation, with every request.
     /// </summary>
-    MODEL_SEES_NO_IMAGES,
+    DESCRIBED,
+
+    /// <summary>
+    /// The model gets neither the image nor a description; it learns only its name. AttachedImageIssue tells why.
+    /// </summary>
+    LEFT_OUT,
 
     /// <summary>
     /// The model takes fewer images at once than the material holds, and the earlier ones took the room; it learns

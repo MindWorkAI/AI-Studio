@@ -1,3 +1,5 @@
+using AIStudio.Tools.ImageDescriptions;
+
 namespace AIStudio.Assistants.BeyondFactsLab;
 
 /// <summary>
@@ -6,7 +8,8 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// <param name="Material">The material.</param>
 /// <param name="Characters">How many characters of its text, from the beginning, the prompt carries at most; 0 for an image.</param>
 /// <param name="Image">Whether an image reaches the model; NONE for any other kind of material.</param>
-public sealed record BflMaterialShare(BflMaterial Material, int Characters, BflImageDelivery Image = BflImageDelivery.NONE)
+/// <param name="ImageCheck">Which model describes an image, or why the model of the conversation learns nothing about it; null for any other kind of material.</param>
+public sealed record BflMaterialShare(BflMaterial Material, int Characters, BflImageDelivery Image = BflImageDelivery.NONE, AttachedImageCheck? ImageCheck = null)
 {
     /// <summary>
     /// Gets whether the prompt carries the whole text.

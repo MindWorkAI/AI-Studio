@@ -372,7 +372,8 @@ public sealed class BflPromptComposerTests
     }
 
     [TestCase(BflImageDelivery.SENT, "(Ein Bild. Es liegt der ersten Nachricht dieses Gesprächs bei.)")]
-    [TestCase(BflImageDelivery.MODEL_SEES_NO_IMAGES, "(Ein Bild. Das Modell kann keine Bilder sehen. Du kennst nur seinen Namen.)")]
+    [TestCase(BflImageDelivery.DESCRIBED, "(Ein Bild. Du siehst es nicht selbst. Der ersten Nachricht dieses Gesprächs liegt eine Beschreibung bei, die ein KI-Modell geschrieben hat.)")]
+    [TestCase(BflImageDelivery.LEFT_OUT, "(Ein Bild. Dich erreicht weder das Bild noch eine Beschreibung. Du kennst nur seinen Namen.)")]
     [TestCase(BflImageDelivery.OVER_THE_LIMIT, "(Ein Bild. Das Modell nimmt nicht so viele Bilder auf einmal an. Du kennst nur seinen Namen.)")]
     public void AnImageSaysWhetherItGoesAlong(BflImageDelivery delivery, string expected)
     {

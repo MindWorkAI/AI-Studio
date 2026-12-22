@@ -569,8 +569,8 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     /// <returns>The question, or an empty string for a description only.</returns>
     private static string QuestionOf(ChatThread thread, ContentBlock block, ContentText text)
     {
-        if (text.RuntimeImageQuestion.Length > 0)
-            return AssistantQuestionOf(text.RuntimeImageQuestion);
+        if (text.RuntimeImageQuestion is { } question)
+            return AssistantQuestionOf(question);
 
         var isQuestion = thread.RuntimeUserMessagesAreQuestions && block is { Role: ChatRole.USER, HideFromUser: false } && text.Text.Length <= MAX_QUESTION_CHARACTERS;
         return isQuestion ? text.Text : string.Empty;

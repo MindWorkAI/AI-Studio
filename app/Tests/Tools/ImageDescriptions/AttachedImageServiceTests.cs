@@ -302,7 +302,9 @@ public sealed partial class AttachedImageServiceTests
     [Test]
     public async Task ARefusedRequestLeavesOutOnlyItsImage()
     {
-        this.descriptionOperation.WhileAnswering = _ => this.descriptionOperation.Requests.Count is 1 ? throw new HttpRequestException("The server is not reachable.") : Task.CompletedTask;
+        // Both images are described at the same time, so only a counter of its own tells the first request:
+        var requestCount = 0;
+        this.descriptionOperation.WhileAnswering = _ => Interlocked.Increment(ref requestCount) is 1 ? throw new HttpRequestException("The server is not reachable.") : Task.CompletedTask;
         var thread = Chat(this.Message(QUESTION, "first.png"), Answer("I see."), this.Message(QUESTION, "second.png"));
 
         await this.PrepareAsync(thread, this.localProvider);

@@ -757,6 +757,7 @@ public sealed class ContentText : IContent
         Sources = [..this.Sources],
         SourcePassages = [..this.SourcePassages],
         FileAttachments = [..this.FileAttachments],
+        RuntimeImageQuestion = this.RuntimeImageQuestion,
         WebAddressesFromTools = new HashSet<string>(this.WebAddressesFromTools, StringComparer.Ordinal),
         Presentation = this.Presentation?.DeepClone(),
         ToolInvocations = [..this.ToolInvocations.Select(x => new ToolInvocationTrace
@@ -821,14 +822,15 @@ public sealed class ContentText : IContent
     public AIStudio.Settings.Provider? RuntimeImageDescriber { get; internal set; }
 
     /// <summary>
-    /// What the model which describes the attached images is asked about them; empty for nothing in particular.
+    /// What the model which describes the attached images is asked about them; empty for nothing in particular, and null
+    /// when the message itself decides.
     /// </summary>
     /// <remarks>
-    /// For the prompts of an assistant, which name here what their task needs to know about an image. A message which the
-    /// user wrote in a chat is the question itself, see ChatThread.RuntimeUserMessagesAreQuestions.
+    /// For the prompts of an assistant, which name here what their task needs to know about an image. While it is null, a
+    /// message which the user wrote in a chat is the question itself, see ChatThread.RuntimeUserMessagesAreQuestions.
     /// </remarks>
     [JsonIgnore]
-    public string RuntimeImageQuestion { get; set; } = string.Empty;
+    public string? RuntimeImageQuestion { get; set; }
 
     /// <summary>
     /// Whether this message holds attached documents which were never stored, see StoreAttachedDocumentsAsync.

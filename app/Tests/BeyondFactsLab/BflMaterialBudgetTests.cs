@@ -1,6 +1,8 @@
 using AIStudio.Assistants.BeyondFactsLab;
+using AIStudio.Chat;
 using AIStudio.Chat.Embedded;
 using AIStudio.Models;
+using AIStudio.Tools.ImageDescriptions;
 
 namespace AIStudio.Tests.BeyondFactsLab;
 
@@ -21,7 +23,7 @@ public sealed class BflMaterialBudgetTests
     [Test]
     public void EachImageTakesItsRoomBeforeTheText()
     {
-        var characters = BflMaterialBudget.CharactersFor(ContextWindow.Of(128_000), 90_000, sentImages: 2);
+        var characters = BflMaterialBudget.CharactersFor(ContextWindow.Of(128_000), 90_000, imageCount: 2);
 
         Assert.That(characters, Is.EqualTo(((128_000 - EmbeddedChatTokenBudget.RESERVE_TOKENS - 2 * BflMaterialBudget.TOKENS_PER_IMAGE) * 4 - 90_000) / 2));
     }
@@ -31,7 +33,7 @@ public sealed class BflMaterialBudgetTests
     {
         List<BflMaterial> images = [Image("A.png"), Image("B.png"), Image("C.png")];
 
-        var shares = BflMaterialBudget.ShareImages(images, 2);
+        var shares = BflMaterialBudget.ShareImages(images, new(ImageDelivery.NATIVE, AttachedImageIssue.NONE, AIStudio.Settings.Provider.NONE), 2);
 
         using (Assert.EnterMultipleScope())
         {
@@ -42,11 +44,31 @@ public sealed class BflMaterialBudgetTests
     }
 
     [Test]
-    public void AModelWhichSeesNoImagesGetsNone()
+    public void EveryImageIsDescribedHoweverManyTheModelTakes()
     {
-        var shares = BflMaterialBudget.ShareImages([Image("A.png"), Image("B.png")], 0);
+        var check = new AttachedImageCheck(ImageDelivery.DESCRIBED, AttachedImageIssue.NONE, AIStudio.Settings.Provider.NONE);
 
-        Assert.That(shares.Select(share => share.Image), Is.All.EqualTo(BflImageDelivery.MODEL_SEES_NO_IMAGES));
+        var shares = BflMaterialBudget.ShareImages([Image("A.png"), Image("B.png")], check, 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(shares.Select(share => share.Image), Is.All.EqualTo(BflImageDelivery.DESCRIBED), "A description is text, so the limit of the model does not count.");
+            Assert.That(shares.Select(share => share.ImageCheck), Is.All.SameAs(check), "The material names the model which sees the image.");
+        }
+    }
+
+    [TestCase(AttachedImageIssue.IMAGES_DISABLED)]
+    [TestCase(AttachedImageIssue.MODEL_READS_NO_IMAGES)]
+    [TestCase(AttachedImageIssue.NO_DESCRIBING_MODEL)]
+    public void AnImageWhichReachesNoModelStaysBehind(AttachedImageIssue issue)
+    {
+        var shares = BflMaterialBudget.ShareImages([Image("A.png"), Image("B.png")], AttachedImageCheck.LeftOut(issue), int.MaxValue);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(shares.Select(share => share.Image), Is.All.EqualTo(BflImageDelivery.LEFT_OUT));
+            Assert.That(shares.Select(share => share.ImageCheck?.Issue), Is.All.EqualTo(issue), "The person has to learn why.");
+        }
     }
 
     [Test]
