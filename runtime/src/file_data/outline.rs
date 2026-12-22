@@ -1,12 +1,23 @@
 //! The outline of a file, see `file_outline`.
 
-use super::*;
+use std::num::NonZeroUsize;
+use std::path::Path;
+use crate::file_data::{cell_by_cell, check_pdf_header, classify_document_error, classify_pdf_load_error, classify_presentation_error, classify_spreadsheet_error_code, DecodedText, ExtractionRoute, identify_file, init_pdfium, line_marks, open_onenote_section, open_presentation, open_text_file, OpenPresentation, ReadRange, sheet_layout, TEXT_READ_BLOCK_SIZE, TextFormat, TextLines, workbook_format};
+use crate::file_data::chunk::ReadUnit;
+use crate::file_data::error::{ExtractionError, ExtractionErrorCode, unreadable_file_error};
 use crate::office_package::PackageLimits;
-use axum::http::StatusCode;
+use crate::pdfium::with_pdfium_access;
+use crate::prompt_injection::{Finding as PromptInjectionFinding, sanitize_text_as, Sanitizer, TextKind};
 use axum::Json;
-use docx_to_md::{DocumentElement, Inline};
+use axum::extract::Query;
+use axum::extract::rejection::QueryRejection;
+use axum::http::StatusCode;
+use calamine::{Error as CalamineError, open_workbook_auto, Reader, Sheets};
+use docx_to_md::{DocumentContainer, DocumentElement, Inline, ParserConfig as DocumentParserConfig};
+use log::warn;
 use pdfium_render::prelude::{PdfAction, PdfBookmark};
-use pptx_to_md::{SlideBlockContent, TextRole};
+use pptx_to_md::{ParserConfig, PresentationFormat, Slide, SlideBlockContent, TextRole};
+use serde::{Deserialize, Serialize};
 
 /// How many entries an outline sends when the app does not say.
 const DEFAULT_OUTLINE_ENTRIES: usize = 200;
@@ -764,6 +775,7 @@ fn without_latex_comment(text: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::file_data::chunk::MAX_TEXT_SEGMENT_LENGTH_IN_CHARS;
     use crate::prompt_injection::REDACTION_MARKER;
 
     fn markdown_headings_of(text: &str) -> Vec<MarkdownHeading> {

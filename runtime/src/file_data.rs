@@ -6,9 +6,11 @@ use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::SystemTime;
+use crate::file_data::chunk::{Base64Image, carries_content, Chunk, ChunkStream, contains_readable_text, IMAGE_SEGMENT_SIZE_IN_CHARS, MAX_TEXT_SEGMENT_LENGTH_IN_CHARS, Metadata, readable_character_count, readable_character_count_outside_comments, ReadUnit, Result};
+use crate::file_data::error::{classify_io_error, unreadable_file_error};
 use crate::pandoc::PandocProcessBuilder;
 use crate::pdfium::{with_pdfium_access, PdfiumInit};
-use crate::prompt_injection::{sanitize_text_as, Finding as PromptInjectionFinding, Report as PromptInjectionReport, Sanitizer, TextKind, CONTEXT_BYTES};
+use crate::prompt_injection::{sanitize_text_as, Report as PromptInjectionReport, Sanitizer, TextKind, CONTEXT_BYTES};
 use async_stream::stream;
 use axum::extract::Query;
 use axum::extract::rejection::QueryRejection;
@@ -23,10 +25,9 @@ use futures::{Stream, StreamExt};
 use onenote_parser::Parser as OneNoteParser;
 use pdfium_render::prelude::{Pdfium, PdfiumError, PdfiumInternalError, PdfPageIndex};
 use pptx_to_md::{DiagnosticSeverity, Error as PresentationError, ImageHandlingMode, MarkdownOptions, ParserConfig, PptxContainer, PresentationContainer, PresentationFormat, PresentationMetadata, ReadingOrder, Slide};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer};
 use serde::de::{Error as SerdeError, Visitor};
 use std::path::Path;
-use std::pin::Pin;
 use std::fmt;
 use log::{debug, error, warn};
 use tokio::sync::mpsc;
@@ -37,6 +38,8 @@ use unicode_normalization::UnicodeNormalization;
 use crate::onenote_markdown;
 use crate::office_package;
 
+mod chunk;
+mod error;
 mod line_marks;
 pub mod outline;
 pub mod phrases;
@@ -45,377 +48,7 @@ pub mod search;
 #[cfg(test)]
 mod test_support;
 
-#[derive(Debug, Serialize)]
-pub struct Chunk {
-    pub content: String,
-    pub stream_id: String,
-    pub metadata: Metadata,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub token_count: Option<usize>,
-}
-
-impl Chunk {
-    pub fn new(content: String, metadata: Metadata) -> Self {
-        Chunk { content, stream_id: String::new(), metadata, token_count: None }
-    }
-
-    /// Creates a chunk which reports a failed extraction. Errors travel through the same
-    /// schema as content chunks, so the .NET app is able to deserialize and surface them
-    /// instead of silently treating a failure as empty file content.
-    pub fn from_error(error: &ExtractionError) -> Self {
-        Chunk {
-            content: String::new(),
-            stream_id: String::new(),
-            metadata: Metadata::Error {
-                code: error.code,
-                message: error.message.clone(),
-                page_number: error.page_number,
-                detected_format: error.detected_format.clone(),
-            },
-            token_count: None,
-        }
-    }
-
-    pub fn set_stream_id(&mut self, stream_id: &str) { self.stream_id = stream_id.to_string(); }
-
-    pub fn set_token_count(&mut self, tokenizer: &Tokenizer) -> std::result::Result<(), String> {
-        self.token_count = Some(crate::tokenizer::get_segment_token_count(tokenizer, &self.content)?);
-        Ok(())
-    }
-
-    /// Whether this chunk's content is prose a prompt injection could hide in.
-    ///
-    /// Image chunks carry base64 data, which must never reach the filter: it is not text, and
-    /// the encoded-carrier scan would treat a photo as one enormous carrier. Chunks that only
-    /// announce an error or an image carry nothing to filter either.
-    fn carries_filterable_text(&self) -> bool {
-        !matches!(
-            self.metadata,
-            Metadata::Image { .. }
-                | Metadata::Error { .. }
-                | Metadata::PromptInjection { .. }
-                | Metadata::Facts { .. }
-                | Metadata::PartEnd { .. }
-                | Metadata::Document { image: Some(_), .. }
-                | Metadata::Presentation { image: Some(_), .. }
-        )
-    }
-
-    /// Splits an oversized chunk into segments the embedding side can still handle.
-    ///
-    /// Only prose is split. Everything the filter leaves untouched -- image data, error notices --
-    /// is passed on whole: cutting base64 in half would corrupt it, which is exactly the set
-    /// `carries_filterable_text` describes.
-    fn into_bounded_text_segments(self) -> Vec<Self> {
-        if !self.carries_filterable_text() {
-            return vec![self];
-        }
-
-        let ranges = bounded_text_segment_ranges(&self.content);
-        if ranges.len() == 1 {
-            return vec![self];
-        }
-
-        ranges
-            .into_iter()
-            .map(|(start, end)| {
-                let mut segment = Chunk::new(self.content[start..end].to_string(), self.metadata.clone());
-                segment.stream_id = self.stream_id.clone();
-                segment
-            })
-            .collect()
-    }
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub enum Metadata {
-    Text {
-        line_number: usize
-    },
-    
-    Pdf {
-        page_number: usize
-    },
-    
-    Spreadsheet {
-        sheet_name: String,
-        row_number: usize,
-    },
-    
-    Document {
-        page_number: Option<usize>,
-
-        /// Whether the page is one the file itself knows, such as a page of a OneNote section. The
-        /// pages of a Word or OpenDocument file are only estimated from its page breaks, since such
-        /// a file carries no fixed layout. The app tells the AI which of the two it reads.
-        page_is_exact: bool,
-
-        image: Option<Base64Image>,
-    },
-
-    Image {},
-    
-    Presentation {
-        slide_number: u32,
-        image: Option<Base64Image>,
-    },
-
-    Error {
-        code: ExtractionErrorCode,
-        message: String,
-        page_number: Option<usize>,
-        detected_format: Option<String>,
-    },
-
-    /// Reports that suspected prompt injections were filtered out of this document.
-    ///
-    /// This is a notice, not a failure: the document was read and the content around the
-    /// filtered passages is intact. It travels as its own metadata variant rather than as an
-    /// `ExtractionErrorCode`, because the app needs the findings themselves to tell the user
-    /// what was removed, and a code carries no payload.
-    PromptInjection {
-        findings: Vec<PromptInjectionFinding>,
-
-        /// How many passages were filtered. Can exceed the number of findings, which is
-        /// capped, so the user still learns the true extent of the filtering.
-        redacted_count: usize,
-    },
-
-    /// What the app learns about a file ahead of its content, so it can tell the AI how far the file
-    /// goes and which part to read. Sent only when the app asks for it, see `ExtractDataQuery::with_facts`:
-    /// an app which does not know this variant would take it for content.
-    Facts {
-        /// The format the runtime reads the file as, such as `csv`.
-        format: String,
-
-        /// What a range of the file counts, see `ReadUnit`.
-        unit: ReadUnit,
-
-        /// How many units the file holds, i.e., the number of its last unit, where the runtime knows
-        /// that without reading the file to its end, as for the pages of a PDF. A reader which knows
-        /// it stops at the end of the part.
-        unit_count: Option<usize>,
-
-        /// The names of the sheets of a workbook, as the prompt-injection filter left them.
-        sheet_names: Option<Vec<String>>,
-    },
-
-    /// Ends a part of a file, when the app asks for the facts, and tells the app how to go on.
-    PartEnd {
-        /// Whether the app received all of the part it asked for. When reading stopped at its
-        /// character limit before, the part goes on at `resume_unit`.
-        is_complete: bool,
-
-        /// The unit at which the part goes on, when it is not complete. The app asks for the rest of
-        /// the part from there, and leaves out what it received of that unit already, see
-        /// `ExtractDataQuery::skip_characters`. `None` for a file without units, where the rest starts
-        /// behind the characters the app received.
-        resume_unit: Option<usize>,
-
-        /// The sheet of a workbook in which the part goes on, by the name the facts give it, or
-        /// `None` for any other file. Each sheet numbers its rows from 1, so the unit alone does not
-        /// tell where a part which stopped at the end of one sheet goes on.
-        resume_sheet: Option<String>,
-
-        /// Whether the file holds more content behind what the app received, inside the part or
-        /// behind it.
-        more_follows: bool,
-
-        /// The last unit of the file, once the runtime knows it: from the facts about the file, or
-        /// once it read the file to its end.
-        last_unit: Option<usize>,
-    },
-}
-
-/// What the units of a range of a file count, which depends on its format.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ReadUnit {
-    /// The lines of a text, such as a CSV file or source code.
-    Line,
-
-    /// The pages of a PDF file or of a OneNote section.
-    Page,
-
-    /// The pages of a document such as a Word file, which the runtime estimates: the layout of a
-    /// page depends on the program which shows the document.
-    EstimatedPage,
-
-    /// The slides of a presentation.
-    Slide,
-
-    /// The rows of a sheet of a workbook, numbered as the spreadsheet program numbers them.
-    Row,
-
-    /// A file without units, such as a web page, where a part can only start behind a number of
-    /// characters, see `ExtractDataQuery::skip_characters`.
-    Character,
-}
-
-/// Classifies why an extraction failed, so the .NET app can tell the user what happened
-/// instead of showing an empty document.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum ExtractionErrorCode {
-    /// The request itself was malformed, e.g. a missing query parameter.
-    InvalidRequest,
-
-    FileNotFound,
-    FileNotReadable,
-
-    /// Another process holds the file open and denies us reading it.
-    FileLocked,
-
-    FormatDetectionFailed,
-    NotAValidPdf,
-    NotAValidSpreadsheet,
-
-    /// The package of a document or presentation is broken, e.g. a damaged ZIP or a missing part.
-    /// The counterpart of `NotAValidPdf` and `NotAValidSpreadsheet` for the OOXML and ODF formats.
-    NotAValidDocument,
-
-    PdfiumUnavailable,
-    PdfEncrypted,
-    PageExtractionFailed,
-    NoTextExtracted,
-
-    /// The content does not match the file extension. This is a notice, not a failure: we read
-    /// the file according to its content and only tell the user about the wrong extension.
-    ExtensionMismatch,
-
-    /// The app received as many characters as it asked for, and the file holds more content. This
-    /// is a notice, not a failure: what the app received is complete up to its limit, and reading
-    /// stopped there, see `CharacterBudget`.
-    ContentShortened,
-
-    /// The file was read as text, but its bytes are not text.
-    NotTextContent,
-
-    /// The file is a program, an installer, or an app package, no matter what its extension claims.
-    ExecutableRejected,
-
-    /// The package of an Office document has too many parts, or would take up too much memory when
-    /// unpacked, see `office_package`.
-    PackageTooLarge,
-
-    /// The file is too large for a reader which holds it in memory whole, see `MAX_HTML_FILE_SIZE`.
-    FileTooLarge,
-
-    /// The app asked for a part of a file which its format cannot answer, e.g. for a range of lines
-    /// of a format without lines.
-    RangeNotSupported,
-
-    /// The part the app asked for starts behind the end of the file. `Metadata::PartEnd` tells
-    /// where the file ends.
-    RangeOutOfBounds,
-
-    /// The workbook has no sheet of the name the app asked for. `Metadata::Facts` names its sheets.
-    SheetNotFound,
-
-    Unsupported,
-
-    /// Any failure which does not carry a code of its own yet.
-    Internal,
-}
-
-/// An extraction failure with a machine-readable code. It implements `std::error::Error`,
-/// so it travels through the existing boxed error channel and `?` keeps working for the
-/// error types of the underlying crates.
-#[derive(Debug, Clone)]
-pub struct ExtractionError {
-    pub code: ExtractionErrorCode,
-    pub message: String,
-    pub page_number: Option<usize>,
-
-    /// The format we identified by looking at the content, e.g. when it contradicts the file
-    /// extension. The app names it so the user learns what the file really is.
-    pub detected_format: Option<String>,
-}
-
-impl ExtractionError {
-    pub fn new(code: ExtractionErrorCode, message: impl Into<String>) -> Self {
-        Self { code, message: message.into(), page_number: None, detected_format: None }
-    }
-
-    pub fn on_page(code: ExtractionErrorCode, message: impl Into<String>, page_number: usize) -> Self {
-        Self { code, message: message.into(), page_number: Some(page_number), detected_format: None }
-    }
-
-    /// Creates an error which names the format we identified by looking at the content.
-    pub fn with_detected_format(code: ExtractionErrorCode, message: impl Into<String>, detected_format: &FileFormat) -> Self {
-        Self { code, message: message.into(), page_number: None, detected_format: Some(detected_format.name().to_string()) }
-    }
-
-    /// Recovers the structured error from a boxed error. Errors which do not carry a code
-    /// yet are reported as `Internal`, so every failure reaches the .NET app through the
-    /// same schema.
-    fn from_boxed(error: &(dyn std::error::Error + Send + Sync + 'static)) -> Self {
-        match error.downcast_ref::<ExtractionError>() {
-            Some(extraction_error) => extraction_error.clone(),
-            None => Self::new(ExtractionErrorCode::Internal, error.to_string()),
-        }
-    }
-}
-
-impl fmt::Display for ExtractionError {
-    fn fmt(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        match self.page_number {
-            Some(page_number) => write!(formatter, "[{:?}] page {page_number}: {}", self.code, self.message),
-            None => write!(formatter, "[{:?}] {}", self.code, self.message),
-        }
-    }
-}
-
-impl std::error::Error for ExtractionError {}
-
-/// Detects whether a file system error means that another process holds the file open.
-///
-/// Windows answers with `ERROR_SHARING_VIOLATION` (32) or `ERROR_LOCK_VIOLATION` (33). This also
-/// covers files on a network drive, because the SMB server enforces the lock and the client
-/// surfaces the very same codes.
-#[cfg(windows)]
-fn is_locked_error(error: &std::io::Error) -> bool {
-    matches!(error.raw_os_error(), Some(32) | Some(33))
-}
-
-/// Detects whether a file system error means that another process holds the file open.
-///
-/// Unix has no distinct error for this. A lock held through an SMB share surfaces as a permission
-/// problem, which we cannot tell apart from an actual permission problem, so we never claim a file
-/// is locked here.
-#[cfg(not(windows))]
-fn is_locked_error(_error: &std::io::Error) -> bool {
-    false
-}
-
-/// Classifies a file system error, so a file which another program holds open is reported as such
-/// instead of collapsing into a generic read failure.
-fn classify_io_error(error: &std::io::Error) -> ExtractionErrorCode {
-    if is_locked_error(error) {
-        return ExtractionErrorCode::FileLocked;
-    }
-
-    match error.kind() {
-        std::io::ErrorKind::NotFound => ExtractionErrorCode::FileNotFound,
-        std::io::ErrorKind::InvalidData => ExtractionErrorCode::FormatDetectionFailed,
-        _ => ExtractionErrorCode::FileNotReadable,
-    }
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub struct Base64Image {
-    pub id: String,
-    pub content: String,
-    pub segment: usize,
-    pub is_end: bool,
-    pub media_type: Option<String>,
-}
-
-impl Base64Image {
-    fn new(id: String, content: String, segment: usize, is_end: bool, media_type: Option<String>) -> Self {
-        Self { id, content, segment, is_end, media_type }
-    }
-}
+pub use error::{ExtractionError, ExtractionErrorCode};
 
 const TO_MARKDOWN: &str = "markdown";
 
@@ -426,12 +59,10 @@ const PANDOC_PLAIN: &str = "plain";
 const DOCX: &str = "docx";
 const ODT: &str = "odt";
 const HTML: &str = "html";
-const IMAGE_SEGMENT_SIZE_IN_CHARS: usize = 8_192; // equivalent to ~ 5500 token
 
 /// How many bytes of an image fill one segment. Base64 turns three bytes into four characters, so
 /// a segment of this many bytes fills `IMAGE_SEGMENT_SIZE_IN_CHARS` exactly and needs no padding.
 const IMAGE_SEGMENT_SIZE_IN_BYTES: usize = IMAGE_SEGMENT_SIZE_IN_CHARS / 4 * 3;
-const MAX_TEXT_SEGMENT_LENGTH_IN_CHARS: usize = 100_000;
 
 /// How large an HTML file may be, in bytes.
 ///
@@ -463,9 +94,6 @@ const PDF_HEADER_DIAGNOSTIC_SIZE: usize = 8;
 /// Last-resort payload used when even an error event cannot be serialized. It keeps the
 /// chunk schema intact, so the .NET app never has to parse a bare string.
 const FALLBACK_ERROR_EVENT_JSON: &str = r#"{"content":"","stream_id":"","metadata":{"Error":{"code":"INTERNAL","message":"The extraction error could not be serialized.","page_number":null,"detected_format":null}}}"#;
-
-type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
-type ChunkStream = Pin<Box<dyn Stream<Item = Result<Chunk>> + Send>>;
 
 #[derive(Deserialize)]
 #[cfg_attr(test, derive(Default))]
@@ -1139,22 +767,6 @@ fn content_shortened_notice() -> ExtractionError {
     ExtractionError::new(ExtractionErrorCode::ContentShortened, "Reading stopped at the character limit of the app, before the end of the content.")
 }
 
-/// Whether a text holds a character other than whitespace.
-fn contains_readable_text(text: &str) -> bool {
-    text.chars().any(|character| !character.is_whitespace())
-}
-
-/// Whether the app misses a part of the document without this chunk: readable text, or an image.
-///
-/// Failures and notices tell something about the document, but are no part of it.
-fn carries_content(chunk: &Chunk) -> bool {
-    match chunk.metadata {
-        Metadata::Error { .. } | Metadata::PromptInjection { .. } | Metadata::Facts { .. } | Metadata::PartEnd { .. } => false,
-        _ if chunk.carries_filterable_text() => contains_readable_text(&chunk.content),
-        _ => true,
-    }
-}
-
 /// What the source yields next, once the app has all it takes.
 enum NextContent {
     /// Content inside the part, at the given point.
@@ -1580,79 +1192,6 @@ pub async fn extract_data(
     };
 
     Sse::new(stream)
-}
-
-/// Counts the characters of a text which carry meaning for an embedding.
-///
-/// Whitespace says nothing, so the readers ask for this count instead of the length of their
-/// output: a page which is left with nothing but blank lines is a page without text. Counting
-/// the raw length would report a document of scanned images as readable, hand the whitespace to
-/// the embedding provider, and leave the user without any hint that the file was never read.
-fn readable_character_count(text: &str) -> usize {
-    text.chars().filter(|character| !character.is_whitespace()).count()
-}
-
-/// Counts the readable characters of content whose reader marks the structure it found with HTML
-/// comments.
-///
-/// The presentation reader notes every slide number that way, which means a deck of scanned
-/// slides consists of nothing but those markers. They are ours, not the author's, so they must
-/// not make such a file look readable.
-///
-/// Only the readers which add markers of their own use this. In a file the user wrote, a comment
-/// is their own text and counts like every other character.
-fn readable_character_count_outside_comments(text: &str) -> usize {
-    const COMMENT_START: &str = "<!--";
-    const COMMENT_END: &str = "-->";
-
-    let mut count = 0;
-    let mut remaining = text;
-
-    loop {
-        let (before_comment, rest) = match remaining.find(COMMENT_START) {
-            Some(index) => (&remaining[..index], &remaining[index + COMMENT_START.len()..]),
-            None => return count + readable_character_count(remaining),
-        };
-
-        count += readable_character_count(before_comment);
-
-        //
-        // An unterminated comment swallows the rest of the text, exactly as a Markdown reader
-        // would render it: everything behind it is comment and therefore says nothing.
-        //
-        remaining = match rest.find(COMMENT_END) {
-            Some(index) => &rest[index + COMMENT_END.len()..],
-            None => return count,
-        };
-    }
-}
-
-/// Splits content into ranges no longer than the segment limit, cutting on character boundaries.
-fn bounded_text_segment_ranges(content: &str) -> Vec<(usize, usize)> {
-    let mut ranges = Vec::new();
-    let mut start = 0;
-
-    while start < content.len() {
-        let remaining = &content[start..];
-        let Some(maximum_end_offset) = remaining
-            .char_indices()
-            .nth(MAX_TEXT_SEGMENT_LENGTH_IN_CHARS)
-            .map(|(index, _)| index)
-        else {
-            ranges.push((start, content.len()));
-            break;
-        };
-
-        let end = start + maximum_end_offset;
-        ranges.push((start, end));
-        start = end;
-    }
-
-    if ranges.is_empty() {
-        ranges.push((0, 0));
-    }
-
-    ranges
 }
 
 /// How a file is read.
@@ -2093,11 +1632,6 @@ fn text_encoding_of(file_path: &str, file: &mut std::fs::File) -> std::result::R
     }
 
     Ok((encoding, version))
-}
-
-/// The error the app sees when the bytes of a file could not be read.
-fn unreadable_file_error(error: &std::io::Error) -> ExtractionError {
-    ExtractionError::new(classify_io_error(error), format!("The file could not be read: {error}"))
 }
 
 /// Reads from the reader once, trying again when a signal interrupted the read.
@@ -4463,67 +3997,10 @@ fn sanitize_presentation_metadata_value(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::file_data::chunk::bounded_text_segment_ranges;
     use crate::file_data::test_support::{assert_noisy_image_arrived, embedded_image_of, ends_with_a_finding, error_codes_of, events_of, events_of_part, extract_text_file, extract_text_file_of_bytes, extracted_events, extracted_events_with, noisy_png, numbered_lines, onenote_fixture, PASSAGE_BEFORE_THE_CUT, PASSAGE_BEHIND_THE_CUT, pdf_of_objects, PEOPLE, relationships_to_image, row_of_strings, SHEET_IN_SEVERAL_SCRIPTS, slide_shape, summary_of, summary_of_part, unit, unit_texts_of, use_bundled_pdfium, write_open_document_presentation, write_people_workbook, write_presentation, write_presentation_of_shapes, write_presentation_with_parts, write_word_document, write_word_document_with_parts, write_word_file, write_workbook};
     use crate::prompt_injection::{sanitize_text, REDACTION_MARKER};
     use axum::response::IntoResponse;
-
-    /// Base64 image data must never reach the prompt-injection filter. It is not prose, and
-    /// the filter's encoded-carrier scan would treat a photo as one enormous carrier and
-    /// replace it with a marker, destroying the image.
-    #[test]
-    fn image_chunks_are_kept_away_from_the_filter() {
-        let image = Chunk::new("iVBORw0KGgo".to_string(), Metadata::Image {});
-        assert!(!image.carries_filterable_text());
-
-        let base64_image = Base64Image::new("id".to_string(), "data".to_string(), 0, true, None);
-        let slide_image = Chunk::new(String::new(), Metadata::Presentation {
-            slide_number: 1,
-            image: Some(base64_image),
-        });
-
-        assert!(!slide_image.carries_filterable_text());
-    }
-
-    #[test]
-    fn text_chunks_go_through_the_filter() {
-        let page = Chunk::new("Some page text.".to_string(), Metadata::Pdf { page_number: 1 });
-        assert!(page.carries_filterable_text());
-
-        let line = Chunk::new("Some line.".to_string(), Metadata::Text { line_number: 1 });
-        assert!(line.carries_filterable_text());
-
-        let row = Chunk::new("a,b,c".to_string(), Metadata::Spreadsheet {
-            sheet_name: "Sheet1".to_string(),
-            row_number: 1,
-        });
-
-        assert!(row.carries_filterable_text());
-    }
-
-    /// A slide's Markdown is text even though the same metadata variant also carries images.
-    #[test]
-    fn slide_text_without_an_image_goes_through_the_filter() {
-        let slide = Chunk::new("# Slide title".to_string(), Metadata::Presentation {
-            slide_number: 1,
-            image: None,
-        });
-
-        assert!(slide.carries_filterable_text());
-    }
-
-    /// Notices are generated by the runtime itself and would only be scanned in circles.
-    #[test]
-    fn notices_are_kept_away_from_the_filter() {
-        let error = Chunk::from_error(&ExtractionError::new(ExtractionErrorCode::Internal, "failed"));
-        assert!(!error.carries_filterable_text());
-
-        let notice = Chunk::new(String::new(), Metadata::PromptInjection {
-            findings: Vec::new(),
-            redacted_count: 1,
-        });
-
-        assert!(!notice.carries_filterable_text());
-    }
 
     /// The content decides how a file is read; the user hears of a wrong extension only when the file
     /// has one at all.

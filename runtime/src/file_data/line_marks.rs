@@ -5,8 +5,12 @@
 //! or searches a large file part by part would read the start of the file again with every part,
 //! which takes time that grows with the square of the size of the file.
 
-use super::*;
+use std::collections::VecDeque;
 use std::io::{Seek, SeekFrom};
+use std::sync::{LazyLock, Mutex};
+use crate::file_data::{read_up_to, TextFileVersion};
+use crate::prompt_injection::CONTEXT_BYTES;
+use encoding_rs::Encoding;
 
 /// How far apart the marks of a file lie at least, in bytes of the file. Starting at the mark in
 /// front of the last one ahead of a part, a reader reads at most twice as much in front of the
@@ -309,6 +313,8 @@ impl LineMarkLearner {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
+    use std::path::{Path, PathBuf};
+    use std::time::SystemTime;
 
     /// The marks the runtime knows of a file, as a test sees them.
     pub(in crate::file_data) fn marks_of(path: &Path) -> Vec<LineMark> {
