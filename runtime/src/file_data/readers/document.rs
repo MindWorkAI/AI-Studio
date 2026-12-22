@@ -2,10 +2,10 @@
 
 use std::cmp::min;
 use std::path::Path;
-use crate::file_data::{push_presentation_metadata_field, sanitize_presentation_metadata_value};
 use crate::file_data::chunk::{Base64Image, Chunk, ChunkStream, IMAGE_SEGMENT_SIZE_IN_CHARS, Metadata, readable_character_count, ReadUnit, Result};
 use crate::file_data::error::{classify_io_error, ExtractionError, ExtractionErrorCode};
 use crate::file_data::range::{facts_chunk, ReadRange};
+use crate::file_data::readers::presentation::{push_presentation_metadata_field, sanitize_presentation_metadata_value};
 use docx_to_md::{DocumentContainer, Error as DocumentError, ImageHandlingMode as DocumentImageHandlingMode, Metadata as DocumentMetadata, ParserConfig as DocumentParserConfig};
 use log::{debug, warn};
 use tokio::sync::mpsc;

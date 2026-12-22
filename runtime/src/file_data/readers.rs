@@ -2,5 +2,6 @@
 
 pub(super) mod document;
 pub(super) mod pdf;
+pub(super) mod presentation;
 pub(super) mod spreadsheet;
 pub(super) mod text;

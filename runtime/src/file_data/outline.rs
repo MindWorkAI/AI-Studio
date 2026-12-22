@@ -2,12 +2,13 @@
 
 use std::num::NonZeroUsize;
 use std::path::Path;
-use crate::file_data::{classify_presentation_error, ExtractionRoute, identify_file, open_onenote_section, open_presentation, OpenPresentation};
+use crate::file_data::{ExtractionRoute, identify_file, open_onenote_section};
 use crate::file_data::chunk::ReadUnit;
 use crate::file_data::error::{ExtractionError, ExtractionErrorCode, unreadable_file_error};
 use crate::file_data::range::ReadRange;
 use crate::file_data::readers::document::classify_document_error;
 use crate::file_data::readers::pdf::{check_pdf_header, classify_pdf_load_error, init_pdfium};
+use crate::file_data::readers::presentation::{classify_presentation_error, open_presentation, OpenPresentation};
 use crate::file_data::readers::spreadsheet::{cell_by_cell, classify_spreadsheet_error_code, sheet_layout, workbook_format};
 use crate::file_data::readers::text::{DecodedText, line_marks, open_text_file, TEXT_READ_BLOCK_SIZE, TextFormat, TextLines};
 use crate::office_package::PackageLimits;
