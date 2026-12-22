@@ -14,7 +14,7 @@ using Markdown = AIStudio.Tools.Markdown;
 namespace AIStudio.Tests.Tools;
 
 /// <summary>
-/// Checks that a Markdown text which AI Studio shows loads nothing by itself.
+/// Checks that a Markdown text which AI Studio shows loads nothing by itself, and that its links lead only out of the app.
 /// </summary>
 /// <remarks>
 /// A prompt injection could make a model put a part of the chat into the address of an image. Loading the image would hand
@@ -137,6 +137,86 @@ public sealed partial class MarkdownPipelineTests
         }
     }
 
+    [TestCaseSource(nameof(DISPLAY_PIPELINES))]
+    public void ALinkToTheWebAMailAddressOrAPhoneNumberStaysALink(MarkdownPipeline pipeline)
+    {
+        string[] addresses = ["https://example.org/größe?q=日本#part", "HTTP://example.org", "mailto:info@example.org", "tel:+49123456", "#heading"];
+        var links = Markdig.Markdown.Parse(string.Join(' ', addresses.Select(address => $"[text]({address})")), pipeline).Descendants<LinkInline>();
+
+        Assert.That(links.Select(link => link.Url), Is.EqualTo(addresses));
+    }
+
+    [TestCaseSource(nameof(DISPLAY_PIPELINES))]
+    public void AnyOtherLinkBecomesItsText(MarkdownPipeline pipeline)
+    {
+        string[] addresses =
+        [
+            "javascript:alert(1)",
+            "JavaScript:alert(1)",
+            "java&#9;script:alert(1)",
+            "java&#10;script:alert(1)",
+            "&#1;javascript:alert(1)",
+            "vbscript:x",
+            "data:text/html,x",
+            "blob:https://example.org/1",
+            "file:///etc/hosts",
+            "ftp://example.org/a",
+            "ms-settings:about",
+            "/local/file?path=%2Fetc%2Fhosts",
+            "local/file?path=x",
+            "?path=x",
+            "//example.org/a",
+            "www.example.org",
+        ];
+
+        using (Assert.EnterMultipleScope())
+            foreach (var address in addresses)
+            {
+                var document = Markdig.Markdown.Parse($"Before [the **bold** text]({address}) after", pipeline);
+
+                Assert.That(document.Descendants<LinkInline>(), Is.Empty, address);
+                Assert.That(PlainFileExport.ToPlainText(document), Is.EqualTo("Before the bold text after"), address);
+            }
+    }
+
+    [Test]
+    public void ALinkWithAReferenceFollowsTheSameRule()
+    {
+        var document = Parse(Lines("[good] and [bad]", string.Empty, "[good]: https://example.org", "[bad]: javascript:alert(1)"));
+
+        Assert.That(document.Descendants<LinkInline>().Select(link => link.Url), Is.EqualTo(new[] { "https://example.org" }));
+    }
+
+    [TestCase("<https://example.org/a?b=1>", "https://example.org/a?b=1", "https://example.org/a?b=1")]
+    [TestCase("<info@example.org>", "mailto:info@example.org", "info@example.org")]
+    [TestCase("https://example.org/a", "https://example.org/a", "https://example.org/a")]
+    [TestCase("www.example.org", "http://www.example.org", "www.example.org")]
+    public void AnAddressWithoutATextIsShownAsALink(string text, string expectedAddress, string expectedText)
+    {
+        var document = Parse($"See {text} for more.");
+        var link = document.Descendants<LinkInline>().Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(link.Url, Is.EqualTo(expectedAddress));
+            Assert.That(PlainFileExport.ToPlainText(link), Is.EqualTo(expectedText));
+            Assert.That(document.Descendants<AutolinkInline>(), Is.Empty, "MudMarkdown shows nothing for an address between angle brackets.");
+            Assert.That(PlainFileExport.ToPlainText(document), Is.EqualTo($"See {expectedText} for more."));
+        }
+    }
+
+    [Test]
+    public void AnAddressBetweenAngleBracketsFollowsTheRuleOfLinks()
+    {
+        var document = Parse("See <javascript:alert(1)> here.");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(document.Descendants<LinkInline>(), Is.Empty);
+            Assert.That(PlainFileExport.ToPlainText(document), Is.EqualTo("See javascript:alert(1) here."));
+        }
+    }
+
     [Test]
     public void AnImageInsideCodeStaysCode()
     {
@@ -150,11 +230,15 @@ public sealed partial class MarkdownPipelineTests
     }
 
     [Test]
-    public void ReadingATextLeavesItsImagesAlone()
+    public void ReadingATextLeavesItsImagesAndLinksAlone()
     {
-        var image = Markdig.Markdown.Parse("![Plan](https://example.org/plan.png)", Markdown.READING_MARKDOWN_PIPELINE).Descendants<LinkInline>().Single();
+        var links = Markdig.Markdown.Parse("![Plan](https://example.org/plan.png) [Report](file:///home/user/report.pdf)", Markdown.READING_MARKDOWN_PIPELINE).Descendants<LinkInline>().ToList();
 
-        Assert.That(image.IsImage, Is.True, "The code which only reads a text decides about its images itself.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(links.Select(link => link.IsImage), Is.EqualTo(new[] { true, false }), "The code which only reads a text decides about its images itself.");
+            Assert.That(links[1].Url, Is.EqualTo("file:///home/user/report.pdf"), "A document keeps the links to the local sources of an answer.");
+        }
     }
 
     /// <summary>
