@@ -9714,9 +9714,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3655837348::INFORMAL"] = "S
 -- Files which AI Studio needs only for a moment and deletes again.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T366353671"] = "Dateien, die AI Studio nur kurz benötigt und anschließend wieder löscht."
 
--- Results which AI Studio keeps to save work, such as what a model found out about the fields and parts of a document template. Without them, AI Studio does the work again when needed.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3676570373"] = "Ergebnisse, die AI Studio aufbewahrt, um sich Arbeit zu sparen, z. B. was ein Modell über die Platzhalter und Teile einer Dokumentvorlage herausgefunden hat. Ohne sie erledigt AI Studio diese Arbeit bei Bedarf erneut."
-
 -- What the AI received in your chats besides your messages, such as the content of attached files, the results of tools, and passages of your data sources. It is part of your chats.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3806894665"] = "Was die KI in Ihren Chats zusätzlich zu Ihren Nachrichten erhalten hat, z. B. den Inhalt angehängter Dateien, die Ergebnisse von Werkzeugen und Textstellen aus Ihren Datenquellen. Diese Inhalte sind Teil Ihrer Chats."
 
@@ -9749,6 +9746,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T790727583::INFORMAL"] = "De
 
 -- The following is meant for experts who back up their computer with a tool of their own.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T813925103"] = "Das Folgende richtet sich an Experten, die ihren Rechner mit einem eigenen Programm sichern."
+
+-- What an AI model found out about the fields and parts of your document templates. AI Studio removes an analysis which no export used for 90 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T821170367"] = "Was ein KI-Modell über die Felder und Bestandteile Ihrer Dokumentvorlagen herausgefunden hat. AI Studio löscht eine Analyse, die 90 Tage lang von keinem Export verwendet wurde."
+
+-- What an AI model found out about the fields and parts of your document templates. AI Studio removes an analysis which no export used for 90 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T821170367::INFORMAL"] = "Was ein KI-Modell über die Felder und Bestandteile deiner Dokumentvorlagen herausgefunden hat. AI Studio löscht eine Analyse, die 90 Tage lang von keinem Export verwendet wurde."
 
 -- On this computer, the data folder lies inside the configuration folder. A backup of the configuration folder therefore takes the data folder along.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T91194331"] = "Auf diesem Rechner befindet sich der Datenordner im Konfigurationsordner. Bei einer Sicherung des Konfigurationsordners wird daher auch der Datenordner mitgesichert."
@@ -11457,6 +11460,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMP
 -- When content is exported into a Word template, a model fills the fields of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T4075426578"] = "Wird ein Inhalt in eine Word-Vorlage exportiert, füllt ein Modell die Platzhalter der Vorlage aus, z. B. Datum und Betreff eines Briefs, und setzt den Inhalt dort ein, wo die Vorlage ihn erwartet. Ohne brauchbare Antwort des Modells ersetzt der Inhalt den Beispieltext der Vorlage."
 
+-- The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words, and the AI receives only this description. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T1451328149"] = "Mit den Datei-Tools kann die KI eines Chats Bilder aus Ihren Ordnern lesen. Die KI sieht ein solches Bild nie selbst: Ein Modell, das Bilder verarbeiten kann, beschreibt es in Worten, und die KI erhält nur diese Beschreibung. AI Studio speichert die Beschreibung, bis sie 30 Tage lang nicht mehr verwendet wurde. Dadurch muss dasselbe Bild nicht erneut beschrieben werden."
+
+-- The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words, and the AI receives only this description. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T1451328149::INFORMAL"] = "Mit den Datei-Tools kann die KI eines Chats Bilder aus deinen Ordnern lesen. Die KI sieht ein solches Bild nie selbst: Ein Modell, das Bilder verarbeiten kann, beschreibt es in Worten, und die KI erhält nur diese Beschreibung. AI Studio speichert die Beschreibung, bis sie 30 Tage lang nicht mehr verwendet wurde. Dadurch muss dasselbe Bild nicht erneut beschrieben werden."
+
 -- Optionally choose a model for describing images. You find only models here which accept images. When left empty, the model of the chat describes the image, or else the app-wide default provider, as long as it accepts images. A model which must not see the content of the chat never describes an image.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T1879954563"] = "Optional können Sie ein Modell für die Beschreibung von Bildern auswählen. Sie finden hier nur Modelle, die Bilder verarbeiten können. Bleibt das Feld leer, beschreibt das Modell des Chats das Bild, sonst der appweite Standardanbieter, sofern er Bilder verarbeiten kann. Ein Modell, das den Inhalt des Chats nicht sehen darf, beschreibt nie ein Bild."
 
@@ -11471,12 +11480,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIP
 
 -- AI Task: Image Description
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T2972723277"] = "KI-Aufgabe: Bildbeschreibung"
-
--- The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words, and the AI receives only this description. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second request.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T3112049540"] = "Mit den Datei-Tools kann die KI eines Chats Bilder aus Ihren Ordnern lesen. Die KI sieht ein solches Bild jedoch nie selbst: Ein Modell, das Bilder verarbeiten kann, beschreibt es in Worten, und die KI erhält nur diese Beschreibung. AI Studio speichert eine Beschreibung, bis sie 30 Tage lang nicht mehr verwendet wurde. Dadurch ist für dasselbe Bild keine zweite Anfrage nötig."
-
--- The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words, and the AI receives only this description. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second request.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T3112049540::INFORMAL"] = "Mit den Datei-Tools kann die KI eines Chats Bilder aus deinen Ordnern lesen. Die KI sieht ein solches Bild jedoch nie selbst: Ein Modell, das Bilder verarbeiten kann, beschreibt es in Worten, und die KI erhält nur diese Beschreibung. AI Studio speichert eine Beschreibung, bis sie 30 Tage lang nicht mehr verwendet wurde. Dadurch ist für dasselbe Bild keine zweite Anfrage nötig."
 
 -- Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKRETRIEVALCONTEXTVALIDATION::T1490986595"] = "Jede Validierung ist eine eigene Anfrage. Mehr gleichzeitige Validierungen bedeuten also entsprechend viele gleichzeitige Anfragen. Einige Anbieter begrenzen die Anzahl der Anfragen pro Minute. Wenn Sie unsicher sind, wählen Sie eine niedrige Einstellung zwischen 1 und 6 Validierungen."
