@@ -3,23 +3,23 @@ use std::convert::Infallible;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 use crate::file_data::budget::{CharacterBudget, content_shortened_notice};
-use crate::file_data::chunk::{carries_content, Chunk, ChunkStream, IMAGE_SEGMENT_SIZE_IN_CHARS, Metadata, ReadUnit, Result};
+use crate::file_data::chunk::{carries_content, Chunk, ChunkStream, Metadata, ReadUnit, Result};
 use crate::file_data::error::classify_io_error;
 use crate::file_data::query::ExtractDataQuery;
 use crate::file_data::range::{facts_chunk, Placement, RangeTracker, ReadRange, ResumePoint, unit_of};
 use crate::file_data::readers::document::stream_document;
+use crate::file_data::readers::html::{convert_with_pandoc, HTML, MAX_HTML_FILE_SIZE, TO_MARKDOWN};
+use crate::file_data::readers::image::chunk_image;
 use crate::file_data::readers::onenote::stream_onenote_section;
 use crate::file_data::readers::pdf::stream_pdf;
 use crate::file_data::readers::presentation::stream_presentation;
 use crate::file_data::readers::spreadsheet::stream_spreadsheet_as_csv;
 use crate::file_data::readers::text::{stream_text_file, TextFormat};
-use crate::pandoc::PandocProcessBuilder;
 use crate::prompt_injection::{Report as PromptInjectionReport, Sanitizer, CONTEXT_BYTES};
 use async_stream::stream;
 use axum::extract::Query;
 use axum::extract::rejection::QueryRejection;
 use axum::response::sse::{Event, Sse};
-use base64::{engine::general_purpose, Engine as _};
 use file_format::{FileFormat, Kind};
 use futures::{Stream, StreamExt};
 use pptx_to_md::PresentationFormat;
@@ -44,26 +44,8 @@ mod test_support;
 pub use error::{ExtractionError, ExtractionErrorCode};
 pub(crate) use readers::presentation::push_presentation_metadata_field;
 
-const TO_MARKDOWN: &str = "markdown";
-
-/// Pandoc's markup-free output format. We do not use it as content, only to find out whether a
-/// conversion produced any readable text at all.
-const PANDOC_PLAIN: &str = "plain";
-
 const DOCX: &str = "docx";
 const ODT: &str = "odt";
-const HTML: &str = "html";
-
-/// How many bytes of an image fill one segment. Base64 turns three bytes into four characters, so
-/// a segment of this many bytes fills `IMAGE_SEGMENT_SIZE_IN_CHARS` exactly and needs no padding.
-const IMAGE_SEGMENT_SIZE_IN_BYTES: usize = IMAGE_SEGMENT_SIZE_IN_CHARS / 4 * 3;
-
-/// How large an HTML file may be, in bytes.
-///
-/// Pandoc reads the file whole and builds the tree of the whole document, which takes several times
-/// its size in memory, so it cannot be read piece by piece. The limit is the one the .NET app sets for
-/// formats which it holds in memory whole, `DocumentMemoryBudget.LARGEST_TEXT_SIZE`.
-const MAX_HTML_FILE_SIZE: u64 = 512 * 1024 * 1024;
 
 /// Last-resort payload used when even an error event cannot be serialized. It keeps the
 /// chunk schema intact, so the .NET app never has to parse a bare string.
@@ -967,158 +949,10 @@ async fn stream_data(file_path: &str, extract_images: bool, stream_id: &str, ran
     Ok(Box::pin(stream))
 }
 
-async fn convert_with_pandoc(
-    file_path: &str,
-    from: &str,
-    to: &str,
-) -> Result<ChunkStream> {
-    let output = PandocProcessBuilder::new()
-        .with_input_file(file_path)
-        .with_input_format(from)
-        .with_output_format(to)
-        .build()
-        .command.output().await?;
-
-    let exit_code = output.status.code();
-    let stderr_text = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    debug!("Pandoc converted '{file_path}' from '{from}' to '{to}': exit={exit_code:?}, {stdout_length} byte(s) of output.", stdout_length = output.stdout.len());
-
-    if !stderr_text.is_empty() {
-        warn!("Pandoc reported while converting '{file_path}': {stderr_text}");
-    }
-
-    if !output.status.success() {
-        return Err(ExtractionError::new(
-            ExtractionErrorCode::Internal,
-            format!("Pandoc failed with exit code {exit_code:?}: {stderr_text}"),
-        ).into());
-    }
-
-    let content = String::from_utf8(output.stdout).map_err(|e| ExtractionError::new(
-        ExtractionErrorCode::Internal,
-        format!("The output of Pandoc was not valid UTF-8: {e}"),
-    ))?;
-
-    //
-    // Pandoc succeeded, yet nothing came out. Passing that on as content would hand an empty
-    // document to the AI, which is exactly what this whole path must not do.
-    //
-    if content.trim().is_empty() || !pandoc_found_readable_text(file_path, from, &content).await {
-        return Err(ExtractionError::new(
-            ExtractionErrorCode::NoTextExtracted,
-            format!("Pandoc read the file without finding any readable text{separator}{stderr_text}", separator = if stderr_text.is_empty() { "." } else { ": " }),
-        ).into());
-    }
-
-    let stream = stream! {
-        yield Ok(Chunk::new(
-            content,
-            Metadata::Document {
-                page_number: None,
-                page_is_exact: false,
-                image: None,
-            }
-        ));
-    };
-
-    Ok(Box::pin(stream))
-}
-
-/// Decides whether a conversion produced actual text rather than just structure.
-///
-/// HTML is the one input where markup can masquerade as content: a page which builds its text with
-/// scripts converts into nothing but fenced divs and class names. That looks like content, yet it
-/// says nothing, and the AI would be asked to work with it. Pandoc's plain output settles the
-/// question, because it carries no markup at all. Documents such as `.docx` carry their text
-/// statically, so the check above is enough for them and they are spared the extra conversion.
-async fn pandoc_found_readable_text(file_path: &str, from: &str, content: &str) -> bool {
-    if from != HTML {
-        return true;
-    }
-
-    let output = PandocProcessBuilder::new()
-        .with_input_file(file_path)
-        .with_input_format(from)
-        .with_output_format(PANDOC_PLAIN)
-        .build()
-        .command.output().await;
-
-    match output {
-        Ok(output) if output.status.success() => {
-            let has_text = !String::from_utf8_lossy(&output.stdout).trim().is_empty();
-            if !has_text {
-                warn!("'{file_path}' converted into {length} character(s) of pure structure without any readable text.", length = content.trim().len());
-            }
-
-            has_text
-        },
-
-        //
-        // We could not find out, so we do not claim the file is empty. The content we already have
-        // is the better answer than an error we cannot justify.
-        //
-        Ok(output) => {
-            warn!("Could not check '{file_path}' for readable text, Pandoc exited with {code:?}.", code = output.status.code());
-            true
-        },
-
-        Err(e) => {
-            warn!("Could not check '{file_path}' for readable text: {e}");
-            true
-        },
-    }
-}
-
-async fn chunk_image(file_path: &str) -> Result<ChunkStream> {
-    let data = tokio::fs::read(file_path).await?;
-    let base64 = general_purpose::STANDARD.encode(&data);
-
-    let stream = stream! {
-        yield Ok(Chunk::new(
-            base64,
-            Metadata::Image {},
-        ));
-    };
-
-    Ok(Box::pin(stream))
-}
-
-/// Encodes what a reader yields as base64 segments of `IMAGE_SEGMENT_SIZE_IN_CHARS`, reading only as
-/// much as one segment needs, and hands each to `send` together with its index and whether it is the
-/// last one. Stops as soon as `send` returns `false`.
-///
-/// The segments add up to the encoding of the whole data: every segment but the last encodes a
-/// multiple of three bytes and therefore carries no padding.
-fn for_each_base64_segment(mut reader: impl std::io::Read, mut send: impl FnMut(String, usize, bool) -> bool) -> std::io::Result<()> {
-    let mut current = read_image_segment(&mut reader)?;
-    let mut index = 0;
-    while !current.is_empty() {
-        // Reading one segment ahead is what tells the last segment as such:
-        let next = read_image_segment(&mut reader)?;
-        if !send(general_purpose::STANDARD.encode(&current), index, next.is_empty()) {
-            return Ok(());
-        }
-
-        current = next;
-        index += 1;
-    }
-
-    Ok(())
-}
-
-/// Reads the bytes of the next image segment, fewer only at the end of the data.
-fn read_image_segment(reader: &mut impl std::io::Read) -> std::io::Result<Vec<u8>> {
-    use std::io::Read;
-
-    let mut segment = Vec::with_capacity(IMAGE_SEGMENT_SIZE_IN_BYTES);
-    reader.take(IMAGE_SEGMENT_SIZE_IN_BYTES as u64).read_to_end(&mut segment)?;
-    Ok(segment)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::file_data::test_support::{ends_with_a_finding, error_codes_of, events_of, events_of_part, extract_text_file, extracted_events, extracted_events_with, noisy_png, numbered_lines, PASSAGE_BEFORE_THE_CUT, PASSAGE_BEHIND_THE_CUT, row_of_strings, summary_of, summary_of_part, unit, unit_texts_of, write_open_document_presentation, write_people_workbook, write_presentation, write_presentation_of_shapes, write_word_document, write_word_file, write_workbook};
+    use crate::file_data::test_support::{ends_with_a_finding, error_codes_of, events_of, events_of_part, extract_text_file, extracted_events, extracted_events_with, numbered_lines, PASSAGE_BEFORE_THE_CUT, PASSAGE_BEHIND_THE_CUT, row_of_strings, summary_of, summary_of_part, unit, unit_texts_of, write_open_document_presentation, write_people_workbook, write_presentation, write_presentation_of_shapes, write_word_document, write_word_file, write_workbook};
     use crate::prompt_injection::{sanitize_text, REDACTION_MARKER};
     use axum::response::IntoResponse;
 
@@ -1190,26 +1024,6 @@ mod tests {
     #[tokio::test]
     async fn a_program_with_the_extension_of_a_document_is_refused() {
         assert_eq!(error_codes_of("guideline.docx", &ms_dos_program()).await, vec!["EXECUTABLE_REJECTED"]);
-    }
-
-    /// Pandoc would hold an HTML file this large in memory whole, and its tree on top, so the file is
-    /// refused before Pandoc starts. A Pandoc which started would fail differently, or not at all.
-    #[tokio::test]
-    async fn an_html_file_too_large_for_pandoc_is_refused() {
-        let directory = tempfile::tempdir().expect("a temporary directory must be available");
-        let path = directory.path().join("archive.html");
-        std::fs::write(&path, "<!DOCTYPE html><html><body><p>Hello</p></body></html>").expect("the file must be writable");
-
-        // The file grows without taking space on most disks, since nothing is written:
-        let file = std::fs::OpenOptions::new().write(true).open(&path).expect("the file must be writable");
-        file.set_len(MAX_HTML_FILE_SIZE + 1).expect("the file must be able to grow");
-        drop(file);
-
-        let codes: Vec<String> = extracted_events(&path, false).await.iter()
-            .filter_map(|event| event["metadata"].get("Error").map(|error| error["code"].as_str().expect("an error must carry its code").to_string()))
-            .collect();
-
-        assert_eq!(codes, vec!["FILE_TOO_LARGE"]);
     }
 
     /// Moving the scan to a blocking thread must not change what the filter releases: the same
@@ -1364,14 +1178,6 @@ mod tests {
         }).await;
 
         assert_eq!(summary, vec!["Error INVALID_REQUEST"]);
-    }
-
-    /// A web page has neither pages nor lines, so a part of it can only start behind a number of
-    /// characters.
-    #[tokio::test]
-    async fn a_web_page_is_not_read_in_ranges_of_units() {
-        let summary = summary_of_part("page.html", "<!DOCTYPE html><html><body><p>Hallo</p></body></html>", |query| query.from = unit(2)).await;
-        assert_eq!(summary, vec!["Error RANGE_NOT_SUPPORTED"]);
     }
 
     /// Lines of text whose lines 12 and 13 hold a passage which the filter removes.
@@ -1646,74 +1452,9 @@ mod tests {
         assert_eq!(summary_of(&events), vec!["Error INVALID_REQUEST"]);
     }
 
-    /// Reads data through `for_each_base64_segment` and returns every segment with its index and
-    /// whether it was marked as the last one.
-    fn base64_segments_of(data: &[u8]) -> Vec<(String, usize, bool)> {
-        let mut segments = Vec::new();
-        for_each_base64_segment(std::io::Cursor::new(data), |content, index, is_end| {
-            segments.push((content, index, is_end));
-            true
-        }).expect("reading from memory cannot fail");
-
-        segments
-    }
-
-    /// An image is read one segment at a time, and the segments add up to the encoding of the whole
-    /// image, with only the last one marked as such.
-    #[test]
-    fn the_segments_of_an_image_add_up_to_its_whole_encoding() {
-        let data: Vec<u8> = (0..IMAGE_SEGMENT_SIZE_IN_BYTES * 2 + 5).map(|index| (index % 251) as u8).collect();
-        let segments = base64_segments_of(&data);
-
-        assert_eq!(segments.iter().map(|(content, _, _)| content.len()).collect::<Vec<_>>(), vec![IMAGE_SEGMENT_SIZE_IN_CHARS, IMAGE_SEGMENT_SIZE_IN_CHARS, 8]);
-        assert_eq!(segments.iter().map(|&(_, index, is_end)| (index, is_end)).collect::<Vec<_>>(), vec![(0, false), (1, false), (2, true)]);
-        assert_eq!(segments.into_iter().map(|(content, _, _)| content).collect::<String>(), general_purpose::STANDARD.encode(&data));
-    }
-
-    /// An image which fills exactly one segment is its own last segment, and an empty one sends
-    /// nothing at all.
-    #[test]
-    fn an_image_of_one_segment_ends_there_and_an_empty_one_sends_nothing() {
-        let segments = base64_segments_of(&[7; IMAGE_SEGMENT_SIZE_IN_BYTES]);
-        assert_eq!(segments.len(), 1);
-        assert_eq!((segments[0].0.len(), segments[0].2), (IMAGE_SEGMENT_SIZE_IN_CHARS, true));
-
-        assert!(base64_segments_of(&[]).is_empty());
-    }
-
-    /// Once the app stopped listening, the rest of the image is not read anymore.
-    #[test]
-    fn the_segments_of_an_image_stop_once_nobody_listens() {
-        let mut calls = 0;
-        for_each_base64_segment(std::io::Cursor::new(vec![0; IMAGE_SEGMENT_SIZE_IN_BYTES * 3]), |_, _, _| {
-            calls += 1;
-            false
-        }).expect("reading from memory cannot fail");
-
-        assert_eq!(calls, 1);
-    }
-
     #[test]
     fn a_onenote_section_is_read_by_its_extension() {
         assert_eq!(route_from_extension("one"), Some(ExtractionRoute::OneNote));
-    }
-
-    #[tokio::test]
-    async fn an_image_arrives_whole_when_the_app_asks_for_images() {
-        let directory = tempfile::tempdir().expect("a temporary directory must be available");
-        let path = directory.path().join("photo ä 日本.png");
-        let png = noisy_png();
-        std::fs::write(&path, &png).expect("the image must be writable");
-
-        let events = extracted_events(&path, true).await;
-        assert_eq!(events.len(), 1, "got: {events:?}");
-        assert!(events[0]["metadata"].get("Image").is_some(), "got: {}", events[0]["metadata"]);
-        assert_eq!(events[0]["content"], general_purpose::STANDARD.encode(&png));
-    }
-
-    #[tokio::test]
-    async fn an_image_is_refused_when_the_app_asks_for_no_images() {
-        assert_eq!(error_codes_of("photo.png", &noisy_png()).await, vec!["UNSUPPORTED"]);
     }
 
     /// Writes an Office file with the given function, cuts its end off, as a stopped download does, and
@@ -1808,40 +1549,5 @@ mod tests {
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
         let events = events_with_token_counts("Ärger", &directory.path().join("missing.json")).await;
         assert_eq!(summary_of(&events), vec!["Error INVALID_REQUEST"]);
-    }
-
-    /// Lets the tests find Pandoc: the one in the data directory which `AI_STUDIO_TEST_DATA_DIRECTORY`
-    /// names, or without it, the one the system has installed.
-    fn use_pandoc_of_test() {
-        let data_directory = std::env::var("AI_STUDIO_TEST_DATA_DIRECTORY")
-            .unwrap_or_else(|_| std::env::temp_dir().join("ai-studio-test-without-data").to_string_lossy().to_string());
-
-        crate::environment::DATA_DIRECTORY.get_or_init(|| data_directory);
-    }
-
-    /// The tests which read a web page need Pandoc, see `use_pandoc_of_test`, so they run only when
-    /// asked for: `cargo test pandoc -- --include-ignored`.
-    #[tokio::test]
-    #[ignore]
-    async fn pandoc_turns_a_web_page_into_markdown() {
-        use_pandoc_of_test();
-        let directory = tempfile::tempdir().expect("a temporary directory must be available");
-        let path = directory.path().join("Seite ä 日本.html");
-        let page = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Titel</title></head><body><h1>Ärger ß €</h1><p>é ø ş ł <strong>ж 日本 한</strong> a\u{0308}</p></body></html>";
-        std::fs::write(&path, page).expect("the web page must be writable");
-
-        let events = events_of_part(&path, |_| {}).await;
-        assert_eq!(summary_of(&events), vec!["Facts html character null", "Page null", "PartEnd complete=true resume=null more=false last=null"]);
-        assert_eq!(unit_texts_of(&events), vec!["# Ärger ß €\n\né ø ş ł **ж 日本 한** a\u{0308}\n"]);
-    }
-
-    /// A page which builds its text with scripts converts into structure without any text, which must
-    /// not reach the AI as the content of the page.
-    #[tokio::test]
-    #[ignore]
-    async fn pandoc_finds_no_text_in_a_web_page_of_scripts() {
-        use_pandoc_of_test();
-        let page = "<!DOCTYPE html><html><body><div id=\"app\" class=\"root\"><div class=\"menu\"></div></div><script>start();</script></body></html>";
-        assert_eq!(error_codes_of("app.html", page.as_bytes()).await, vec!["NO_TEXT_EXTRACTED"]);
     }
 }

@@ -1,10 +1,10 @@
 //! Reading OneNote sections page by page as Markdown, see `onenote_markdown`.
 
 use crate::onenote_markdown;
-use crate::file_data::for_each_base64_segment;
 use crate::file_data::chunk::{Base64Image, Chunk, ChunkStream, Metadata, readable_character_count_outside_comments, ReadUnit, Result};
 use crate::file_data::error::{classify_io_error, ExtractionError, ExtractionErrorCode};
 use crate::file_data::range::{facts_chunk, ReadRange};
+use crate::file_data::readers::image::for_each_base64_segment;
 use log::{debug, warn};
 use onenote_parser::Parser as OneNoteParser;
 use tokio::sync::mpsc;
