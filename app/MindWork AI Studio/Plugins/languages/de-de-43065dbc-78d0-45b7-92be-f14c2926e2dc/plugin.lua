@@ -9618,12 +9618,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1981169629"] = "Schlüssel,
 -- Tools which AI Studio downloaded for this OS, such as Pandoc. On another computer, AI Studio downloads them again.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1992121437"] = "Werkzeuge, die AI Studio für dieses Betriebssystem heruntergeladen hat, z. B. Pandoc. Auf einem anderen Rechner lädt AI Studio sie erneut herunter."
 
--- The descriptions of the images which the AI read in your folders. AI Studio removes a description which nobody used for 30 days.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2000518784"] = "Die Beschreibungen der Bilder, die die KI in Ihren Ordnern gelesen hat. AI Studio löscht eine Beschreibung, wenn sie 30 Tage lang nicht verwendet wurde."
-
--- The descriptions of the images which the AI read in your folders. AI Studio removes a description which nobody used for 30 days.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2000518784::INFORMAL"] = "Die Beschreibungen der Bilder, die die KI in deinen Ordnern gelesen hat. AI Studio löscht eine Beschreibung, wenn sie 30 Tage lang nicht verwendet wurde."
-
 -- What a backup can leave out
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2120934651"] = "Was eine Sicherung auslassen kann"
 
@@ -9752,6 +9746,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T53143530"] = "Protokolldate
 
 -- Log files. They help when something goes wrong, but they hold none of your data.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T53143530::INFORMAL"] = "Protokolldateien. Diese helfen, wenn etwas schiefgeht, enthalten aber keine deiner Daten."
+
+-- What an AI model wrote about the images you attached and about those which the AI read in your folders. AI Studio removes a description which nobody used for 30 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T570375739"] = "Was ein KI-Modell über die Bilder geschrieben hat, die Sie angehängt haben, und über die Bilder, die die KI in Ihren Ordnern gelesen hat. AI Studio löscht Beschreibungen, die 30 Tage lang nicht verwendet wurden."
+
+-- What an AI model wrote about the images you attached and about those which the AI read in your folders. AI Studio removes a description which nobody used for 30 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T570375739::INFORMAL"] = "Was ein KI-Modell über die Bilder geschrieben hat, die du angehängt hast, und über die Bilder, die die KI in deinen Ordnern gelesen hat. AI Studio löscht Beschreibungen, die 30 Tage lang nicht verwendet wurden."
 
 -- Your settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T790727583"] = "Ihre Einstellungen."
