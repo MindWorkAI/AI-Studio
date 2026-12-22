@@ -25,9 +25,13 @@ internal static class SqliteSchemaMigration
     private static readonly TimeSpan LOCK_CHECK_INTERVAL = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
-    /// When this process started. AI Studio runs once per computer, and its runtime ends a server left
-    /// over from an earlier run before it starts a new one, so nobody holds a lock from before anymore.
+    /// When this process started. Nobody holds a lock from before anymore: AI Studio runs only once at
+    /// a time, and its runtime ends a server left over from an earlier run before it starts a new one.
     /// </summary>
+    /// <remarks>
+    /// In the development environment, the developer starts the server, and the runtime ends none.
+    /// There, end the old server before starting a new one, above all while it migrates a database.
+    /// </remarks>
     private static readonly DateTimeOffset PROCESS_STARTED_AT = GetProcessStart();
 
     /// <summary>
@@ -63,7 +67,9 @@ internal static class SqliteSchemaMigration
         var waiting = Stopwatch.StartNew();
         while (await ReadLockTimestampAsync(context, token) is { } timestamp)
         {
-            if (IndexStoreDateTimeOffset.ParseUtc(timestamp) < PROCESS_STARTED_AT)
+            // A lock from the future is from an earlier run as well: the clock was set back since.
+            var takenAt = IndexStoreDateTimeOffset.ParseUtc(timestamp);
+            if (takenAt < PROCESS_STARTED_AT || takenAt > DateTimeOffset.UtcNow)
             {
                 // Only the lock which was read, never one somebody took since:
                 await context.Database.ExecuteSqlRawAsync("DELETE FROM \"__EFMigrationsLock\" WHERE \"Timestamp\" = {0}", [timestamp], token);

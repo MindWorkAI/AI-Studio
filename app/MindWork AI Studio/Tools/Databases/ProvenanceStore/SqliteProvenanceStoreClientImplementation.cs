@@ -79,6 +79,12 @@ public sealed class SqliteProvenanceStoreClientImplementation(string name, strin
             client.SetLogger(databaseClientLogger);
             return client;
         }
+        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // Nothing is wrong with the store, e.g., when the user stopped an answer which waited for it:
+            logger.LogInformation("Opening the provenance store ({DatabaseName}) was cancelled. The next access opens it.", DATABASE_NAME);
+            return CreateNoProvenanceStoreClient(DATABASE_NAME, exception.Message, DatabaseClientStatus.UNAVAILABLE, databaseClientLogger);
+        }
         catch (Exception exception)
         {
             logger.LogWarning(exception, "The provenance store ({DatabaseName}) is not available. Chats keep what they received in their own files.", DATABASE_NAME);

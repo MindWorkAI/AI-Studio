@@ -60,12 +60,13 @@ public sealed class SqliteSchemaMigrationTests
         }
     }
 
-    [Test]
-    public async Task ALockOfAnEarlierRunIsRemovedBeforeAMigration()
+    [TestCase(-7, Description = "Taken before this process started.")]
+    [TestCase(7, Description = "Taken before the clock was set back.")]
+    public async Task ALockOfAnEarlierRunIsRemovedBeforeAMigration(int daysFromNow)
     {
         await using var store = await TemporaryIndexStore.CreateAsync(EARLIER_SCHEMA);
         await using var context = store.CreateContext();
-        await InsertLockAsync(context, DateTimeOffset.UtcNow.AddDays(-7));
+        await InsertLockAsync(context, DateTimeOffset.UtcNow.AddDays(daysFromNow));
 
         await store.MigrateAsync().WaitAsync(PATIENCE);
 
