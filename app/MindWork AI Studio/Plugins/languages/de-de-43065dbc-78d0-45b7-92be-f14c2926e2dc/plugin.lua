@@ -441,6 +441,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T4242312602"] = "Senden an
 -- Copy result
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T83711157"] = "Ergebnis kopieren"
 
+-- Images in JPG, PNG, WebP, GIF, BMP, or TIFF format work as well. By default, an AI model describes each image, and the AI works with that description. In the app settings, you decide how the AI gets images. To process no images, remove their patterns, such as *.jpg or *.png, before you start.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1094195365"] = "Bilder in den Formaten JPG, PNG, WebP, GIF, BMP oder TIFF werden ebenfalls unterstützt. Standardmäßig beschreibt ein KI-Modell jedes Bild, und die KI arbeitet mit dieser Beschreibung. In den App-Einstellungen legen Sie fest, wie die KI Bilder erhält. Wenn keine Bilder verarbeitet werden sollen, entfernen Sie vor dem Start die entsprechenden Dateimuster, z. B. *.jpg oder *.png."
+
+-- Images in JPG, PNG, WebP, GIF, BMP, or TIFF format work as well. By default, an AI model describes each image, and the AI works with that description. In the app settings, you decide how the AI gets images. To process no images, remove their patterns, such as *.jpg or *.png, before you start.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1094195365::INFORMAL"] = "Bilder in den Formaten JPG, PNG, WebP, GIF, BMP oder TIFF werden ebenfalls unterstützt. Standardmäßig beschreibt ein KI-Modell jedes Bild, und die KI arbeitet mit dieser Beschreibung. In den App-Einstellungen legst du fest, wie die KI Bilder erhält. Wenn keine Bilder verarbeitet werden sollen, entferne vor dem Start die entsprechenden Dateimuster, z. B. *.jpg oder *.png."
+
 -- Hide Expert Settings
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1108876344"] = "Experten-Einstellungen ausblenden"
 
@@ -467,6 +473,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- Instructions
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1221801316"] = "Anweisungen"
+
+-- {0} (image described by {1})
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1261626572"] = "{0} (Bild, beschrieben von {1})"
 
 -- declined
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T128482375"] = "abgelehnt"
@@ -678,12 +687,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Was not able to write the result file: {0}
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T2991295581"] = "Die Ergebnisdatei konnte nicht geschrieben werden: {0}"
 
--- Images in JPG, PNG, WebP, GIF, BMP, or TIFF format are given to the model as images, so you need a model that understands images. If the selected model cannot read images, remove the image patterns, such as *.jpg or *.png, before you start.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3011193639"] = "Bilder im JPG-, PNG-, WebP-, GIF-, BMP- oder TIFF-Format werden als Bilder an das Modell übergeben, daher benötigen Sie ein Modell, das Bilder versteht. Falls das ausgewählte Modell keine Bilder lesen kann, entfernen Sie die Dateimuster für Bilder, z. B. *.jpg oder *.png, bevor Sie starten."
-
--- Images in JPG, PNG, WebP, GIF, BMP, or TIFF format are given to the model as images, so you need a model that understands images. If the selected model cannot read images, remove the image patterns, such as *.jpg or *.png, before you start.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3011193639::INFORMAL"] = "Bilder im JPG-, PNG-, WebP-, GIF-, BMP- oder TIFF-Format werden als Bilder an das Modell übergeben, daher benötigst du ein Modell, das Bilder versteht. Falls das ausgewählte Modell keine Bilder lesen kann, entferne die Dateimuster für Bilder, z. B. *.jpg oder *.png, bevor du startest."
-
 -- The batch run finished, but one file could not be processed. See the progress table and log for details.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3201532790"] = "Die Stapelverarbeitung ist abgeschlossen, aber eine Datei konnte nicht verarbeitet werden. Weitere Informationen finden Sie in der Fortschrittstabelle und im Protokoll."
 
@@ -692,9 +695,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- File size limit
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3225743883"] = "Maximale Dateigröße"
-
--- The selected model cannot read images, so the {0} images among the selected files will fail. All other files are processed as usual.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T324865195"] = "Das ausgewählte Modell kann keine Bilder lesen, daher schlägt die Verarbeitung der {0} Bilder unter den ausgewählten Dateien fehl. Alle anderen Dateien werden wie gewohnt verarbeitet."
 
 -- Please choose a template of this format ({0}).
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3262517652"] = "Bitte wählen Sie eine Vorlage in diesem Format ({0})."
@@ -723,12 +723,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Show Expert Settings
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3361153305"] = "Experten-Einstellungen anzeigen"
 
--- All selected files are images, but the selected model cannot read images. Select a model with image support.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3365102967"] = "Alle ausgewählten Dateien sind Bilder, aber das ausgewählte Modell kann keine Bilder lesen. Wählen Sie ein Modell mit Bildunterstützung aus."
-
--- All selected files are images, but the selected model cannot read images. Select a model with image support.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3365102967::INFORMAL"] = "Alle ausgewählten Dateien sind Bilder, aber das ausgewählte Modell kann keine Bilder lesen. Wähle ein Modell mit Bildunterstützung aus."
-
 -- Header of the result column (optional)
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T340994102"] = "Überschrift der Ergebnisspalte (optional)"
 
@@ -740,12 +734,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- The file name of the CSV results table. We add the ending .csv when it is missing. When left empty, we use 'batch-results.csv'.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3439247329::INFORMAL"] = "Der Dateiname der CSV-Ergebnistabelle. Die Endung .csv wird ergänzt, falls sie fehlt. Wenn du das Feld leer lässt, wird „batch-results.csv“ verwendet."
-
--- The selected model cannot read images. Select a model with image support to process this image.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T346986514"] = "Das ausgewählte Modell kann keine Bilder lesen. Wählen Sie ein Modell mit Bildunterstützung aus, um dieses Bild zu verarbeiten."
-
--- The selected model cannot read images. Select a model with image support to process this image.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T346986514::INFORMAL"] = "Das ausgewählte Modell kann keine Bilder lesen. Wähle ein Modell mit Bildunterstützung aus, um dieses Bild zu verarbeiten."
 
 -- Document analysis policy
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3510564924"] = "Regelwerk für die Dokumentenanalyse"
@@ -765,6 +753,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Choose the format of the result files. Pandoc writes all of them except Markdown, and Word files only without a template. AI Studio offers to install Pandoc when it is missing.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3654379631::INFORMAL"] = "Wähle das Format der Ergebnisdateien. Pandoc schreibt alle Formate außer Markdown, Word-Dateien aber nur ohne Vorlage. AI Studio bietet an, Pandoc zu installieren, wenn es fehlt."
 
+-- The image could not be described: {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3684839975"] = "Das Bild konnte nicht beschrieben werden: {0}"
+
 -- Time
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3756319748"] = "Zeit"
 
@@ -776,6 +767,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- Cancel the batch run
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3830551741"] = "Stapellauf abbrechen"
+
+-- The image among the selected files will fail, while all other files are processed as usual. {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3854498283"] = "Die Bilddatei unter den ausgewählten Dateien kann nicht verarbeitet werden; alle anderen Dateien werden wie gewohnt verarbeitet. {0}"
 
 -- Source of the instructions
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3862670863"] = "Quelle der Anweisungen"
@@ -800,6 +794,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- Continue the previous batch run?
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T4037527734"] = "Vorherigen Stapellauf fortsetzen?"
+
+-- All selected files are images, which the AI cannot get. {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T4059884091"] = "Alle ausgewählten Dateien sind Bilder, die die KI nicht verarbeiten kann. {0}"
 
 -- Output mode
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T4132795631"] = "Ausgabemodus"
@@ -840,6 +837,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Enter one punctuation or symbol character.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T469253621::INFORMAL"] = "Gib ein Satz- oder Sonderzeichen ein."
 
+-- The {0} images among the selected files will fail, while all other files are processed as usual. {1}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T481804627"] = "Die {0} Bilder unter den ausgewählten Dateien können nicht verarbeitet werden; alle anderen Dateien werden wie gewohnt verarbeitet. {1}"
+
 -- No, only process files in the selected folder
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T49675965"] = "Nein, nur Dateien im ausgewählten Ordner verarbeiten"
 
@@ -867,6 +867,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- The template of the result files cannot be found. Please check the template, or write the result files without one.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T650109592::INFORMAL"] = "Die Vorlage der Ergebnisdateien kann nicht gefunden werden. Bitte überprüfe die Vorlage oder erstelle die Ergebnisdateien ohne Vorlage."
 
+-- The AI model wrote no usable description of the image.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T722349294"] = "Das KI-Modell hat keine brauchbare Beschreibung des Bildes erstellt."
+
 -- File
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T723007075"] = "Datei"
 
@@ -893,9 +896,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- The AI may use these tools while working on each document. Every tool has to meet the confidence requirements of the selected provider, so a tool may stay unavailable even when it is selected here.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T967206794"] = "Die KI kann diese Werkzeuge bei der Arbeit an jedem Dokument verwenden. Jedes Werkzeug muss die Vertrauensanforderungen des ausgewählten Anbieters erfüllen. Daher kann ein Werkzeug trotz Auswahl hier weiterhin nicht verfügbar sein."
-
--- The selected model cannot read images, so the image among the selected files will fail. All other files are processed as usual.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T9738678"] = "Das ausgewählte Modell kann keine Bilder lesen, daher schlägt die Verarbeitung des Bildes unter den ausgewählten Dateien fehl. Alle anderen Dateien werden wie gewohnt verarbeitet."
 
 -- Pause between files
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T976137570"] = "Pause zwischen Dateien"
@@ -1794,6 +1794,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T2512325161
 -- Transcribe recordings
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T2580687702"] = "Aufnahmen transkribieren"
 
+-- {0} The AI learns only the name of this image.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T2668529893"] = "{0} Die KI lernt nur den Namen dieses Bildes."
+
 -- Nothing of it fits into the context window of the selected model; the model learns only its name.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T2961384605"] = "Nichts davon passt in das Kontextfenster des ausgewählten Modells; das Modell erfährt nur seinen Namen."
 
@@ -1817,9 +1820,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T3928054987
 
 -- Only its beginning was kept.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T4052039157"] = "Nur sein Anfang wurde übernommen."
-
--- The selected model cannot see images; it learns only the name of this one.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T408521866"] = "Das ausgewählte Modell kann keine Bilder sehen; es erfährt nur den Namen dieses Bildes."
 
 -- Applies to all steps: the lab reads it in every conversation and asks you about it.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T4120311495"] = "Gilt für alle Schritte: Das Lab liest es in jedem Gespräch mit und stellt Ihnen Fragen dazu."
@@ -6180,11 +6180,11 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEX
 -- After your own vote on a task, a third model reads both chats and gives its own verdict, without knowing which model wrote which chat. It applies your expectations, values, and goals to every task in the same way and so gives you a second opinion; in the result of the series, you see how often it agreed with you. Since the judge reads both chats in full, it must be allowed to see your data sources as well. It costs one more request per task.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T1606451454::INFORMAL"] = "Nachdem du selbst über eine Aufgabe abgestimmt hast, liest ein drittes Modell beide Chats und gibt ein eigenes Urteil ab, ohne zu wissen, welches Modell welchen Chat geschrieben hat. Der Richter legt deine Erwartungen, Werte und Ziele an jede Aufgabe gleich an und gibt dir so eine zweite Meinung; im Ergebnis der Vergleichsreihe siehst du, wie oft er dir zugestimmt hat. Da er beide Chats vollständig liest, muss er auch deine Datenquellen sehen dürfen. Er kostet eine zusätzliche Anfrage pro Aufgabe."
 
--- Both models work with the same profile, the same tools, and the same data sources, so that the comparison stays fair. AI Studio therefore offers only what each of them may use: the model with the lower confidence decides which tools and data sources you can choose, and the tool selection lists the others with the reason. When both models can search the data sources themselves, they do so with Semantic Search; otherwise, AI Studio searches them with every message for both. In each task, you can attach files to your message, which both models receive; images only when both models can read them.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T2709626367"] = "Beide Modelle verwenden dasselbe Profil, dieselben Werkzeuge und dieselben Datenquellen, damit der Vergleich fair bleibt. AI Studio bietet daher nur an, was beide Modelle nutzen dürfen: Das Modell mit dem geringeren Vertrauensniveau bestimmt, welche Werkzeuge und Datenquellen Sie auswählen können, und die Werkzeugauswahl führt die übrigen mit Begründung auf. Wenn beide Modelle die Datenquellen selbst durchsuchen können, nutzen sie dafür die semantische Suche. Andernfalls durchsucht AI Studio die Datenquellen für beide Modelle bei jeder Nachricht. Bei jeder Aufgabe können Sie Ihrer Nachricht Dateien anhängen, die beide Modelle erhalten – Bilder jedoch nur, wenn beide Modelle sie lesen können."
+-- Both models work with the same profile, the same tools, and the same data sources, so that the comparison stays fair. AI Studio therefore offers only what each of them may use: the model with the lower confidence decides which tools and data sources you can choose, and the tool selection lists the others with the reason. When both models can search the data sources themselves, they do so with Semantic Search; otherwise, AI Studio searches them with every message for both. In each task, you can attach files to your message, which both models receive; images only when both models get them or a description of them.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T1973022102"] = "Beide Modelle arbeiten mit demselben Profil, denselben Werkzeugen und denselben Datenquellen, damit der Vergleich fair bleibt. AI Studio stellt daher nur das bereit, was beide Modelle verwenden dürfen: Das Modell mit der geringeren Konfidenz bestimmt, welche Werkzeuge und Datenquellen Sie auswählen können. In der Werkzeugauswahl werden die übrigen mit einer Begründung aufgeführt. Wenn beide Modelle die Datenquellen selbst durchsuchen können, verwenden sie dafür die semantische Suche. Andernfalls durchsucht AI Studio die Datenquellen für beide bei jeder Nachricht. Bei jeder Aufgabe können Sie Ihrer Nachricht Dateien anhängen, die beide Modelle erhalten. Bilder werden nur dann übermittelt, wenn beide Modelle die Bilder selbst oder eine Beschreibung davon erhalten."
 
--- Both models work with the same profile, the same tools, and the same data sources, so that the comparison stays fair. AI Studio therefore offers only what each of them may use: the model with the lower confidence decides which tools and data sources you can choose, and the tool selection lists the others with the reason. When both models can search the data sources themselves, they do so with Semantic Search; otherwise, AI Studio searches them with every message for both. In each task, you can attach files to your message, which both models receive; images only when both models can read them.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T2709626367::INFORMAL"] = "Beide Modelle verwenden dasselbe Profil, dieselben Werkzeuge und dieselben Datenquellen, damit der Vergleich fair bleibt. AI Studio bietet daher nur an, was beide Modelle nutzen dürfen: Das Modell mit dem geringeren Vertrauensniveau bestimmt, welche Werkzeuge und Datenquellen du auswählen kannst, und die Werkzeugauswahl führt die übrigen mit Begründung auf. Wenn beide Modelle die Datenquellen selbst durchsuchen können, nutzen sie dafür die semantische Suche. Andernfalls durchsucht AI Studio die Datenquellen für beide Modelle bei jeder Nachricht. Bei jeder Aufgabe kannst du deiner Nachricht Dateien anhängen, die beide Modelle erhalten – Bilder jedoch nur, wenn beide Modelle sie lesen können."
+-- Both models work with the same profile, the same tools, and the same data sources, so that the comparison stays fair. AI Studio therefore offers only what each of them may use: the model with the lower confidence decides which tools and data sources you can choose, and the tool selection lists the others with the reason. When both models can search the data sources themselves, they do so with Semantic Search; otherwise, AI Studio searches them with every message for both. In each task, you can attach files to your message, which both models receive; images only when both models get them or a description of them.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T1973022102::INFORMAL"] = "Beide Modelle arbeiten mit demselben Profil, denselben Werkzeugen und denselben Datenquellen, damit der Vergleich fair bleibt. AI Studio stellt daher nur das bereit, was beide Modelle verwenden dürfen: Das Modell mit der geringeren Konfidenz bestimmt, welche Werkzeuge und Datenquellen du auswählen kannst. In der Werkzeugauswahl werden die übrigen mit einer Begründung aufgeführt. Wenn beide Modelle die Datenquellen selbst durchsuchen können, verwenden sie dafür die semantische Suche. Andernfalls durchsucht AI Studio die Datenquellen für beide bei jeder Nachricht. Bei jeder Aufgabe kannst du deiner Nachricht Dateien anhängen, die beide Modelle erhalten. Bilder werden nur dann übermittelt, wenn beide Modelle die Bilder selbst oder eine Beschreibung davon erhalten."
 
 -- Choose the two models you want to compare, e.g., the model you work with every day and a new one. For every task, AI Studio decides at random which model you chat with first, and it hides their names until you look at the result of the series.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T326613437"] = "Wählen Sie die beiden Modelle aus, die Sie vergleichen möchten, zum Beispiel das Modell, mit dem Sie täglich arbeiten, und ein neues Modell. Bei jeder Aufgabe entscheidet AI Studio zufällig, mit welchem Modell Sie zuerst chatten. Die Namen der Modelle bleiben verborgen, bis Sie sich das Ergebnis der Reihe ansehen."
@@ -6321,12 +6321,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIE
 -- Are you sure you want to discard this task with both its chats? It does not count toward the result. This cannot be undone.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3114690087::INFORMAL"] = "Möchtest du diese Aufgabe und beide zugehörigen Chats wirklich verwerfen? Die Aufgabe wird nicht auf das Ergebnis angerechnet. Dies kann nicht rückgängig gemacht werden."
 
--- You cannot attach images in this series, since not both models can read them. Other files, such as documents, work as usual.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3203252119"] = "Sie können in dieser Reihe keine Bilder anhängen, da nicht beide Modelle sie lesen können. Andere Dateien, etwa Dokumente, funktionieren wie gewohnt."
-
--- You cannot attach images in this series, since not both models can read them. Other files, such as documents, work as usual.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3203252119::INFORMAL"] = "Du kannst in dieser Reihe keine Bilder anhängen, da nicht beide Modelle sie lesen können. Andere Dateien, etwa Dokumente, funktionieren wie gewohnt."
-
 -- The result tells you which model answered in which chat. Tasks you decide afterward no longer count as blind: the result shows them apart, and the results of all comparisons leave them out. Do you want to see the result?
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3217444240"] = "Das Ergebnis zeigt Ihnen, welches Modell in welchem Chat geantwortet hat. Aufgaben, die Sie danach entscheiden, gelten nicht mehr als blind: Das Ergebnis weist sie getrennt aus, und die Ergebnisse aller Vergleiche lassen sie weg. Möchten Sie das Ergebnis sehen?"
 
@@ -6339,6 +6333,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIE
 -- Decided tasks so far: {0}. Do you want to test another task?
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3225301908::INFORMAL"] = "Bisher entschiedene Aufgaben: {0}. Möchtest du eine weitere Aufgabe testen?"
 
+-- You cannot attach images in this series. {0} Other files, such as documents, work as usual.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3511046605"] = "In dieser Serie können Sie keine Bilder anhängen. {0} Andere Dateien, z. B. Dokumente, funktionieren wie gewohnt."
+
+-- You cannot attach images in this series. {0} Other files, such as documents, work as usual.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3511046605::INFORMAL"] = "In dieser Serie kannst du keine Bilder anhängen. {0} Andere Dateien, z. B. Dokumente, funktionieren wie gewohnt."
+
 -- Task {0}: your decision
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3586181851"] = "Aufgabe {0}: Ihre Entscheidung"
 
@@ -6350,6 +6350,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIE
 
 -- Setup of this series
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3798429422"] = "Einstellungen dieser Vergleichsreihe"
+
+-- You cannot attach images in this series: The app settings send images to the AI themselves, but not both models can read them. Other files, such as documents, work as usual.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3845975953"] = "In dieser Serie können Sie keine Bilder anhängen: Die App-Einstellungen senden Bilder automatisch an die KI, allerdings können nicht beide Modelle sie lesen. Andere Dateien wie Dokumente funktionieren wie gewohnt."
+
+-- You cannot attach images in this series: The app settings send images to the AI themselves, but not both models can read them. Other files, such as documents, work as usual.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3845975953::INFORMAL"] = "In dieser Serie kannst du keine Bilder anhängen: Die App-Einstellungen senden Bilder automatisch an die KI, allerdings können nicht beide Modelle sie lesen. Andere Dateien wie Dokumente funktionieren wie gewohnt."
 
 -- Hide the result
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T4133577695"] = "Ergebnis ausblenden"
@@ -7011,17 +7017,17 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::PRESENTATIONOCCASIONEXTENSI
 -- Documents and images attached here are source material: the LLM reads them, but puts none of them on a slide.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T101042708"] = "Die hier angehängten Dokumente und Bilder sind Quellenmaterial: Das LLM liest sie, setzt aber keines davon auf eine Folie."
 
--- Attach the pictures which the presentation must show, e.g., photos, diagrams, or screenshots. Each of them goes on exactly one slide with room for a picture. Only PNG and JPEG pictures are possible. An LLM which can read images sees them; any other LLM knows only their file names, so clear names help.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1011018167"] = "Fügen Sie die Bilder hinzu, die die Präsentation zeigen muss, z. B. Fotos, Diagramme oder Screenshots. Jedes davon kommt auf genau eine Folie mit Platz für ein Bild. Es sind nur PNG- und JPEG-Bilder möglich. Ein LLM, das Bilder lesen kann, sieht sie; jedes andere LLM kennt nur ihre Dateinamen, deshalb helfen aussagekräftige Namen."
-
--- Attach the pictures which the presentation must show, e.g., photos, diagrams, or screenshots. Each of them goes on exactly one slide with room for a picture. Only PNG and JPEG pictures are possible. An LLM which can read images sees them; any other LLM knows only their file names, so clear names help.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1011018167::INFORMAL"] = "Füge die Bilder hinzu, die die Präsentation zeigen muss, z. B. Fotos, Diagramme oder Screenshots. Jedes davon kommt auf genau eine Folie mit Platz für ein Bild. Es sind nur PNG- und JPEG-Bilder möglich. Ein LLM, das Bilder lesen kann, sieht sie; jedes andere LLM kennt nur ihre Dateinamen, deshalb helfen aussagekräftige Namen."
-
 -- The LLM is planning the structure of the presentation...
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1047730248"] = "Das LLM plant den Aufbau der Präsentation …"
 
 -- Slides of the template
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1178900119"] = "Folien der Vorlage"
+
+-- Attach the pictures which the presentation must show, e.g., photos, diagrams, or screenshots. Each of them goes on exactly one slide with room for a picture. Only PNG and JPEG pictures are possible. By default, the LLM learns from a description what each picture shows. An LLM which gets neither the picture nor a description knows only the file name, so clear names help.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1306176299"] = "Fügen Sie die Bilder hinzu, die in der Präsentation gezeigt werden müssen, z. B. Fotos, Diagramme oder Screenshots. Jedes Bild wird genau auf einer Folie platziert, die Platz für ein Bild bietet. Es sind nur PNG- und JPEG-Bilder möglich. Standardmäßig erfährt das LLM anhand einer Beschreibung, was auf den einzelnen Bildern zu sehen ist. Ein LLM, dem weder das Bild noch eine Beschreibung vorliegt, kennt nur den Dateinamen. Aussagekräftige Dateinamen sind daher hilfreich."
+
+-- Attach the pictures which the presentation must show, e.g., photos, diagrams, or screenshots. Each of them goes on exactly one slide with room for a picture. Only PNG and JPEG pictures are possible. By default, the LLM learns from a description what each picture shows. An LLM which gets neither the picture nor a description knows only the file name, so clear names help.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1306176299::INFORMAL"] = "Füge die Bilder hinzu, die in der Präsentation gezeigt werden müssen, z. B. Fotos, Diagramme oder Screenshots. Jedes Bild wird genau auf einer Folie platziert, die Platz für ein Bild bietet. Es sind nur PNG- und JPEG-Bilder möglich. Standardmäßig erfährt das LLM anhand einer Beschreibung, was auf den einzelnen Bildern zu sehen ist. Ein LLM, dem weder das Bild noch eine Beschreibung vorliegt, kennt nur den Dateinamen. Aussagekräftige Dateinamen sind daher hilfreich."
 
 -- Important Aspects
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1379883528"] = "Wichtige Aspekte"
@@ -7431,9 +7437,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::ASSISTANTSWOTANALYSIS::T285
 -- At least one SWOT category could not be created. The completed categories remain visible below.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::ASSISTANTSWOTANALYSIS::T3160246784"] = "Mindestens eine SWOT-Kategorie konnte nicht erstellt werden. Die abgeschlossenen Kategorien bleiben unten sichtbar."
 
--- The selected model cannot read images. The SWOT analysis continues without the attached images.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::ASSISTANTSWOTANALYSIS::T3248926642"] = "Das ausgewählte Modell kann keine Bilder verarbeiten. Die SWOT-Analyse wird ohne die angehängten Bilder fortgesetzt."
-
 -- To enhance the validity of the SWOT analysis, please upload supplementary documents that provide empirical or contextual data for a comprehensive internal and external assessment.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::ASSISTANTSWOTANALYSIS::T3485401617"] = "Um die Aussagekraft der SWOT-Analyse zu erhöhen, hängen Sie bitte ergänzende Dokumente an, die empirische oder kontextbezogene Daten für eine umfassende interne und externe Bewertung liefern."
 
@@ -7812,6 +7815,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::
 -- This briefing revision was already imported.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T1732858483"] = "Diese Briefing-Revision wurde bereits importiert."
 
+-- This briefing uses images, which the AI cannot get. {0} You can also remove the images from the briefing.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T1749612752"] = "Dieses Briefing enthält Bilder, auf die die KI nicht zugreifen kann. {0} Sie können die Bilder auch aus dem Briefing entfernen."
+
+-- This briefing uses images, which the AI cannot get. {0} You can also remove the images from the briefing.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T1749612752::INFORMAL"] = "Dieses Briefing enthält Bilder, auf die die KI nicht zugreifen kann. {0} Du kannst die Bilder auch aus dem Briefing entfernen."
+
 -- Please select a provider.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T1809312323"] = "Bitte wählen Sie einen Anbieter aus."
 
@@ -7898,12 +7907,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::
 
 -- Creates a new version from the current sources and instructions while keeping the current structure and design.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T2703645157"] = "Erstellt eine neue Version aus dem aktuellen Ausgangsmaterial und den aktuellen Anweisungen, wobei die bestehende Struktur und das Design beibehalten werden."
-
--- Images are not supported by the selected provider and model. Select a model with image support, or remove the image sources.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T2720475627"] = "Bilder werden vom ausgewählten Anbieter und Modell nicht unterstützt. Wählen Sie ein Modell mit Bildunterstützung aus oder entfernen Sie die Bildquellen."
-
--- Images are not supported by the selected provider and model. Select a model with image support, or remove the image sources.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T2720475627::INFORMAL"] = "Bilder werden vom ausgewählten Anbieter und Modell nicht unterstützt. Wähle ein Modell mit Bildunterstützung aus oder entferne die Bildquellen."
 
 -- Import as copy
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T2745663129"] = "Als Kopie importieren"
@@ -8403,6 +8406,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTE
 -- This briefing has no provider selected. Please select a provider before you generate a briefing.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTENSIONS::T3834145318::INFORMAL"] = "Für dieses Briefing ist kein Anbieter ausgewählt. Bitte wähle einen Anbieter aus, bevor du ein Briefing erstellst."
 
+-- The AI did not get every image of this briefing. Please try again, or remove the affected images.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTENSIONS::T3960477528"] = "Die KI hat nicht alle Bilder in diesem Briefing erhalten. Bitte versuchen Sie es erneut oder entfernen Sie die betroffenen Bilder."
+
+-- The AI did not get every image of this briefing. Please try again, or remove the affected images.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTENSIONS::T3960477528::INFORMAL"] = "Die KI hat nicht alle Bilder in diesem Briefing erhalten. Bitte versuche es erneut oder entferne die betroffenen Bilder."
+
 -- The selected model lacks a capability this briefing needs. Please select another model.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTENSIONS::T4066127340"] = "Dem ausgewählten Modell fehlt eine für dieses Briefing erforderliche Fähigkeit. Bitte wählen Sie ein anderes Modell aus."
 
@@ -8576,6 +8585,9 @@ UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2544592344"] = "Diese N
 
 -- Arguments
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2738624831"] = "Argumente"
+
+-- The model '{0}' of the provider '{1}' describes the attached images for the AI...
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2751471190"] = "Das Modell „{0}“ des Anbieters „{1}“ beschreibt die angehängten Bilder für die KI ..."
 
 -- The model is thinking...
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2807374097"] = "Das Modell denkt nach …"
@@ -9143,6 +9155,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4183453875"] = "Alle an d
 
 -- Heading
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4231005109"] = "Überschrift"
+
+-- plus {0} image(s), which count once they are described
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4239002952"] = "plus {0} Bild(er), die erst nach der Beschreibung mitgezählt werden"
 
 -- Please select the workspace where you want to move the chat to.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T474393241"] = "Bitte wählen Sie den Arbeitsbereich aus, in den Sie den Chat verschieben möchten."
@@ -11475,11 +11490,11 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIP
 -- AI Task: Image Description
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T2972723277"] = "KI-Aufgabe: Bildbeschreibung"
 
--- The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words and answers questions of the AI about it. The AI receives only these texts. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T985902334"] = "Mit den Datei-Werkzeugen kann die KI eines Chats Bilder aus Ihren Ordnern lesen. Die KI selbst sieht diese Bilder nie: Ein Modell, das Bilder verarbeiten kann, beschreibt sie in Worten und beantwortet Fragen der KI dazu. Die KI erhält nur diese Texte. AI Studio speichert eine Beschreibung, bis sie 30 Tage lang nicht mehr verwendet wurde. So muss dasselbe Bild nicht erneut beschrieben werden."
+-- AI Studio finds hidden instructions in texts, but not in images. So the AI of a chat or an assistant does not get an image itself: a model which accepts images describes it in words and answers questions about it, and the AI receives only these texts, after AI Studio checked them. This counts for images you attach as well as for those which the AI reads in your folders. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description. Under 'App Options', you choose whether the AI gets images this way.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T4121335827"] = "AI Studio erkennt versteckte Anweisungen in Texten, aber nicht in Bildern. Die KI in einem Chat oder Assistenten bekommt das Bild also nicht direkt zu sehen: Ein Modell, das Bilder verarbeiten kann, beschreibt es in Worten und beantwortet Fragen dazu. Die KI erhält nur diese Texte, nachdem AI Studio sie überprüft hat. Das gilt sowohl für Bilder, die Sie anhängen, als auch für Bilder, die die KI in Ihren Ordnern liest. AI Studio speichert eine Beschreibung, bis sie 30 Tage lang nicht mehr verwendet wurde. So muss dasselbe Bild nicht erneut beschrieben werden. Unter „App-Optionen“ wählen Sie aus, ob die KI Bilder auf diese Weise erhält."
 
--- The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words and answers questions of the AI about it. The AI receives only these texts. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T985902334::INFORMAL"] = "Mit den Datei-Werkzeugen kann die KI eines Chats Bilder aus deinen Ordnern lesen. Die KI selbst sieht diese Bilder nie: Ein Modell, das Bilder verarbeiten kann, beschreibt sie in Worten und beantwortet Fragen der KI dazu. Die KI erhält nur diese Texte. AI Studio speichert eine Beschreibung, bis sie 30 Tage lang nicht mehr verwendet wurde. So muss dasselbe Bild nicht erneut beschrieben werden."
+-- AI Studio finds hidden instructions in texts, but not in images. So the AI of a chat or an assistant does not get an image itself: a model which accepts images describes it in words and answers questions about it, and the AI receives only these texts, after AI Studio checked them. This counts for images you attach as well as for those which the AI reads in your folders. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description. Under 'App Options', you choose whether the AI gets images this way.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T4121335827::INFORMAL"] = "AI Studio erkennt versteckte Anweisungen in Texten, aber nicht in Bildern. Die KI in einem Chat oder Assistenten bekommt das Bild also nicht direkt zu sehen: Ein Modell, das Bilder verarbeiten kann, beschreibt es in Worten und beantwortet Fragen dazu. Die KI erhält nur diese Texte, nachdem AI Studio sie überprüft hat. Das gilt sowohl für Bilder, die du anhängst, als auch für Bilder, die die KI in deinen Ordnern liest. AI Studio speichert eine Beschreibung, bis sie 30 Tage lang nicht mehr verwendet wurde. So muss dasselbe Bild nicht erneut beschrieben werden. Unter „App-Optionen“ wählst du aus, ob die KI Bilder auf diese Weise erhält."
 
 -- Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKRETRIEVALCONTEXTVALIDATION::T1490986595"] = "Jede Validierung ist eine eigene Anfrage. Mehr gleichzeitige Validierungen bedeuten also entsprechend viele gleichzeitige Anfragen. Einige Anbieter begrenzen die Anzahl der Anfragen pro Minute. Wenn Sie unsicher sind, wählen Sie eine niedrige Einstellung zwischen 1 und 6 Validierungen."
@@ -11657,6 +11672,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1909339369"]
 
 -- Your organization has disabled update checks and installations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1909339369::INFORMAL"] = "Deine Organisation hat die Suche nach Updates und deren Installation deaktiviert."
+
+-- Somebody may hide instructions to the AI in an image, e.g., in a screenshot or a photo (prompt injection). AI Studio finds such instructions in texts, but not in images. By default, a model which accepts images therefore describes each image in words and answers questions about it. The AI of your chat or assistant gets only these texts, after AI Studio checked them. You choose that model under 'AI Task: Image Description'. An AI which gets the image itself sees more details, but also the instructions hidden in it. Images which the AI reads in your folders never reach it as the image itself.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1916306954"] = "Jemand könnte Anweisungen an die KI in einem Bild verstecken, zum Beispiel in einem Screenshot oder Foto (Prompt Injection). AI Studio erkennt solche Anweisungen in Texten, aber nicht in Bildern. Deshalb beschreibt standardmäßig ein Modell, das Bilder verarbeiten kann, jedes Bild in Worten und beantwortet Fragen dazu. Die KI in Ihrem Chat oder Assistenten erhält nur diese Texte, nachdem AI Studio sie geprüft hat. Sie wählen dieses Modell unter „KI-Aufgabe: Bildbeschreibung“ aus. Eine KI, der das Bild selbst übermittelt wird, erkennt mehr Details, aber auch die darin versteckten Anweisungen. Bilder, die die KI in Ihren Ordnern ausliest, werden ihr nie als Bild selbst übermittelt."
+
+-- Somebody may hide instructions to the AI in an image, e.g., in a screenshot or a photo (prompt injection). AI Studio finds such instructions in texts, but not in images. By default, a model which accepts images therefore describes each image in words and answers questions about it. The AI of your chat or assistant gets only these texts, after AI Studio checked them. You choose that model under 'AI Task: Image Description'. An AI which gets the image itself sees more details, but also the instructions hidden in it. Images which the AI reads in your folders never reach it as the image itself.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1916306954::INFORMAL"] = "Jemand könnte Anweisungen an die KI in einem Bild verstecken, zum Beispiel in einem Screenshot oder Foto (Prompt Injection). AI Studio erkennt solche Anweisungen in Texten, aber nicht in Bildern. Deshalb beschreibt standardmäßig ein Modell, das Bilder verarbeiten kann, jedes Bild in Worten und beantwortet Fragen dazu. Die KI in deinem Chat oder Assistenten erhält nur diese Texte, nachdem AI Studio sie geprüft hat. Du wählst dieses Modell unter „KI-Aufgabe: Bildbeschreibung“ aus. Eine KI, der das Bild selbst übermittelt wird, erkennt mehr Details, aber auch die darin versteckten Anweisungen. Bilder, die die KI in deinen Ordnern ausliest, werden ihr nie als Bild selbst übermittelt."
 
 -- Shows a dialog listing the removed passages, together with an explanation and an external reference.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2005319120"] = "Zeigt einen Dialog mit den entfernten Textstellen sowie einer Erklärung und einer externen Referenz an."
@@ -11861,6 +11882,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T476576809"] 
 
 -- AI Studio cannot install updates into this installation. Contact the person or organization that installed it for new versions.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T476576809::INFORMAL"] = "AI Studio kann in dieser Installation keine Updates installieren. Wende dich für neue Versionen an die Person oder Organisation, die die Installation vorgenommen hat."
+
+-- How does the AI get images?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T56972390"] = "Wie kommt die KI an Bilder?"
 
 -- Applies when you export providers, data sources, or tool settings with their API keys, tokens, or passwords. The protected format makes AI Studio refuse every value which was encrypted with another secret, but versions before v26.10.1 cannot read it. Keep the compatible format until every computer in your organization runs v26.10.1 or newer. Both formats use the same encryption secret.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T602260056"] = "Gilt, wenn Sie Anbieter, Datenquellen oder Werkzeugeinstellungen zusammen mit den zugehörigen API-Schlüsseln, Token oder Passwörtern exportieren. Im geschützten Format lehnt AI Studio alle Werte ab, die mit einem anderen Geheimnis verschlüsselt wurden. Versionen vor v26.10.1 können dieses Format jedoch nicht lesen. Verwenden Sie weiterhin das kompatible Format, bis auf allen Rechnern Ihrer Organisation v26.10.1 oder eine neuere Version installiert ist. Beide Formate verwenden dasselbe Geheimnis für die Verschlüsselung."
@@ -13358,6 +13382,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::BATCHPROCESSINGRESUMEDIALOG::T900713019"] = 
 
 -- The summary grew too long. The AI is shortening it...
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CHATCOMPRESSIONDIALOG::T1307726948"] = "Die Zusammenfassung ist zu lang geworden. Die KI kürzt sie gerade …"
+
+-- The summary takes in the descriptions of the images attached in this chat, and what the conversation said about them. The AI does not look at the images again.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CHATCOMPRESSIONDIALOG::T1320992479"] = "Die Zusammenfassung berücksichtigt die Beschreibungen der in diesem Chat angehängten Bilder und die Aussagen im Gespräch über sie. Die KI sieht sich die Bilder nicht erneut an."
 
 -- This chat holds data which the model picked for compressing chats must not see, so the model of this chat writes the summary.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CHATCOMPRESSIONDIALOG::T1403809223"] = "Dieser Chat enthält Daten, die das zum Komprimieren von Chats ausgewählte Modell nicht sehen darf, deshalb schreibt das Modell dieses Chats die Zusammenfassung."
@@ -15393,11 +15420,20 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T1205126512"] = "Bitte 
 -- Please wait while we load the content of your file. Depending on the file type and size, this may take a moment.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T1205126512::INFORMAL"] = "Bitte warte, während wir den Inhalt deiner Datei laden. Je nach Dateityp und -größe kann dies einen Moment dauern."
 
+-- The AI received a text about your image instead of the image. You can read it formatted or as plain text.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T1264088531"] = "Die KI hat statt des Bildes einen Text über Ihr Bild erhalten. Sie können ihn formatiert oder als Klartext lesen."
+
+-- The AI received a text about your image instead of the image. You can read it formatted or as plain text.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T1264088531::INFORMAL"] = "Die KI hat statt des Bildes einen Text über dein Bild erhalten. Du kannst ihn formatiert oder als Klartext lesen."
+
 -- This is the text the AI received from your file when you first sent it. Later changes to the file do not reach the AI in this chat.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T160563952"] = "Dies ist der Text, den die KI aus Ihrer Datei erhalten hat, als Sie die Datei zum ersten Mal gesendet haben. Spätere Änderungen an der Datei erreichen die KI in diesem Chat nicht."
 
 -- This is the text the AI received from your file when you first sent it. Later changes to the file do not reach the AI in this chat.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T160563952::INFORMAL"] = "Dies ist der Text, den die KI aus deiner Datei erhalten hat, als du die Datei zum ersten Mal gesendet hast. Spätere Änderungen an der Datei erreichen die KI in diesem Chat nicht."
+
+-- Image and the text the AI received about it
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T1897150917"] = "Bild und der Text, den die KI dazu erhalten hat"
 
 -- Load file
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T2129302565"] = "Datei laden"
@@ -15431,6 +15467,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T3448155331"] = "Schlie
 
 -- Loaded Content
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T3529911749"] = "Geladener Inhalt"
+
+-- What the image contributes to the message
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T3763231870"] = "Was das Bild zur Nachricht beiträgt"
+
+-- Attached image
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T4088393460"] = "Angehängtes Bild"
 
 -- The file could not be found. It may have been moved, renamed, or deleted, or it is otherwise inaccessible.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T430625309"] = "Die Datei konnte nicht gefunden werden. Möglicherweise wurde sie verschoben, umbenannt oder gelöscht oder ist aus einem anderen Grund nicht zugänglich."
@@ -17075,6 +17117,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T3909191077::INFORM
 
 -- Remove this attachment.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T3933470258"] = "Diesen Anhang entfernen."
+
+-- The AI gets a description of this image, not the image itself.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T4039723584"] = "Die KI erhält eine Beschreibung dieses Bildes, nicht das Bild selbst."
 
 -- Loaded by the AI from {0}.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T609750584"] = "Die KI hat diese Datei von {0} geladen."
@@ -21825,6 +21870,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T314851818"
 -- Leave the field empty
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3329363834"] = "Platzhalter leer lassen"
 
+-- As a description, which AI Studio checks for hidden instructions
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T335659068"] = "Als Beschreibung, die AI Studio auf versteckte Anweisungen überprüft."
+
 -- Compress automatically and replace the earlier messages
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T340081694"] = "Automatisch komprimieren und die bisherigen Nachrichten ersetzen"
 
@@ -21842,6 +21890,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3587225583
 
 -- Disable workspaces
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3612390107"] = "Arbeitsbereiche deaktivieren"
+
+-- As the image itself, without protection against hidden instructions
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3643295"] = "Wie das Bild selbst, ohne Schutz vor versteckten Anweisungen"
 
 -- Toggle the sidebar: show the workspaces next to the chat when desired
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3711207137"] = "Seitenleiste umschalten: Arbeitsbereiche bei Bedarf neben dem Chat anzeigen"
@@ -21887,6 +21938,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T75376144"]
 
 -- No automatic maintenance for disappearing chats; old chats will never be deleted
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T803751240"] = "Selbstlöschende Chats: keine automatische Wartung; alte Chats werden nie gelöscht"
+
+-- Not at all
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T838681112"] = "Überhaupt nicht"
 
 -- Delete disappearing chats older than 90 days
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T869922627"] = "Selbstlöschende Chats: Chats löschen, die älter als 90 Tage sind"
@@ -23372,6 +23426,63 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3856349591"] = "AI Studio kann di
 
 -- This entry names no folder by its full path.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T702174891"] = "Dieser Eintrag nennt keinen Ordner mit seinem vollständigen Pfad."
+
+-- The AI gets a description of this image, not the image itself. The model '{0}' of the provider '{1}' describes it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGECHECK::T1575374813"] = "Die KI erhält eine Beschreibung dieses Bildes, nicht das Bild selbst. Das Modell „{0}“ des Anbieters „{1}“ beschreibt es."
+
+-- The AI gets neither this image nor a description of it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGECHECK::T2995571349"] = "Die KI erhält weder dieses Bild noch eine Beschreibung davon."
+
+-- The AI gets the image itself, which the protection against prompt injections does not check.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGECHECK::T3274544088"] = "Die KI erhält das Bild selbst, das der Prompt-Injection-Schutz nicht überprüft."
+
+-- The AI gets a description of this image, not the image itself.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGECHECK::T4039723584"] = "Die KI erhält eine Beschreibung dieses Bildes, nicht das Bild selbst."
+
+-- The image '{0}' was not attached: The app settings send images to the AI themselves, but the selected model accepts none. Please select a model which accepts images.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T1601431903"] = "Das Bild '{0}' wurde nicht angehängt: Laut den App-Einstellungen werden Bilder automatisch an die KI gesendet, aber das ausgewählte Modell unterstützt keine Bilder. Bitte wählen Sie ein Modell aus, das Bilder unterstützt."
+
+-- The image '{0}' was not attached: The app settings send images to the AI themselves, but the selected model accepts none. Please select a model which accepts images.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T1601431903::INFORMAL"] = "Das Bild '{0}' wurde nicht angehängt: Laut den App-Einstellungen werden Bilder automatisch an die KI gesendet, aber das ausgewählte Modell unterstützt keine Bilder. Bitte wähle ein Modell aus, das Bilder unterstützt."
+
+-- AI Studio found no AI model which may describe images. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T1671916388"] = "AI Studio hat kein KI-Modell gefunden, das Bilder beschreiben kann. Ein solches Modell muss Bilder verarbeiten können, und seinem Anbieter muss mindestens genauso sehr vertraut werden wie dem von Ihnen ausgewählten Anbieter. Sie können das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- AI Studio found no AI model which may describe images. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T1671916388::INFORMAL"] = "AI Studio hat kein KI-Modell gefunden, das Bilder beschreiben kann. Ein solches Modell muss Bilder verarbeiten können, und seinem Anbieter muss mindestens genauso sehr vertraut werden wie dem von dir ausgewählten Anbieter. Du kannst das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- The app settings let the AI get no images.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T1993618559"] = "In den App-Einstellungen können Sie festlegen, dass die KI keine Bilder erhält."
+
+-- The image '{0}' was not attached: AI Studio found no AI model which may describe it. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T2106509095"] = "Das Bild „{0}“ wurde nicht angehängt: AI Studio hat kein KI-Modell gefunden, das es beschreiben kann. Ein solches Modell muss Bilder verarbeiten können und sein Anbieter muss mindestens so vertrauenswürdig sein wie der von Ihnen ausgewählte Anbieter. Sie können das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- The image '{0}' was not attached: AI Studio found no AI model which may describe it. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T2106509095::INFORMAL"] = "Das Bild „{0}“ wurde nicht angehängt: AI Studio hat kein KI-Modell gefunden, das es beschreiben kann. Ein solches Modell muss Bilder verarbeiten können und sein Anbieter muss mindestens so vertrauenswürdig sein wie der von dir ausgewählte Anbieter. Du kannst das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- AI Studio found no AI model which may describe the attached images, so the AI answers without them. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T3228684673"] = "AI Studio hat kein KI-Modell gefunden, das die angehängten Bilder beschreiben kann. Daher antwortet die KI ohne sie. Ein solches Modell muss Bilder verarbeiten können, und sein Anbieter muss mindestens so vertrauenswürdig sein wie der Anbieter, den Sie ausgewählt haben. Sie können das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- AI Studio found no AI model which may describe the attached images, so the AI answers without them. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T3228684673::INFORMAL"] = "AI Studio hat kein KI-Modell gefunden, das die angehängten Bilder beschreiben kann. Daher antwortet die KI ohne sie. Ein solches Modell muss Bilder verarbeiten können, und sein Anbieter muss mindestens so vertrauenswürdig sein wie der Anbieter, den du ausgewählt hast. Du kannst das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- The image '{0}' was not attached, because the app settings let the AI get no images.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T34889143"] = "Das Bild „{0}“ wurde nicht angehängt, weil die App-Einstellungen verhindern, dass die KI Bilder erhält."
+
+-- The app settings send images to the AI themselves, but the selected model accepts none.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T3571619669"] = "Laut den App-Einstellungen werden Bilder an die KI gesendet, das ausgewählte Modell unterstützt jedoch keine Bilder."
+
+-- The selected model accepts no images, so it answers without the attached ones.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T4292364982"] = "Das ausgewählte Modell kann keine Bilder verarbeiten und antwortet daher ohne die angehängten Bilder."
+
+-- The app settings let the AI get no images, so it answers without the attached ones.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T816618099"] = "In den App-Einstellungen können Sie verhindern, dass die KI Bilder erhält. Sie antwortet dann ohne die angehängten Bilder."
+
+-- The image '{0}' could not be described, so the AI learns nothing about it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGESERVICE::T2503717762"] = "Das Bild „{0}“ konnte nicht beschrieben werden, sodass die KI nichts darüber lernt."
+
+-- The image '{0}' could not be described, so the AI learns nothing about it. The provider reported: '{1}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGESERVICE::T2880181956"] = "Das Bild „{0}“ konnte nicht beschrieben werden, sodass die KI nichts darüber lernen kann. Der Anbieter meldete: „{1}“"
 
 -- The chosen encoding cannot carry your username or your password to this server: it lacks one of their characters, or the server accepts no other encoding than UTF-8. AI Studio did not try to sign in, so that your account is not locked. Choose another encoding in the server details of the mailbox, or ask your IT department which one the server expects.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILBOXCONNECTIONFAILUREEXTENSIONS::T1203063005"] = "Die ausgewählte Zeichenkodierung kann Ihren Benutzernamen oder Ihr Passwort nicht an diesen Server übertragen: Sie unterstützt mindestens eines der darin enthaltenen Zeichen nicht, oder der Server akzeptiert ausschließlich UTF-8. AI Studio hat deshalb keinen Anmeldeversuch unternommen, damit Ihr Konto nicht gesperrt wird. Wählen Sie in den Servereinstellungen des Postfachs eine andere Zeichenkodierung aus, oder fragen Sie Ihre IT-Abteilung, welche Zeichenkodierung der Server erwartet."
@@ -27177,6 +27288,39 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTE
 -- Tool calling support is not enabled by default for this model, but you can enable this capability in the expert settings of the provider if you are sure the model supports it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTENSIONS::T3805542503::INFORMAL"] = "Die Unterstützung für Werkzeug-Aufrufe ist für dieses Modell standardmäßig nicht aktiviert, aber du kannst diese Funktion in den Experten-Einstellungen des Anbieters aktivieren, wenn du sicher bist, dass das Modell dies unterstützt."
 
+-- Lets the AI ask about details of the images you attached to a chat. An AI model which reads images looks at them and answers.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1129741622"] = "Damit können Sie die KI nach Details zu Bildern fragen, die Sie an einen Chat angehängt haben. Ein KI-Modell, das Bilder analysieren kann, betrachtet sie und antwortet."
+
+-- Lets the AI ask about details of the images you attached to a chat. An AI model which reads images looks at them and answers.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1129741622::INFORMAL"] = "Damit kannst du die KI nach Details zu Bildern fragen, die du an einen Chat angehängt hast. Ein KI-Modell, das Bilder analysieren kann, betrachtet sie und antwortet."
+
+-- The question is: '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1460573964"] = "Die Frage lautet: „{0}“"
+
+-- None of the configured AI models may look at this image right now, so AI Studio will not send it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1732197609"] = "Keines der konfigurierten KI-Modelle kann dieses Bild derzeit ansehen. Daher sendet AI Studio es nicht."
+
+-- The app settings no longer let an AI model describe the attached images, so AI Studio did not ask about the image.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1810097685"] = "Die App-Einstellungen erlauben einem KI-Modell nicht mehr, die angehängten Bilder zu beschreiben. Deshalb hat AI Studio nicht nach dem Bild gefragt."
+
+-- None of the configured AI models may look at this image right now, so AI Studio did not ask about it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T2544704260"] = "Keines der konfigurierten KI-Modelle kann dieses Bild derzeit verarbeiten. Daher hat AI Studio nicht danach gefragt."
+
+-- The AI wants to know more about the attached image '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T2905732735"] = "Die KI möchte mehr über das angehängte Bild „{0}“ erfahren."
+
+-- Ask About Attached Image
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T3326976636"] = "Zum angehängten Bild fragen"
+
+-- The context window of the current AI model is nearly full, so AI Studio did not ask about the image. A new chat has room for it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T445871921"] = "Das Kontextfenster des aktuellen KI-Modells ist fast voll, daher hat AI Studio nicht nach dem Bild gefragt. In einem neuen Chat ist dafür Platz."
+
+-- AI Studio sends the image to the model '{0}' of the provider '{1}', which answers the question.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T500955600"] = "AI Studio sendet das Bild an das Modell „{0}“ des Anbieters „{1}“, das die Frage beantwortet."
+
+-- AI Studio sends the image to an AI model, which answers the question.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T756538864"] = "AI Studio sendet das Bild an ein KI-Modell, das die Frage beantwortet."
+
 -- (Optional) Overall timeout in seconds for reading the results right away, at most {0}. A result which is not read by then counts as failed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1004195615"] = "(Optional) Gesamtzeitlimit in Sekunden für das sofortige Lesen der Ergebnisse, höchstens {0}. Ein Ergebnis, das bis dahin nicht gelesen wurde, gilt als fehlgeschlagen."
 
@@ -27291,12 +27435,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The fixed folder '{0}' is out of reach for the AI. {1}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1547081877"] = "Der feste Ordner „{0}“ ist für die KI nicht erreichbar. {1}"
 
--- (Optional) Whether the AI may read images from your folders, such as photos, screenshots, or diagrams. The AI never sees such an image itself: AI Studio sends it to a model which accepts images, describes it in words, and answers questions of the AI about it. The AI receives only these texts. You choose that model in the app settings, among the AI tasks. The protection against prompt injection checks these texts, but it cannot check the image itself, so a manipulated image might lead that model to a wrong description. On is the default.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1876693727"] = "(Optional) Ob die KI Bilder aus Ihren Ordnern lesen darf, z. B. Fotos, Screenshots oder Diagramme. Die KI selbst bekommt solche Bilder nie zu sehen: AI Studio sendet sie an ein Modell, das Bilder verarbeiten kann, sie in Worten beschreibt und Fragen der KI dazu beantwortet. Die KI erhält nur diese Texte. Sie wählen dieses Modell in den App-Einstellungen unter den KI-Aufgaben aus. Der Schutz vor Prompt-Injection prüft diese Texte, kann aber das Bild selbst nicht prüfen. Ein manipuliertes Bild könnte das Modell daher zu einer falschen Beschreibung verleiten. Standard ist „An“."
-
--- (Optional) Whether the AI may read images from your folders, such as photos, screenshots, or diagrams. The AI never sees such an image itself: AI Studio sends it to a model which accepts images, describes it in words, and answers questions of the AI about it. The AI receives only these texts. You choose that model in the app settings, among the AI tasks. The protection against prompt injection checks these texts, but it cannot check the image itself, so a manipulated image might lead that model to a wrong description. On is the default.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1876693727::INFORMAL"] = "(Optional) Ob die KI Bilder aus deinen Ordnern lesen darf, z. B. Fotos, Screenshots oder Diagramme. Die KI selbst bekommt solche Bilder nie zu sehen: AI Studio sendet sie an ein Modell, das Bilder verarbeiten kann, sie in Worten beschreibt und Fragen der KI dazu beantwortet. Die KI erhält nur diese Texte. Du wählst dieses Modell in den App-Einstellungen unter den KI-Aufgaben aus. Der Schutz vor Prompt-Injection prüft diese Texte, kann aber das Bild selbst nicht prüfen. Ein manipuliertes Bild könnte das Modell daher zu einer falschen Beschreibung verleiten. Standard ist „An“."
-
 -- (Optional) In which folders the AI may find and read files. By default, these are the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit the AI to the folders you choose in the chat. Either way, you confirm every call before it runs.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1894046092"] = "(Optional) In welchen Ordnern die KI Dateien finden und lesen darf. Standardmäßig sind das die festen Ordner unten – sofern Sie sie nicht ändern, ist das Ihr Benutzerordner – zusammen mit den Ordnern, die Sie im Chat auswählen, z. B. einem Laufwerk außerhalb Ihres Benutzerordners. Sie können die KI auch auf die Ordner beschränken, die Sie im Chat auswählen. In beiden Fällen bestätigen Sie jeden Aufruf, bevor er läuft."
 
@@ -27305,9 +27443,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Folders the AI Reaches
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1971575946"] = "Für die KI erreichbare Ordner"
-
--- Reading Images
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1975666047"] = "Bilder lesen"
 
 -- Maximum Characters per Read
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T2105458268"] = "Maximale Zeichen pro Lesevorgang"
@@ -27495,11 +27630,11 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI asks about the image: '{0}'
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T1886821201"] = "Die KI stellt eine Frage zum Bild: „{0}“"
 
--- Reading images is switched off in the settings of the Files tools, so AI Studio did not read the image.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2443878166"] = "Das Lesen von Bildern ist in den Einstellungen der Datei-Werkzeuge ausgeschaltet. Deshalb hat AI Studio das Bild nicht gelesen."
-
 -- None of the configured AI models reads images and may see this one, so AI Studio did not read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2583924510"] = "Keines der eingerichteten KI-Modelle kann Bilder lesen und darf dieses Bild sehen. Deshalb hat AI Studio es nicht gelesen."
+
+-- The app settings let the AI get no images, so AI Studio did not read the image.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2692187873"] = "Aufgrund der App-Einstellungen erhielt die KI keine Bilder. Daher hat AI Studio das Bild nicht analysiert."
 
 -- None of the configured AI models reads images and may see this one, so AI Studio will not read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2871040319"] = "Keines der eingerichteten KI-Modelle kann Bilder lesen und darf dieses Bild sehen. Deshalb wird AI Studio es nicht lesen."
@@ -28371,9 +28506,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 -- Only documents from public addresses
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3169922088"] = "Nur Dokumente von öffentlichen Adressen"
 
--- Off: the AI reads no images
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3243338353"] = "Aus: Die KI liest keine Bilder"
-
 -- Only the folders chosen in the chat
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3835385927"] = "Nur die im Chat ausgewählten Ordner"
 
@@ -28382,9 +28514,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 
 -- Off: the AI reads documents for the current answer only
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T533099037"] = "Aus: Die KI liest Dokumente nur für die aktuelle Antwort"
-
--- On: a model describes each image, and the AI gets the description
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T66622650"] = "An: Ein Modell beschreibt jedes Bild, und die KI erhält die Beschreibung"
 
 -- Any language
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T747012729"] = "Beliebige Sprache"
@@ -28706,9 +28835,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::VALIDATION::FILEEXTENSIONVALIDATION::T40413515
 
 -- Executables are not allowed
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::VALIDATION::FILEEXTENSIONVALIDATION::T4167762413"] = "Ausführbare Dateien sind nicht erlaubt"
-
--- Images are not supported by the selected provider and model
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::VALIDATION::FILEEXTENSIONVALIDATION::T999194030"] = "Bilder werden vom ausgewählten Anbieter und Modell nicht unterstützt."
 
 -- The hostname is not a valid HTTP(S) URL.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::VALIDATION::PROVIDERVALIDATION::T1013354736"] = "Der Hostname ist keine gültige HTTP(S)-URL."
