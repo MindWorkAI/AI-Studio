@@ -234,6 +234,54 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
             await messageBus.SendWarning(new(AppIcons.IMAGE_NOT_SUPPORTED, check.Issue.MessageForRequest));
     }
 
+    /// <summary>
+    /// Whether the chat kept a text about at least one image of the given messages which may still reach an AI.
+    /// </summary>
+    /// <remarks>
+    /// Whoever switched images off wants no AI to learn what they show, the kept texts included.
+    /// </remarks>
+    /// <param name="messages">The messages of the chat.</param>
+    public bool HasKeptTexts(IEnumerable<ContentBlock> messages) =>
+        settingsManager.ConfigurationData.App.ImageInputMode is not ImageInputMode.DISABLED && messages.Any(block => block.Content is ContentText text && text.AttachedImages.Any(image => image.ProvenanceId is not null));
+
+    /// <summary>
+    /// Reads what the chat kept about the images of some of its messages, for a request which reads the messages without looking at an image.
+    /// </summary>
+    /// <remarks>
+    /// Nobody describes an image for it, so a chat full of images costs no further request.
+    /// </remarks>
+    /// <param name="thread">The chat, which decides about the numbers of the images.</param>
+    /// <param name="messages">The messages to read.</param>
+    /// <param name="within">The action the request belongs to, which reports what the filter removed; null when it is one of its own.</param>
+    /// <returns>The filtered texts by their messages. A message is missing when the chat kept no text about any of its images.</returns>
+    public async Task<IReadOnlyDictionary<ContentBlock, PreparedImages>> ReadKeptTextsAsync(ChatThread thread, IReadOnlyCollection<ContentBlock> messages, PromptInjectionReportingScope? within = null)
+    {
+        var keptTexts = new Dictionary<ContentBlock, PreparedImages>(ReferenceEqualityComparer.Instance);
+        if (!this.HasKeptTexts(messages))
+            return keptTexts;
+
+        await using var reportingScope = guardService.BeginAction(within);
+        var asked = messages.ToHashSet<ContentBlock>(ReferenceEqualityComparer.Instance);
+        var blocks = MessagesWithImagesOf(thread);
+        var storedTexts = await this.ReadStoredTextsAsync(blocks.Where(asked.Contains).ToList(), reportingScope);
+        var number = 1;
+        foreach (var block in blocks)
+        {
+            var images = TextOf(block).AttachedImages;
+            var texts = new Dictionary<string, AttachedImageText>(StringComparer.Ordinal);
+            foreach (var image in images)
+                if (KeptTextOf(image, storedTexts) is { } kept)
+                    texts[image.FilePath] = kept;
+
+            if (texts.Count > 0)
+                keptTexts[block] = new PreparedImages(ImageDelivery.DESCRIBED, number, texts);
+
+            number += images.Count;
+        }
+
+        return keptTexts;
+    }
+
     private static ContentText TextOf(ContentBlock block) => (ContentText)block.Content!;
 
     /// <summary>
@@ -361,7 +409,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     /// </remarks>
     private async Task<PreparedImage> PrepareImageAsync(FileAttachment image, string question, bool isToAnswer, DescribingRun run, CancellationToken token)
     {
-        var kept = KeptTextOf(image, run);
+        var kept = KeptTextOf(image, run.StoredTexts);
         var isChanged = kept is not null && run.KeepsTexts && settingsManager.ConfigurationData.Chat.ReadChangedAttachmentsAgain && image.ChangedSinceStored();
         var isAnswerMissing = kept is { Answer.Length: 0 } && question.Length > 0 && isToAnswer && File.Exists(image.FilePath);
         if (run.Describer is null || kept is not null && !isChanged && !isAnswerMissing)
@@ -383,12 +431,12 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
         return new(run.KeepsTexts ? await this.KeepAsync(image, described.Description, described.Answer, version, run.Thread.ChatId) : image, described);
     }
 
-    private static AttachedImageText? KeptTextOf(FileAttachment image, DescribingRun run)
+    private static AttachedImageText? KeptTextOf(FileAttachment image, IReadOnlyDictionary<Guid, string> storedTexts)
     {
-        if (image.ProvenanceId is not { } descriptionId || !run.StoredTexts.TryGetValue(descriptionId, out var description))
+        if (image.ProvenanceId is not { } descriptionId || !storedTexts.TryGetValue(descriptionId, out var description))
             return null;
 
-        return new(description, AnswerIdOf(image) is { } answerId ? run.StoredTexts.GetValueOrDefault(answerId, string.Empty) : string.Empty);
+        return new(description, AnswerIdOf(image) is { } answerId ? storedTexts.GetValueOrDefault(answerId, string.Empty) : string.Empty);
     }
 
     private static Guid? AnswerIdOf(FileAttachment image) => (image as FileAttachmentImage)?.AnswerProvenanceId;

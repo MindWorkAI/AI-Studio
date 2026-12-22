@@ -1,6 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
@@ -22,10 +23,11 @@ namespace AIStudio.AIOperations.ConversationSummary;
 /// </para>
 /// </remarks>
 /// <param name="tokenCounter">Counts the tokens of the messages, with the tokenizer of the provider.</param>
-/// <param name="promptInjectionGuard">Reports what the filter took out of the attached documents, once for the whole summary.</param>
+/// <param name="promptInjectionGuard">Reports what the filter took out of the attached files, once for the whole summary.</param>
+/// <param name="attachedImageService">Reads what the chat kept about its attached images.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="settingsManager">The settings, for the checks of the base right before each request.</param>
-public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenCounter, PromptInjectionGuardService promptInjectionGuard, ILogger<ConversationSummaryOperation> logger, SettingsManager settingsManager) : AIOperationBase<ConversationSummaryRequest, ConversationSummaryResult>(logger, settingsManager)
+public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenCounter, PromptInjectionGuardService promptInjectionGuard, AttachedImageService attachedImageService, ILogger<ConversationSummaryOperation> logger, SettingsManager settingsManager) : AIOperationBase<ConversationSummaryRequest, ConversationSummaryResult>(logger, settingsManager)
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ConversationSummaryOperation).Namespace, nameof(ConversationSummaryOperation));
 
@@ -81,9 +83,10 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
     /// ConversationSummaryInput.Render.
     /// </para>
     /// <para>
-    /// Images do not go along. What matters of an image for the conversation shows in what the conversation said
-    /// about it, the answers of the AI above all, and the summary keeps that. Describing every image anew would
-    /// cost a request of its own per image, which adds up to hundreds in a chat full of screenshots.
+    /// Images do not go along, but the texts about them which the chat kept do, since the AI knew the images from
+    /// them. An image without one is only named: what matters of it shows in what the conversation said about it,
+    /// the answers of the AI above all. Describing it now would cost a request of its own per image, which adds up
+    /// to hundreds in an older chat full of screenshots.
     /// </para>
     /// <para>
     /// A conversation which does not fit into one request is summarized in parts, one after the other, see
@@ -119,7 +122,7 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
         try
         {
             request.Progress?.Report(new(ConversationSummaryStep.READING_FILES, 0, 0));
-            var texts = await this.ReadMessagesAsync(plan.ToSummarize, token);
+            var texts = await this.ReadMessagesAsync(sourceChat, plan.ToSummarize, token);
 
             //
             // The last exchange goes along at its place in the conversation, marked, so that the
@@ -266,26 +269,28 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
     /// Reads the messages to summarize as the AI received them in the chat, with the text of their documents and transcripts.
     /// </summary>
     /// <remarks>
-    /// The images stay out, see RunAsync; the rendered message names them. Reading works on a
-    /// copy of each message, so the chat stays untouched. What the filter takes out of the
-    /// documents is reported once for all of them, as for a request of the chat, see
-    /// ListContentBlockExtensions.BuildMessagesAsync.<br/><br/>
+    /// The images stay out, see RunAsync: the message holds the texts which the chat kept about
+    /// them, or else the rendered message names them. Reading works on a copy of each message, so
+    /// the chat stays untouched. What the filter takes out of the files is reported once for all of
+    /// them, as for a request of the chat, see ListContentBlockExtensions.BuildMessagesAsync.<br/><br/>
     ///
     /// An earlier answer of the AI starts with the note of AI Studio about the tools it called and
     /// the sources it used, as in every request of the chat, see ToolCallHistoryNote.TextForModel.
     /// The results of those calls are not stored, so the note is all the summary can learn about
     /// which pages the AI read and which searches it ran.
     /// </remarks>
+    /// <param name="chat">The chat the messages belong to.</param>
     /// <param name="blocks">The messages to summarize.</param>
     /// <param name="token">Ends the reading between two messages.</param>
     /// <returns>The texts by their blocks.</returns>
-    private async Task<IReadOnlyDictionary<ContentBlock, string>> ReadMessagesAsync(IReadOnlyList<ContentBlock> blocks, CancellationToken token)
+    internal async Task<IReadOnlyDictionary<ContentBlock, string>> ReadMessagesAsync(ChatThread chat, IReadOnlyList<ContentBlock> blocks, CancellationToken token)
     {
         var texts = new Dictionary<ContentBlock, string>(ReferenceEqualityComparer.Instance);
-        await using var reportingScope = blocks.Any(block => block.Content is ContentText text && text.FileAttachments.MayContainDocuments())
+        await using var reportingScope = attachedImageService.HasKeptTexts(blocks) || blocks.Any(block => block.Content is ContentText text && text.FileAttachments.MayContainDocuments())
             ? promptInjectionGuard.BeginAction()
             : null;
 
+        var imageTexts = await attachedImageService.ReadKeptTextsAsync(chat, blocks, reportingScope);
         foreach (var block in blocks)
         {
             token.ThrowIfCancellationRequested();
@@ -295,13 +300,15 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
                 continue;
             }
 
-            var withoutImages = new ContentText
+            var preparedImages = imageTexts.GetValueOrDefault(block);
+            var copy = new ContentText
             {
                 Text = text.Text,
-                FileAttachments = [..text.FileAttachments.Where(attachment => !attachment.IsImage)],
+                FileAttachments = [..text.FileAttachments.Where(attachment => !attachment.IsImage || preparedImages is not null)],
+                RuntimePreparedImages = preparedImages ?? PreparedImages.NOT_PREPARED,
             };
 
-            texts[block] = ToolCallHistoryNote.TextForModel(block, await withoutImages.PrepareTextContentForAI(reportingScope));
+            texts[block] = ToolCallHistoryNote.TextForModel(block, await copy.PrepareTextContentForAI(reportingScope));
         }
 
         return texts;

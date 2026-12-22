@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 
 using AIStudio.AIOperations;
+using AIStudio.AIOperations.ConversationSummary;
 using AIStudio.AIOperations.ImageDescription;
 using AIStudio.AIOperations.ImageQuestion;
 using AIStudio.Chat;
@@ -589,6 +590,64 @@ public sealed partial class AttachedImageServiceTests
             Assert.That(new[] { described.Notice, native.Notice, leftOut.Notice }, Is.Unique);
         }
     }
+
+    /// <summary>
+    /// Checks that a summary reads what the AI read about the images, under the same numbers, without a further request.
+    /// </summary>
+    [Test]
+    public async Task ASummaryTakesTheKeptTextsAlong()
+    {
+        var chat = Chat(this.Message("One.", "Fahrrad.png"), Answer("A bicycle."), this.Message(QUESTION, "Straße ä ß 日本.png"), Answer("The left one."));
+        await this.service.PrepareAsync(chat, this.localProvider, keepsTexts: true);
+        var sent = await this.TextForTheModelAsync(chat, 2);
+        var requestCount = this.descriptionOperation.Requests.Count + this.questionOperation.Requests.Count;
+
+        // The first message lost its text, e.g., in a chat which an older version began:
+        var oldImages = chat.Blocks[0].Content!.FileAttachments;
+        oldImages[0] = oldImages[0].WithoutStoredText();
+        var texts = await this.Summary().ReadMessagesAsync(chat, chat.Blocks, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sent, Does.Contain("Image 2").And.Contain("A photo of a bicycle.").And.Contain("It is red."));
+            Assert.That(texts[chat.Blocks[2]], Is.EqualTo(sent), "The summary reads what the AI read.");
+            Assert.That(texts[chat.Blocks[0]].Trim(), Is.EqualTo("One."), "Without a kept text, the rendered message names the image, and nobody describes it.");
+            Assert.That(this.descriptionOperation.Requests.Count + this.questionOperation.Requests.Count, Is.EqualTo(requestCount));
+        }
+    }
+
+    [Test]
+    public async Task ASummaryFiltersTheKeptTextsAgain()
+    {
+        var entryId = await this.store.Client.StoreAsync(Guid.NewGuid(), ProvenanceKind.ATTACHMENT, $"A note: {SUSPICIOUS_PASSAGE}", null, CancellationToken.None);
+        var chat = Chat(this.Message(QUESTION, "Notiz.png"));
+        var images = chat.Blocks[0].Content!.FileAttachments;
+        images[0] = images[0] with { ProvenanceId = entryId };
+
+        var texts = await this.Summary().ReadMessagesAsync(chat, chat.Blocks, CancellationToken.None);
+
+        Assert.That(texts[chat.Blocks[0]], Does.Contain($"A note: {FakeRuntime.REDACTION_MARKER}").And.Not.Contain(SUSPICIOUS_PASSAGE));
+    }
+
+    [TestCase(ImageInputMode.DESCRIBE, true)]
+    [TestCase(ImageInputMode.NATIVE, true)]
+    [TestCase(ImageInputMode.DISABLED, false)]
+    public async Task ASummaryLearnsNothingAboutTheImagesOnceTheyAreSwitchedOff(ImageInputMode mode, bool takesTextsAlong)
+    {
+        var chat = Chat(this.Message(QUESTION, "Fahrrad.png"));
+        await this.service.PrepareAsync(chat, this.localProvider, keepsTexts: true);
+        this.UseMode(mode);
+
+        var texts = await this.Summary().ReadMessagesAsync(chat, chat.Blocks, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.service.HasKeptTexts(chat.Blocks), Is.EqualTo(takesTextsAlong));
+            Assert.That(texts[chat.Blocks[0]].Contains("A photo of a bicycle.", StringComparison.Ordinal), Is.EqualTo(takesTextsAlong));
+        }
+    }
+
+    private ConversationSummaryOperation Summary() => new(null!, this.guardService, this.service, NullLogger<ConversationSummaryOperation>.Instance, this.settingsManager);
 
     private static ChatThread Chat(params ContentBlock[] blocks) => new()
     {

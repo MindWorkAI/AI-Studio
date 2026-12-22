@@ -10,9 +10,10 @@ namespace AIStudio.AIOperations.ConversationSummary;
 /// </summary>
 /// <remarks>
 /// Each message reads as the AI received it in the chat, with the content of its documents and
-/// transcripts. Attached images are only named: the summary knows of them what the conversation
-/// said about them. Only the last exchange reads as its bare text, since it follows the summary
-/// word for word, its files included.<br/><br/>
+/// transcripts, and with the texts which the chat kept about its images. An image without such a
+/// text is only named: the summary knows of it what the conversation said about it. Only the last
+/// exchange reads as its bare text, since it follows the summary word for word, its files
+/// included.<br/><br/>
 ///
 /// A chat is compressed when it has grown large, often because it no longer fits the model, so a
 /// single request with all of it would fail just the same. The text is therefore split into parts,
